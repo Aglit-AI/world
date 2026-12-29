@@ -8,6 +8,78 @@ import * as T from 'three';
 const tau=2*Math.PI,PI=Math.PI;
 const ink=(value,f=1)=>new T.Color(value).multiplyScalar(f);
 const tint=a=>new T.Color('rgb('+a.join(',')+')');
+// Palace Museum 236465 · equatorial dial on the upper east terrace.
+// The instrument follows true north, independently of the masonry axes.
+export function taiheDial(p,deck,{T,emit,box},u=17.25,v=53.4){
+  const {c,s}=p.taihe,hits=[]
+  const stone='#d8d1c1',edge='#ece6d8',shadow='#aea799',patina='#534938'
+  function block(x,z,w,d,a,b,color,hit=true){
+    box(u+x,deck+(a+b)/2,v+z,w,b-a,d,color)
+    if(hit)hits.push([x*c-z*s,x*s+z*c,w,d,a,b])
+  }
+  function course(w,a,b,t){block(0,0,w,w,a,b,t)}
+  course(2.32,0,.18,shadow)
+  course(2.24,.18,.24,edge)
+  course(2.12,.24,.35,stone)
+  course(1.98,.35,.43,shadow)
+  course(2.04,.43,.49,edge)
+  for(const i of [-1,1])for(const j of [-1,1]){
+    const x=i*.76,z=j*.76
+    block(x,z,.43,.43,.49,.58,shadow)
+    block(x,z,.37,.37,.58,.64,edge)
+    block(x,z,.31,.31,.64,1.04,stone)
+    block(x,z,.38,.38,1.04,1.11,shadow)
+    block(x,z,.45,.45,1.11,1.18,edge)
+    for(const side of [-1,1]){
+      block(x+.091*side,z+.158*j,.023,.018,.67,1.01,edge,false)
+      block(x+.158*i,z+.091*side,.018,.023,.67,1.01,edge,false)
+    }
+  }
+  course(2.06,1.18,1.27,stone)
+  course(2.12,1.27,1.31,shadow)
+  course(2.18,1.31,1.42,edge)
+  course(1.48,1.42,1.51,stone)
+  block(0,-.31,1.17,.82,1.51,1.63,shadow)
+  block(0,-.38,.94,.56,1.63,1.78,stone)
+  const tilt=(39.9158956-90)*PI/180
+  function dial(g,t){
+    emit(g.rotateX(tilt).rotateY(p.parts[0].b[4]),t,u,deck+2.36,v)
+  }
+  // A solid rim with two separately tessellated marble faces. Worn
+  // bands follow the stone across the centre rather than a radial UV.
+  dial(new T.CylinderGeometry(.81,.81,.15,96,1,true),'#c4bdad')
+  for(const side of [-1,1]){
+    const layers=[[],[],[],[],[]]
+    function point(i,j){
+      const a=tau*i/96,r=.81*j/22
+      return [r*Math.cos(a),side*.075,r*Math.sin(a)]
+    }
+    for(let j=0;j<22;j++)for(let i=0;i<96;i++){
+      const a=point(i,j),b=point(i+1,j),d=point(i,j+1),e=point(i+1,j+1)
+      const grain=Math.sin(26*d[0]+9*d[2]+1.6*Math.sin(12*d[2]))+.48*Math.cos(73*d[0]-23*d[2])
+      const band=layers[Math.round(2+1.28*grain)]
+      if(j)band.push(...a,...(side>0?b:d),...(side>0?d:b))
+      band.push(...b,...(side>0?e:d),...(side>0?d:e))
+    }
+    layers.forEach((verts,i)=>{
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+      dial(g,['#cfc8b6','#d6d0c0','#dbd5c6','#dfdacb','#e3dfd0'][i])
+    })
+    for(const r of [.596,.62,.786])
+      dial(new T.TorusGeometry(r,.005,4,96).rotateX(PI/2).translate(0,side*.076,0),shadow)
+    for(let i=0;i<96;i++){
+      const major=i%8===0,len=major ? .18:i%4===0 ? .144:i%2===0 ? .093:.049
+      dial(new T.BoxGeometry(major ? .018:.009,.007,len)
+        .translate(0,side*.077,.782-len/2).rotateY(i*tau/96),major?patina:'#928777')
+    }
+    dial(new T.CylinderGeometry(.065,.065,.022,16).translate(0,side*.086,0),patina)
+  }
+  dial(new T.CylinderGeometry(.021,.021,2.18,16),patina)
+  hits.push([0,0,1.62,1.2,1.78,3.07])
+  p.taihe.dial={u,v,x:u*c-v*s,z:u*s+v*c,hits}
+}
+
 export function sculpt(p,coarse=false,bare=false){
  const root=new T.Group(), v=[],c=[],tmp=new T.Vector3(),col=new T.Color(),origin=new T.Group();
  let frame=origin;
@@ -76,6 +148,20 @@ export function sculpt(p,coarse=false,bare=false){
  }
  function eaves(w,d,lo,hi,paint,gable,hollow){
   const A=w/2,B=d/2,h=hi-lo;
+  // Taihedian only. The west/east skirt and long slopes share the same
+  // upper wall. Carry its actual corners into the current roof frame.
+  // The upper hip has a slightly different centre and yaw from the skirt.
+  const core=p.taihe&&p.parts[3].b;
+  const bearing=core&&(hollow?p.parts[1].b:core);
+  const axis=new T.Vector3(0,1,0);
+  function wallEdge(rect,q,t,y){
+   const [x,z,width,depth,angle]=rect;
+   const u=(q%2?depth:width)/2,v=(q%2?width:depth)/2;
+   const point=new T.Vector3(t*u,y,v).applyAxisAngle(axis,q*PI/2-angle);
+   point.x+=x-frame.position.x;
+   point.z+=z-frame.position.z;
+   return point.applyAxisAngle(axis,-frame.rotation.y);
+  }
   const a=hollow?A*.79:Math.max(A-B*.85,gable?A*.67:0),b=hollow?B*.72:0;
   const bend=Math.min(h*.29,B*.136),sides=[[A,B,a,b],[B,A,b,a]];
   for(let q=0;q<4;q++){
@@ -83,7 +169,13 @@ export function sculpt(p,coarse=false,bare=false){
    function sample(s,r){
     const x=s*T.MathUtils.lerp(u,U,r);
     const z=T.MathUtils.lerp(vv,V,r),y=lo+h*(.5*r+.50*r*r)+bend*(s**6)*(1-r);
-    return new T.Vector3(x,y,z).applyAxisAngle(new T.Vector3(0,1,0),q*PI/2)
+    if(core&&hollow){
+     // Replace the generic 72% throat with the measured upper wall line.
+     // Interpolate from the original drip edge, keeping the corner lift.
+     const edge=new T.Vector3(s*u,y,vv).applyAxisAngle(axis,q*PI/2);
+     return edge.lerp(wallEdge(core,q,s,y),r)
+    }
+    return new T.Vector3(x,y,z).applyAxisAngle(axis,q*PI/2)
    }
    const n=coarse?8:Math.min(96,Math.ceil(u*3.1)),k=coarse?3:6;
    const points=[];
@@ -93,6 +185,22 @@ export function sculpt(p,coarse=false,bare=false){
     points.push(...p.toArray(),...q0.toArray(),...e.toArray(),...q0.toArray(),...f.toArray(),...e.toArray())
    }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));emit(g,paint);
+   if(bearing){
+    // Close the overhang back to the head beam, never across the hall.
+    // The existing rounded tile edge conceals the outer board joint.
+    const underside=[];
+    for(let i=0;i<n;i++){
+     const l=2*i/n-1,r=2*(i+1)/n-1;
+     const a=sample(l,0),b=sample(r,0);
+     const c=wallEdge(bearing,q,l,lo-.075),d=wallEdge(bearing,q,r,lo-.075);
+     const e=a.clone(),f=b.clone();
+     e.y-=.24;f.y-=.24;
+     for(const t of [a,e,b,b,e,f,e,c,f,f,c,d])underside.push(t.x,t.y,t.z)
+    }
+    const soffit=new T.BufferGeometry();
+    soffit.setAttribute('position',new T.Float32BufferAttribute(underside,3));
+    emit(soffit,'#693628');
+   }
    for(let i=0;i<10;i++)line(sample(i*.2-1,0),sample(i*.2-.8,0),.21,ink(paint,.72));
    for(let j=0;j<k;j++)line(sample(-1,j/k),sample(-1,(j+1)/k),.22,ink(paint,1.3));
    if(!coarse)for(let i=1;i<n;i+=2)for(let j=0;j<4;j++)line(sample(i*2/n-1,j/4),sample(i*2/n-1,(j+1)/4),.068,ink(paint,1.28))
@@ -361,6 +469,7 @@ export function sculpt(p,coarse=false,bare=false){
     frame=origin;
     taiheBronzes(p.taihe.vessels,stoneY,{drum,box});
     oriented(p.parts[0].b);
+    taiheDial(p,stoneY,{T,emit,box});
     terraceStone(p,{T,emit});
     drawCentral(p.taihe.central,{T,emit,box,drum,paving:taihePaving});
    }

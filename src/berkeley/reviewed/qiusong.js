@@ -7,8 +7,9 @@
 import * as T from 'three';
 import {finishes,canopy} from './qiusongFabric.js';
 import {trees} from './qiusongLots.js';
-import {neighborhood,outlines,insideLot,pathAt,intersects} from './qiusongQuarter.js';
+import {neighborhood,outlines,insideLot,pathAt,intersects,brushGate,brushApron} from './qiusongQuarter.js';
 import {addBench} from '../../benches.js';
+import {entryMark} from '../../submaps/entryMark.js';
 import {box} from '../../climb/solids.js';
 import {t} from '../../i18n.js';
 
@@ -47,7 +48,15 @@ function crossing(x,z){
  });
 }
 const footprint=[[-8,-8],[8,-8],[8,10],[-8,10]].map(p=>world(...p));
-export default {footprint,yaw,rings:[footprint,...outlines.map(r=>r.map(p=>world(...p)))]};
+// Share the physical hinge line with both floor views and the street cache.
+const sillZ=10.12,halfGate=.96;
+function walkMap(ctx,cx,cz){
+ const [x,z]=world(0,sillZ);
+ entryMark(ctx,cx+x,cz+z,-yaw);
+ const [u,v]=world(...brushGate.at);
+ entryMark(ctx,cx+u,cz+v,-yaw-brushGate.angle);
+}
+export default {footprint,yaw,walkMap,rings:[footprint,...outlines.map(r=>r.map(p=>world(...p)))]};
 // Supplemental footprints can have their centre outside the compound.
 // Clip each actual edge against the new walls and keep the street unmasked.
 export function covers(h,cx,cz){
@@ -84,6 +93,8 @@ export function paved(a,b){
 export function surface(a,b,y){
  const [x,z]=local(a,b);
  if(crossing(x,z))return y+5.185;
+ const porch=brushApron(x,z);
+ if(porch!==undefined)return y+porch;
  const lot=insideLot(x,z);
  if(lot)return y+lot.y;
  if(Math.abs(x)<43&&z>=-21&&z<14)return y;
@@ -100,11 +111,11 @@ export function contacts(node,store,origin,cx,cz,floor){
  node.userData.seatBatch?.removeFromParent();
  const batch=node.userData.seatBatch=new T.Group();
  node.add(batch);
- for(const [x,z,side] of node.userData.teaSeats){
+ for(const [x,z,side,access] of node.userData.teaSeats){
   const [u,v]=world(x,z);
   const pose=new T.Matrix4().makeRotationY(yaw+(side>0?Math.PI:0))
     .scale(new T.Vector3(.18,.48/.52,.18)).setPosition(cx+u,floor,cz+v);
-  addBench(batch,pose,origin,{inside:true});
+  addBench(batch,pose,origin,access);
  }
  for(const [x,z,a] of rests){
   const [u,v]=world(x,z);
@@ -114,7 +125,7 @@ export function contacts(node,store,origin,cx,cz,floor){
  }
  node.userData.quarter.mount(store,origin,cx,cz,floor,batch);
 
- const leaves=[-1,1].map(k=>store.add(box(X+k*.96*c+10.12*s,Z-k*.96*s+10.12*c,.48,.05,yaw,Y,Y+2.72,'smooth',{noGrip:true,sweepRadius:2})));
+ const leaves=[-1,1].map(k=>store.add(box(X+k*halfGate*c+sillZ*s,Z-k*halfGate*s+sillZ*c,halfGate/2,.05,yaw,Y,Y+2.72,'smooth',{noGrip:true,sweepRadius:2})));
  node.userData.bindLeaves((i,x,z,theta)=>{
   const [u,v]=world(x,z),q=leaves[i];
   q.x=X+u;q.z=Z+v;q.c=Math.cos(yaw+theta);q.s=Math.sin(yaw+theta);
@@ -125,6 +136,7 @@ export function sculpt(){
  S.rotation.y=yaw;
  S.userData.bounds=bounds;
  S.userData.teaSeats=[];
+ const cabinets=[],glassByFloor=[[],[]];
  S.addEventListener('removed',()=>S.userData.seatBatch?.removeFromParent());
  const solid=(x,z,w,d,lo=0,hi=3.3,kind='wall',turn=0)=>bounds.push([x,z,w,d,lo,hi,kind,turn]);
 let seed=45,rand=()=>((seed=seed*16807%2147483647)/2147483647),groups={},cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(.5,.5,1,9),leaf=new T.IcosahedronGeometry(.5),o=new T.Object3D(),wood=0x613622,dark=0x35251e,wall=0xf1e7d6,tile=0x393d40,stone=0xac9180
@@ -222,8 +234,10 @@ function lantern(x,y,z){
  b(x,y-.41,z,.036,.2,.036,0xb33619,0,0,0,tube);
 }
 const blade=new T.OctahedronGeometry(.5);
-function bamboo(x,z,h,base=0){
+function bamboo(x,z,h,base=0,street=false){
  const tilt=rand()*.18-.09;
+ // Use the existing stem at walking height. Leave the fine leaves permeable.
+ if(street)solid(x-tilt*Math.min(.75,h/2),z,.027,.027,base,base+h,'plant');
  b(x-tilt*h/2,base+h/2,z,.027,h,.027,0x81804b,0,0,tilt,tube);
  for(let j=1;j<=7;j++){
   const y=h*j/7,xx=x-tilt*y,sign=j%2?1:-1;
@@ -236,6 +250,9 @@ function bamboo(x,z,h,base=0){
 }
 // Offset every member from its hinge so both faces and edges read in the opening.
 function sash(x,y,z,w,h,theta,screen=false){
+ // Trace the same two-sided pane actually mounted on this floor.
+ const halfPane=(w-.09)/2,dx=halfPane*Math.cos(theta),dz=-halfPane*Math.sin(theta);
+ glassByFloor[y<3.525?0:1].push([x-dx,z-dz,x+dx,z+dz]);
  function part(u,v,t,W,H,D,color,g){
   b(x+u*Math.cos(theta)+t*Math.sin(theta),y+v,z-u*Math.sin(theta)+t*Math.cos(theta),W,H,D,color,0,theta,0,g);
  }
@@ -284,10 +301,15 @@ for(const k of [-1,1]){
   }
  }
  for(let i=0;i<8;i++)b(k*(1.65+i*.85),.32,10.24,.842,.64,.1,0x938a81);
- b(k*1.1,1.8,10.24,.28,3.6,.4,stone);
+ const jamb=k*1.1;
+ b(jamb,1.8,10.24,.28,3.6,.4,stone);
+ // The wall stops short of the projecting stone surround.
+ solid(jamb,10.24,.28,.4,0,3.6,'smooth');
  b(k*1.236,1.86,10.24,.035,3.72,.43,dark);
- b(k*5.18,.105,10.91,5.5,.21,.84,0x686456);
- for(let i=0;i<22;i++)bamboo(k*(2.65+rand()*4.95),10.78+rand()*.32,1.45+rand()*2.08,.2);
+ const bedX=k*5.18,bedZ=10.91,bedW=5.5,bedD=.84,bedH=.21;
+ b(bedX,bedH/2,bedZ,bedW,bedH,bedD,0x686456);
+ solid(bedX,bedZ,bedW,bedD,0,bedH,'smooth');
+ for(let i=0;i<22;i++)bamboo(k*(2.65+rand()*4.95),10.78+rand()*.32,1.45+rand()*2.08,.2,true);
  // Rising party walls with overhanging grey tile caps.
  for(let j=0;j<3;j++){
   const x=k*(7.52-j*.72),h=7.93-j*.39;
@@ -308,7 +330,7 @@ for(let i=-8;i<8;i+=.18)b(i,7.06,10,.13,.7,.13,tile,Math.PI/2,0,0,tube);
 b(0,3.8,10.41,3,.11,.94,dark);
 for(let i=-8;i<=8;i++)b(i*.184,3.91,10.43,.17,.96,.17,tile,1.47,0,0,tube);
 let doors=[]
-for(let k of [-1,1]){let g=new T.Group();S.add(g);g.position.set(k*.96,0,10.12);doors.push(g)
+for(let k of [-1,1]){let g=new T.Group();S.add(g);g.position.set(k*halfGate,0,sillZ);doors.push(g)
 function add(geo,x,y,z,c){let m=new T.Mesh(geo,new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);m.castShadow=true;g.add(m)}
 for(let j=0;j<6;j++)add(new T.BoxGeometry(.158,2.72,.1),-k*(j+.5)*.16,1.36,0,0x241c19)
 add(new T.BoxGeometry(.16,.23,.02),-k*.81,1.29,.06,0x514539);
@@ -396,12 +418,12 @@ for(const k of [-1,1]){
   for(const side of [-1,1]){
    for(const edge of [-1,1])b(x+.46*edge,.35,z+.31*side,.068,.7,.068,dark);
    const seatZ=z+.87*side;
-   S.userData.teaSeats.push([x,seatZ,side]);
+   S.userData.teaSeats.push([x,seatZ,side,{inside:false,tableZ:z}]);
    b(x,.44,seatZ,.46,.08,.46,wood,0,0,0,tube);
    b(x,.39,seatZ,.4,.04,.4,dark,0,0,0,tube);
    for(const dx of [-.13,.13])for(const dz of [-.13,.13])
     b(x+dx,.19,seatZ+dz,.055,.38,.055,wood);
-   solid(x,z+.87*side,.42,.42,0,.48,'thing');
+   solid(x,seatZ,.46,.46,0,.48,'thing');
    b(x,.82,z+.22*side,.115,.11,.115,0xcee0ce,0,0,0,tube);
   }
   b(x,.87,z,.23,.21,.23,0x925335,0,0,0,tube);
@@ -410,7 +432,9 @@ for(const k of [-1,1]){
  for(let n=0;n<3;n++){
   const x=k*(2.2+1.58*n);
   b(x,1.15,9.49,1.45,2.3,.4,wood);
-  solid(x,9.49,1.45,.4,0,2.3);
+  const caseBase=[x,9.49,1.45,.4];
+  solid(...caseBase,0,2.3);
+  cabinets.push(caseBase);
   for(let j=0;j<4;j++){
    b(x,.3+j*.55,9.21,1.47,.07,.23,dark);
    for(let r=0;r<9;r++)b(x-.57+r*.14,.5+j*.55,9.22,.115,.29+.1*rand(),.19,[0x385462,0xa97143,0x94463c][(r+j)%3]);
@@ -449,7 +473,9 @@ for(const k of [-1,1]){
     b(x,y+.18,v,.074,.065,.074,0xaa7441,0,0,0,tube);
    }
   }
-  solid(k*6.82,z,2,.62);
+  const teaBase=[k*6.82,z,2,.62];
+  solid(...teaBase);
+  cabinets.push(teaBase);
   lantern(k*6.82,2.56,z+(z<0?1:-1)*.89);
  }
 }
@@ -659,7 +685,9 @@ for(const k of [-1,1])for(const u of [9,19,29,39]){
  camphor(k*u,12.97);
  b(k*u,.02,12.97,1.39,.052,1.31,0x595549);
  if(u%20===9){
-  b(k*u+1.48,2.23,13,.095,4.5,.095,0x36403a,0,0,0,tube);
+  const poleX=k*u+1.48;
+  b(poleX,2.23,13,.095,4.5,.095,0x36403a,0,0,0,tube);
+  if(u===9)solid(poleX,13,.095,.095,-.02,4.48,'smooth');
   b(k*u+1.48,4.52,13.51,.12,.11,1.16,0x36403a);
   b(k*u+1.48,4.44,14,.41,.14,.69,0xffe7ba,0,0,0,glow);
  }
@@ -708,21 +736,30 @@ for(const k of [-1,1]){
 solid(0,-8,16,.32,0,7);
 solid(0,10,2.46,.45,2.71,6.9);
 solid(0,-6.58,2.95,1.07,0,.93,'thing');
-let angle=0,last=performance.now(),move;
+let angle=0,last=performance.now(),move,gateHeld=false;
 function rotate(){
  doors.forEach((g,i)=>{
   const k=i?1:-1,a=-k*angle;
   g.rotation.y=a;
-  move?.(i,g.position.x-k*.48*Math.cos(a),g.position.z+k*.48*Math.sin(a),a);
+  move?.(i,g.position.x-k*halfGate/2*Math.cos(a),g.position.z+k*halfGate/2*Math.sin(a),a);
  });
 }
 S.userData.bindLeaves=fn=>{move=fn;rotate()};
 S.userData.animateHall=(a,b)=>{
  const [x,z]=local(a-S.position.x,b-S.position.z);
  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+ // Keep Sit on the lounge side of the lattice and the same side
+ // of the table as the stool. The bench service checks height and reach.
+ for(const [,,side,access] of S.userData.teaSeats){
+  access.inside=x>5.69&&x<7.84&&z>-3.57&&z<5.61&&(z-access.tableZ)*side>0;
+ }
  glide(x,z,now);
  quarter.tick(x,z,dt);
- const target=Math.abs(x)<2.5&&Math.abs(z-10.12)<3.6?1.56:0;
+ // Retain the original two-sided approach, but let a walker pause
+ // or reverse at its edge without repeatedly restarting the hinge.
+ const margin=gateHeld ? .45 : 0;
+ gateHeld=Math.abs(x)<2.5+margin&&Math.abs(z-sillZ)<3.6+margin;
+ const target=gateHeld?1.56:0;
  const next=T.MathUtils.damp(angle,target,9,dt);
  if(next!==angle){angle=next;rotate()}
 };
@@ -733,15 +770,17 @@ const rooms=[
  ['west',-7.8,-4.65,2.2,11.35],['east',5.6,-4.65,2.2,11.35],
  ['hall',-7.8,-7.8,15.6,3.15]
 ].map(([key,x,z,w,d])=>({id:key,name:labels[key],kind:'room',x,z,w,d}));
-const exit={id:'qiusong-gate',kind:'exit',name:t('floor.exit','Exit'),x:0,z:10,publicEntry:true,outdoors:true,to:[]};
-const plans=[{building:'huzhou-qiusong',id,floorLabel:name,revision:2,y:0,partial:true,estimated:true,trainingEligible:false,
+const exit={id:'qiusong-gate',kind:'exit',name:t('floor.exit','Exit'),x:0,z:sillZ,publicEntry:true,outdoors:true,to:[]};
+const plans=[{building:'huzhou-qiusong',id,floorLabel:name,revision:3,y:0,partial:true,estimated:true,trainingEligible:false,
  source:'https://www.sohu.com/a/984158625_121106832',rooms,features:[exit],links:[],
- doors:[[0,10,1.92,0],[0,6.69,3.48,0],[0,-4.69,3.48,0],[-5.69,1.87,5.22,Math.PI/2],[5.69,1,3.48,Math.PI/2]],
- furniture:bounds.filter(q=>q[6]==='thing'&&q[4]===0).map(q=>q.slice(0,4))}];
+ // Plan tuples are x,z,dx,dz. West opening spans -.74 to 4.48.
+ glazingLines:glassByFloor[0],
+ doors:[[0,sillZ,2*halfGate,0],[0,6.69,3.48,0],[0,-4.69,3.48,0],[-5.69,1.87,0,5.22],[5.69,1,0,3.48]],
+ furniture:cabinets.concat(bounds.filter(q=>q[6]==='thing'&&q[4]===0&&Math.abs(q[0])<8&&q[1]>-8&&q[1]<10).map(q=>q.slice(0,4)))}];
 const gallery=t('wellesley.gallery','Gallery');
 const stair={kind:'stairs',id:'west-stairs',name:labels.west,x:-7,z:2.65,to:['2']};
 plans[0].features.push(stair);
-plans.push({...plans[0],id:'2',floorLabel:gallery,y:3.525,rooms:rooms.filter(r=>r.id!=='court').map(r=>({...r,name:gallery})),doors:[],furniture:[],features:[{...stair,z:-3.5,to:['1']}]});
+plans.push({...plans[0],id:'2',floorLabel:gallery,y:3.525,glazingLines:glassByFloor[1],rooms:rooms.filter(r=>r.id!=='court').map(r=>({...r,name:gallery})),doors:[],furniture:[],features:[{...stair,z:-3.5,to:['1']}]});
 S.userData.mapAt=(a,b,y)=>{
  const [x,z]=local(a,b);
  const lane=quarter.mapAt(x,z,y);

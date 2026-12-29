@@ -94,10 +94,14 @@ const highlights=['UC Berkeley · Memorial Glade','Huzhou · Qiusong Hall','Stan
   'New York · Times Square','Stanford · Hoover Tower','Stanford Shopping Center · Garden Walk',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
   ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
   'London','Sydney Opera House','Rio de Janeiro · Corcovado','Great Pyramid of Khufu','Statue of Liberty','Great Wall of China · Mutianyu'];
+const rad=Math.PI/180;
+const mansudaeWalk=walk('pyongyang-mansudae','Pyongyang, North Korea · Mansudae Grand Monument',
+  [39.032019,125.753747],[39.032363,125.75294],-.139626);
 const artById=new Map(authored.filter(p=>p.artId).map(p=>[p.artId,p]));
 // Arrival text only. The map and the travel resolver keep the authored label.
 function arrivalBanner(item){
   if(item.view?.favorite)return;
+  if(item.recentArea)return {title:item.name};
   const named=siteBanner(item.siteId||item.areaId);
   if(named)return named;
   if(item.title){
@@ -115,8 +119,11 @@ function arrivalBanner(item){
   if(item.tier===0||item.placeFirst)
     return {title:second,location:first,detail:rest.join(' · ')};
 }
-const destinations=popularAreas.map(([lat,lon,name,category,id])=>{
-  const entrance=id==='louvre-court'?{buildingId:id,outdoor:true,resume:true,yaw:Math.atan2(60,19),view:{pitch:-.145}}:
+// Optional heading and tilt use the same degrees as shared World links.
+const destinations=popularAreas.map(([lat,lon,name,category,id,heading,tilt])=>{
+  const entrance=id==='pyongyang-mansudae'?mansudaeWalk:
+    Number.isFinite(heading)&&Number.isFinite(tilt)?{outdoor:true,resume:true,yaw:(180-heading)*Math.PI/180,
+      view:{pitch:(90-tilt)*Math.PI/180,streetView:true}}:id==='louvre-court'?{buildingId:id,outdoor:true,resume:true,yaw:Math.atan2(60,19),view:{pitch:-.145}}:
     category==='Art'?artById.get(id):authored.find(p=>!p.artId&&Math.abs(p.loc[0]-lat)+Math.abs(p.loc[1]-lon)<.0001);
   category ||= /UC Berkeley|Stanford|University|UCLA|UC Davis|USC/.test(name)?'Campuses':'Cities';
   const key=fold(name),rank=highlights.indexOf(name);
@@ -133,7 +140,6 @@ const dives=diveSites.map(([dive,name,lat,lon])=>({dive,name,
   loc:divePin(dive,lat,lon),
   key:fold('underwater ocean marine fish diving dive buceo '+name),category:'Underwater'}));
 destinations.push(...dives);
-const rad=Math.PI/180;
 // The centre of a pyramid is inside solid masonry. A named map pin at
 // the monument opens the existing visitor station for explicit travel.
 const pyramidPins=authored.filter(p=>p.artId?.startsWith('giza-')&&outdoorArt[p.artId]?.model==='pyramid')
@@ -177,10 +183,17 @@ const sfQuery=key=>/^(sf|san francisco)( ca| california)?( usa| united states)?$
 // named art-index records. Keep model imports in the local street tiles.
 // Kyoto uses the reviewed west approach, 30 m west and 1.8 m south.
 // Label every Popular stop “Place · Landmark”. Deduplicate by city before
-// pagination. Travel for me draws only from this same list across all pages.
+// pagination. Travel for me draws from every page.
 // Keep the Popular stop bound to the street entry even if its display name changes.
 const wangResidence=authored.find(p=>p.siteId==='huzhou-qiusong');
+// Southeast public approach. Keep the full pair clear of the avatar.
+// Country and city queries use the same walk as Popular, not a centroid.
+const pyongyangQuery=key=>/^(north korea|dprk|pyongyang( north korea)?|north korea pyongyang|mansudae( grand monument)?|평양|만수대|조선민주주의인민공화국)$/.test(key);
 const areaWalks=[
+  ['pyongyang',mansudaeWalk],
+  // North footway on the Day 1 side. Look south-southeast across the
+  // two foreground domes. Keep the independent street-address search.
+  ['seattle',walk('amazon-spheres',t('map.amazonCampus','Seattle · Amazon Campus'),[47.616129592,-122.339507996],[47.615717266,-122.339364073],-.36)],
   ['berkeley',{...walk('uc-berkeley','UC Berkeley · Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
   ['huzhou',routeWalk('huzhou-qiusong',wangResidence?.name,wangResidence)],
   ['tokyo',walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179)],
@@ -188,16 +201,16 @@ const areaWalks=[
   ['giza',landmarkWalk('giza','Giza · Great Pyramid','giza-khufu')],
   ['san-francisco',sfStart],
   ['rio',walk('carioca-368659554','Rio de Janeiro · Passeio Público',[-22.91375569,-43.17605595],[-22.91379088,-43.17596614],-0.029)],
-  ['seoul',routeWalk('seoul','Seoul · Geunjeongjeon',authored.find(p=>p.name==='Seoul · Geunjeongjeon'))],
+  ['seoul',walk('seoul','Seoul · Geunjeongjeon',[37.57788028,126.97695677],[37.5785445,126.9769904],-.19)],
   ['perth',walk('perth-cenotaph','Perth · Kings Park',[-31.9608004,115.8445099],[-31.9608419,115.8446559],-0.158)],
 
-  ['stanford',walk('stanford','Stanford · Inner Quad',[37.427490,-122.170250],[37.427163,-122.170360],-.157919)],
+  ['stanford',walk('stanford','Stanford · Inner Quad',[37.4275971754,-122.1702151420],[37.427163,-122.170360],-.157919)],
   ['rome',walk('italia-52332687','Rome · Piazza Navona',[41.8991739,12.47303256],[41.89895619743591,12.473090397435895],-0.445)],
   ['accra',walk('savanna-169866122','Accra · Black Star Square',[5.54711702,-0.19253964],[5.546474450000001,-0.1924081],-0.166)],
-  ['beijing',routeWalk('beijing','Beijing · Hall of Supreme Harmony',authored.find(p=>p.name==='Beijing · Hall of Supreme Harmony'))],
+  ['beijing',walk('beijing','Beijing · Hall of Supreme Harmony',[39.9154232515,116.3908301990],[39.9158956,116.3908139],-.155)],
   ['chicago',walk('chicago-cloud-gate','Chicago · Millennium Park',[41.882653,-87.623149],[41.88268156,-87.62331827],-.18)],
   ['wellington',walk('harbour-11467325410','Wellington · Botanic Garden',[-41.28186526,174.76812463],[-41.2819038,174.768122],-0.04)],
-  ['los-angeles',walk('ucla','UCLA · Royce Hall',[34.072100,-118.442182],[34.072483,-118.442182],-.13981)],
+  ['los-angeles',walk('ucla','UCLA · Royce Hall',[34.072040,-118.4421759],[34.072483,-118.442182],-.169)],
   ['jaipur',walk('deccan-102878289','Jaipur · Jantar Mantar',[26.92429924,75.82512767],[26.9244807,75.82489335],-0.297)],
 
   ['washington-dc',landmarkWalk('dc-mall','Washington, DC · National Mall','dc-washington')],
@@ -209,14 +222,48 @@ const areaWalks=[
   ['mexico-city',walk('maguey-4143247400','Mexico City · UNAM sculpture walk',[19.31544947,-99.18330863],[19.3155314,-99.1833338],-0.13)],
   ['new-york',landmarkWalk('ny-liberty','New York · Liberty Island','ny-liberty')],
 
-  ['wellesley',walk('wellesley','Wellesley · Wang Campus Center',[42.2941078,-71.3088709],[42.2942824,-71.3088233],-.13)],
+  ['wellesley',walk('wellesley','Wellesley · Wang Campus Center',[42.2941078,-71.3088709],[42.2942824,-71.3088070],-.154386)],
   ['florence',walk('italia-1280727034','Florence · Piazza della Signoria',[43.76930502,11.25582291],[43.7692849,11.2559034],-0.249)],
   ['mountain-view',routeWalk('mountain-view','Mountain View · Gradient Canopy',authored.find(p=>p.name==='Googleplex · Gradient Canopy'))],
-  ['singapore',walk('straits-cenotaph','Singapore · Esplanade Park',[1.290497,103.853478],[1.29028,103.853694],-0.22)],
+  ['singapore',walk('straits-cenotaph','Singapore · Esplanade Park',[1.290497,103.853478],[1.29027413,103.85376036],-0.145)],
   ['pasadena',walk('caltech','Caltech · Beckman Mall',[34.138857,-118.125542],[34.139190,-118.125539],-.18)],
   ['chandigarh',walk('deccan-5790192353','Chandigarh · Capitol Complex',[30.75950871,76.80414741],[30.7596107,76.8040942],-0.321)],
   ['palm-beach',routeWalk('palm-beach-mar-a-lago','Palm Beach · Mar-a-Lago',authored.find(p=>p.title==='Mar-a-Lago'))],
+  // Authored pedestrian views in the Ube, Oslo and Boston art records.
+  ['ube',walk('ube-2259','Ube · Tokiwa Park',[33.9491192,131.2832701],[33.9491484,131.283334],.153166)],
+  ['oslo',walk('oslo-ace-of-diamonds','Oslo · Ekebergparken',[59.89947928,10.76406531],[59.8995763,10.763965],.092)],
+  ['boston',walk('boston-embrace','Boston · The Embrace',[42.3549996,-71.0644821],[42.3549357,-71.0643618],-.119)],
 ];
+// Sample all Popular pages without replacement. Store only public stop IDs.
+// Resolve each press against the live camera objects, even after a map reopen.
+const luckyKey='world.lucky.ids.v1';
+let luckyIds;
+function luckyStop(centers,here){
+  if(!luckyIds){
+    luckyIds=[];
+    try{
+      const ids=JSON.parse(sessionStorage.getItem(luckyKey));
+      if(Array.isArray(ids))luckyIds=ids;
+    }catch{}
+  }
+  const active=new Set(centers.map(p=>p.areaId));
+  const seen=new Set(luckyIds.filter(id=>active.has(id)));
+  const last=luckyIds[luckyIds.length-1];
+  const away=centers.filter(p=>metres(p.loc,here)>25);
+  const pool=away.length?away:centers;
+  let choices=pool.filter(p=>!seen.has(p.areaId));
+  // Manual travel may leave only a nearby stop undrawn. Finish the deck first.
+  if(!choices.length)choices=centers.filter(p=>!seen.has(p.areaId));
+  if(!choices.length){
+    seen.clear();
+    choices=pool.filter(p=>p.areaId!==last);
+    if(!choices.length)choices=pool;
+  }
+  const pick=choices[Math.floor(Math.random()*choices.length)];
+  luckyIds=[...seen,pick.areaId];
+  try{sessionStorage.setItem(luckyKey,JSON.stringify(luckyIds))}catch{}
+  return pick;
+}
 const cityCenters=new Map();
 for(const [city,stop] of areaWalks){
   if(stop&&!cityCenters.has(city))cityCenters.set(city,stop);
@@ -224,6 +271,183 @@ for(const [city,stop] of areaWalks){
 // Keep one anchor per city. The second SF office is a requested stop,
 // independent of the default SF search result and the city coverage count.
 const howard=walk('sf-foundry-square','San Francisco · Anthropic',[37.7883949,-122.3963326],[37.78840763,-122.3965062],-.18);
+// Retain all shared coordinate links. Only Dev can opt into the recent subset.
+const recentWalks=[],recentDeck=[];
+for(const [city,id,name,loc,look,pitch] of [
+  ["kyoto","recent-inari-otori","Fushimi Inari · First Torii",[34.96705195,135.77101484],[34.96704328,135.77115404],-0.16],
+  ["new-york","recent-libertyinfo","Liberty Island Visitor Information Center",[40.69035388,-74.04637636],[40.6904293,-74.04644072],-0.08],
+  ["cape-town","recent-q1419469","Iziko South African National Gallery",[-33.92888427,18.41704389],[-33.92897959,18.41717455],-0.08],
+  ["singapore","recent-victoriasg","Victoria Concert Hall",[1.2881874,103.8518156],[1.2882235,103.8517641],-0.08],
+  ["rome","recent-q1192577","Sant’Agnese in Agone",[41.898792,12.472862],[41.898785,12.472754],-0.08],
+  ["chicago","recent-exelonnw","Northwest Exelon Pavilion",[41.88419769,-87.62238986],[41.88416179,-87.62238801],-0.08],
+  ["stanford","recent-building-10","Building 10 · Covered Passage",[37.42759703,-122.16948157],[37.4277675,-122.1694175],-0.08],
+  ["kyoto","recent-q510674","JR Inari Station",[34.9670771,135.7709107],[34.9670771,135.77089371],-0.08],
+  ["beijing","recent-zhongyoumen","Central Right Gate · 中右门",[39.91604148,116.38987372],[39.91576312,116.38988436],-0.08],
+  ["berkeley","recent-roda","Roda Theatre",[37.871043203,-122.269586406],[37.87112295,-122.269603253],-0.08],
+  ["beijing","recent-zhongzuomen","Central Left Gate · 中左门",[39.91553001,116.39172966],[39.91580837,116.39171902],-0.08],
+  ["jaipur","recent-alberthall","Albert Hall Museum",[26.91166319,75.81995913],[26.91168823,75.81984154],-0.08],
+  ["davis","recent-mondavi","Mondavi Center · Jackson Hall",[38.53441284,-121.74855675],[38.5343738,-121.74878094],-0.08],
+  ["boston","recent-w24677646","Boston Common Visitor Information Center",[42.3553717,-71.0636988],[42.3554141,-71.0637954],-0.08],
+  ["beijing","recent-zhonghedian","Hall of Central Harmony · 中和殿",[39.9163908,116.39090519],[39.91638854,116.39079396],-0.08],
+  ["beijing","recent-baohedian","Hall of Preserving Harmony · 保和殿",[39.916847344,116.390774614],[39.917026941,116.390768417],-0.14],
+  ["mountain-view","recent-google-store","Google Store · West Entrance",[37.42176075,-122.08077525],[37.4217445,-122.0807166],-0.12],
+  ["chandigarh","recent-archchd","Chandigarh Architecture Museum",[30.74832213,76.78674124],[30.74822719,76.78682035],-0.08],
+  ["kyoto","recent-heisei","Kyoto National Museum · Heisei Chishinkan",[34.99021366,135.77254757],[34.99033958,135.77255504],-0.08],
+  ["berkeley","recent-peets","Peet’s Theatre",[37.871057061,-122.269501891],[37.871173846,-122.269526564],-0.08],
+  ["perth","recent-q4796833","Art Gallery of Western Australia",[-31.95030191,115.86065355],[-31.95038187,115.86071251],-0.08],
+  ["pasadena","recent-glanville","Glanville Courtyard",[34.13921824,-118.12708139],[34.13919937,-118.12676489],-0.08],
+  ["accra","recent-south-stands","Black Star Square · South Stands",[5.54661234,-0.19276792],[5.546532822,-0.193072186],-0.08],
+  ["rio","recent-q10333874","Museu do Amanhã",[-22.89492404,-43.17973348],[-22.89483118,-43.1796968],-0.08],
+  ["san-francisco","recent-thrive","Golden State Shop",[37.768483,-122.38790628],[37.76851941,-122.38793955],-0.08],
+  ["wellington","recent-q9292226","Wellington Museum",[-41.28518422,174.77822971],[-41.28519098,174.77817062],-0.08],
+  ["wellesley","recent-wang-north","Wang Campus Center · North Forum",[42.2948609,-71.3092085],[42.2947754021,-71.3091562986],-0.08],
+  ["los-angeles","recent-q105242136","Kaplan Hall",[34.07107951,-118.44117592],[34.07113494,-118.44117592],-0.08],
+  ["jaipur","recent-mubarak","Mubarak Mahal · Historic Textile Gallery",[26.92563065,75.82380907],[26.92573256,75.82361568],-0.08],
+  ["oslo","recent-w991730820","Ekeberg Pavilion",[59.89872143,10.76171001],[59.89875239,10.76163097],-0.08],
+  ["tokyo","recent-q1956181","Tokyo Metropolitan Theatre",[35.730136,139.708546],[35.730175,139.708446],-0.08],
+  ["paris","recent-q1710369","Église Notre-Dame-de-Lorette",[48.8760243,2.3387823],[48.876138,2.33882245],-0.08],
+  ["paris","recent-q2316919","St. Albertus Magnus",[48.868796,2.277672],[48.868815,2.277595],-0.08],
+  ["chandigarh","recent-q65337156","Le Corbusier Centre",[30.73001776,76.79945994],[30.72990238,76.79948097],-0.08],
+  ["palo-alto","recent-q7128498","Palo Alto Art Center",[37.44429564,-122.13892578],[37.44419763,-122.13892578],-0.08],
+  ["pasadena","recent-castlegr","Castle Green",[34.14395892,-118.14900041],[34.14387901,-118.14936519],-0.08],
+  ["accra","recent-q1967472","National Museum of Ghana",[5.56040342,-0.2063345],[5.56048371,-0.20634407],-0.08],
+  ["wellesley","recent-wfl","Wellesley Free Library",[42.296579376,-71.290538494],[42.296611608,-71.290559966],-0.08],
+  ["paris","recent-q656296","Jeu de Paume",[48.86601587,2.32346616],[48.86597433,2.32359245],-0.08],
+  ["rome","recent-q3868182","Museo di Roma in Trastevere",[41.88992682,12.46903796],[41.88998056,12.46899911],-0.08],
+  ["giza","recent-q23977421","Valley Temple of Khafre",[29.97486245,31.13868177],[29.97486245,31.13852084],-0.08],
+  ["seoul","recent-semoca","Seoul Museum of Craft Art · Information Building",[37.5764449,126.98330155],[37.57656322,126.98324776],-0.08],
+  ["chicago","recent-q4796889","Art Institute of Chicago",[41.879559,-87.624198],[41.87956078,-87.62405366],-0.08],
+  ["berkeley","recent-california-hall","California Hall",[37.87150977,-122.26030567],[37.871613087,-122.260266742],-0.08],
+  ["beijing","recent-qianqingmen","Gate of Heavenly Purity · 乾清门",[39.91749498,116.390721899],[39.917784147,116.390712472],-0.08],
+  ["beijing","recent-zuoyimen","Left Wing Gate · 左翼门",[39.915110663,116.391580069],[39.915447339,116.391568755],-0.08],
+  ["davis","recent-eps","Earth and Physical Sciences",[38.53559307,-121.75152569],[38.53552985,-121.75150374],-0.08],
+  ["oslo","recent-w115901299","Lunds hus",[59.89859828,10.75984551],[59.89859828,10.75975925],-0.08],
+  ["ube","recent-tokiwamuseum","Tokiwa Museum",[33.94860784,131.28205732],[33.94854146,131.28193496],-0.08],
+  ["perth","recent-aspects","Aspects of Kings Park",[-31.9602633,115.8433541],[-31.9602582,115.8432696],-0.08],
+  ["wellington","recent-begonia","Begonia House · Picnic Café",[-41.28092603,174.7695067],[-41.28097311,174.76948321],-0.08],
+  ["tokyo","recent-akizuki","秋月電子通商 · Akizuki Denshi",[35.69939178,139.76982799],[35.69936983,139.76982606],-0.08],
+  ["los-angeles","recent-kerckhoff","Kerckhoff Hall",[34.07048941,-118.44330719],[34.07048941,-118.44348013],-0.08],
+  ["tokyo","recent-q5363328","Radio Kaikan",[35.69813877,139.77195226],[35.69810277,139.77195135],-0.08],
+  ["seattle","recent-q21015906","Day 1",[47.61580048,-122.33990385],[47.615836,-122.33996398],-0.08],
+  ["berkeley","recent-bplcentral","Berkeley Public Library · Central Library",[37.868259487,-122.26880101],[37.868135282,-122.268776013],-0.08],
+  ["seattle","recent-w36869314","Westlake Center",[47.6114912,-122.3374378],[47.6116859,-122.3371971],-0.08],
+  ["stanford","recent-anderson","Anderson Collection at Stanford University",[37.43364665,-122.17042526],[37.43367725,-122.17053871],-0.08],
+  ["stanford","recent-cantor","Cantor Arts Center",[37.432935,-122.17034808],[37.43298937,-122.1706072],-0.08],
+  ["berkeley","recent-starr","C. V. Starr East Asian Library",[37.87357388,-122.25998007],[37.87356734,-122.26000847],-0.08],
+  ["berkeley","recent-mclaughlin","McLaughlin Hall",[37.873885,-122.258668],[37.87386,-122.258782],-0.08],
+  ["seattle","recent-space-needle","Space Needle",[47.62031315,-122.34931333],[47.62037109,-122.34931333],0],
+  ["seattle","recent-w360389738","SIFF Cinema Downtown",[47.61370356,-122.34135747],[47.61407242,-122.34124482],-0.08],
+  ["seattle","recent-w44130342","Nordstrom Downtown Seattle",[47.61191994,-122.33616061],[47.61194749,-122.33618574],-0.08],
+  ["seattle","recent-q1384356","Museum of Pop Culture",[47.62168503,-122.34886778],[47.62167799,-122.34872155],-0.08],
+  ["seattle","recent-westinsea","Westin Seattle",[47.6132061,-122.33814162],[47.61356112,-122.3381872],-0.08],
+  ["seattle","recent-w37056442","Seattle Central Library",[47.60650235,-122.33318129],[47.6065307,-122.3331133],-0.08],
+  ["seattle","recent-q3363536","Paramount Theatre",[47.61356021,-122.33175337],[47.61353785,-122.33173227],-0.08],
+  ["beijing","recent-kunninggong","Palace of Earthly Tranquility · 坤宁宫",[39.919217704,116.390647119],[39.919313015,116.39070291],-0.08],
+  ["beijing","recent-jiaotaidian","Hall of Union · 交泰殿",[39.91895366,116.39052089],[39.91908237,116.39064611],-0.08],
+  ["mountain-view","recent-q964035","Computer History Museum",[37.4146355,-122.0774777],[37.4145538,-122.0774308],-0.08],
+  ["rome","recent-q1090910","Museo di Roma · Palazzo Braschi",[41.89781766,12.47283209],[41.89774953,12.47283759],-0.08],
+  ["wellington","recent-q915603","Museum of New Zealand Te Papa Tongarewa",[-41.2904811,174.781256],[-41.2904395,174.7813889],-0.08],
+  ["singapore","recent-sgcity","National Gallery Singapore",[1.29119368,103.85199171],[1.29103237,103.85185733],-0.08],
+  ["seoul","recent-q486449","National Folk Museum of Korea",[37.58133855,126.97855645],[37.5814942,126.97856427],-0.08],
+  ["perth","recent-q4719402","State Library of Western Australia",[-31.94939649,115.86076727],[-31.94927076,115.86077072],-0.08],
+  ["seattle","recent-q65052357","re:Invent",[47.616428,-122.339232],[47.616438,-122.339153],-0.08],
+  ["seattle","recent-q21015905","Doppler",[47.61515344,-122.33864225],[47.615118,-122.33858202],-0.08],
+  ["seattle","recent-w379950576","SEA45 Meeting Center",[47.61518755,-122.33866557],[47.61526438,-122.33879603],-0.08],
+  ["seattle","recent-w893842128","Frontier",[47.61682627,-122.34059353],[47.61675232,-122.34069076],-0.08],
+  ["seattle","recent-w584763257","The Summit",[47.616603,-122.339305],[47.616638,-122.339366],-0.08],
+  ["san-francisco","recent-mbsfpl","Mission Bay Branch Library",[37.775491224,-122.393122132],[37.775468076,-122.393145561],-0.08],
+  ["seattle","recent-q7924349","Via6",[47.61548718,-122.34036193],[47.61543598,-122.34042894],-0.08],
+  ["","recent-aicc","Accra International Conference Centre",[5.55386122,-0.19368268],[5.55395417,-0.19359756],-0.08],
+  ["","recent-taihemen","Gate of Supreme Harmony · 太和门",[39.9132006,116.39110202],[39.91387293,116.39098341],-0.08],
+  ["","recent-brower","David Brower Center",[37.869535357,-122.266577497],[37.869451157,-122.266559883],-0.08],
+  ["","recent-bymca","Downtown Berkeley YMCA",[37.869186737,-122.269833369],[37.869272013,-122.269849647],-0.08],
+  ["","recent-magnes","The Magnes Collection of Jewish Art and Life",[37.869592723,-122.266843874],[37.869642386,-122.266854021],-0.08],
+  ["","recent-q20981944","Iziko Slave Lodge",[-33.9249416,18.42028861],[-33.92496517,18.42032131],-0.08],
+  ["","recent-q3112812","Government Museum and Art Gallery",[30.74893769,76.78703873],[30.74902787,76.7871949],-0.08],
+  ["","recent-nhchd","Natural History Museum",[30.74840643,76.7858549],[30.74833492,76.78584664],-0.08],
+  ["","recent-q2963292","Chicago Architecture Center",[41.888129,-87.623765],[41.888066,-87.623766],-0.08],
+  ["","recent-caa","Chicago Athletic Association",[41.881675,-87.624599],[41.881674,-87.62466],-0.08],
+  ["","recent-harris","Harris Theater for Music and Dance",[41.884249,-87.621907],[41.88418575,-87.62190789],-0.08],
+  ["","recent-q30593651","Manetti Shrem Museum of Art",[38.5335549,-121.7479721],[38.5335128,-121.7480736],-0.08],
+  ["","recent-buehler","Walter A. Buehler Alumni Center",[38.53501496,-121.74818099],[38.5350731,-121.74819788],-0.08],
+  ["","recent-q1668196","Museo Galileo",[43.76765183,11.25611161],[43.76767712,11.2560457],-0.08],
+  ["","recent-q388448","Museo Nazionale del Bargello",[43.7705022,11.257817],[43.7704932,11.257883],-0.08],
+  ["","recent-q657629","Palazzo Davanzati",[43.7702175,11.2528631],[43.7701816,11.2528619],-0.08],
+  ["","recent-q2565317","Firuz Ağa Camii",[41.00791828,28.97603046],[41.00785638,28.97609936],-0.08],
+  ["","recent-q114749","Sultan I. Ahmed Türbesi",[41.00709125,28.97728493],[41.00699793,28.97718797],-0.08],
+  ["","recent-sabhaniwas","Sabha Niwas · Diwan-e-Aam",[26.92649415,75.82454145],[26.92634111,75.82452804],-0.08],
+  ["","recent-sarvatobhadra","Sarvato Bhadra · Diwan-i-Khas",[26.9262581,75.82381086],[26.92634127,75.82383232],-0.08],
+  ["","recent-meiji","Meiji Kotokan · Exterior",[34.98999371,135.77254356],[34.98998561,135.77273973],-0.08],
+  ["","recent-chishaku","智積院 宝物館",[34.98794603,135.77506535],[34.98780701,135.77510959],-0.08],
+  ["","recent-q677561","Hammer Museum",[34.059009,-118.443929],[34.0590227,-118.4438774],-0.08],
+  ["","recent-muca","Museo Universitario de Ciencias y Arte · MUCA Campus",[19.33141564,-99.18768306],[19.33136212,-99.18767631],-0.08],
+  ["","recent-nezaccu","Sala Nezahualcóyotl",[19.31431251,-99.18504716],[19.31430746,-99.18476343],-0.08],
+  ["","recent-teatrosccu","Teatro Juan Ruiz de Alarcón · Foro Sor Juana Inés de la Cruz",[19.31362236,-99.18488156],[19.31360857,-99.18470989],-0.08],
+  ["","recent-mvlibrary","Mountain View Public Library",[37.39020835,-122.08339342],[37.39025005,-122.0833657],-0.08],
+  ["","recent-nvidiahq","NVIDIA Endeavor",[37.36991825,-121.96636362],[37.37009675,-121.96673799],-0.08],
+  ["","recent-q7313211","Rengstorff House",[37.431594,-122.0869879],[37.4315359,-122.0870411],-0.08],
+  ["","recent-shorebistro","Shoreline Lake Bistro",[37.4326995,-122.0879317],[37.4327513,-122.0880794],-0.08],
+  ["","recent-q1049423","Castle Clinton",[40.70348918,-74.01683763],[40.70350036,-74.01686735],-0.08],
+  ["","recent-ellis","Ellis Island National Museum of Immigration",[40.69887342,-74.0398514],[40.69900262,-74.03968673],-0.08],
+  ["","recent-fraunces","Fraunces Tavern Museum",[40.70348292,-74.01136219],[40.7034502,-74.01134935],-0.08],
+  ["","recent-giftpavilion","Liberty Island Gift Pavilion",[40.68978617,-74.04629758],[40.68972766,-74.04624676],-0.08],
+  ["","recent-customhouse","National Museum of the American Indian",[40.704561,-74.01374654],[40.70440381,-74.01374329],-0.08],
+  ["","recent-q55757596","MacArthur Park",[37.44295209,-122.16539973],[37.44300235,-122.16547966],-0.08],
+  ["","recent-meta","Meta sign",[37.48234974,-122.14992698],[37.482406,-122.149897],-0.08],
+  ["","recent-q66375424","Rinconada Library",[37.44471695,-122.13905454],[37.4447995,-122.13905454],-0.08],
+  ["","recent-xai","xAI Page Mill",[37.4159447,-122.148229],[37.41611605,-122.14856297],-0.08],
+  ["","recent-q726781","Musée de l’Orangerie",[48.8640093,2.3219246],[48.8639691,2.3220464],-0.08],
+  ["","recent-q820892","Petit Palais",[48.8660744,2.3142141],[48.8660654,2.3143913],-0.08],
+  ["","recent-q1429394","Saint-Germain-l’Auxerrois",[48.85956678,2.34074736],[48.8595469,2.34089417],-0.08],
+  ["","recent-nortonsimon","Norton Simon Museum",[34.14622539,-118.15888378],[34.14622539,-118.15942346],-0.08],
+  ["","recent-pasacity","Pasadena City Hall",[34.14765272,-118.14407993],[34.14769242,-118.14319342],-0.08],
+  ["","recent-vromans","Vroman’s Bookstore",[34.14599497,-118.13605875],[34.14604558,-118.13605875],-0.08],
+  ["","recent-q18347770","City of Perth Library",[-31.9550135,115.8612313],[-31.95517,115.86123],-0.08],
+  ["","recent-q10333798","Museu de Arte do Rio",[-22.89662406,-43.18203276],[-22.8967862,-43.18209802],-0.08],
+  ["","recent-q9762632","Teatro Riachuelo Rio",[-22.91220649,-43.17662975],[-22.9121845,-43.1766581],-0.08],
+  ["","recent-q1137391","Basilica di Santa Maria in Trastevere",[41.88944021,12.47038301],[41.889459,12.469936],-0.08],
+  ["","recent-arapacis","Museo dell’Ara Pacis",[41.90529742,12.47527496],[41.9056774,12.47533597],-0.08],
+  ["","recent-golden1mb","Golden 1 Credit Union",[37.76925498,-122.38949255],[37.76925067,-122.38956621],-0.08],
+  ["","recent-gusmb","Gus’s Community Market",[37.77432826,-122.3915002],[37.77431051,-122.39147455],-0.08],
+  ["","recent-sfplpotrero","Potrero Branch Library",[37.760011009,-122.39760909],[37.760036468,-122.397611167],-0.08],
+  ["","recent-sfmoma","SFMOMA",[37.785709215,-122.39991675],[37.785675363,-122.39995748],-0.08],
+  ["","recent-rutter","William J. Rutter Center",[37.768023939,-122.393586254],[37.768033042,-122.393450375],-0.08],
+  ["","recent-gwanghwa","Gyeongbokgung · Tickets",[37.57580813,126.97692441],[37.57587551,126.97692656],-0.08],
+  ["","recent-mmcaseoul","MMCA Seoul · Exhibition Hall",[37.57905523,126.98036652],[37.57893175,126.9803364],-0.08],
+  ["","recent-much198","National Museum of Korean Contemporary History",[37.57393534,126.97746943],[37.57394,126.978],-0.08],
+  ["","recent-peranakan267","Peranakan Museum",[1.29417758,103.84926854],[1.29421646,103.84920809],-0.08],
+  ["","recent-artshouse","The Arts House",[1.28851121,103.85126776],[1.28856957,103.851188],-0.08],
+  ["","recent-traitel","David and Joan Traitel Building",[37.42775254,-122.1682501],[37.42767625,-122.16786582],-0.08],
+  ["","recent-mcmurtry","McMurtry Building",[37.43246531,-122.17144463],[37.43270055,-122.17179475],-0.08],
+  ["","recent-stanart","Stanford Art Gallery",[37.42808467,-122.16817535],[37.42804649,-122.16798906],-0.08],
+  ["","recent-stanbook","Stanford Bookstore",[37.42490255,-122.16914987],[37.42487733,-122.16902482],-0.08],
+  ["","recent-maach","mAAch ecute Kanda Manseibashi",[35.69693084,139.77027114],[35.69717213,139.77050169],-0.08],
+  ["","recent-q9393080","秋葉原UDX · Akihabara UDX",[35.69979956,139.77264921],[35.69986657,139.7726577],-0.08],
+  ["","recent-q1620553","Hirshhorn Museum and Sculpture Garden",[38.8878532,-77.0227841],[38.8879107,-77.0228168],-0.08],
+  ["","recent-ngaeast","National Gallery of Art · East Building",[38.89134894,-77.01731734],[38.89135305,-77.01701731],-0.08],
+  ["","recent-ngawest","National Gallery of Art · West Building",[38.8907964,-77.0199001],[38.8911291,-77.0199001],-0.08],
+  ["","recent-usbg","United States Botanic Garden",[38.88832694,-77.01290219],[38.88829999,-77.01290219],-0.08],
+  ["","recent-q37311310","Washington Monument Lodge",[38.88947,-77.033298],[38.88947,-77.03336],-0.08],
+  ["","recent-walsh","Diana Chapman Walsh Alumnae Hall",[42.29485693,-71.31000961],[42.2948221,-71.31002155],-0.08],
+  ["","recent-q61066504","Cable Car Museum",[-41.28536653,174.76749981],[-41.2853441,174.7674799],-0.08],
+  ["","recent-q6830388","Michael Fowler Centre",[-41.28999324,174.77779414],[-41.28995167,174.77781677],-0.08],
+  ["","recent-wharewaka","Te Wharewaka o Pōneke · Whairepo Café",[-41.2891324,174.77948876],[-41.2891863,174.77958441],-0.08],
+  ["","recent-w258589302","Treehouse Visitor Centre",[-41.2822752,174.7662389],[-41.2822245,174.766257],-0.08]
+]){
+  const same=p=>p.areaId===id||metres(p.loc,loc)<.5;
+  if(recentWalks.some(same))continue;
+  const stop={...walk(id,name,loc,look,pitch),recentArea:true};
+  recentWalks.push(stop);
+  if(city&&recentDeck.length<100)recentDeck.push(stop);
+}
+// Reuse the precise public viewpoints for coordinate links. Don't draw
+// from the shuffled collection or affect the current Lucky deck.
+export function popularViewAt(loc){
+  for(const stop of cityCenters.values())if(metres(stop.loc,loc)<.2)return stop;
+  if(metres(howard.loc,loc)<.2)return howard;
+  for(const stop of recentWalks)if(metres(stop.loc,loc)<.2)return stop;
+  return destinations.find(p=>p.view?.streetView&&metres(p.loc,loc)<.2)??null;
+}
 // Allen owns the first two positions. Artists add routes in areaWalks,
 // never reorder these pins or promote their own stops into the showcase.
 const popularPinsByCity=['berkeley','huzhou'];
@@ -250,7 +474,27 @@ function coords(x,y){
 }
 // Project once when opening the atlas. The overlay shares the tile redraw
 // schedule and stays below the interactive pins, even at regional zoom.
-function detailLayer(svg,includeArt,buildings,frame,reviewed){
+function detailLayer(svg,includeArt,buildings,frame,reviewed,streets,devMap){
+  // The atlas pauses play. Only project the mounted snapshot on demand,
+  // in the current travel frame, below survey and reviewed overlays.
+  let drawStreets,streetGeneration;
+  if(includeArt&&streets){
+    const group=document.createElementNS(svg.namespaceURI,'g');
+    group.setAttribute('data-mounted-footprints','');
+    svg.append(group);
+    drawStreets=(cx,cy,scale,w,h)=>{
+      if(scale<256*2**16){group.style.display='none';return}
+      group.style.display='';
+      if(streetGeneration!==streets.generation){
+        group.replaceChildren();
+        const houses=streets.mountedOutlines().flatMap(layer=>layer.houses);
+        drawMounted=campusLayer(group,houses,project,frame);
+        streetGeneration=streets.generation;
+      }
+      drawMounted(cx,cy,scale,w,h);
+    };
+    let drawMounted;
+  }
   const drawCampus=campusLayer(svg,buildings,project);
   // The fixed campus and a streamed site may use different metre frames.
   // Keep the latter out of the permanent campus/entrance registry.
@@ -286,6 +530,8 @@ function detailLayer(svg,includeArt,buildings,frame,reviewed){
   if(includeArt){
     const overlay=document.createElementNS(svg.namespaceURI,'path');
     overlay.setAttribute('data-detail-tier','1');
+    // Art contours live in a sibling group. Hide only the installation dots.
+    if(!devMap)overlay.setAttribute('display','none');
     svg.insertBefore(overlay,hints);
     import('./artDetailLayer.js').then(({artRings})=>{
       if(closed||!svg.isConnected)return;
@@ -294,6 +540,7 @@ function detailLayer(svg,includeArt,buildings,frame,reviewed){
     }).catch(()=>{});
   }
   function draw(cx,cy,scale,w,h){
+    drawStreets?.(cx,cy,scale,w,h);
     drawCampus(cx,cy,scale,w,h);
     drawSite?.(cx,cy,scale,w,h);
     if(includeArt){
@@ -396,7 +643,7 @@ function areaDestination(area,group){
 }
 
 import {campusLayer} from './campusMap.js';
-export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false,buildings,reviewed){
+export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false,buildings,reviewed,streets){
   // A Journal pin opens the normal map with a pending trip. Keep its
   // detail layer and controls separate from the wildlife range overlay.
   const artPreview=range?.artPreview;
@@ -461,7 +708,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   const me=project(...frame.coords(px,pz)),images=new Map();
   let observations,areaZoom=10;
   // Gold development rings belong on the ordinary atlas, not on habitat maps.
-  const drawDetail=locationPreview||range?.taxon&&!range.material?null:detailLayer($('.atlas-detail'),!range,range?null:buildings,frame,reviewed);
+  // Diagnostic layers are local to this open map, never a saved preference.
+  const devMap=!range&&new URLSearchParams(location.search).get('dev')==='1';
+  const drawDetail=locationPreview||range?.taxon&&!range.material?null:detailLayer($('.atlas-detail'),!range,range?null:buildings,frame,reviewed,streets,devMap);
   // A street can have dozens of labelled segments, and a campus site may
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
@@ -525,6 +774,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   if(!range){
     for(const item of near)if(item.entry&&item.type==='campus')indexLandmark(item);
+    if(devMap)for(const item of recentWalks)indexLandmark(item);
     for(const item of authored)indexLandmark(item);
     for(const item of near)if(!detailItems.has(item))indexLandmark(item);
   }
@@ -727,6 +977,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(item===station){
       selected=null;trip.hidden=true;pages.hidden=filter.hidden=true;
       popular.setAttribute('aria-pressed','false');
+      recentButton?.setAttribute('aria-pressed','false');
       status.textContent=worldLabel(station.name);
       [cx,cy]=project(...station.loc);zoom=18;
       list.replaceChildren(stationMap(select,local));
@@ -739,6 +990,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(item.mall||item.directory){
       pages.hidden=filter.hidden=true;
       popular.setAttribute('aria-pressed','false');
+      recentButton?.setAttribute('aria-pressed','false');
       status.textContent=worldLabel(item.name);
       list.replaceChildren(item.directory?.render?item.directory.render(local,preview?null:frame.coords(px,pz)):
         item.directory?directoryPlan(item.directory,local,input.value,preview?null:frame.coords(px,pz)):mallPlan(item.mall,local));
@@ -808,9 +1060,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
   }
   $('.atlas-cancel').onclick=()=>{clearGuide();tilePreview?.abort();selected=null;trip.hidden=true;draw()};
-  travel.onclick=()=>{
-    const item=artById.get(selected?.artId)||selected;
-    if(!item||item.range||selected.pinOnly||item.pinOnly||travel.disabled)return;
+  travel.onclick=()=>depart(artById.get(selected?.artId)||selected);
+  function depart(item){
+    if(!item||item.range||selected?.pinOnly||item.pinOnly||travel.disabled)return;
     if(preview){preview.launch(travel,item);return}
     if(item.dive){
       close();
@@ -843,7 +1095,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180&&Math.abs(p.pitch)<=1.57&&p.dist>=1&&p.dist<=12);
   }
   function showViews(){
-    cancelSearch();popularOpen=categoryOpen=false;input.value='';
+    cancelSearch();deckOpen=categoryOpen=false;input.value='';
     results([], '');filter.hidden=true;list.replaceChildren();
     
     favorites.setAttribute('aria-pressed','true');
@@ -925,7 +1177,17 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   // The Denon arrival faces the gallery door, away from the glass pyramid.
   drafts([destinations.find(p=>p.buildingId==='louvre-court'),...galleries,station]);
   const areaCenters=popularOrder();
-  let popularOpen=!range,categoryOpen=false,page=0,collection=areaCenters,lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
+  let recentButton;
+  if(devMap&&recentDeck.length){
+    recentButton=document.createElement('button');
+    recentButton.type='button';
+    recentButton.className='atlas-recent';
+    recentButton.textContent=t('map.recent','Recent');
+    recentButton.setAttribute('aria-pressed','false');
+    recentButton.onclick=()=>browse(true,recentDeck);
+    popular.after(recentButton);
+  }
+  let deckOpen=!range,categoryOpen=false,page=0,collection=areaCenters,lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
   filter.setAttribute('aria-label',t('map.browse','Browse destinations'));
   filter.options[0].textContent=t('map.categories','Categories');
   let campuses=[],malls=[],mallPlan,directoryPlan,seafloor=[],bathymetry;
@@ -980,15 +1242,11 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   randomTravel.hidden=!!range;
   randomTravel.disabled=!areaCenters.length;
   randomTravel.onclick=()=>{
-    if(range||travel.disabled)return;
-    const all=areaCenters,here=frame.coords(px,pz);
-    const away=all.filter(p=>metres(p.loc,here)>25&&p.areaId!==selected?.areaId);
-    const pool=away.length?away:all;
-    if(!pool.length)return;
-    const pick=pool[Math.floor(Math.random()*pool.length)];
+    if(range||travel.disabled||randomTravel.disabled||!areaCenters.length||!view.isConnected)return;
     cancelSearch();
+    const pick=luckyStop(areaCenters,frame.coords(px,pz));
     selected=pick;
-    travel.click();
+    depart(pick);
   };
   Promise.all([ready,campusReady,artistReady]).then(()=>{
     if(!view.isConnected||selected||list.querySelector('section'))return;
@@ -1002,11 +1260,11 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     if(input.value.trim())local();
     else if(categoryOpen&&['Malls','Campuses'].includes(filter.value))filter.onchange();
-    else if(!preview&&!categoryOpen&&!popularOpen&&favorites.getAttribute('aria-pressed')!=='true'&&nearDirectories().length)local();
+    else if(!preview&&!categoryOpen&&!deckOpen&&favorites.getAttribute('aria-pressed')!=='true'&&nearDirectories().length)local();
   });
   filter.onchange=()=>{
     if(!filter.value)return browse(true);
-    categoryOpen=true;popularOpen=false;input.value='';
+    categoryOpen=true;deckOpen=false;input.value='';
     collection=filter.value==='Malls'?malls:destinations.filter(p=>!filter.value||p.category===filter.value);
     if(filter.value==='Campuses')collection=campuses.concat(collection);
     if(filter.value==='Sights')collection=[...galleries,...collection];
@@ -1017,7 +1275,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     tilePreview?.abort();selected=null;trip.hidden=true;status.textContent=title;
     favorites.setAttribute('aria-pressed','false');
     
-    popular.setAttribute('aria-pressed',String(paged&&popularOpen));
+    popular.setAttribute('aria-pressed',String(paged&&deckOpen&&collection===areaCenters));
+    recentButton?.setAttribute('aria-pressed',String(paged&&deckOpen&&collection===recentDeck));
     filter.hidden=!!input.value.trim()||!!range;
     pages.hidden=!paged||lastPage===0&&filter.value!=='Art';
     if(paged){
@@ -1029,9 +1288,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     list.scrollTop=0;$('.map-side').scrollTop=0;
     draw();
   }
-  function browse(showPopular){
-    input.value='';filter.value='';categoryOpen=false;popularOpen=showPopular;
-    collection=areaCenters;page=0;lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
+  function browse(showPopular,deck=areaCenters){
+    input.value='';filter.value='';categoryOpen=false;deckOpen=showPopular;
+    collection=deck;page=0;lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
     local();
   }
   popular.onclick=()=>browse(true);
@@ -1045,7 +1304,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(pages.hidden||e.target===input||!['PageUp','PageDown'].includes(e.key))return;
     e.preventDefault();e.stopPropagation();
     turn(e.key==='PageUp'?-1:1);
-    list.querySelector('button')?.focus({preventScroll:true});
+    list.querySelector(deckOpen?'.atlas-option':'button')?.focus({preventScroll:true});
   });
   function draw(){
     // Wait for a local selection before fetching any hidden street tiles.
@@ -1129,6 +1388,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       bands:for(let b=Math.floor((cy-extent)*4096);b<=Math.floor((cy+extent)*4096);b++){
         const band=landmarksByBand.get(b);if(!band)continue;
         for(const {item,pos,minZoom,art} of band){
+          if(!devMap&&!item.entry)continue;
           const dx=pos[0]-cx;
           if(zoom<minZoom||Math.abs(pos[1]-cy)>extent||Math.abs(dx-Math.round(dx))>span)continue;
           pin(pos,pinLabel(item),'waypoint',item,art?'art':'building');
@@ -1153,7 +1413,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     captions.sort((a,b)=>b.priority-a.priority||Number(captionSlots.has(b.el))-Number(captionSlots.has(a.el)));
     for(const {x,y,el,label,art,priority} of captions){
       const parts=label.split(' · ');
-      const name=art?label:priority&&label.length<=32?label:
+      const name=art?label:parts.at(-1)==='North Korea'&&parts.length>1?parts[0]:
+        priority&&label.length<=32?label:
         /^(San Francisco|New York|Paris|London|Tokyo)$/.test(parts.at(-1))?parts[0]:parts.at(-1);
       if(!widths.has(name))widths.set(name,Math.ceil(pen.measureText(name).width)+10);
       const half=widths.get(name)/2;
@@ -1295,10 +1556,14 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const listed=searchPlaces.filter(p=>p.buildingId&&words.every(w=>p.key.includes(w)));
     // USC already has an authored Bovard route. These two walks have no
     // separate search route, so retain them even outside the Popular list.
-    const cityStart=sfQuery(key)?sfStart:
+    const cityStart=pyongyangQuery(key)?mansudaeWalk:sfQuery(key)?sfStart:
       key.includes('valencia')&&terms.every(t=>fold(valencia.name).includes(t))?valencia:
       key.includes('battery')&&terms.every(t=>fold(battery.name).includes(t))?battery:null;
-    const starts=cityStart?[{...cityStart,key}]:[];
+    // A nearby building centroid can be behind the facade. Prefer the
+    // photographed outdoor approach for exact Pyongyang sight searches.
+    const approach=suggestions.find(p=>p.view?.streetView&&p.name.endsWith(' · Pyongyang · North Korea')&&
+      fold(p.name.split(' · ')[0])===key);
+    const starts=cityStart?[{...cityStart,key}]:approach?[{...approach,key}]:[];
     const candidates=[...starts,...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the
@@ -1306,6 +1571,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const art=candidates.filter(p=>p.artId),seenArt=new Set();
     return candidates.filter(p=>{
       if(starts.includes(p))return true;
+      if(approach&&(p===approach||p.key===key&&p.loc&&
+        Math.hypot(p.loc[0]-approach.loc[0],p.loc[1]-approach.loc[1])<.006))return false;
+      if(cityStart===mansudaeWalk&&p.name?.startsWith('Mansudae Grand Monument Approach'))return false;
       if(sfStart&&cityStart===sfStart&&(p===office||p.name===office.name))return false;
       if(!listed.includes(p)&&p.loc&&listed.some(q=>sameArrival(p,q)))return false;
       if(!p.artId&&art.includes(pyramidMatch(p)))return false;
@@ -1326,10 +1594,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   function local(){
     cancelSearch();
     const text=input.value.trim();
-    if((popularOpen||categoryOpen)&&!text){
+    if((deckOpen||categoryOpen)&&!text){
       const start=page*pageSize;
       const first=collection.slice(start,start+pageSize);
-      results(first,popularOpen||collection.length?'':t('map.noFloor','No floor maps available.'),true);
+      results(first,deckOpen||collection.length?'':t('map.noFloor','No floor maps available.'),true);
       if(categoryOpen&&filter.value==='Art')artPage(start,first);
       return;
     }

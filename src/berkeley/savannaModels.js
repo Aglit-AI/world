@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {box as solid} from '../climb/solids.js';
 import {addBench} from '../benches.js';
+import {G} from '../core.js';
 import {glazing} from './monumentGlazing.js';
 import {sculpture} from './artGeometry.js';
 
@@ -16,7 +17,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
+export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1],iron='#45515a';
   const rust='#90442a',corten='#653626',lightRust='#b66135';
@@ -639,6 +640,7 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         star(0,22.23,1.53,2.13,ink,.18);
       }
       frame(0,0,turn);
+      if(outlineOnly)break;
       // Roundabout basins, OSM 527627551/2. Keep the axial drive clear.
       for(const a of [-26,27]){
         const g=grade(a,0);
@@ -665,19 +667,37 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
     }
     case 'savanna-169866122':{
       const turn=.201+PI,ivory='#f5efdf',sand='#dfc695',steel='#596166',ochre='#b69967';
-      if(stand?.way===169866129){
-        // West of the Arch. OSM 169866129, within pedestrian way 11529315.
+      // Both inner returns frame the arrival. See accra378.md for image
+      // provenance. Private reviewing levels have no invented approach.
+      const eastStand=stand?.way===169866130;
+      const shelter=(yaw,covers)=>{
+        if(!store||!parent)return;
+        const root=new T.Group();
+        root.position.set(x,base,z);root.rotation.y=yaw;parent.add(root);
+        const register=()=>{(G.sys.rainCovers??=new Map()).set(root,covers)};
+        const retire=()=>G.sys.rainCovers?.delete(root);
+        parent.addEventListener('added',register);
+        parent.addEventListener('removed',retire);
+        register();
+      };
+      if(stand?.way===169866129||eastStand){
+        // OSM 169866129 / 169866130, within pedestrian way 11529315.
         // HACSA Independence Square, stands and canopy. Retain the prior
         // six bays and fifteen tiers as estimates. No enclosed rooms.
         const {yaw,width:w,depth:d}=stand,c=cos(yaw),s=sin(yaw);
         frame(0,0,yaw);
         const bay=(w-2)/6,end=3*bay,lip=d/2-.54,back=lip-12.6;
         const datum=grade(0,lip),rise=.174,top=datum+31*rise;
-        const roof=datum+9.18,frames=[];
-        function support(a,b,width,depth,lo,hi,stair=false){
+        // Both inner roofs at Independence Square. Open stands per HACSA.
+        // Lanoo's under-canopy view shows the projecting pale rafters.
+        // Keep the existing slope. Fit the beam to the underside of the sheet.
+        const roof=datum+9.18,frames=[],pitch=.046;
+        const soffit=v=>roof+v*Math.tan(pitch)-.17/cos(pitch);
+        shelter(yaw,[{x:0,z:0,w,t:d,bottom:datum-1,top:roof-.17}]);
+        function support(a,b,width,depth,lo,hi,stair=false,crossbar=false){
           if(store)store.add(solid(x+offset.x+a*c+b*s,z+offset.z+b*c-a*s,
             width/2,depth/2,yaw,base+offset.y+lo,base+offset.y+hi,
-            'smooth',{fixed:true,noGrip:true,stair}));
+            'smooth',{fixed:true,noGrip:true,stair,crossbar}));
         }
         // Land on the terrain at the central aisle. Where the apron drops
         // away, split the first rise into short additional concrete steps.
@@ -694,11 +714,11 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         }
         // A stepped soffit under the open rake. Each concrete slab owns
         // precisely one footprint. The outer 0.72 m is the half aisle.
-        const slabAt=(l,r,b,y,ink,aisle)=>{
+        const slabAt=(l,r,b,y,ink,aisle,depth=.42)=>{
           const u=(l+r)/2,width=r-l,lo=b>lip-1.3?
             Math.min(y-.56,grade(u,b)-.24):y-.56;
-          block(u,(lo+y)/2,b,width,y-lo,.42,ink);
-          support(u,b,width,.42,lo,y,aisle);
+          block(u,(lo+y)/2,b,width,y-lo,depth,ink);
+          support(u,b,width,depth,lo,y,aisle);
         };
         for(let j=0;j<15;j++){
           const b=lip-.84*j-.21,h=datum+(2*j+1)*rise;
@@ -708,13 +728,17 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
             slabAt(l,r,b-.42,h+rise,paleStone,true);
             if(i===3)continue;
             const a=u+bay/2,len=bay-1.44;
-            slabAt(r,u+bay-.72,b-.42,h+2*rise,j%3?stand.seat:'#596c59',false);
-            // Narrow painted return on the vertical face of each bench.
-            face([[r,h+.28,b-.209],[u+bay-.72,h+.28,b-.209],
-              [u+bay-.72,h+.312,b-.209],[r,h+.312,b-.209]],'#87937e');
+            // South returns 169866129 and 169866130. Keep the rear line, risers and
+            // .84 pitch. Allow a standing footway at the seat face.
+            // Estimated section, not a surveyed bench dimension.
+            const inset=.10,seatZ=b-.42-inset/2,paint=b-.209-inset;
+            slabAt(r,u+bay-.72,b-.21-inset/2,h,j%2?'#a8a091':'#aba496',true,inset);
+            slabAt(r,u+bay-.72,seatZ,h+2*rise,j%3?stand.seat:'#596c59',false,.42-inset);
+            face([[r,h+.28,paint],[u+bay-.72,h+.28,paint],
+              [u+bay-.72,h+.312,paint],[r,h+.312,paint]],'#87937e');
             if(store&&offset)frames.push(new T.Matrix4().makeRotationY(yaw)
               .scale(new T.Vector3(len/2.78,2*rise/.52,1))
-              .setPosition(x+a*c+(b-.42)*s,base+h,z+(b-.42)*c-a*s));
+              .setPosition(x+a*c+seatZ*s,base+h,z+seatZ*c-a*s));
           }
         }
         if(frames.length){
@@ -722,7 +746,23 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
           function attach(){
             if(mounted)return;
             mounted=true;
-            for(const m of frames)addBench(parent,m,offset);
+            for(const m of frames){
+              // Only the tread directly in front or the active seat can
+              // reattach. Approaches from the back and adjacent rows fail.
+              const e=m.elements;
+              addBench(parent,m,offset,{get inside(){
+                const player=G.player,p=player?.pos;
+                if(!p||Math.abs(p.y-offset.y-e[13])>.21)return false;
+                const u=p.x-offset.x-e[12],v=p.z-offset.z-e[14];
+                const front=u*s+v*c,along=u*c-v*s;
+                const radius=player.shape?.r||.4;
+                if(Math.abs(along)>.5*(bay-1.44)-Math.max(.30,radius))return false;
+                // The same standing spot is restored by benches.stand().
+                // Keep this seat live through its interpolation and remount.
+                if(player.seat?.bench)return Math.abs(front)<.69;
+                return front>=.16+radius-1e-6&&front<=.68;
+              }});
+            }
           }
           parent.addEventListener('added',attach);
           parent.addEventListener('removed',()=>{mounted=false});
@@ -732,13 +772,15 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         // shaft behind the rake and carry the cantilever above head level.
         for(let i=-3;i<=3;i++){
           const u=i*bay,b=back-.91,h=grade(u,b)-.26;
-          block(u,(roof-.37+h)/2,b,.48,roof-.37-h,.54,cream);
-          support(u,b,.48,.54,-Infinity,roof-.37);
-          bar([u,roof-1.12,b],[u,roof-.08,lip],.34,.36,ivory);
-          for(let j=0;j<5;j++){
-            const len=(lip-b)/5,y=roof-1.12+j*1.04/5;
-            support(u,b+(j+.5)*len,.34,len,y-.19,y+.40);
-          }
+          const cap=soffit(b),v=(b+lip)/2,len=lip-b,thick=.36/cos(pitch);
+          block(u,(cap+h)/2,b,.48,cap-h,.54,cream);
+          support(u,b,.48,.54,-Infinity,cap);
+          // Tilted box and contact use the same rise. Bury the joint 5 mm
+          // inside the roof to prevent a coincident exposed top face.
+          block(u,soffit(v)-thick/2+.005,v,.34,.36,len/cos(pitch),ivory,0,0,-pitch);
+          if(store)store.add(solid(x+offset.x+u*c+v*s,z+offset.z+v*c-u*s,
+            .17,len/2,yaw,base+offset.y+cap+.005-thick,base+offset.y+cap+.005,
+            'smooth',{fixed:true,noGrip:true,tilt:len*Math.tan(pitch),thick}));
           if(i===3)continue;
           const a=u+bay/2;
           for(const v of [back+.21,back+5.25]){
@@ -747,10 +789,19 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
             block(a,(head+foot)/2,v,.43,head-foot,.4,cream);
             support(a,v,.43,.4,-Infinity,head);
           }
-          const beamY=j=>datum-.49+(top-.37-datum)*j/15;
-          const beamZ=j=>lip-.42-j*(12.6-.63)/15;
-          bar([a,beamY(0),beamZ(0)],[a,beamY(15),beamZ(15)],.34,.4,sand);
-          for(let j=0;j<15;j++)support(a,(beamZ(j)+beamZ(j+1))/2,.34,.798,beamY(j)-.2,beamY(j+1)+.2);
+          // Match the rise of the stepped slabs. The old last contact
+          // reached 178 mm above the footway in the middle of each bay.
+          // Retain the two pier lines and bear into the .56 m slabs.
+          const toe=lip-.42,heel=back+.21,span=toe-heel,mid=(toe+heel)/2;
+          const beamTop=z=>datum+rise+(lip-z)*rise/.42-.41;
+          const low=beamTop(toe),high=beamTop(heel),depth=.40;
+          plate([[a-.17,low,toe],[a+.17,low,toe],
+            [a+.17,high,heel],[a-.17,high,heel]],[0,-depth,0],sand,sand);
+          // Local +z points downhill in this stand. Reverse both axes
+          // so the sloped solid starts at the toe and rises to the rear.
+          if(store)store.add(solid(x+offset.x+a*c+mid*s,z+offset.z+mid*c-a*s,
+            .17,span/2,yaw+PI,base+offset.y+low-depth,base+offset.y+low,
+            'smooth',{fixed:true,noGrip:true,tilt:high-low,thick:depth}));
         }
         // Continuous rails along both returns and across the rear edge.
         for(const k of sides){
@@ -760,16 +811,31 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
             block(u,y+.44,b,.08,1.22,.08,steel);
             if(j===15)continue;
             for(const t of [.53,1.04])beam([u,y+t,b],[u,y+t+2*rise,b-.84],.037,steel);
-            support(u,b-.42,.09,.84,y-.22,y+1.42);
+            {
+              support(u,b,.08,.08,y-.17,y+1.05);
+              for(const t of [.53,1.04])for(let q=0;q<3;q++){
+                const h=y+t+2*rise*q/3;
+                support(u,b-.14-.28*q,.074,.28,h-.037,h+2*rise/3+.037,false,true);
+              }
+            }
           }
         }
         for(const t of [.53,1.04])block(0,top+t,back-.045,2*end,.07,.07,steel);
         for(let n=-15;n<=15;n++)block(n*end/16,top+.43,back-.045,.065,1.22,.065,steel);
-        support(0,back-.045,2*end,.08,top-.22,top+1.08);
-        block(0,roof,0,w,.34,d,ivory,0,0,-.046);
+        {
+          for(const k of sides)support(k*(end+.045),back,.08,.08,top-.17,top+1.05);
+          for(let n=-15;n<=15;n++)support(n*end/16,back-.045,.065,.065,top-.18,top+1.04);
+          for(const t of [.53,1.04])support(0,back-.045,2*end,.07,top+t-.035,top+t+.035,false,true);
+        }
+        block(0,roof,0,w,.34,d,ivory,0,0,-pitch);
         for(let j=0;j<3;j++)block(0,roof+.59-.22*j,d/2+.07,w,.22,.17,['#a93c33','#deb83f','#257455'][j]);
         star(0,roof+.37,d/2+.155,.31,black,.045);
-        support(0,0,w,d,roof-.54,roof+.7);
+        {
+          if(store)store.add(solid(x+offset.x,z+offset.z,w/2,d*cos(pitch)/2,yaw,
+            base+offset.y+roof-d*sin(pitch)/2-.17,base+offset.y+roof-d*sin(pitch)/2+.17,
+            'smooth',{fixed:true,tilt:d*sin(pitch),thick:.34}));
+          support(0,d/2+.07,w,.17,roof+.04,roof+.70);
+        }
         break;
       }
       if(stand){
@@ -811,6 +877,21 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         break;
       }
       frame(0,0,turn);
+      // Accra parade front: bare side masts and the curved reviewing
+      // platform seen from the court. Positions and section estimated.
+      // https://news.delta.com/spotlight/ghana
+      // https://commons.wikimedia.org/wiki/File:Independence_Square_-_Accra,_Ghana1.jpg
+      shelter(turn,[{x:0,z:0,w:34.6,t:12.76,bottom:-1,top:5.16},
+        {x:0,z:9.36,w:8.54,t:5.96,bottom:-1,top:5.16},
+        {x:0,z:10.75,w:8.28,t:8.28,bottom:5.98,top:10.66,oval:true}]);
+      if(!outlineOnly)for(const k of sides){
+        const a=k*34,b=11,g=grade(a,b)+.082;
+        disk(a,b,g-.25,.52,.42,ivory,.34,16);
+        disk(a,b,g+.27,.16,.24,steel,.24,16);
+        disk(a,b,g+.43,20.72,.118,ivory,.066,12);
+        oval(a,g+21.22,b,.103,.11,.103,ochre);
+        post(a,b,.42,g+.27);post(a,b,.24,g+.43,g+.27);post(a,b,.118,g+21.33,g+.43);
+      }
       // Paired arch webs. Sweep the four skins continuously without caps
       // between segments. Crown channels follow the curve on both elevations.
       const edge=(t,f)=>[(25.32-4.05*f)*t,(30-2.59*f)*(1-t*t)-.26*t*t];
@@ -854,6 +935,37 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         rail(0,k*8.73,15.83,50.1);
         for(const l of sides)beam([k*4.1,5.97,l>0?12:9],[k*1.2,15.21,8.76],.066,steel);
       }
+      // Follow the projecting balcony, including the angled end returns.
+      // Keep the underside open. Crossbars are separate elevated contacts.
+      const rim=[[-4.27,6.29],...nose,[4.27,6.29]];
+      for(let i=1;i<rim.length;i++){
+        const [a,b]=rim[i-1],[u,v]=rim[i],w=Math.hypot(u-a,v-b);
+        const yaw=Math.atan2(b-v,u-a),n=Math.ceil(w/1.15);
+        for(let j=0;j<n;j++){
+          const p=a+(u-a)*j/n,q=b+(v-b)*j/n;
+          block(p,6.485,q,.056,1.01,.056,steel);
+          contact(p,q,.056,.056,6.99,0,5.98);
+        }
+        for(const h of [6.46,6.97]){
+          block((a+u)/2,h,(b+v)/2,w+.02,.056,.06,steel,yaw);
+          const angle=turn+yaw;
+          if(store)store.add(solid(x+offset.x+(a+u)*.5*cos(turn)+(b+v)*.5*sin(turn),
+            z+offset.z+(b+v)*.5*cos(turn)-(a+u)*.5*sin(turn),
+            (w+.02)/2,.03,angle,offset.y+base+h-.028,offset.y+base+h+.028,
+            'smooth',{fixed:true,crossbar:true}));
+        }
+        block((a+u)/2,5.84,(b+v)/2,w,.115,.074,ivory,yaw);
+      }
+      block(4.27,6.485,6.29,.056,1.01,.056,steel);
+      contact(4.27,6.29,.056,.056,6.99,0,5.98);
+      // Disc and tapered cap share one underside. The central fastening
+      // and radial seams are visible on foot beneath the suspended shade.
+      post(0,10.75,4.14,10.83,10.66);
+      for(let i=0;i<6;i++)post(0,10.75,4.14-3.76*i/6,
+        10.83+1.43*(i+1)/6,10.83+1.43*i/6);
+      disk(0,10.75,10.58,.08,.32,steel,.32,24);
+      around(24,t=>beam([.32*cos(t),10.653,10.75+.32*sin(t)],
+        [4.11*cos(t),10.653,10.75+4.11*sin(t)],.019,shade,.019,5));
       disk(0,10.75,10.66,.17,4.14,ivory,4.14,32);
       disk(0,10.75,10.83,1.43,4.14,ivory,.38,32);
       // Deep upper bridge, cantilevered eaves and the offset window bank.
@@ -872,6 +984,8 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         for(const k of sides){
           deck(a,15.83,k*b,w,2.39,.22,cream);
           block(a,20.33,k*b,w,.44,.22,ivory);
+          contact(a,k*b,w,.18,20.11,0,18.22);
+          contact(a,k*b,w,.22,20.55,0,20.11);
           for(let i=0;i<=6;i++)block(a+w*(i/6-.5),19.165,k*b,.072,1.89,.18,steel);
           for(let i=0;i<6;i++)block(a+w*((i+.5)/6-.5),19.14,k*b,w/6-.072,.064,.18,steel);
           const p=(dx,y)=>panePoint(a+dx*w/2,y,k*b);
@@ -885,6 +999,7 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
         disk(u,6.88,20.39,.16,.16,steel,.16,10);
         disk(u,6.88,20.362,.028,.12,alabaster,.12,10);
       }
+      if(outlineOnly)break;
       // White parade alignment stripe on the square, following the street
       // grade. The public plaza itself remains with the terrain renderer.
       grid(42,1,(u,v)=>{

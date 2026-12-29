@@ -44,6 +44,18 @@ for (const [edge, base] of [[landing, 0], [upper, 0.5]]) {
   for (const side of [-1, 0, 1]) {
     const x = side*3.9, width = side ? 1 : 2.4;
     const shoulder = base + (side ? .85 : .56);
+    if (!side && edge===landing) {
+      // Retain the original 2.4 m divider and both 2.2 m walking lanes.
+      // Recess only the central bed. The relief spans the three treads.
+      for (const k of [-1,1])
+        granite(.9*k,edge,edge+3*tread,.6,base,shoulder,'#b3a591');
+      for(let i=0;i<16;i++){
+        const u=i/16,v=(i+1)/16;
+        granite(0,edge+u*3*tread,edge+v*3*tread,1.2,base,slabY(v)-.002,'#b3a591');
+      }
+      granite(0,edge-.68,edge,width,base+.5,shoulder+.21,'#d7cbb6');
+      continue;
+    }
     granite(x, edge, edge+3*tread, width, base, shoulder, '#b3a591');
     granite(x, edge-.68, edge, width, base+.5, shoulder, '#b3a591');
     granite(x, edge-.68, edge+tread, width, shoulder, shoulder+.21, '#d7cbb6');
@@ -96,6 +108,10 @@ markers((x,z,i)=>{
 
 // One texture and one draw for all the south-facing carved inscriptions.
 function inscriptions(T,node) {
+  const stone=phoenixStone(T);
+  stone.rotation.y=-yaw;
+  stone.position.set(-s*dapdoZ,0,c*dapdoZ);
+  node.add(stone);
   const canvas = document.createElement('canvas');
   canvas.width = 96*ranks.length;
   canvas.height = 256;
@@ -159,6 +175,11 @@ hall.parts.push({b:[-gate*s,gate*c,16.52,9.37,yaw],y:[5.86,9.5],w:'#9d4839',seou
 
 const walks=hall.parts.filter(p=>p.walk).sort((a,b)=>b.y[1]-a.y[1]);
 hall.seoul = {
+  dapdo(group,cx,cz,viewBase){
+    const point=z=>[cx-s*z,cz+c*z];
+    const [x,z]=point(dapdoZ);
+    return {id:'seoul-geunjeongjeon-dapdo',group,x,z,radius:.6,view:point(19.65),viewBase};
+  },
   inscriptions,
   paved(e,n) {
     return Math.abs(c*e+s*n)<47 && c*n-s*e>11 && c*n-s*e<84;
@@ -185,5 +206,110 @@ hall.seoul = {
     });
   }
 };
+
+// Lower south dapdo. Hand-drawn height field, no photographic texture.
+// https://encykorea.aks.ac.kr/Article/E0002442
+// https://www.donga.com/news/Culture/article/all/20180529/90307216/1
+const dapdoZ=landing+1.5*tread;
+function slabY(v){return .746-.30*v;}
+export function phoenixStone(T){
+  // One scalloped reserve, interlocked birds and cloud scrolls. Draw in
+  // plan with north at the top. Values encode relative relief height.
+  const canvas=document.createElement('canvas'),N=160;
+  canvas.width=canvas.height=N+1;
+  const pen=canvas.getContext('2d');
+  pen.translate(N/2+.5,N/2+.5);
+  pen.scale(N/200,N/200);
+  pen.lineJoin=pen.lineCap='round';
+  function cut(d,width,h,fill=false){
+    const path=new Path2D(d);
+    pen.lineWidth=width;
+    pen.strokeStyle=pen.fillStyle='rgb('+h+','+h+','+h+')';
+    if(fill)pen.fill(path);
+    pen.stroke(path);
+  }
+  pen.fillStyle='#888';
+  pen.fillRect(-102,-102,204,204);
+  const frame='M0 -90 Q36 -90 46 -69 Q89 -60 90 0 Q89 60 46 69 Q36 90 0 90 Q-36 90 -46 69 Q-89 60 -90 0 Q-89 -60 -46 -69 Q-36 -90 0 -90Z';
+  cut(frame,7,217,true);
+  cut(frame,1.8,64,true);
+  for(let j=0;j<2;j++){
+    pen.save();
+    pen.rotate(j*Math.PI);
+    cut('M-88 -53 Q-94 -87 -63 -88 Q-48 -88 -55 -80 Q-70 -73 -68 -82',3,202);
+    cut('M-13 -5 C-31 -9 -26 -26 -16 -22 C-7 -16 -21 -12 -20 -18 M-5 -32 C9 -35 9 -15 19 -22 C28 -29 16 -34 16 -28',4,145);
+    // Three ribbon tail feathers sweep past the opposing crest.
+    for(let k=0;k<3;k++){
+      pen.save();pen.translate(0,k*6);
+      cut('M-56 -27 Q-34 -87 16 -81 Q39 -77 35 -65 Q28 -59 25 -68',5,159+k*16);
+      cut('M-54 -27 Q-34 -84 14 -80',1.4,99);
+      pen.restore();
+    }
+    cut('M-49 -33 C-75 -10 -55 12 -35 6 Q-11 3 -10 -17 Q-22 0 -30 -11Z',4,185,true);
+    for(let k=0;k<7;k++){
+      pen.save();pen.translate(-39,1);pen.rotate(.17*k-.16);
+      cut('M0 0 Q-23 20 -17 48 Q-5 40 3 2Z',2,118,true);
+      cut('M0 0 Q-15 22 -16 45',4,209-k*6);
+      pen.restore();
+    }
+    cut('M-52 -10 C-75 -36 -63 -51 -46 -54 C-28 -56 -29 -38 -18 -38',10,202);
+    cut('M-39 -52 Q-48 -66 -34 -70 M-35 -49 Q-30 -65 -22 -61',3,221);
+    cut('M-27 -44 L-10 -35 L-23 -35Z',2,231,true);
+    cut('M-36 -46 l1 0',5,85);
+    for(let r=0;r<3;r++)for(let i=0;i<4;i++){
+      pen.save();pen.translate(-56+i*7+r*2,-25+r*7);
+      cut('M0 0 Q2 7 6 1',2,133);pen.restore();
+    }
+    pen.restore();
+  }
+  // A small taegeuk in the reserve and five-petalled plum blossoms.
+  cut('M-8 0 A8 8 0 1 0 8 0 A8 8 0 1 0 -8 0Z',2,185,true);
+  cut('M-8 0 C-8 -6 0 -6 0 0 C0 6 8 6 8 0',2.2,72);
+  for(const x of [-81,81])for(const y of [-81,81]){
+    pen.save();pen.translate(x,y);
+    for(let j=0;j<5;j++){
+      pen.rotate(Math.PI*2/5);
+      cut('M0 0 Q-7 -11 0 -10 Q7 -11 0 0Z',1,202,true);
+    }
+    cut('M0 0 h.1',4,88);
+    pen.restore();
+  }
+  const samples=pen.getImageData(0,0,N+1,N+1).data;
+  const pos=[],rgb=[],index=[],color=new T.Color();
+  function vertex(x,y,z,tone){
+    color.setHex(0xcac2b4).multiplyScalar(tone);
+    rgb.push(color.r,color.g,color.b);pos.push(x,y,z);
+  }
+  const span=3*tread;
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+    const u=i/N,v=j/N,q=j*(N+1)+i;
+    const noise=Math.sin(q*437.3+i*29.1)*.047+Math.sin(q*.413)*.024;
+    const relief=samples[q*4]/255;
+    vertex((u-.5)*1.2,slabY(v)+relief*.028+noise*.009,(v-.5)*span,.91+noise+relief*.105);
+    if(i<N&&j<N)index.push(q,q+N+1,q+1,q+1,q+N+1,q+N+2);
+  }
+  // Stone returns meet the stepped bed. The same closed outline survives
+  // in the journal when the stair assembly is absent.
+  const rim=[];
+  for(let i=0;i<N;i++)rim.push(i);
+  for(let i=0;i<N;i++)rim.push(i*(N+1)+N);
+  for(let i=N;i>0;i--)rim.push(N*(N+1)+i);
+  for(let i=N;i>0;i--)rim.push(i*(N+1));
+  const bottom=pos.length/3;
+  vertex(0,.325,0,.83);
+  for(let i=0;i<rim.length;i++){
+    const a=rim[i],b=rim[(i+1)%rim.length],k=pos.length/3;
+    for(const n of [a,b])vertex(pos[n*3],.325,pos[n*3+2],.84);
+    index.push(a,b,k,k,b,k+1,bottom,k,k+1);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}));
+  mesh.receiveShadow=true;
+  return mesh;
+}
 
 export default hall;

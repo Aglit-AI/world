@@ -751,6 +751,16 @@ function updateHud(dt) {
     flightWarm=true;
     import('./space/index.js').catch(()=>{flightWarm=false;});
   }
+  // Start one cancellable preparation for either space mount.
+  // The actual switch still requires 120 m and a live climb.
+  if(!launching&&!ascent&&upward&&G.player.ride?.space&&canSwitchToSpace(false,50)){
+    const ride=G.player.ride;
+    const pending=import('./space/index.js').then(flight=>flight.departureModel()).catch(()=>null);
+    ascent={ride,pending};
+  }
+  if(ascent&&(G.player.ride!==ascent.ride||G.player.grounded||G.sys.space||G.player.state!=='glide'||!canSwitchToSpace(false,30))){
+    ascent.pending.then(model=>model?.discard());ascent=null;
+  }
   if (!G.sys.space && (G.player.grounded || (G.player.state==='glide' &&
       ((!G.intent.jumpHeld && !upward) || !highFlight)))) climbArmed=true;
   const burning=p.ride?.space&&(G.intent.boost||G.intent.moveZ>.05||p.ride.takingOff);
@@ -1350,15 +1360,23 @@ const MARK_ICON = { quest: ['quest', '#ffc83a'], turnin: ['check', '#3fd0c0'], s
 function updateNpcTags() {
   const npcs = G.npcs, p = G.player.pos, fr = ui.frame;
   let used = 0;
-  for (let i = 0; i < npcs.length && used < NTAG_MAX; i++) {
-    const n = npcs[i];
+  // A passing driver borrows one speech tag without joining the persistent
+  // NPC list. Keep the line readable when the impact turns the camera away.
+  const speaker = G.trafficSpeaker;
+  for (let i = speaker ? -1 : 0; i < npcs.length && used < NTAG_MAX; i++) {
+    const n = i < 0 ? speaker : npcs[i];
     if (n.visible === false || n.down) continue;
     const dx = n.x - p.x, dz = n.z - p.z, d2 = dx * dx + dz * dz;
     const bark = n.bark && n.bark.t > 0 && n.bark.text ? n.bark.text : '';
-    if (d2 > 3600 || (d2 > 144 && !n.marker && !bark)) continue;
+    if (i >= 0 && (d2 > 3600 || (d2 > 144 && !n.marker && !bark))) continue;
     const def = n.def || NPCS[n.id];
     const ht = (def && def.model && def.model.height) || (n.humanoid && n.humanoid.height) || (def && def.hero && HEROES[def.hero] ? HEROES[def.hero].model.height : 1.6);
-    if (!project(n.x, n.y + ht + 0.3, n.z)) continue;
+    if (i < 0) {
+      if (!project(n.x, n.y + ht + .3, n.z) || _px < 86 || _px > ui.vw - 86 || _py < 106 || _py > ui.vh - 44) {
+        if(n.hello)continue;
+        _px = ui.vw * .5; _py = Math.max(112, ui.vh * .29);
+      }
+    } else if (!project(n.x, n.y + ht + 0.3, n.z)) continue;
     if (_px < -60 || _px > ui.vw + 60 || _py < -30 || _py > ui.vh + 30) continue;
     const t = ntags[used++];
     t.seen = fr;
@@ -1366,7 +1384,7 @@ function updateNpcTags() {
     const mk = n.saw ? 'saw' : n.marker || '';
     if (t.markKey !== mk) { t.markKey = mk; t.mark.innerHTML = MARK_ICON[mk] ? icon(MARK_ICON[mk][0], MARK_ICON[mk][1]) : ''; setShow(t.mark, !!MARK_ICON[mk]); }
     if (t.barkTxt !== bark) { t.barkTxt = bark; if (bark) setTxt(t.bark, bark); setCls(t.bark, 'on', !!bark); }
-    setCls(t.name, 'on', d2 < 100);
+    setCls(t.name, 'on', i < 0 || d2 < 100);
     setTx(t.el, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
     setOp(t.el, 1);
   }
@@ -1690,6 +1708,7 @@ const menu = {
   sel: { inv: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
+  caltrain: ['Caltrain', 'map'],
   privateParty: ['Private party','heart'],
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
@@ -1787,6 +1806,7 @@ function renderMenuFrame() {
     return;
   }
   let name = id === 'business' ? menu.arg.name : t('menu.' + id, meta[0]);
+  if (id === 'caltrain' && menu.arg?.title) name = menu.arg.title;
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
   if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
   else if (id === 'map' && G.sys.real) name = (menu.arg?.fieldRegion?.taxon||menu.arg?.fieldRegion?.locationPreview) ?
@@ -1944,7 +1964,7 @@ SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.rea
     if(G.sys.real?.map&&menu.id==='art')openMenu('map',{fieldRegion:{artPreview:{id,work}}});
   }:null); } };
 SCREENS.passport = { custom:true, build:passport };
-SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
+SCREENS.survey = { custom:true, build(host) { survey(host,G,menu.arg?.landmark); } };
 SCREENS.pause = { render: () => mainMenu(!!G.sys.talk?.available()) };
 SCREENS.npcs = { custom:true, build(host) {
   G.sys.talk?.roster(host, target => {
@@ -1974,12 +1994,7 @@ ACT.launch = action => {
 ACT.close = () => closeMenu();
 // An action that enters play should leave the entire panel stack.
 function resumeGame() { menu.returnTo = null; closeMenu(); }
-ACT.reportProblem = () => {
-  if(!G.sys.net)return toast(t('menu.chatLoading','Chat is still loading.'),'info');
-  menu.hadLock=false;
-  resumeGame();
-  emit('lucas:ask',{report:true});
-};
+ACT.reportProblem = () => openMenu('survey');
 ACT.dismiss = resumeGame;
 ACT.together = () => { resumeGame(); emit('net:open', {}); };   // src/net/panel.js
 ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
@@ -1994,6 +2009,11 @@ export function registerPanel(id, label, extension) {
   } };
 }
 const fusions={ashpepper:'ember',frostmint:'rime',glowcap:'volt',purple_iris:'bloom',fen_lotus:'tide',skyiron_ore:'ward'};
+SCREENS.caltrain={render:()=>menu.arg.render(esc)};
+ACT.ctPick=key=>{
+  if(menu.arg.pick(key))closeMenu();
+  else renderMenuBody(false);
+};
 SCREENS.explore={ render() {
   const actions=[
     ['vehicle','Vehicle workshop','Grab, rotate and join parts. Choose a plan or build your own.'],
@@ -2194,7 +2214,10 @@ SCREENS.settings = {
     const controls = settingsLink('Pad', msg('menu.controls','Controls'), 'controls');
     const account = el('button', 'world-guide-link', menuIcon('Character') + msg('menu.journey','Account') + menuIcon('Next'));
     account.dataset.act = 'journey';
-    list.prepend(account, controls);
+    const smart = el('div', '');
+    smart.dataset.smartConvo = '';
+    list.prepend(account, controls, smart);
+    G.sys.talk?.settings();
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
   },
@@ -2310,9 +2333,7 @@ function equipmentButtons() {
   const sub = G.sys.real ? '<button class="bag-bike" data-act="submarine">' +
     '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#346e78" d="M2 20l10 5v5L2 36zM19 20V9h10v5h-5v6z"/><rect x="8" y="17" width="38" height="21" rx="11" fill="#f6bd48" stroke="#294855" stroke-width="2"/><circle cx="33" cy="27" r="7" fill="#31687c"/><circle cx="18" cy="27" r="3" fill="#31687c"/></svg>' +
     msg('dive.sub','Submarine') + '<span>' + (G.sys.real.underwater ? (G.sys.real.underwater.sub ? msg('dive.swim','Swim') : msg('dive.drive','Drive')) : msg('dive.sites','Dive sites')) + '</span></button>' : '';
-  const rocket = wet&&!G.sys.space?'':'<button class="bag-bike" data-act="rocket"><svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(38 24 24)"><path fill="#e68343" d="M17 23L7 37l12-3 5 12 5-12 12 3-10-14z"/><path fill="#fff6df" stroke="#294855" stroke-width="2" d="M24 2Q10 14 18 34h12Q38 14 24 2Z"/><circle cx="24" cy="19" r="5" fill="#357491"/></g></svg>' +
-    msg('space.ship','Rocket ship') + '<span>' + (G.sys.space && G.player.ride?.rocket ? msg('space.exit','Return to World') : G.player.ride?.rocket ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
-  return ride+rocket+sub+car;
+  return ride+sub+car;
 }
 export function petEquipment(close) {
   const bar=el('div','pet-equipment',equipmentButtons());
@@ -2326,7 +2347,7 @@ export function petEquipment(close) {
 }
 
 
-let launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
+let ascent=null, launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
 let flightRetryAt=0,flightRetryDelay=0;
 // Measured above local ground, so a mountaintop alone cannot trigger a switch.
 function canSwitchToSpace(fromMap=false,threshold=120) {
@@ -2351,7 +2372,12 @@ async function launchRocket(origin,destination) {
     if (origin && (!origin.isConnected || menu.id !== 'map')) return;
     const direct=canSwitchToSpace(!!origin);
     if (!origin && !direct) return;
-    const departure=!destination&&direct?await flight.departureModel():null;
+    let departure=null;
+    if(!destination&&direct){
+      const prepared=ascent?.ride===G.player.ride?ascent:null;
+      if(prepared)ascent=null;
+      departure=await prepared?.pending||await flight.departureModel();
+    }
     if(departure&&!canSwitchToSpace()){departure.discard();climbArmed=true;return;}
     flight.launch(G,resumeGame,direct,destination,departure);
     flightRetryAt=flightRetryDelay=0;
@@ -2378,32 +2404,21 @@ function leaveEquipment(close){
   if(typeof close==='function')close();
   else resumeGame();
 }
-async function useVehicle(id,origin,close){
-  if(!origin||origin.disabled||!G.sys.mount)return;
-  if(G.sys.space){
-    if(id==='rocket'){
-      const space=G.sys.space;
-      leaveEquipment(close);
-      if(!G.player.ride?.rocket)space.rideRocket();
-      else space.returnToWorld();
-    }
-    return;
-  }
-  if(G.player.ride?.[id]){leaveEquipment(close);G.sys.mount.dismount();return;}
+ACT.car=async (_,origin,close)=>{
+  if(!origin||origin.disabled||!G.sys.mount||G.sys.space)return;
+  if(G.player.ride?.car){leaveEquipment(close);G.sys.mount.dismount();return;}
   if(inWater(G))return;
   origin.disabled=true;
   try{
-    const build=id==='car'?(await import('./berkeley/cars.js')).playerCar:(await import('./space/vehicle.js')).rocket;
+    const {playerCar}=await import('./berkeley/cars.js');
     if(!origin.isConnected||G.sys.space||inWater(G))return;
     leaveEquipment(close);
-    G.sys.mount.rideVehicle(build,id);
+    G.sys.mount.rideVehicle(playerCar,'car');
   }catch(error){
     console.warn('[vehicle]',error);
     toast(t('space.failed','Download failed. Please try again.'),'info');
   }finally{origin.disabled=false;}
-}
-ACT.rocket=(_,button,close)=>useVehicle('rocket',button,close);
-ACT.car=(_,button,close)=>useVehicle('car',button,close);
+};
 ACT.submarine = (_,button,close) => {
   const sea=G.sys.real?.underwater;
   if(!sea){
@@ -3566,6 +3581,44 @@ export function update(dt) {
     if (ui.clock - lastErrAt > 2) { lastErrAt = ui.clock; console.error('[ui] update failed', err); }
   }
 }
+// Match preparing-world without re-entering title mode. Above projected
+// labels, below the existing area banner, HUD and menus. Physics owns readiness.
+let sceneryCover, sceneryFade, sceneryStill = false;
+function showArrivalScenery() {
+  if (!G.sys.space && G.sys.real?.arrivalPending === true) {
+    sceneryStill = false;
+    if (sceneryFade) {
+      sceneryFade.onfinish = null;
+      sceneryFade.cancel();
+      sceneryFade = null;
+    }
+    if (sceneryCover?.isConnected) return;
+    const cover = sceneryCover = document.createElement('div');
+    cover.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at 70% 30%,#65649d,#342e58 55%,#1e1937);color:#fff8ea';
+    const cue = document.createElement('span');
+    cue.setAttribute('role','status');
+    cue.textContent = t('world.loadingScenery', 'Loading scenery…');
+    cover.append(cue);
+    ui.L.world.after(cover);
+    if (cue.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      cue.animate([{opacity:.72},{opacity:1}], {duration:1350,easing:'ease-in-out',direction:'alternate',iterations:16});
+    }
+    return;
+  }
+  if (!sceneryCover || sceneryFade) return;
+  // UI precedes draw. Leave the first ready scene covered for one draw.
+  if (!sceneryStill) { sceneryStill = true; return; }
+  const cover = sceneryCover;
+  const reveal = () => {
+    cover.firstElementChild?.getAnimations?.().forEach(animation => animation.cancel());
+    cover.remove();
+    sceneryCover = sceneryFade = null;
+  };
+  if (!cover.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return reveal();
+  sceneryFade = cover.animate([{opacity:1},{opacity:0}], {duration:300,easing:'ease-out',fill:'forwards'});
+  sceneryFade.onfinish = reveal;
+}
+
 function frame(dt) {
   ui.clock += dt; ui.frame++;
   const it = G.intent, mode = G.mode;
@@ -3591,6 +3644,7 @@ function frame(dt) {
     else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button[data-act]'); if (b) b.click(); }
   }
 
+  showArrivalScenery();
   const now = G.mode;
   if (dlg.relock && now !== 'dialogue') {
     dlg.relock = false;

@@ -1,8 +1,67 @@
+import {credit} from './artCredits.js';
+const tonbiSource='https://www.seattlespheres.com/urban-arboretum/reinvent';
+const petrosSource='https://seattlechannel.org/specials-and-shorts?videoid=x64955';
+const elephantSource='https://www.seattle.gov/documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/CurrentNominations/LPBCurrentNom_Elehant_sign.pdf';
 // City of Seattle GIS Public Art Installations, in WGS84. Dimensions in
 // comments transcribed from inventory. Component profiles, missing extents,
 // bearings and approaches are estimates. Check on foot after tile integration.
 // Black Sun uses the inventory date (installation followed in 1969).
 export const westusArt={
+  // Seattle FID 349, ESD00.074.01. Exterior grouping by the steps.
+  // Two-foot module documented. Placement and relief estimated from photos.
+  'westus-plaza-seat-cubes':{
+    model:'westus',name:'Plaza Seat Cubes',year:1999,artist:'Elizabeth Conner',
+    material:'Cast concrete',type:'integrated art',place:'West Precinct plaza, Seattle',
+    tags:['810 Virginia Street','Belltown','Denny Triangle','West Police Precinct','ESD00.074.01','public seating'],
+    credits:[credit('elizabeth-conner','designer','https://publicartarchive.org/art/Plaza-Seat-Cubes/38c872a1')],
+    source:'https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/PublicArt2/FeatureServer/0/349',
+    hint:'Look beside the steps facing Virginia Street, just up from Eighth Avenue.',
+    fact:'That tiny staircase cut into the corner of a seat is my favorite detail. Elizabeth Conner used the two-foot squares of the plaza like a chessboard. Each concrete piece has a different way of catching the afternoon light.',
+    center:[47.61597,-122.33652],view:[47.615945,-122.336479],pitch:-.29,
+    width:3.048,depth:1.8288,estimatedHeight:.56,radius:1.8,clearance:0,
+    inspectionFootprint:[3.048,1.8288,.84],pose:[[2.49,1.65,2.29],[0,.28,0],48],
+    status:'draft',trainingEligible:false
+  },
+  // Amazon Urban Arboretum. Centers from © OpenStreetMap contributors
+  // nodes 12039988692, 12056223204, 10653021266. Approaches estimated.
+  'westus-tonbi':{
+    model:'westus',name:'Tonbi',year:2019,artist:'Gerard Tsutakawa',
+    material:'Bronze and water',type:'fountain',place:'Amazon re:Invent Plaza, Seattle',
+    tags:['Amazon Spheres','7th Avenue','Lenora','Urban Arboretum','Tonbi Fountain'],
+    credits:[credit('gerard-tsutakawa','sculptor',tonbiSource)],source:tonbiSource,
+    hint:'Walk around the low pool across Seventh Avenue from the Spheres.',
+    fact:'Look for the narrow gap between the bronze feet of Tonbi. Water falls through it into the pool. Follow the stepped edges upward and watch how the two sides overlap as you walk around the fountain.',
+    center:[47.6164359,-122.3393048],view:[47.6164278,-122.3393900],pitch:-.11,
+    width:8.2,depth:7.2,estimatedHeight:4.95,radius:5.46,clearance:0,
+    inspectionFootprint:[8.2,7.2,-1.437],pose:[[-8.8,1.61,1.18],[0,2.13,0],49]
+  },
+  // The documented adjoining pair in the five-piece commission.
+  // Nicole Kinsman photo, MolyReview 1/2020 p.7. One discovery for Petros.
+  'westus-petros':{
+    model:'westus',name:'Petros',year:2015,artist:'Julie Speidel',
+    material:'Stainless steel',type:'sculpture',place:'Amazon Doppler Breezeway, Seattle',
+    tags:['Amazon Spheres','Meeting Center','7th Avenue','6th Avenue','glacial erratics'],
+    credits:[credit('julie-speidel','sculptor',petrosSource)],source:petrosSource,
+    hint:'Follow the walkway between Doppler and the Meeting Center. Look for silver boulders beside the planting beds.',
+    fact:'Julie Speidel looked to the boulders left behind by retreating ice for this five-part work. On this pair, compare the broad face of the taller sculpture with the sharp folds of its smaller companion. Both are stainless steel.',
+    center:[47.615377,-122.3383582],view:[47.6153465,-122.3383223],pitch:.14,
+    width:2.58,depth:2.1,estimatedHeight:1.98,radius:1.87,clearance:0,
+    pose:[[3.36,1.56,3.92],[0,.82,0],46]
+  },
+  // Small cabinet, fabricated 1956 and installed here in December 2022.
+  // City landmark nomination fig.18. Bearing from OSM way 1581579286.
+  'westus-elephant-car-wash':{
+    model:'westus',name:'Elephant Car Wash Sign',year:1956,artist:'Beatrice Haverfield',
+    material:'Enamelled sheet metal and neon tubing',type:'installation',place:'Amazon Nitro Plaza, Seattle',
+    tags:['Elephant Super Car Wash','Pink Elephant','7th Avenue','Blanchard Street','Amazon Spheres','neon sign'],
+    credits:[credit('beatrice-haverfield','designer',elephantSource),credit('campbell-neon','manufacturer',elephantSource)],
+    source:elephantSource,
+    hint:'Look up at the corner of Seventh and Blanchard, just beyond the Spheres.',
+    fact:'This pink elephant once advertised a car wash on Denny Way. The smaller of the two signs moved to this corner in 2022. Look for the spray from its trunk and the tiny word OPEN tucked between its feet.',
+    center:[47.6167697,-122.3400612],view:[47.6167157,-122.3400945],pitch:-.38,
+    width:3.1,depth:.305,estimatedHeight:5.68,radius:1.65,clearance:0,
+    pose:[[-4.48,1.63,6.7],[0,3.14,0],49]
+  },
   // Seattle Public Art FID 486 · estimated 2.74 m disc, excluding foot
   'westus-black-sun':{
     model:'westus',name:"Black Sun",year:1968,artist:"Isamu Noguchi",

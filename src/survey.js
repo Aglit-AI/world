@@ -10,7 +10,8 @@ export function locationForFeedback(G) {
   return {...point,x,y,z,site:site?.name,floor:site?.id};
 }
 
-export function survey(host,G) {
+let nextThanks=Math.floor(Math.random()*3);
+export function survey(host,G,landmarkName) {
   const place = locationForFeedback(G);
   host.innerHTML = `<form class="world-survey scroll">
     <h3>Help Lucas improve the world</h3>
@@ -24,6 +25,12 @@ export function survey(host,G) {
   </form>`;
   const form = host.querySelector('form'), fields = form.elements;
   const note = form.querySelector('[role=status]'), send = form.querySelector('[type=submit]');
+  // Use the actual host or indoor map. Never guess from the nearest POI.
+  const known=landmarkName||place.site;
+  if(typeof known==='string'&&known!=='Interior'&&!/^stock-[-.\d]+,[-.\d]+$/.test(known)){
+    const label=known.replace(/[\p{Cc}\p{Cf}<>]/gu,' ').replace(/\s+/g,' ').trim();
+    fields.landmark.value=cleanMessage(label.slice(0,160));
+  }
   let busy = false;
   function lock(value) {
     busy = value;
@@ -49,7 +56,10 @@ export function survey(host,G) {
       if(res.status===429)throw Error('Please wait a few minutes and try again.');
       if(res.status===413)throw Error('Please shorten the description.');
       if(!res.ok || !(await res.json()).saved)throw Error('Couldn’t send. Please try again.');
-      const confirmation=fields.topic.value==='World inaccuracy'?'Added to Lucas’s repair queue.':'Thank you. Your feedback was saved.';
+      const thanks=['Thank you!','Thanks for helping improve the world!','Thanks for taking the time to tell us!'];
+      const confirmation=thanks[nextThanks]+(fields.topic.value==='World inaccuracy'
+        ?' Added to Lucas’s repair queue.':' Your feedback was saved.');
+      nextThanks=(nextThanks+1+Math.floor(Math.random()*(thanks.length-1)))%thanks.length;
       form.innerHTML='<h3 role="status">'+confirmation+'</h3><button type="button" class="btn gold" data-act="close">Back to menu</button>';
       form.querySelector('button').focus();
     } catch(e) {

@@ -2,7 +2,7 @@
 // one arrival, not a sequence of names as the player turns in place.
 import {G} from '../core.js';
 import {indoorTitle,placeLabel} from '../submaps/circulation.js';
-import { region,shortPlace,siteLabel } from '../locality.js';
+import { region,shortPlace,siteLabel,arrivalText } from '../locality.js';
 import { visit as recordCityVisit } from '../session.js';
 import { berkeleyMusicArea, placeSoundtrackAt } from '../musicRegions.js';
 import {undergroundName} from './campusMap.js';
@@ -114,7 +114,19 @@ export function arrivals(frame,roads,list,points,show,feet){
       return {name:best.name,lat,lon,kind:'district',city:cityAt(x,z)};
     }
   }
+  // Only the active map window. Discard conflicting readings rather than
+  // borrowing one business's spelling for a different business.
+  const aliases=new Map();
+  function remember(from,to){
+    if(from!==to)aliases.set(from,!aliases.has(from)||aliases.get(from)===to?to:null);
+  }
+  function display(name,x,z){
+    if(!name||!/[^\u0000-\u007f]/.test(name)&&!aliases.has(name))return name;
+    const [lat,lon]=frame.coords(x,z);
+    return arrivalText(name,aliases,lat,lon,regionAt(x,z).japan);
+  }
   function rebuild(){
+    aliases.clear();
     const meter=G.sys.guestFrameCosts?.timingArrivals?G.sys.guestFrameCosts:null;
     const started=meter?performance.now():0;
     districts.length=settlements.length=0;
@@ -127,7 +139,11 @@ export function arrivals(frame,roads,list,points,show,feet){
       }
       for(const [name,x,z] of points)add(name,x,z,12);
     }
-    for(const [name,x,z,major,type,,paths,kind] of roads.names()){
+    for(const [name,x,z,major,type,,paths,kind,reading] of roads.names()){
+      if(Array.isArray(reading)){
+        remember(reading[0],reading[1]);
+        remember(name,reading[1]);
+      }
       if(type==='place'&&!paths&&/^(neighbou?rhood|suburb|quarter|district|borough|city_district)$/.test(kind))districts.push({name,x,z});
       if(type==='place'&&!paths&&/^(city|town|village)$/.test(kind))settlements.push({name,x,z});
       if(type==='skip'||type==='poi'&&/^(artwork|sculpture|statue|bust|memorial)$/i.test(kind))continue;
@@ -237,6 +253,17 @@ export function arrivals(frame,roads,list,points,show,feet){
   // both immediate and deferred HUD rendering. Settle the original cue
   // once so a silent area change still updates music and cannot retry.
   const consumed={valid:()=>false};
+  function paintArrival(name,detail,late,cue){
+    const {x,z}=current;
+    if(!late)current.heading=display(name,x,z);
+    // City and prefecture can become identical only after reading
+    // conversion. Collapse adjacent display components, not discovery IDs.
+    const subtitle=display(detail,x,z);
+    const label=subtitle?.includes(', ')?subtitle.split(' · ').map(group=>
+      group.split(', ').filter((part,i,all)=>!i||key(part)!==key(all[i-1])).join(', ')
+    ).join(' · '):subtitle;
+    show(name,detail,late,cue,{name:current.heading||name,subtitle:label});
+  }
   function announceWalk(name,cue){
     if(returnArea&&!owned?.enclosed&&returnArea.names.has(key(name))){
       current.silent=true;
@@ -244,7 +271,7 @@ export function arrivals(frame,roads,list,points,show,feet){
       show(name,current.subtitle,false,consumed);
       return;
     }
-    show(localTitle(name,regionAt(current.x,current.z)),current.subtitle,false,cue);
+    paintArrival(localTitle(name,regionAt(current.x,current.z)),current.subtitle,false,cue);
   }
   // A district queued behind a fanfare before entry must not reappear
   // after the door closes. The existing major and owner cues self-invalidate.
@@ -455,7 +482,7 @@ export function arrivals(frame,roads,list,points,show,feet){
   function placeCue(place,arrival){
     return {
       sourceName:place.name,
-      get indoorTitle(){return place.indoorTitle},
+      get indoorTitle(){return display(place.indoorTitle,arrival.x,arrival.z)},
       valid:()=>owned===place&&current===arrival,
       shown(){arrival.acknowledged=true},
       cancel(){if(current===arrival&&!arrival.acknowledged)current=null}
@@ -472,8 +499,15 @@ export function arrivals(frame,roads,list,points,show,feet){
     announceWalk(name,placeCue(place,current));
   }
   let roomTitle='',roomSince=0;
+  let nextCitySample=0;
   function follow(x,z,overhead=false,indoor='',inside=false,readPlan){
     const now=performance.now();
+    // Indoor banners can own every frame. Sample the known locality
+    // independently without triggering another reverse lookup.
+    if(!waiting&&now>=nextCitySample){
+      nextCitySample=now+260;
+      recordCityVisit(regionAt(x,z),now);
+    }
     const surveyed=inSurvey(frame,x,z);
     if(!overhead&&now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor&&
        (surveyed?!owned.visit:owned.visit))return;
@@ -549,7 +583,7 @@ export function arrivals(frame,roads,list,points,show,feet){
         travelling=waiting=false;
         current={name:indoor,x,z,subtitle:subtitle(indoor,regionAt(x,z))};
         last={x,z};cooldown=streetAfter=now+2200;
-        show(indoor,current.subtitle,false);
+        paintArrival(indoor,current.subtitle,false);
       }
       return;
     }
@@ -558,7 +592,6 @@ export function arrivals(frame,roads,list,points,show,feet){
     next=now+260;
     if(version!==roads.nameVersion)rebuild();
     if(waiting)return;
-    recordCityVisit(regionAt(x,z),now);
     // Refresh as the player walks out of a locality. Update a visible
     // subtitle in place so the entrance animation and sound fire once.
     if(!request&&now>=refreshAfter&&!regionAt(x,z).length&&location.protocol!=='file:'){
@@ -571,7 +604,7 @@ export function arrivals(frame,roads,list,points,show,feet){
         const text=travelSubtitle(place.name,parts,place.banner);
         if(!text||text===place.subtitle)return;
         place.subtitle=text;
-        if(!pending&&place.subtitle)show(place.name,place.subtitle,true);
+        if(!pending&&place.subtitle)paintArrival(place.name,place.subtitle,true);
       });
     }
     // Give a delayed HUD a frame to acknowledge the title after resuming.
@@ -604,7 +637,7 @@ export function arrivals(frame,roads,list,points,show,feet){
           if(ticket===serial&&arrival===current)update(label);
         });
       }
-      show(localTitle(current.name,regionAt(x,z)),current.subtitle,false,cue);
+      paintArrival(localTitle(current.name,regionAt(x,z)),current.subtitle,false,cue);
       return;
     }
     if(travelling&&queued){
@@ -673,7 +706,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     sampleUntil=0;
     pending=current=active=last=cached=ridgeActive=owned=null;
     roomTitle='';roomSince=sampleAfter=0;
-    cooldown=streetAfter=next=refreshAfter=0;recent.clear();
+    cooldown=streetAfter=next=nextCitySample=refreshAfter=0;recent.clear();
     bins.clear();lines.clear();areas.length=0;districts.length=0;version=frontVersion=-1;fronts=[];doors=[];
   }
   // Read the same locality used by the arrival banner, independent of

@@ -6,7 +6,7 @@
 // https://hirshhorn.si.edu/faq
 // https://hirshhorn.si.edu/wp-content/uploads/2013/04/Hirshhorn-Social-Narrative_Final-2025-embedded.pdf#page=6
 // 231 ft drum, 115 ft open court, 14 ft soffit. Chords, entries, fixtures,
-// grade and door mechanics interpreted. Visit ends at the first-level lobby.
+// grade and door mechanics interpreted. Partial Second Level escalator bay only.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
@@ -60,7 +60,7 @@ export function apply(data,frame,key,i,j){
   const north=[[-11.4,15.2],[-5,18.35],[0,19],[5,18.35],[11.4,15.2]]
   const south=[[-19,24.5],[-16,26.55],[-9,29.65],[-5,30.6],[0,31],[5,30.6],[9,29.65],[16,26.55],[19,24.5]]
   const outline=north.concat(south.slice().reverse())
-  const plan={building:id,id:'1',floorLabel:'First Level',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'1',floorLabel:'First Level',revision:3,y:0,partial:true,estimated:true,
     source:'https://www.ncpc.gov/docs/actions/2018January/7940_Revolving_Door_Sign_Staff_Report_Jan2018.pdf#page=11',
     rooms:[{id:'lobby',name:'Lobby',kind:'hall',x:-19,z:15.2,w:38,d:15.8,visitRings:[outline]}],
     doors:[],features:[],windows:[],footprints:[],furniture:[]}
@@ -143,8 +143,12 @@ export function apply(data,frame,key,i,j){
       glazing(u,v,w/2-r,a)
     }
     entrance(x,z,accessible?a+pi:a,r,accessible?'ne':x>0?'se':'sw',
-      accessible?'Inner Plaza':x>0?'Independence Avenue':'South exit')
+      accessible?'Inner Plaza · Accessible entrance':x>0?'Independence Avenue':'South exit')
   }
+  // A103 and the museum FAQ locate the mobility entrance on the
+  // northeast court. Keep the visitor entrance on Independence Avenue.
+  const plaza=motors.find(m=>!m.drum)
+  const localPlaza=(x,z)=>turn(0,0,-plaza.a,x-plaza.x,z-plaza.z)
   const primary=entries.find(d=>d.primary)
   const [ax,az]=turn(primary.x,primary.z,primary.normal,lane,0)
   const door={...primary,x:ax,z:az,length:2*lane,width:2*lane}
@@ -165,24 +169,76 @@ export function apply(data,frame,key,i,j){
   for(let n=0;n<4;n++)box(-11.15,20.25+n*.34,1.06,.31,.08,.22,n%2?milk:'#be6539')
   plan.furniture.push([-11.4,21.4,1.25,4.2])
   plan.features.push({id:id+'-welcome',kind:'service',name:'Welcome Desk',x:-9.6,z:21.4,to:[]})
-  const table=[-8.9,25.6]
+  const table=[0,28.8]
   box(...table,.385,1.65,.77,1.12,null,0,true)
   plan.furniture.push([...table,1.65,1.12])
-  // Paired escalator footprint, no fictitious access to unmodeled stops.
-  box(0,24,.52,14.64,1.04,3.96,null,0,true)
-  for(const z of [22.12,24,25.88]){
-    box(0,z,.5,14.64,1,.14,dark)
-    box(0,z,1.025,14.64,.05,.16,bronze)
+  // NCPC 7889 existing second floor p15 and Smithsonian visitor guide p5.
+  // South bay only. Based on the pre-revitalization scheme. Both combs
+  // are walkable, with fixed treads and no imposed rider velocity.
+  const rise=H+.18,end=7.32,run=2*end,steps=40,going=run/steps
+  const inWell=(x,z)=>Math.abs(x)<end&&z>22&&z<26
+  const pitch=x=>rise*Math.max(0,Math.min(1,(x+end)/run))
+  const source2='https://www.ncpc.gov/files/projects/2020/7889_Hirshhorn_Museum_and_Sculpture_Garden_-_Exterior_Building_Repairs_Submission_Materials_Apr2020.pdf#page=15'
+  const upper={building:id,id:'2',floorLabel:'Second Level',revision:1,y:rise,partial:true,estimated:true,
+    source:source2,doors:[],windows:[],features:[],footprints:[],furniture:[],
+    rooms:[{id:'bay',name:'Escalator Lobby',kind:'hall',x:-10.8,z:19.65,w:21.6,d:10.35,
+      visitRings:[[[-10.8,19.65],[10.8,19.65],[10.8,30],[-10.8,30]],
+        [[-end,22],[-end,26],[end,26],[end,22]]] }]}
+  plans.push(upper)
+  // Serviceable landings are outside the well on both maps.
+  for(const z of [23,25]){
+    const link=id+'-flight-'+z
+    plan.features.push({id:link,connectionId:link,kind:'stairs',name:'Escalator to Second Level',
+      x:-end-.76,z,to:['2'],flights:[{to:'2',runs:[[-end,z,end,z,1.84,rise,steps]]}]})
+    upper.features.push({id:link,connectionId:link,kind:'stairs',name:'Escalator to First Level',
+      x:end+.76,z,to:['1']})
+    for(let i=0;i<steps;i++){
+      const x=-end+(i+.5)*going,y=pitch(x)
+      box(x,z,y/2,going+.001,y,1.86,'#686967')
+      box(x-going/2+.015,z,y+.003,.029,.006,1.83,'#c2ac69')
+    }
   }
-  // Only the visible lobby portion of the upper flight. No floor links
-  // or climb surfaces into the unfinished galleries or lower level.
-  for(let n=0;n<40;n++){
-    const x=-7.32+(n+.5)*.366,rise=Math.min(4.25,Math.max(.04,(n-5)*.155))
-    box(x,23,rise/2,.365,rise,1.65,'#686867')
-    if(rise>1.04)box(x,23,(rise+1.04)/2,.366,rise-1.04,1.65,null,0,true,false)
-    box(x,25,.015,.35,.03,1.65,'#797878')
+  // One continuous analytic ramp carries both lanes. The vertical skirts
+  // and divider are closed below the handrail, open only at their ends.
+  for(const z of [22,24,26]){
+    for(let i=0;i<steps;i++){
+      const x=-end+(i+.5)*going,y=pitch(x)
+      box(x,z,(y+1)/2,going+.002,y+1,.14,'#747672')
+      box(x,z,y+1.02,going+.002,.08,.17,dark)
+    }
+    box(0,z,.51,run,1.02,.14,null,0,true)
   }
-  plan.furniture.push([0,24,14.64,3.96])
+  // Close the undercroft at the high comb. The top face is flush.
+  box(end-.055,24,rise/2,.11,rise,4,dark,0,true)
+  // Actual bay walls and guards also supply the upper plan and its
+  // collision evidence. No implied routes through unfinished galleries.
+  function upstairs(x,z,w,d,h,color){
+    box(x,z,rise+h/2,w,h,d,color,0,true)
+    obstacles.push([x,rise,z,w,h,d])
+    upper.footprints.push({kind:h>1.8?'partition':'furniture',
+      points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
+  }
+  for(const side of sides){
+    upstairs(side*10.8,24.825,.16,10.51,3.65,milk)
+    const z=24+2*side
+    upstairs(0,z,run,.1,1.08,'glass')
+    box(0,z,rise+1.08,run,.065,.12,dark)
+    for(let i=-4;i<=4;i++)box(i*1.76,z,rise+.52,.048,1.04,.08,bronze)
+  }
+  upstairs(-end,24,.1,4,1.08,bronze)
+  box(-end,24,rise+1.08,.13,.065,4,dark)
+  upstairs(0,19.65,21.6,.16,3.65,'#eeeae3')
+  upstairs(0,30,21.6,.16,3.65,'#e8e5df')
+  // Pale gallery bench on the quiet side facing the escalator.
+  upstairs(0,28.96,3.3,.66,.47,oak)
+  upper.furniture.push([0,28.96,3.3,.66])
+  box(0,28.96,rise+.495,3.3,.05,.68,milk)
+  seats.push([0,28.96,rise])
+  box(0,24.825,rise+3.72,21.76,.14,10.51,milk,0,true)
+  for(const z of [20.8,27.4])for(const x of [-8,-4,0,4,8]){
+    box(x,z,rise+3.56,3.86,.09,.095,dark)
+    if(x!==0)box(x,z,rise+3.49,2.7,.06,.12,milk)
+  }
   for(const x of [-5,5]){
     const z=27.1
     seats.push([x,z])
@@ -193,12 +249,12 @@ export function apply(data,frame,key,i,j){
   }
   for(const x of [-12,-6,0,6,12])for(const z of x===0?[20.6,28.6]:Math.abs(x)>9?[22]:[20.6,27.8])lights.push([x,3.9,z])
   let floor,ground,origin
-  const grid=[],z0=11,z1=40
+  const grid=[],z0=9,z1=40,rowsCount=z1-z0
   const apron=(x,z)=>Math.abs(x)<=22&&z>=z0&&z<=z1
   function grade(x,z,rows=grid){
     // Edge contact probes can extend just beyond the support rectangle.
     x=Math.max(-22,Math.min(22,x));z=Math.max(z0,Math.min(z1,z))
-    const i=Math.min(43,Math.floor(x+22)),j=Math.min(28,Math.floor(z-z0))
+    const i=Math.min(43,Math.floor(x+22)),j=Math.min(rowsCount-1,Math.floor(z-z0))
     const u=x+22-i,v=z-z0-j,p=rows[j],q=rows[j+1]
     return (1-Math.max(u,v))*p[i]+Math.min(u,v)*q[i+1]+(u>v?(u-v)*p[i+1]:(v-u)*q[i])
   }
@@ -249,7 +305,11 @@ export function apply(data,frame,key,i,j){
       // Hold at rest outside the sensor. No player displacement.
       const far=Math.abs(u)>4||Math.abs(v)>6
       if(far&&m.drum)continue
-      const angle=m.drum?Math.atan2(lane,v)-pi/3:Math.max(0,Math.min(1,(4-Math.hypot(u,v))/2))*pi/2
+      // Measure the approach to the full opening, including off-axis
+      // travel. Hold both leaves open across a turn or reverse at the sill.
+      const clearance=Math.hypot(Math.max(0,Math.abs(u)-m.r),v)
+      const angle=m.drum?Math.atan2(lane,v)-pi/3:
+        Math.max(0,Math.min(1,(4.5-clearance)/2))*pi/2
       if(angle!==m.angle&&!occupied(m,u,v,angle))update(m,angle)
     }
   }
@@ -262,6 +322,9 @@ export function apply(data,frame,key,i,j){
     origin=offset;ground=g
     floor=g(door.x,door.z)
     for(let x=-20;x<=20;x++)for(let z=14;z<=33;z++)floor=Math.max(floor,g(cx+x,cz+z))
+    // Include the full swing and turning landing in the level lobby
+    // datum. The return from the court must meet the same floor.
+    for(let x=3;x<=12;x++)floor=Math.max(floor,g(cx+x,cz+13))
     floor+=.115
     const root=new T.Group()
     root.position.set(cx,floor,cz);parent.add(root)
@@ -310,15 +373,23 @@ export function apply(data,frame,key,i,j){
     mesh(root,disc,glass,table[0],.745,table[1],1.65,.05,1.12)
     for(const k of sides)mesh(root,disc,timber,table[0]+k*.34,.36,table[1],.53,.72,.68,k*.23)
     // One ground surface drives both the approach and interior support.
-    for(let j=0;j<=29;j++)grid[j]=Array.from({length:45},(_,i)=>{
-      const x=i-22,z=z0+j,h=g(cx+x,cz+z)+.085
-      const t=Math.max(0,(Math.abs(x)-20)/2,(14-z)/3,(z-33)/7)
+    for(let j=0;j<=rowsCount;j++)grid[j]=Array.from({length:45},(_,i)=>{
+      const x=i-22,z=z0+j
+      // Feather the former 85 mm north lip down to the sampled court.
+      // Keep the side and street blends. No separate collision ramp.
+      const h=g(cx+x,cz+z)+.085*Math.min(1,j/4)
+      const landing=13+Math.min(1,Math.max(0,3-x,x-12))
+      const t=Math.max(0,(Math.abs(x)-20)/2,(landing-z)/(landing-z0),(z-33)/7)
       return Math.max(h,floor+(h-floor)*t)
     })
     const pt=(i,j)=>[cx+i-22,grid[j][i],cz+j+z0]
-    for(let j=0;j<29;j++)for(let i=0;i<44;i++){
+    for(let j=0;j<rowsCount;j++)for(let i=0;i<44;i++){
       const a=pt(i,j),u=pt(i+1,j),v=pt(i+1,j+1),w=pt(i,j+1)
-      const tile=inside(outline,i-21.5,z0+j+.5)?(i+j)%2?'#dfdbce':'#e3e0d7':(i+j)%2?'#b6aaa1':'#bcaea4'
+      // Estimate a flush charcoal entry mat from the visitor photographs.
+      // Shade the walking triangles themselves so there is no raised sill.
+      const [across,out]=localPlaza(i-21.5,z0+j+.5)
+      const mat=Math.abs(across)<1.4&&out<0&&out>-1.9
+      const tile=mat?'#494845':inside(outline,i-21.5,z0+j+.5)?(i+j)%2?'#dfdbce':'#e3e0d7':(i+j)%2?'#b6aaa1':'#bcaea4'
       k.tri(a,w,v,tile);k.tri(a,v,u,tile)
     }
     // Both contacts and walkAt sample the very triangles sent to tri().
@@ -345,6 +416,10 @@ export function apply(data,frame,key,i,j){
           mesh(group,cube,metal,0,1.44+side*1.405,0,b.w,.07,.06)
         }
         mesh(group,cube,metal,0,.95,0,b.w,.06,.06)
+        // Oak contrast strip against the dark push rail on the glass pair.
+        // Parent it to the moving leaf and stay inside its contact depth.
+        if(!m.drum)for(const side of sides)
+          mesh(group,cube,timber,0,.95,side*.031,b.w-.09,.034,.002)
         b.hits=b.rows.map(r=>hit(r[0],r[2],r[3],r[5],0,0,r[4],'smooth',{noGrip:true,sweepRadius:4}))
       }
       update(m,m.angle)
@@ -358,11 +433,24 @@ export function apply(data,frame,key,i,j){
       }else b.doors.push({...d,y:floor})
     }
     // The overhead annulus follows both actual rings, including the void.
-    const band=(X,Z)=>inside(outer,X-offset.x,Z-offset.z)&&!inside(court,X-offset.x,Z-offset.z)
+    const band=(X,Z)=>inside(outer,X-offset.x,Z-offset.z)&&!inside(court,X-offset.x,Z-offset.z)&&
+      !inWell(X-offset.x-cx,Z-offset.z-cz)
+    hit(0,24,run,4,0,-.1,rise,'roof',{noGrip:true,stair:true,
+      sampleTop:X=>offset.y+floor+pitch(X-offset.x-cx)})
+    for(const z of [22,24,26]){
+      hit(0,z,run,.14,0,0,rise+1.06,'smooth',{noGrip:true,
+        sampleTop:X=>offset.y+floor+pitch(X-offset.x-cx)+1.06})
+    }
+    // Terrazzo surface around the well, with one shared slot for both
+    // lanes. The annulus contact supports this finish at the same height.
+    for(const [x,z,w,d] of [[0,20.825,21.6,2.35],[0,28,21.6,4],
+      [-9.06,24,3.48,4],[9.06,24,3.48,4]])
+      k.box(cx+x,floor+rise-.045,cz+z,w,.09,d,0,'#c6c4bd')
     hit(0,0,76,76,0,H,H+.18,'roof',{footprint:band})
     const vec=r=>r.map(([x,z])=>new T.Vector2(x,z))
     const border=vec(outer),voidRing=vec(court)
-    const faces=T.ShapeUtils.triangulateShape(border,[voidRing]),vertices=border.concat(voidRing)
+    const slot=vec([[-end,22],[end,22],[end,26],[-end,26]].map(([x,z])=>[cx+x,cz+z]))
+    const faces=T.ShapeUtils.triangulateShape(border,[voidRing,slot]),vertices=border.concat(voidRing,slot)
     const under=n=>[vertices[n].x,floor+H,vertices[n].y]
     for(const [a,u,v] of faces)k.tri(under(a),under(u),under(v),'#d6cbbb')
     const cap=b.eave
@@ -372,7 +460,17 @@ export function apply(data,frame,key,i,j){
       hit(x-cx,z-cz,w,.22,a,H,cap-floor)
     })
     for(let i=-6;i<=6;i++){
+      // Split soffit ribs at the shaft. Also leave the near landing
+      // clear at head height for the last uphill steps.
       const a=i*.105
+      if(Math.abs(i)<=3){
+        for(const [from,to] of [[17.5,21.8/cos(a)],[26.2/cos(a),33.5]]){
+          const radius=(from+to)/2
+          k.box(cx+sin(a)*radius,floor+H-.09,cz+cos(a)*radius,.17,.18,to-from,a,milk)
+          hit(sin(a)*radius,cos(a)*radius,.17,to-from,a,H-.18,H)
+        }
+        continue
+      }
       k.box(cx+sin(a)*25.5,floor+H-.09,cz+cos(a)*25.5,.17,.18,16,a,milk)
       hit(sin(a)*25.5,cos(a)*25.5,.17,16,a,H-.18,H)
     }
@@ -385,12 +483,21 @@ export function apply(data,frame,key,i,j){
         l.position.set(x,h-.15,z);l.userData.componentId=id+'-lamp-'+n;root.add(l)
       }
     })
-    if(offset)for(const [x,z] of seats){
-      const y=floor
-      addBench(parent,new T.Matrix4().setPosition(cx+x,y,cz+z),offset,{get inside(){
+    for(const z of [20.8,27.4]){
+      mesh(root,cube,lit,0,rise+3.49,z,2.7,.06,.12)
+      const light=new T.PointLight('#fff1dc',28,12,2)
+      light.position.set(0,rise+3.35,z)
+      light.userData.componentId=id+'-bay-'+z
+      root.add(light)
+    }
+    if(offset)for(const [x,z,level=0] of seats){
+      const y=floor+level
+      addBench(parent,new T.Matrix4().makeRotationY(level?pi:0).setPosition(cx+x,y,cz+z),offset,{get inside(){
         const player=G.player,p=player?.pos
         if(!p||root.parent!==parent||origin!==offset||Math.abs(p.y-offset.y-y)>.16)return false
         const u=p.x-offset.x-cx,v=p.z-offset.z-cz
+        if(level)return Math.abs(u-x)<=1.08&&
+          (player.seat?.bench&&Math.abs(v-z)<.2||z-v>=.78&&z-v<=1.24)
         if(!inside(outline,u,v)||Math.abs(u-x)>1.08)return false
         return player.seat?.bench&&Math.abs(v-z)<.2||v-z>=.69&&v-z<=1.24
       }})
@@ -430,7 +537,10 @@ export function apply(data,frame,key,i,j){
   const art={id,name,door,entryId:door.id,approach:7,pitch:-.1,tickEntry,interior:mount,
     ...elevation(false),innerRingArt:elevation(true),wall(){},roof(){return false},
     streetEdges:new Set(outer.map((_,i)=>i)),fixtures:true,
-    components:[{id:id+'-glass',glass:true,lightSource:false},...lights.map((position,n)=>({
+    components:[{id:id+'-glass',glass:true,lightSource:false},...[20.8,27.4].map(z=>({
+      id:id+'-bay-'+z,glass:false,lightSource:true,
+      light:{kind:'lamp',position:[0,rise+3.35,z],floorId:'2',color:'#fff1dc',control:'always',groupId:id}
+    })),...lights.map((position,n)=>({
       id:id+'-lamp-'+n,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId:'1',color:'#fff1dc',control:'always',groupId:id}}))],
     blockedAt(X,Z){
@@ -445,10 +555,15 @@ export function apply(data,frame,key,i,j){
     },
     mapAt(X,Z,y){
       const x=X-cx,z=Z-cz
-      if(floor==null||!inside(outline,x,z))return
+      if(floor==null)return
       const feet=y+ground(door.x,door.z)-floor
+      const flight=inWell(x,z)&&Math.abs(feet-pitch(x))<1.45
+      const bay=Math.abs(x)<=10.8&&z>=19.65&&z<=30&&!inWell(x,z)
+      if((flight&&feet>=rise/2)||(bay&&feet>=rise-.38&&feet<rise+3.6))
+        return {name,id:'2',room:flight?'Escalator':'Escalator Lobby',plans,x,z,obstacles,planAngle:0,outline:true}
+      if(!inside(outline,x,z))return
       if(feet<-.45||feet>H-.08)return
-      return {name,id:'1',room:'Lobby',plans,x,z,obstacles,planAngle:0,outline:true}
+      return {name,id:'1',room:flight?'Escalator':'Lobby',plans,x,z,obstacles,planAngle:0,outline:true}
     }}
   Object.assign(host,handmade,{name,anchor:door,campusArt:art,rim:[outer,court],
     lift:0,shape:'flat',pitched:false,colour:pink})

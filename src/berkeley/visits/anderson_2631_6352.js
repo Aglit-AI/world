@@ -18,6 +18,7 @@
 // No live walkthrough, night, cold/warm stream, through-glass or M verification.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
+import {addBench} from '../../benches.js'
 
 const id='stanford-07-110',name='Anderson Collection at Stanford University'
 const angle=Math.atan2(32.25,10.91),c=Math.cos(angle),s=Math.sin(angle)
@@ -48,7 +49,7 @@ function museum(world,local,ring){
   const pieces=[],panes=[],blocks=[],lights=[],rise=.15,H=36*rise
   const rim=ring.map(p=>local(...p))
   const front=i=>Math.abs(rim[i][1])<1&&Math.abs(rim[(i+1)%rim.length][1])<1
-  const plans=['1','2'].map((level,i)=>({building:id,id:level,floorLabel:level,revision:1,
+  const plans=['1','2'].map((level,i)=>({building:id,id:level,floorLabel:level,revision:2,
     y:i*H,partial:true,estimated:true,rooms:[],features:[],doors:[],footprints:[],windows:[],furniture:[],
     source:i?sheet:'https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=07-110'}))
   const [lo,hi]=plans
@@ -83,7 +84,7 @@ function museum(world,local,ring){
     for(let j=0;j<n;j++){
       const x=a+w*(j+.5)
       add(x,.17,2.5,w,5,.06,glazed?glass:stone,true)
-      if(glazed)add(x-w/2,.17,2.5,.055,5,.17,iron)
+      if(glazed&&!(a===1.08&&j===0))add(x-w/2,.17,2.5,.055,5,.17,iron)
     }
   }
   add(0,.17,3.83,2.16,2.34,.06,glass,true)
@@ -125,8 +126,12 @@ function museum(world,local,ring){
   for(let i=0;i<49;i++)add(-.7+i*.2,33,H+.002,.009,.004,6,i%3?'#ba9872':'#c6a67f')
   add(-3,7.7,.52,3.3,1.04,.92,oak,true)
   add(-3,7.7,1.06,3.45,.06,1.02,white,true)
+  const bench={x:7.35,z:-33,w:2.1,d:.546,h:.495}
+  hi.furniture.push([bench.x,bench.z,bench.w,bench.d])
+  const seatStart=blocks.length
   for(let j=0;j<6;j++)add(7.35,33+(j-2.5)*.092,H+.45,2.1,.09,.086,'#b99469',true)
   for(const x of [6.6,8.1])add(x,33,H+.2,.09,.4,.48,iron,true)
+  const seatParts=new Set(blocks.slice(seatStart))
   // Guard returns to the landing at the west lip. Close the upper
   // perimeter above the stair wall without spanning the flight.
   add(5.8,21,11.2,.18,2,18,white,true)
@@ -150,9 +155,37 @@ function museum(world,local,ring){
     for(const k of signs)add(x,d+k,y-.12,.16,.22,.15,white)
     lights.push([x,y-.28,-d-1])
   }
-  let floor,terrain,origin,slide=0,last=0
+  // The walking surface and visible triangles share the same diagonal.
+  function apron(base,ground){
+    const nodes=Array.from({length:9},(_,i)=>Array.from({length:15},(_,j)=>{
+      const [x,z]=world((i-4)*1.125,j*.5)
+      return [x,base+(ground(x,z)+.012-base)*j/14,z]
+    }))
+    function height(a,b){
+      const x=Math.max(0,Math.min(8,a/1.125+4)),z=Math.max(0,Math.min(14,b*2))
+      const i=Math.min(7,Math.floor(x)),j=Math.min(13,Math.floor(z))
+      const A=nodes[i][j][1],B=nodes[i+1][j][1],C=nodes[i][j+1][1],D=nodes[i+1][j+1][1]
+      const u=x-i,v=z-j
+      return u+v<=1?A+(B-A)*u+(C-A)*v:D+(C-D)*(1-u)+(B-D)*(1-v)
+    }
+    return {nodes,height}
+  }
+  let floor,terrain,origin,ramp,slide=0,last=0
   const track=(k,t)=>k*(.54+1.24*t)
   const moving=signs.map(k=>({k,x:k*.54,z:0,w:1.08,t:.055}))
+  function safe(from,to){
+    const actor=G.player,p=actor?.pos
+    if(!p||!origin)return true
+    const feet=p.y-origin.y-floor
+    if(feet>=2.67||feet+(actor.shape?.h??1.85)<=0)return true
+    const [x,z]=local(p.x-origin.x,p.z-origin.z)
+    const dz=Math.max(0,Math.abs(z)-.028)
+    return moving.every(({k})=>{
+      const a=track(k,from),b=track(k,to)
+      const dx=Math.max(0,Math.min(a,b)-.54-x,x-Math.max(a,b)-.54)
+      return dx*dx+dz*dz>=((actor.shape?.r??.4)+.005)**2
+    })
+  }
   function update(){
     const p=G.player?.pos
     if(!p||!origin)return
@@ -162,7 +195,7 @@ function museum(world,local,ring){
     const target=Math.abs(x)<2.7&&Math.abs(z)<3.4&&Math.abs(p.y-origin.y-floor)<2.7?1:0
     const amount=Math.min(.1,(now-last)/1000)*3
     last=now
-    if(slide===target)return
+    if(slide===target||!safe(slide,target))return
     slide+=Math.max(-amount,Math.min(amount,target-slide))
     for(const leaf of moving){
       leaf.row[0]=leaf.x=track(leaf.k,slide)
@@ -191,7 +224,7 @@ function museum(world,local,ring){
       if(a>=b||l>=u)continue
       const y=r.kind==='stairs'?deck((a+b)/2,(l+u)/2):plan.y
       if(p.y+p.h/2<=y+.01||p.y-p.h/2>=y+2)continue
-      plan.footprints.push({kind:p.h>1?'partition':'furniture',points:[[a,l],[b,l],[b,u],[a,u]]})
+      if(!seatParts.has(p))plan.footprints.push({kind:p.h>1?'partition':'furniture',points:[[a,l],[b,l],[b,u],[a,u]]})
       rows.push([(a+b)/2,p.y-p.h/2,(l+u)/2,b-a,p.h,u-l])
     }
     return rows
@@ -204,7 +237,7 @@ function museum(world,local,ring){
     if(!moving.every(p=>p.hit&&p.group))return obstacles
     return obstacles.slice(0,fixed).concat(moving.map(p=>contact(p,endX(p))))
   }
-  const art={id,door,entryId:id+'-main',approach:7,pitch:-.08,wall(){},
+  const art={id,door,tickEntry:update,entryId:id+'-main',approach:7,pitch:-.08,wall(){},
     components:[...panes.map((p,i)=>({id:'pane-'+i,glass:true,lightSource:false})),
       ...moving.map(p=>({id:'leaf-'+p.k,glass:true,lightSource:false})),
       ...lights.map((position,i)=>({id:'track-'+i,glass:false,lightSource:true,
@@ -233,7 +266,7 @@ function museum(world,local,ring){
       if(x< -5||x>10||z>7||z< -36)return
       update()
       if(locate(lo,x,z)||locate(hi,x,z))return floor+deck(x,z)
-      if(z>=0&&Math.abs(x)<4.5)return floor+(terrain(px,pz)-floor)*z/7
+      if(z>=0&&Math.abs(x)<4.5)return ramp.height(x,z)
     },
     mapAt(px,pz,y){
       if(floor==null)return
@@ -247,10 +280,23 @@ function museum(world,local,ring){
       terrain=ground
       floor=Math.max(b.base,ground(dx,dz))+.08
       origin=offset
-      if(!store)return
+      ramp=apron(floor,ground)
+      if(!store||!offset)return
+      if(!safe(slide,slide))slide=[1,0].find(t=>safe(t,t))??slide
+      for(const leaf of moving){
+        leaf.row[0]=leaf.x=track(leaf.k,slide)
+        if(leaf.group)leaf.group.position.x=leaf.x
+      }
+      const grid=ramp,[ax,az]=world(0,3.5)
+      const heights=grid.nodes.flat().map(v=>v[1])
+      store.add(solid(ax+offset.x,az+offset.z,4.5,3.5,angle,
+        offset.y+Math.min(...heights)-.24,offset.y+Math.max(...heights),'smooth',{
+          sampleTop:(x,z)=>offset.y+grid.height(...local(x-offset.x,z-offset.z))
+        }))
       for(const p of blocks){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
-        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,'wall'))
+        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,'wall',
+          Math.abs(p.z+.17)<.001&&Math.abs(Math.abs(p.x)-1.11)<.001?{noGrip:true}:{}))
       }
       for(const leaf of moving){
         const [x,z]=world(leaf.x,leaf.z),y=offset.y+floor
@@ -259,7 +305,7 @@ function museum(world,local,ring){
       }
 
     },
-    drawElevation(b,{i,box,quad,T,parent}){
+    drawElevation(b,{i,box,tri,T,parent}){
       if(!front(i))return false
       b.doors.push({...door,y:floor??b.base})
       const base=floor??b.base
@@ -268,13 +314,12 @@ function museum(world,local,ring){
         box(x,base+p.y,z,p.w,p.h,p.t,angle,p.color)
       }
       if(terrain){
-        const pt=(u,v)=>{
-          const [x,z]=world(u,v)
-          return [x,base+(terrain(x,z)-base)*v/7+.012,z]
-        }
-        for(let n=0;n<14;n++)for(let k=-4;k<4;k++){
-          const x=k*1.125,z=n*.5
-          quad(pt(x,z),pt(x,z+.5),pt(x+1.125,z+.5),pt(x+1.125,z),'#cbbdaa')
+        const {nodes}=ramp
+        for(let i=0;i<8;i++)for(let j=0;j<14;j++){
+          const A=nodes[i][j],B=nodes[i+1][j],C=nodes[i][j+1],D=nodes[i+1][j+1]
+          const tint=(i+j)%2?'#cbbdaa':'#c7baa7'
+          tri(A,C,B,tint)
+          tri(B,C,D,tint)
         }
       }
       const root=new T.Group()
@@ -287,6 +332,7 @@ function museum(world,local,ring){
       const lightsMesh=new T.InstancedMesh(geo,material,panes.length)
       panes.forEach((p,n)=>lightsMesh.setMatrixAt(n,new T.Matrix4().makeScale(p.w,p.h,p.t)
         .setPosition(p.x,p.y,p.z)))
+      lightsMesh.userData.glass=true
       lightsMesh.userData.lightSource=false
       lightsMesh.onBeforeRender=update
       root.add(lightsMesh)
@@ -300,6 +346,8 @@ function museum(world,local,ring){
           const mesh=new T.Mesh(geo,mat)
           mesh.position.set(x,y,0)
           mesh.scale.set(w,h,mat===rail?.056:.026)
+          mesh.userData.glass=mat===material
+          mesh.userData.lightSource=false
           group.add(mesh)
         }
       }
@@ -307,9 +355,37 @@ function museum(world,local,ring){
         const [x,y,z]=lights[n]
         const light=new T.PointLight(0xffe2b9,32,12,2)
         light.position.set(x,y,z)
+        light.userData.lightSource=true
         root.add(light)
       }
-      lightsMesh.addEventListener('dispose',()=>{geo.dispose();material.dispose();rail.dispose()})
+      const covers=G.sys.rainCovers??=new Map()
+      if(origin){
+        const o=origin,[bx,bz]=world(bench.x,bench.z)
+        addBench(parent,new T.Matrix4().makeRotationY(angle)
+          .scale(new T.Vector3(bench.w/2.78,bench.h/.52,1)).setPosition(bx,base+H,bz),o,
+          {get inside(){
+            const p=G.player?.pos
+            if(!p||Math.abs(p.y-o.y-base-H)>.6)return false
+            const [x,z]=local(p.x-o.x,p.z-o.z),gap=z-bench.z
+            return locate(hi,x,z)?.id==='landing'&&Math.abs(x-bench.x)<bench.w/2&&
+              ((gap>.68&&gap<1.45)||(!!G.player.seat?.bench&&Math.abs(gap)<.32))
+          }})
+        covers.set(root,[
+          {x:2.5,z:-6,w:15,t:12,bottom:-.22,top:H},
+          {x:2.5,z:-21,w:6.6,t:18,bottom:-.22,top:12.2},
+          {x:4.1,z:-33,w:9.8,t:6,bottom:H-.22,top:12.2}
+        ])
+      }
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release)
+        covers.delete(root)
+        for(const leaf of moving)if(leaf.group?.parent===root)leaf.group=null
+        for(const node of root.children)if(node.isLight)node.dispose?.()
+        lightsMesh.dispose()
+        geo.dispose()
+        material.dispose()
+        rail.dispose()
+      })
       return true
     }}
   return art

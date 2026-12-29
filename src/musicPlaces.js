@@ -1,5 +1,6 @@
 // Approved Dev recordings. Search and playback use the same catalog.
 const titles = new Map([
+  ['brass-in-the-shade', 'Brass in the Shade'],
   ['where-the-ferns-open', 'Where the Ferns Open'],
   ['papel-de-sol', 'Papel de Sol'],
   ['paint-still-wet', 'Paint Still Wet'],
@@ -24,6 +25,20 @@ const titles = new Map([
 // One representative district per additional recording. These centres also
 // cover gaps in streamed labels. Discovery pins do not trigger playback.
 const secondary = [
+  ["lake-of-letters","Lake of Letters","Old Quarter, Hanoi",21.0343,105.8514],
+  ["ferry-at-dusk","Ferry at Dusk","Tha Tien, Bangkok",13.7464,100.4906],
+  ["red-earth-radio","Red Earth Radio","City Centre, Nairobi",-1.2864,36.822],
+  ["balconies-at-five","Balconies at Five","Downtown Cairo",30.048,31.241],
+  ["arches-of-light","Arches of Light","Chandni Chowk, Delhi",28.6562,77.2301],
+  ["the-last-table","The Last Table","San Telmo, Buenos Aires",-34.6208,-58.3715],
+  ["late-checkers","Late Checkers","Osu, Accra",5.556,-0.182],
+  ["paper-and-rain","Paper and Rain","Bukchon, Seoul",37.5826,126.983],
+  ["after-the-encore","After the Encore","Hongdae, Seoul",37.554,126.922],
+  ["river-in-glass","River in Glass","Gangnam Station, Seoul",37.49795,127.02762],
+  ["breakwater-radio","Breakwater Radio","Gwangalli Beach, Busan",35.1532,129.1187],
+  ["shadow-of-bamboo","Shadow of Bamboo","Sagano, Kyoto",35.02002,135.67883],
+  ["canal-lights","Canal Lights","Dōtonbori, Osaka",34.6687,135.5013],
+  ["coral-stairs","Coral Stairs","Kokusai Street, Naha",26.2162,127.687],
   ["a-slice-at-midnight","A Slice at Midnight","East Village, New York",40.7266,-73.9818],
   ["above-the-palms","Above the Palms","Leblon, Rio de Janeiro",-22.984,-43.223],
   ["across-the-strait","Across the Strait","Üsküdar, Istanbul",41.025,29.015],
@@ -128,16 +143,16 @@ const primary = [
   ["blue-tile-shadows","Lisbon Alfama",38.7111,-9.1295,430,[38.7111,-9.1295]],
   ["paint-still-wet","Barcelona El Raval",41.3832,2.1669,345,[41.3832,2.1669]],
   ["jacaranda-patio","Mexico City Coyoacan",19.3495,-99.162,550,[19.3495,-99.162]],
-  ["jacaranda-patio","Rio Ipanema",-22.98575,-43.2026,650,[-22.9846,-43.203]],
-  ["courtyard-brass","Lagos Freedom Park",6.4489,3.3965,260,[6.4489,3.3965]],
-  ["paint-still-wet","Cape Town Bo Kaap",-33.921,18.4144,380,[-33.921,18.4144]],
-  ["blue-tile-shadows","Istanbul Galata",41.0256,28.9742,415,[41.0256,28.9742]],
-  ["wheatpaste-waltz","Mumbai Kala Ghoda",18.92765,72.832,350,[18.928,72.8325]],
+  ["salt-on-the-strings","Rio Ipanema",-22.98575,-43.2026,650,[-22.9846,-43.203]],
+  ["brass-in-the-shade","Lagos Freedom Park",6.4489,3.3965,260,[6.4489,3.3965]],
+  ["last-light-west","Cape Town Bo Kaap",-33.921,18.4144,380,[-33.921,18.4144]],
+  ["across-the-strait","Istanbul Galata",41.0256,28.9742,415,[41.0256,28.9742]],
+  ["gallery-monsoon","Mumbai Kala Ghoda",18.92765,72.832,350,[18.928,72.8325]],
   ["ink-on-water","Beijing Hall of Supreme Harmony",39.91511,116.39093,295,[39.91511,116.39093]],
-  ["ink-on-water","Seoul Gyeongbokgung",37.578015,126.97699,310,[37.578015,126.97699]],
+  ["courtyard-pines","Seoul Gyeongbokgung",37.578015,126.97699,310,[37.578015,126.97699]],
   ["last-train-in-peach","Tokyo Akihabara",35.6988,139.7721,410,[35.6984,139.7731]],
-  ["ink-on-water","Kyoto Gion",35.0036,135.775,410,[35.0036,135.775]],
-  ["ink-on-water","Singapore Gardens by the Bay",1.282,103.86394,555,[1.2816,103.8636]],
+  ["footsteps-on-wood","Kyoto Gion",35.0036,135.775,410,[35.0036,135.775]],
+  ["tomorrows-garden","Singapore Gardens by the Bay",1.282,103.86394,555,[1.2816,103.8636]],
   ["the-rehearsal-room","Sydney Opera House",-33.8568,151.2153,350,[-33.8568,151.2153]]
 ].map(([trackId,place,lat,lon,radius,visit]) => ({
   trackId, title: titles.get(trackId), place, lat, lon, radius, visit,
@@ -174,7 +189,7 @@ const shared = [
   ["where-the-ferns-open","London · Kew Gardens Palm House",51.4791,-0.2928,147],
   ["the-rehearsal-room","Rome · Piazza Navona",41.89871,12.47316,140],
   ["wheatpaste-waltz","Bengaluru · Lalbagh Glass House",12.9499,77.58714,165],
-  ["ink-on-water","Kyoto · Arashiyama Bamboo Grove",35.01725,135.672,185],
+  ["shadow-of-bamboo","Kyoto · Arashiyama Bamboo Grove",35.01725,135.672,185],
   ["slow-breakers","Sydney · Mrs Macquarie’s Chair",-33.85937,151.22229,170],
   ["copper-traces","Soda Hall, Berkeley",37.875674,-122.258724,57],
   // Include the authored Third Street arrival 127 m from the centre.
@@ -197,9 +212,18 @@ const shared = [
 // of [latitude, longitude] pairs. List smaller nested places first.
 // No media URLs, proximity radii or map imports belong here.
 export const placeSoundtracks = [
+  // Chilsong Gate (칠성문), OpenFreeMap 14/13915/6259, POI 4080050992.
+  // Bound the wooded apron and its approach inside the park. Leave the
+  // boulevard, theatre, Chollima and Mansudae on their existing mix.
+  {buildingId:'pyongyang-chilsong-gate',trackId:'courtyard-pines',footprint:[
+    [39.03641805,125.75395767], [39.03635517,125.75403862],
+    [39.03624737,125.75450120], [39.03617550,125.75459371],
+    [39.03581618,125.75457058], [39.03562753,125.75442025],
+    [39.03572635,125.75380733], [39.03612160,125.75388828],
+  ]},
   // Fushimi's existing Kyoto district recording (1857910). Follow the
   // reviewed/fushimi.js west approach, gate returns and hall at yaw .071.
-  {buildingId:'kyoto-fushimi',trackId:'vermilion-steps',footprint:[
+  {buildingId:'kyoto-fushimi',trackId:'footsteps-on-wood',footprint:[
     [34.96714080,135.77230048], [34.96715228,135.77249730],
     [34.96717136,135.77249564], [34.96717646,135.77258312],
     [34.96725710,135.77257612], [34.96726284,135.77267453],

@@ -13,24 +13,38 @@ const c=Math.cos(unionYaw),s=Math.sin(unionYaw),id='cal-eshleman';
 const heights=[0,4.51,8.41,12.31,16.21,20.11];
 const bronze=0x424f58,cream=0xd9cfb8,aluminum=0xc7c9c5,clay=0xb3714d,concrete=0xbfbcb0;
 const banks=[[-86,52,-1,'Lower Sproul'],[-79,68,1,'Bancroft west'],[-72,68,1,'Bancroft east']];
-export const eshlemanDoors=banks.map(([u,v,dir,side],i)=>{
+// ASUC p4 labels the west wing with its former tenant. Current operator
+// https://studentunion.berkeley.edu/food/ and https://www.headlandsbrewing.com/oncampus
+// Estimated passage-side bay and furniture. Keep the passage outdoors.
+const west=[...eshlemanRim.slice(0,7),[-103,52],...eshlemanRim.slice(17)];
+const wx=(west[6][0]+west[7][0])/2,wz=(west[6][1]+west[7][1])/2;
+const yaw=Math.atan2(west[6][1]-west[7][1],west[7][0]-west[6][0]);
+const wc=Math.cos(yaw),ws=Math.sin(yaw),lair='Headlands on Campus';
+const bay=(along,out)=>[wx+wc*along+ws*out,wz-ws*along+wc*out];
+const entries=[...banks,[wx,wz,1,lair,yaw]];
+export const eshlemanDoors=entries.map(([u,v,dir,side,angle=0],i)=>{
   const [x,z]=unionSite(u,v);
-  return {id:id+'-'+i,x,z,normal:unionYaw+(dir<0?Math.PI:0),side,primary:i===0,approach:dir<0?7:4};
+  return {id:id+'-'+i,x,z,normal:unionYaw+angle+(dir<0?Math.PI:0),length:1.928,side,primary:i===0,approach:dir<0?7:4};
 });
 function plan(y,i){
   const level=String(i+1),rooms=[],features=[],doors=[];
   function space(kind,x,z,w,d,name=''){
     rooms.push({kind,x,z,w,d,name,id:id+'-'+level+'-'+rooms.length});
   }
-  space('hall',-91,52,24,4);
+  space('hall',-91,52,24,4,i?'Lift lobby':'Lower Sproul lobby');
   space('hall',-67,52,4,3);
   space('stairs',-67,55,4,7,'East stairs');
-  space('hall',-81,56,14,6);
+  space('hall',-81,56,14,6,'Study tables');
   if(!i){
-    space('hall',-91,62,28,6);
+    space('hall',-91,62,28,6,'Bancroft lobby');
+    space('hall',-130.9,52,29.6,20.1,lair);
+    Object.assign(rooms.at(-1),{visitRings:[west],labelAt:[-112,61],estimated:true});
+    doors.push([wx,wz,0,1.928]);
+    features.push({id:eshlemanDoors[3].id,x:wx,z:wz,kind:'exit',name:'Plaza passage',
+      to:[],outdoors:true,publicEntry:true,estimated:true});
     for(const [n,[x,z,,side]] of banks.entries()){
-      doors.push([x,z,2.16,0]);
-      features.push({id:eshlemanDoors[n].id,x,z,kind:'exit',name:side,to:[]});
+      doors.push([x,z,1.928,0]);
+      features.push({id:eshlemanDoors[n].id,x,z,kind:'exit',name:side,to:[],outdoors:true,publicEntry:true});
     }
   }
   const levels=['1','2','3','4','5'];
@@ -40,7 +54,7 @@ function plan(y,i){
     doors.push([x,56,1.56,0]);
   }
   features.push({id:'esh-stair',kind:'stairs',x:-65,z:55,name:'East stairs',to:levels.filter(k=>Math.abs(+k-i-1)===1)});
-  return {id:level,name:'Floor '+level,floorLabel:level,building:id,revision:'esh-1',estimated:true,
+  return {id:level,name:'Floor '+level,floorLabel:level,building:id,revision:'esh-2',estimated:true,
     excerpt:true,trainingEligible:false,y,rooms,features,doors,footprints:[],stairs:[],lifts:[],furniture:[],mapOrigin:'generated-collision',
     source:'https://creativelab.berkeley.edu/wp-content/uploads/2023/02/Monitors-Map-MLK-Eshleman.pdf'};
 }
@@ -124,12 +138,62 @@ export function eshleman(world,origin,store,grade){
       return within(worldRim,x,z);
     }});
   }
-  const west=[...eshlemanRim.slice(0,7),[-103,52],...eshlemanRim.slice(17)];
+
   for(let i=0;i<west.length;i++){
     const [x,z]=west[i],[X,Z]=west[(i+1)%west.length];
-    curtain(x,z,X,Z,-.18,4.25,'west/'+i);
+    // The survey drops about 4 m towards the west corner. Return
+    // the exposed plinth down to grade without filling the passage.
+    const len=Math.hypot(X-x,Z-z),angle=Math.atan2(z-Z,X-x);
+    box((x+X)/2,-2.54,(z+Z)/2,len,4.72,.18,concrete,angle);
+    stop((x+X)/2,-4.9,(z+Z)/2,len,4.72,.18,angle);
+    if(i===6){
+      const a=bay(-1.08,0),b=bay(1.08,0);
+      curtain(x,z,...a,0,4.27,'west/left');
+      curtain(...b,X,Z,0,4.27,'west/right');
+      curtain(...a,...b,2.55,4.27,'west/head');
+      for(const k of [-1,1]){
+        const [u,v]=bay(k*1.055,0);
+        box(u,1.275,v,.05,2.55,.137,aluminum,yaw);
+      }
+    }else curtain(x,z,X,Z,-.18,4.27,'west/'+i);
   }
   deck(west,0,.42);
+  // An inset apron meets the court side of the passage at the same
+  // elevation as the lobby slab. No door between separate tenancies.
+  const apron=[bay(-5.3,0),bay(5.3,0),bay(5.3,7),bay(-5.3,7)];
+  deck(apron,0,.76);
+  for(let i=1;i<4;i++){
+    const [x,z]=apron[i],[a,b]=apron[(i+1)%4];
+    wall((x+a)/2,-1.02,(z+b)/2,Math.hypot(x-a,z-b),1.02,.07,concrete,Math.atan2(z-b,a-x));
+  }
+  const furnishings=plans[0].furniture;
+  // Keep the direct aisle at z=61.05 between the communal tables.
+  for(const u of [-109,-115,-121])for(const v of [56.75,65.12]){
+    box(u,.765,v,3.35,.09,.94,0xac7244);
+    for(const du of [-1.24,1.24])box(u+du,.36,v,.18,.72,.75,bronze);
+    stop(u,0,v,3.35,.81,.94,0,'thing');
+    furnishings.push([u,v,3.35,.94]);
+    for(const k of [-1,1]){
+      const d=v+k*1.16;
+      box(u,.47,d,2.78,.1,.47,0xa56b45);
+      for(const du of [-1,1])box(u+du,.21,d,.12,.42,.385,bronze);
+      stop(u,0,d,2.78,.52,.47,0,'thing');
+      furnishings.push([u,d,2.78,.47]);
+      const [a,b]=unionSite(u,d);
+      addBench(root,new T.Matrix4().makeRotationY(unionYaw+(k>0?Math.PI:0)).setPosition(a,floor,b),origin);
+    }
+    light('headlands/'+u+'/'+v,u,3.32,v,2.4,.29);
+    for(const du of [-.9,.9])box(u+du,3.81,v,.025,.94,.025,bronze);
+  }
+  wall(-124.68,0,61.05,1.05,1.06,10.42,0x85543a);
+  box(-124.68,1.1,61.05,1.19,.08,10.6,0x403c37);
+  for(let j=-4;j<=4;j++){
+    const d=61.05+j*.61;
+    box(-124.8,1.39,d,.08,.5,.08,aluminum);
+    box(-124.69,1.6,d,.26,.055,.055,bronze);
+  }
+  for(const d of [54.43,67.57])light('headlands/edge/'+d,-112,4.12,d,11.4,.18);
+
   for(let i=0;i<eshlemanRim.length;i++){
     const [x,z]=eshlemanRim[i],[X,Z]=eshlemanRim[(i+1)%eshlemanRim.length];
     const w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x);
@@ -173,8 +237,9 @@ export function eshleman(world,origin,store,grade){
   for(let i=0;i<20;i++)for(let j=0;j<4;j++)
     box(-91.145,.52+j*1.053,52.2+i*.38+(j%2)*.15,.16,1.035,.33,concrete);
   // Finishes and aperture proportions from the two ODAC photographs.
-  for(const [i,[x,z,dir]] of banks.entries()){
-    const leaves=[];
+  for(const [i,[x,z,dir,,angle=0]] of entries.entries()){
+    const leaves=[],co=Math.cos(angle),si=Math.sin(angle);
+    const place=(u,v)=>[x+u*co+v*si,z-u*si+v*co];
     for(const side of [-1,1]){
       const leaf=new T.Group(),trim=miniature(),glass=miniature(),ids=[];
       leaf.name=eshlemanDoors[i].id+(side<0?'/west':'/east');
@@ -186,27 +251,49 @@ export function eshleman(world,origin,store,grade){
       trim.mesh(leaf);
       pane(glass,ids,leaf.name,-.387,0,.387,0,.25,2.41);
       sheet(glass,leaf,ids);
-      const q=stop(x,0,z,.964,2.53,.104,0,'smooth',{noGrip:true,sweepRadius:2.2});
-      leaves.push(t=>{
-        const a=dir*side*t*Math.PI/2;
-        const u=x+side*(.482+.482*(1-Math.cos(a))),v=z+side*.482*Math.sin(a);
-        leaf.position.set(u,0,v);leaf.rotation.y=a;
+      const q=stop(x,0,z,.964,2.53,.19,angle,'smooth',{noGrip:true,sweepRadius:2.2});
+      leaves.push((t,swing)=>{
+        const a=swing*side*t*Math.PI/2;
+        const [u,v]=place(side*(.964-.482*Math.cos(a)),side*.482*Math.sin(a));
+        leaf.position.set(u,0,v);leaf.rotation.y=angle+a;
         q.x=ox+c*u+s*v;q.z=oz-s*u+c*v;
-        q.c=Math.cos(unionYaw+a);q.s=Math.sin(unionYaw+a);
+        q.c=Math.cos(unionYaw+angle+a);q.s=Math.sin(unionYaw+angle+a);
       });
     }
-    let held=false,open=0;
-    for(const pose of leaves)pose(0);
+    let held=false,open=0,swing=dir;
+    for(const pose of leaves)pose(0,swing);
     poses.push((u,v,h,dt)=>{
-      const near=Math.abs(h)<1.9&&Math.abs(u-x)<(held?2.2:1.52)&&Math.abs(v-z)<(held?4:3.15);
-      held=near;
-      const next=T.MathUtils.clamp(open+(held?1:-1)*dt/.49,0,1);
+      const across=(u-x)*co-(v-z)*si,out=(u-x)*si+(v-z)*co;
+      held=Math.abs(h)<1.9&&Math.abs(across)<(held?2.45:1.95)&&Math.abs(out)<(held?5:4.25);
+      // Open away from the arriving walker. Keep that hinge direction
+      // until both leaves reseat. Subdivide the arc for side approaches.
+      if(!open&&held)swing=out>=0?-1:1;
+      const next=T.MathUtils.clamp(open+(held?1:-1)*dt/.43,0,1);
       if(next===open)return;
+      if(Math.abs(h)<1.9&&Math.abs(across)<1.55&&Math.abs(out)<1.55){
+        const n=Math.ceil(Math.abs(next-open)*70);
+        for(let j=1;j<=n;j++){
+          const f=open+(next-open)*j/n,a=f*f*(3-2*f)*Math.PI/2;
+          const co=Math.cos(a),si=Math.sin(a);
+          for(const k of [-1,1]){
+            const u=.964-k*across,v=swing*out;
+            const along=u*co+v*si,normal=v*co-u*si;
+            const margin=Math.hypot(Math.max(0,-along,along-.964),Math.max(0,Math.abs(normal)-.095));
+            // A walker touching a closed leaf can still push it away.
+            if(margin<.41&&!(open===0&&v<=0&&Math.abs(across)<.55))return;
+          }
+        }
+      }
       open=next;
-      for(const pose of leaves)pose(open*open*(3-2*open));
+      for(const pose of leaves)pose(open*open*(3-2*open),swing);
     });
-    wall(x+1.66,0,z+dir*.72,.19,1.1,.17,aluminum);
-    box(x+1.66,.93,z+dir*.815,.135,.16,.02,bronze);
+    // Pick out the moving entrance pair against the continuous glass.
+    box(x,2.61,z,2.24,.12,.22,bronze,angle);
+    box(x,2.544,z,1.93,.012,.195,aluminum,angle);
+    if(!angle){
+      wall(x+1.66,0,z+dir*.72,.19,1.1,.17,aluminum);
+      box(x+1.66,.93,z+dir*.815,.135,.16,.02,bronze);
+    }
   }
   function plate(x,X,z,Z,y){
     const a=(x+X)/2,b=(z+Z)/2;
@@ -352,9 +439,10 @@ export function eshleman(world,origin,store,grade){
   }
   world.add(root);
   const local=(x,z)=>[c*(x-ox)-s*(z-oz),s*(x-ox)+c*(z-oz)];
-  const close=(x,z)=>Math.abs(x-ox+68)<26&&Math.abs(z-oz-71)<23;
+  const close=(x,z)=>Math.abs(x-ox+88)<39&&Math.abs(z-oz-71)<27;
   const nearest=h=>plans.reduce((a,b)=>Math.abs(a.y-h)<Math.abs(b.y-h)?a:b);
-  const find=(f,x,z)=>f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d);
+  const find=(f,x,z)=>f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d&&
+    (!r.visitRings||within(west,x,z)));
   let last=0,awake=false;
   world.userData.eshleman={
     update(x,z,y){
@@ -368,6 +456,7 @@ export function eshleman(world,origin,store,grade){
     surface(x,z,y){
       if(!close(x,z))return;
       const [u,v]=local(x,z),h=y-base;
+      if(Math.abs(h)<1.25&&within(apron,u,v))return base;
       const car=lifts.surface(u,v,undefined,h);
       if(car!=null)return base+car;
       if(u>=-67&&u<=-63&&v>=55&&v<=61.88){

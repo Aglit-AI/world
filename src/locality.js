@@ -3,6 +3,9 @@ import {locale,t,placeLanguage} from './i18n.js';
 // Only the requested site's display record loads. Route coordinates, names,
 // district scoring and discovery keys remain independent of presentation.
 const siteLabels=new Map([
+  ['tokyo-akihabara',{city:'Tokyo',building:'Akihabara',
+    ja:()=>import('./locales/tokyo-akihabara.ja.js'),
+    es:()=>import('./locales/tokyo-akihabara.es.js')}],
   ['kyoto-fushimi',{city:'Kyoto',building:'Fushimi Inari Taisha',
     ja:()=>import('./locales/kyoto-fushimi.ja.js'),
     es:()=>import('./locales/kyoto-fushimi.es.js')}],
@@ -38,6 +41,56 @@ const cityName=(name,code)=>name&&code?t('city.'+code+'.'+name,name):name;
 export function mapName(tags){
   return tags['name:'+language]||tags['name_'+language]||tags['name:en']||tags.name_en||
     tags.name||tags.name_int||tags.brand;
+}
+// The generated name_en can echo the native script even when a
+// surveyed Latin reading is present. Keep the source row's identity.
+const eastern=/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u;
+const latin=s=>typeof s==='string'&&!eastern.test(s)&&/\p{Script=Latin}/u.test(s);
+export function arrivalAlias(tags,mapped){
+  const raw=tags.name;
+  if(!raw||!eastern.test(raw))return;
+  const native=placeLanguage==='ja'||placeLanguage==='zh';
+  const preferred=tags['name:'+placeLanguage]||tags['name_'+placeLanguage];
+  const text=native?preferred||raw:
+    [preferred,tags['name:en'],tags.name_en,tags['name:latin'],tags.name_latin,tags.name_int,tags.int_name].find(latin);
+  if(text&&(text!==raw||text!==mapped))return [raw,text];
+}
+// Readings for the registered Japanese routes. Do not guess the reading
+// of an unfamiliar kanji shop name or translate a substring of a business.
+const japanNames=new Map(Object.entries({
+  日本:'Japan',東京都:'Tokyo',東京:'Tokyo',京都府:'Kyoto',京都市:'Kyoto',京都:'Kyoto',
+  大阪府:'Osaka',大阪市:'Osaka',大阪:'Osaka',千代田区:'Chiyoda',渋谷区:'Shibuya',
+  伏見区:'Fushimi',秋葉原:'Akihabara',外神田:'Sotokanda',渋谷:'Shibuya',
+  秋葉原駅:'Akihabara Station',渋谷駅:'Shibuya Station',東京タワー:'Tokyo Tower',
+  渋谷スクランブル交差点:'Shibuya Crossing',稲荷駅:'Inari Station',伏見稲荷駅:'Fushimi-inari Station',
+  伏見稲荷大社:'Fushimi Inari Taisha',楼門:'Tower Gate','伏見稲荷大社 楼門':'Fushimi Inari Taisha · Tower Gate',
+  '伏見稲荷大社 境内案内図':'Fushimi Inari Taisha · Grounds Map',外拝殿:'Outer Hall of Worship',
+  '車いす・歩行に支障のある方用のエレベーター':'Accessible Elevator',
+  観光客緊急避難広場:'Emergency Assembly Area',秋月電子通商:'Akizuki Denshi Tsusho',野水ビル:'Nomizu Building'
+}));
+const spanishNames=new Map(Object.entries({Tokyo:'Tokio',Kyoto:'Kioto',Japan:'Japón',
+  'Tower Gate':'Puerta de la torre','Accessible Elevator':'Ascensor accesible',
+  'Emergency Assembly Area':'Punto de encuentro de emergencia'}));
+export function arrivalText(text,aliases,lat,lon,jp){
+  if(!text)return text;
+  const mapped=aliases.get(text);
+  if(placeLanguage==='ja'||placeLanguage==='zh')return mapped||text;
+  if(!eastern.test(text))return text;
+  // Isolate the lists from places in other countries sharing a spelling.
+  const japan=jp||(lat>34.3&&lat<35.5&&lon>134.9&&lon<136.2)||
+    (lat>35.4&&lat<36&&lon>139.3&&lon<140.1);
+  if(!japan)return mapped||text;
+  return text.split(/(\s*·\s*|,\s+)/u).map(part=>{
+    const key=part.replace(/\s+/gu,' ').trim();
+    // Exact Akihabara venue only. Keep explicit mapped readings first.
+    // https://agahairclinic.or.jp/clinic/akihabara/
+    const reading=aliases.get(part)||japanNames.get(key)||
+      (lat>35.698&&lat<35.702&&lon>139.769&&lon<139.774&&
+       /^AGA[へヘ]アクリニック$/u.test(key)?'AGA Hair Clinic':undefined);
+    if(!reading)return part;
+    if(placeLanguage==='es')return spanishNames.get(reading)||reading;
+    return reading;
+  }).join('');
 }
 function root(name){
   return String(name||'').normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase();
@@ -104,6 +157,7 @@ export function region(p){
     const label=[...new Set(parts)].join(', ');
     if(label.length<=100)parts.cityLabel=label;
   }
+  if(codeOf(p)==='JP')parts.japan=true;
   const display=placeParts(p);
   parts.display=shortPlace([display.city||p.county,display.state,display.country]);
   return parts;

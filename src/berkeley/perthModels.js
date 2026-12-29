@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {box as walkSolid} from '../climb/solids.js';
 import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
 
 // Metres. Local +Z faces the visitor before frame rotation. Profiles, surface
@@ -338,6 +339,57 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         beam(p(t,.035),p(t,.93),w,rail,w,5);
       }
     }
+    // BGPA State War Memorial west approach, Anzac_Memorial.jpg (2021).
+    // Keep the existing paired stairs and the grass beside the axial walk.
+    // The side returns stop at the shoulders. No slab below the whole lawn.
+    const foot=15.72/2,shoulder=foot+3,far=shoulder+6;
+    const walk=[-2.24,-2.08,-1.248,-.416,.416,1.248,2.08,2.24];
+    const apron=[-5.56,-5.4,-4.61,-3.82,-3.03,...walk,3.03,3.82,4.61,5.4,5.56];
+    const stones=[0xbeb6a6,0xc3bcad,0xc8bfb0,0xc1b9ab];
+    function memorialWalk(xs,near,end,rows){
+      const last=xs.length-1,width=xs[last],step=(end-near)/rows;
+      const grid=Array.from({length:rows+1},(_,j)=>{
+        const v=near+j*step;
+        return xs.map(u=>[u,v===foot ? .13 : grade(u,v)+.115,v]);
+      });
+      const skirt=(a,b)=>{
+        const below=([u,,v])=>[u,grade(u,v)-.045,v];
+        face([a,b,below(b),below(a)],0x8f8779);
+      };
+      for(let j=0;j<rows;j++){
+        const low=grid[j],high=grid[j+1];
+        for(let i=0;i<last;i++){
+          const border=i===0||i===last-1;
+          const ink=border?(j%2?0x989183:0xa49b89):stones[(i+3*j)%4];
+          face([low[i],high[i],high[i+1],low[i+1]],ink);
+          if(j===rows-1&&(end===far||xs[i]>=walk[walk.length-1]||xs[i+1]<=walk[0]))
+            skirt(high[i],high[i+1]);
+        }
+        skirt(low[0],high[0]);
+        skirt(high[last],low[last]);
+      }
+      if(!store)return;
+      // face() fans the quad along low-left to high-right. sampleTop
+      // receives nearest world X,Z, including the cell offset. Invert
+      // the original frame here, independent of later sculpture turns.
+      const cx=x+offset.x,cz=z+offset.z,datum=g.base+offset.y;
+      const c=cos(axis),s=sin(axis),mid=(near+end)/2;
+      function sampleTop(X,Z){
+        const u=Math.max(-width,Math.min(width,(X-cx)*c-(Z-cz)*s));
+        const v=Math.max(0,Math.min(rows,((X-cx)*s+(Z-cz)*c-near)/step));
+        let i=0;
+        while(i<last-1&&xs[i+1]<u)i++;
+        const j=Math.min(rows-1,Math.floor(v)),a=(u-xs[i])/(xs[i+1]-xs[i]),b=v-j;
+        const low=grid[j],high=grid[j+1];
+        return datum+(1-Math.max(a,b))*low[i][1]+Math.min(a,b)*high[i+1][1]+
+          (a>b?(a-b)*low[i+1][1]:(b-a)*high[i][1]);
+      }
+      const heights=grid.flat().map(p=>p[1]);
+      store.add(walkSolid(cx+s*mid,cz+c*mid,width,(end-near)/2,axis,
+        datum+Math.min(...heights)-.2,datum+Math.max(...heights),'thing',{fixed:true,sampleTop}));
+    }
+    memorialWalk(apron,foot,shoulder,4);
+    memorialWalk(walk,shoulder,far,8);
     // Seven discrete runs. Keep the existing upper landing and apron.
     const toe=7.84,landing=5.68,run=(toe-landing)/7,rise=1.125/7;
     for(const s of sides){

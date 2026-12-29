@@ -3,10 +3,14 @@
 import {projection,N} from './projection.js';
 const home=projection();
 export const undergroundName=name=>/^(?:David (?:P\. )?Gardner |Gardner )?Main Stacks(?: Library)?$/i.test(name||'');
+// South survey opening, metres in the landing frame. The campus map is
+// also available before the physical door and its room have streamed in.
+export const wheelerPortal=Object.freeze({edge:8,half:1.2,head:2.76,jamb:.08,
+  id:'campus-slot-122',side:'South mezzanine · Wheeler 150',floorId:'M'});
 export function campusEntry(b){
  // entranceSteps publishes the approach before the moving pair streams.
  if(b.name==='Wheeler Hall'&&b.entry?.id==='cal-wheeler-main')
-   return {...b.entry,id:'campus-slot-122',side:'South mezzanine · Wheeler 150',floorId:'M',length:2.4};
+   return {...b.entry,id:wheelerPortal.id,side:wheelerPortal.side,floorId:wheelerPortal.floorId,length:2*wheelerPortal.half};
  if(b.entry?.id&&Number.isFinite(b.entry.normal))return b.entry;
  const d=(b.interiorDoors??b.doors)?.find(d=>d.primary&&Number.isFinite(d.normal));
  if(!d)return;
@@ -56,10 +60,40 @@ export function campusLayer(svg,buildings,project,frame=home){
  path.style.cssText='fill:#74988c;fill-opacity:.24;stroke:#395e58;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none';
  path.setAttribute('d',buildings.filter(b=>!undergroundName(b.name)).flatMap(b=>b.rim.map(r=>'M'+r.map(([x,z])=>(x-x0)+','+(z-z0)).join(' ')+'Z')).join(''));
  svg.append(path);
+ // Only an explicitly bounded reviewed site supplies a walk overlay.
+ // Reuse the compact painter in its own metre frame, once per mount.
+ const bounds=frame!==home&&buildings.walkMap&&buildings.walkBounds;
+ let walk;
+ if(bounds){
+  const [left,top,width,height]=bounds;
+  rx=Math.max(rx,x0-left,left+width-x0);
+  rz=Math.max(rz,z0-top,top+height-z0);
+ }
  return (cx,cy,scale,w,h)=>{
   const u=(origin[0]-cx-Math.round(origin[0]-cx))*scale,v=(origin[1]-cy)*scale,s=unit*scale;
   const show=scale>=256*2**16&&Math.abs(u)<w/2+rx*s&&Math.abs(v)<h/2+rz*s;
   path.style.display=show?'':'none';
   if(show)path.setAttribute('transform','translate('+(w/2+u)+' '+(h/2+v)+') scale('+s+')');
+  if(!bounds)return;
+  const detail=show&&s>=1.25;
+  if(detail&&!walk){
+   const [left,top,width,height]=bounds;
+   const canvas=document.createElement('canvas');
+   canvas.width=4*width;canvas.height=4*height;
+   canvas.style.cssText='display:block;width:100%;height:100%;pointer-events:none';
+   const ctx=canvas.getContext('2d');
+   if(!ctx)return;
+   ctx.setTransform(4,0,0,4,-4*left,-4*top);
+   buildings.walkMap(ctx);
+   walk=document.createElementNS(svg.namespaceURI,'foreignObject');
+   walk.setAttribute('x',left-x0);walk.setAttribute('y',top-z0);
+   walk.setAttribute('width',width);walk.setAttribute('height',height);
+   walk.style.cssText='pointer-events:none;opacity:.84';
+   walk.append(canvas);svg.append(walk);
+  }
+  if(walk){
+   walk.style.display=detail?'':'none';
+   if(detail)walk.setAttribute('transform',path.getAttribute('transform'));
+  }
  };
 }

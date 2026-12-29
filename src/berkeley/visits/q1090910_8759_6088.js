@@ -22,7 +22,13 @@ const angle=.06,c=Math.cos(angle),s=Math.sin(angle)
 const cream='#eadaba',ochre='#cca778',ash='#a09280',umber='#533e32'
 const gilt='#c9984c',wine='#852f37',iron='#363933',flooring='#96877b'
 const sides=[-1,1],half=Math.PI/2
-const covers=(r,x,z)=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d
+function covers(r,x,z){
+  if(x<r.x||x>r.x+r.w||z<r.z||z>r.z+r.d)return false
+  // Clip the room bounds at the same oblique sill as the painted paving.
+  if(!r.visitRings)return true
+  const [[a,b],[u,v]]=r.visitRings[0]
+  return (u-a)*(z-b)-(v-b)*(x-a)>=-1e-6
+}
 
 // district.js delegates elevation and splitContact only on rim[0]. Splice
 // the two voids into that contour with out-and-back seams in closed wings.
@@ -71,8 +77,18 @@ export function apply(data,frame,key,i,j){
 function palace(world,local,rings){
   const parts=[],hits=[],chairs=[],lamps=[],gates=[]
   const plans=[0,6.6,13.2,19.8].map((y,i)=>({id:String(i),floorLabel:i?'P'+i:'PT',
-    building:id,revision:3,estimated:true,trainingEligible:false,y,rooms:[],doors:[],windows:[],features:[],furniture:[],footprints:[]}))
+    building:id,revision:7,estimated:true,trainingEligible:false,y,rooms:[],doors:[],doorIds:[],windows:[],glazingLines:[],features:[],furniture:[],footprints:[]}))
   const pt=plans[0]
+  // Guide p2 PT 1: bookshop just west of the Navona passage on the court.
+  // https://www.museodiroma.it/it/servizio-museale/la-libreria-9
+  // https://www.museodiroma.it/sites/default/files/storage/images/musei/museo_di_roma/libreria_museale/la_libreria/galleria_di_immagini/la_libreria_del_museo_di_roma4/356183-1-ita-IT/la_libreria_del_museo_di_roma.jpg
+  // https://www.museodiroma.it/sites/default/files/storage/images/musei/museo_di_roma/il_museo/guestbook/benvenuti_a_roma/galleria_fotografica/cortile_interno_c_mimmo_frassineti/763482-1-ita-IT/cortile_interno_c_mimmo_frassineti.jpg
+  // Interior facing court: glazed opening, shelf bays and ribbon lighting.
+  // Elevated court (Mimmo Frassineti): diagonal bands and side arches.
+  // The horizontal slide behind the jamb, offsets, merchandise and joinery
+  // are estimates. No second passage cut into the solid androne partition.
+  let shop
+  const panelWidth=2.45,stroke=3.44,thickness=.10
   function room(f,key,title,x,z,w,d,kind='room',y=f.y){
     f.rooms.push({id:key,name:title,x,z,w,d,kind,estimated:true,y})
   }
@@ -126,12 +142,16 @@ function palace(world,local,rings){
         const [gx,gz]=world(px,pz)
         const dir=north?-1:south?1:v>0?1:-1
         const sign=west?dir:Math.sign(u)*dir
-        gates.push({x:gx,z:gz,normal:angle+yaw+(sign<0?Math.PI:0),length:width,primary:north,
+        const key=north?'navona':west?'west':'south'
+        gates.push({key,id:id+'-'+key,x:gx,z:gz,normal:angle+yaw+(sign<0?Math.PI:0),length:width,primary:north,
           px,pz,u,v,sign})
-        pt.features.push({id:id+'-'+gates.length,kind:'exit',name:north?'Piazza Navona':'San Pantaleo',
+        pt.features.push({id:id+'-'+key,kind:'exit',name:north?'Piazza Navona':west?'Androne':'Piazza San Pantaleo',
           x:px,z:pz,publicEntry:north,outdoors:true,to:[]})
       }
-      pt.doors.push([px,pz,Math.abs(u)>.8?width:0,Math.abs(u)>.8?0:width])
+      // Both map renderers use signed end-to-end vectors. Do not
+      // snap the oblique Androne or other openings to a cardinal axis.
+      pt.doorIds.push(external?gates[gates.length-1].id:null)
+      pt.doors.push([px,pz,u*width,v*width])
       // Stepped arch, with voussoirs above head height.
       for(let k=0;k<18;k++){
         const l=a+width*k/18,r=a+width*(k+1)/18
@@ -153,7 +173,21 @@ function palace(world,local,rings){
     }
     if(north||south||front||back)cut(-x/u,3.9,outer)
     if(west||left)cut((12-z)/v,west?4.55:3.84,outer)
-    if(front)cut((-4.65-x)/u,2.45)
+    if(front){
+      const m=(-4.65-x)/u
+      cut(m,panelWidth)
+      // Orient local +X east regardless of courtyard ring winding.
+      const dir=Math.sign(u),a=u*dir,b=v*dir
+      shop={x:-4.65+b*.6,z:z+v*m-a*.6,a,b,yaw:-Math.atan2(b,a)}
+      const l=m-panelWidth/2,r=m+panelWidth/2
+      piece(l,r,2.78,.16,.68,iron,-dir*.27,true)
+      piece(l,r,2.94,.64,.064,'glass',0,true)
+      for(let j=1;j<6;j++)piece(l+j*panelWidth/6-.018,l+j*panelWidth/6+.018,2.94,.64,.09,iron)
+      for(let j=0;j<18;j++){
+        const h=Math.sqrt(1-((j+.5)/9-1)**2)*panelWidth/2
+        piece(l+j*panelWidth/18,l+(j+1)*panelWidth/18,3.58,h,.075,'glass')
+      }
+    }
     let start=0
     function base(a,b){
       if(b-a<.01)return
@@ -193,16 +227,29 @@ function palace(world,local,rings){
         for(const h of [1,4])piece(m-1.05,m+1.05,y+h,.17,.82,cream)
         if(f===2)for(let k=-5;k<=5;k++)piece(m+k*.18-.09,m+k*.18+.09,y+4.15,.55-.09*Math.abs(k),.66,cream)
         if(north&&f>=2&&x+u*m> -28&&x+u*m<17)
-          plans[f].windows.push([x+u*m,z+v*m,1.7,0])
+          plans[f].glazingLines.push([x+u*(m-.85),z+v*(m-.85),x+u*(m+.85),z+v*(m+.85)])
       }
     }
   }
   rings.forEach((r,j)=>r.forEach((p,i)=>facade(p,r[(i+1)%r.length],j===0)))
   // Keep the courtyard on PT, with outdoor map handoff at the street gates.
-  room(pt,'navona','Piazza Navona',-3,-19.35,6,19.35,'hall')
+  const door=gates.find(g=>g.key==='navona'),southGate=gates.find(g=>g.key==='south')
+  const sideGate=gates.find(g=>g.key==='west')
+  if(!shop||!door||!southGate||!sideGate||gates.length!==3)return
+  const edge=(g,x)=>g.pz+(x-g.px)*g.v/g.u
+  const westX=z=>sideGate.px+(z-sideGate.pz)*sideGate.u/sideGate.v
+  // Clockwise in the plan, first edge on the opening. No additional
+  // outdoor pins. The mounted district already consumes host.doors.
+  function passage(g,title,ring){
+    const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1])
+    const x=Math.min(...xs),z=Math.min(...zs)
+    room(pt,g.key,title,x,z,Math.max(...xs)-x,Math.max(...zs)-z,'hall')
+    pt.rooms[pt.rooms.length-1].visitRings=[ring]
+  }
+  passage(door,'Piazza Navona',[[-3,edge(door,-3)],[3,edge(door,3)],[3,0],[-3,0]])
   room(pt,'tickets','Biglietteria · Libreria',-10,-8.7,7,8.7)
-  room(pt,'south','Piazza San Pantaleo',-3,24.45,6,12.95,'hall')
-  room(pt,'west','Androne',-30,9,20.6,6,'hall')
+  passage(southGate,'Piazza San Pantaleo',[[3,edge(southGate,3)],[-3,edge(southGate,-3)],[-3,24.45],[3,24.45]])
+  passage(sideGate,'Androne',[[westX(15),15],[westX(9),9],[-9.4,9],[-9.4,15]])
   room(pt,'court','Cortile',-9.4,0,18.8,24.45,'courtyard')
   for(const k of sides){
     wall(k*3,-9.55,.28,19.1)
@@ -220,21 +267,65 @@ function palace(world,local,rings){
     [-17.65,12,16.5,6]])slab(x,6.6,z,w,d)
   // Feather the west end into its oblique jamb without extending a
   // rectangular floor across the sidewalk.
-  const sideGate=gates.find(g=>!g.primary&&Math.abs(g.v)>.7)
-  if(!sideGate)return
   for(let i=0;i<20;i++){
     const z=9+(i+.5)*.3,x=sideGate.px+(z-sideGate.pz)*sideGate.u/sideGate.v
     slab((x-25.9)/2,6.6,z,-25.9-x,.3)
   }
   // Counter, stacked guidebooks, display shelving and bench.
   wall(-7.9,-5.2,3.5,.8,0,1.04,umber)
-  block(-7.9,1.08,-5.2,3.62,.09,.9,cream)
+  block(-7.9,1.08,-5.2,3.62,.09,.9,cream,0,true)
   wall(-6.5,-8.21,6.4,.46,0,2.5,umber)
   for(let i=0;i<4;i++){
     block(-6.5,.38+i*.55,-7.94,6.42,.06,.24,gilt)
     for(let j=0;j<22;j++)block(-9.35+.27*j,.6+i*.55,-7.93,.235,.36,.16,[wine,ochre,iron,cream][(i+j)%4])
   }
   seat(-6.6,0,-3.12)
+  // The original bench and counter leave a 1.35 m aisle between them.
+  // Preserve the clear entry axis at x=-4.65 and the approach from +z.
+  block(-7.9,.55,-4.781,3.42,.91,.042,'#54575b')
+  const inks=[wine,'#315060','#888573',iron,ochre]
+  for(let j=0;j<5;j++){
+    const x=-9.29+j*.55
+    for(let n=0;n<3;n++){
+      block(x,1.143+.036*n,-5.18,.37,.036,.46,inks[j])
+      block(x,1.143+.036*n,-5.17,.36,.022,.47,cream)
+    }
+    block(x,1.236,-5.11,.27,.007,.06,cream)
+  }
+  // Glazed case for editions and a second face-out bay along the west wall.
+  block(-6.48,1.38,-5.2,.55,.5,.52,'glass')
+  for(const k of sides)block(-6.48,1.38+k*.252,-5.2,.59,.03,.56,iron)
+  block(-6.48,1.223,-5.2,.37,.16,.38,gilt)
+  for(const z of [-2.38,-6.81]){
+    wall(-9.79,z,.14,2.12,0,2.58,ash)
+    for(let n=0;n<4;n++){
+      const y=.47+n*.55
+      block(-9.6,y,z,.31,.05,2.04,cream,0,true)
+      for(let j=0;j<6;j++){
+        const q=z+(j-2.5)*.32,h=.29+.045*((n+j)%3)
+        block(-9.57,y+.025+h/2,q,.092,h,.275,inks[(n+j)%5])
+        block(-9.518,y+.025+h*.74,q,.014,.045,.17,cream)
+      }
+    }
+  }
+  // Suspended diffuser over the display, below the existing slab.
+  for(const k of sides){
+    block(-6.5+k*.24,3.71,-4.45,.044,.06,6.07,iron)
+    for(const z of [-1.45,-7.45])block(-6.5+k*.24,5.05,z,.024,2.68,.024,iron)
+    for(let j=0;j<48;j++){
+      const t=(j+.5)/48*4*Math.PI
+      block(-6.5+k*.24,3.61+k*.21*Math.sin(t),-7.45+(j+.5)*.125,.04,.24,.145,cream)
+      parts[parts.length-1].tilt=-Math.atan(k*.21*4*Math.PI/6*Math.cos(t))
+    }
+  }
+  for(const z of [-6.9,-5.25,-3.65,-2.05]){
+    lamps.push([-6.5,3.51,z])
+    block(-6.5,3.68,z,.48,.04,.13,iron)
+    block(-6.5,3.60,z,.04,.12,.04,iron)
+    block(-6.5,3.51,z,.29,.06,.32,'lamp')
+  }
+  pt.features.push({id:id+'-books',kind:'info',name:'Guide e cataloghi',x:-4.65,z:-5.08,to:[]},
+    {id:id+'-counter',kind:'info',name:'Biglietteria',x:-7.18,z:-4.08,to:[]})
   // Chigi berlina. Window openings between corner posts and spoked wheels.
   block(1.72,.06,-10,2.12,.12,5.6,iron)
   hits.push({x:1.72,y:1.25,z:-10,w:2.12,h:2.5,d:5.6,yaw:0})
@@ -254,7 +345,7 @@ function palace(world,local,rings){
       }
     }
   }
-  for(const [x,z] of [[0,-5],[0,-15],[-6,-4],[0,30],[-15,12]])light(x,5.54,z)
+  for(const [x,z] of [[0,-5],[0,-15],[0,30],[-15,12]])light(x,5.54,z)
   light(1.72,1.99,-10)
   // Four return landings, with an intermediate north turn per storey.
   // The small western light well ends before the west stair stringer.
@@ -334,9 +425,7 @@ function palace(world,local,rings){
     slab(...args)
     hits[hits.length-1].stair=true
   },wall,covered:(_,r)=>r.kind==='hall'})
-  pt.features.push({id:'berlina-chigi',name:'Berlina Chigi',kind:'art',x:1.72,z:-10,to:[]})
-  const door=gates.find(p=>p.primary)
-  if(!door||gates.length!==3)return
+  pt.features.push({id:'berlina-chigi',name:'Berlina Chigi',kind:'art',x:-.43,z:-10,to:[]})
   for(const f of plans)for(const p of hits){
     if(p.y+p.h/2<=f.y+.04||p.y-p.h/2>f.y+1.8||p.slab)continue
     const u=Math.cos(p.yaw),v=Math.sin(p.yaw)
@@ -388,7 +477,6 @@ function palace(world,local,rings){
   // The west street can sit more than a full player below the PT datum.
   // Follow the oblique sill at street grade, then rise inside the androne
   // before the stair mouth. Use the same two triangles for feet and paint.
-  const westX=z=>sideGate.px+(z-sideGate.pz)*sideGate.u/sideGate.v
   const join=-21,rows=24
   let west=[]
   function westHeight(x,z){
@@ -414,23 +502,59 @@ function palace(world,local,rings){
         const tread=Math.ceil(Math.max(0,outbound?6-z:z+4)*2)
         const rise=z< -4?3.3:(outbound?0:3.3)+tread*.165
         const y=plans[i].y+rise,d=Math.abs(y-h)
-        if(d<best&&d<1.6){best=d;hit={f:plans[i+(rise>3.3?1:0)],y}}
+        // 20*.165 is slightly greater than 3.3. Switch only on the
+        // actual return flight, not the last step before the half landing.
+        if(d<best&&d<1.6){best=d;hit={f:plans[i+(!outbound&&z> -4?1:0)],y}}
       }
       return hit
     }
     const f=plans.find(f=>(f===pt?h<2.5:Math.abs(f.y-h)<1.45)&&f.rooms.some(r=>covers(r,x,z)))
     if(f)return {f,y:f.y}
   }
+  const ramps=new Map()
   function apron(x,z){
     for(const g of gates){
       if(g===sideGate)continue
       const dx=x-g.px,dz=z-g.pz
       const d=(dz*g.u-dx*g.v)*g.sign
-      if(d>=0&&d<=4&&Math.abs(dx*g.u+dz*g.v)<g.length/2+.25)
-        return base+(terrain(...world(x,z))+.018-base)*d/4
+      const grid=ramps.get(g)
+      const t=(dx*g.u+dz*g.v)*g.sign/g.length+.5
+      if(d<0||d>4||t<0||t>1||!grid)continue
+      const i=Math.min(7,Math.floor(2*d)),j=Math.min(3,Math.floor(4*t))
+      const u=4*t-j,v=2*d-i
+      const a=grid[i][j][1],b=grid[i][j+1][1]
+      const c=grid[i+1][j+1][1],e=grid[i+1][j][1]
+      return u>=v?a*(1-u)+b*(u-v)+c*v:a*(1-v)+e*(v-u)+c*u
     }
   }
-  const art={id,door,entryId:id+'-navona',approach:9,plans,splitContact:()=>true,wall(){},
+  // Recessed shop screen. End stops leave 99 cm between their occupied
+  // intervals. Never slide through the local avatar, even on tile re-entry.
+  const screen=[0,0,0,shop.a*panelWidth+Math.abs(shop.b)*thickness,2.78,
+    Math.abs(shop.b)*panelWidth+shop.a*thickness]
+  let slide=0,last=0
+  function update(remount=false){
+    if(!origin)return
+    const now=performance.now(),step=Math.min(.06,(now-last)/1000)*2.75
+    last=now
+    const p=G.player?.pos
+    if(p&&feet()<2.78&&feet()>-1.85){
+      const [x,z]=local(p.x-origin.x,p.z-origin.z)
+      const u=(x-shop.x)*shop.a+(z-shop.z)*shop.b,v=(z-shop.z)*shop.a-(x-shop.x)*shop.b
+      const occupied=(i,j)=>Math.abs(v)<.46&&u> -Math.max(i,j)-panelWidth/2-.41&&u< -Math.min(i,j)+panelWidth/2+.41
+      if(remount&&occupied(slide,slide))slide=occupied(0,0)?stroke:0
+      const open=Math.abs(u)<1.85&&Math.abs(v)<3.18
+      const next=open?Math.min(stroke,slide+step):Math.max(0,slide-step)
+      // Back away from contact when opening, never close into a body.
+      if(!occupied(slide,next)||(open&&u>=-slide+panelWidth/2))slide=next
+    }
+    const x=screen[0]=shop.x-shop.a*slide,z=screen[2]=shop.z-shop.b*slide
+    if(shop.mesh)shop.mesh.position.set(x,0,z)
+    if(shop.hit){
+      const [a,b]=world(x,z)
+      shop.hit.x=origin.x+a;shop.hit.z=origin.z+b
+    }
+  }
+  const art={id,door,tickEntry:()=>update(),entryId:id+'-navona',approach:9,plans,splitContact:()=>true,wall(){},
     components:[{id:'panes',glass:true,lightSource:false},...lamps.map((position,i)=>({
       id:'braschi-'+i,glass:false,lightSource:true,
       light:{position,kind:'lamp',control:'dusk',floorId:String(Math.floor(position[1]/6.6)),groupId:id,color:'#ffda98'}}))],
@@ -438,6 +562,11 @@ function palace(world,local,rings){
       const [x,z]=local(p,q)
       if(Math.abs(x)>47||Math.abs(z)>39)return false
       const h=origin?feet():0
+      if(origin&&h<2.69&&h> -1.8){
+        update()
+        const a=x-screen[0],b=z-screen[2]
+        if(Math.abs(a*shop.a+b*shop.b)<panelWidth/2&&Math.abs(b*shop.a-a*shop.b)<thickness/2)return true
+      }
       return hits.some(r=>{
         if(r.slab||r.y+r.h/2<h+.09||r.y-r.h/2>h+1.8)return false
         const u=Math.cos(r.yaw),v=Math.sin(r.yaw),a=x-r.x,b=z-r.z
@@ -462,7 +591,8 @@ function palace(world,local,rings){
       if(l.f===pt&&gates.some(g=>
         ((z-g.pz)*g.u-(x-g.px)*g.v)*g.sign>-.22&&
         Math.abs((x-g.px)*g.u+(z-g.pz)*g.v)<g.length/2+.4))return
-      return {name,plans,obstacles,id:l.f.id,x,z,room:r.name,planAngle:-angle,circulation}
+      return {building:id,name,plans,obstacles,id:l.f.id,x,z,room:r.name,planAngle:-angle,circulation,
+        partial:true,estimated:true,trainingEligible:false}
     },
     interior(host,{offset,solid,store,ground}){
       base=host.base+.065;origin=offset;terrain=ground
@@ -471,6 +601,14 @@ function palace(world,local,rings){
         return {x,z,y:ground(...world(x,z))+.018}
       })
       host.doors.push(...gates.map(g=>({...g,y:g===sideGate?west[rows/2].y:base})))
+      // Build once for both the physical slope and the visible triangles.
+      for(const g of gates)if(g!==sideGate){
+        ramps.set(g,Array.from({length:9},(_,i)=>Array.from({length:5},(_,j)=>{
+          const d=i/2,u=g.length*g.sign*(j/4-.5)
+          const [x,z]=world(g.px+u*g.u-d*g.sign*g.v,g.pz+u*g.v+d*g.sign*g.u)
+          return [x,base+(ground(x,z)+.018-base)*d/4,z]
+        })))
+      }
       obstacles=undefined
       const installed=[]
       if(store)for(const r of hits){
@@ -478,6 +616,15 @@ function palace(world,local,rings){
         store.add(solid(offset.x+x,offset.z+z,r.w/2,r.d/2,angle+r.yaw,
           offset.y+base+r.y-r.h/2,offset.y+base+r.y+r.h/2,r.slab?'roof':'wall',r.stair?{stair:true}:null))
         accessBoxes(installed,r)
+      }
+      shop.hit=null
+      update(true)
+      if(store){
+        const [x,z]=world(screen[0],screen[2])
+        shop.hit=solid(offset.x+x,offset.z+z,panelWidth/2,thickness/2,angle+shop.yaw,
+          offset.y+base,offset.y+base+2.78,'smooth',{noGrip:true,sweepRadius:5})
+        store.add(shop.hit)
+        installed.push(screen)
       }
       if(installed.length)obstacles=installed
     },
@@ -487,8 +634,7 @@ function palace(world,local,rings){
       const xyz=(x,z,h=y)=>{const [a,b]=world(x,z);return [a,h,b]}
       // A single paving surface joins the three halls to the court. Use
       // actual gate bearings at street edges, with no slab above the ramp.
-      const south=gates.find(g=>g!==sideGate&&!g.primary)
-      const edge=(g,x)=>g.pz+(x-g.px)*g.v/g.u
+      const south=southGate
       const pts=[[-3,edge(door,-3)],[3,edge(door,3)],[3,0],[9.5,0],
         [9.5,24.6],[3,24.6],[3,edge(south,3)],[-3,edge(south,-3)],
         [-3,24.6],[-9.5,24.6],[-9.5,15],[join,15],[join,9],[-9.5,9],
@@ -505,13 +651,10 @@ function palace(world,local,rings){
       }
       if(terrain)for(const g of gates){
         if(g===sideGate)continue
-        function point(u,d){
-          const x=g.px+u*g.u-d*g.sign*g.v,z=g.pz+u*g.v+d*g.sign*g.u
-          return xyz(x,z,y+(terrain(...world(x,z))+.018-y)*d/4)
-        }
-        for(let n=0;n<8;n++){
-          const w=g.length*.5*g.sign,a=point(-w,n/2),b=point(w,n/2),
-            c=point(w,n/2+.5),d=point(-w,n/2+.5)
+        const grid=ramps.get(g)
+        if(!grid)continue
+        for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+          const a=grid[i][j],b=grid[i][j+1],c=grid[i+1][j+1],d=grid[i+1][j]
           tri(a,c,b,flooring);tri(a,d,c,flooring)
         }
       }
@@ -535,8 +678,47 @@ function palace(world,local,rings){
         mesh.addEventListener('dispose',()=>{mesh.geometry.dispose();mat.dispose()})
         parent.add(mesh)
       }
-      if(origin)for(const [x,h,z] of chairs)addBench(parent,new T.Matrix4().makeRotationY(angle)
-        .setPosition(...xyz(x,z,y+h)),origin)
+      const root=new T.Group(),leaf=new T.Group()
+      root.position.set(...xyz(0,0));root.rotation.y=angle
+      parent.add(root);root.add(leaf)
+      const rain=G.sys.rainCovers??=new Map()
+      rain.set(root,pt.rooms.filter(r=>['tickets','navona','south','west'].includes(r.id))
+        .map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.21,top:6.39})))
+      leaf.position.set(shop.x-shop.a*slide,0,shop.z-shop.b*slide)
+      leaf.rotation.y=shop.yaw;shop.mesh=leaf
+      const pane=new T.MeshPhongMaterial({color:'#b2d0d9',transparent:true,opacity:.28,depthWrite:false})
+      const trim=new T.MeshLambertMaterial({color:iron}),cube=new T.BoxGeometry()
+      function bar(x,h,z,w,d,t,mat=trim){
+        const obj=new T.Mesh(cube,mat)
+        obj.scale.set(w,d,t);obj.position.set(x,h,z)
+        obj.userData.glass=mat===pane
+        leaf.add(obj)
+      }
+      bar(0,1.39,0,panelWidth-.12,2.62,.024,pane)
+      for(const k of sides){
+        bar(k*(panelWidth/2-.03),1.39,0,.06,2.78,thickness)
+        bar(0,1.39+k*1.35,0,panelWidth-.12,.08,thickness)
+        bar(.96,1.14,k*.031,.04,.53,.038)
+      }
+      bar(0,1.39,0,.048,2.62,.068)
+      update()
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release)
+        rain.delete(root)
+        if(shop.mesh===leaf)shop.mesh=null
+        cube.dispose();pane.dispose();trim.dispose()
+      })
+      if(origin)for(const [x,h,z] of chairs){
+        const r=plans.find(f=>f.y===h)?.rooms.find(r=>covers(r,x,z))
+        addBench(parent,new T.Matrix4().makeRotationY(angle)
+          .setPosition(...xyz(x,z,y+h)),origin,h?null:{get inside(){
+            const p=G.player?.pos
+            if(!p||!origin||!r||Math.abs(feet()-h)>.64)return false
+            const [a,b]=local(p.x-origin.x,p.z-origin.z)
+            if(!covers(r,a,b)||Math.abs(a-x)>1.39)return false
+            return (G.player.seat?.bench&&Math.abs(b-z)<.12)||(b-z>.68&&b-z<1.33)
+          }})
+      }
       return true
     }}
   return art

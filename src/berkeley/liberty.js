@@ -78,6 +78,78 @@ export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
       left=right;
     }
   }
+  // NPS Liberty Island CLI 2025, site plan p10, fig 33. Continue the
+  // perimeter toward the east pier, then the Wing Walk to screening.
+  // Paired estimated edge stations in fort metres, tied to the old seam.
+  // https://irma.nps.gov/DataStore/FileSource/Get/2188771
+  // OpenFreeMap z14 4822/6161 paving 172301883 and path 329654720.
+  // Keep the pier branch beyond the diagonal return open. A short fan
+  // turns the inner corner without a transverse lip across the path.
+  const walk=[
+    [lawn[2],sea[2]],
+    [[23.3,78.6],[23.6,85.35]],
+    [[26.6,78.6],[27.1,85.16]],
+    [[37.3,73.7],[36.1,84.7]],
+    [[65.2,46.5],[70.2,50.3]],
+    [[92.4,10.3],[99.7,12.4]],
+    [[93.4,-3],[100.34,-3]],
+    [[93.4,-3],[93.4,-12.1]],
+    [[66,-30.4],[66,-39.95]],
+    // Forecourt meets the mapped outside face of 8887585600.
+    [[63.6,-30.4],[63.6,-42.4]],
+    [[61.2,-32.8],[61.2,-44.9]],
+    [[48.8,-45.2],[53.35,-52.15]],
+    [[42.3,-51.7],[46.8,-58.6]]
+  ];
+  for(let i=1;i<walk.length;i++){
+    const prev=walk[i-1],next=walk[i];
+    const span=k=>Math.hypot(next[k][0]-prev[k][0],next[k][1]-prev[k][1]);
+    const n=Math.ceil(Math.max(span(0),span(1))/2.3);
+    const row=t=>{
+      const a=mix(prev[0],next[0],t),b=mix(prev[1],next[1],t);
+      return [0,.08,.36,.64,.92,1].map(f=>{
+        const [u,h,v]=onGrade(mix(a,b,f));
+        return [u,h+.035,v];
+      });
+    };
+    let A=row(0);
+    for(let j=1;j<=n;j++){
+      const B=row(j/n);
+      for(let t=0;t<5;t++){
+        const hue=t===0||t===4?'#935f50':'#ac7966';
+        if(i===7&&t===0)tri(A[t],A[t+1],B[t+1],hue);
+        else quad(A[t],A[t+1],B[t+1],B[t],hue);
+      }
+      // Leave the locker and screening frontages free of fence.
+      // The pier intersects the seaward run. The last leg turns inland.
+      for(const k of [0,5]){
+        if((k&&i>=6)||(!k&&(i===7||i>=9)))continue;
+        const [u,h,v]=A[k],[a,r,b]=B[k],w=Math.hypot(a-u,b-v);
+        const theta=-Math.atan2(b-v,a-u),X=(u+a)/2,Z=(v+b)/2,Y=(h+r)/2;
+        const cap=k ? .135:.425,head=k?1.115:1.175,metal=k?iron:steel;
+        const bar=(bottom,top,depth,color)=>{
+          box(X,Y+(bottom+top)/2,Z,w,top-bottom,depth,theta,color);
+        };
+        bar(-.20,cap-.12,k ? .34:.43,k?shade:'#834d3e');
+        bar(cap-.12,cap,k ? .38:.51,k?stone:cream);
+        bar(head-.026,head+.026,.055,metal);
+        bar(cap+.045,cap+.075,.032,metal);
+        if(k)bar(.86,.91,.05,metal);
+        for(let m=1;m<5;m++){
+          const y=cap+(head-cap)*m/5;
+          bar(y-.005,y+.005,.01,metal);
+        }
+        box(a,r+(cap+head)/2,b,.054,head-cap,.054,theta,metal);
+        if(store){
+          const add=(half,lo,hi,material)=>store.add(solid(offset.x+X,offset.z+Z,w/2,half,
+            theta,offset.y+Y+lo,offset.y+Y+hi,'wall',{material}));
+          add(k ? .19:.255,-.20,cap,'stone');
+          add(.028,cap,head+.026,'metal');
+        }
+      }
+      A=B;
+    }
+  }
   // Alternating salient and re-entrant angles. Give each face its own
   // masonry panels, dressed coping and continuous walking surface.
   const lobby=store&&fortWood({parent,store,offset,ground,p,tri,yaw,base});

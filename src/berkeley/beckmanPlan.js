@@ -11,6 +11,12 @@ const sill=radius*Math.cos(Math.PI/32),head=32.23,toe=36.30;
 export const entrance={z:sill,width:2*radius*Math.sin(Math.PI/32)-.4,
   head,toe,landing:head-sill,run:toe-head,neck:4.28,flare:26.4,stairWidth:10.6,
   rails:[-5.16,-1.80,1.80,5.16],minRises:5};
+// Caltech 2024 tour p3. Four framed lights in two pairs, separated by
+// the wider central stile. Photo fit only. The 2026 campus map marks
+// a manual entrance. Leaf motion is a gameplay approximation.
+const post=.20,leaf=(entrance.width-post)/4;
+export const southBank={post,leaf,depth:.08,
+  pairs:[-1,1].map((side,i)=>({x:side*(leaf+post/2),id:i?'caltech-drum-south-east-sill':'caltech-drum-south-west-sill'}))};
 export const approachLoc=[34.138857,-118.125542];
 export const approachYaw=Math.atan2((origin[1]-approachLoc[1])*Math.cos(origin[0]*Math.PI/180),approachLoc[0]-origin[0]);
 // Stage & Seating dimensions govern. The undimensioned apron return
@@ -54,7 +60,7 @@ export function stageHeight(x,z){
 // actual deck separately from the contrasting step polygons.
 const edge=[...treads[1].b,...front.slice(segments-sideStart,sideStart+1),...treads[3].b];
 const rig='https://auditoriums.caltech.edu/beckman-auditorium/beckman-projection-rigging';
-export const datum={building:'caltech-drum',revision:9,estimated:true,trainingEligible:false,
+export const datum={building:'caltech-drum',revision:12,estimated:true,trainingEligible:false,
   frame:{origin,axes:'east,south',unit:'m'},sources:[plot,chart,specs,rig]};
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
 // Printed chart is south-up. Facing north toward the stage, the odd
@@ -89,10 +95,10 @@ export const beckmanPlans=[
       ],labelAt:[0,3]},
       {...room('Stage',-halfStage,stage.lip-stage.depth,stage.width,stage.depth,'studio'),
         visitRings:[edge.concat(back.slice().reverse())],labelAt:[0,stage.lip-stage.depth*.46]}],
-    doors:[[0,entrance.z,entrance.width,0],[-portalX,portalZ,portalWidth,0],[portalX,portalZ,portalWidth,0]],
+    doors:[...southBank.pairs.map(({x})=>[x,sill,2*leaf,0]),[-portalX,portalZ,portalWidth,0],[portalX,portalZ,portalWidth,0]],
     furniture:rows.map(r=>[r.x,r.z,r.w,.62]),
     features:[{id:'beckman-mall-steps',kind:'stairs',name:'Beckman Mall steps',x:0,z:(head+toe)/2,to:[],estimated:true,planOnly:true},
-      {id:'beckman-south',kind:'exit',name:'South doors · Beckman Mall',x:0,z:entrance.z,to:[],estimated:true,planOnly:true},
+      ...southBank.pairs.map(({id,x})=>({id,kind:'exit',name:'Beckman Mall',x,z:sill,to:[],estimated:true,publicEntry:true,outdoors:true})),
       {id:'beckman-west',kind:'platform',name:'West wheelchair platform',x:-7,z:10.7,to:[],estimated:true,planOnly:true}]},
   {...datum,id:'2',floorLabel:'Balcony',y:5.6,source:chart,links:[],planOnly:true,
     rooms:[room('Balcony',-14,5,28,10)],doors:[],features:[],furniture:[]}

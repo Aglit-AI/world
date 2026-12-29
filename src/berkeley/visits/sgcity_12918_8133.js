@@ -2,7 +2,9 @@
 // National Gallery Singapore, 1 St Andrew's Road. Partial L1 and B1, 2026-12-28.
 // https://www.nationalgallery.sg/content/dam/visit/guides/accessibility/access-advisories/National-Gallery-Singapore-Access%20Guide-Oct-2026.pdf
 // PDF pp7,9,14,16. Coleman and Padang have separate public entries. The
-// Spine Hall connects them on B1, NOT through the L1 education centre.
+// Spine Hall connects them on B1. The owner also describes an L1
+// corridor past the Gallery Store to Padang Atrium (Gallery in 2 hours,
+// stop 1). Its path is outside this partial plan, not a closed route.
 // https://www.nationalgallery.sg/content/dam/visit/guides/accessibility/Social-Story-Gallery-Nov2026.pdf
 // pp4–8. Paired automatic swing doors, brass posts, mat and kiosks.
 // https://www.nationalgallery.sg/content/dam/visit/visitor-information/visitor-information-level-1-city-hall-courtyard.webp
@@ -20,6 +22,7 @@
 // Stair alignments and the turn are plan-based. Runs, drops, landings,
 // surface grades, lights and desk sizes are estimates. No escalator ride,
 // lift, auditorium or Supreme Court Wing connection modelled.
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {G} from '../../core.js'
@@ -77,7 +80,7 @@ export function apply(data,frame,key,i,j){
 
 function gallery(entries,yaw,world,local,rim){
   const rooms=[],doors=[],features=[],parts=[],blocks=[],leaves=[],lights=[],benches=[],covers=[]
-  const plan={building:id,id:'1',floorLabel:'1',revision:3,estimated:true,partial:true,y:0,
+  const plan={building:id,id:'1',floorLabel:'1',revision:7,estimated:true,partial:true,y:0,
     source:'https://www.nationalgallery.sg/content/dam/visit/guides/accessibility/access-advisories/National-Gallery-Singapore-Access%20Guide-Oct-2026.pdf#page=16',
     rooms,doors,features,footprints:[],furniture:[],windows:[]}
   // Work in the registered street frame. The stair wells continue the two
@@ -129,13 +132,25 @@ function gallery(entries,yaw,world,local,rim){
     const main=e===coleman,H=main?half:padang.half
     const at=(x,d)=>e.at(x,-e.depth-d)
     const key=e.key+'-stairs'
-    for(const [f,d,to] of [[plan,0,'B1'],[lower,8,'1']]){
-      const [x,z]=at(-H,d),[u,v]=at(H,d+8)
-      room(f,key,e.title+' Stairs',Math.min(x,u),Math.min(z,v),Math.abs(x-u),Math.abs(z-v),'stairs')
-      const [a,b]=at(0,d+4)
-      f.features.push({id:key+'-'+f.id,connectionId:key,x:a,z:b,kind:'stairs',name:e.title,to:[to]})
+    // Reserve both halves for the pre-mount world bounds. Once the real
+    // drop is known, split only between treads, never through a flat tread.
+    const halves=[plan,lower].map((f,i)=>{
+      const r={id:key,name:e.title+' Stairs',kind:'stairs'}
+      const pin={id:key+'-'+f.id,connectionId:key,kind:'stairs',name:e.title,to:[i?'1':'B1']}
+      f.rooms.push(r)
+      f.features.push(pin)
+      return {r,pin}
+    })
+    function align(split,upper,lowerLanding){
+      for(const [i,{r,pin}] of halves.entries()){
+        const [x,z]=at(-H,i?split:0),[u,v]=at(H,i?16:split)
+        Object.assign(r,{x:Math.min(x,u),z:Math.min(z,v),w:Math.abs(x-u),d:Math.abs(z-v)})
+        const [a,b]=at(0,i?lowerLanding:upper)
+        pin.x=a;pin.z=b
+      }
     }
-    return {e,H,at,main,steps:[]}
+    align(8,14/3+.5,28/3+1.5)
+    return {e,H,at,main,steps:[],align}
   })
   let plans,obstacles
   const pointIn=(x,z,l,r,a,b)=>x>=l&&x<=r&&z>=a&&z<=b
@@ -144,7 +159,7 @@ function gallery(entries,yaw,world,local,rim){
       const [a,b]=e.inv(x,z),d=-b-e.depth
       if(Math.abs(a)>H||d<0||d>16)continue
       const step=steps.find(t=>d<t.end)
-      return {h:step?.h??basement,level:d<8?'1':'B1',title:e.title+' Stairs'}
+      return {h:step?.h??basement,level:step?.level??'B1',title:e.title+' Stairs'}
     }
     if(pointIn(x,z,west-depth,west,calmZ-span,calmZ+span))
       return {h:basement,level:'B1',title:x<west-vest?'Calm Room':'Anteroom'}
@@ -160,7 +175,7 @@ function gallery(entries,yaw,world,local,rim){
       linkParts.push(p)
       if(solid)linkBlocks.push(p)
     }
-    for(const {e,H,at,main,steps} of flights){
+    for(const {e,H,at,main,steps,align} of flights){
       const drop=e.delta-basement,count=3*Math.ceil(drop/.54),rise=drop/count
       const run=14/count,finish=main?oak:stone
       steps.length=0
@@ -173,7 +188,7 @@ function gallery(entries,yaw,world,local,rim){
         // horizontal limits, so there is no ramp or slab across the flight.
         piece(0,d+len/2,h-.14,2*H,.28,len,ivory,true)
         linkBlocks[linkBlocks.length-1].tread=true
-        steps.push({end:d+len,h})
+        steps.push({end:d+len,h,level:2*i<=count?'1':'B1'})
         for(const k of signs){
           const point=(v,y)=>{
             const [x,z]=at(k*(H-.24),v)
@@ -185,6 +200,10 @@ function gallery(entries,yaw,world,local,rim){
         }
         d+=len
       }
+      // Both pins belong on the extra metre where the handrails run
+      // level. The two halves share the last upper tread's trailing edge.
+      align(steps[Math.floor(count/2)-1].end,
+        steps[count/3-1].end-.5,steps[2*count/3-1].end-.5)
       const top=e.delta+e.high
       for(const k of signs){
         piece(k*(H+.13),8,(top+basement)/2,.26,top-basement,16,finish,true)
@@ -194,7 +213,18 @@ function gallery(entries,yaw,world,local,rim){
       piece(0,8,top+.12,H*2,.24,16,ivory,true)
       for(let j=1;j<16;j+=2)piece(0,j,top-.17,2*H,.34,.15,brass)
       piece(0,16.12,(top+ceil)/2,H*2,top-ceil,.24,finish,true)
-      for(const k of signs)piece(k*H*.64,7,e.delta+2.9,1.8,.09,.25,'#ffedc5')
+      // Carry the existing warm fixtures from the soffit over each
+      // descending route. One shared light per pair, clear of the landing.
+      const lampY=e.delta+2.9
+      for(const k of signs){
+        const a=k*H*.64
+        piece(a,7,lampY,1.8,.09,.25,'#ffedc5')
+        const bottom=lampY+.045
+        for(const side of signs)piece(a+side*.67,7,(top-.34+bottom)/2,
+          .024,top-.34-bottom,.024,brass)
+      }
+      const [lampX,lampZ]=at(0,7)
+      hallLights.push([lampX,lampY-.13,lampZ])
       // Close the two shoulders where the narrower flight meets the court.
       if(main)for(const k of signs){
         const spare=e.half-H
@@ -269,10 +299,12 @@ function gallery(entries,yaw,world,local,rim){
     }
     hallLights.push([0,ceil-.44,pz])
     const x=half-1.95,z=near+9
-    block(x,z,basement+.54,1.1,1.08,5.6,oak,true)
+    // The one mapped B1 counter is already drawn through linkBlocks.
+    // Give the contact its actual overhang and omit the duplicate map rect.
+    block(x,z,basement+.54,1.1,1.08,5.6,oak)
     block(x,z,basement+1.13,1.21,.1,5.72,'#c58c57')
+    linkBlocks.push({...linkParts.at(-1),y:basement+.59,h:1.18})
     block(x+.22,z,basement+1.33,.54,.3,3.1,oak)
-    lower.furniture=[[z,-x,5.6,1.1]]
     // Cap only the buried side strips under the unbuilt education spaces.
     for(const k of signs)block(k*(10+half)/2,(near-25)/2,ceil+.15,10-half,.3,-25-near,stone,true)
     block((half+10)/2,pz,ceil+.15,10-half,.3,near-far,stone,true)
@@ -329,8 +361,11 @@ function gallery(entries,yaw,world,local,rim){
       left=a+1.29
       const [x,z]=at(a,0),[px,pz]=world(x,z)
       doors.push([x,z,main?2.4:0,main?0:2.4])
-      marker('entry'+e.bays.indexOf(a),e.street,'exit',a,0)
-      const door={x:px,z:pz,normal:e.angle,length:2.4,primary:main&&a===2.6}
+      const bay='entry'+e.bays.indexOf(a)
+      marker(bay,e.street,'exit',a,0)
+      // Share the existing L1 exit ID. The street threshold collector
+      // accepts secondary sills by id. Keep the single primary travel pin.
+      const door={id:id+'-'+e.key+'-'+bay,x:px,z:pz,normal:e.angle,length:2.4,primary:main&&a===2.6}
       e.doors.push(door)
       put(a,-.93,.012,2.34,.024,1.38,dark)
       put(a,0,3.29,2.4,.82,.022,'glass')
@@ -338,7 +373,7 @@ function gallery(entries,yaw,world,local,rim){
       for(const k of signs){
         put(a+k*1.245,0,1.85,.09,3.7,.42,brass,true)
         put(a+k*1.61,2.22,.47,.21,.94,.21,brass,true)
-        if(main)forecourt.push({row:parts.at(-1),x:a+k*1.61,z:2.22})
+        forecourt.push({row:parts.at(-1),x:a+k*1.61,z:2.22})
         leaves.push({e,a,k,x:x+k*1.2*Math.cos(e.angle-yaw),z:z-k*1.2*Math.sin(e.angle-yaw),open:0})
       }
     }
@@ -360,14 +395,38 @@ function gallery(entries,yaw,world,local,rim){
         put(x,.204,1.17,w,.063,.028,ivory)
       }
       put(0,3.78,4.23,12.1,.56,.08,'#807252')
-      // Freestanding white counter on the lift side of the courtyard.
-      put(6.9,-17,.55,4.65,1.1,.92,ivory,true)
-      put(6.9,-17,1.13,4.74,.06,1.03,'#fffdf9')
-      for(const x of [5.65,8.15]){
-        put(x,-17,1.24,.12,.16,.11,dark)
-        put(x,-17,1.48,.55,.32,.055,dark)
+      // July 2026 visitor-information-jul-2026-web-banner.jpg and
+      // November Social Story pp8–11. One white service island with
+      // paired pass dispensers and staffed end. Detail dimensions estimated.
+      // Keep the public aisle and the original worktop envelope.
+      const white='#fafaf6',ink='#292d32'
+      put(6.9,-17,.07,4.46,.14,.81,dark)
+      put(6.9,-17,.62,4.74,.96,1.03,white,true)
+      const counter=parts.at(-1)
+      parts[parts.length-1]={...counter}
+      counter.baseY=counter.y=.645
+      counter.h=1.01
+      // Oct 2026 access guide PDF p17 gives ~1.15 m. The single
+      // contact includes the cap, with no second mapped rectangle.
+      put(6.9,-17,1.125,4.74,.05,1.03,'#e7e7e2')
+      // Slim reveal, individual cabinet doors and recessed seams.
+      put(6.9,-16.477,1.055,4.68,.022,.016,brass)
+      for(let i=1;i<6;i++)put(4.53+i*.79,-16.48,.59,.012,.88,.01,'#b2b3ae')
+      for(const x of [5.02,6.98]){
+        put(x,-16.97,1.535,.63,.77,.58,white)
+        put(x,-16.666,1.655,.47,.39,.028,ink)
+        put(x,-16.648,1.66,.416,.342,.008,'#618291')
+        put(x,-16.669,1.32,.42,.064,.022,dark)
+        put(x,-16.603,1.253,.46,.026,.154,ivory)
+        put(x+.19,-16.65,1.393,.035,.016,.016,'#7fd6ae')
       }
-      marker('desk','Visitor Services','service',6.9,-15.97)
+      put(6,-17.06,1.695,1.21,1.09,.08,white)
+      put(6,-17.012,2.11,1.08,.119,.016,ink)
+      // Dark terminal at the host end. No simulated ticket transaction.
+      put(8.36,-17.08,1.23,.12,.16,.11,dark)
+      put(8.36,-17.08,1.47,.55,.32,.055,dark)
+      marker('desk','Visitor Services','service',8.36,-15.78)
+      marker('passes','Gallery Pass printing','service',6,-15.78)
       for(const z of [-5,-7.2]){
         put(-9.68,z,1.04,.58,2.08,.94,dark,true)
         put(-9.37,z,1.54,.04,.73,.75,'#4a7988')
@@ -389,8 +448,14 @@ function gallery(entries,yaw,world,local,rim){
       put(0,1.39,4.03,15,.22,2.9,brass,true)
       const [vx,vz]=at(0,1.39)
       covers.push({x:vx,z:vz,w:2.9,t:15,bottom:0,top:4.14})
-      put(-4,-5,.56,4.1,1.12,.86,oak,true)
-      put(-4,-5,1.16,4.22,.08,.98,dark)
+      // Owner Visitor Information, Level 1 (Padang Atrium): 1.13 m.
+      // One contact and map footprint at the actual worktop perimeter.
+      // Retain the undercut on the visible cabinet, not a second collider.
+      put(-4,-5,.565,4.22,1.13,.98,oak,true)
+      const shell=parts.at(-1)
+      parts[parts.length-1]={...shell,w:4.1,t:.86,baseY:.525,y:.525,h:1.05}
+      e.counterContact=shell
+      put(-4,-5,1.09,4.22,.08,.98,dark)
       marker('desk','Visitor Services','service',-4,-4)
       for(let i=-15;i<=15;i++)put(i*.47,-D/2,Y-.33,.09,.66,D,brass)
     }
@@ -412,11 +477,32 @@ function gallery(entries,yaw,world,local,rim){
   const bounds=[...rooms,...lower.rooms].flatMap(r=>[[r.x,r.z],[r.x+r.w,r.z],[r.x,r.z+r.d],[r.x+r.w,r.z+r.d]]).map(p=>world(...p))
   const floorMapBounds={minX:Math.min(...bounds.map(p=>p[0])),maxX:Math.max(...bounds.map(p=>p[0])),
     minZ:Math.min(...bounds.map(p=>p[1])),maxZ:Math.max(...bounds.map(p=>p[1]))}
+  // Closest distance to a moving panel centreline, in its entry frame.
+  // The two pull faces project 65 mm. Use the whole swept radius even
+  // on the thinner glass to keep a lateral approach clear of the stile.
+  function clearance(l,x,z,t){
+    const u=l.k*(x-l.a)
+    if(l.e===calm)return Math.hypot(Math.max(0,Math.abs(u-.6-1.22*t)-.6),z-.16)
+    const c=Math.cos(t*turn),s=Math.sin(t*turn)
+    const along=Math.max(0,Math.min(1.2,(1.2-u)*c+z*s))
+    return Math.hypot(u-1.2+along*c,z-along*s)
+  }
+  function safeTravel(l,x,z,next){
+    // Maximum tip travel per substep < 3 cm, even after a frame stall.
+    const n=Math.ceil(Math.abs(next-l.open)*64)
+    let clear=clearance(l,x,z,l.open),t=l.open
+    for(let i=1;i<=n;i++){
+      const f=l.open+(next-l.open)*i/n,d=clearance(l,x,z,f)
+      if(d<.495&&d<clear)break
+      clear=d;t=f
+    }
+    return t
+  }
   function pose(l){
     const slide=l.e===calm
     const angle=l.e.angle+(slide?0:l.k*l.open*turn)
     l.angle=angle
-    l.w=1.2;l.t=.074
+    l.w=1.2;l.t=.13
     const [x,z]=slide?calm.at(l.k*(.6+1.22*l.open),.16):l.e.at(l.a+l.k*(1.2-.6*Math.cos(l.open*turn)),.6*Math.sin(l.open*turn))
     l.x=x;l.z=z
     if(l.group){
@@ -442,7 +528,8 @@ function gallery(entries,yaw,world,local,rim){
       const [x,z]=l.e.inv(...pt)
       const target=Math.abs(x-l.a)<2.15&&z>-3.35&&z<4.3&&Math.abs(p.y-origin.y-floor-l.e.delta)<2.5?1:0
       if(l.open===target)continue
-      l.open+=Math.max(-step,Math.min(step,target-l.open))
+      const next=l.open+Math.max(-step,Math.min(step,target-l.open))
+      l.open=Math.abs(p.y-origin.y-floor-l.e.delta)<2.5?safeTravel(l,x,z,next):next
       pose(l)
     }
   }
@@ -450,9 +537,28 @@ function gallery(entries,yaw,world,local,rim){
     const c=Math.cos(p.angle-yaw),s=Math.sin(p.angle-yaw)
     return Math.abs((x-p.x)*c-(z-p.z)*s)<p.w/2&&Math.abs((x-p.x)*s+(z-p.z)*c)<p.t/2
   }
+  // Preserve the registered entry frames and both independent finish levels.
+  // One continuous paved approach per entrance. Hold the thresholds level
+  // through the jambs, then fan back into the outer and side sidewalk edges.
+  function fitApron(e){
+    e.paving=Array.from({length:17},(_,n)=>{
+      const x=e.half*(n/8-1),rim=terrain(...world(...e.at(x,e.outer)))
+      return Array.from({length:9},(_,j)=>{
+        const z=e.outer*j/8,[u,v]=world(...e.at(x,z))
+        const y=!j?e.grade:j===8?rim:n===0||n===16?terrain(u,v):
+          e.grade+(rim-e.grade)*(j-1)/7
+        return [u,y,v]
+      })
+    })
+  }
   function apron(e,x,z){
-    const [a,b]=world(...e.at(x,e.outer)),sill=floor+e.delta
-    return sill+(terrain(a,b)-sill)*z/e.outer
+    // Barycentric interpolation on the same AC split used by the kerb inlay.
+    const a=Math.max(0,Math.min(16,8+8*x/e.half))
+    const b=Math.max(0,Math.min(8,8*z/e.outer))
+    const n=Math.min(15,Math.floor(a)),j=Math.min(7,Math.floor(b))
+    const u=a-n,v=b-j,L=e.paving[n],R=e.paving[n+1]
+    const A=L[j][1],B=L[j+1][1],C=R[j+1][1],D=R[j][1]
+    return v>=u?A+(B-A)*v+(C-B)*u:A+(D-A)*u+(C-D)*v
   }
   return {id,door,entryId:id+'-coleman-entry1',pitch:-.12,approach:7,streetEdges:edges,
     floorMapBounds,wall(){},roof(){return null},splitContact:i=>edges.has(i),
@@ -508,15 +614,17 @@ function gallery(entries,yaw,world,local,rim){
       for(const e of entries){
         const grades=e.bays.map(x=>ground(...world(...e.at(x,e.outer))))
         e.grade=Math.max(...grades)+.045
+        fitApron(e)
       }
       floor=coleman.grade
       for(const e of entries)e.delta=e.grade-floor
       basement=Math.min(0,padang.delta)-6.8
       for(const p of parts)p.y=p.baseY+p.e.delta
+      padang.counterContact.y=padang.counterContact.baseY+padang.delta
       // Fit each existing contact and its visible base to the same apron
       // sample on every mount. Columns keep their upper canopy connection.
       for(const {row,x,z,column} of forecourt){
-        const foot=apron(coleman,x,z)-floor
+        const foot=apron(row.e,x,z)-floor
         row.h=column?3.68-foot:.94
         row.y=foot+row.h/2
       }
@@ -524,6 +632,16 @@ function gallery(entries,yaw,world,local,rim){
       covers[2].top=padang.delta+padang.high+.24
       covers[3].bottom=padang.delta
       covers[3].top=padang.delta+4.14
+      // Existing roof extents, expressed relative to the Coleman floor.
+      // Rebuild after sampling both streets. Never cover the open forecourts.
+      covers.length=4
+      for(const {e,H,at,main} of flights){
+        const [x,z]=at(0,8)
+        covers.push({x,z,w:main?2*H:16,t:main?16:2*H,
+          bottom:basement,top:e.delta+e.high+.24})
+      }
+      covers.push({x:0,z:(start+far)/2,w:2*half,t:start-far,bottom:basement,top:basement+5.4},
+        {x:west-depth/2,z:calmZ,w:depth,t:2*span,bottom:basement,top:basement+5.4})
       buildLink()
       if(!store)return
       for(const p of [...blocks,...linkBlocks]){
@@ -531,8 +649,20 @@ function gallery(entries,yaw,world,local,rim){
         store.add(solid(a+offset.x,b+offset.z,p.w/2,p.t/2,p.angle,y-p.h/2,y+p.h/2,'wall'))
       }
       for(const l of leaves){
-        const [x,z]=world(l.x,l.z),y=floor+l.e.delta+offset.y
-        l.hit=store.add(solid(x+offset.x,z+offset.z,.6,.037,l.angle,y,y+2.7,'smooth',
+        // Restore without materialising a closed leaf across occupied feet.
+        const p=G.player?.pos,y=floor+l.e.delta+offset.y
+        if(p&&Math.abs(p.y-y)<2.5){
+          const [a,b]=l.e.inv(...local(p.x-offset.x,p.z-offset.z))
+          if(clearance(l,a,b,l.open)<.495){
+            let best=l.open
+            for(let i=0;i<=32;i++)if(clearance(l,a,b,i/32)>clearance(l,a,b,best))best=i/32
+            l.open=best
+          }
+        }
+        l.hit=null
+        pose(l)
+        const [x,z]=world(l.x,l.z)
+        l.hit=store.add(solid(x+offset.x,z+offset.z,.6,l.t/2,l.angle,y,y+2.7,'smooth',
           {sweepRadius:2.5,noGrip:true}))
         pose(l)
       }
@@ -566,15 +696,12 @@ function gallery(entries,yaw,world,local,rim){
         }
       }
       if(terrain){
-        const node=(n,j)=>{
-          const x=e.half*(n/8-1),z=e.outer*j/8,[u,v]=world(...e.at(x,z))
-          return [u,apron(e,x,z),v]
-        }
+        const node=(n,j)=>e.paving[n][j]
         for(let n=0;n<16;n++)for(let j=0;j<8;j++){
           const A=node(n,j),B=node(n,j+1),C=node(n+1,j+1),D=node(n+1,j)
           const color=(n+j)%2?stone:'#c1bdaf'
           if(e!==coleman||j!==7||n===7||n===8){
-            quad(A,B,C,D,color)
+            tri(A,B,C,color);tri(A,C,D,color)
             continue
           }
           // Divide the two existing triangles rather than layering paint
@@ -592,9 +719,12 @@ function gallery(entries,yaw,world,local,rim){
         front:{a:sx,c:sz,nx:Math.sin(yaw),nz:Math.cos(yaw),l:12}})
       // The resident terrain mask accepts two adjoining rectangles. It
       // unregisters them with this street group. Ends exactly at the apron edges.
-      const left=px-padang.depth-padang.outer,right=coleman.half,center=(near+coleman.outer)/2
-      parent.userData.forumCut=[...world(0,center),Math.cos(yaw),Math.sin(yaw),
-        right,(coleman.outer-near)/2,(left+right)/2,pz-center,(right-left)/2,padang.half]
+      // Keep the original two supported strips in this visit's own slot.
+      // Local depth is -Z. The two bands share the seam at the B1 turn.
+      const left=px-padang.depth-padang.outer,right=coleman.half
+      const release=terrain&&bindVisitSlab(terrain,parent,
+        [...world(0,0),Math.cos(yaw),Math.sin(yaw)],
+        [[-right,right,-coleman.outer,-near],[left,right,-near,-far]])
       const root=new T.Group()
       const [rx,rz]=world(0,0)
       root.position.set(rx,level,rz)
@@ -623,6 +753,16 @@ function gallery(entries,yaw,world,local,rim){
       streetSigns.push({name:'CALM ROOM',engraved:true,projection:.012,
         letterHeight:.23,plaque:level+basement+3.09,theme:{tint:'#64442e'},
         front:{a:mx,c:mz,nx:Math.sin(calm.angle),nz:Math.cos(calm.angle),l:2.7}})
+      // A white illuminated reveal on the counter, distinct from the
+      // overhead pendants. Mounted in the same local frame as the island.
+      const strip=new T.MeshStandardMaterial({color:0xfffefa,emissive:0xfffdf4,emissiveIntensity:.85})
+      const bar=new T.Mesh(cube,strip)
+      bar.position.set(6.9,1.094,-16.476)
+      bar.scale.set(4.68,.036,.018)
+      root.add(bar)
+      const wash=new T.PointLight(0xfffdf8,4,3.4,2)
+      wash.position.set(6.9,1.02,-16.14)
+      root.add(wash)
       const groups=[]
       for(const l of leaves){
         const g=l.group=new T.Group()
@@ -638,12 +778,44 @@ function gallery(entries,yaw,world,local,rim){
       }
       if(origin)for(const [x,z,w,h,angle] of quietSeats){
         const [u,v]=world(x,z)
+        // The shoe room and main Calm Room are divided at d=vest.
+        // The bench kit otherwise offers Sit through the partition and
+        // can stand the visitor behind a pod instead of at their approach.
+        const [seatA,seatB]=calm.inv(x,z)
+        const waiting=-seatB<vest
+        const seating={get inside(){
+          const p=G.player?.pos
+          if(!p||!origin||Math.abs(p.y-origin.y-level-basement)>.65)return false
+          const [a,b]=calm.inv(...local(p.x-origin.x,p.z-origin.z))
+          const d=-b
+          if(Math.abs(a)>=span||d<=0||d>=depth||(d<vest)!==waiting)return false
+          // Keep the approach on the aisle side and between the arms.
+          // Include the seated line itself for reattachment after streaming.
+          const forward=(seatA-a)*Math.sign(seatA)
+          const along=Math.abs(b-seatB)
+          // Pod arms sit at ±.71 with .09 half thickness. Subtract
+          // the standard .4 m radius from the remaining half opening.
+          const limit=seatA > 0 ? .71-.09-.4 : w/2
+          if(forward<-.05||forward>1.55||along>limit)return false
+          const end=Math.max(0,along-Math.max(0,w/2-.29))
+          return forward*forward+end*end<=1.55*1.55
+        }}
         addBench(parent,new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(w/2.78,h/.52,1))
-          .setPosition(u,level+basement,v),origin)
+          .setPosition(u,level+basement,v),origin,seating)
       }
       if(origin)for(const [x,z,entry] of benches){
+        // Especially at Padang the rear of the seat is less than two
+        // metres from the descending flight. Keep sitting on the room side.
+        const [seatX,seatZ]=entry.inv(x,z)
+        const seating={get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-entry.grade)>.65)return false
+          const [a,b]=entry.inv(...local(p.x-origin.x,p.z-origin.z))
+          return Math.abs(a)<entry.half&&b<-.16&&b> -entry.depth&&
+            Math.abs(a-seatX)<=1.75&&b>=seatZ-.08&&b<=seatZ+1.55
+        }}
         const [u,v]=world(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(entry.angle).setPosition(u,entry.grade,v),origin)
+        addBench(parent,new T.Matrix4().makeRotationY(entry.angle).setPosition(u,entry.grade,v),origin,seating)
       }
       for(const [a,b] of rails){
         const rail=new T.Mesh(cube,metal)
@@ -667,8 +839,9 @@ function gallery(entries,yaw,world,local,rim){
       }
       plane.addEventListener('dispose',function cleanup(){
         plane.removeEventListener('dispose',cleanup)
+        release?.()
         rain.delete(root)
-        glass.dispose();metal.dispose()
+        glass.dispose();metal.dispose();strip.dispose()
         for(const l of leaves)if(groups.includes(l.group))l.group=null
       })
       return true

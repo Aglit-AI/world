@@ -4,6 +4,12 @@
 // https://www.dospara.co.jp/shop/galleria-lounge.html
 // https://flash-agt.com/shoplist/shop-akihabara/ (approach frames 6 and 7)
 import {surface} from './campusMasonry.js';
+import {box as fasciaContact} from '../climb/solids.js';
+import {bindVisitSlab} from './terrain.js';
+import {G} from '../core.js';
+import {addBench} from '../benches.js';
+import {placeLanguage} from '../i18n.js';
+import {LANTERN} from '../anime/look/palette.js';
 import {winding} from './shops.js';
 
 // Ordered street corners, plus an independent rear corner for identity.
@@ -66,7 +72,7 @@ function sumitomo47072151(){
   };
 }
 
-// Belle Salle Akihabara, OSM 47072151. Public approach only, no event access.
+// Belle Salle Akihabara, OSM 47072151. 1F public open-event configuration.
 // https://www.bellesalle.co.jp/wp-content/uploads/akihabara_plane_1f.pdf p1
 // https://www.kencorp.co.jp/images/office/building/159487/bldg_159487_p1.jpg
 // https://static.bizpa.net/images/d9f2af86eb279fee5ad09646cfcb34d3cb44421a8c9115eb1d2c29e7d0d6cb0a.jpg?width=700
@@ -129,11 +135,105 @@ function belleSalle(b,openEdges){
   for(let j=0;j<6;j++)columns.push([10.6+j*(end-11.55)/5,.86]);
   const inApron=(a,n)=>a>=0&&n>=0&&a<=end&&n<=stop&&
     a/bevel+n/rise>=1&&(a<side||n<deep);
+  // A documented open-day configuration, not a permanent office entry.
+  // https://www.bellesalle.co.jp/shisetsu/examples/entertainment/case1155/
+  // https://www.bellesalle.co.jp/download/bs_akihabara/ (no 1F chair stock)
+  // Conservative rectangle inside the hall. Operable east bays parked
+  // against their returns. No public route into the loading or lift core.
+  const id='bellesalle-47072151',entryId=id+'-east';
+  const title=(en,ja,es,zh)=>placeLanguage==='ja'?ja:placeLanguage==='es'?es:placeLanguage==='zh'?zh:en;
+  const name=title('Belle Salle Akihabara','ベルサール秋葉原','Belle Salle Akihabara','秋叶原贝尔萨露');
+  const room=title('Event hall','イベントホール','Sala de eventos','活动大厅');
+  const westEnd=side+28.69,northEnd=deep+17.04,mid=(deep+stop)/2,clear=4.8;
+  const near=mid-clear/2,far=mid+clear/2;
+  if(westEnd+.25>=end||northEnd+.25>=head)return;
+  const [dx,dz]=point(side,mid);
+  const gate={id:entryId,x:dx,z:dz,normal:yaw-Math.PI/2,length:clear,primary:true};
+  // The existing construction axes point west and north. Display east to
+  // the right and south down in both maps, with a single 180-degree turn.
+  const bounds=[],obstacles=[],footprints=[];
+  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,partial:true,estimated:true,
+    source:'https://www.bellesalle.co.jp/wp-content/uploads/akihabara_plane_1f.pdf',
+    trainingEligible:false,rooms:[{id:'hall',kind:'hall',name:room,x:0,z:0,w:westEnd-side,d:northEnd-deep}],
+    features:[{id:entryId,kind:'exit',name:title('Chuo-dori','中央通り','Chuo-dori','中央通'),
+      x:westEnd-side,z:northEnd-mid,outdoors:true,publicEntry:true,to:[]}],
+    doors:[[westEnd-side,northEnd-mid,0,clear]],windows:[],screens:[],furniture:[],cuts:[],stairs:[],lifts:[],
+    obstacles,footprints};
+  const plans=[plan],fixtures=[];
+  for(const a of [side+5,side+14.35,westEnd-5])for(const n of [deep+4,northEnd-4])fixtures.push([a,n]);
+  let floor,datum;
+  const hall=(a,n)=>a>=side&&a<=westEnd&&n>=deep&&n<=northEnd;
+  const occupied=(a,n,solids=bounds)=>solids.some(([x,,z,w,,d])=>Math.abs(x-a)<w/2&&Math.abs(z-n)<d/2);
+  function contact(a,n,w,d,h=height-.05){
+    bounds.push([a,0,n,w,h,d]);
+    obstacles.push([westEnd-a,0,northEnd-n,w,h,d]);
+    const l=Math.max(side,a-w/2),r=Math.min(westEnd,a+w/2),f=Math.max(deep,n-d/2),t=Math.min(northEnd,n+d/2);
+    if(l<r&&f<t)footprints.push({kind:'partition',points:[[l,f],[r,f],[r,t],[l,t]].map(([x,z])=>[westEnd-x,northEnd-z])});
+  }
+  contact(side,(deep+near)/2,.17,near-deep);
+  contact(side,(far+northEnd)/2,.17,northEnd-far);
+  contact((side+westEnd)/2,deep,westEnd-side,.17);
+  contact(westEnd,(deep+northEnd)/2,.2,northEnd-deep);
+  contact((side+westEnd)/2,northEnd,westEnd-side,.2);
+  for(const n of [near-.24,far+.24])contact(side+.69,n,1.2,.48,2.82);
+  const partitions=bounds.slice();
+  // Operator 1F school layout, two chairs per hired desk, reduced density.
+  // https://www.bellesalle.co.jp/wp-content/uploads/akihabara_h_1f_s2.jpg
+  // Leave the entire 4.8 m gateway projected through the room.
+  const desks=[],chairs=[];
+  function fitting(list,a,n,w,h,d){
+    list.push([a,n,w,h,d]);
+    bounds.push([a,0,n,w,h,d]);
+    obstacles.push([westEnd-a,0,northEnd-n,w,h,d]);
+    plan.furniture.push([westEnd-a,northEnd-n,w,d]);
+  }
+  for(const a of [14,17.4,20.8,24.2,27.6])for(const n of [11.55,13.2,19.75,21.48,23.21]){
+    fitting(desks,a,n,.54,.74,1.6);
+    for(const s of [-.4,.4])fitting(chairs,a-.72,n+s,.53,.86,.46);
+  }
+  fitting(desks,32,20.2,.54,.74,1.6);
+  const approach=[];
+  function slope(a,n){
+    for(const [l,r,p,q] of approach)if(n>=l&&n<=r){
+      const f=(n-l)/(r-l),t=-a/1.8;
+      return floor+(p-floor)*Math.max(0,t-f)+(q-floor)*Math.min(t,f);
+    }
+  }
+  b.name=name;
+  Object.assign(art,{id,name,door:gate,entryId,plans,edgeHall:true,approach:5.6,pitch:-.09,
+    components:[{id:'east',glass:true,lightSource:false},...fixtures.map(([a,n],i)=>{
+      const [x,z]=point(a,n);
+      return {id:'strip'+i,glass:false,lightSource:true,light:{position:[x,height-.16,z],
+        color:'#fff4df',kind:'lamp',floorId:'1',control:'always',groupId:id}};
+    })],
+    // The striped forecourt belongs to this mounted venue, not to a
+    // nearby shop pin. Never claim the public sidewalk or upper floors.
+    outdoorTitleAt(x,z,feet){
+      if(floor==null||!Number.isFinite(feet)||feet<floor-.35||feet>floor+1.4||
+         Math.abs(x-dx)>60||Math.abs(z-dz)>60)return;
+      const a=west([x,z]),n=north([x,z]);
+      if(inApron(a,n)&&!hall(a,n))return name;
+    },
+    walkAt(x,z){
+      if(floor==null)return;
+      const a=west([x,z]),n=north([x,z]);
+      if(a<0&&a>=-1.8)return slope(a,n);
+      if(hall(a,n)||inApron(a,n))return floor;
+    },
+    mapAt(x,z,y){
+      if(floor==null||!Number.isFinite(y)||Math.abs(y+datum-floor)>1.45)return;
+      const a=west([x,z]),n=north([x,z]);
+      if(a<=side||!hall(a,n)||occupied(a,n,partitions))return;
+      return {id:'1',building:id,name,plans,room,x:westEnd-a,z:northEnd-n,obstacles,planAngle:Math.PI-yaw,
+        partial:true,trainingEligible:false,outline:true};
+    }});
   art.blockedAt=(x,z)=>{
     if(Math.abs(x-east.c[0])>65||Math.abs(z-east.c[1])>65)return false;
     if(Math.abs((x-sx)*cos-(z-sz)*sin)<=width/2&&
        Math.abs((x-sx)*sin+(z-sz)*cos)<=thick/2)return true;
     const p=[x,z],a=west(p),n=north(p);
+    if(occupied(a,n))return true;
+    if(hall(a,n))return false;
     if(inApron(a,n))return columns.some(([u,v])=>Math.abs(a-u)<.75&&Math.abs(n-v)<.75);
     let hit=false;
     const ring=b.rim[0];
@@ -144,16 +244,16 @@ function belleSalle(b,openEdges){
     return hit;
   };
   art.splitContact=i=>openEdges.has(i);
-  art.interior=(house,{box,store,offset,solid,parent,T})=>{
+  art.interior=(house,{box,store,offset,solid,parent,T,ground,tri})=>{
     const base=house.base;
     function block(a,n,y,w,d,h,c,role){
       const [x,z]=point(a,n);
       box(x,base+y,z,w,h,d,yaw,c,role);
     }
-    function hit(a,n,w,d,lo,hi){
+    function hit(a,n,w,d,lo,hi,kind="wall"){
       if(!store)return;
       const [x,z]=point(a,n);
-      store.add(solid(x+offset.x,z+offset.z,w/2,d/2,yaw,offset.y+base+lo,offset.y+base+hi));
+      store.add(solid(x+offset.x,z+offset.z,w/2,d/2,yaw,offset.y+base+lo,offset.y+base+hi,kind));
     }
     // Construct the directory and its contact together, even on split elevations.
     if(parent&&T)directory({T,parent,base});
@@ -178,7 +278,7 @@ function belleSalle(b,openEdges){
         block(a,mid,-.105,pitch,d,.31,tones[(j+count)%tones.length]);
         block(a,mid,height+.12,pitch,d,.24,'#999389');
         if(j%3===0)block(a,mid,height-.012,.038,d,.024,iron);
-        hit(a,mid,pitch,d,-.26,.05);
+        hit(a,mid,pitch,d,-.26,.05,'roof');
         hit(a,mid,pitch,d,height,height+.24);
       }
     }
@@ -189,22 +289,117 @@ function belleSalle(b,openEdges){
       block(a,n,.15,1.52,1.52,.2,edge);
       hit(a,n,1.5,1.5,.05,height);
     }
-    // Locked event hall perimeter, then the north return to the entry.
-    function screen(a,n,length,across){
+    floor=base+.05;datum=ground(dx,dz);
+    house.doors.push({...gate,y:floor});
+    const [ox,oz]=point(0,0);
+    bindVisitSlab(ground,parent,[ox,oz,wx,-wz],[[0,side,-stop,-rise],[side,westEnd,-northEnd,-deep]]);
+    // A continuous sill across the street face of the piloti, exact
+    // piecewise triangle samples for collision and walking in either direction.
+    approach.length=0;
+    const corner=(a,n,h)=>{const [x,z]=point(a,n);return [x,h,z];};
+    for(let i=0;i<16;i++){
+      const l=mid-3.2+i*.4,r=mid-3.2+(i+1)*.4;
+      const p=ground(...point(-1.8,l))+.025,q=ground(...point(-1.8,r))+.025;
+      approach.push([l,r,p,q]);
+      const A=corner(0,l,floor),B=corner(-1.8,l,p),C=corner(-1.8,r,q),D=corner(0,r,floor);
+      tri(A,B,C,tones[i%7]);tri(A,C,D,tones[i%7]);
+      const [x,z]=point(-.9,(l+r)/2);
+      if(store)store.add(solid(x+offset.x,z+offset.z,.9,.2,yaw,offset.y+Math.min(floor,p,q)-.15,
+        offset.y+Math.max(floor,p,q),'roof',{sampleTop:(u,v)=>{
+          const t=[u-offset.x,v-offset.z];return offset.y+(slope(west(t),north(t))??floor);
+        }}));
+    }
+    const A=(side+westEnd)/2,N=(deep+northEnd)/2,W=westEnd-side,D=northEnd-deep;
+    block(A,N,-.105,W,D,.31,'#595b60');
+    hit(A,N,W,D,-.26,.05,'roof');
+    block(A,N,height+.12,W,D,.24,'#37383d');
+    hit(A,N,W,D,height,height+.24);
+    // Black modular wall returns and exposed dark ceiling. Replace the
+    // solid backing with flush panels. No second coplanar surface.
+    for(let i=0;i<12;i++)block(westEnd,deep+(i+.5)*D/12,3.15,.2,D/12,6.2,i%2?'#2c3036':'#35383d');
+    for(let i=0;i<20;i++)block(side+(i+.5)*W/20,northEnd,3.15,W/20,.2,6.2,i%2?'#34383d':'#292d32');
+    for(let i=1;i<6;i++)block(A,deep+i*D/6,height-.15,W,.09,.08,iron);
+    // Temporary presentation surface on the west return. Mounted above head height.
+    block(westEnd-.13,mid,4.05,.06,6.8,3.92,iron);
+    block(westEnd-.17,mid,4.05,.02,6.48,3.64,'#dedfdc');
+    for(const [a,n,w,h,d] of desks){
+      block(a,n,.05+h-.022,w,d,.044,'#dcdad3');
+      block(a+.22,n,.57,.038,d-.12,.27,'#565c63');
+      for(const s of [-.68,.68]){
+        block(a,n+s,.43,.056,.055,.65,edge);
+        block(a,n+s,.078,.5,.055,.056,iron);
+      }
+    }
+    const seatMatrix=new T.Matrix4(),seatScale=new T.Vector3(.46/2.78,.46/.52,1);
+    for(const [a,n,w,h,d] of chairs){
+      block(a,n,.47,.45,d,.08,'#343d4b');
+      block(a-.23,n,.69,.07,d,.44,'#384252');
+      for(const s of [-.17,.17])block(a,n+s,.24,.32,.037,.38,iron);
+      if(!store)continue;
+      const [x,z]=point(a,n);
+      // +a is west. Limit Sit to the chair side of the desk and use
+      // the indoor return-to-approach path in benches.js on stand.
+      addBench(parent,seatMatrix.makeRotationY(yaw+Math.PI/2).scale(seatScale)
+        .setPosition(x,floor,z),offset,{get inside(){
+          const p=G.player?.pos;
+          if(!p)return false;
+          const dx=p.x-offset.x-x,dz=p.z-offset.z-z;
+          return Math.abs(dx)<1.6&&Math.abs(dz)<1.6&&dx*wx+dz*wz<.43;
+        }});
+    }
+    for(const [a,,n,w,h,d] of bounds)hit(a,n,w,d,.05,.05+h,'smooth');
+    const root=new T.Group();
+    root.position.set(ox,base,oz);root.rotation.y=yaw;parent.add(root);
+    const geo=new T.BoxGeometry(1,1,1);
+    const glass=new T.MeshStandardMaterial({color:0x97c0ca,transparent:true,opacity:.26,
+      depthWrite:false,roughness:.19,metalness:.16});
+    function pane(a,n,y,w,d,h){
+      const m=new T.Mesh(geo,glass);m.position.set(a,y,n);m.scale.set(w,h,d);root.add(m);
+    }
+    for(const [a,n] of fixtures){
+      block(a,n,height-.095,3.6,.24,.13,LANTERN);
+      const light=new T.PointLight(0xfff4df,68,12,2);
+      light.position.set(a,height-.16,n);root.add(light);
+    }
+    for(let j=1;j<10;j++)block(side+W*j/10,N,height-.055,.055,D,.11,iron);
+    for(const n of [near-.24,far+.24])for(const k of [-1,1]){
+      const v=n+k*.115;
+      pane(side+.69,v,1.46,1.12,.045,2.66);
+      for(const a of [side+.11,side+1.27])block(a,v,1.46,.04,.09,2.82,edge);
+      for(const y of [.09,2.83])block(side+.69,v,y,1.12,.09,.08,iron);
+    }
+    block(side,mid,2.94,.17,clear,.14,iron);
+    pane(side,mid,4.63,.04,clear,3.24);
+    hit(side,mid,.17,clear,2.87,height);
+    const covers=G.sys.rainCovers??=new Map();
+    covers.set(root,[{x:A,z:N,w:W,t:D,bottom:-.2,top:height+.24},
+      {x:side/2,z:(rise+stop)/2,w:side,t:stop-rise,bottom:-.2,top:height+.24},
+      {x:(side+end)/2,z:deep/2,w:end-side,t:deep,bottom:-.2,top:height+.24}]);
+    parent.addEventListener('removed',function release(){
+      parent.removeEventListener('removed',release);covers.delete(root);
+      for(const m of root.children)if(m.isLight)m.dispose?.();
+      glass.dispose();
+    });
+    // Keep the north return to the separately controlled building entrance.
+    function screen(a,n,length,across,clearGlass=false){
       const bays=Math.round(length/1.24),step=length/bays;
       function member(u,y,w,h,d,c,role){
         block(a+(across?u:0),n+(across?0:u),y,across?w:d,across?d:w,h,c,role);
       }
       for(let j=0;j<bays;j++){
-        member((j+.5)*step,3.15,step-.075,6.2,.08,j%3?'#334347':'#3c4b50','pane');
+        const t=(j+.5)*step;
+        if(clearGlass)pane(a+(across?t:0),n+(across?0:t),3.15,across?step-.075:.04,across?.04:step-.075,6.2);
+        else member(t,3.15,step-.075,6.2,.08,j%3?'#334347':'#3c4b50','pane');
         member(j*step,3.15,.075,6.2,.17,edge);
       }
       member(length,3.15,.075,6.2,.17,edge);
       for(const y of [.13,2.87,6.16])member(length/2,y,length,.1,.16,iron);
-      hit(a+(across?length/2:0),n+(across?0:length/2),across?length:.17,across?.17:length,-2,height);
+      if(!clearGlass)hit(a+(across?length/2:0),n+(across?0:length/2),across?length:.17,across?.17:length,-2,height);
     }
-    screen(side,deep,end-side,true);
-    screen(side,deep,stop-deep,false);
+    screen(side,deep,W,true,true);
+    screen(westEnd,deep,end-westEnd,true);
+    screen(side,deep,near-deep,false,true);
+    screen(side,far,northEnd-far,false,true);
     screen(0,stop,side,true);
     screen(0,stop,head-stop,false);
   };
@@ -511,9 +706,13 @@ const akiba=[
           b(a,6.58,.63,.23,.18,.23,ink);
         }
       }
-      b(m,3.13,.475,w,.13,.96,'#99462d');
-      b(m,3.015,.93,w,.31,.085,orange);
-      b(m,2.9,.978,w,.047,.028,cream);
+      // Daikokuya corner, not the neighboring Comic ZIN pin. Short
+      // head fascia under the sign boards, relief fitted to the jambs.
+      // https://shichi.e-daikoku.com/images/shop/akihabara/route/jr5.jpg
+      // https://www.e-daikoku.com/images/corporate-outline/shop-s_akihabara.jpg
+      b(m,3.0275,.08,w,.335,.16,'#99462d');
+      b(m,3.015,.178,w,.31,.036,orange);
+      b(m,2.9,.203,w,.047,.014,cream);
     }},
   {way:89181593,levels:7,height:24.6,colour:'#52484b',door:.31,paint:mitsuwa,
     rear:[35.6995147,139.7708135],
@@ -604,6 +803,13 @@ function streetWall(b,kit){
   const dx=(u-x)/l,dz=(v-z)/l;
   const {band,p}=surface(x,z,dx,dz,kit);
   const block=(a,y,d,w,h,depth,c)=>band(a,base+y,d,w,h,depth,c);
+  // Normal collision pass only, once per owned face. Keep the lower
+  // 2.86 m open. The camera probes this same shallow fascia envelope.
+  if(site.way===89181597&&kit.store&&kit.offset&&l>.16){
+    const [fx,fy,fz]=p(l/2,base+2.86,.105),o=kit.offset;
+    kit.store.add(fasciaContact(o.x+fx,o.z+fz,(l-.16)/2,.105,-Math.atan2(dz,dx),
+      o.y+fy,o.y+fy+.335,'smooth',{noGrip:true}));
+  }
   // dress() assigns exactly one owner to the first frontage. The generic
   // shell recomputes entryEdge for each ring and clears it for shops.
   const door=face===0?site.door*l:null;

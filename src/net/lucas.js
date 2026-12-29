@@ -35,7 +35,7 @@ const acknowledgments = [
 ];
 let nextReply = Math.floor(Math.random() * acknowledgments.length);
 
-export async function askLucas(G,text,waypoints,notify,place=locationForFeedback(G),mapReport=false){
+export async function askLucas(G,text,waypoints,notify,place=locationForFeedback(G),mapReport=false,explicitFeedback=false){
   if(needsCare(text)){notify(CARE_LINE);return}
   const issue=/^There is a problem with (.+?)\. The issue is:/i.exec(text);
   const report=mapReport||!!issue||isReport(text);
@@ -46,7 +46,7 @@ export async function askLucas(G,text,waypoints,notify,place=locationForFeedback
     .slice(0,4).map(w=>w.name);
   const feedback = /\b(?:feedback|suggestions?|i wish|i(?:['’]d| would) (?:like|love) (?:it if|to see)|it would be (?:great|nice|cool)|you should|we need|please consider|sugerencias?|me gustaría|sería genial)\b/i.test(text)
     || /^(?:i (?:really )?(?:love|like|dislike|hate)|me encanta|me gusta|no me gusta)\s/i.test(text);
-  if (!report && !feedback) {
+  if (!report && !feedback && !explicitFeedback) {
     const result = await answer(text, nearby, false);
     notify('Lucas · ' + (result || t('talk.failed', 'No reply. Try again.')));
     return;
@@ -55,11 +55,9 @@ export async function askLucas(G,text,waypoints,notify,place=locationForFeedback
   const save=post('/survey',{lucas:true,place,topic,
     landmark:String(issue?.[1]||nearby[0]||'').slice(0,160),details:cleanMessage(text),images:[]},20000)
     .then(async r=>r.status===201&&(await r.json()).saved===true).catch(()=>false);
-  const reply=answer(text,nearby,report);
   const saved=await save;
   if(!saved)throw Error('Survey save unconfirmed');
   notify('Lucas · ' + acknowledgments[nextReply]());
-  nextReply = (nextReply + 1) % acknowledgments.length;
-  const result=await reply;
-  if(result)notify('Lucas · '+result);
+  // The initial index is uniform. Pick one of the other receipts each time.
+  nextReply = (nextReply + 1 + Math.floor(Math.random() * (acknowledgments.length - 1))) % acknowledgments.length;
 }

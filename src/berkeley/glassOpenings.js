@@ -9,11 +9,32 @@ export function strips(left,right,low,high,holes,draw){
     if(p.r<right)edges.push(p.r);
   }
   edges.sort((a,b)=>a-b);
+  // Large window banks. Keep the existing edges, thresholds and vertical
+  // iteration order. Narrow panes usually touch only one distinct strip.
+  let columns;
+  if(holes.length>=24&&edges.length>=18){
+    const starts=[...new Set(edges)];
+    if(starts.length>=10){
+      const byX=new Map(starts.map((x,i)=>[x,i]));
+      const slots=[];
+      let budget=holes.length*5;
+      for(const p of holes){
+        if(p.r<=left||p.l>=right||p.lo>=high||p.hi<=low)continue;
+        const l=byX.get(Math.max(left,p.l)),r=byX.get(Math.min(right,p.r));
+        // Fall back for irregular records and very wide overlapping spans.
+        if(!(r>l)||(budget-=r-l)<0){budget=-1;break}
+        for(let j=l;j<r;j++)(slots[j]??=[]).push(p);
+      }
+      if(budget>=0)columns={byX,slots};
+    }
+  }
+  const empty=columns&&[];
   for(let i=1;i<edges.length;i++){
     const a=edges[i-1],b=edges[i];
     if(b-a<.0001)continue;
     let y=low;
-    for(const p of holes){
+    const active=columns?(columns.slots[columns.byX.get(a)]||empty):holes;
+    for(const p of active){
       if(p.r<=a||p.l>=b||p.hi<=y||p.lo>=high)continue;
       if(p.lo>y+.0001)draw(a,b,y,p.lo);
       y=Math.max(y,p.hi);

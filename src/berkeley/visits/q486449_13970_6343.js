@@ -68,10 +68,14 @@ export function apply(data,frame,key,i,j){
 }
 
 function visit(world,local,rim,front){
-  const [dx,dz]=world(0,0),door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
+  // Leave the original envelope and grade datum at the exterior reveal.
+  // Both map layers use the recessed track shared with the moving leaves.
+  const [dx,dz]=world(0,0),track=-.34,opening=2.16
+  const [sx,sz]=world(0,track)
+  const door={id:id+'-west',x:sx,z:sz,length:opening,normal:angle,primary:true}
   const pieces=[],blocks=[],panes=[],doors=[],rooms=[],features=[],lights=[],seats=[]
-  const plan={building:id,id:'1F',floorLabel:'1F',revision:3,y:0,estimated:true,partial:true,
-    source,rooms,features,doors,footprints:[],furniture:[],windows:[],mapOrigin:'generated-collision'}
+  const plan={building:id,id:'1F',floorLabel:'1F',revision:4,y:0,estimated:true,partial:true,
+    source,rooms,features,doors,doorIds:[door.id],footprints:[],furniture:[],windows:[],mapOrigin:'generated-collision'}
   const plans=[plan]
   // x right, d inward. One rectangle per space; only actual partitions
   // and furnishings contribute ink, including at the two gallery gaps.
@@ -91,20 +95,21 @@ function visit(world,local,rim,front){
     if(solid)blocks.push(row)
   }
   const wall=(x,d,w,t,col=cream)=>add(x,d,2.12,w,4.24,t,col,true)
-  doors.push([0,0,2.16,0],[16,-40,4,0],[26,-40,3.6,0])
+  doors.push([0,track,opening,0],[16,-40,4,0],[26,-40,3.6,0])
   function mark(key,x,d,kind,title){
     features.push({id:id+'-'+key,x,z:-d,kind,name:title,to:[],publicEntry:kind==='exit',outdoors:kind==='exit'})
   }
-  mark('west',0,0,'exit',name)
-  mark('info',8,8,'counter','Information')
-  mark('cafe',-6,11,'counter','Café')
+  mark('west',0,-track,'exit',name)
+  mark('info',8,8,'service','Information · Stroller loans')
+  mark('cafe',-6,11,'cafe','Café')
   mark('locker',9,16,'service','Lockers')
   // April 2025 arrival: keep the mapped overhang; two narrow posts, deep
   // metal returns, paired sliding leaves and transparent fixed sidelights.
   for(const k of signs){
     wall(k*8.83,0,7.4,.48,stone)
     for(let n=0;n<3;n++){
-      const x=k*(1.08+(n+.5)*1.35)
+      const x=k*(opening/2+(n+.5)*1.35)
+      plan.windows.push([x,0,1.35,0])
       add(x,0,1.55,1.35,3.1,.056,'glass',true)
       add(x+k*.65,0,1.55,.061,3.1,.13,trim)
       add(x,0,1.02,1.35,.062,.14,cream)
@@ -265,7 +270,7 @@ function visit(world,local,rim,front){
     lights.push([x,h-.1,-d])
   }
   let floor,terrain,origin,slide=0,last=0
-  const moving=signs.map(k=>({k,x:k*.54,z:-.34,w:1.08,t:.056}))
+  const moving=signs.map(k=>({k,x:k*opening/4,z:track,w:opening/2,t:.056}))
   function sync(leaf){
     leaf.row[0]=leaf.x
     if(leaf.group)leaf.group.position.x=leaf.x
@@ -275,19 +280,23 @@ function visit(world,local,rim,front){
       leaf.hit.z=z+origin.z
     }
   }
+  function nearTrack(p){
+    if(!p||!origin||floor==null)return false
+    const [x,z]=local(p.x-origin.x,p.z-origin.z)
+    return Math.abs(x)<2.7&&Math.abs(z-track)<3.4&&Math.abs(p.y-origin.y-floor)<2.7
+  }
   function update(){
     const p=G.player?.pos
     if(!p||!origin)return
     const now=performance.now()
     if(now-last<5)return
-    const [x,z]=local(p.x-origin.x,p.z-origin.z)
-    const target=Math.abs(x)<2.7&&Math.abs(z)<3.4&&Math.abs(p.y-origin.y-floor)<2.7?1:0
+    const target=nearTrack(p)?1:0
     const amount=Math.min(.1,(now-last)/1000)*3
     last=now
     if(slide===target)return
     slide+=Math.max(-amount,Math.min(amount,target-slide))
     for(const leaf of moving){
-      leaf.x=leaf.k*(.54+1.24*slide)
+      leaf.x=leaf.k*(opening/4+1.24*slide)
       sync(leaf)
     }
   }
@@ -315,7 +324,7 @@ function visit(world,local,rim,front){
   // Live map contacts travel with the same transforms as the glass.
   // Connectivity review can traverse an installed automatic door at full travel.
   const leafBox=(leaf,x)=>[x,0,leaf.z,leaf.w,2.66,leaf.t]
-  const openPath=obstacles.concat(moving.map(l=>leafBox(l,l.k*(.54+1.24))))
+  const openPath=obstacles.concat(moving.map(l=>leafBox(l,l.k*(opening/4+1.24))))
   for(const l of moving)obstacles.push(l.row=leafBox(l,l.x))
   const reviewObstacles=()=>moving.every(l=>l.hit&&l.group?.parent)?openPath:obstacles
   plan.obstacles=obstacles
@@ -332,11 +341,20 @@ function visit(world,local,rim,front){
     return hit
   }
   const snapshots=new WeakMap()
+  // Sample once per bake. The two drawn triangles share the (0,0)–(1,1)
+  // diagonal. Interpolate the identical triangle on the walking path.
+  let apronMesh
+  function apronHeight(x,z,mesh){
+    const u=x*8/half+8,i=Math.min(15,Math.max(0,Math.floor(u)))
+    const j=Math.min(apron-1,Math.floor(z)),a=u-i,b=z-j,n=j*17+i
+    return mesh[n]*(1-Math.max(a,b))+mesh[n+18]*Math.min(a,b)
+      +(a>b?mesh[n+1]*(a-b):mesh[n+17]*(b-a))
+  }
   function approach(x,z,sample=terrain,sill=floor){
     const [u,v]=world(x,z)
     return sill+(sample(u,v)+.012-sill)*Math.max(0,(z-1)/(apron-1))
   }
-  const art={id,door,entryId:id+'-west',approach:apron,pitch:-.08,plans,floorMapBounds,
+  const art={id,door,entryId:door.id,approach:apron-track,pitch:-.08,plans,floorMapBounds,
     wall(){},roof(){return false},splitContact:n=>n===front,
     components:[{id:'entry-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'downlight-'+i,glass:false,lightSource:true,
@@ -361,13 +379,13 @@ function visit(world,local,rim,front){
       if(x< -11||x>40||z>apron||z< -64)return
       update()
       if(locate(x,z))return floor
-      if(z>=0&&Math.abs(x)<=half)return approach(x,z)
+      if(z>=0&&Math.abs(x)<=half)return apronHeight(x,z,apronMesh)
     },
     mapAt(px,pz,y){
       if(floor==null)return
       const [x,z]=local(px,pz),r=locate(x,z)
-      const feet=y+terrain(dx,dz)-floor
-      if(!r||z>=-.34||feet<-.5||feet>3.85)return
+      const feet=y+terrain(door.x,door.z)-floor
+      if(!r||z>=track||feet<-.5||feet>3.85)return
       return {name,plans,id:'1F',room:r.name,x,z,planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
     interior(b,{ground,store,offset,solid}){
@@ -375,7 +393,11 @@ function visit(world,local,rim,front){
       // Ground-level visitor gate. Ignore the monumental stair and tower
       // elevation when setting the continuous exhibition floor.
       floor=ground(dx,dz)+.16
-      snapshots.set(b,{base:floor,ground,offset})
+      const mesh=[]
+      for(let j=0;j<=apron;j++)for(let i=-8;i<=8;i++)
+        mesh.push(approach(i*half/8,j,ground,floor))
+      snapshots.set(b,{base:floor,ground,offset,mesh})
+      apronMesh=mesh
       origin=offset
       if(!store)return
       function contact(x,z,w,d,lo,hi){
@@ -388,7 +410,9 @@ function visit(world,local,rim,front){
         contact(x,z,r.w,r.d,-.36,0)
         contact(x,z,r.w,r.d,4.24,4.45)
       }
+      slide=nearTrack(G.player?.pos)?1:0
       for(const leaf of moving){
+        leaf.x=leaf.k*(opening/4+1.24*slide)
         const [x,z]=world(leaf.x,leaf.z),y=offset.y+floor
         leaf.hit=store.add(solid(x+offset.x,z+offset.z,leaf.w/2,leaf.t/2,angle,y,y+2.66,'smooth',
           {sweepRadius:2.4,noGrip:true}))
@@ -433,7 +457,7 @@ function visit(world,local,rim,front){
         for(let n=1;n<r.w;n+=3.2)draw(r.x+n,z,4.18,.08,.12,r.d,trim)
       }
       if(snapshot){
-        const pt=(x,z)=>{const [u,v]=world(x,z);return [u,approach(x,z,snapshot.ground,base),v]}
+        const pt=(x,z)=>{const [u,v]=world(x,z);return [u,apronHeight(x,z,snapshot.mesh),v]}
         for(let j=0;j<apron;j++)for(let k=-8;k<8;k++){
           const x=k*half/8,u=(k+1)*half/8
           quad(pt(x,j),pt(x,j+1),pt(u,j+1),pt(u,j),j%2?'#b8afa1':'#bcb4aa')

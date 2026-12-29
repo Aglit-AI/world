@@ -21,6 +21,14 @@ const source='https://jeudepaume.org/wp-content/uploads/2025/11/Livret-dacces-FA
 const id='Q656296',name='Jeu de Paume',angle=Math.atan2(-2,-1),c=Math.cos(angle),s=Math.sin(angle)
 const stone='#d6cbb7',white='#f3f2ec',ash='#b5b3ad',metal='#40454a',wood='#b58963'
 const ink=['#22455e','#d9bc77','#a94034','#ece6d4','#30343c','#82989b']
+// FALC (Nov 2025) pp. 18/19: both east galleries wrap past the
+// stair core. The two plans show an open bay, not a door or new room.
+// https://jeudepaume.org/wp-content/uploads/2025/11/Livret-dacces-FALC_Web.pdf#page=18
+// East reveals in both exhibition plans. Opening dimensions estimated.
+// https://jeudepaume.org/wp-content/uploads/2024/03/PJ-56-Planete-Parr.pdf#page=7
+// https://jeudepaume.org/wp-content/uploads/2021/04/DossierDocumentaire_EliLotar.pdf#page=9
+const axis504=-.375,mouth504=1.80
+const tail504=80,back504=tail504-.16,north504=-2.04,south504=1.36
 const signs=[-1,1]
 export function apply(data,frame,key,i,j){
   if(i!==8297||j!==5635)return
@@ -39,7 +47,7 @@ export function apply(data,frame,key,i,j){
     for(const hole of b.rim.slice(1)){
       const h=hole.map(p=>local(...p))
       if(!h.every(p=>p[0]<-5.85)&&!h.every(p=>p[0]>5.1)&&
-        !h.every(p=>p[1]<-75)&&!h.every(p=>p[1]>0))return
+        !h.every(p=>p[1]<-tail504)&&!h.every(p=>p[1]>0))return
     }
     candidates.push({b,rim})
   }
@@ -53,7 +61,7 @@ export function apply(data,frame,key,i,j){
     const previous=data.mask.paving
     data.mask.paving=function(x,z,...args){
       const [u,v]=local(x,z)
-      return (Math.abs(u)<2.8&&v>=0&&v<=5)||(u>=-5.85&&u<=5.1&&v<0&&v>=-75)||
+      return (Math.abs(u)<2.8&&v>=0&&v<=5)||(u>=-5.85&&u<=5.1&&v<0&&v>=-tail504)||
         previous?.call(this,x,z,...args)
     }
   }
@@ -64,12 +72,12 @@ function museum(world,local,rim){
   const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
   const front=i=>Math.min(rim[i][1],rim[(i+1)%rim.length][1])> -1.6
   const owner=rim.findIndex((_,i)=>front(i))
-  const corners=[-6,5.2].flatMap(x=>[world(x,0),world(x,-75)])
+  const corners=[-6,5.2].flatMap(x=>[world(x,0),world(x,-tail504)])
   const X=corners.map(p=>p[0]),Z=corners.map(p=>p[1])
   const floorMapBounds={minX:Math.min(...X),maxX:Math.max(...X),minZ:Math.min(...Z),maxZ:Math.max(...Z)}
   const pieces=[],panes=[],blocks=[],slabs=[],lights=[],seats=[],obstacles=[]
   const plans=[0,3.15,6.3].map((y,n)=>({building:id,id:String(n),y,floorLabel:'Niveau '+n,
-    revision:2,estimated:true,excerpt:true,partial:true,source,trainingEligible:false,
+    revision:3,estimated:true,excerpt:true,partial:true,source,trainingEligible:false,
     mapOrigin:'generated-collision',rooms:[],doors:[],features:[],footprints:[],furniture:[],
     windows:[],stairs:[],lifts:[]}))
   const [g,m,u]=plans,L=-5.85,R=5.1
@@ -115,6 +123,15 @@ function museum(world,local,rim){
   room(u,L,R,30.4,43,'Salle 5','room')
   room(u,L,R,43,61,'Salle 4','room')
   room(u,L,R,61,75,'Salle 3','room')
+  // Keep the original gallery label and snap the room readout to
+  // that same gallery across its continuation. No duplicate map title.
+  const returns504=new Map()
+  for(const f of [g,u]){
+    const gallery=f.rooms[f.rooms.length-1]
+    room(f,north504,south504,75,tail504,'','room')
+    gap(f,axis504,75,mouth504)
+    returns504.set(f.rooms[f.rooms.length-1],gallery.name)
+  }
   gap(g,0,.34,2.16)
   g.features.push({kind:'exit',publicEntry:true,outdoors:true,id:id+'-west',name,x:0,z:track,to:[]})
   const flights=[{from:g,to:m,d:17},{from:m,to:u,d:25}]
@@ -143,7 +160,7 @@ function museum(world,local,rim){
     wall(x-w/2,x+w/2,d-.09,d+.09,f.y+2.6,h-2.6)
     gap(f,x,d,w)
   }
-  add((L+R)/2,37.5,-.16,R-L,.32,75,ash,'deck')
+  add((L+R)/2,tail504/2,-.16,R-L,.32,tail504,ash,'deck')
   for(let d=1;d<15;d++)add(-.375,d,.002,R-L,.004,.012,'#91928f')
   for(let x=-5;x<6;x++)add(x,7.5,.002,.012,.004,15,'#91928f')
   // Ground passage alongside the guarded basement stair and enclosed service core.
@@ -160,7 +177,21 @@ function museum(world,local,rim){
   wall(3.95,4.07,15,33,0,1.08)
   wall(3.95,R,32.88,33,0,1.08)
   for(const d of [43,64.5])partition(g,d,d===43?1.8:L,R,3.18,1.93,6.06)
-  wall(L,R,74.84,75,0,11.6)
+  wall(L,axis504-mouth504/2,74.84,75,0,11.6)
+  wall(axis504+mouth504/2,R,74.84,75,0,11.6)
+  wall(north504-.16,north504,75,back504,0,11.6)
+  wall(south504,south504+.16,75,back504,0,11.6)
+  wall(north504-.16,south504+.16,back504,tail504,0,11.6)
+  // Keep both end bays clear. No documented fixed hang or rear entry.
+  for(const f of [g,u]){
+    const ceiling=f===g?6.06:11.6
+    add(.14,77.4,ceiling-.095,.08,.19,4.8,white)
+    for(const d of [75.84,77.32,78.8]){
+      add(.14,d,ceiling-.254,.14,.128,.14,metal)
+      add(.14,d,ceiling-.33,.126,.024,.126,LANTERN)
+      lights.push({position:[.14,ceiling-.35,-d],floorId:f.id})
+    }
+  }
   // Petit Café on the north side. Two ribbon lights in each recessed
   // bay, bounded by the actual mounted stone piers (OSM 54188994).
   // Openings are fitted, not surveyed. Pass the same intervals to both
@@ -211,7 +242,7 @@ function museum(world,local,rim){
   wall(-.52,-.4,16,30.4,u.y,5.3)
   wall(L,-.4,30.32,30.48,u.y,5.3)
   for(const d of [43,61])partition(u,d,L,R,2.6,2.12,5.3)
-  add(-.375,37.5,11.7,R-L,.2,75,white,'deck')
+  add(-.375,tail504/2,11.7,R-L,.2,tail504,white,'deck')
   // Glazed lobby returns, cast stone reveals, plinths and recessed entrance.
   for(const x of [L+.06,R-.06]){
     wall(x-.06,x+.06,.34,14.9,0,.54,stone)
@@ -228,7 +259,7 @@ function museum(world,local,rim){
     const a=k<0?-6.86:2.45,b=k<0?-2.45:5.96
     wall(a,b,-.04,.46,0,11.6,stone)
     wall(Math.min(k*1.08,k*2.45),Math.max(k*1.08,k*2.45),.18,.23,0,2.7,'glass')
-    for(const x of [1.1,2.4])add(k*x,.2,1.35,.064,2.7,.13,metal)
+    for(const x of [1.112,2.4])add(k*x,.2,1.35,.064,2.7,.13,metal)
     for(const x of [3.02,4.46]){
       add(k*x,-.58,.74,1.21,1.48,1.44,stone,'wall')
       add(k*x,-.58,1.52,1.3,.15,1.52,white)
@@ -314,7 +345,13 @@ function museum(world,local,rim){
     if(!r.name.startsWith('Salle'))continue
     const d=-r.z-r.d/2,x=r.x+r.w*.45
     if(r.w>7){
-      seats.push([x,d,f.y,0,2.78,.49])
+      const gallerySeat={get inside(){
+        const p=G.player?.pos
+        if(!origin||!p||floor==null||Math.abs(p.y-origin.y-floor-f.y)>.85)return false
+        const [a,z]=local(p.x-origin.x,p.z-origin.z)
+        return locate(f,a,-z)===r
+      }}
+      seats.push([x,d,f.y,0,2.78,.49,gallerySeat])
       add(x,d,f.y+.245,2.78,.49,.66,'#344c61','fixture')
     }
     for(const side of signs){
@@ -385,7 +422,7 @@ function museum(world,local,rim){
     splitContact:i=>front(i)||bays.some(q=>q.i===i),tickEntry:update,
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>7||z>2||z< -76)return false
+      if(Math.abs(x)>7||z>2||z< -tail504-1)return false
       update()
       const feet=standing()
       return obstacles.some(([a,y,v,w,h,t])=>y+h>feet+.15&&y<feet+1.88&&
@@ -394,7 +431,7 @@ function museum(world,local,rim){
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>6||z>5||z< -75)return
+      if(Math.abs(x)>6||z>5||z< -tail504)return
       update()
       if(z>=track&&Math.abs(x)<2.28){
         if(z<=0)return floor
@@ -411,7 +448,7 @@ function museum(world,local,rim){
       if(!p)return
       const r=locate(p.f,x,-z)
       if(!r)return
-      return {name,building:id,plans,id:p.f.id,room:r.name||name,x,z,planAngle:-angle,
+      return {name,building:id,plans,id:p.f.id,room:returns504.get(r)||r.name||name,x,z,planAngle:-angle,
         obstacles,reviewObstacles,outline:true}
     },
     interior(b,{ground,store,offset,solid}){
@@ -456,7 +493,7 @@ function museum(world,local,rim){
       if(i!==owner)return true
       const base=floor??b.base+rise
       b.doors.push({...door,y:base})
-      parent.userData.forumCut=[...world(-.375,-37.5),c,s,5.475,37.5]
+      parent.userData.forumCut=[...world(-.375,-tail504/2),c,s,5.475,tail504/2]
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,base+p.y,z,p.w,p.h,p.t,angle,p.color)
@@ -515,7 +552,7 @@ function museum(world,local,rim){
           group.add(bar)
         }
       }
-      for(const [x,y,z,power,range] of [[0,5.06,-5.5,18,10],[0,10.71,-33.5,18,10],
+      for(const [x,y,z,power,range] of [[.14,5.71,-77.32,14,7],[.14,11.25,-77.32,14,7],[0,5.06,-5.5,18,10],[0,10.71,-33.5,18,10],
         [-5.46,m.y+2.78,-25,9,6],[-1.07,m.y+2.78,-25,9,6]]){
         const lamp=new T.PointLight(0xffeed9,power,range,2)
         lamp.position.set(x,y,z)

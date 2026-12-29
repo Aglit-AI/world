@@ -1,4 +1,7 @@
 export default {
+  'spheres.garden':'Jardín','spheres.coffee':'Café','spheres.nest':'Nido','spheres.canopy':'Mirador de las copas',
+  'sea45.foyer':'Vestíbulo','sea45.hall':'Auditorio','sea45.room':'Sala de reuniones','sea45.stair':'Escalera',
+  'map.amazonCampus':'Seattle · Campus de Amazon',
   'city.JP.Kyoto':'Kioto','city.JP.Tokyo':'Tokio','city.GB.London':'Londres',
   'city.US.New York':'Nueva York','city.US.New York City':'Nueva York','city.US.Los Angeles':'Los Ángeles',
   'city.FR.Paris':'París','city.DE.Berlin':'Berlín','city.DE.Munich':'Múnich',
@@ -289,6 +292,7 @@ export default {
   "map.nearby": "Cerca de ti",
   "map.popularPlaces": "Lugares populares",
   "map.popular": "Populares",
+  "map.recent": "Recientes",
   "map.favorites": "★ Favoritos",
   "map.category": "Categoría de lugares populares",
   "map.all": "Todos los lugares",

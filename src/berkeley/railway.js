@@ -3,6 +3,24 @@ import {carriage} from './carriage.js';
 
 // Rail height is shared by the built track and each bogie. Blend the deck
 // into its abutments, including short spans where a full viaduct won't fit.
+// Fade each distinct material once, preserving the original glazing.
+export function trainFade(train,opacity){
+  const data=train.userData;
+  if(data.fade===opacity||opacity===1&&data.fade==null)return;
+  data.fade=opacity;
+  if(!data.finish){
+    data.finish=new Map();
+    train.traverse(o=>{
+      if(o.material)for(const m of [].concat(o.material))
+        data.finish.set(m,{opacity:m.opacity,transparent:m.transparent});
+    });
+  }
+  for(const [m,base] of data.finish){
+    const transparent=opacity<1||base.transparent;
+    if(m.transparent!==transparent){m.transparent=transparent;m.needsUpdate=true}
+    m.opacity=base.opacity*opacity;
+  }
+}
 function railTop(ground,route,x,z,s){
   const deck=route.bridge?Math.max(0,Math.min(4.6,s*.095,(route.length-s)*.095)):0;
   const top=ground(x,z)+deck+(route.kind==='tram'?.148:.355);
@@ -59,7 +77,7 @@ export function track(segment,{ground,box,quad}){
 // The vector tile includes a buffer beyond its boundary. Join only the
 // intervals actually drawn by track(), never the hidden, overlapping tails
 // of the original features. A missing tunnel or siding stays a real break.
-const through=new Set(['rail','light_rail','tram','subway','narrow_gauge']);
+const through=new Set(['rail','light_rail','tram','subway','narrow_gauge','funicular','preserved','monorail','cable_car']);
 function network(rows,ground,includeBore=false){
   const sources=new Map(),runs=[],ends=new Map();
   for(const rails of rows)for(const seg of rails){
@@ -165,11 +183,13 @@ export function trains(scene,ground){
     if(!train)return;
     train.removeFromParent();
     for(const geometry of new Set(train.children.map(c=>c.geometry)))geometry.dispose();
-    const {paint,trim,seats}=train.userData;
-    seats.dispose();seats.material.dispose();paint.dispose();trim.dispose();train=null;
+    const {paint,glass,seats}=train.userData;
+    for(const row of seats)row.dispose();
+    seats[0].geometry.dispose();seats[0].material.dispose();
+    paint.dispose();glass.dispose();train=null;
   }
   function reset(){
-    dispose();lines=route=station=stop=null;check=last=0;riding=paused=false;
+    bodies.length=0;dispose();lines=route=station=stop=null;check=last=0;riding=paused=false;
   }
   function create(big){
     if(train&&heavy===big)return;
@@ -178,31 +198,25 @@ export function trains(scene,ground){
     const cab=carriage(true,heavy),coach=carriage(false,heavy);
     const paint=new T.MeshToonMaterial({vertexColors:true,side:T.DoubleSide});
     train=new T.Group();train.name='Local passenger train';
+    const glass=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,
+      transparent:true,opacity:.17,depthWrite:false,forceSinglePass:true});
     for(const geo of [cab,coach,cab]){
-      const car=new T.Mesh(geo,paint);car.receiveShadow=car.castShadow=true;
+      const car=new T.Mesh(geo,[paint,glass]);car.receiveShadow=car.castShadow=true;
       train.add(car);
     }
-    // The middle coach becomes a cutaway while riding. The deck and seats
-    // stay at the actual passenger floor, with the other cars still visible.
-    const deck=heavy?2.66:.81,trim=paint.clone();
-    // poseSit puts the hip joint 9 cm above a 46 cm cushion. The player
-    // origin stays on the deck, slightly forward of the backrest.
-    const cushion=.46,seatZ=.84,seatX=.06;
-    trim.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 localPart;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nlocalPart=position;');
-      shader.fragmentShader='varying vec3 localPart;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>\nif(localPart.y>'+deck.toFixed(2)+') discard;');
-    };
-    trim.customProgramCacheKey=()=>heavy?'upper-saloon':'tram-saloon';
+    // Keep the roof intact while riding. Place seated eyes opposite
+    // a clear pane, including on the shorter single-deck trams.
+    const deck=heavy?2.66:.99,cushion=.46,seatZ=.84,seatX=.06;
     const parts=[],dummy=new T.Object3D();
     const piece=(x,y,z,w,h,d,t)=>parts.push([x,y,z,w,h,d,t]);
-    piece(0,deck-.06,0,pitch-.8,.12,2.86,'#92786a');
+    piece(0,deck-.06,0,pitch-1.45,.12,2.69,'#92786a');
     for(const k of [-1,1]){
-      piece(0,deck+.22,k*1.4,pitch-.8,.44,.09,'#193558');
-      piece(0,deck+.47,k*1.4,pitch-.8,.055,.13,'#e8b34b');
-      for(let i=-Math.floor((pitch-2)/3);i<=Math.floor((pitch-2)/3);i++){
-        const a=i*1.44,b=k*seatZ;
+      const span=heavy?14.38:12.31;
+      piece(0,deck+.22,k*1.33,span,.44,.09,'#193558');
+      piece(0,deck+.47,k*1.33,span,.055,.13,'#e8b34b');
+      const count=heavy?4:2;
+      for(let i=-count;i<=count;i++){
+        const a=i*(heavy?1.61:1.50),b=k*seatZ;
         piece(a,deck+.17,b,.23,.34,.6,'#283454');
         piece(a,deck+cushion-.06,b,.55,.12,.92,'#287783');
         piece(a-.27,deck+.76,b,.11,.68,.92,'#194762');
@@ -214,19 +228,22 @@ export function trains(scene,ground){
       dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();
       seats.setMatrixAt(i,dummy.matrix);seats.setColorAt(i,new T.Color(color));
     });
-    seats.visible=false;train.add(seats);train.userData={paint,trim,seats,deck,seatX,seatZ,cushion};
+    const rows=train.children.map((car,i)=>{
+      const row=i?seats.clone():seats;
+      car.add(row);return row;
+    });
+    const places=[];
+    for(const sign of [-1,1])for(let i=heavy?-4:-2;i<=(heavy?4:2);i++)
+      places.push({row:i*(heavy?1.61:1.50),across:sign*seatZ,upper:false,dir:1});
+    for(const car of train.children)car.userData.places=places;
+    train.userData={paint,glass,seats:rows,deck,seatX,seatZ,cushion,
+      half:heavy?12.58:6.64,w:heavy?1.47:1.39,door:heavy?6.45:4.43,pitch,count:3};
     scene.add(train);
   }
+  let inside=false;
   function setRider(on){
-    riding=on;
-    if(!train)return;
-    const {paint,trim,seats}=train.userData;
-    train.children[1].material=on?trim:paint;
-    // The shadow pass ignores the cutaway shader and would shadow the rider.
-    train.children[1].castShadow=!on;
-    seats.visible=on;
-    if(on){seats.position.copy(train.children[1].position);seats.quaternion.copy(train.children[1].quaternion)}
-    if(on){depart=clock+1.35;stop=nextStop()}
+    inside=riding=on;
+    if(on&&train){depart=clock+2.25;stop=nextStop()}
   }
   // Cars use YXZ: undo yaw, then intersect the vertical descent with
   // the pitched roof. Keep the contact in carriage space through turns.
@@ -253,7 +270,7 @@ export function trains(scene,ground){
       }
       const y=car.position.y+u*st+h*ct;
       if(from<y-.15||to>y)continue;
-      riding=true; // retain this route without opening the passenger cutaway
+      inside=false;riding=true; // Roof riders remain outside the cabin.
       // The waiting shuttle's 85 m turnaround no longer applies. Keep
       // the current speed and dwell when landing on a moving carriage.
       stop=nextStop();
@@ -280,7 +297,7 @@ export function trains(scene,ground){
   // portal is outside the visible cells. Use the decoded tile only at a
   // seated terminus, never draw subsurface rails or push a rider below grade.
   function crossBore(){
-    if(!riding||!heavy||!train.userData.seats.visible)return false;
+    if(!riding||!heavy||!inside)return false;
     const end=direction>0?route.parts.at(-1):route.parts[0];
     const {source}=end.run,corridor=source.caltrain;
     if(!corridor?.bore.length)return false;
@@ -324,7 +341,7 @@ export function trains(scene,ground){
         const old=section(route,position),s=old.start+old.sign*(position-old.at);
         const spans=r=>s>=r.low-.001&&s<=r.high+.001;
         let anchor=lines.runs.find(r=>r.source===old.run.source&&spans(r));
-        if(!anchor&&riding){
+        if(!anchor){
           // Re-decoding a tile replaces route objects. Reattach only to
           // identical directed track geometry and stationing, never the
           // nearest parallel line or a different deck at an overpass.
@@ -350,6 +367,10 @@ export function trains(scene,ground){
       }
     }
     if(riding)return;
+    // Do not replace a train in sight just because a parallel track now
+    // ranks closer after a tile refresh. Keep the current run through gaps.
+    if(route&&train.visible&&train.children.some(c=>Math.hypot(c.position.x-x,c.position.z-z)<115)&&
+       !(api.scheduledRail&&heavy))return;
     const platform=api.platformAt?.(x,z);
     if(!platform&&route?.platform){
       route.platform=null;
@@ -357,7 +378,9 @@ export function trains(scene,ground){
     }
     const ranked=[];
     for(const run of lines.runs){
-      const nearby=platform&&run.source.kind==='rail';
+      if(api.scheduledRail&&run.source.kind==='rail')continue;
+      const nearby=platform&&(platform.muni?
+        ['tram','funicular','cable_car','light_rail','preserved'].includes(run.source.kind):run.source.kind==='rail');
       const bias=!platform&&route?.byRun.has(run)?50:0;
       let distance=230,at;
       for(const seg of run.segments){
@@ -375,7 +398,7 @@ export function trains(scene,ground){
       if(route?.byRun.has(run)&&(!local||route.platform?.name===platform.name))return;
       if(tried.has(run))continue;
       const candidate=lines.chain(run);
-      if(candidate.length<(local?81:candidate.kind==='rail'?92:60)){
+      if(candidate.length<(local&&!platform.muni?81:candidate.kind==='rail'?92:60)){
         for(const r of candidate.byRun.keys())tried.add(r);
         continue;
       }
@@ -389,7 +412,7 @@ export function trains(scene,ground){
       position=station?.s??Math.max(margin,Math.min(route.length-margin,s));
       direction=position<route.length*.5?1:-1;
       depart=clock+(local?30:station?18:7);stop=nextStop();
-      train.visible=true;return;
+      train.visible=true;train.userData.appeared=clock;return;
     }
     route=null;if(train)train.visible=false;
   }
@@ -411,15 +434,23 @@ export function trains(scene,ground){
     if(p.exit&&length-along<blend)out.addScaledVector(p.exit,1-(length-along)/blend);
   }
   const front=new T.Vector3(),back=new T.Vector3();
+  // Expose the same swept oriented bodies as road traffic. Use signed
+  // travel, since the last cab faces backwards and trains reverse at stops.
+  const bodies=[],heavyBox=[12.58,1.47],lightBox=[6.64,1.39];
   function update(x,z,blocks){
     const now=performance.now()/1000,dt=!paused&&last?Math.min(.15,now-last):0;
     last=now;clock+=dt;
     if(clock>=check){check=clock+.5;select(x,z,blocks)}
-    if(!route)return;
+    if(!route){bodies.length=0;return}
+    const centre=train.children[1].position;
+    const distance=Math.hypot(centre.x-x,centre.z-z);
+    trainFade(train,riding?1:Math.min(T.MathUtils.smoothstep(clock-train.userData.appeared,0,.72),
+      1-T.MathUtils.smoothstep(distance,159,218)));
+    const before=position;
     if(clock>=depart){
       station=null;
       const left=(stop.s-position)*direction;
-      const speed=route.kind==='tram'?7:heavy?14:11;
+      const speed=route.kind==='funicular'||route.kind==='cable_car'?4.2:route.kind==='tram'?7:heavy?14:11;
       const travel=dt*Math.min(speed,1.75*(clock-depart),Math.sqrt(4*Math.max(0,left)));
       if(left<=travel+.002){
         position=stop.s;station=stop;
@@ -438,13 +469,25 @@ export function trains(scene,ground){
       car.position.lerpVectors(front,back,.5);
       const a=front.x-back.x,b=front.z-back.z,flip=i===2?-1:1;
       car.rotation.set(0,Math.atan2(-b*flip,a*flip),Math.atan2((front.y-back.y)*flip,Math.hypot(a,b)),'YXZ');
+      const body=bodies[i]??={};
+      const travel=position-before,sign=Math.sign(travel)||body.sign||1;
+      const len=Math.hypot(a,b)||1,ux=sign*a/len,uz=sign*b/len;
+      const continuous=body.car===car&&Math.hypot(body.x-car.position.x,body.z-car.position.z)<3;
+      const reverse=body.sign===sign?1:-1;
+      body.prevX=continuous?body.x:car.position.x;
+      body.prevZ=continuous?body.z:car.position.z;
+      body.prevUX=continuous?body.ux*reverse:ux;
+      body.prevUZ=continuous?body.uz*reverse:uz;
+      body.car=car;body.sign=sign;body.ux=ux;body.uz=uz;
+      body.x=car.position.x;body.y=car.position.y;body.z=car.position.z;
+      body.bounds=heavy?heavyBox:lightBox;
+      body.pace=continuous&&dt?Math.min(14,Math.abs(travel)/dt):0;
     }
-    const seats=train.userData.seats,middle=train.children[1];
-    if(seats.visible){seats.position.copy(middle.position);seats.quaternion.copy(middle.quaternion)}
   }
-  const api={update,reset,setRider,roof,get platform(){return route?.platform},get train(){return route?train:null},get heavy(){return heavy},
+  const api={update,reset,setRider,roof,bodies,hold(){depart=clock+2.25},get platform(){return route?.platform},get train(){return route?train:null},get heavy(){return heavy},
     get stopped(){return clock<depart},get station(){return station?.name||''},
-    get next(){return stop?.name||''},get mode(){return route?.kind},
+    get next(){return stop?.name||''},get line(){return route&&section(route,position).run.source.line},
+    get mode(){return route?.kind},
     get paused(){return paused},set paused(v){paused=v}};
   return api;
 }

@@ -6,8 +6,19 @@ export function terracePlanting({block,ground,X,Z,deck,brass,city,angle,store,of
   const leaves=[],m=new T.Matrix4(),paint=new T.Color();
   const crown=(u,v,y,w,h,d,color)=>leaves.push([u,v,y,w,h,d,color]);
   const grade=(u,v)=>ground(X(u,v),Z(u,v));
-  block(21.95,16.65,deck+.046,13.3,.05,27.3,'#81955b');
-  block(11.85,18.2,deck+.046,6.9,.05,10.8,'#879e61');
+  // Keep the original roof lawn boundary. Return the paving under the
+  // north bench and around its two standards. The deck already supports it.
+  function turf(a,b,c,d,color='#81955b'){
+    block((a+b)/2,(c+d)/2,deck+.016,b-a,.024,d-c,color);
+  }
+  turf(15.3,16.35,4.35,8.76);
+  turf(15.3,16.35,10.84,30.3);
+  turf(16.35,17.25,3,8.76);
+  turf(16.35,17.25,10.84,30.3);
+  turf(17.25,27.56,3,30.3);
+  turf(27.56,28.6,3,9.36);
+  turf(27.56,28.6,10.64,30.3);
+  turf(8.4,15.3,12.8,23.6,'#879e61');
   for(let i=0;i<34;i++)crown(31.27,4.35+i*.84,deck+.39,.54,.52,.72,i%2?'#536c40':'#607744');
   for(let i=0;i<25;i++)crown(10+i*.86,35.9,deck+.44,.82,.59,.76,i%2?'#536a38':'#496137');
   for(let i=0;i<30;i++){
@@ -29,13 +40,38 @@ export function terracePlanting({block,ground,X,Z,deck,brass,city,angle,store,of
         ['#395934','#52733d','#426537','#617d43'][i%4]);
     }
   }
-  for(const [u,v,y] of [[6.7,13.4,deck],[15.7,3.7,deck],[28.2,10,deck],[22,-2.36,grade(22,-2.36)],[.35,-2.4,grade(.35,-2.4)]]){
-    const pole=(h,w,l,t='#2c3333')=>block(u,v,y+h,w,l,w,t);
-    pole(.12,.54,.24,'#c2baac');pole(.51,.27,.64);
-    block(u,v,y+2.12,.13,3.28,.13,'#293132',true);
-    for(const h of [.88,3.38,3.64])pole(h,.25,.09);
-    pole(3.78,.42,.14);pole(4.05,.43,.45,brass);pole(4.31,.59,.12);pole(4.44,.29,.15);pole(4.58,.1,.17);
+  // Keep one district LANTERN call per original survey fit. Turn the
+  // metalwork in a single batch. Dimensions inferred from campus posts.
+  const posts=[[6.7,13.4,deck],[15.7,3.7,deck],[28.2,10,deck],
+    [22,-2.36,grade(22,-2.36)],[.35,-2.4,grade(.35,-2.4)]];
+  const section=[[.21,.23],[.21,.29],[.187,.31],[.165,.35],[.143,.68],
+    [.15,.69],[.15,.74],[.116,.78],[.091,.85],[.086,.88],[.065,3.48],
+    [.104,3.51],[.104,3.56],[.082,3.58],[.087,3.65],[.16,3.71],
+    [.257,3.78],[.257,3.835],[0,3.835],[0,4.27],[.35,4.27],
+    [.35,4.322],[.316,4.333],[.14,4.46],[.074,4.47],[.074,4.52],
+    [.05,4.53],[.06,4.57],[0,4.68]];
+  const shell=new T.LatheGeometry(section.map(([r,h])=>new T.Vector2(r,h)),16);
+  const paintPosts=[],iron=new T.Color('#283233'),bronze=new T.Color('#95754b');
+  for(let i=0;i<shell.attributes.position.count;i++){
+    const j=i%section.length;
+    paintPosts.push(...([5,6,11,12,16,17,20,21].includes(j)?bronze:iron).toArray());
   }
+  shell.setAttribute('color',new T.Float32BufferAttribute(paintPosts,3));
+  const standards=new T.InstancedMesh(shell,new T.MeshLambertMaterial({vertexColors:true}),posts.length);
+  posts.forEach(([u,v,y],i)=>{
+    const x=X(u,v),z=Z(u,v);
+    standards.setMatrixAt(i,m.makeRotationY(angle).setPosition(x,y,z));
+    const foot=v<0?.22:.02;
+    block(u,v,y+.12-foot/2,.54,.24+foot,.54,'#c2baac',true);
+    if(store)store.add(round(offset.x+x,offset.z+z,.15,offset.y+y+.23,
+      offset.y+y+3.75,'smooth',{noGrip:true}));
+    block(u,v,y+4.0525,.332,.445,.332,brass);
+    for(const du of [-.173,.173])for(const dv of [-.173,.173]){
+      block(u+du,v+dv,y+4.0525,.024,.455,.024,'#293332');
+    }
+  });
+  standards.name='Gardner terrace · pedestrian standards';
+  city.add(standards);
   const trunks=new T.InstancedMesh(new T.CylinderGeometry(.117,.205,3.02,9),
     new T.MeshLambertMaterial({color:'#55493b'}),grove.length);
   grove.forEach(([x,z,u],i)=>trunks.setMatrixAt(i,m.makeRotationY(u).setPosition(x,ground(x,z)+1.51,z)));

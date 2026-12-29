@@ -30,7 +30,7 @@ function workshop(parent) {
 
 // Earlier records only saved an ID. Most prefixes match the region name.
 // Allow only the known model packs, including older city-specific aliases.
-const packs = new Set(('andes atlantic austral bayside eastasia eastus euro frisco garden harbour melbourne '+
+const packs = new Set(('courroyale andes atlantic austral bayside eastasia eastus euro frisco garden harbour melbourne '+
   'nile nordic pacific plaza southern straits trail vancouver westus brussels concourse jacaranda fynbos prairie hangang maguey sakura deccan hanse iberia polder sutro savanna fogbelt lusitania maple istanbul formosa vistula carioca italia hibernia bohemia donau andesco helvetia flanders adria vlaams baltica fjord mexplaza southatlas slovenia lima baywalk civicwalk baysteps bayline moscone chileno slovakia pacifica ube bayshore cypressbay toronto sunsetbay embarcadero presidioart parkcast clyde fairmount denver oslo perth boston').split(' '));
 const cities = new Map([
   ['uk','atlantic'],['dub','atlantic'],['dlr','atlantic'],['london','atlantic'],['wlg','atlantic'],
@@ -108,6 +108,22 @@ async function build(entry, kit) {
     case 'berkeley-ludwig':
     case 'berkeley-sather-reliefs':
       return (await import('./berkeley/sproulLandmarks.js')).sproulFigure(parent,id);
+    case 'taihedian-sundial': {
+      const {taiheDial}=await import('./berkeley/reviewed/pavilions.js');
+      const angle=-.02646;
+      parent.rotation.y=-angle;
+      function emit(g,t,x,y,z){
+        const v=g.attributes.position;
+        const pt=i=>{
+          const j=g.index?g.index.getX(i):i;
+          return [x+v.getX(j),y+v.getY(j),z+v.getZ(j)];
+        };
+        for(let i=0;i<(g.index?.count??v.count);i+=3)kit.tri(pt(i),pt(i+1),pt(i+2),t);
+        g.dispose();
+      }
+      return taiheDial({parts:[{b:[0,0,0,0,angle]}],taihe:{c:Math.cos(angle),s:Math.sin(angle)}},
+        0,{T,box:block,emit},0,0);
+    }
     case 'berkeley-1877-sundial':
       return (await import('./berkeley/sundial.js')).sundialFigure(parent);
     case 'berkeley-monmouth':
@@ -149,6 +165,13 @@ async function build(entry, kit) {
       block(0,.07,.16,.43,.14,.36,0x573327);
       return pelican(block,0,0);
     }
+    case 'seoul-geunjeongjeon-dapdo': {
+      const {phoenixStone}=await import('./berkeley/reviewed/seoulPlan.js');
+      const stone=phoenixStone(T);
+      stone.rotation.x=1.04;
+      parent.add(stone);
+      return;
+    }
     case 'kyoto-romon-foxes': {
       const {gateFoxes}=await import('./berkeley/reviewed/fushimi.js');
       parent.rotation.y=Math.PI/2;
@@ -159,6 +182,11 @@ async function build(entry, kit) {
       return (await import('./berkeley/anthropicOffice.js')).orbital({...site,ring:[]},ground,kit);
     case 'sf-pierpoint-ichiren':
       return (await import('./berkeley/anthropicOffice.js')).ichiren(point,block,(x,z)=>[x,0,z],kit);
+    case 'ucla-powell-owl': {
+      const {carvePowell}=await import('./berkeley/visits/q4405663_2801_6540.js');
+      parent.rotation.y=Math.PI;
+      return carvePowell(T,parent,true);
+    }
     case 'stanford-memorial-mosaic': {
       const { churchWall } = await import('./berkeley/stanford.js');
       // The original tesserae, windows and arches on one section of wall.

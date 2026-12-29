@@ -1,3 +1,4 @@
+import {wheelerPortal} from './campusMap.js';
 import {wheelerPair} from './wheelerSouth.js';
 import {koretDoor} from './koretDoor.js';
 import * as T from 'three';
@@ -12,7 +13,7 @@ const fronts=new Map([
   ['Moffitt Undergraduate Library',['moffitt',0,8,'#bcb8af','#827f79']],
   ['C V Starr East Asian Library',['eastAsian',0,9,'#e5dfd2','#514849']],
   ['Doe Memorial Library',['doe',16,20,'#d8dbdd','#b94f35']],
-  ['Wheeler Hall',['wheeler',8,9,'#dfcfb4','#ac5038']],
+  ['Wheeler Hall',['wheeler',wheelerPortal.edge,wheelerPortal.edge+1,'#dfcfb4','#ac5038']],
   ['South Hall',['south',8,12,'#a84a33','#424758']],
   ['Sproul Hall',['sproul',24,26,'#ece3d3','#868077']],
   ['Bancroft Library',['bancroft',24,26,'#e4dccc','#b9563d']]
@@ -267,8 +268,8 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     if(wheel&&entry){
       // Retain the arch and radial fanlight above the physical pair.
       // No opaque infill or centre mullion below its spring line.
-      const spring=grade+2.76,r=1.2;
-      for(const side of [-1,1])block(side*1.29,grade+1.38,.18,2.76,stone,.15,.32);
+      const spring=grade+wheelerPortal.head,r=wheelerPortal.half;
+      for(const side of [-1,1])block(side*(r+.09),grade+wheelerPortal.head/2,.18,wheelerPortal.head,stone,.15,.32);
       if(glassSheet)clearPane(0,spring,2*r,r,.12);
       const ray=(j,size)=>point(size*Math.cos(j*Math.PI/12),spring+size*Math.sin(j*Math.PI/12),.16);
       for(let j=0;j<12;j++){

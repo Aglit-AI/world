@@ -17,6 +17,7 @@
 // internal extents, seat/desk poses, finishes, lighting and grade. No claimed
 // link to theatre, Francis St, cafe, security gates, lifts or other floors.
 // Temporary precinct fencing and artwork anchors unverified.
+import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 
@@ -77,14 +78,14 @@ export function apply(data,frame,key,i,j){
     return hit
   }
   const voidAt=(x,z)=>holes.some(r=>within(r,x,z))
-  const door={x:dx,z:dz,normal:yaw,length:2*clear,width:2*clear,primary:true,glazedEntry:true}
+  const door={id:id+'-plaza',x:dx,z:dz,normal:yaw,length:2*clear,width:2*clear,primary:true,glazedEntry:true}
   const air={id:'airlock',name:'Entrance',kind:'hall',x:-half,z:back,w:2*half,d:-1-back}
   const foyer={id:'foyer',name:'Foyer',kind:'hall',x:left,z:back,w:-half-left,d:air.d}
   const inside=(x,z)=>x>=left&&x<=half&&z>=back&&z< -1&&!voidAt(x,z)
   const paved=(x,z)=>Math.abs(x)<=half&&z>=-1&&z<=end
-  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,estimated:true,partial:true,
     source:'https://slwa.wa.gov.au/plan-my-visit/hours-transport-access/floor-plans-level',
-    rooms:[air,foyer],doors:[],windows:[],footprints:[],furniture:[],
+    rooms:[air,foyer],doors:[],windows:[],glazingLines:[],footprints:[],furniture:[],
     features:[{id:id+'-plaza',name:'Perth Cultural Centre',kind:'exit',x:0,z:-1,
       outdoors:true,publicEntry:true,to:[]},
       {id:id+'-welcome',name:'Welcome Desk',kind:'service',x:-12.4,z:-6.5,to:[]}]}
@@ -92,7 +93,7 @@ export function apply(data,frame,key,i,j){
   function box(x,z,y,w,h,d,color,solid=false){
     if(color)parts.push({x,z,y,w,h,d,color})
     if(!solid)return
-    blocks.push({x,z,y,w,h,d})
+    blocks.push({x,z,y,w,h,d,screen:color==='glass'})
     if(y+h/2<=0||y-h/2>2||z>-.5)return
     obstacles.push([x,y-h/2,z,w,h,d])
     plan.footprints.push({kind:h>2?'partition':'furniture',points:
@@ -140,6 +141,7 @@ export function apply(data,frame,key,i,j){
   }
   const [,south,north]=portals
   for(const [a,b] of [[back,north.z-north.half],[north.z+north.half,south.z-south.half],[south.z+south.half,-1]]){
+    plan.glazingLines.push([-half,a,-half,b])
     box(-half,(a+b)/2,1.39,.04,2.78,b-a,'glass',true)
     box(-half+.03,(a+b)/2,.95,.02,.075,b-a,'#bacfd3')
   }
@@ -195,14 +197,28 @@ export function apply(data,frame,key,i,j){
     }
   }
   let floor,ground,origin
+  // Live contacts for play. Only review the fully open route if mounted.
+  const opened=obstacles.slice()
+  function pose(leaf,t){
+    const {portal:p,k}=leaf
+    const u=k*(p.half/2+(p.half+.09)*t)
+    return [p.x+(p.side ? .09 : u),p.z+(p.side?u:.09)]
+  }
+  for(const leaf of leaves){
+    const [x,z]=pose(leaf,1)
+    opened.push([x,0,z,leaf.w,2.74,leaf.d])
+    leaf.row=[leaf.x,0,leaf.z,leaf.w,2.74,leaf.d]
+    obstacles.push(leaf.row)
+  }
+  const reviewObstacles=()=>leaves.every(p=>p.hit&&p.group?.parent)?opened:obstacles
   function tickEntry(px,pz){
     const [x,z]=local(px,pz)
     for(const leaf of leaves){
-      const {portal:p,k}=leaf
+      const p=leaf.portal
       const t=Math.max(0,Math.min(1,(4.2-Math.hypot(x-p.x,z-p.z))/2.2))
-      const u=k*(p.half/2+(p.half+.09)*t)
-      if(p.side)leaf.z=p.z+u
-      else leaf.x=p.x+u
+      const [u,v]=pose(leaf,t)
+      leaf.x=leaf.row[0]=u
+      leaf.z=leaf.row[2]=v
       if(leaf.group)leaf.group.position.set(leaf.x,0,leaf.z)
       if(leaf.hit){
         const [a,b]=world(leaf.x,leaf.z)
@@ -267,21 +283,46 @@ export function apply(data,frame,key,i,j){
       if(!inside(x,z)||z>=-1.13)return
       const h=y+ground(dx,dz)-floor
       if(h<-.45||h>4.28)return
-      return {name,plans,id:'G',room:(x< -half?foyer:air).name,x,z,planAngle:-yaw,obstacles,outline:true}
+      return {name,plans,id:'G',room:(x< -half?foyer:air).name,x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
     },
     interior(b,k){
       origin=k.offset;ground=k.ground;floor=datum(b.base??ground(dx,dz))
+      // Level the recessed landing to the outside face. Keep the same
+      // terrain allowance, approach footprint and tie-in at the square.
+      const step=(end+1)/rows,landing=Math.round((edge+1)/step)
       for(let j=0;j<=rows;j++){
-        const z=-1+j*(end+1)/rows
+        const z=-1+j*step
         grid[j]=Array.from({length:cols+1},(_,i)=>{
-          const x=-half+i*air.w/cols,t=j/rows,h=ground(...world(x,z))+.035
-          return j?Math.max(h,floor+(h-floor)*t):floor
+          const h=ground(...world(-half+i*air.w/cols,z))+.035
+          if(j<=landing)floor=Math.max(floor,h)
+          return h
         })
       }
-      if(!k.store)return
+      // Straight runs over the minimum terrain profile. Remove dips
+      // between crests without ever lowering a paving vertex into grass.
+      for(let i=0;i<=cols;i++){
+        for(let j=0;j<=landing;j++)grid[j][i]=floor
+        const hull=[landing]
+        for(let j=landing+1;j<=rows;j++){
+          while(hull.length>=2){
+            const a=hull[hull.length-2],b=hull[hull.length-1]
+            if((grid[b][i]-grid[a][i])*(j-b)>(grid[j][i]-grid[b][i])*(b-a))break
+            hull.pop()
+          }
+          hull.push(j)
+        }
+        for(let n=1;n<hull.length;n++){
+          const a=hull[n-1],b=hull[n]
+          for(let j=a+1;j<b;j++)grid[j][i]=grid[a][i]+(grid[b][i]-grid[a][i])*(j-a)/(b-a)
+        }
+      }
+      for(const leaf of leaves)leaf.hit=null
+      const pos=G.player?.pos
+      if(pos&&origin)tickEntry(pos.x-origin.x,pos.z-origin.z)
+      if(!k.store||!origin)return
       for(const p of blocks){
         const [x,z]=world(p.x,p.z),y=origin.y+(p.z>edge?grade(p.x,p.z):floor)+p.y
-        k.store.add(k.solid(origin.x+x,origin.z+z,p.w/2,p.d/2,yaw,y-p.h/2,y+p.h/2,p.y<=0||p.y>4.8?'roof':'wall'))
+        k.store.add(k.solid(origin.x+x,origin.z+z,p.w/2,p.d/2,yaw,y-p.h/2,y+p.h/2,p.screen?'smooth':p.y<=0||p.y>4.8?'roof':'wall',p.screen?{noGrip:true}:undefined))
       }
       // Rebuild at the live offset even if the next tick has no motion.
       for(const p of leaves){
@@ -309,17 +350,25 @@ export function apply(data,frame,key,i,j){
       for(let j=1;j<header/.33;j++)slab(center,edge+.009,4.8+j*.33,length,.017,.023,'#ad9476')
       const root=new T.Group()
       root.position.set(ox,y,oz);root.rotation.y=yaw;parent.add(root)
+      const rain=G.sys.rainCovers??=new Map()
+      if(!holes.length)rain.set(root,[{x:(left+half)/2,z:mid,w:half-left,t:air.d,bottom:-.36,top:5.04},
+        {x:(left+half)/2,z:0,w:half-left,t:2,bottom:-.36,top:5.04}])
       const glass=new T.MeshStandardMaterial({color:0xabc8cf,transparent:true,
         opacity:.17,depthWrite:false,roughness:.15,side:T.DoubleSide})
       const frameMat=new T.MeshStandardMaterial({color:0x484e50,metalness:.32})
       const panel=new T.PlaneGeometry(),bar=new T.BoxGeometry()
+      panel.addEventListener('dispose',()=>rain.delete(root))
       function mesh(host,geo,mat,x,h,z,w=1,r=1,d=1){
         const m=new T.Mesh(geo,mat)
         m.position.set(x,h,z);m.scale.set(w,r,d);host.add(m)
         return m
       }
       for(const p of parts){
-        if(p.color==='glass')mesh(root,panel,glass,p.x,p.y,p.z,p.w,p.h)
+        if(p.color==='glass'){
+          const side=p.d>p.w
+          const screen=mesh(root,panel,glass,p.x,p.y,p.z,side?p.d:p.w,p.h)
+          if(side)screen.rotation.y=Math.PI/2
+        }
         else slab(p.x,p.z,p.y,p.w,p.h,p.d,p.color)
       }
       for(const p of leaves){
@@ -367,9 +416,38 @@ export function apply(data,frame,key,i,j){
           slab(x,z,h+.5,.15,1,.15,'#253953')
           slab(x,z,h+.91,.16,.065,.16,cream)
         }
+        // SLWA DSCF1829. Keep all five longitudinal guides within the
+        // dark strip. Split each rib on the very diagonal used by grade()
+        // and the paving triangles. Relief stays below a movement step.
+        const rib=(x,z)=>{
+          const [u,v]=world(x,z),h=grade(x,z)
+          return [[u,h,v],[u,h+.019,v]]
+        }
         for(let j=0;j<rows;j++)for(let i=-2;i<=2;i++){
-          const z=-1+(j+.5)*(end+1)/rows,x=i*.155
-          slab(x,z,grade(x,z)-y+.012,.036,.019,.42,'#938d79')
+          const x=i*.155,z=-1+j*(end+1)/rows
+          const l=x-.018,r=x+.018,a=z+.04,b=z+.46
+          const bl=rib(l,a),tl=rib(l,b),tr=rib(r,b),br=rib(r,a)
+          const side=(p,q)=>{
+            tri(p[0],q[0],q[1],'#776f5e')
+            tri(p[0],q[1],p[1],'#776f5e')
+          }
+          const cap=(p,q,u,v)=>{
+            tri(p[1],q[1],u[1],'#938d79')
+            tri(p[1],u[1],v[1],'#938d79')
+          }
+          if(i===0){
+            // Across x=0 the two diagonals miss the ends of this rib.
+            const low=rib(0,a),high=rib(0,b)
+            cap(bl,tl,high,low);cap(low,high,tr,br)
+            side(bl,tl);side(tr,br)
+            side(tl,high);side(high,tr);side(br,low);side(low,bl)
+          }else{
+            const d=z+(x<0?air.w/cols:0)
+            const m=rib(l,d+l),n=rib(r,d+r)
+            cap(bl,m,n,br);cap(m,tl,tr,n)
+            side(bl,m);side(m,tl);side(tr,n);side(n,br)
+            side(tl,tr);side(br,bl)
+          }
         }
       }
       if(signs){
@@ -395,9 +473,19 @@ export function apply(data,frame,key,i,j){
       })
       if(origin)for(const seat of seats){
         const [x,z]=world(...seat)
-        addBench(parent,new T.Matrix4().makeRotationY(yaw+(seat[1]>mid?Math.PI:0)).setPosition(x,y,z),origin)
+        const mount=origin,face=seat[1]>mid?-1:1
+        const matrix=new T.Matrix4().makeRotationY(yaw+(face<0?Math.PI:0)).setPosition(x,y,z)
+        addBench(parent,matrix,mount,{get inside(){
+          const player=G.player,pos=player?.pos
+          if(!pos||origin!==mount||root.parent!==parent||Math.abs(pos.y-mount.y-y)>.16)return false
+          const [u,v]=local(pos.x-mount.x,pos.z-mount.z)
+          const across=Math.abs(u-seat[0]),front=face*(v-seat[1])
+          if(!inside(u,v)||u>=-half||across>1.39)return false
+          return player.seat?.bench?Math.abs(front)<.2:front>=.68&&front<=1.24
+        }})
       }
       root.addEventListener('removed',()=>{
+        rain.delete(root)
         for(const p of leaves)if(p.group?.parent===root)p.group=null
         for(const resource of [glass,frameMat,panel,bar,tile,polish,vinyl,lamp,drum])resource.dispose()
       })

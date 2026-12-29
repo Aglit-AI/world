@@ -401,7 +401,108 @@ function firemen(g){
   L([-1.025,3.477,-.464],[-1.031,3.496,-.467],.042,d,.042,9);
 }
 
+// Halo · SOFTlab. Ring from OSM way 1503664921, rotations and cell
+// tessellation fitted from Alan Tansey's exterior and upward studies.
+// No ceiling or central solid. Local +Z points south.
+function gradientHalo(site,ground,parent,store,offset){
+  const {x,z,work}=site, g=carvedStone(x,z,ground,store,offset);
+  const R=(work.width??6.2)/2,H=work.estimatedHeight??6.8;
+  const pt=(a,r,y)=>[sin(a)*r,y,cos(a)*r];
+  const silver=0xc4d1d4,shadow=0x576879;
+  const piers=[50,90,213,314,410].map(d=>d*PI/180);
+  const film=carvedStone(x,z,ground,null,null);
+  // Standing seams on four separate footings. Extend each shoe into grade.
+  for(const a of piers.slice(0,-1)){
+    const [u,,v]=pt(a,R-.31,0);
+    const lo=min(-.09,g.grade(u,v)-.48);
+    g.block(u,(lo+.94)/2,v,.281,(.94-lo)/2,.263,0xb9b1a5,a);
+    g.block(u,.956,v,.29,.016,.27,shadow,a);
+    g.contact(u,v,.58,.54,.972,a,lo,'smooth');
+  }
+  const edge=(p,q,r=.012)=>g.beam(p,q,r,shadow,r,5);
+  for(let k=0;k<4;k++){
+    const start=piers[k],span=piers[k+1]-start;
+    const count=[5,15,13,12][k],rise=[.83,2.88,2.52,2.72][k];
+    const end=.096/span;
+    const knot=i=>i===0?0:i===count?1:end+(1-2*end)*(i-1)/(count-2);
+    const bottom=t=>{
+      const u=max(0,(min(t,1-t)*span-.096)/(span*.5-.096));
+      return .972+rise*Math.sqrt(u*(2-u));
+    };
+    // Hollow aluminium tubes. A dark recessed seat in each cut end
+    // catches the eye from below, leaving the lower rim silver.
+    const n=Math.round(span*R/.083);
+    for(let i=0;i<n;i++){
+      const a=start+span*(i+.5)/n, y=bottom((i+.5)/n);
+      const [u,,v]=pt(a,R-.027,0);
+      g.beam([u,y,v],[u,H,v],.027,i%4?silver:0xa7bbc9,.027,8);
+      g.face(Array.from({length:8},(_,j)=>[u+.026*sin(j*PI/4),y+.006,v+.026*cos(j*PI/4)]),0x344854);
+      if(y<.99)g.beam([u,min(-.08,g.grade(u,v)-.18),v],[u,y,v],.027,silver,.027,8);
+    }
+    // Narrow segmented overhead contacts follow the same arch function.
+    for(let i=0;i<count*2;i++){
+      const t=(i+.5)/(count*2),a=start+t*span;
+      const [u,,v]=pt(a,R-.34,0);
+      g.contact(u,v,span*R/(count*2),.68,H,a,bottom(t),'smooth');
+    }
+    // Piecewise faceted liner. Shared corner coordinates keep the
+    // aluminium lattice closed while alternating the folds of the film.
+    const rows=10;
+    function node(i,j){
+      const t=knot(i),lo=bottom(t);
+      return pt(start+span*t,R-.39-.095*(j%2),lo+(H-.08-lo)*j/rows);
+    }
+    for(let i=0;i<count;i++){
+      const a=start+span*(knot(i)+knot(i+1))*.5;
+      const lip=t=>pt(start+span*t,R-.075,bottom(t));
+      const l=lip(knot(i)),r=lip(knot(i+1));
+      g.face([l,r,node(i+1,0),node(i,0)],0xaab4ba);
+      edge(l,r,.029);
+      for(let j=0;j<rows;j++){
+        const corners=[node(i,j),node(i+1,j),node(i+1,j+1),node(i,j+1)];
+        const center=pt(a,R-.62,corners.reduce((v,p)=>v+p[1],0)/4);
+        const mixPoint=(p,t)=>p.map((v,d)=>v+(center[d]-v)*t);
+        const inner=corners.map(p=>mixPoint(p,.33));
+        const colors=[0x63e2ce,0xfbb644,0xfd8563,0x9182ee,0xd8ea62,0x46bce3];
+        for(let m=0;m<4;m++){
+          const h=(m+1)%4;
+          film.face([corners[m],corners[h],inner[h],inner[m]],colors[(m+i+j*3+k)%6]);
+          if(m<2||m===2&&j===rows-1)edge(corners[m],corners[h]);
+          edge(inner[m],inner[h],.007);
+        }
+        film.face(inner,colors[(i*3+j+k)%6]);
+      }
+    }
+  }
+  function batch(data,material){
+    const geom=new T.BufferGeometry();
+    geom.setAttribute('position',new T.Float32BufferAttribute(data.vertices,3));
+    geom.setAttribute('color',new T.Float32BufferAttribute(data.rgb,3));
+    geom.setIndex(data.indices);geom.computeVertexNormals();
+    const mesh=new T.Mesh(geom,material);
+    mesh.name=work.name;mesh.position.set(x,g.base,z);
+    mesh.receiveShadow=true;mesh.castShadow=data===g;
+    geom.addEventListener('dispose',()=>material.dispose());
+    parent.add(mesh);
+  }
+  batch(g,reliefFinish(new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.38,metalness:.34})));
+  const acrylic=new T.MeshPhysicalMaterial({side:T.DoubleSide,vertexColors:true,
+    roughness:.17,transparent:true,opacity:.74,depthWrite:false,
+    iridescence:1,iridescenceIOR:1.42,iridescenceThicknessRange:[150,530]});
+  // Procedural optical film texture changes with gaze and panel orientation.
+  acrylic.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float phase=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+      vec3 spectral=.53+.47*cos(phase*13.+vec3(0.,2.09,4.19));
+      diffuseColor.rgb=mix(diffuseColor.rgb,spectral,.44);
+    `);
+  };
+  batch(film,acrylic);
+}
+
 export function bayshore({id,x,z,work},ground,{parent},store,offset){
+  if(id==='bayshore-halo-google')return gradientHalo({x,z,work},ground,parent,store,offset);
   const draw=id==='bayshore-10098615543'?doughboy:
     id==='bayshore-6550507509'?halleck:id==='bayshore-411276940'?firemen:null;
   if(!draw)return;

@@ -4,6 +4,9 @@
 // https://news.k618.cn/pic/yctp/202612/t20261207_20069392.html visitors, Dec 2026
 // https://imaginoso.com/files/china/beijing/2506-forbidden-city-centre-left-gate-south-elevation-4619.jpg
 // https://tiles.openfreemap.org/planet/20261220_080001_pt/14/13489/6207.pbf
+// OFM field 6 is signed, so 26/32/42 on the wire decode to 13/16/21.
+// See vector.value and streets.parse. The three #b4a995 substructures
+// below are the passage deck and approaches themselves (6383207970).
 // Four pedestrian patches 6385077222 through 6385077252. Continuous central
 // passage only. Ramp rise, bay widths, colours and open leaf details scaled.
 import {handmade} from '../handmade.js'
@@ -73,20 +76,47 @@ export function apply(data,frame,key,i,j){
   // eave facets. Never consume the gallery, western wall or terrace.
   const candidates=new Set()
   for(const cell of data.cells.values())for(const h of cell.houses)
-    if(Math.abs(h.x-cx)<16&&Math.abs(h.z-cz)<12&&h.rim?.length===1&&h.rim[0].length===4)candidates.add(h)
+    if(Math.abs(h.x-cx)<16&&Math.abs(h.z-cz)<22&&h.rim?.length===1&&h.rim[0].length===4)candidates.add(h)
   function find(lift,height,points){
     const hits=[...candidates].filter(h=>Math.abs((h.lift||0)-lift)<.2&&Math.abs(h.height-height)<.2&&
       points.every(([x,z])=>h.rim[0].some(([X,Z])=>Math.hypot(X-u-x,Z-v-z)<.65)))
     return hits.length===1?hits[0]:null
   }
-  const shell=find(0,26,[[65.37,2.26],[88.73,1.35],[89.19,17.38],[65.83,17.84]])
+  const shell=find(0,13,[[65.37,2.26],[88.73,1.35],[89.19,17.38],[65.83,17.84]])
   const inner=[[67.66,5.01],[86.44,4.55],[86.89,14.17],[68.12,14.63]]
   const outer=[[63.54,1.35],[90.1,.43],[90.56,18.3],[64.45,18.75]]
-  const skirts=inner.map((p,k)=>find(26,32,[p,inner[(k+1)%4],outer[k],outer[(k+1)%4]]))
-  const crown=find(32,42,inner),all=[shell,...skirts,crown]
+  const skirts=inner.map((p,k)=>find(13,16,[p,inner[(k+1)%4],outer[k],outer[(k+1)%4]]))
+  const crown=find(16,21,inner),all=[shell,...skirts,crown]
   if(new Set(all).size!==6||all.some(h=>!h||h.campusArt||h.protected||h.authored||
     h.detailTier===1||h.edited||h.model||h.profile||h.steps||h.colonnade))return
+  // This tile also labels each ramp and its common platform as a
+  // separate five-metre building. Five triggers neighbourhood height
+  // estimation. Identify by finish and surveyed corners even after that
+  // pass, never by a blanket containment test or by the tile feature ID.
+  const bases=[
+    [[71.32,20.59],[82.77,20.59],[83.23,37.53],[71.78,37.53]],
+    [[65.37,-.94],[88.73,-1.4],[89.19,20.13],[65.83,21.04]],
+    [[70.86,-.94],[70.41,-17.89],[81.86,-18.35],[82.31,-1.4]]
+  ]
+  const replaced=new Set()
+  for(const ring of bases){
+    const matches=[...candidates].filter(h=>ring.every(([x,z])=>
+      h.rim[0].some(([X,Z])=>Math.hypot(X-u-x,Z-v-z)<.65)))
+    if(!matches.length)continue
+    const [h]=matches
+    if(matches.length!==1||h.lift||h.tiered||h.part||h.authored||h.model||h.profile||
+       h.campusArt||h.protected||h.edited||h.detailTier===1||h.steps||h.colonnade||
+       h.levels||h.measured||h.surveyHeight||h.entryId||h.draw||h.outlets?.length||
+       h.colour?.toLowerCase?.()!=='#b4a995'||!(h.height===5||h.unknown&&h.estimate))return
+    replaced.add(h)
+  }
   const art=gate(world,local,cx,cz)
+  // Same passage and both slopes are now owned by art.interior,
+  // drawElevation, walkAt and mapAt. Retain all wall returns.
+  for(const cell of data.cells.values()){
+    for(let n=cell.houses.length-1;n>=0;n--)
+      if(replaced.has(cell.houses[n]))cell.houses.splice(n,1)
+  }
   const base={...handmade,unknown:false,pitched:false,shape:'flat'}
   Object.assign(shell,base,{name,height:cap,anchor:art.door,colour:red,tile:wine,campusArt:art})
   // OFM vertical tags describe an exaggerated stack. Retain each eave
@@ -131,15 +161,15 @@ export function apply(data,frame,key,i,j){
       }}
     }}
   }
-  skirts.forEach((h,k)=>Object.assign(h,base,{lift:cap,height:cap+.42,colour:gold,tile,campusArt:roofArt(k)}))
-  Object.assign(crown,base,{lift:cap+.42,height:cap+1.98,colour:wine,tile,campusArt:roofArt(4)})
+  skirts.forEach((h,k)=>Object.assign(h,base,{anchor:art.door,lift:cap,height:cap+.42,colour:gold,tile,campusArt:roofArt(k)}))
+  Object.assign(crown,base,{anchor:art.door,lift:cap+.42,height:cap+1.98,colour:wine,tile,campusArt:roofArt(4)})
 }
 
 function gate(world,local,cx,cz){
   const [dx,dz]=world(0,end),door={id:id+'-south',x:dx,z:dz,normal:yaw,length:5.2,primary:true}
   const pieces=[],solids=[],obstacles=[],features=[],footprints=[],doors=[[0,0,5.2,0]]
   const room={id:'passage',name:'Covered passage',kind:'hall',x:-half,z:-end,w:2*half,d:2*end}
-  const plans=[{id:'G',building:id,floorLabel:'G',revision:2,estimated:true,y:0,
+  const plans=[{id:'G',building:id,floorLabel:'G',revision:3,estimated:true,y:0,
     source:'https://img.dpm.org.cn/static/themes/image/xf/map3.jpg',
     rooms:[room],doors,features,footprints,windows:[],furniture:[]}]
   function add(x,z,w,d,lo,hi,t,hit=false){
@@ -161,7 +191,7 @@ function gate(world,local,cx,cz){
   for(const k of sides){
     const z=k*(end-.66)
     features.push({id:id+(k>0?'-south':'-north'),kind:'exit',x:0,z:k*end,
-      name:k>0?'Supreme Harmony court':'North terrace path',outdoors:true,publicEntry:true,to:[]})
+      name:k>0?'Hall of Supreme Harmony court':'Central Harmony east stair · Preserving Harmony',outdoors:true,publicEntry:true,to:[]})
     doors.push([0,k*end,5.2,0])
     add(k*(half-.31),0,.62,2*end,0,ceiling,red,true)
     add(k*6.83,0,8.46,.64,0,ceiling,red,true)
@@ -171,10 +201,33 @@ function gate(world,local,cx,cz){
       add(x,z,.98,.98,6.32,6.54,gold)
       for(let j=0;j<3;j++)add(x,z,1.1+j*.55,1+j*.25,6.54+j*.32,6.86+j*.32,[green,blue,green][j])
     }
+    // Projecting timber ends under the eave and stepped transverse
+    // bracket arms. Colour and spacing estimated from south elevation.
+    // Ends sit against the existing bracket faces.
+    for(const x of [-10.4,-3.34,3.34,10.4]){
+      for(let i=0;i<3;i++){
+        const face=z+k*(.5+i*.125),lo=6.54+i*.32
+        add(x,face+k*.19,.36,.38,lo+.04,lo+.27,wine)
+        add(x,face+k*.395,.26,.03,lo+.07,lo+.24,gold)
+        for(const side of sides)add(x+side*(.42+i*.26),face+k*.04,.17,.08,lo+.06,lo+.25,blue)
+      }
+    }
     add(0,z,22.12,.76,7.5,ceiling,blue,true)
+    for(let n=-32;n<=32;n++){
+      const x=n*.34
+      add(x,k*8.25,.16,1.26,ceiling-.16,ceiling,n%2?green:blue)
+      add(x,k*8.91,.14,.06,ceiling-.14,ceiling-.02,gold)
+    }
     for(let i=-1;i<=1;i++){
       add(i*6.95,z+k*.42,5.12,.08,7.62,8.21,green)
-      add(i*6.95,z+k*.49,3.96,.06,7.78,8.03,gold)
+      const x=i*6.95
+      add(x,z+k*.49,3.96,.06,7.78,8.03,gold)
+      add(x,z+k*.53,3.86,.02,7.82,7.99,blue)
+      for(const side of sides){
+        add(x+side*2.25,z+k*.48,.12,.04,7.65,8.18,gold)
+        add(x+side*.89,z+k*.55,1.22,.02,7.88,7.93,green)
+      }
+      add(x,z+k*.55,.28,.02,7.83,7.98,gold)
     }
     for(const side of sides){
       const w=half-radius
@@ -336,7 +389,13 @@ function gate(world,local,cx,cz){
             const q=[pt(l,a),pt(l,f),pt(r,f),pt(r,a)]
             quad(...(k<0?q.reverse():q),t)
           }
-          row(-edge,edge,n%2?'#b3ab9c':'#beb4a4')
+          // Separate pale flagstone margins and staggered centre slabs.
+          // Each joint follows the same continuous top() as the walker.
+          const seam=n%2 ? .72:-.72
+          row(-edge,-4.78,white)
+          row(-4.78,seam,n%2?'#aba69b':'#b8b4a9')
+          row(seam,4.78,n%3?'#b5b0a4':'#aeaa9e')
+          row(4.78,edge,white)
           for(const side of sides){
             const l=side*edge,r=side*radius
             for(const h of [0,.86]){

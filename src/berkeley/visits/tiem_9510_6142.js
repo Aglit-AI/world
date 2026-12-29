@@ -17,7 +17,9 @@
 // https://img-s1.onedio.com/id-61cb33aefbf32a7e3501552f/rev-0/w-600/h-400/f-jpg/s-6a4d3359fe1c145127ded9808e675892b362189d.jpg
 // https://www.grandoriatours.com/uploads/images/Istanbul-landmarks/Turkish--islamic-Arts-Museum.jpg
 // Approximate stair turn, risers, well, masonry fragments, lighting and seats.
-// No access inferred for upper galleries, cafe, WCs, lifts or adjoining offices.
+// Ministry floor plan, section 1, Rakka ve Samarra. Interpretive fit, not surveyed.
+// https://kvmgm.ktb.gov.tr/Eklenti/92405%2Cistanbul-turk-ve-islam-eserleri-muzesipdf.pdf?0=
+// No inferred access to the remaining galleries, cafe, WCs, lifts or offices.
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
@@ -45,13 +47,15 @@ export function apply(data,frame,key,i,j){
     if(front<0||!outer.some(p=>near(p,point(2640,1720))))continue
     const court=b.rim.slice(1).find(r=>edge(r,P,Q)>=0&&edge(r,Q,R)>=0&&r.some(p=>near(p,point(2684,1702))))
     if(!court)continue
+    const north=edge(court,R,point(2732,1631))
+    if(north<0)continue
     const a=outer.find(p=>near(p,A)),e=outer.find(p=>near(p,B))
     const yaw=Math.atan2(a[1]-e[1],e[0]-a[0]),c=Math.cos(yaw),s=Math.sin(yaw)
     const t=(end[0]-a[0])*c-(end[1]-a[1])*s
     const ox=a[0]+t*c,oz=a[1]-t*s
     const at=(x,z)=>[ox+c*x+s*z,oz-s*x+c*z]
     const local=(x,z)=>[(x-ox)*c-(z-oz)*s,(x-ox)*s+(z-oz)*c]
-    const art=palace(at,local,yaw,outer,front,court,edge(court,P,Q),edge(court,Q,R),b.rim.slice(1))
+    const art=palace(at,local,yaw,outer,front,court,edge(court,P,Q),edge(court,Q,R),b.rim.slice(1),north)
     Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:17,levels:3,
       colour:stone,tile:'#965647',unknown:false,shape:'flat',pitched:false})
     // OpenFreeMap pedestrian area 13960107502 is the raised court.
@@ -77,13 +81,14 @@ export function apply(data,frame,key,i,j){
   }
 }
 
-function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
+function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
   const [ox,oz]=at(0,0),entryId=id+'-square'
   const door={id:entryId,x:ox,z:oz,length:3.2,normal:yaw,primary:true}
-  const plans=['G','1'].map((key,n)=>({building:id,id:key,y:n*H,floorLabel:n?'Avlu':'G',
-    revision:2,estimated:true,partial:true,trainingEligible:false,source,mapOrigin:'generated-collision',
+  const galleryY=H+24*rise
+  const plans=['G','1','2'].map((key,n)=>({building:id,id:key,y:[0,H,galleryY][n],floorLabel:['G','Avlu','Sergi'][n],
+    revision:3,estimated:true,partial:true,trainingEligible:false,source,mapOrigin:'generated-collision',
     rooms:[],features:[],doors:[],windows:[],footprints:[],furniture:[],lifts:[],stairs:[],cuts:[],screens:[]}))
-  const [lower,upper]=plans
+  const [lower,upper,collection]=plans
   function room(f,key,label,x,z,w,d,kind='hall',ring){
     const r={id:key,name:label,x,z,w,d,kind,estimated:true}
     if(ring)r.visitRings=[ring]
@@ -101,6 +106,12 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
     [[-35.7,-38.6],[1.65,-38.6],[1.65,-17.45],[-9.25,-17.45],[-9.25,-13.85],
      [-5.5,-13.85],[-5.5,-12.3],[-14.1,-12.3],[-14.1,-6.7],[-5.5,-6.7],[-5.5,-5],[-35.7,-5]])
   const stair=room(upper,'west','Merdiven',-9.25,-17.45,7.6,3.6,'stairs')
+  const lobby=room(upper,'north-door','Kuzey girişi',1.65,-24,4.15,3)
+  const ascent=room(upper,'north-rise','Merdiven',3,-32.4,2.8,8.4,'stairs')
+  const first=room(collection,'rakka','Rakka ve Samarra',3,-35.6,6.6,17.8,'room',
+    [[3,-35.6],[9.6,-35.6],[9.6,-17.8],[3,-17.8],[3,-21],[5.8,-21],[5.8,-32.4],[3,-32.4]])
+  for(const [plan,z,to] of [[upper,-23.55,'2'],[collection,-32.85,'1']])
+    plan.features.push({id:'north-rise',kind:'stairs',connectionId:'north-rise',x:4.4,z,to:[to],name:'Sergi merdiveni'})
   lower.doors.push([0,0,door.length,0],[-5.1,-9.5,0,3.2],[0,-13.9,3.3,0])
   lower.features.push({id:entryId,kind:'exit',name:'Atmeydanı',x:0,z:0,publicEntry:true,outdoors:true,to:[]})
   for(const [f,x,z,to] of [[lower,0,-4.6,'1'],[upper,-9.65,turn,'G']])
@@ -157,7 +168,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
   gate(outer,front,[0,0],3.2,4.25)
   gate(court,chamber,[-5.1,-9.5],3.2,4.5)
   gate(court,flight,[0,-13.9],3.3,7.7)
-  const split=i=>i===chamber||i===flight
+  const split=i=>i===chamber||i===flight||i===north
   for(const r of holes)if(r!==court)r.forEach(([x,z],i)=>{
     if(!split(i))return
     const [a,b]=local(x,z),[u,v]=local(...r[(i+1)%r.length])
@@ -338,12 +349,92 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
   }
   // Coping closes the perimeter against the oblique historic shell.
   wall(-20.6,-5.01,30.2,.87,H-.58,H+.4,stone)
-  wall(1.68,-28.04,1.15,21.12,H-.58,H+.4,stone)
+  wall(1.68,-31.3,1.15,14.6,H-.58,H+.4,stone)
+  wall(1.68,-19.24,1.15,3.52,H-.58,H+.4,stone)
   wall(-5.54,-9.45,.43,8.85,H-.58,H+.4,stone)
   wall(-35.69,-21.8,.52,33.6,H-.58,H+.42,stone)
   wall(-17.02,-38.65,37.4,.4,H-.58,H+.35,stone)
+  // Open only the mapped north-wing return. Same +7 datum across
+  // the court sill. Fixed sidelights flank the unobstructed passage.
+  const [ax,az]=local(...court[north]),[bx,bz]=local(...court[(north+1)%court.length])
+  const slope=(bx-ax)/(bz-az),gateX=ax+(-22.5-az)*slope
+  gate(court,north,[gateX,-22.5],2.96,10.32)
+  part(gateX,-22.5,2.96,.36,-2,H-.32,stone,'wall',-Math.atan2(bz-az,bx-ax))
+  upper.doors.push([gateX,-22.5,0,2.08])
+  slab(1.65,5.8,-24,-21,H)
+  for(const k of [-1,1]){
+    const z=-22.5+k*1.26
+    wall(gateX+k*1.26*slope,z,.054,.36,H,10.24,'glass')
+    for(const n of [-1,1])wall(gateX+k*1.26*slope,z+n*.2,.13,.04,H,10.24,iron)
+    part(gateX+k*1.26*slope,z,.09,.36,H+.91,H+.96,iron)
+    wall((3+gateX)/2,-22.5+k*1.55,3-gateX,.1,H,10.32,stone)
+  }
+  wall(gateX,-22.5,.16,2.94,10.24,10.32,iron)
+  // The north stair runs along the court. The gallery returns beside
+  // it to a glazed collection case behind the head of the flight.
+  const Y=galleryY
+  slab(3,5.8,-35.6,-32.4,Y)
+  // Individually supported paving courses, no second face over a slab.
+  for(let i=0;i<20;i++){
+    const z=-35.6+i*.89
+    slab(5.8,9.6,z,z+.89,Y,['#d9c7a9','#e1d1b9','#ddceb6','#e5d7bf'][i%4])
+  }
+  slab(3,5.8,-21,-17.8,Y)
+  wall(2.89,-29.8,.22,11.6,H,16.48,stone)
+  wall(2.89,-22.5,.22,3,10.32,16.48,stone)
+  slab(gateX+.08,2.78,-24,-21,10.54,lime,.22)
+  wall(2.89,-19.4,.22,3.2,H,16.48,stone)
+  wall(4.4,-20.92,2.8,.16,H,Y-.32,stone)
+  wall(5.89,-22.5,.18,3,H,Y-.32,stone)
+  wall(6.3,-35.7,6.6,.2,Y,16.48,stone)
+  wall(6.3,-17.7,6.6,.2,Y,16.48,stone)
+  wall(9.7,-26.7,.2,17.8,Y,16.48,stone)
+  slab(3,9.6,-35.6,-17.8,16.76,lime,.28)
+  for(let n=0;n<24;n++){
+    const z=-24-n*.35,h=H+(n+1)*rise
+    slab(3,n===23?5.8:5.7,z-.35,z,h,n%2?lime:stone,h-H+.25)
+    part(4.4,z-.025,2.62,.045,h,h+.008,oak)
+    wall(3.065,z-.175,.09,.35,h,h+.94,iron)
+    part(3.065,z-.175,.11,.35,h+.94,h+1,oak)
+  }
+  wall(5.75,-28.025,.1,8.05,H-.25,Y,stone)
+  for(const [x,z,w,d] of [[5.75,-26.7,.1,11.4],[4.375,-20.95,2.75,.1]]){
+    wall(x,z,w,d,Y,Y+1.04,'glass')
+    part(x,z,w,d,Y+1.04,Y+1.11,oak)
+  }
+  // Raised display, dark backing and independently glazed front and ends.
+  wall(6.3,-18.34,5.8,.94,Y,Y+2.85,null)
+  part(6.3,-18.34,5.8,.94,Y,Y+.47,oak)
+  part(6.3,-17.92,5.8,.1,Y+.47,Y+2.77,'#393633')
+  part(6.3,-18.34,5.8,.94,Y+2.77,Y+2.85,iron)
+  part(6.3,-18.79,5.8,.04,Y+.47,Y+2.77,'glass')
+  for(const x of [3.42,9.18])part(x,-18.32,.04,.9,Y+.47,Y+2.77,'glass')
+  for(const x of [3.45,6.3,9.15])part(x,-18.74,.043,.06,Y+.47,Y+2.77,iron)
+  for(const x of [4.14,5.5]){
+    part(x,-18.08,1.21,.22,Y+.74,Y+2.52,'#c6a47a')
+    for(let n=0;n<6;n++)for(const k of [-1,1])
+      part(x+k*.26,-18.23,.44,.08,Y+.85+n*.28,Y+1+n*.28,n%2?stone:lime,'',k*.49)
+  }
+  for(const x of [6.83,7.7,8.58]){
+    part(x,-18.34,.72,.61,Y+.47,Y+.91,lime)
+    for(const [h,t,w] of [[0,.1,.23],[.1,.26,.42],[.26,.55,.55],[.55,.69,.39],[.69,.94,.19],[.94,1,.28]])
+      part(x,-18.34,w,w,Y+.91+h,Y+.91+t,x<7?'#174576':'#208e96')
+  }
+  part(6.3,-18.45,5.56,.18,Y+2.72,Y+2.77,LANTERN)
+  seats.push([7.65,-34.86,Y])
+  wall(7.65,-34.86,2.78,.56,Y,Y+.52,null)
+  for(const x of [6.65,8.65])part(x,-34.86,.19,.5,Y,Y+.44,iron)
+  for(let n=-2;n<=2;n++)part(7.65,-34.86+n*.111,2.78,.1,Y+.44,Y+.52,oak)
+  for(const z of [-19.9,-31.5]){
+    part(7.35,z,1.42,.33,16.32,16.48,iron)
+    part(7.35,z,1.35,.29,16.29,16.32,LANTERN)
+  }
+  lamps.push([7.35,15.99,-19.9],[7.35,15.99,-31.5])
   let floor,ground,origin
   function locate(x,z){
+    if(roomContains(lobby,x,z))return [upper,lobby,H]
+    if(roomContains(ascent,x,z))return [upper,ascent,H+rise*Math.min(24,1+Math.floor((-24-z)/.35))]
+    if(roomContains(first,x,z))return [collection,first,galleryY]
     if(x< -35.7||x>2.25||z>0||z< -38.6)return
     if(x>=-1.65&&x<=1.65&&z<=-5&&z>=-17.45)
       return [lower,half,Math.min(20,1+Math.floor((-5-z)/run))*rise]
@@ -356,7 +447,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
     h<y+1.84&&h+t>y+.13&&Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)
   const art={id,entryId,door,plans,approach:8,pitch:-.09,wall(){},roof(){return null},
     components:[{id:'court-well',glass:true,lightSource:false},...lamps.map((position,n)=>({
-      id:'spot-'+n,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:'G',
+      id:'spot-'+n,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:n>=4?'2':'G',
         color:'#ffe5be',control:'always',groupId:id}}))],
     splitContact:i=>i===front,
     innerRingArt:{
@@ -416,9 +507,9 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
         const [x,z]=at(p.x,p.z)
         box(x,base+(p.y+p.top)/2,z,p.w,p.top-p.y,p.d,yaw+p.angle,p.color)
       }
-      for(const [x,z] of seats){
+      for(const [x,z,y=H] of seats){
         const [u,v]=at(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(yaw).setPosition(u,base+H,v),origin)
+        addBench(parent,new T.Matrix4().makeRotationY(yaw).setPosition(u,base+y,v),origin)
       }
       const root=new T.Group()
       root.position.set(ox,base,oz)
@@ -431,7 +522,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
         .setPosition(p.x,(p.y+p.top)/2,p.z)))
       root.add(panes)
       panes.addEventListener('dispose',()=>{geo.dispose();mat.dispose()})
-      for(const n of [0,2]){
+      for(const n of [0,2,4,5]){
         const light=new T.PointLight(0xffe2c0,32,11,2)
         light.position.set(...lamps[n])
         root.add(light)

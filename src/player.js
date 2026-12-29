@@ -1174,9 +1174,49 @@ function poseHit(h, t, p) {
   p[KL] = 0.4 * r; p[KR] = 0.4 * r; p[BY] = -0.05 * r;
 }
 // on a bench or a bed of the homestead: P.seat = { x, y, z, h: height of the seat, yaw, bed } (home/decor.js)
+function seatedGreeting(seat,p){
+  if(!seat?.hello)return;
+  const phase=seat.hello*Math.PI,e=Math.sin(phase);
+  p[HRY]+=.46*seat.look*e;
+  p[HRX]+=(seat.gesture==='nod'?.28:.1)*e;
+  if(seat.gesture==='bow'){
+    p[TRX]+=.13*e;
+    p[HRX]+=.14*e;
+  }
+  if(seat.gesture==='tilt')p[HRZ]+=.16*seat.look*e;
+  if(seat.gesture==='wave'&&!seat.bike){
+    // Keep the elbow close to the body inside narrow cabins.
+    p[ARX]=lerp(p[ARX],1.04,e);
+    p[ARZ]=lerp(p[ARZ],.44+.17*Math.sin(phase*5),e);
+    p[ER]=lerp(p[ER],1.83,e);
+  }
+}
 function poseSit(h, t, p) {
+  const seat=h.trafficSeat;
+  if(seat&&!seat.passenger){
+    const bike=seat.bike;
+    p[BY]=(h.seatH+.085-h.hipY)/h.k;
+    p[TRX]=bike?.35:.055;p[HRX]=bike?-.25:-.025;
+    p[HRY]=.07*Math.sin(t*1.25+h.seed);
+    p[ALX]=p[ARX]=bike?.46:.67;p[EL]=p[ER]=bike?.41:.96;
+    p[ALZ]=p[ARZ]=bike?.055:.105;
+    p[LLZ]=p[LRZ]=bike?.21:.09;
+    for(const side of [-1,1]){
+      // Solve thigh and shin against opposite crank positions. Phase
+      // follows wheel travel and freezes at traffic lights.
+      const crank=seat.pedal?.111*side:0;
+      const down=bike?.57-crank*Math.cos(seat.phase):.34;
+      const forward=bike?.17+crank*Math.sin(seat.phase):.47;
+      const knee=2*Math.acos(Math.min(1,Math.hypot(down,forward)/.72));
+      p[side<0?LLX:LRX]=Math.atan2(forward,down)+knee*.5;
+      p[side<0?KL:KR]=knee;
+    }
+    seatedGreeting(seat,p);
+    return;
+  }
   const b = Math.sin(t * 1.6 + h.seed), up = h.seatH != null ? h.seatH : P.seat ? P.seat.h : 0.46; p[BY] = (up + 0.09 - h.hipY) / h.k; p[TRX] = 0.05 + b * 0.015; p[HRX] = 0.02 - b * 0.01; p[HRY] = Math.sin(t * 0.5 + h.seed) * 0.22;
   const low = clamp01((0.4 - up) / 0.25); p[LLX] = p[LRX] = 1.45 + 0.1 * low; p[KL] = 1.4 - 1.0 * low; p[KR] = 1.28 - 0.95 * low; p[LLZ] = p[LRZ] = 0.1; p[ALX] = p[ARX] = 0.42; p[ALZ] = p[ARZ] = 0.1; p[EL] = p[ER] = 0.55;
+  seatedGreeting(seat,p);
 }
 function poseRest(h, t, p) { const b = Math.sin(t * 1.1 + h.seed), up = P.seat ? P.seat.h : 0.5; p[BRX] = -1.53; p[BY] = (up + 0.13 - h.hipY) / h.k; p[TRX] = 0.02 + b * 0.012; p[HRX] = 0.1; p[HRZ] = 0.08; p[LLZ] = p[LRZ] = 0.05; p[KL] = 0.05; p[ALX] = 0.10; p[EL] = 0.35; p[ARX] = 0.05; p[ALZ] = 0.16; p[ARZ] = 0.2; p[ER] = 0.2; }
 // astride a Cat Horse: P.ride = { h: saddle height above P.pos.y } (mount/, TEAMS.md); h.rideH lets a friend's copy sit too
@@ -1663,6 +1703,7 @@ function statusPower(id) { const s = G.partyFx.statuses[id]; return s && !(s.t <
 function hasStatus(id) { const s = G.partyFx.statuses[id]; return !!s && !(s.t <= 0); }
 
 function setBase(b) {
+  if (b !== 'ground') S.resumeUntil = 0;
   if (S.base === b) return;
   if (S.base === 'glide') S.active?.flap?.(0, 'ground');
   if (b !== 'air') S.launched = false;
@@ -2239,6 +2280,20 @@ function drown() {
 
 // ---- state steps ---------------------------------------------------------------------------
 function stepGround(dt, act) {
+  // Only the unresolved initial on-foot placement. World streaming keeps ticking.
+  if (!S.knockX && !S.knockZ && G.sys.real?.arrivalPending) return;
+  // Give streamed collision a chance to catch up to a stationary reload.
+  // Never extend the grace period to movement, jumps or subsequent falls.
+  if (S.resumeUntil) {
+    const p = P.pos, floor = floorOf(p.x, p.z, p.y);
+    const idle = !wishMag && !act.jump && S.jumpBufT <= 0 && !P.ride && !S.knockX && !S.knockZ;
+    if (idle && floor < p.y - .04) {
+      if (performance.now() < S.resumeUntil) return;
+      // A changed or removed floor must not turn a reload into fall damage.
+      p.y = P.fallStart = floor;
+    }
+    S.resumeUntil = 0;
+  }
   const p = P.pos, v = P.vel;
   if (!P.ride && !P.seat && !P.deck && G.sys.real?.oceanAt?.(p.x,p.z) && !onDeck(p.x,p.z,p.y)) {
     enterSwim(false);
@@ -2700,7 +2755,7 @@ export function update(dt) {
     } else { setFace(h, 'neutral'); setAnim(h, 'idle', { restart: true }); }
   }
   if (S.tumble) {
-    const pose = S.tumble, t = pose.time += dt;
+    const pose = S.tumble, t = pose.time += dt / (.48 + .52 * pose.strength);
     if (dead || !P.grounded || P.deck || P.ride || P.seat || !G.sys.real || t >= .94) S.tumble = null;
     else {
       // Feet pop off the road, the back lands, then a much smaller second
@@ -2709,9 +2764,9 @@ export function update(dt) {
       const arc = Math.sin(PI * clamp01(t / .34));
       const bounce = Math.sin(PI * clamp01((t - .34) / .17));
       const spring = Math.sin(PI * clamp01((t - .78) / .16));
-      pose.pitch = -1.48 * down + .14 * spring;
-      pose.roll = pose.side * (.32 * arc - .14 * bounce);
-      pose.lift = .24 * down + .52 * arc + .12 * bounce + .07 * spring;
+      pose.pitch = pose.strength * (-1.48 * down + .14 * spring);
+      pose.roll = pose.strength * pose.side * (.32 * arc - .14 * bounce);
+      pose.lift = pose.strength * (.24 * down + .52 * arc + .12 * bounce + .07 * spring);
     }
   }
   const stunned = !dead && (P.hitstunT > 0 || !!S.tumble);
@@ -2750,6 +2805,10 @@ export function update(dt) {
     v.x=v.z=0;v.y=1.5;
   }
   // --- physics
+  if(P.deck?.windowSeat&&(P.deck.cabin||P.deck.bus||P.deck.localRail)&&act.jump&&G.mode==='play'){
+    P.deck.view=((P.deck.view||0)+1)%4;
+    S.jumpBufT=0;
+  }
   if (P.deck?.car && act.jump) {
     P.deck.dismount();
     doJump();
@@ -2860,7 +2919,7 @@ export function update(dt) {
     }
   }
   if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
-  else if (P.deck && name && name !== 'death') name = P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit';
+  else if (P.deck && name && name !== 'death') name = P.deck.windowSeat ? 'sit' : P.deck.cabin || P.deck.bus ? (P.deck.walking ? 'walk' : 'idle') : P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   h.onStrap=!!(P.grounded&&G.sys.real?.balance?.riding);
@@ -2905,7 +2964,8 @@ export function update(dt) {
 
 // ---- public controller API ---------------------------------------------------------------------
 /** Put the hero on the ground at (x,z): zero velocity, camera snapped behind, emits 'player:teleport'. */
-export function teleport(x, z, yaw, indoorLanding) {
+export function teleport(x, z, yaw, indoorLanding, savedFeet) {
+  S.resumeUntil = 0;
   P.rocketExit=null;
   S.tumble = null;
   P.seat = null;
@@ -2915,7 +2975,13 @@ export function teleport(x, z, yaw, indoorLanding) {
   if (TERRAIN.far) { TERRAIN.far.keep(x, z, _mv); x = _mv.x; z = _mv.z; } else { x = clamp(x, -lim, lim); z = clamp(z, -lim, lim); }
   dropAction(true);
   const indoors = Number.isFinite(indoorLanding?.floorY);
-  const p = P.pos, v = P.vel, gh = indoors ? indoorLanding.floorY : heightAt(x, z), deep = !indoors && gh < -C.SWIM_DEPTH;
+  const p = P.pos, v = P.vel;
+  const restoring = !indoors && G.sys.real && Number.isFinite(savedFeet) && savedFeet > -60 && savedFeet < 12000;
+  // Multi-storey contacts select the surface using the hero's current feet.
+  if (restoring) p.y = savedFeet;
+  const floor = indoors ? indoorLanding.floorY : restoring ? floorOf(x, z, savedFeet) : heightAt(x, z);
+  const gh = restoring ? Math.max(savedFeet, floor) : floor, deep = !indoors && gh < -C.SWIM_DEPTH;
+  if (restoring && !deep && gh > floor + .04) S.resumeUntil = performance.now() + 10000;
   p.x = x; p.z = z; p.y = deep ? FLOAT_Y : gh;
   v.x = 0; v.y = 0; v.z = 0;
   if (Number.isFinite(yaw)) { P.yaw = yaw; G.cam.yaw = yaw; }
@@ -2997,14 +3063,25 @@ export function knockback(dirX, dirZ, speed) {
 
 // Traffic is a short slapstick interruption, independent of combat HP,
 // invulnerability and status timers. Ground movement resolves the shove.
-export function trafficBump(dx, dz, side) {
+export function trafficSlide(nx, nz, depth) {
+  if (!S.ready || S.dead || !P.grounded || P.deck || P.seat || !Number.isFinite(depth)) return;
+  // Remove only inward velocity. Keep walking along the body, respecting
+  // the same walls and steep slopes that constrain ordinary movement.
+  const inward = Math.min(0, P.vel.x * nx + P.vel.z * nz);
+  P.vel.x -= nx * inward; P.vel.z -= nz * inward;
+  const distance = Math.min(depth, .06 + 7 * G.time.dt);
+  const moved = S.movedD;
+  groundMove(1, nx * distance, nz * distance);
+  S.movedD = moved;
+}
+export function trafficBump(dx, dz, side, strength = 1) {
   if (!S.ready || S.tumble || S.dead || S.stunned || P.hitstunT > 0 || P.iframeT > 0 ||
       S.graceT > 0 || S.jumpBufT > 0 || S.base !== 'ground' || P.action || !heroAlive()) return false;
-  S.tumble = { time: 0, pitch: 0, roll: 0, lift: 0, side };
+  S.tumble = { time: 0, pitch: 0, roll: 0, lift: 0, side, strength };
   S.bufKind = null; S.bufT = S.jumpBufT = 0;
   P.vel.x = P.vel.z = 0;
   P.yaw = Math.atan2(-dx, -dz);
-  knockback(dx, dz, 12);
+  knockback(dx, dz, 12 * strength);
   return true;
 }
 export function trafficPose() { return S.tumble; }
@@ -3115,6 +3192,83 @@ function presentArt(shot, dt, cx, cy, cz, lx, ly, lz) {
 }
 
 /** Third-person orbit camera (title: slow orbit over the village). Runs after everything has moved. */
+export function cabinView(){
+    const cam=G.cam;
+    // Eye height stays inside the moving shell, including on hillsides.
+    const q=P.deck;
+    // Traffic finishes after player animation. Move the visible root with
+    // the passenger and camera, without advancing the animation a second time.
+    if(q&&(q.bus||q.cabin||q.localRail)&&S.active){
+      P.yaw=q.yaw;
+      placeModel(S.active);
+    }
+    const eye=P.pos.y+(q?.windowSeat?1.09:1.52),cp=Math.cos(cam.pitch);
+    if(q?.boarding){
+      const a=q.boarding.yaw,u=Math.sin(a),v=Math.cos(a);
+      if(S.active)S.active.root.visible=true;
+      cam.fov=baseFov()+12;
+      writeCamera(P.pos.x-u*1.8+v*.27,eye+.19,P.pos.z-v*1.8-u*.27,
+        P.pos.x+u*1.4,eye-.08,P.pos.z+v*1.4);
+      CAM.tx=P.pos.x;CAM.ty=eye;CAM.tz=P.pos.z;CAM.dist=1.8;
+      return;
+    }
+    if(q?.windowSeat&&q.view&&!q.inTunnel){
+      const p=P.pos,angle=q.bearing??cam.yaw;
+      const u=Math.sin(angle),v=Math.cos(angle);
+      const side=q.view===2,high=q.view===3;
+      const back=high?(q.bus?15:19):side?-4:q.bus?12:22;
+      const offset=high?(q.bus?-4:-7):side?13:4;
+      // Frame the whole hull from its centre, independent of seat row.
+      const cx=q.ferry||q.bus?p.x-u*q.row+v*q.across*(q.bus?-1:1):p.x;
+      const cz=q.ferry||q.bus?p.z-v*q.row-u*q.across*(q.bus?-1:1):p.z;
+      const range=q.ferry?(high?28:side?-9:31):back;
+      const lateral=q.ferry?(high?-23:side?28:12):offset;
+      const rise=q.ferry?(high?9:side?2.9:5):high?6:side?1:3;
+      const dx=v*lateral-u*range,dz=-u*lateral-v*range;
+      let fraction=1;
+      if(!q.ferry){
+        // Reuse the walking camera's wall probes. The vehicle and player
+        // both refresh the camera, so share the result between passes.
+        const length=Math.hypot(dx,dz,rise),now=performance.now();
+        if(q.shot!==q.view||now>=q.probeAt||Math.abs(angle-q.probeYaw)>.09){
+          const clear=boomClear(G.sys.world,heightAt,cx,eye,cz,dx/length,rise/length,dz/length,length);
+          const next=Math.min(1,Math.max(side?.32:.5,clear/length));
+          q.reach=q.shot===q.view?Math.min(next,q.reach+.085):next;
+          q.shot=q.view;q.probeAt=now+75;q.probeYaw=angle;
+        }
+        fraction=q.reach;
+      }
+      const x=cx+dx*fraction,z=cz+dz*fraction;
+      const y=Math.max(eye+rise*fraction,heightAt(x,z)+1.6);
+      if(S.active)S.active.root.visible=true;
+      cam.fov=baseFov()+(high?2:side?-6:6);
+      writeCamera(x,y,z,cx+u*2,eye+(q.ferry?1:0),cz+v*2);
+      CAM.tx=p.x;CAM.ty=eye;CAM.tz=p.z;CAM.dist=.56;
+      return;
+    }
+    if(q&&!q.windowSeat){
+      // Constrain the shoulder camera to the aisle on turns and on both decks.
+      const p=P.pos,a=q.bearing??cam.yaw,da=cam.yaw-a;
+      const u=Math.sin(a),v=Math.cos(a),sign=q.bus?1:-1;
+      const limit=q.bus?(q.cameraLimit??Math.abs(q.row)+.75):q.upper?5.82:q.cameraLimit??12.1;
+      const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+      const back=clamp(1.64*Math.cos(da),q.row-limit,q.row+limit);
+      const across=sign*(q.across||0),mid=q.stair?across:0;
+      const room=q.bus?.31:.52;
+      const offset=clamp(across-1.45*Math.sin(da)+(q.bus?.22:.32),mid-room,mid+room)-across;
+      const x=p.x-u*back+v*offset,z=p.z-v*back-u*offset;
+      if(S.active)S.active.root.visible=true;
+      cam.fov=baseFov()+14;
+      const cameraY=q.bus?eye+(q.bus.type==='minibus'||q.bus.type==='doubleDecker'?.06:.2):eye+.28;
+      writeCamera(x,cameraY,z,p.x+Math.sin(cam.yaw)*cp*2,eye-.04-2*Math.sin(cam.pitch),p.z+Math.cos(cam.yaw)*cp*2);
+      CAM.tx=p.x;CAM.ty=eye;CAM.tz=p.z;CAM.dist=1.6;
+      return;
+    }
+    if(S.active)S.active.root.visible=false;
+    cam.fov=baseFov()+12;
+    writeCamera(P.pos.x,eye,P.pos.z,P.pos.x+Math.sin(cam.yaw)*cp,eye-Math.sin(cam.pitch),P.pos.z+Math.cos(cam.yaw)*cp);
+    CAM.tx=P.pos.x;CAM.ty=eye;CAM.tz=P.pos.z;CAM.dist=.56;
+}
 export function updateCamera(dt) {
   const camera = S.camera, cam = G.cam;
   if (!camera || !(dt > 0)) return;
@@ -3158,6 +3312,7 @@ export function updateCamera(dt) {
     cam.pitch = clamp(cam.pitch + it.lookY, lower, ceiling);
     cam.dist = clamp(cam.dist + it.zoom, C.CAM_DIST_MIN, C.CAM_DIST_MAX);
   }
+  if((P.deck?.cabin||P.deck?.bus||P.deck?.localRail)&&G.sys.real)return cabinView();
   if (mode === 'dead') cam.yaw = wrapAngle(cam.yaw + 0.08 * dt);
 
   const traffic=G.sys.real?.aircraft;
@@ -3208,9 +3363,12 @@ export function updateCamera(dt) {
   CAM.rocket=exiting?Math.min(CAM.rocket||0,remaining):damp(CAM.rocket||0,P.ride?.rocket?1:0,ease,dt);
   if(splash||exiting)cam.pitch=clamp(cam.pitch+.245*(previousTrim-CAM.buffalo),C.CAM_PITCH_MIN,flightPitch);
   const tx = p.x, ty = p.y + CAM.rocket*9 + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
-  if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
+  // W steers through this lens. Follow the mount without translational
+  // lag, even while orbital assets load. A fast frame is not a teleport.
+  const flying = P.ride?.space && !P.grounded;
+  if (CAM.snap || (!flying && Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30)) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
-  } else if(traffic?.steering){
+  } else if(flying || traffic?.steering){
     CAM.tx=tx; CAM.ty=ty; CAM.tz=tz;
   } else {
     CAM.tx = damp(CAM.tx, tx, 22, dt); CAM.tz = damp(CAM.tz, tz, 22, dt);

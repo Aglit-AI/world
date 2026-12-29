@@ -65,6 +65,19 @@ export function valleyDoors(b,ground,parent,offset,store){
       hold=!!p&&sense(p,hold);
       const t=p?Math.max(0,Math.min(1,travel+(hold?1:-1)*Math.min(.05,dt)*3.4)):0;
       if(t===travel)return;
+      if(p&&Math.abs(p.y-offset.y-h)<1.6){
+        const da=p.x-offset.x-A,db=p.z-offset.z-B;
+        const across=da*tx+db*tz,out=Math.abs(db*tx-da*tz);
+        if(out<.443&&Math.abs(across)<2.82){
+          const shift=f=>.6+(d.north?1.10:1.21)*f*f*(3-2*f);
+          const old=shift(travel),next=shift(t);
+          for(const side of [-1,1]){
+            const along=side*across,prior=Math.abs(along-old);
+            const closest=Math.max(0,Math.min(old,next)-along,along-Math.max(old,next));
+            if(closest<prior&&Math.hypot(Math.max(0,closest-.6),Math.max(0,out-.043))<.4)return;
+          }
+        }
+      }
       travel=t;
       for(const set of leaves)set(t*t*(3-2*t));
     });

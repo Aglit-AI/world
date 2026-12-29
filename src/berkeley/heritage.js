@@ -1,3 +1,4 @@
+import {kaesongRoof,drawKaesongRoof} from './kpKaesong.js';
 // Only use architectural evidence attached to this footprint. A generic
 // historic designation, a language or an address says little about its roof.
 const tag=s=>String(s||'').toLowerCase().replace(/[ -]/g,'_');
@@ -199,7 +200,20 @@ export function streetRoof(b,mode){
      m?.historic||m?.architecture||shape&&shape!=='gambrel'&&shape!=='skillion'||
      !shape&&(mode!=='simple'&&mode!=='guild'&&mode!=='flat'||
        b.kind&&!['residential','office','market','cafe','restaurant','hotel'].includes(b.kind)))return;
-  const context=b.streetscape,local=context?.roof;
+  // For simple detached houses, a low hipped roof is a regional
+  // fallback only. The rectangular plan and clearance checks below
+  // still apply. Keep explicit shapes and neighbouring evidence.
+  const village=b.kp&&!shape&&!b.roofHeight&&!b.shared?.size&&b.height<=8.3&&
+    b.size>=38&&b.size<=245&&!b.kind&&!b.outlets?.length&&!b.design?.includes('glass')&&
+    !b.tile&&!b.nearTile&&!m?.roofMaterial&&!m?.year&&(!m?.use||/^(yes|house|residential|detached)$/.test(m.use));
+  const ks=village&&b.kaesong&&!b.streetscape?.roof&&kaesongRoof(b);
+  const town=b.kpTown;
+  const ridge=town==='manpo'||town==='hyesan'||town==='samjiyon'||town==='nampo';
+  const block=ridge&&!shape&&!b.roofHeight&&!b.shared?.size&&!b.tile&&!b.nearTile&&!m?.roofMaterial&&
+    !b.outlets?.length&&b.height>8.3&&b.height<=16&&b.size<=600&&(!b.kind||b.kind==='residential')&&
+    (!m?.use||/^(yes|apartments|residential)$/.test(m.use));
+  const context=b.streetscape,local=context?.roof||ks?.kind||
+    (ridge&&(village||block)?(town==='nampo'||town==='samjiyon'?'hip':'gable'):village?'hip':undefined);
   if(shape&&!b.faces?.length)return;
   const levels=b.levels||b.estimate;
   const attached=!!b.shared?.size||m?.use==='terrace'||b.design==='rowhouse';
@@ -249,7 +263,7 @@ export function streetRoof(b,mode){
   }
   const setback=kind==='setback';
   const pitch=kind==='gambrel'?.68:kind==='skillion'?.24:
-    context?.fabric==='canal'?.58:context?.fabric==='compact'?.32:kind==='gable'?.48:.4;
+    (village||block)&&!context?.roof ? (ks?.pitch??(town==='samjiyon'?.46:ridge?.25:.29)) : context?.fabric==='canal'?.58:context?.fabric==='compact'?.32:kind==='gable'?.48:.4;
   const budget=setback?b.height/(levels||Math.round(b.height/3.45)):
     Number.isFinite(b.roofHeight)?b.roofHeight:Math.min(d*pitch,b.height*.27,3.65);
   const rise=Math.min(budget,b.height-Math.max(3.05,(levels||1)*(setback?0:2.5)));
@@ -266,10 +280,11 @@ export function streetRoof(b,mode){
       mask=side;
     }
   }
-  return {x,z,dx,dz,w,d,rise,kind,yaw:-Math.atan2(dz,dx),outline:shape?b:undefined};
+  return {x,z,dx,dz,w,d,rise,kind,yaw:-Math.atan2(dz,dx),outline:shape?b:undefined,kaesong:ks?.traditional};
 }
 
 export function drawStreetRoof(plan,y,tint,coat,glass,tri,box){
+  if(plan.kaesong)return drawKaesongRoof(plan,y,tint,coat,tri,box);
   const {x,z,dx,dz,w,d,rise,kind,yaw}=plan;
   const point=(u,h,v)=>[x+dx*u-dz*v,y+h*rise,z+dz*u+dx*v];
   const top=y+rise;

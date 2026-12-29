@@ -1,6 +1,44 @@
+import {credit} from './artCredits.js';
+const foundryGuide='https://sfplanning.s3.amazonaws.com/default/files/publications_reports/Todays_Downtown_Gallery_printable_guide.pdf#page=11';
 // San Francisco, California. Object pins and walking routes © OpenStreetMap
 // contributors (ODbL). All dimensions and camera offsets are in metres.
 export const mosconeArt={
+  'moscone-11019019812':{
+    name:'Not Out of the Woods Yet',artist:'Richard Deacon',year:2003,yearEvent:'Date of work',
+    type:'sculpture',material:'Aluminum tread plate',place:'Foundry Square IV, 500 Howard Street, San Francisco',
+    tags:['First Street','Howard Street','SoMa','California','Foundry Square','aluminium','tread plate'],
+    mapAliases:['Not Out Of The Woods Yet'],
+    credits:[credit('richard-deacon','sculptor',foundryGuide)],
+    hint:'Look behind the stone columns beside the glass doors at 500 Howard.',
+    fact:'Follow one sloping silver bar to the rail. It meets the rail partway along a side, leaving the corner empty. Richard Deacon stacked six open frames here, three above their inverted twins. The little ridges that catch the light are the raised pattern of aluminum tread plate.',
+    source:foundryGuide,reference:'https://artandarchitecture-sf.com/foundry-square-san-francisco-january-20-2012.html',
+    storySource:'https://www.ctinsider.com/bayarea/article/Powerful-sculptures-enhance-work-space-Deacon-2607086.php',
+    mapPoint:'https://www.openstreetmap.org/node/11019019812',
+    survey:'Estimated fit to the existing 500 Howard arcade platform, not a fabrication survey. OSM node is offset toward the doorway.',
+    center:[37.78835330,-122.39653357],view:[37.78832011,-122.39649157],
+    model:'moscone',estimatedHeight:4.852,width:5.12,depth:4.62,radius:2.55,clearance:0,
+    inspectionFootprint:[5.12,4.62,.7853981634],yaw:.7853981634,pitch:-.2,
+    pose:[[5.1,2.05,5.1],[0,2.85,0],55]
+  },
+  'moscone-7631027124':{
+    name:'First Responder Plaza',artist:'Paul Kos',year:2015,yearEvent:'installed',
+    type:'installation',material:'Cast bronze, painted steel, black granite and a Serbian spruce',
+    place:'Public Safety Building, Third and China Basin streets, San Francisco',
+    tags:['Mission Bay','All Is Well Bell','San Francisco Arts Commission','California','2015.2.a-c'],
+    mapAliases:['All Is Well Bell'],
+    credits:[credit('paul-kos','sculptor','https://kiosk.sfartscommission.org/artist-maker/info/1472')],
+    hint:'Follow China Basin Street to the red arch beside the brick firehouse.',
+    fact:'Look up under the rim of the All Is Well Bell. Its bronze shell weighs 21,060 pounds. Paul Kos drew on the bells that San Francisco fire trucks carry, then gave this one a gentler job. Its three strokes mark the moments just before, at and just after noon.',
+    source:'https://kiosk.sfartscommission.org/objects-1/info/4377',
+    reference:'https://www.sfgov.org/arts/meeting/visual-arts-committee-august-19-2015-minutes',
+    mapPoint:'https://www.openstreetmap.org/node/7631027124',
+    approachSource:'https://www.openstreetmap.org/way/1469750258',
+    survey:'SFAC 2015.2.a-c, bell and star dimensions published. Arch, offsets, spruce and paving estimated from Bruce Damonte photographs against the historic wall. Node anchors ensemble, not surveyed bell centre.',
+    center:[37.772149,-122.3893469],view:[37.77209412,-122.38939013],
+    model:'moscone',yaw:.0865,pitch:-.18,estimatedHeight:5.64,width:13.6,depth:3.9,radius:2.18,
+    clearance:0,inspectionFootprint:[4,3.9,.0865],pose:[[-7,3.2,14],[0,2.25,0],52],
+    status:'draft',trainingEligible:false
+  },
   'moscone-10859142596':{
     name:"GENESES I",
     artist:"Christine Corday",

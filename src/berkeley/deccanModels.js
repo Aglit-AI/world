@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {G} from '../core.js'
 import {sculpture} from './artGeometry.js';
+import {box as handBox,round as handRound} from '../climb/solids.js';
 
 // Sculptural studies in World metres. See deccanArt for artwork, artist,
 // material and location sources. Relief and fine detail are interpretive.
@@ -227,17 +228,47 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
   }
   switch(id){
     case 'deccan-1431104888':{
-      frame(0,0,.642);
+      frame(0,0,handYaw);
       const brushed='#757d7c',seam='#555d5b',cast='#b0aba0';
-      slab(0,0,7.3,5.251,.362,cast);
+      slab(0,0,handWidth,handDepth,.362,cast);
+      // Prevent the small collider bands becoming artificial climbing holds.
+      const baseY=base+(offset?.y??0),cs=cos(handYaw),sn=sin(handYaw);
+      const fixed={fixed:true,noGrip:true};
       for(let k of sides){
         slab(k*2.236,-.752,.392,2.515,4.804,cast);
-        bar([k*2.237,.328,.768],[k*.986,5.271,.763],.411,.646,cast);
+        // The inclined struts project into the viewing side of the base.
+        // Follow the rendered cross section without sealing the side gaps.
+        const a=[k*2.237,.328,.768],b=[k*.986,5.271,.763],w=.411,d=.646;
+        bar(a,b,w,d,cast);
+        const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+        const pad=(Math.abs(dx)*w+Math.abs(dz)*d)/(2*Math.hypot(dx,dy,dz));
+        const count=12;
+        for(let j=0;j<count;j++){
+          const [u,y,v]=mix(a,b,(j+.5)/count);
+          const half=dy/(2*count)+pad;
+          if(store)store.add(handBox(x+offset.x+u*cs+v*sn,z+offset.z+v*cs-u*sn,
+            (w+Math.abs(dx)/count)/2,(d+Math.abs(dz)/count+.00006)/2,handYaw,
+            baseY+Math.max(.362,y-half),baseY+y+half,'smooth',fixed));
+        }
       }
       block(0,4.902,-.153,5.578,.567,3.514,cast);
-      contact(0,-.144,5.588,3.517,5.181,0,4.608);
-      disk(0,0,.293,11.874,1.163,cast,.724,22);post(0,0,1.103,12);
-      for(let j=0;j<4;j++)disk(0,0,11.103+j*.258,.135,.836,seam,.836,18);
+      contact(0,-.153,5.578,3.514,5.1855,0,4.6185);
+      // A single cylinder used to clip through the foot and project well
+      // beyond the narrowing shaft. Bands share the drawn cone's profile.
+      const foot=.293,rise=11.874,lower=1.163,upper=.724,bands=16;
+      disk(0,0,foot,rise,lower,cast,upper,22);
+      if(store)for(let j=0;j<bands;j++){
+        const lo=foot+rise*j/bands,hi=foot+rise*(j+1)/bands;
+        const radius=lower+(upper-lower)*j/bands;
+        store.add(handRound(x+offset.x,z+offset.z,radius,
+          baseY+Math.max(.362,lo),baseY+hi,'smooth',fixed));
+      }
+      for(let j=0;j<4;j++){
+        const lo=11.103+j*.258;
+        disk(0,0,lo,.135,.836,seam,.836,18);
+        if(store)store.add(handRound(x+offset.x,z+offset.z,.836,
+          baseY+lo,baseY+lo+.135,'smooth',fixed));
+      }
       // An upturned palm. The long splayed fingers and thumb read as the
       // two wings and head of a bird. A single section turns on the shaft.
       const profile=[[-1.244,12.01],[1.248,12.01],[1.937,14.537],[5.224,15.939],
@@ -270,11 +301,15 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       // Inferred F1 from the mapped slab (OSM 129782454) and the open
       // north view (Commons: The Shadow Tower, Capitol Complex, Chandigarh,
       // 2016-09-04). Screen spacing and roof opening are estimates.
-      const obstacles=[],furniture=[];
+      const obstacles=[],footprints=[];
+      function rect(a,b,w,d){
+        footprints.push({kind:'partition',points:[[a-w/2,b-d/2],[a+w/2,b-d/2],
+          [a+w/2,b+d/2],[a-w/2,b+d/2]]});
+      }
       function screen(a,b,w,d,top,lo=0){
         contact(a,b,w,d,top,0,lo);
         obstacles.push([a,lo,b,w,top-lo,d]);
-        furniture.push([a,b,w,d]);
+        rect(a,b,w,d);
       }
       const stone='#aaa598',side='#918f88',light='#bcb8ad';
       // 2016-09-04 Lillottama, north side: rose paving and low east return.
@@ -323,9 +358,6 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         if(!inside(i,j+1))edge(D,C,true);
       }
       contact(0,0,2*w,2*d,floor);
-      // The whole 1.55 m side band has an overhead slab, including the
-      // passable gaps. Keep its underside separate from the ground fins.
-      for(const k of sides)contact(k*6.975,0,1.55,15.5,lift+2.575,0,lift+2.409);
       // The low concrete return stops one bay short of the north corner.
       // Match its body to contact and plan, leaving a full passage beside it.
       const pitch=15.287/7,wallEnd=-7.6435+pitch;
@@ -336,42 +368,70 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       // sun, horizontal blades break the higher sun on the south side.
       for(let k of sides)for(let j of sides){
         const a=4.231*k,b=4.231*j;
-        disk(a,b,floor,7.529-tower.floor,.203,stone,.204,12);
-        post(a,b,.221,7.514+lift);
-        obstacles.push([a,0,b,.442,7.514+lift,.442]);
-        furniture.push([a,b,.442,.442]);
+        const radius=.204,top=7.3245+lift;
+        disk(a,b,floor,top-floor,radius,stone,radius,16);
+        post(a,b,radius,top,floor);
+        obstacles.push([a,floor,b,2*radius,top-floor,2*radius]);
+        footprints.push({kind:'partition',points:Array.from({length:16},(_,j)=>
+          [a+radius*sin(tau*j/16),b+radius*cos(tau*j/16)])});
       }
       for(let n=0;n<3;n++){
         const y=.163+lift+n*2.418;
         for(let k of sides){
           block(k*6.975,y+2.329,0,1.55,.166,15.5,light);
-          // Seven clear ground bays on the photographed east screen.
-          // Retain the separate west screen where the evidence is weaker.
+          contact(k*6.975,0,1.55,15.5,y+2.412,0,y+2.246);
+          // ARCC 2012, p.239. East fins set at 45 degrees.
+          // Southeast sightline inferred from the winter morning study.
+          // Keep the two end returns and the existing west rhythm.
           const count=k===1?[7,9,13][n]:[9,7,11][n];
           for(let j=0;j<=count;j++){
             const z=(j/count-.5)*15.287;
             const bottom=n?y-.006:floor;
-            block(k*6.975,(bottom+y+2.246)/2,z,.132,y+2.246-bottom,1.578,stone,PI/2);
-            if(!n)screen(k*6.975,z,1.578,.132,y+2.246,floor);
+            const top=y+2.246;
+            if(k<0||!j||j===count){
+              block(k*6.975,(bottom+top)/2,z,1.578,top-bottom,.132,stone);
+              if(!n)screen(k*6.975,z,1.578,.132,top,floor);
+              else contact(k*6.975,z,1.578,.132,top,0,bottom);
+              continue;
+            }
+            // Fit the entire rotated rectangle between the two slab edges.
+            const mid=6.975,t=.132,span=1.55*Math.SQRT2-t,turn=-PI/4;
+            block(mid,(bottom+top)/2,z,span,top-bottom,t,stone,turn);
+            contact(mid,z,span,t,top,turn,bottom);
+            if(n)continue;
+            const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,l])=>[
+              mid+(i*span-l*t)*Math.SQRT1_2/2,z+(i*span+l*t)*Math.SQRT1_2/2]);
+            footprints.push({kind:'partition',points});
+            // Bound each slice by both ends as well as the long edges.
+            // Only route review uses AABBs. The actual solid is oriented.
+            const step=1.55/12;
+            for(let i=0;i<12;i++){
+              const left=-.775+i*step,right=left+step;
+              const lo=Math.max(left-t*Math.SQRT2,-span*Math.SQRT1_2-right,-.775);
+              const hi=Math.min(right+t*Math.SQRT2,span*Math.SQRT1_2-left,.775);
+              obstacles.push([mid+(left+right)/2,bottom,z+(lo+hi)/2,step,top-bottom,hi-lo]);
+            }
           }
         }
         for(let h of [1.102,2.332]){
           block(0,y+h,6.969,12.429,.155,1.551,light);
           if(!n&&h===1.102)screen(0,6.969,12.429,1.551,y+h+.0775,y+h-.0775);
+          else contact(0,6.969,12.429,1.551,y+h+.0775,0,y+h-.0775);
         }
         for(let j=-3;j<=3;j++){
           const bottom=n?y-.006:floor;
           block(j*2.041,(bottom+y+2.2545)/2,6.972,.151,y+2.2545-bottom,1.542,side);
           if(!n)screen(j*2.041,6.972,.151,1.542,y+2.2545,floor);
+          else contact(j*2.041,6.972,.151,1.542,y+2.2545,0,bottom);
         }
       }
       // One shaded hall. Treat the deep side screens as exterior until
       // their inner edge. The open north edge has no door or threshold.
       if(store){
         const name=work.name,c=cos(yaw),s=sin(yaw);
-        const plans=[{building:id,id:'1',revision:3,floorLabel:'F1',y:floor,
+        const plans=[{building:id,id:'1',revision:5,floorLabel:'F1',y:floor,
           rooms:[{x:-w,z:-d,w:2*w,d:2*d,name,kind:'hall'}],
-          furniture,windows:[],footprints:[],doors:[[0,-d,12.372,0]],
+          furniture:[],windows:[],footprints,doors:[[0,-d,12.372,0]],
           features:[{kind:'exit',id:'north',name,x:0,z:-d,outdoors:true,publicEntry:true,to:[]}]}];
         function local(X,Z){
           const a=X-x-ox,b=Z-z-oz;
@@ -379,6 +439,13 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         }
         parent.userData.shadowTowerFloor={
           door:{x,z}, // ground datum used by campusFloor, never an entry pin
+          outdoorTitleAt(X,Z,feet){
+            // Only the paved turn into the open north side, not the forecourt.
+            const [a,b]=local(X,Z);
+            if(Math.abs(a)>6.186||b> -d||b< -1.5*d)return;
+            const deck=this.walkAt(X,Z);
+            if(deck!=null&&Math.abs(feet-deck)<.4)return name;
+          },
           walkAt(X,Z){
             if(Math.abs(X-x)>13||Math.abs(Z-z)>15)return;
             const [a,b]=local(X,Z);
@@ -393,8 +460,8 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
           mapAt(X,Z,Y){
             if(!(Math.abs(Y-floor)<1.25))return;
             const [a,b]=local(X,Z);
-            if(Math.abs(a)>=6.186||b<=-7.79||b>=6.1935)return;
-            return {name,room:name,id:'1',plans,x:a,z:b,planAngle:-yaw,obstacles};
+            if(Math.abs(a)>=6.186||b<=-d||b>=6.1935)return;
+            return {name,room:name,id:'1',plans,x:a,z:b,planAngle:-yaw,obstacles,outline:true};
           }
         };
       }
@@ -1532,5 +1599,13 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
 
 // outdoorModels.installCourt owns vegetation exclusion only. Flags and
 // perimeter remain part of their respective resident meshes.
-deccan.pavingOutline=id=>id==='deccan-5790192353'?towerApron:id==='deccan-102878289'?
+// Open Hand, OSM 1431104888. Mask only the concrete that is actually
+// present in the at-grade study. The trench has no verified section here.
+const handYaw=.642,handWidth=7.3,handDepth=5.251;
+const handBase=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
+  const u=i*handWidth/2,v=j*handDepth/2,c=cos(handYaw),s=sin(handYaw);
+  return [u*c+v*s,v*c-u*s];
+});
+deccan.pavingOutline=id=>id==='deccan-1431104888'?handBase:
+  id==='deccan-5790192353'?towerApron:id==='deccan-102878289'?
   [[-20.2,-22.4],[20.2,-22.4],[20.2,21.3],[2.2,21.3],[2.2,22.65],[-2.2,22.65],[-2.2,21.3],[-20.2,21.3]]:null;

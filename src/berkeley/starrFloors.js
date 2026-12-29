@@ -44,8 +44,14 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base,seats=[]){
  const circulation=buildCirculation(plans,{
   slab(x,y,z,a,c){
    const step=c<.6;
+   // buildCirculation pads Z runs by 5 mm. Butt these full-depth
+   // stair blocks to the landing instead of drawing coplanar tops.
+   if(step)c-=.005;
+   // The entry tile joints in starrLevel span the south return too.
+   // Use one continuous deck finish up to the information desk aisle.
+   const foyer=y===heights[2]&&z-c/2>=-18&&x-a/2>=-4&&x+a/2<=x1;
    const wash=x<wc.front&&z>wc.z-4&&z<wc.z+4;
-   box(x,y-.092,z,a,.184,c,step?0xb5b1aa:wash?0xb6ada1:(x>6||x< -1.5)?0xb68a60:0xd7cfbc,'walk','deck');
+   box(x,y-.092,z,a,.184,c,step?0xb5b1aa:wash?0xb6ada1:foyer?0xd7cfbc:(x>6||x< -1.5)?0xb68a60:0xd7cfbc,'walk','deck');
   },wall
  });
  // Face-fixed glass, metal cap and separate wooden rail (TWBTA I-42, I-NL-451.049).
@@ -84,7 +90,8 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base,seats=[]){
    beam(right-sign*.094,.93,.055,.049,walnut);
    for(let k=0;k<n;k++){
     w.surface('flight/'+f.id+'/'+k,1,1,(u,v)=>{
-     const t=(k+.006+u*.988)/n;
+     const start=k===0?0:.006,end=k===n-1?1:.994;
+     const t=(k+start+u*(end-start))/n;
      return [right,f.y+t*rise-.12+1.205*v,a+span*t,0x99c2c5];
     },false);
     const t=(k+.5)/n,z=a+span*t,y=f.y+rise*t;
@@ -92,11 +99,22 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base,seats=[]){
     box(left+sign*.069,y+.91,z,.1,.046,.046,metal);
     if(k)box(right,f.y+rise*k/n+.48,a+span*k/n,.015,1.2,.014,edge);
    }
+   // Return both ends of the glass to the level guard. Stay inside
+   // the side contact strip and leave the entire landing mouth open.
+   for(const top of [0,1]){
+    const z=top?b:a,y=f.y+rise*top;
+    const outer=sign>0?x1-.024:x0+.024;
+    const center=(right+outer)/2;
+    w.pane('flight/'+f.id+'/return/'+top,center,y,y+1.08,z,Math.abs(outer-right));
+    box(center,y+1.096,z,Math.abs(outer-right),.036,.046,steel);
+    box(right,y+.54,z,.015,1.08,.015,edge);
+    box(right-sign*.048,y+.925,z,.101,.046,.049,walnut);
+   }
    for(let k=0;k<count;k++){
     const z=a+span*(k+.5)/count,y=f.y+rise*(k+1)/count;
     for(const x of [left,right])solid(x,y-rise/count,z,.085,1.11+rise/count,Math.abs(span)/count);
     box(right,y-.068,z,.082,.052,.055,steel);
-    box(mid,y-.013,z-span/count*.5,width-.33,.032,.027,0x79746d);
+    box(mid,y-.013,z-Math.sign(span)*(Math.abs(span)/count*.5-.023),width-.33,.032,.027,0x79746d);
    }
   }
  }

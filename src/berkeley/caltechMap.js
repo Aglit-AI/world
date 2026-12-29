@@ -2,7 +2,7 @@
 // April 2026 accessibility map, auditorium house plot and seating chart.
 // No routing or position changes from browsing a diagram.
 import {t} from '../i18n.js';
-import {beckmanPlans,approachLoc,approachYaw,entrance,portalX,portalZ,portalWidth,portalAngle,house as houseRadius,radius,rows,stage} from './beckmanPlan.js';
+import {beckmanPlans,southBank,approachLoc,approachYaw,entrance,portalX,portalZ,portalWidth,portalAngle,house as houseRadius,radius,rows,stage} from './beckmanPlan.js';
 import {hall9,hallB,hallFrame,hallApproach} from './caltechHallPlan.js';
 import {ramoSouth,baxterWest} from './caltechBaxter.js';
 import {eastSteps,parsonsEast,riserAt} from './caltechParsons.js';
@@ -190,6 +190,7 @@ function render(back,player){
     const southPoint=z=>[cx,cy+.83*z];
     line([southPoint(entrance.z),southPoint(entrance.head)],'#957a56',3);
     line([southPoint(entrance.head),southPoint(entrance.toe)],'#674e35',3);
+    line([[3968,1070],[3981,1075],[3995,1076],[4007,1075],[4020,1070]].map(p=>tilePoint(...p)));
     const [ax,ay]=point(...loc);
     draw('rect',{x:ax-3,y:ay-3,width:6,height:6,fill:'#14705e'});
     if(player){
@@ -259,7 +260,10 @@ function render(back,player){
     for(const x of entrance.rails)line([at(x,entrance.head),at(x,entrance.toe)],'#514e47',1);
     const [ax,ay]=at(...frame.position(...approachLoc));
     draw('rect',{x:ax-3.5,y:ay-3.5,width:7,height:7,fill:'#14705e',stroke:'white'});
-    line([at(-entrance.width/2,entrance.z),at(entrance.width/2,entrance.z)],'#22635b',3);
+    for(const {x} of southBank.pairs)
+      line([at(x-southBank.leaf,entrance.z),at(x+southBank.leaf,entrance.z)],'#22635b',3);
+    const [px,py]=at(0,entrance.z);
+    draw('rect',{x:px-.6,y:py-2,width:1.2,height:4,fill:'#56463f'});
     const [,sy]=at(0,entrance.z);
     line([[170,sy],[213,sy]],'#22635b',1);
     text(216,sy+4,t('caltech.southEntry','South entrance'),'start');

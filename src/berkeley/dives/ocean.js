@@ -80,7 +80,9 @@ export function ocean(T,{depth,schools},site,mobile=false){
     `);
   };
   seabed.visible=false;scene.add(seabed);
-  const rocks=outcrops(T,scene,bedHeight,site,mobile);
+  // Preserve the chart profile without invented marine outcrops.
+  const rocks=site.fresh?Object.assign(()=>{},{top:()=>-Infinity,blocked:()=>false}):
+    outcrops(T,scene,bedHeight,site,mobile);
   scene.add(new T.HemisphereLight(0xc8ffff,0x5c92b3,1.7));
   const sun=new T.DirectionalLight(0xfff6db,2);sun.position.set(-2,5,3);scene.add(sun);
   // A local grid follows the camera, with wave phase fixed in world metres.
@@ -136,7 +138,8 @@ export function ocean(T,{depth,schools},site,mobile=false){
   const deep=new T.Color('#031627');
   scene.background=blue.clone();scene.fog=new T.FogExp2(blue,0.063);
   const clock={value:0};
-  const habitat=habitats(T,scene,site,bedHeight,clock,mobile,rocks);
+  const habitat=site.fresh?{clear(){},update(){},pick(){},driftAt:()=>0,ready:()=>[]}:
+    habitats(T,scene,site,bedHeight,clock,mobile,rocks);
   function entryDepth(floor){
     if(site.continuous)return 0;
     if(site.dive==='ross')return 1200;
@@ -226,6 +229,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
   const lamp=new T.SpotLight(0xc8faff,35,23,.79,.86,1.5);
   scene.add(lamp,lamp.target);
   function companions(choice){
+    if(site.fresh)return;
     if(choice==='auto')choice=site.dive==='ross'?'none':reef||site.dive==='keys'?'turtle':'dolphin';
     for(const kind of ['turtle','dolphin']){
       const enabled=choice===kind||choice==='both';

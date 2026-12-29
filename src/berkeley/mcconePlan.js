@@ -15,7 +15,7 @@ export const ids=['G','1','2','3','4','5'],rise=3.32;
 export function mcconePlans(){
  return ids.map((id,n)=>{
   const rooms=[],features=[],doors=[],furniture=[],stairs=[],lifts=[];
-  const plan={id,building:'campus-slot-56-south',revision:4,floorLabel:n?'F'+n:'G',
+  const plan={id,building:'campus-slot-56-south',revision:6,floorLabel:n?'F'+n:'G',
    y:n*rise,source:source+'#page='+(18+n*2),estimated:true,excerpt:true,trainingEligible:false,
    rooms,features,doors,furniture,stairs,lifts};
   function rect(a,b,c,d,name='',key='',kind='hall'){
@@ -122,8 +122,20 @@ export function mcconePlans(){
    }
    if(n===3){
     publicRoom('325',780,889,603,694,795);
-    rect(186,202,603,694);
-    publicRoom('369',117,186,630,694,650,'Conference',false,true);
+    // BEP p24. Both 365 jambs are on the east gallery. Keep storage
+    // 367 separate. The east wall coincides with the existing shell.
+    publicRoom('365',216,376,603,694,230,'Teaching lab',false,false,1.06);
+    portal(361.25,603,false,1.06);
+    // BEP p24. Approach from the east gallery through the recess shared
+    // with the closed store 367. The classroom jamb faces the gallery.
+    // Keep the south and east edges on the shell's actual pane stops.
+    rect(171,195.75,603,620.75);
+    const entry=rect(170,186.5,620.75,630,'Conference 369','369-entry','room');
+    entry.enclosed=true;
+    portal(178.5,620.75,false,1.10);
+    // Flush internal opening to the teaching area, without a second leaf.
+    rect(109,186.5,630,694,'Conference 369','369','room');
+    portal(178.25,630,false,16.5*.095);
    }
    if(n===5){
     // Two side openings, never through the centre of the presentation room.

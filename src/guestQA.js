@@ -162,7 +162,8 @@ async function launch(){
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('loadArea')==='1')target.searchParams.set('loadArea','1');
   const fps=query.get('fps');
-  if(/^\d{2,3}$/.test(fps)&&Number(fps)>=10&&Number(fps)<=120)target.searchParams.set('fps',fps);
+  if(query.getAll('fps').length===1&&/^\d{1,3}$/.test(fps)&&Number(fps)>=6&&Number(fps)<=120)
+    target.searchParams.set('fps',fps);
   for(const key of ['music','audio'])if(query.get(key)==='0')target.searchParams.set(key,'0');
   // The game checks language against its own catalog.
   const lang=query.get('lang');

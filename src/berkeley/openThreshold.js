@@ -148,7 +148,7 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,prepa
     const deferred=mesh.userData.detailTier===1||(!grass&&!mesh.visible&&mesh.name!=='Facade trim'&&mesh.name!=='Windows');
     // A hidden detail mesh may be shown later without another mount event.
     // Cut it once, only when its bounds overlap authored window volumes.
-    const doorDetail=mesh.userData.districtShell&&(venue.glazedEntry||venue.doorType==='sliding');
+    const doorDetail=mesh.userData.districtShell&&(venue.stock||venue.glazedEntry||venue.doorType==='sliding');
     if(deferred&&!doorDetail&&!windows?.intersects)return;
     const g=mesh.geometry;
     // groundChunks shares its grid across indexed draw ranges. Remove

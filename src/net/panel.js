@@ -58,7 +58,7 @@ export const keepName = (n) => remember(String(n || '').split('#')[0].trim().sli
 
 export function init(n) {
   net = n;
-  on('lucas:ask', payload => openTalk(true, payload?.report === true));
+  on('lucas:ask', payload => openTalk(true, payload?.report === true, payload?.property, payload?.anchor));
   on('travel:arrived', () => {
     if (leader() && members.length > 1 && !net.inHouse()) net.party('rally');
   });
@@ -203,17 +203,36 @@ function chatLocked() {
 }
 // A separate audience for the entire session, even if the player deletes
 // the mention. A non-null draft (including '') means Lucas is the only target.
-let heldDraft = null, lucasDraft = '', reportDraft = null, reportPlace = null;
-function openTalk(guide, report = false) {
+let reportTemplate = "", heldDraft = null, lucasDraft = '', reportKey = null, reportPlace = null;
+// Drafts stay private to this conversation. Retain failed sends separately
+// when the player has already started another draft.
+const reportDrafts=new Map();
+function storeReport(key,draft){
+  const drafts=reportDrafts.get(key)||[];
+  drafts.push(draft);
+  reportDrafts.set(key,drafts);
+}
+function openTalk(guide, report = false, property, anchor) {
   if (G.mode !== 'play') return;
   if (guide === true) {
     if (heldDraft === null) {
       heldDraft = talk.firstChild.value;
       talk.firstChild.maxLength = 512;
-      reportPlace = report ? reportDraft?.place ?? locationForFeedback(G) : null;
-      talk.firstChild.value = report ? reportDraft?.text ?? '@Lucas ' : lucasDraft;
+      const here=report?locationForFeedback(G):null;
+      // Use the fixed geographic entrance, never a local frame or a display
+      // name alone. Free-form reports have no entrance, so use the exact fix.
+      reportKey=report?JSON.stringify([here.world,property,anchor??[here.lat??here.x,here.lon??here.z,here.site,here.floor,here.body]]):null;
+      const drafts=reportDrafts.get(reportKey);
+      const reportDraft=drafts?.pop();
+      if(drafts&&!drafts.length)reportDrafts.delete(reportKey);
+      reportPlace=reportDraft?.place??here;
+      // One plain-text label. Never reinterpret markup, links or mentions.
+      const label=report&&typeof property==='string'&&property!=='Interior'
+        ? property.replace(/[^\p{L}\p{M}\p{N} &’'()-]/gu,' ').replace(/ +/g,' ').slice(0,80).trim() : '';
+      const template=property?'@Lucas There is a problem with '+(label||'this building')+'. The issue is: ':'@Lucas ';
+      reportTemplate=report&&property&&!reportDraft?template.trim():'';
+      talk.firstChild.value = report ? reportDraft?.text ?? template : lucasDraft;
       if (!report) lucasDraft = '';
-      if (report) reportDraft = null;
     }
   } else if (net.choice !== 'alone') {
     if (!net.live) net.reconnect();
@@ -233,9 +252,20 @@ function chatScope() {
   return !net.world || typeof channel() === 'string' ? 'Private room' : 'Nearby';
 }
 let askingLucas = false;
+const failedMentions = new Map();
+// Preserve the boundary after @. Only the server knows every valid
+// player tag, including recipients beyond the local visibility radius.
+function draftRecipient(text) {
+  const normalized = text.trim().replace(/\s+/g, ' ');
+  const recipient = mention(normalized);
+  if ((/^[@＠]/.test(normalized) && (!recipient || recipient.error)) ||
+      (recipient?.guide && !/@lucas(?=$|\s|[,:!?])/i.test(normalized)))
+    return {error:'Player not found'};
+  return recipient;
+}
 // Match the same single recipient as sendText, preserving the draft's spacing and case.
 function markedText(text) {
-  const direct = mention(text.trim().replace(/\s+/g, ' '));
+  const direct = draftRecipient(text);
   if (!direct || direct.error) return document.createTextNode(text);
   const start = text.search(/[@＠]/);
   let end = start + 1;
@@ -254,11 +284,12 @@ function syncSendButton() {
   }
   const send = talk.querySelector('.net-send');
   const text = talk.firstChild.value.trim();
-  send.disabled = !text || (reportPlace !== null && /^@lucas$/i.test(text));
+  const to = draftRecipient(text);
+  send.disabled = !text || (to?.guide && !to.body);
   return send;
 }
 function aim() {
-  const input = talk.firstChild, direct = mention(input.value.trim().replace(/\s+/g, ' '));
+  const input = talk.firstChild, direct = draftRecipient(input.value);
   const live = net.live && net.status === 'on', guest = live && !net.canBroadcast;
   input.placeholder = chatText('chat.message','Message');
   // Only show extra guidance for an explicit recipient or a separate guide session.
@@ -270,7 +301,13 @@ function aim() {
   if (heldDraft !== null || direct?.guide) {
     if (heldDraft !== null) input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
-    talk.lastChild.textContent = '';
+    talk.lastChild.textContent = direct?.error || (direct && !direct.guide
+      ? 'Close Ask Lucas to message a player.'
+      : direct?.guide && heldDraft === null && failedMentions.has(input.value)
+        ? 'Private feedback to the World team · Includes the original game location'
+      : reportPlace || direct?.guide && heldDraft === null
+        ? 'Private feedback to the World team · Includes your game location'
+        : 'Private to Lucas');
     return;
   }
   talk.lastChild.textContent = direct ? direct.error || 'Private to ' + direct.name
@@ -278,11 +315,13 @@ function aim() {
     : !live ? chatText('chat.lucasReconnect','Reconnecting…')
     : (guest ? 'Sign in to post' : chatScope()) + ' · ' + chatText('chat.recipients','@Name#TAG privately');
 }
-async function guideQuestion(input, text) {
+async function guideQuestion(input, text, explicitFeedback = false) {
   if (!text || /The issue is:\s*$/i.test(text)) return line(chatText('chat.lucasPrompt','Tell @Lucas what you’d like fixed or changed in the game.'));
   if (askingLucas) return line('Lucas is still answering your last message.');
-  const report = reportPlace;
-  const place = report ?? locationForFeedback(G);
+  const report = reportPlace, draftKey = reportKey;
+  // An exact retry keeps its original location even after walking away.
+  const retry = explicitFeedback && !report ? failedMentions.get(input.value) : null;
+  const place = report ?? retry ?? locationForFeedback(G);
   reportPlace = null;
   const scope = conversation, draft = input.value, guideOnly = heldDraft !== null;
   askingLucas = true;
@@ -291,14 +330,34 @@ async function guideQuestion(input, text) {
   push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft)), el('i', 'net-where', ' → Lucas')]));
   try {
     const { askLucas } = await import('./lucas.js');
-    await askLucas(G, text, WAYPOINTS, tell, place, !!report);
+    await askLucas(G, text, WAYPOINTS, tell, place, !!report, explicitFeedback);
+    if (scope === conversation && retry) failedMentions.delete(draft);
   } catch {
     if (scope === conversation) {
       if (report) {
-        if (heldDraft !== null && !reportPlace && !input.value) {
+        if (heldDraft !== null && reportKey===draftKey && !reportPlace && !input.value) {
           reportPlace = place;
           input.value = draft;
-        } else reportDraft ??= {text:draft, place};
+        } else storeReport(draftKey,{text:draft,place});
+      } else if (explicitFeedback) {
+        failedMentions.set(draft, place);
+        if (heldDraft === null && !input.value) input.value = draft;
+        else if (heldDraft === '') heldDraft = draft;
+        else {
+          // Never replace newer work. This control only restores a draft.
+          const restore = button('Restore Lucas draft', 'quiet', () => {
+            if (scope !== conversation || G.mode !== 'play') return;
+            if (heldDraft !== null) return line('Close Ask Lucas before restoring the draft.');
+            if (input.value) return line('Finish your current draft before restoring this one.');
+            if (!composing) openTalk();
+            if (!composing) return;
+            input.value = draft;
+            aim();
+            restore.remove();
+          });
+          restore.addEventListener('pointerdown', e => e.preventDefault());
+          push(el('div','net-private',null,[restore]));
+        }
       } else if (guideOnly && heldDraft === null) lucasDraft ||= draft;
       else if (!guideOnly && heldDraft !== null) heldDraft ||= draft;
       else if (!input.value) input.value = draft;
@@ -309,9 +368,9 @@ async function guideQuestion(input, text) {
 let pending = null;
 function sendText() {
   const input = talk.firstChild;
-  const direct = mention(input.value.trim().replace(/\s+/g, ' '));
+  const direct = draftRecipient(input.value);
   if (direct?.error) return line(direct.error);
-  if (direct?.guide) return guideQuestion(input, direct.body);
+  if (direct?.guide) return guideQuestion(input, direct.body, heldDraft === null);
   if (heldDraft !== null) {
     if (direct) return line('Only Lucas can reply here. Close this box to message a player.');
     return guideQuestion(input, input.value.trim());
@@ -333,7 +392,7 @@ function sendText() {
     return;
   }
   // Keep a single draft in memory until the server echoes it or returns a refusal.
-  pending = { text: direct ? input.value : cleanMessage(input.value), timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
+  pending = { addressed: !!direct, text: direct ? input.value : cleanMessage(input.value), timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
   input.value = ''; aim(); input.focus({ preventScroll: true });
 }
 function clearPending() {
@@ -341,12 +400,16 @@ function clearPending() {
   pending = null;
 }
 export function chatFailed(reason) {
+  // Normalize only an explicit name miss for an outstanding private send.
+  // Preserve chat permissions, moderation, transport and timeout messages.
+  if (pending?.addressed && /\b(?:(?:player|recipient|traveler|handle|user) (?:was |is )?not found|no (?:such|matching) (?:player|recipient|traveler|user)|(?:couldn['’]t|cannot|can['’]t|could not) find (?:that |the |a )?(?:player|recipient|traveler|user)|unknown (?:player|recipient|handle|user))\b/i.test(reason))
+    reason = 'Player not found';
   const input = talk.firstChild;
   if (pending && !(heldDraft ?? input.value)) {
     if (heldDraft !== null) heldDraft = pending.text;
     else input.value = pending.text;
     if (composing) aim(); else syncSendButton();
-    reason += ' Your draft is in chat.';
+    if (reason !== 'Player not found') reason += ' Your draft is in chat.';
   }
   clearPending();
   line(reason);
@@ -356,7 +419,7 @@ function closeTalk() {
   if (heldDraft !== null) {
     if (reportPlace) {
       const text = talk.firstChild.value;
-      if (text.trim() && !/^@lucas$/i.test(text.trim())) reportDraft = {text, place:reportPlace};
+      if (text.trim() && !/^@lucas$/i.test(text.trim()) && text.trim()!==reportTemplate) storeReport(reportKey,{text,place:reportPlace});
       reportPlace = null;
     } else if (talk.firstChild.value) lucasDraft = talk.firstChild.value;
     talk.firstChild.maxLength = NET.CHAT_MAX;
@@ -402,7 +465,7 @@ export function refresh() {
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
-    clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = ''; reportDraft = null;
+    clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = ''; reportDrafts.clear(); failedMentions.clear(); reportKey=null;
     log.replaceChildren();
     followChat = true;
   }

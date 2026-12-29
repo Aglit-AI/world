@@ -1,3 +1,4 @@
+import {baoHD} from './baohd.js'
 // 中和殿 · Beijing, inspected 2026-12-28. Same reviewed origin as Taihe Dian.
 // https://www.dpm.org.cn/explore/building/236464.html (3x3 bays, galleries,
 // gilded finial, yellow glazed pyramidal roof, doors and axial relief)
@@ -33,7 +34,9 @@ export function central(parts){
   for(const k of signs)add(k*43.205,0,19.59,39.65,0,deck,stone,true,'pave')
   add(0,-25.9125,106,12.175,0,deck,stone,true,'pave')
   add(-1.25,-57.5,43.5,51,0,deck,stone,true,'pave')
+  const mapRails=[]
   function rail(x,z,length,side=false,fence=false){
+    mapRails.push([x,z,length,side,fence])
     const t=fence?red:stone
     const bar=(u,w,d,l,h,t,hit)=>add(side?x:x+u,side?z+u:z,side?d:w,side?w:d,deck+l,deck+h,t,hit)
     bar(0,length,.19,0,.38,t,true)
@@ -119,34 +122,7 @@ export function central(parts){
   B(0,11.28,1.92,.08,6.21,7.6,blue)
   B(0,0,24.4,24.4,8.1,8.37,wood,true)
   B(0,0,23,23,8.37,8.65,blue)
-  // Dark fired floor, stepped rug, gilded screen and yellow cushion.
-  for(let i=0;i<3;i++)B(0,-1,8-i*.42,6-i*.42,i===0?0:.035+i*.15,.185+i*.15,i===2?'#807965':wood)
-  for(const j of [-1,0,1]){
-    const h=j?3.3:4.1
-    B(j*1.52,-2.62,1.52,.26,.485,h,red)
-    B(j*1.52,-2.45,1.29,.08,.76,h-.23,gold)
-    B(j*1.52,-2.38,1.17,.06,.85,h-.33,'#c48954')
-    B(j*1.52,-2.62,1.52,.4,h,h+.18,gold)
-    B(j*1.52,-2.62,.67,.5,h+.18,h+.41,gold,false,'post')
-  }
-  B(0,-1,2.28,1.37,.485,1.1,wood)
-  B(0,-1,2.1,1.23,1.1,1.34,gold)
-  B(0,-1.61,2.23,.16,1.34,2.07,wood)
-  B(0,-1.5,1.83,.1,1.34,1.82,gold)
-  for(const k of signs){
-    B(k*1.06,-1,.15,1.12,1.34,1.59,wood)
-    B(k*3.45,-2,.62,.62,.485,8.1,wood,false,'post')
-    // Yellow hanging panels flanking the throne in the south view.
-    B(k*3.45,-1.65,.48,.08,1.28,6.85,gold)
-    for(const level of [1.28,6.77])B(k*3.45,-1.57,.54,.08,level,level+.08,wood)
-    for(const sign of signs)B(k*3.45+sign*.21,-1.6,.025,.02,1.36,6.77,red)
-    for(const u of [1.48,3.45]){
-      B(k*u,2.38,.62,.62,0,.19,gold,false,'post')
-      for(const j of signs)B(k*u+j*.17,2.38,.1,.12,.19,1.22,red)
-      B(k*u,2.38,.64,.64,1.22,1.36,wood,false,'post')
-      B(k*u,2.38,.4,.4,1.36,1.98,gold,false,'post')
-    }
-  }
+  // Display furnishings are batched separately in centralDisplay.
   // OFM 88543090 also has a separate four-corner east flight, rendered
   // as a 9 m building across the rail opening. Match its unrotated points
   // only. Keep all three large terrace rings and the opposite approach.
@@ -192,6 +168,20 @@ export function central(parts){
     ctx.save()
     ctx.translate(x,z)
     ctx.rotate(angle)
+    // Same rotated upper courses as the contacts. Stop the wings north
+    // of the lateral walls. The Bao apron starts exactly at z = -83.
+    ctx.fillStyle='#e1d7c4'
+    for(const p of courses){
+      const north=p.z-p.d/2,south=Math.min(5,p.z+p.d/2)
+      if(south>north)ctx.fillRect(p.x-p.w/2,north,p.w,south-north)
+    }
+    for(const [u,v,length,side,fence] of mapRails){
+      ctx.fillStyle=fence?'#773520':'#827663'
+      if(side){
+        const north=v-length/2,south=Math.min(5,v+length/2)
+        if(south>north)ctx.fillRect(u-.21,north,.42,south-north)
+      }else ctx.fillRect(u-length/2,v-.21,length,.42)
+    }
     baoHD.walkMap(ctx)
     ctx.fillStyle='#e1d7c4'
     ctx.fillRect(20.5,eastZ-3.4,toe-20.5,6.8)
@@ -256,7 +246,154 @@ export function central(parts){
     baoRing:baoHD.baoRing(point),baoPaved:baoHD.paved,ring:[[-11.25,-11.25],[11.25,-11.25],[11.25,11.25],[-11.25,11.25]].map(([x,z])=>point(x+ox,z+oz))}
 }
 
+// Museum 236464, interior photograph dc/1569.jpg. South is +Z.
+// The visitor rail owns the boundary. Display details stay in the
+// existing pavilion colour batch, outside the contact and walk lists.
+function centralDisplay({T,emit,box,drum}){
+  const rose='#67232a',ebony='#391d1e',brass='#c58f40',glint='#f4d37a',
+    silk='#e7b643',linen='#c69969',slate='#52626a',bronze='#48544c'
+  const block=(x,z,w,d,l,h,t)=>box(ox+x,y+(l+h)/2,oz+z,w,h-l,d,t)
+  const lathe=(x,z,l,h,r,R,t,n=10)=>drum(ox+x,oz+z,y+l,y+h,r,R,t,n)
+  // Group small planar patterns by pigment before handing them to emit.
+  const layers=new Map()
+  function ribbon(t,width,points,plane='front'){
+    if(!layers.has(t))layers.set(t,[])
+    const v=layers.get(t)
+    for(let i=1;i<points.length;i++){
+      const [a,b,f]=points[i-1],[c,d]=points[i],dx=c-a,dy=d-b
+      const q=width/(2*(Math.hypot(dx,dy)||1)),u=-dy*q,w=dx*q
+      const put=(x,h)=>plane==='front'?v.push(x,h,f):v.push(x,f,h)
+      put(a-u,b-w);put(c-u,d-w);put(c+u,d+w)
+      put(a-u,b-w);put(c+u,d+w);put(a+u,b+w)
+    }
+  }
+  const face=(t,w,z,pts)=>ribbon(t,w,pts.map(([a,b])=>[a,b,z]))
+  function border(x,z,w,d,h,t,r){
+    ribbon(t,r,[[x-w,z-d,h],[x-w,z+d,h],[x+w,z+d,h],[x+w,z-d,h],[x-w,z-d,h]],'floor')
+  }
+  // Fired tile joints, shallow carpeted platform and woven key borders.
+  for(let i=-7;i<=7;i++){
+    ribbon('#47433c',.014,[[-7.7,i,.003],[7.7,i,.003]],'floor')
+    ribbon('#47433c',.014,[[i,-7.7,.003],[i,7.7,.003]],'floor')
+  }
+  block(0,-.92,7.96,6.36,0,.14,ebony)
+  block(0,-.92,7.87,6.27,.14,.19,brass)
+  block(0,-.92,7.81,6.21,.19,.31,rose)
+  block(0,-.92,7.74,6.14,.31,.36,'#918976')
+  for(const [inset,w,t] of [[.11,.08,slate],[.23,.04,'#dbbe86'],[.42,.095,slate],[.58,.04,slate]])
+    border(0,-.92,3.87-inset,3.07-inset,.364,t,w)
+  for(const k of signs)for(let i=-8;i<=8;i++){
+    const x=i*.396,z=-.92+k*2.75
+    ribbon('#534848',.032,[[x-.1,z,.366],[x,z+.072,.366],[x+.1,z,.366],[x,z-.072,.366],[x-.1,z,.366]],'floor')
+  }
+  // The taller centre panel and two wings carry scalloped gilded crests.
+  for(const k of [-1,0,1]){
+    const x=k*1.62,w=k?1.32:1.92,h=k?3.17:3.59
+    block(x,-2.64,w,.24,.36,h,rose)
+    block(x,-2.49,w-.16,.06,.56,h-.09,brass)
+    block(x,-2.44,w-.22,.045,.61,h-.14,ebony)
+    block(x,-2.405,w-.32,.035,.75,h-.23,linen)
+    for(const s of signs){
+      block(x+s*(w/2-.06),-2.435,.07,.16,.36,h+.025,rose)
+      const arch=[[0,.11],[.28,.11],[.36,.07],[.42,0],[.5,0]]
+      for(const [shift,t,r] of [[-.15,ebony,.17],[0,rose,.21],[.11,glint,.043]])
+        face(t,r,-2.35+shift*.02,arch.map(([u,v])=>[x+s*w*u,h+v+shift]))
+      for(let j=0;j<3;j++){
+        const a=x+s*w*(.12+.16*j),b=h+.22+.09*(2-j)
+        face(brass,.105,-2.37,[[a,b-.23],[a+s*.14,b-.04],[a,b+.08],[a-s*.11,b],[a,b-.06]])
+        face(glint,.029,-2.31,[[a-s*.09,b],[a,b+.08],[a+s*.14,b-.04]])
+      }
+    }
+  }
+  // Carved seat, projecting arms, brocade bolster and separate footstool.
+  for(const k of signs)for(const j of signs){
+    const x=k*.91,z=-1+j*.49
+    lathe(x,z,.36,.49,.135,.09,ebony)
+    lathe(x,z,.49,.91,.075,.12,rose)
+  }
+  block(0,-1,2.19,1.35,.78,.95,ebony)
+  block(0,-1,2.23,1.39,.95,1,brass)
+  block(0,-1,2.18,1.36,1,1.09,ebony)
+  block(0,-.97,1.86,1.12,1.09,1.28,silk)
+  block(0,-1.59,2,.14,1.09,1.91,ebony)
+  block(0,-1.36,1.24,.32,1.28,1.69,'#b57b27')
+  block(0,-1.18,1.16,.05,1.32,1.65,silk)
+  for(const k of signs){
+    for(const z of [-1.48,-.48]){
+      lathe(k,z,1.09,1.48,.072,.054,ebony)
+      lathe(k,z,1.48,1.59,.09,.035,brass)
+    }
+    block(k,-1,.15,1.23,1.42,1.51,ebony)
+    face(ebony,.13,-1.5,[[0,2.17],[k*.28,2.05],[k*.5,1.87],[k*.8,2],[k*.93,1.92]])
+    face(brass,.024,-1.43,[[0,2.15],[k*.28,2.03],[k*.5,1.85],[k*.8,1.98]])
+    block(k*.49,.07,.12,.48,.36,.51,ebony)
+  }
+  block(0,.07,1.28,.56,.51,.61,rose)
+  block(0,.07,1.18,.5,.61,.65,'#a68853')
+  // Four flared stands with brass fittings. The legs bow away from
+  // each other below the apron, touching both the base and top rings.
+  for(const k of signs)for(const offset of [1.57,3.5]){
+    const x=k*offset,z=2.59
+    lathe(x,z,0,.09,.36,.36,ebony)
+    lathe(x,z,.09,.14,.35,.32,brass)
+    for(const s of signs)for(const j of signs){
+      const p=[[.18,.14],[.17,.38],[.315,.96],[.29,1.1],[.21,1.17]]
+      for(let i=1;i<p.length;i++){
+        const [a,b]=p[i-1],[c,d]=p[i],len=Math.hypot(c-a,d-b)
+        emit(new T.CylinderGeometry(.034,.04,len,5),rose,ox+x+s*(a+c)/2,y+(b+d)/2,oz+z+j*.145,0,0,-s*Math.atan2(c-a,d-b))
+      }
+    }
+    for(const [l,h,r,R,t] of [[1.16,1.24,.36,.36,ebony],[1.24,1.28,.37,.37,brass],
+      [1.28,1.42,.28,.24,rose],[1.42,1.48,.32,.32,brass],[1.48,1.55,.18,.115,bronze],
+      [1.55,1.68,.115,.215,brass],[1.68,1.94,.215,.205,gold],[1.94,1.99,.231,.231,glint],
+      [1.99,2.1,.204,.085,brass],[2.1,2.18,.065,.035,glint]])lathe(x,z,l,h,r,R,t)
+  }
+  for(const k of signs){
+    const x=k*3.45
+    lathe(x,-2,.36,.58,.39,.36,'#988675',16)
+    lathe(x,-2,.58,8.1,.31,.31,red,16)
+    block(x,-1.65,.52,.1,1.28,6.85,rose)
+    block(x,-1.59,.44,.03,1.37,6.76,silk)
+    for(const level of [1.28,6.77])block(x,-1.57,.57,.08,level,level+.08,brass)
+    for(const s of signs)block(x+s*.19,-1.565,.019,.02,1.37,6.76,rose)
+    block(k*1.38,-1.97,.055,.055,6.13,8.1,ebony)
+  }
+  block(0,-1.97,4.2,.22,4.63,6.15,rose)
+  block(0,-1.84,4.08,.06,4.69,6.09,brass)
+  block(0,-1.79,3.98,.05,4.74,6.04,rose)
+  block(0,-1.75,3.83,.04,4.82,5.96,silk)
+  block(0,-1.72,.148,.02,5.68,5.83,red)
+  // South-facing tablet, 允執厥中 read from right to left.
+  const strokes=[
+    ['50 14 84','62 95','44 47 39 1a','64 69 7a 9a a8'],
+    ['12 42','30 34','04 54','15 26','45 36','06 56','36 3a','08 48','54 84 89 99 98','71 66 5a','55 77'],
+    ['a1 11 17 0a','22 33','52 43','24 54','44 48 39','26 28 58 56','72 65','74 a4 95','85 78 5a','87 99 aa'],
+    ['12 17','12 92 97','16 96','50 5a']
+  ]
+  strokes.forEach((glyph,i)=>{
+    for(const path of glyph)face(ink,.046,-1.708,path.split(' ').map(p=>
+      [(1.5-i)*.94+(parseInt(p[0],16)-5)*.071,5.77-parseInt(p[1],16)*.078]))
+  })
+  // Recessed painted squares below the existing ceiling slab.
+  for(let i=-5;i<=5;i++){
+    block(i*1.53,0,.092,15.4,7.91,8.1,blue)
+    block(0,i*1.53,15.4,.092,7.92,8.1,jade)
+  }
+  for(let i=-5;i<5;i++)for(let j=-5;j<5;j++){
+    const x=(i+.5)*1.53,z=(j+.5)*1.53
+    border(x,z,.64,.64,8.085,brass,.042)
+    ribbon(gold,.091,[[x-.32,z,8.08],[x,z+.32,8.08],[x+.32,z,8.08],[x,z-.32,8.08],[x-.32,z,8.08]],'floor')
+    lathe(x,z,7.99,8.1,.083,.18,brass,6)
+  }
+  for(const [tone,vertices] of layers){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    emit(g,tone,ox,y,oz)
+  }
+}
+
 export function drawCentral({pieces},{T,emit,box,drum,paving}){
+  centralDisplay({T,emit,box,drum})
   for(const p of pieces){
     const {x,z,w,d,lo,hi,t,shape,a}=p
     if(shape==='step'&&lo===0){
@@ -307,238 +444,3 @@ export function drawCentral({pieces},{T,emit,box,drum,paving}){
   drum(ox,oz,y+14.35,y+15.4,.66,.33,gold)
   emit(new T.SphereGeometry(.68,18,12),gold,ox,y+15.92,oz)
 }
-
-const baoHD=(()=>{
-// 保和殿 · Hall of Preserving Harmony, Beijing. Reviewed 2026-12-28.
-// https://www.dpm.org.cn/explore/building/236434.html (9 by 5 bays, 29.5 m,
-// double hip-and-gable, reduced front column line, south-facing throne).
-// https://img.dpm.org.cn/Uploads/File/2024/06/08/%E6%96%87%E5%8D%8E%E9%A3%9E%E7%BE%BD%E9%9B%86-u666430e897e64.pdf#page=6
-// https://img.dpm.org.cn/static/themes/image/xf/map3.jpg (outer court axis)
-// https://img-rs.huanqiucdn.cn/dp/api/files/image/0d0444c54b4778c41703aec072b35d57c5.jpg
-// https://youimg1.c-ctrip.com/target/100j15000000xyrri0E80.jpg (visitor rail)
-// https://upload.wikimedia.org/wikipedia/commons/3/3a/Hall_of_Preserving_Harmony_interior_2010_April.jpg
-// https://tiles.openfreemap.org/planet/20261220_080001_pt/14/13489/6207.pbf
-// Footway 427405600 from the neck to the central south bay. Outdoor map
-// through the covered apron. No public throne access or rear route inferred.
-// Door positions, steps, bracket forms, rail spacing and furnishings estimated.
-// Use existing shared terrace grade. No modern glazing, lamps or usable throne.
-const ox=-.55,oz=-123.5,deck=9.06,floor=deck+.72
-const half=21.75,front=9.2,lip=13.7,bay=half/4.5
-// Section above the court datum in metres. Terrace finish 9.06, porch
-// and tile 9.78. Marble infill is .014 deep per taihePaving. Step tops
-// from the toe 9.24 / 9.42 / 9.60 / 9.78, butt directly to the porch.
-// Wall tops meet ceiling underside 17.60, ceiling upper face 17.82.
-// Dry section only. Grazing views, streamed returns and tile joins need QA.
-const slab=.22,ceiling=8.04-slab
-const stone='#d4cbbb',red='#a63728',dark='#71221d',jade='#286759',
-  blue='#173d58',gold='#e6ac46',ink='#3d3532',signs=[-1,1]
-
-// Only the mapped body 6384493460 and individual roof facets 6384734230,
-// 6381569940, 6384734660, 6384734702. Leave compound rings, side walls
-// and terrace shoulders intact. Coordinates relative to Taihe Dian, unrotated.
-const shells=[
-  [-25.78,18.19,-133.31,-113.61],[-30.36,22.31,-137.89,-130.56],
-  [-30.36,-23.95,-136.51,-109.03],[-29.9,22.77,-116.36,-109.03],
-  [16.36,22.77,-137.89,-110.41],[-24.4,16.82,-131.93,-115.45],
-  [-26.24,-22.11,-132.39,-113.16],[-25.78,18.65,-118.19,-113.16],
-  [-26.24,18.19,-133.77,-128.73],[14.53,18.65,-133.77,-114.53],
-  [-22.11,14.53,-129.64,-117.28],[-30.36,22.77,-137.89,-109.03]
-]
-function baoShell(h,cx,cz){
-  if(h.authored||h.model||h.edited||Math.abs(h.x-cx)>34||Math.abs(h.z-cz+123)>18||
-     h.rim?.length!==1||h.rim[0].length!==4)return false
-  const x=h.rim[0].map(p=>p[0]-cx),z=h.rim[0].map(p=>p[1]-cz)
-  return shells.some(([a,b,c,d])=>Math.max(Math.abs(Math.min(...x)-a),
-    Math.abs(Math.max(...x)-b),Math.abs(Math.min(...z)-c),Math.abs(Math.max(...z)-d))<.74)
-}
-const baoRing=point=>[[-half,-front],[half,-front],[half,front],[-half,front]]
-  .map(([x,z])=>point(ox+x,oz+z))
-
-const flights=[-bay,0,bay],run=.47
-function baoSurface(u,v){
-  const x=u-ox,z=v-oz
-  if(v> -83&&v<=-76&&u>16&&u<19)return deck
-  if(v> -83||z<front)return
-  if(Math.abs(x)>26)return u> -54.5&&u<51.5&&v> -119.5?deck:undefined
-  if(z<=lip)return floor
-  if(z<lip+4*run&&flights.some(a=>Math.abs(x-a)<1.94))
-    return floor-Math.floor((z-lip)/run)*.18
-  return deck
-}
-function addBao(add){
-  // Butt the new south apron to the existing neck at z=-83. Keep the
-  // stone course continuous under the shallow flights. No lip at the seam.
-  const south=oz+lip
-  add(-1.5,(south-83)/2,107,-83-south,0,deck,stone,true,'pave')
-  for(const k of signs){
-    const end=k>0?52:-55,start=ox+k*26
-    add((start+end)/2,(south-120)/2,Math.abs(end-start),south+120,0,deck,stone,true,'pave')
-    const a=k>0?20.5:-23
-    const w=Math.abs(end-a),x=(a+end)/2
-    for(const [l,h] of [[0,.32],[.84,1.02]])add(x,-83.18,w,.24,deck+l,deck+h,stone)
-    const n=Math.ceil(w/2)
-    for(let i=0;i<n;i++)for(const [l,h] of [[.32,.84],[1.02,1.16]])
-      add(x-w/2+(i+.5)*w/n,-83.18,.24,.24,deck+l,deck+h,stone,false)
-  }
-  const B=(x,z,w,d,l,h,t,hit=false,shape='')=>add(ox+x,oz+z,w,d,floor+l,floor+h,t,hit,shape)
-  // Split the burnished room floor out of the stone apron, not over it.
-  B(0,0,half*2,front*2,-floor,0,ink,true)
-  for(const k of signs){
-    B(0,k*(lip+front)/2,52,lip-front,-floor,0,stone,true,'pave')
-    B(k*(26+half)/2,0,26-half,front*2,-floor,0,stone,true,'pave')
-  }
-  for(const x of flights)for(let i=0;i<4;i++)
-    B(x,lip+run*(i+.5),3.88,run,-.72,-i*.18,stone,true,'step')
-  // Granite column shoes and five tiers of stepped lower brackets.
-  function pillar(x,z){
-    B(x,z,1,1,0,.31,stone,true,'post')
-    B(x,z,.78,.78,.42,6.2,red,true,'post')
-    B(x,z,.84,.84,.31,.42,dark,true,'post')
-    for(let j=0;j<5;j++){
-      const w=.98+j*.29
-      B(x,z,j%2?w:.62,j%2?.62:w,6.82+j*.2,7.02+j*.2,[blue,jade,gold,blue,jade][j])
-    }
-  }
-  for(const k of signs){
-    for(let i=0;i<=9;i++)pillar(-half+i*bay,k*12.45)
-    for(const t of [-.6,-.2,.2,.6])pillar(k*(half+.74),12.45*t)
-    B(k*(half-.21),.015,.42,front*2-.35,0,1.56,red,true)
-    B(k*(half-.21),.025,.42,front*2-.33,1.56,5.14,red,true)
-    B(k*(half-.21),-.0175,.42,front*2-.415,5.14,ceiling,red,true)
-    B(0,k*12.45,45.6,.54,6.2,6.82,blue)
-    B(0,k*12.755,45.6,.07,6.29,6.36,gold)
-    B(k*(half+.74),0,.55,24.36,6.2,6.82,jade)
-    B(k*15,-.0325,.32,17.955,0,ceiling,dark,true)
-  }
-  B(0,-front,43.5,.38,0,ceiling,red,true)
-  B(0,front,43.5,.45,5.14,ceiling,blue,true)
-  B(0,front+.27,43.5,.09,5.18,5.31,gold)
-  for(let i=-4;i<=4;i++){
-    const x=i*bay
-    B(x,front+.27,bay-.38,.09,5.56,6.48,jade)
-    B(x,front+.3425,bay-.7,.055,5.69,6.35,blue)
-    B(x,front+.4,.45,.06,5.82,6.22,gold)
-    if(Math.abs(i)>1){
-      B(x,front,bay,.32,0,1.56,red,true)
-      B(x,front,bay,.28,1.56,5.14,'#bda474',true)
-      for(let j=-6;j<=6;j++)B(x+j*bay/13,front+.18,.066,.08,1.56,5.14,dark)
-      for(let j=0;j<10;j++)B(x,front+.25,bay,.06,1.56+j*.38,1.63+j*.38,red)
-      continue
-    }
-    // Fixed folded leaves and a guarded opening. Visitors see through
-    // real gaps, with no movable door or navigable interior behind them.
-    for(const k of signs){
-      B(x+k*(bay/2-.2),front-.8,.4,1.98,0,5.14,red,true)
-      B(x+k*(bay/2-.2),front+.21,.24,.04,.32,4.95,gold)
-    }
-    for(const h of [.28,1.12])B(x,front+.51,bay,.14,h-.07,h+.07,dark,true)
-    for(let j=-8;j<=8;j++)for(const [lo,hi] of [[0,.21],[.35,1.05]])
-      B(x+j*bay/17,front+.51,.073,.08,lo,hi,red)
-  }
-  for(const k of signs)B(k*1.4,12.93,.1,.1,7.76,ceiling,dark)
-  B(0,12.93,3.7,.28,5.76,7.76,gold)
-  B(0,13.12,3.46,.1,5.88,7.64,blue)
-  // Dark burnished tile floor, coffered bay beams and throne dais.
-  B(0,0,46.4,27,ceiling,8.04,dark)
-  for(let i=-3;i<=3;i++){
-    B(i*bay,0,.49,17.94,7.16,ceiling,jade)
-    B(i*bay,0,.3,17.94,7.12,7.16,gold)
-  }
-  for(let i=0;i<4;i++)B(0,-2.5,10-i*.8,6.9-i*.68,i*.2,.2+i*.2,stone)
-  B(0,-4.4,5.45,.26,.8,5.2,dark)
-  for(let i=-3;i<=3;i++)B(i*.76,-4.23,.68,.14,1,5.05-.09*Math.abs(i),gold)
-  B(0,-2.5,2.15,1.3,.8,1.52,gold)
-  B(0,-3.03,2.15,.24,1.52,2.89,gold)
-  for(const k of signs){
-    B(k*.96,-2.15,.23,.77,1.52,2,gold)
-    B(k*3.48,-2,.37,.37,.8,2.62,gold,false,'post')
-    B(k*3.48,-2,.76,.76,2.62,2.98,'#967242',false,'post')
-  }
-  for(const k of signs)B(k*1.64,-3.7,.1,.1,6.85,ceiling,dark)
-  B(0,-3.7,4.6,.2,5.34,6.85,gold)
-  B(0,-3.56,4.38,.08,5.45,6.74,blue)
-  B(0,0,40.9,15.68,8.04,13.07,red)
-  B(0,0,36.6,12.3,13.07,15.58,dark)
-  for(const k of signs){
-    B(0,k*7.93,40.9,.18,11.35,12.22,jade)
-    B(0,k*8.06,40.9,.08,11.76,11.88,gold)
-    for(let i=-4;i<=4;i++)B(i*bay*.92,k*8.23,.6,.26,10.3,12.71,blue)
-  }
-}
-
-// Two swept tile skirts and a separate gable above the upper hips.
-// Batched in the same plinth frame and material as the neighbouring halls.
-function baoRoof({T,emit,box,drum}){
-  const tile=[],rib=[],gable=[]
-  function quad(dst,a,b,c,d){dst.push(...a,...b,...c,...a,...c,...d)}
-  for(const [a,b,w,d,lo,hi] of [[26.35,13.75,20.45,7.84,17.87,20.9],
-                                [22.2,9.72,18.3,6.15,22.85,25.36]]){
-    for(const k of signs)for(const side of [false,true]){
-      function pt(t,r,lift=0){
-        const x=(a+(w-a)*r)*(side?k:t),z=(b+(d-b)*r)*(side?t:k)
-        return [ox+x,lo+(hi-lo)*(.6*r+.4*r*r)+.94*t**6*(1-r)+lift,oz+z]
-      }
-      const n=side?42:88
-      for(let i=0;i<n;i++)for(let j=0;j<5;j++){
-        const t=i*2/n-1,u=t+2/n,r=j/5,s=r+.2
-        quad(tile,pt(t,r),pt(u,r),pt(u,s),pt(t,s))
-        quad(rib,pt(t,r),pt(t+.005,r,.086),pt(t+.005,s,.086),pt(t,s))
-        quad(rib,pt(t+.005,r,.086),pt(t+.01,r),pt(t+.01,s),pt(t+.005,s,.086))
-      }
-      if(!side)for(const end of signs)for(let j=0;j<9;j++){
-        const [x,y,z]=pt(end,j*.085+.035)
-        drum(x,z,y,y+.34,.17,.09,gold,8)
-      }
-    }
-  }
-  for(const k of signs){
-    const pt=(x,r)=>[ox+x,25.36+3.27*(.7*r+.3*r*r),oz+k*6.15*(1-r)]
-    for(let i=0;i<6;i++){
-      const a=i/6,b=(i+1)/6
-      quad(tile,pt(-18.3,a),pt(18.3,a),pt(18.3,b),pt(-18.3,b))
-      for(let j=-36;j<=36;j++){
-        const x=j*.5,A=pt(x,a),B=pt(x,b)
-        A[1]+=.085;B[1]+=.085
-        quad(rib,pt(x-.07,a),A,B,pt(x-.07,b))
-        quad(rib,A,pt(x+.07,a),pt(x+.07,b),B)
-      }
-      const x=ox+k*18.24
-      quad(gable,[x,pt(0,a)[1],oz-6.15*(1-a)],[x,pt(0,a)[1],oz+6.15*(1-a)],
-        [x,pt(0,b)[1],oz+6.15*(1-b)],[x,pt(0,b)[1],oz-6.15*(1-b)])
-    }
-    drum(ox+k*18.12,oz,28.55,29.5,.44,.25,gold)
-  }
-  box(ox,28.65,oz,36.6,.37,.51,gold)
-  for(const [data,color] of [[tile,'#c77920'],[rib,'#ffbd4a'],[gable,red]]){
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(data,3))
-    emit(g,color)
-  }
-}
-
-function paved(x,z){
-  return x>=-55&&x<=52&&z>=-120&&z<=-83 ||
-    Math.abs(x-ox)<=26&&Math.abs(z-oz)<=lip
-}
-function walkMap(ctx){
-  ctx.save()
-  ctx.fillStyle='#e1d7c4'
-  ctx.fillRect(-55,-120,107,37)
-  ctx.fillStyle='#827663'
-  ctx.fillRect(-55,-83.36,32,.36)
-  ctx.fillRect(20.5,-83.36,31.5,.36)
-  ctx.translate(ox,oz)
-  ctx.fillStyle=stone
-  ctx.fillRect(-26,-lip,52,2*lip)
-  ctx.fillStyle='#916467'
-  ctx.fillRect(-half,-front,2*half,2*front)
-  ctx.fillStyle='#827663'
-  for(const x of flights)for(let i=0;i<4;i++)
-    ctx.fillRect(x-1.94,lip+i*run,3.88,run*.55)
-  ctx.fillStyle=dark
-  ctx.fillRect(-1.5*bay,front+.31,3*bay,.4)
-  for(let i=0;i<=9;i++)ctx.fillRect(-half+i*bay-.5,11.95,1,1)
-  ctx.restore()
-}
-return {baoRing,baoShell,baoSurface,addBao,baoRoof,paved,walkMap}
-})()

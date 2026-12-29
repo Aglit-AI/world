@@ -7,6 +7,7 @@
 // No private access. Restroom fixture layout and threshold unresolved.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
+import {t} from '../../i18n.js'
 import {addBench} from '../../benches.js'
 const id='stli-240411-gift-pavilion',name='Liberty Island Gift Pavilion'
 const source='https://www.nps.gov/subjects/concessions/upload/STLI004-24-Exhibit-D-Assigned-Land-and-Real-Prop.pdf#page=4'
@@ -52,14 +53,14 @@ function visit(world,local,yaw,front,right){
   const obstacles=[],footprints=[],windows=[],doors=[],features=[]
   const rooms=[{id:'sales',name:'Gift Pavilion',kind:'hall',x:side,z:-21.14,w:right-.16-side,d:21.14},
     {id:'return',name:'Visitor facilities corridor',kind:'hall',x:-5.24,z:-18.7,w:5.24+side,d:13.32}]
-  const plan={id:'1',building:id,floorLabel:'1',y:0,revision:1,source,partial:true,estimated:true,
+  const plan={id:'1',building:id,floorLabel:'1',y:0,revision:2,source,partial:true,estimated:true,
     rooms,features,footprints,windows,doors,furniture:[],links:[]}
   const plans=[plan]
   const locate=(x,d)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&d<=-r.z&&d>=-r.z-r.d-1e-6)
   const stairs=(x,d)=>Math.abs(x)<=4.25&&d>=-8.1&&d<=0
   const approach=(x,d)=>stairs(x,d)||x>=-7.92&&x<=-6.2&&d>=-10.1&&d<=1.5||
     x>=-7.92&&x<=side+.05&&d>=1.5&&d<=3.97||
-    x>=-5.31&&x<=side+.05&&d>=.48&&d<=4.8
+    x>=-5.31&&x<=side+.05&&d>=-1.8&&d<=4.8
   // Open circulation between the sales area and facilities return, no door symbol.
   const paved=(x,z)=>!!locate(x,-z)||approach(x,-z)
   let base,terrain,origin,mount,last=0
@@ -99,13 +100,20 @@ function visit(world,local,yaw,front,right){
       }
     }
     features.push({id:id+(lateral?'-ramp':'-main'),kind:'exit',publicEntry:true,outdoors:true,
-      x:lateral?side:0,z:lateral?-2.64:0,name:lateral?'Ramp':'Dining Plaza',to:[]})
+      x:lateral?side:0,z:lateral?-2.64:0,get name(){return lateral?t('floor.ramp','Ramp'):t('floor.stairs','Stairs')},to:[]})
   }
   features[0].x=1.01
   features[1].z=-3.65
   // Carry the side opening across the actual angled return, including the corner.
   wall(-2.61,.045,.23,.21,0,head)
   wall(-2.58,5.23,.28,.2,0,head)
+  // The black powered opener is on the right when entering the side doors.
+  // Coordinates of its face and the deck reach zone use the same post.
+  const plate={x:side-.12,d:.29,h:1.02}
+  add(plate.x-.019,plate.d,.038,.19,plate.h-.115,.23,dark)
+  blocks.push({x:plate.x-.03,d:plate.d,w:.06,t:.19,y:plate.h-.115,h:.23,jamb:true})
+  add(plate.x-.041,plate.d,.006,.136,plate.h-.081,.162,steel)
+  let holdUntil=0,button
   const extent=right-2.58,bay=extent/7
   for(let j=0;j<7;j++){
     const x=2.58+(j+.5)*bay
@@ -132,9 +140,8 @@ function visit(world,local,yaw,front,right){
     add(x,5.29,1.94,.12,3.31,.074,steel)
   }
   wall(-5.32,12.04,.16,13.32,0,head)
-  // The NPS lease drawing establishes the facilities block but omits
-  // the interior doorway. Mark its location without granting office access.
-  features.push({id:id+'-facilities',kind:'service',name:'Restroom wing',x:-4.42,z:-10.15,to:[]})
+  // Exhibit D shows the block but no WC threshold or fountain position.
+  // Keep the sales return walkable without targeting a blank partition.
   for(const r of rooms){
     const x=r.x+r.w/2,d=-r.z-r.d/2
     add(x,d,r.w,r.d,-.21,.21,'#b69776')
@@ -151,7 +158,12 @@ function visit(world,local,yaw,front,right){
   }
   add(0,-.9,8.5,1.8,-1.04,1.04,deck)
   add((-7.92+side)/2,2.735,7.92+side,2.47,-1.04,1.04,deck)
-  add(-3.95,.99,2.72,1.02,-1.04,1.04,deck)
+  // NPS physical-mobility.htm and Gift-Pavilion-Ramp.jpg. The ramp
+  // and the upper stair landing share the deck around the corner post.
+  add(-3.95,.75,2.72,1.5,-1.04,1.04,deck)
+  add(-4.78,-.9,1.06,1.8,-1.04,1.04,deck)
+  for(let j=1;j<9;j++)add(-4.78,-.2*j,1.06,.012,0,.003,dark)
+  for(let j=1;j<=7;j++)add(-3.95,.2*j,2.72,.012,0,.003,dark)
   add(-3.95,4.385,2.72,.83,-1.04,1.04,deck)
   for(let j=0;j<5;j++){
     const top=(j-4)*.15,d=-4.05+(j+.5)*.45
@@ -176,11 +188,12 @@ function visit(world,local,yaw,front,right){
   }
   for(const x of [-4.18,-2.03,0,2.03,4.18])rail(x,-4.05,-1.78,-Y,0,2)
   for(const x of [-7.88,-6.24])rail(x,-8.1,1.5,-Y,0,7)
-  for(const x of [-4.18,4.18])rail(x,-1.78,-.11,0,0,1)
+  rail(4.18,-1.78,-.11,0,0,1)
+  rail(-5.26,-1.78,1.5,0,0,3)
   rail(-7.88,1.5,3.94,0,0,2)
   // Hold the outer edges of the raised return without a bar across
   // either access. Register the same lateral rails at torso height.
-  for(const [d,l,r] of [[.53,-5.26,side],[4.75,-5.26,side],[1.55,-6.24,-5.26],[3.92,-7.88,-5.26]]){
+  for(const [d,l,r] of [[-1.78,-5.26,-4.18],[4.75,-5.26,side],[1.55,-6.24,-5.26],[3.92,-7.88,-5.26]]){
     for(const h of [.42,.71,1])wall((l+r)/2,d,r-l,.052,h-.026,.052,white).rail=true
     for(const x of [l+.05,r-.05])wall(x,d,.056,.056,0,1.02,white).rail=true
   }
@@ -210,7 +223,7 @@ function visit(world,local,yaw,front,right){
   wall(16.31,10.12,1.04,7,.006,1.03,oak)
   wall(16.31,10.12,1.18,7.14,1.036,.085,dark)
   for(const d of [8.45,11.76])add(16.2,d,.44,.63,1.121,.37,steel)
-  features.push({id:id+'-counter',x:15.03,z:-10.12,name:'Checkout',kind:'service',to:[]})
+  features.push({id:id+'-counter',x:15.03,z:-10.12,get name(){return t('floor.checkout','Checkout')},kind:'service',to:[]})
   for(const x of [2.7,9.37]){
     seats.push(wall(x,20.18,2.48,.5,.39,.09,oak))
     for(const k of signs)wall(x+k*.98,20.18,.136,.45,.006,.384,dark)
@@ -254,10 +267,18 @@ function visit(world,local,yaw,front,right){
     if(overlap&&locate(x,-z))G.env.indoors=true
     const now=performance.now(),step=Math.max(0,Math.min(.08,(now-last)/1000))*4
     last=now
+    // Proximity activation from the clear deck beside the sweep. No
+    // required prompt. Never bypass the occupied-sector check below.
+    const reach=plate.x-x
+    const pressing=overlap&&Math.abs(h)<.2&&reach>=radius+.06&&reach<.94&&
+      Math.abs(z+plate.d)<.49&&-z<.68-radius-.065
+    if(pressing)holdUntil=now+4500
+    const powered=now<holdUntil
+    if(button)button.position.x=plate.x-(pressing ? .046 : .052)
     let changed=false
     for(const l of leaves){
       const u=l.lateral?l.k*(z-l.hz):l.k*(l.hx-x),v=l.lateral?l.hx-x:z-l.hz
-      const near=overlap&&Math.abs(v)<3.35&&Math.abs(u-.475)<2.48
+      const near=overlap&&((l.lateral&&powered)||(Math.abs(v)<3.35&&Math.abs(u-.475)<2.48))
       const target=near?(l.open<0?-1:1):0
       if(initial&&overlap){
         for(const f of [target,l.open,1,-1,0]){
@@ -295,7 +316,7 @@ function visit(world,local,yaw,front,right){
     for(let j=0;j<=20;j++)for(let i=0;i<=16;i++){
       const d=-8.1+j*.48
       include(-7.92+1.72*i/16,d,Y*(1-j/20))
-      include(-5.31+2.72*i/16,.48+4.32*j/20,0)
+      include(-5.31+2.72*i/16,-1.8+6.6*j/20,0)
       include(-4.25+8.5*i/16,Math.min(0,d),Y*clamp((-d-1.8)/2.25))
       include(-7.92+5.33*i/16,1.5+2.47*j/20,0)
     }
@@ -400,6 +421,8 @@ function visit(world,local,yaw,front,right){
         return p
       }
       const frost=new T.MeshStandardMaterial({color:0x698385,roughness:.7,transparent:true,opacity:.88})
+      const push=panel(root,metal,plate.x-.052,plate.h,-plate.d,.013,.099,.127)
+      if(mounted)button=push
       for(const p of panes)panel(root,p.frosted?frost:clear,p.x,p.y+p.h/2,-p.d,p.w,p.h,p.t)
       const up=new T.Vector3(0,1,0)
       for(const [a,b,r] of rods){
@@ -442,7 +465,7 @@ function visit(world,local,yaw,front,right){
           parent.removeEventListener('removed',release)
           covers.delete(root)
           for(const item of root.children)if(item.isLight)item.dispose?.()
-          if(mount===parent){mount=origin=terrain=null;base=undefined}
+          if(mount===parent){mount=origin=terrain=button=null;base=undefined;holdUntil=0}
         })
       }
       unit.addEventListener('dispose',()=>{metal.dispose();clear.dispose();frost.dispose()})

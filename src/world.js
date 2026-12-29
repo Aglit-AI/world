@@ -995,6 +995,96 @@ function setParticleBudget() {
 // Rain and puddles use the same camera-relative transform. Select across
 // all mounted roots before writing either caller's four shader slots.
 export const rainCoverLimit = 4;
+// Nearby solid roofs intercept precipitation independently of whose
+// doorway or map is active. World metres, including the district offset.
+// A single cached height field serves both drops and rain on paving.
+import {covers as roofContains,surfaceOf as roofSurface} from './climb/solids.js';
+const roofN=128, roofSpan=40, roofStep=roofSpan/roofN, emptySky=-1e8;
+const makeRoofGrid=()=>new Float32Array(roofN*roofN).fill(emptySky);
+const rainGrid=new THREE.DataTexture(makeRoofGrid(),roofN,roofN,THREE.RedFormat,THREE.FloatType);
+rainGrid.minFilter=rainGrid.magFilter=THREE.NearestFilter;
+rainGrid.generateMipmaps=false;
+rainGrid.needsUpdate=true;
+const gridRect=new THREE.Vector3();
+export const roofWeatherUniforms={uRoofGrid:{value:rainGrid},uRoofRect:{value:gridRect}};
+export const roofWeatherShader=`
+ uniform sampler2D uRoofGrid;
+ uniform vec3 uRoofRect;
+ bool roofAbove(vec3 worldPos){
+   if(uRoofRect.z<=0.0)return false;
+   vec2 uv=(worldPos.xz-uRoofRect.xy)*uRoofRect.z;
+   if(any(lessThan(uv,vec2(0.0)))||any(greaterThanEqual(uv,vec2(1.0))))return false;
+   return worldPos.y<texture2D(uRoofGrid,uv).r;
+ }`;
+let pendingHeights=makeRoofGrid(),roofOwner=null,roofRevision=-1,roofWork=null,nextRoofCheck=0;
+function shelteredColumn(p){
+  if(!p||!gridRect.z)return false;
+  const i=Math.floor((p.x-gridRect.x)/roofStep),j=Math.floor((p.z-gridRect.y)/roofStep);
+  return i>=0&&j>=0&&i<roofN&&j<roofN&&p.y<rainGrid.image.data[j*roofN+i];
+}
+function updateRoofGrid(active){
+  const owner=active?G.sys.real?.rainRoofs:null;
+  const eye=camera.position;
+  if(owner!==roofOwner||Math.abs(eye.x-gridRect.x-roofSpan/2)>roofSpan||
+     Math.abs(eye.z-gridRect.y-roofSpan/2)>roofSpan){
+    if(owner!==roofOwner||gridRect.z){
+      roofOwner=owner;gridRect.z=0;roofWork=null;nextRoofCheck=0;
+    }
+  }
+  if(!owner)return;
+  const now=performance.now();
+  if(roofWork&&(Math.abs(eye.x-roofWork.x-roofSpan/2)>roofSpan/2||
+                Math.abs(eye.z-roofWork.z-roofSpan/2)>roofSpan/2))roofWork=null;
+  if(!roofWork){
+    const revision=owner.revision();
+    if(gridRect.z&&now<nextRoofCheck)return;
+    if(gridRect.z&&revision===roofRevision&&Math.abs(eye.x-gridRect.x-roofSpan/2)<2.5&&
+       Math.abs(eye.z-gridRect.y-roofSpan/2)<2.5)return;
+    const x=Math.round(eye.x/roofStep)*roofStep-roofSpan/2;
+    const z=Math.round(eye.z/roofStep)*roofStep-roofSpan/2;
+    const unique=new Set();
+    owner.near(x+roofSpan/2,z+roofSpan/2,roofSpan/2,q=>{
+      if(q.kind==='roof'&&Number.isFinite(q.top)&&!q.stair)unique.add(q);
+    });
+    pendingHeights.fill(emptySky);
+    roofWork={x,z,revision,roofs:[...unique],index:0,row:-1};
+    nextRoofCheck=now+200;
+  }
+  // A partial rebuild is never visible. Continue across frames, keeping
+  // the last complete tile at its original coordinates during a walk.
+  const work=roofWork,{x,z,roofs}=work;
+  let checks=0;
+  while(work.index<roofs.length){
+    const q=roofs[work.index];
+    const rx=q.r??(Math.abs(q.hx*q.c)+Math.abs(q.hz*q.s));
+    const rz=q.r??(Math.abs(q.hx*q.s)+Math.abs(q.hz*q.c));
+    const i0=Math.max(0,Math.floor((q.x-rx-x)/roofStep));
+    const i1=Math.min(roofN-1,Math.floor((q.x+rx-x)/roofStep));
+    const end=Math.min(roofN-1,Math.floor((q.z+rz-z)/roofStep));
+    if(work.row<0)work.row=Math.max(0,Math.floor((q.z-rz-z)/roofStep));
+    while(work.row<=end&&i0<=i1){
+      const j=work.row++,b=z+(j+.5)*roofStep;
+      for(let i=i0;i<=i1;i++){
+        const a=x+(i+.5)*roofStep;
+        if(!roofContains(q,a,b))continue;
+        const h=q.sampleTop?q.sampleTop(a,b):q.ridge||q.tilt||q.dome?roofSurface(q,a,b):q.top;
+        const n=j*roofN+i;
+        if(Number.isFinite(h)&&h>pendingHeights[n])pendingHeights[n]=h;
+      }
+      checks+=i1-i0+1;
+      if(checks>=512){
+        if(performance.now()-now>1.5)return;
+        checks=0;
+      }
+    }
+    work.index++;work.row=-1;
+    if(work.index%32===0&&performance.now()-now>1.5)return;
+  }
+  const old=rainGrid.image.data;
+  rainGrid.image.data=pendingHeights;pendingHeights=old;rainGrid.needsUpdate=true;
+  gridRect.set(x,z,1/roofSpan);roofRevision=work.revision;roofWork=null;
+}
+
 const rainInverse = new THREE.Matrix4(), rainEye = new THREE.Vector3(), rainFeet = new THREE.Vector3();
 function rainPick() {
   return { id: -1, score: Infinity, inverse: new THREE.Matrix4(), x: 0, y: 0, z: 0, w: 0, h: 0, t: 0 };
@@ -1092,6 +1182,7 @@ function buildWeatherParticles() {
   geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   wxU = {
+    ...roofWeatherUniforms,
     uCoverCount: { value: 0 },
     uRainBox: { value: Array.from({length: rainCoverLimit}, () => new THREE.Matrix4()) },
     uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(40, 24, 40) }, uOffset: { value: new THREE.Vector3() },
@@ -1103,6 +1194,7 @@ function buildWeatherParticles() {
     vertexShader: /* glsl */`
       attribute float aRnd;
       uniform vec3 uCam, uBox, uOffset;
+      ${roofWeatherShader}
       uniform int uCoverCount;
       uniform mat4 uRainBox[${rainCoverLimit}];
       uniform float uTime, uSize, uViewH, uSway, uLimit;
@@ -1120,6 +1212,7 @@ function buildWeatherParticles() {
           float edge = q.w < 0.0 ? dot(q.xz, q.xz) : max(abs(q.x), abs(q.z));
           if (max(edge, abs(q.y)) <= 1.0) vFade = 0.0;
         }
+        if (roofAbove(p + uCam)) vFade = 0.0;
         vRnd = aRnd;
         vec4 mv = viewMatrix * vec4(p + uCam, 1.0);
         gl_Position = projectionMatrix * mv;
@@ -1204,6 +1297,8 @@ function updateWeather(dt, playing) {
     }
   } else if (want) wxK += clamp(much - wxK, -dt * 0.25, dt * 0.25);
   wxPoints.visible = false;
+  const wetSky=wxType==='rain'&&wxK>.001&&G.settings.rainEffects!=='off';
+  updateRoofGrid(wetSky);
   if (wxType !== null && wxK > 0.001) {
     const d = WX[wxType], rain = wxType === 'rain';
     // Keep the forecast and game rules intact. A hidden batch still moves
@@ -1213,7 +1308,13 @@ function updateWeather(dt, playing) {
     // The player can stay outdoors on the library steps while an
     // inspection moves the camera inside. Leave local weather unchanged.
     const indoorView = G.sys.real && G.dialogue?.active && DIALOGUES[G.dialogue.id]?.indoorView;
-    wxPoints.visible = !wxRoof && !indoorView && !(rain && G.settings.rainEffects === 'off') && wxU.uOpacity.value >= 0.01;
+    const localRain=rain&&wetSky&&!!G.sys.real&&!G.sys.real.underwater;
+    updateRainCovers(localRain);
+    // Existing opt-in prisms remain exact even while the surrounding
+    // tile warms up. Keep legacy shelter for unsupported interior views.
+    const clipped=localRain&&(shelteredColumn(camera.position)||shelteredColumn(G.player?.pos)||
+      (wxU.uCoverCount.value>0&&(eyeRoof.id!==-1||feetRoof.id!==-1)));
+    wxPoints.visible = ((!wxRoof&&!indoorView)||clipped) && (!rain||wetSky) && wxU.uOpacity.value >= 0.01;
     if (wxPoints.visible) {
       if (rain) {
         const target = G.settings.rainEffects === 'full' ? 1 : G.sys.quality?.rainBudget ?? 1;
@@ -1225,7 +1326,6 @@ function updateWeather(dt, playing) {
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
     wxU.uCam.value.copy(camera.position);
-    updateRainCovers(rain && wxPoints.visible);
     // Match the 3D target instead of oversizing each streak on reduced-resolution frames.
     wxU.uLimit.value = rain ? 36 + 54 * rainDensity : 90;
     wxU.uViewH.value = renderer.domElement.height * (rain || wxType === 'snow' ? stage.getLook()?.stats.scale ?? 1 : 1);

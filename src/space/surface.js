@@ -25,23 +25,16 @@ export function surface(G,observer,signal){
   const look=new T.Quaternion(),tmp=new T.Quaternion(),eye=new T.PerspectiveCamera(45,1,.12,2e6);
   let arcs,body,mesh,patch,walk,lat,lon,h=Infinity,floor=0,walking=false,hold=0;
   let aim=false,pitch=0,yaw=0,vertical=0,jump=0,lastFloor=0,groundedAt=null;
-  const pad=new T.Vector3(),relative=new T.Vector3(),drift=new T.Vector3();
+  const relative=new T.Vector3(),drift=new T.Vector3();
   const rig=new T.Group(),northUp=new T.Vector3(0,1,0),actors=new T.Group();
-  const parking=new T.Vector3(),frame=new T.Quaternion(),start=new T.Vector3();
-  let settle=0,mountHeading=null,exiting=false;
-  // Keep the landing pad fixed relative to the approach heading.
-  function padOffset(){
-    return parking.set(5,0,-10).applyAxisAngle(northUp,yaw);
-  }
-  function park(){
-    pad.copy(relative).addScaledVector(padOffset().applyQuaternion(basis),.001);
-  }
+  const frame=new T.Quaternion(),start=new T.Vector3();
+  let cadence=1,walkRate=0,settle=0,mountHeading=null;
   // The foreground belongs to the same player throughout a flight.
   function clear(){
     rig.removeFromParent();rig.clear();actors.clear();settle=0;mountHeading=null;
     deck?.dispose();deck=null;arcs?.dispose();arcs=null;
-    patch?.dispose();patch=walk=body=mesh=null;walking=aim=exiting=false;
-    h=Infinity;hold=vertical=jump=0;groundedAt=null;
+    patch?.dispose();patch=walk=body=mesh=null;walking=aim=false;
+    h=Infinity;walkRate=hold=vertical=jump=0;groundedAt=null;
   }
   function coordinates(){
     point.copy(up).applyQuaternion(tmp.copy(axes.quaternion).invert());
@@ -116,7 +109,7 @@ export function surface(G,observer,signal){
     relative.copy(up).multiplyScalar(floor);
     observer.copy(center).add(relative);
     yaw=0;pitch=-.16;walking=true;aim=false;
-    groundedAt=site;settle=1;park();
+    groundedAt=site;settle=1;
     camera.quaternion.copy(basis).multiply(tmp.setFromEuler(angle.set(pitch,yaw,0)));
   }
   // The small vector is saved in the body's rotating frame. This keeps
@@ -128,7 +121,7 @@ export function surface(G,observer,signal){
     locate(relative.length());lastFloor=floor;
     walking=onFoot&&hasGround(b);
     if(walking||h<0){relative.setLength(floor);h=0;}
-    if(walking){settle=1;park();}
+    if(walking){settle=1;}
     observer.copy(center).add(relative);
   }
   // Frame transport uses the rotating body. Integrate small motion relative
@@ -144,7 +137,7 @@ export function surface(G,observer,signal){
       if(!b.center)orient(axes,b.id,date);
       if(!state.free){
         old.premultiply(axes.quaternion);
-        relative.applyQuaternion(old);pad.applyQuaternion(old);velocity.applyQuaternion(old);
+        relative.applyQuaternion(old);velocity.applyQuaternion(old);
       }
       center.copy(position(b,date));
     }
@@ -178,14 +171,18 @@ export function surface(G,observer,signal){
     const ride=G.player.ride;
     const liftOff=rocketLift(ride,it,h*1000);
     if(walking){
-      if(it.jump)vertical=2.2;
+      if(it.jump&&!jump)vertical=2.2;
       hold=ride?.space&&!ride.rocket&&it.jumpHeld?hold+dt:0;
       const g=gravity(b,(floor-b.radius)*1000+jump)||9.81;
-      jump=Math.max(0,jump+vertical*dt-.5*g*dt*dt);
-      vertical=jump?vertical-g*dt:0;
+      // Dynamic similarity (v²/gL) at fixed stride length. Preserve vehicle
+      // handling and bound the game pace on asteroids and massive bodies.
+      cadence=ride?.space?1:clamp(Math.sqrt(g/9.80665),.12,1.5);
+      if(jump||vertical){
+        jump+=vertical*dt-.5*g*dt*dt;
+        vertical-=g*dt;
+      }
       if(liftOff||hold>.24){
-        exiting=false;
-        walking=false;hold=vertical=jump=0;groundedAt=null;
+        walking=false;walkRate=hold=vertical=jump=0;groundedAt=null;
         velocity.copy(up).multiplyScalar(.004);
       }
     }
@@ -194,7 +191,19 @@ export function surface(G,observer,signal){
       state.free=false;
       input.setScalar(0);
       drift.set(it.moveX,0,-it.moveZ).clampLength(0,1).applyAxisAngle(point.set(0,1,0),yaw).applyQuaternion(basis);
-      relative.addScaledVector(drift,dt*.0045*speed).setLength(floor);
+      const pace=.0045*speed*cadence;
+      walkRate=drift.length()*pace;
+      relative.addScaledVector(drift,dt*pace).setLength(floor);
+      // A ballistic arc is relative to the launch radius, not the changing
+      // ground. Compare both points on the same loaded terrain revision.
+      if(jump||vertical){
+        const launchFloor=floor;
+        up.copy(relative).normalize();
+        coordinates();
+        const next=b.radius+patch.elevation(lat,lon)*.001;
+        jump=Math.max(0,jump+(launchFloor-next)*1000);
+        if(!jump)vertical=0;
+      }
       observer.copy(center).add(relative);
       velocity.setScalar(0);
       return;
@@ -237,8 +246,7 @@ export function surface(G,observer,signal){
     }else if(walking||h<.00005){
       const inward=velocity.dot(up);
       if(!walking&&inward<=0&&(!G.intent.jumpHeld||G.player.ride?.rocket)){
-        exiting=!!G.player.ride?.rocket;
-        relative.setLength(floor);park();
+        relative.setLength(floor);
         walking=true;state.free=false;
         velocity.setScalar(0);
       }else if(inward<0)velocity.addScaledVector(up,-inward);
@@ -246,7 +254,7 @@ export function surface(G,observer,signal){
     }
     observer.copy(center).add(relative);
   }
-  function draw(renderer,camera,dt,ship,bear,riding,chase,rider,pose){
+  function draw(renderer,camera,dt,bear,riding,chase,rider,pose){
     if(deck){
       deck.draw(renderer,camera,local,h,lat,lon,dt,pose,riding);
       arcs?.draw(renderer,camera,axes,relative,body.radius);
@@ -256,9 +264,6 @@ export function surface(G,observer,signal){
     patch.update(lat,lon,h);
     const {scene,sun,land}=patch;
     const it=G.intent,offset=land.position,close=h<.48;
-    const fit=Math.max(1,Math.sqrt(.88/camera.aspect));
-    // Contact changes the physics immediately. Let the camera move from
-    // the ship to the traveller over time, independently of impact speed.
     settle=clamp(settle+(walking?1:-1)*Math.min(dt,.08)/1.45,0,1);
     const landMix=smooth(settle,0,1),morph=1-smooth(h,.04,.48);
     const near=1-smooth(Math.log1p(h*40),.15,Math.log1p(.48*40));
@@ -272,38 +277,16 @@ export function surface(G,observer,signal){
     sun.intensity=2.55*smooth(sun.position.y,-.07,.08);
     patch.fill.intensity=1.15+.54*(1-sun.intensity/2.55);
     actors.visible=walking;
-    if(walking)parking.subVectors(pad,relative).applyQuaternion(local).multiplyScalar(1000);
-    else padOffset().multiplyScalar(1-smooth(h,.004,.035));
-    const ground=close?under(parking.x,parking.z):0;
-    const seat=riding ? .31 : 11*morph+ground;
-    // Project the exact chase pose at the seam and then swing the ship
-    // upright. Keep camera and hull centred together until disembarkation.
-    if(riding)eye.position.copy(pose.saddle).negate();
-    else eye.position.copy(pose.position).negate();
-    eye.position.lerp(point.set(0,riding?1.2:1,riding?9:44*fit),near)
+    eye.position.copy(pose.saddle).negate().lerp(point.set(0,1.2,9),near)
       .lerp(point.set(0,0,7.8),landMix)
       .multiplyScalar(Math.tan(Math.PI/8)/Math.tan(camera.fov*rad/2)).applyQuaternion(eye.quaternion);
-    if(!riding)eye.position.addScaledVector(point.set(parking.x,0,parking.z),1-landMix);
-    eye.position.y+=1000*h+seat*(1-landMix)+(1.5+jump*.6)*landMix;
+    eye.position.y+=1000*h+.31*(1-landMix)+(1.5+jump*.6)*landMix;
     eye.position.y=Math.max(eye.position.y,under(eye.position.x,eye.position.z)+.75);
     const saved=renderer.autoClear;
     try{
       renderer.autoClear=false;renderer.clearDepth();
       if(!close){renderer.render(scene,eye);return false;}
-      rig.add(ship,bear);
-      ship.position.set(parking.x,ground+11*morph+h*1000,parking.z);
-      ship.quaternion.copy(eye.quaternion).multiply(pose.rotation);
-      // Level for the landing legs only on final approach. Hold the same
-      // turn axis through a nose-down vertical descent, including at 180°.
-      const flare=1-smooth(h,.006,.095);
-      if(flare){
-        point.copy(northUp).applyQuaternion(ship.quaternion);
-        const turn=Math.acos(clamp(point.y,-1,1));
-        point.cross(northUp);
-        if(point.lengthSq()<1e-6)point.set(1,0,0).applyAxisAngle(northUp,yaw);
-        ship.quaternion.premultiply(tmp.setFromAxisAngle(point.normalize(),turn*flare));
-      }
-      ship.userData.burn(pose.power*smooth(h,0,.014),pose.time);
+      rig.add(bear);
       if(bear.visible){
         // Carry the actual flight attitude through the change of render
         // scale. Level only for ground clearance in the last two metres.
@@ -316,7 +299,7 @@ export function surface(G,observer,signal){
           mountHeading+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*9));
         }
         bear.quaternion.slerp(frame.setFromAxisAngle(northUp,mountHeading),1-smooth(h,.0005,.002));
-        bear.position.set(riding?0:-3,h*1000+.31,0);
+        bear.position.set(riding?0:-3,h*1000+.31+(walking&&!riding?under(-3,0):0),0);
         if(!riding){
           // Match the chase companion's screen position at the seam.
           point.copy(pose.companion).multiplyScalar(Math.tan(Math.PI/8)/Math.tan(camera.fov*rad/2))
@@ -328,21 +311,17 @@ export function surface(G,observer,signal){
       if(actors.visible){
         land.add(bear);bear.position.sub(offset);
         const alt=walking?jump:1000*h;
-        // Let the traveller emerge from the cabin while the same camera
-        // eases down to walking height. A map spawn is already on foot.
-        const leave=exiting&&!riding?1-smooth(settle,0,.72):0;
-        if(!leave)exiting=false;
-        walk(parking.x*leave-offset.x,parking.z*leave-offset.z,yaw,walking?it.moveZ:0,walking?it.moveX:0,dt,
-          bear,alt+13*leave,vertical,riding,()=>renderer.render(scene,eye));
+        walk(-offset.x,-offset.z,yaw,walking?it.moveZ:0,walking?it.moveX:0,dt,
+          bear,alt,vertical,riding,cadence,()=>renderer.render(scene,eye));
       }else if(riding)rider(dt,()=>renderer.render(scene,eye));
       else renderer.render(scene,eye);
       return true;
     }finally{
-      if(close)chase.stage.add(ship,bear);
+      if(close)chase.stage.add(bear);
       renderer.autoClear=saved;
     }
   }
   return {prepare,finish,draw,spawn,approach,resume,clear,get body(){return body;},get walking(){return walking;},
-    get site(){return groundedAt;},get height(){return h;},get up(){return up;},get floor(){return floor;},
+    get walkRate(){return walkRate;},get site(){return groundedAt;},get height(){return h;},get up(){return up;},get floor(){return floor;},
     get feature(){return arcs?.feature;},get axes(){return axes;},get anchored(){return aim;},get relative(){return relative;}};
 }

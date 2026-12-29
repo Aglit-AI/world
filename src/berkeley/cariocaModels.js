@@ -1,10 +1,24 @@
 import * as T from 'three';
+import {G} from '../core.js';
+import {addBench} from '../benches.js';
 import {sculpture,reliefFinish} from './artGeometry.js';
 
 // Sculptural studies in World metres. See cariocaArt for artwork, artist,
 // material and location sources. Relief and fine detail are interpretive.
 // Each model remains local to its own loaded cell.
 const tau=2*Math.PI;
+// Passeio Público, Rio. Rectified inside OSM 1072074978, approaches
+// 1072074976/7. One keyed paving mask for the resident garden batch.
+const passeio={yaw:-2.168,left:-17.8,right:20.7,back:-19.88,front:-7.65,toe:-3,axes:[-7.62,10.72],half:2.4};
+carioca.pavingOutline=id=>{
+  if(id!=='carioca-368659554')return;
+  const {yaw,left,right,back,front,toe,axes:[a,b],half:w}=passeio;
+  return [[left,back],[right,back],[right,front],[b+w,front],[b+w,toe],[b-w,toe],
+    [b-w,-2.7],[a+w,-2.7],
+    [a+w,toe],[a-w,toe],[a-w,front],[left,front]]
+    .map(([u,v])=>[u*cos(yaw)+v*sin(yaw),v*cos(yaw)-u*sin(yaw)]);
+};
+
 const {cos,sin,PI}=Math;
 
 const radial=(a,r,y)=>[r*sin(a),y,r*cos(a)];
@@ -12,7 +26,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function carioca({id,x,z,work},ground,{parent},store,offset){
+export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1];
   const cream='#e1d4ba',grey='#92908b';
@@ -1152,12 +1166,112 @@ export function carioca({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'carioca-368659554':{
-      const t=-2.168,c='#425b4c',d='#2a4236',l='#658976';
+      const t=passeio.yaw,c='#425b4c',d='#2a4236',l='#658976';
       frame(0,0,t);
       // OSM 368659554, facing footway 1072002259. Estimated courses,
       // planted mound and ironwork from frontal and return views, including
       // https://f.i.uol.com.br/fotografia/2025/08/11/1754948472689a6378a9b83_1754948472_3x2_rt.jpg
-      // Keep mapped flights 1072074976/7 and the rear terrace outside this plinth.
+      // Public belvedere, outside throughout. The long OSM lines include
+      // the garden approaches. Only the last run climbs beside the bank.
+      // https://ogimg.infoglobo.com.br/in/22103625-68a-a6a/FT1086A/420/passeio-publico.jpg
+      // https://hpip.org/pt/Heritage/Details/845
+      if(!outlineOnly){
+        const {left,right,front,back,toe,axes,half}=passeio;
+        const stone='#beb7a8',edge='#d7d1c4',metal='#36433f',ashlar='#948e83';
+        const width=right-left,depth=front-back,m=(left+right)/2,n=(front+back)/2;
+        let low=-.4,top=1.3;
+        for(let i=0;i<=20;i++)for(let j=0;j<=7;j++){
+          const h=grade(left+width*i/20,back+depth*j/7);
+          top=Math.max(top,h+.12);low=Math.min(low,h-.24);
+        }
+        for(const a of axes){
+          const start=grade(a,toe);
+          top=Math.max(top,start+1.3);
+          low=Math.min(low,start-.55);
+        }
+        function mass(a,b,w,d,h,ink){
+          block(a,(low+h)/2,b,w,h-low,d,ink);
+          contact(a,b,w,d,h,0,low,'roof');
+        }
+        // A single supported surface with stone inset panels. No doubled
+        // road or second raised floor under the patterned walking field.
+        block(m,(low+top-.045)/2,n,width,top-.045-low,depth,ashlar);
+        block(m,top-.025,n,width,.04,depth,edge);
+        for(const k of sides){
+          block(m,top-.0025,n+k*(depth-.5)/2,width,.005,.5,stone);
+          block(m+k*(width-.5)/2,top-.0025,n,.5,.005,depth-1,stone);
+        }
+        contact(m,n,width,depth,top,0,low,'roof');
+        const dx=(width-1)/48,dz=(depth-1)/14;
+        for(let i=0;i<48;i++)for(let j=0;j<14;j++){
+          const a=left+.5+i*dx,b=back+.5+j*dz;
+          face([[a,top,b],[a,top,b+dz],[a+dx,top,b+dz],[a+dx,top,b]],
+            (i+j)%2?'#827f78':'#d1cabc');
+        }
+        for(const a of axes){
+          const start=grade(a,toe),count=Math.max(8,Math.ceil((top-start)/.17));
+          const run=(toe-front)/count,rise=(top-start)/count;
+          for(let i=0;i<count;i++){
+            const b=toe-run*(i+.5),h=start+rise*(i+1);
+            mass(a,b,2*half,run,h,i%2?stone:'#b2aea5');
+            block(a,h-.035,b+run/2+.004,2*half,.07,.008,edge);
+            for(const k of sides){
+              const u=a+k*(half-.15);
+              block(u,h+.09,b,.3,.18,run,ashlar);
+              const end=i===0||i===count-1;
+              if(end){
+                block(u,h+.54,b,.32,.74,.32,stone);
+                block(u,h+.95,b,.39,.08,.39,edge);
+              }else{
+                disk(u,b,h+.18,.24,.104,edge,.06,8);
+                disk(u,b,h+.42,.17,.06,stone,.114,8);
+                disk(u,b,h+.59,.23,.114,edge,.057,8);
+              }
+              contact(u,b,.34,run,h+(end ? .99:.94),0,h);
+            }
+          }
+          for(const k of sides){
+            const u=a+k*(half-.15);
+            bar([u,start+rise+.87,toe-run/2],[u,top+.87,front+run/2],.28,.14,edge);
+          }
+        }
+        // Central masonry behind the fountain. The iron screen keeps the
+        // ornamental bank separate from the through route above it.
+        mass((axes[0]+axes[1])/2,(front-2.7)/2,axes[1]-axes[0]-2*half,-2.7-front,top,stone);
+        function screen(a,b,w,side=false){
+          const beam=(u,h,len,height,d,ink)=>block(a+(side?0:u),top+h,b+(side?u:0),
+            side?d:len,height,side?len:d,ink);
+          beam(0,.085,w,.17,.28,stone);
+          for(const h of [.25,.91,1.02])beam(0,h,w,.045,.066,metal);
+          const bays=Math.ceil(w/2.3);
+          for(let i=0;i<=bays*9;i++){
+            const pier=i%9===0;
+            beam(w*(i/(bays*9)-.5),.61,pier ? .085:.027,pier ? .92:.81,pier ? .085:.027,metal);
+          }
+          contact(a,b,side?.28:w,side?w:.28,top+1.07,0,top);
+        }
+        screen(m,back+.15,width);
+        for(const a of [left+.15,right-.15])screen(a,n,depth-.56,true);
+        const [a,b]=axes;
+        for(const [u,v] of [[left,a-half],[a+half,b-half],[b+half,right]])
+          screen((u+v)/2,front-.15,v-u);
+        for(const u of axes){
+          const v=back+1.65;
+          for(const k of sides)block(u+k*.93,top+.18,v,.31,.36,.52,ashlar);
+          block(u,top+.44,v,2.78,.16,.64,edge);
+          contact(u,v,2.78,.64,top+.52,0,top);
+          if(store&&offset){
+            const ct=cos(t),st=sin(t);
+            const matrix=new T.Matrix4().makeRotationY(t).setPosition(x+u*ct+v*st,base+top,z+v*ct-u*st);
+            addBench(parent,matrix,offset,{get inside(){
+              const p=G.player?.pos;
+              if(!p||Math.abs(p.y-offset.y-base-top)>.65)return false;
+              const X=p.x-offset.x-x,Z=p.z-offset.z-z,f=X*st+Z*ct-v;
+              return Math.abs(X*ct-Z*st-u)<=1.1&&((G.player.seat?.bench&&Math.abs(f)<.16)||(f>=.8&&f<=1.26));
+            }});
+          }
+        }
+      }
       const center=-1.824,panels=24,half=PI/(2*panels);
       const arc=(u,r,h)=>[r*sin((u-.5)*PI),h,r*cos((u-.5)*PI)+center];
       const toe=4.43,lip=4.298,inside=3.99,bed=.179,cap=.724;

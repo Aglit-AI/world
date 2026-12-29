@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {kpFinish} from './kpFinish.js';
 
 // Work from local patterns, never a list of cities. Nearby street names
 // describe historic lanes even where individual buildings are unmapped.
@@ -196,6 +197,8 @@ const finishes={
 const slateRoof=['#454e58','#646a72','#495767','#6a7175','#576168','#4f555e','#686967','#4f5867'];
 const brickCoat=['#a75f4c','#b7735e','#ad6752','#975846'];
 export function palette(b,style,seed=b.seed){
+  const localStock=b.kp&&kpFinish(b,seed);
+  if(localStock)return localStock;
   const s=schemes[b.design];
   const look=s?{coat:b.colour||s[0][style%3],tile:s[1],frame:s[2],
     mode:b.design==='hall'?'temple':['court','timber','compact'].includes(b.design)?'simple':'flat'}:{};

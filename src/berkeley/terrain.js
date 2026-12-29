@@ -9,6 +9,59 @@ import * as T from 'three';
 
 import {N} from './projection.js';
 
+// Cold arrival around Mansudae. Terrarium z14 from elevation-tiles-prod,
+// 100 m lattice, median of nine returns at 16 m spacing, rounded to metres.
+// The regular 10 m mesh samples this only until the local DEM arrives.
+// Keep the temporary surface out of elevation reports and other districts.
+let pyongyangGrid;
+function pyongyangApproach(u,v){
+  const x=(u-13915.156024889)*19.00023,z=(v-6259.738752705)*19.00023;
+  const radius=Math.hypot(x,z);
+  if(radius>=55)return;
+  if(!pyongyangGrid)pyongyangGrid=atob(
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAaYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgXWdlWz4yLCggHh8iHBocHCUnKygkYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYCYuRmR5hHBVNi4rLCkoIyAbHCkkJyUkISAjJywxYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAUFh0gJTFKZ3yOeVg6Ki0sKyckHxwaIh8nIx8eHx8hJiUmLTc9YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAbFxUXHB0nNk5dZG9zVzUqLCgiISQiIRYlHR0eGyEfIishJSYnLi85P2BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYBgbGxgUFBkaHSc3R1JHVl9LLyQsIiAgHR8pGB4WGh4fIB4mMiUvMTMzNzpOYXmJYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYCMeGxcVFRMUGickIzU5PDtGSDwpJiooIx4bGhcaFxgdJSQpIyQnKzpDRD06Rl98i3toR2BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYCQhJScgGhUTFBUdLDQnKDI5MjhALychIygnKSQZGRkZGx0eJC0nMCcsMT1SUE1acIJ6YEg+LSVgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAgHhweIyYaExUUFh80MCYqLzgwMDMpJSIfICEcHhcXGRYaJScnKjA+NDIyRFhmZW5+cFxKOS8oIBRgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAxLCQeHRkdHhcTFxQZJjMlHiMqLS0tMC8zKCYlHx8eGBYYGCAtNjQ0NkxAMTA+V29xbGhYRjQtLiAbFxEUYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgLyglKSUjHRgWFRYTFBclKiAcJSIpKSotMzQ4LyIhIiQeGRQZKDtEQUNGRzs9ODpIWlZRRj8xLScpIh0VFhYTYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgGx8hIiQnKCgjGxYVEhETFR4iGxofICgnJSUoLz44JSwvMCohExwtR1paVFZPRj9JNDU9PDo3Mi4sJSQfFhQSEhEPC2BgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYBcZGR0gJSgkJiomHhkOERIUFhscHiAiJSEkLDIuNjAuN0RDNSYWFi08W2lkUj88NTksKS8xMCkoIyIjIBoWExITDg4IEGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAaHCEgHiAqJyMiJichGg8QFRQVGhoeIyQiISYtKS8yODtJXVZGJxgVJzVNVEs9ODcuLiYkJyclJiciIBwaGBcTFA4RExANDmBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAXICYjJCYiJjAyIx4cHx0YEBMTERUgIh8iHRwdISAkLEFNVl1oTC8mFhodMzQvLiwnLCQjIiMhIyIhHyEbGhYVExcPEBETDw8SEA1gYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgEBUbGx4hISksKi0kIBoYFRQRFBYSFx0eHRwaGxsfICUxRmNvdG1NNSMaFhgeJCQmJSQiICEfHyEoIiAhJSQWFhQTFBQQEBAQCw4OEBBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAoLExcXGRohKC0jJyEeIBoXFBISFBIUGhoXGBgcJCUmLDlKW1ZUUUEsHxUUFhseIiAeICEeHh0aIyciHyUtKhsWFBMVERIRDw8PDhQSExFgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAPCwoNFBcYIyMtJx0eIRwhIh4TFRMWExEYFRcZHyMpKzA3REtAOTw3LSQeGRERFxofHx4bHRwdHBkhKiIfJTAjHBgZGBQRDw0TERIPExISEBdgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgDAsLDA0RGB8nKS0lHhkcFhsWFxMRExQTExQWFyIuJikzREQ5NCsqKSUjHRkWFBYYGBkeGRgcGhoXGBwdHRskJx0cFxkYFg8REhAREQ0QEhENDxFgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYA0JDQ8KEBIfJyQmJyUmIBcVFBQQEBAXFBMVFx0eJCorM0FHOCcjIyAgHh8aFRsVFRMYGRgYFRgVFhYVFxobGx4fGhkcGhUZCxESERIQDg0PDg4PEA5gYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgCA4ODQwPDRwbHSgqJCEfGRsVEREREBIUFxoeHDAsPUQ+PDItJSUdGhobGxkWFRcXGhYcFxYXHBcUFR4XGRkYHiMfIiIdFBUUDw4UEhUSDg8PDg4QDGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYAwICA4NDQoMFRomKS0iIx8eIBwWEhEPFRUbHyk8RkVEQDElJR8dGxsZFxogHRMWExgZFxgWFRYUFhUVFRsZGR4fIycjGhkYGBwZIh4YFQ4KDQ8PDwwOD2BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAHCwcKCwsJDQ4UHiYhIiAkIh8oIhkRDxEXGh0rRlZUPC8oIBwdFxIWFxcUFBsWERcUEhQVFRUWFhUTFRQXGRocGiEoJyAcGx4iKyArJiMcDwwNDg8OEQwOEGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgDAoLCgYKCQ4KDxUgHhkeHCMbGSUkHhEOExgmMkVXUDwrIiAbGRERERMTExYUGBUPEhIVFhoZFxYVFBYXHh4YGSAfHSMkHyMmLiwnKCYpHxsREAwPDw4NCw4PDmBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGAKDgsKCw0MCg4TFB8eGhggHxoaJCUaEA0RIjJQX1U3KigfGREQEhMTDw8RFRITEhQWFRUSERQVFRkcGRwjIR0cIiMjIycpKS8zLSkmKSUbFQ0RCBIODA4ICwsNYGBgYGBgYGBgYGBgYGBgYGBgYGBgDQsJDw4NDgwLER4cGRcZHyAfFxYoGA8OERU2SUdALyQkHxUUDxASERETDREQFRYPDg8UExIWHSIiJB4fIyglHB4aHyYrLCsqLi4qJh8jIRkTEhILDwwNDQgMDhIOYGBgYGBgYGBgYGBgYGBgYGBgYAgLCQkKDw0NDAkPHRMRGCEmGx4WERkPDQ8QI0ZONywjHR4dFBAVFxMREg8VFxQXFhMSEBIWFBcaIScmIicvKSkgGh8dIygqKyMoLCQcGCEeGRMTEg0NDg0PCQ4QDg0LYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgCQkJCw8MDAsLCw0dExUdJiUXFRwTDg8PDhU4RTUnIBobFRMVFxESFhgXHTE6HhQVFxkfGhsXExccIysuOj4sKCEfICAkHyYnHiAkIBkTGR4cGhgVBwENDw8QBAsODgtgYGBgYGBgYGBgYGBgYGBgYAsJBwgLDQwNCgwLDxYWEx4nJBQUIB0PDA0PFjQ4JB4fGxUTEg8PDRUYIyIfLScbFx0gLygbGhcYFhgiICgwKyIgHyUkHR8ZJCIdFhwfHBIaGhkcHR0NEAwIDg4JDA0ODAlgYGBgYGBgYGBgYGBgYGATCQsLCwoMDQwPDAQKDxASGB0aERUkIAwODwseMioeGB8aFBQWDhERESYeGx8hJyQcHx8nKBwfGh0XGBsbIC4wJikoJCAbFxQhIB8XFBcTEhgVFBwfHg4PCA8NDAsLDBEMCwtgYGBgYGBg' +
+    'YGBgYGBgYBEQCggNCwgKDAsKDQwODxEQEBAPGhsYEA0MDxogIB0aKBseHxoRERAaHh8aICskJCQaHSMhGiEkJh4ZFB0gKislJyodGRkRFSAaFyQWDg8SFRMUHR0UEg0GDg4LCQ0MCwsKCmBgYGBgYGBgYGBgYGAfHBgNCwsOCwsKCgYMDQ4PEA8PDhAfGRQSDw8NEhoWDxgWHBgYExEUFyIbFBccGyAnJR8XIysiJSktKRsZGh4kKCgsKB4cFA4QEhAPDhEODRASDxAYFxAKEAoKCA0MEBAQDQwKDWBgYGBgYGBgYGBgYCgaFhAKCRALDAkLCwoKCwkNDw0RDRkdFA0PDggOFBIQFBUXFxoVGREUFBgYFhkYHyIqJB4iLSksMCYfHR0bGyAiIy4nHRAOCw0ODw4NDAoLDg4OExYYGh4pIRgJCQsLDBENEA0OYGBgYGBg' +
+    'YGBgYGAmHRUOEA0MDA4LDQoMDQYJCQoODg0KDxYVEA8ODA8RERMQERUWGxILDhARFxcZGRkZJCsrJCArMSolHiEeHSAiICUhJx8QDAwOEA4PDQgMBgcIEA8YGyQrKiIaDAsKDgsODw0NCwwMYGBgYGBgYGBgYDEdFBIOEhAMBwwNCQoMBAsHCgoNCQwNDhEPDQwPDxAOEA4PERQXFA4PDRAVHRocGRwhJConISIsLigpJSMaJSIjKiYiFBITGBEODw8QCwoFBQYKDRgoNisVDg4MCgUIDw8TDwwOCwlgYGBgYGBgYGBgMBsfGRIdHA0MDQ0NCgwHBA0JCgoOEA8OEQ8ODw8QERIPDQ0OEBAOEg0KDxERGCAbGiYyLSgnKyowMS8rKCIlKyYtKQ8QEicfARIPDgwKBQUEAwQGFCIlEQwMCQkKCggPDhARDgoLCmBgYGBg' +
+    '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' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgBwcODxMODhIWDw4RDAwQDxIMCwcGBQQDAgUKEBIQEA8IBAQHDQ8QDxAPDxEQDxANDAwLDAwRFyMjHCAkGxQYHhgWExIUFBdgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgBgcMDRIWFRERDQ8QDxQNCQYFBAQFBAQFCQ4WFRAOBwQDBQoPDg4NDA8MDQ0PDA0ICQoNDhMbGhUbFx0fFhUYFBQWEhASYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgBAYGBwkKEA0MDQ0LCQkGBAMDAwQFBwkQExwRDgcEAwQHDQ4OEQ8ODQ4NDQwMDQ0IDw0MEBgUFiIaGBwTExMUFxcSEmBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAUFBQcJBwcHBgYGBQUEAwMEBQYKDw8UGRcIBAQEBQwMDxMNEQ8QERANDAwOCwwODQwNDxMbGBwRFBUPDREVF2BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAQDAwUFBAQDAwMDBAQFBQUFCwwQDg4MCQQCAwUHDQ4PEw8UDwwSCw0NDQ0OCRAPDw0PEiEUFRQSFhEPEBRgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAEBAQEBAQEBAQEBQUGCQgHCgYIBwYGBAMDBQ4MDg8QDRMPCw8ODw4MDQkLDw8ODhIWGhcQFBASExFgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAEBAQEBAQEBAQFBQYGBgUFBQQDAwQEBQUGDRAPDQ0MDhALCQsMDgsOBwgNDQsLERUPExAOCwoSYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgBAQEBAQEBAUFBQcHBQMDAgIEBQYHCAwMDREQDQwMDgwMDA0QDQoJCwoLDwgNDA0QDA4MYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAYGBgUFBQUHCQoJBQQEBgcICAUIDQ4ODhAPDAwNDQwODQ8LCQkLCgsLCw0NDQoIYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgCAkKCQoQFRMLCAgKCw8QDg4NEQ8PDw4NCwwICgwMDQgOCwkJCg4PCgtgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAwLDxISHRcKEBASDw0LDQ0MCw8NEA0NDQoKDQwQDw0ODAQHCQtgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYBgYGAsNDA4NDQsJDQ0LDg0MEA0OCwgPExkVEREPYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg' +
+    'YGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAwLDQ0PDQsMDQ0NDQwPDBATEx0dIWBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYAxgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYA==');
+  const a=Math.floor(x),b=Math.floor(z),k=(b+56)*113+a+56;
+  const row=i=>T.MathUtils.lerp(pyongyangGrid.charCodeAt(i),pyongyangGrid.charCodeAt(i+1),x-a);
+  return (T.MathUtils.lerp(row(k),row(k+113),z-b)-96)*(1-T.MathUtils.smoothstep(radius,49,55));
+}
+
 // Adapted from GSI Japan DEM5A, 2026-12-28. Heights in cm above sea
 // level on the same z14 pixel centres as Terrarium. Every third pixel,
 // median of valid 3x3 returns to reduce sampling of narrow structures.
@@ -184,17 +237,30 @@ export function bindReadingSlab(ground,group,axes,bands){
 // Compact active prefix per survey. Only scene attachment changes the slots.
 // Existing library and museum masks have their own guaranteed capacity.
 const visitSurfaces=new WeakMap();
-const visitLimit=8;
+// Seattle tile 2624/5721 alone has more than eight cuts. Allow sixteen
+// distinct frames (48 fragment vec4s). The shader loops over count only.
+const visitLimit=16;
 function visitSlots(){
   const mounted=new Set();
   const count={value:0},data={value:new Float32Array(12*visitLimit)};
+  let warned=false;
   function pack(){
-    let n=0;
-    for(const slab of mounted){
-      if(n===visitLimit)break;
+    let n=0,overflow=false;
+    // Replacement blocks can overlap their predecessors for one mount.
+    // Keep both owners in mounted, but upload identical cuts just once.
+    // Compare the actual float32 payload, never a rounded location key.
+    nextSlab:for(const slab of mounted){
+      for(let i=0;i<n;i++){
+        let j=0;
+        while(j<12&&data.value[i*12+j]===slab[j])j++;
+        if(j===12)continue nextSlab;
+      }
+      if(n===visitLimit){overflow=true;break}
       data.value.set(slab,12*n++);
     }
     count.value=n;
+    if(overflow&&!warned)console.warn('Visit slab capacity reached',visitLimit);
+    warned=overflow;
   }
   return {count,data,mounted,pack};
 }
@@ -213,9 +279,7 @@ export function bindVisitSlab(ground,group,axes,bands){
   function mount(){
     if(state.mounted.has(slab))return;
     state.mounted.add(slab);
-    // Extra mounts wait in insertion order without evicting a live floor.
-    if(state.mounted.size<=visitLimit)state.pack();
-    else if(state.mounted.size===visitLimit+1)console.warn('Visit slab capacity reached',visitLimit);
+    state.pack();
   }
   function retire(){
     if(state.mounted.delete(slab))state.pack();
@@ -420,6 +484,18 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const u=ox+x/span,v=oz+z/span;
     const i=Math.floor(u),j=Math.floor(v);
     const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
+    // Before any contour is available, local Y=0 means 96 m above sea
+    // level. The Palace Museum's open court is only 53.707 m (Terrarium
+    // 14/13489/6207 pixel 20,174). Keep the first bare mesh and its props
+    // on that datum until a real contour arrives. Feather across the tile
+    // edge to the west. Never override a loaded DEM or its court cuts.
+    let palaceY=0;
+    if(!tile&&j===6207&&(i===13488||i===13489)){
+      const east=(u-13489.082361874203)*1876.060528;
+      const south=(v-6207.681110939753)*1876.060528;
+      const margin=Math.hypot(Math.max(0,Math.abs(east-65)-175),Math.max(0,Math.abs(south-30)-170));
+      palaceY=(53.70703125-96)*(1-T.MathUtils.smoothstep(margin,0,330));
+    }
     // Match the loaded Jianshe Road elevation (~1 m above sea level)
     // during cold arrival. The stock 96 m fallback otherwise leaves the
     // player in the air when the first terrain tile replaces the street.
@@ -439,6 +515,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     const a=(u-i)*256-.5,b=(v-j)*256-.5;
     const col=Math.floor(a),row=Math.floor(b),dx=a-col,dz=b-row;
+    const localGrade=!tile&&i>=13912&&i<=13918&&j>=6256&&j<=6262?pyongyangApproach(u,v):undefined;
     let y;
     if(tile&&col>=0&&col<255&&row>=0&&row<255){
       const k=col+row*256;
@@ -453,7 +530,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       y=(read(col,row)*(1-dx)+read(col+1,row)*dx)*(1-dz)+(read(col,row+1)*(1-dx)+read(col+1,row+1)*dx)*dz;
     }else{
       // Continue the nearest loaded contour while its neighbour is arriving.
-      if(!tiles.size)return frame.home?survey(x,z):-95*approach;
+      if(!tiles.size&&localGrade===undefined)return frame.home?survey(x,z):palaceY||-95*approach;
       const ca=clamp(col,0,254),cb=clamp(row,0,254);
       let weight=0,sum=0;
       for(let side=-1;side<=1;side+=2){
@@ -468,10 +545,336 @@ export function terrain(world,survey,invalidate,frame,lighting){
           sum+=T.MathUtils.lerp(surfaceValue(along,k),surfaceValue(along,k+1),clamp(a-ca,0,1))*w;weight+=w;
         }
       }
-      if(!weight)return frame.home?survey(x,z):-95*approach;
-      y=T.MathUtils.lerp(sum/weight,-95,approach);
+      // Match a loaded neighbour along the shared edge. Beyond ten
+      // pixels use the local relief instead of extending its cliff or river.
+      if(localGrade!==undefined){
+        const reach=weight?T.MathUtils.smoothstep(1/Math.sqrt(weight),0,10):1;
+        y=weight?T.MathUtils.lerp(sum/weight,localGrade,reach):localGrade;
+      }else if(!weight)return frame.home?survey(x,z):palaceY||-95*approach;
+      else y=T.MathUtils.lerp(sum/weight,-95,approach);
     }
     // Apply at mesh corners so roads, feet and the rendered triangles agree.
+    // Okryugwan. Restore the west pavement (16.6 m) and hall (15 m)
+    // from the pre-channel DEM. Keep the riverward cut below the hall.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>85&&a<114&&b>212){
+      const e=(u-13915.156024889)*1900.023-488.4,n=(v-6259.738752705)*1900.023-374.6;
+      const across=.99351*e+.11375*n,along=.99351*n-.11375*e;
+      const d=Math.hypot(Math.max(0,-61-across,across-10),Math.max(0,Math.abs(along)-42));
+      if(d<23){
+        const level=16.6-1.6*T.MathUtils.smoothstep(across,-25,-9);
+        y=T.MathUtils.lerp(level-96,y,T.MathUtils.smoothstep(d,1,23));
+      }
+    }
+    // East bank of the Taedong. Remove the tower and auditorium roof
+    // returns in the DEM, preserving river and side street grades.
+    if((tile||localGrade!==undefined)&&(i===13915||i===13916)&&(j===6259||j===6260)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const apron=(d,h,r)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r));};
+      if(j===6259&&e>1230&&e<1720&&n> -45&&n<300){
+        const l=.97134*(e-1314.2)+.2377*(n-169.8),w=.97134*(n-169.8)-.2377*(e-1314.2);
+        apron(Math.max(Math.abs(l)-30,Math.abs(w)-70),17,13);
+        const x=.97275*(e-1504)+.23187*(n-122),z=.97275*(n-122)-.23187*(e-1504);
+        apron(Math.max(-94-x,x-140,Math.abs(z)-76),22,36);
+      }
+      if(j===6260&&i===13915&&e>595&&e<1390){
+        const hx=.97428*(e-1178.2)+.22535*(n-677.75),hz=.97428*(n-677.75)-.22535*(e-1178.2);
+        apron(Math.max(Math.abs(hx)-39,Math.abs(hz)-122),17,23);
+        // The lower walk passes beneath Okryu, while the upper walk
+        // branches off the eastern ramp. Four stair locations from OSM.
+        const d=e+.257*(n-1000)-946;
+        // Recess the bank below each tread. Terrain cells at the toe
+        // would otherwise interpolate a ramp above the first steps.
+        const along=-.2489*(e-922.3)+.96852*(n-1100);
+        const gap=Math.min(Math.abs(along+106),Math.abs(along+6),Math.abs(along-120),Math.abs(along-250));
+        const inset=1-T.MathUtils.smoothstep(gap,10,21);
+        apron(Math.max(-5-d,d-69,760-n,n-1386),8.5+7*T.MathUtils.clamp((d-7-4.2*inset)/(14-2.85*inset),0,1),24);
+        apron(Math.max(1039-e,e-1121,844-n,n-901),17.5,26);
+        const x=-.225*(e-921.2)+.97436*(n-1618.5),z=-.97436*(e-921.2)-.225*(n-1618.5);
+        const h=20-5*T.MathUtils.clamp((z-72)/27,0,1)-7*T.MathUtils.clamp((z-107)/21,0,1);
+        apron(Math.max(Math.abs(x)-184,-74-z,z-145),h,32);
+        // Hold the last rigid pavers level until the draped path at station 300.
+        if(along>267&&along<330){
+          const end=Math.max(279-along,along-302);
+          apron(Math.max(end,2*(21-d),2*(d-32)),15.5,12);
+          apron(Math.max(end,2*(-5-d),2*(d-8)),8.5,10);
+        }
+      }
+    }
+    // East-bank paths, from Juche Tower past Taedong Bridge to Andaeri.
+    if((tile||localGrade!==undefined)&&i===13915&&(j===6260||j===6261)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      if(n>1720&&n<3010&&e>420&&e<1260){
+        const pad=(d,h,r=12)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r))};
+        const U=-.22509*(e-921.2)+.97434*(n-1618.5),V=-.97434*(e-921.2)-.22509*(n-1618.5);
+        if(U>180&&U<1380&&V>21&&V<170){
+          const t=(a,b)=>T.MathUtils.clamp((U-a)/(b-a),0,1);
+          const street=65-5*t(716,840)+9*t(840,1007)+20*t(1007,1368);
+          const mid=86.6+9.7*t(406,840)+8.3*t(840,1007)+13.25*t(1007,1368);
+          const toe=128+9*t(182,716)-13*t(826,856.5)-5*t(856.5,916.4)+16*t(916.4,1368);
+          const edge=145+9.6*t(182,716)+4.6*t(806,808)-1.6*t(808,849.5)-32.1*t(849.5,916.4)+16.2*t(916.4,1368);
+          const fall=(a,b)=>T.MathUtils.clamp((V-a)/(b-a),0,1);
+          const north=20-4*t(182,268)-(5-t(182,268))*fall(72,99)-(7-3*t(182,268))*fall(107+.025*(U-182),toe);
+          const south=17.8-6.8*fall(street+5,mid-3)-3*fall(mid+3,toe);
+          const h=T.MathUtils.lerp(north,south,t(320,406));
+          pad(Math.max(192-U,U-1368,street-30-V,(V-edge-1)*2),h);
+        }
+        const x=.97134*(e-821)+.2377*(n-2158),z=-.2377*(e-821)+.97134*(n-2158);
+        pad(Math.max(-39-x,x-43,-46-z,z-59),18.5,8);
+        const f=.964*(e-696.7)+.267*(n-2486.6),g=-.267*(e-696.7)+.964*(n-2486.6);
+        pad(Math.max(-25-f,f-26,-23-g,g-124),17.8);
+        const X=.9755*(e-950)+.2202*(n-2078.6),Z=-.2202*(e-950)+.9755*(n-2078.6);
+        const rect=(a,b,c,d)=>Math.max(a-X,X-b,c-Z,Z-d);
+        pad(Math.min(rect(-10,14,-12,223),rect(-8,24,201,224),rect(14,36,208,257),
+          rect(19,262,237,260),rect(232,256,106,257)),16);
+      }
+    }
+    // Hotel forecourts and the two levels of the Taedong riverfront.
+    if((tile||localGrade!==undefined)&&j===6260&&(i===13914||i===13915)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const pad=(d,h,r)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r))};
+      if(n>1490&&n<2365){
+        const x=.976*(e+206)+.218*(n-2075),z=-.218*(e+206)+.976*(n-2075);
+        pad(Math.max(-64-x,x-68,-39-z,z-15),17.5,20);
+        const a=.974*(e+29)+.228*(n-1994),b=-.228*(e+29)+.974*(n-1994);
+        pad(Math.max(-46-a,a-29,-63-b,b-56),15,22);
+        const f=.97134*(e-868)+.2377*(n-2006),g=-.2377*(e-868)+.97134*(n-2006);
+        pad(Math.max(-33-f,f-36,-36-g,g-30),16,12);
+        const edge=272-.233*(n-1550)-9.5*T.MathUtils.smoothstep(n,1706,1728);
+        // Stop the bank before the first stair, leaving both lower
+        // pontoons above the river even across coarse terrain triangles.
+        const station=-.21951*(e-271.7)+.97561*(n-1551.9);
+        const offset=.97561*(e-271.7)+.21951*(n-1551.9);
+        const toe=station>350?-11.14:-1.19;
+        const ramp=Math.min(Math.abs(93-station),Math.abs(116-station),Math.abs(140-station),Math.abs(417-station));
+        const setback=1-T.MathUtils.smoothstep(ramp,7,17);
+        pad(Math.max(edge-24-e,(e-edge-3)*2.6,1538-n,n-2147),10.5,17);
+        // Keep the upper walk flush at street spawn. Recess ground
+        // only beyond its lip, below each of the 23 stair treads.
+        if(setback&&offset>toe-.83&&offset<toe+22){
+          const t=Math.min(1,(offset-toe+.83)/11.8);
+          y=T.MathUtils.lerp(y,4.1-96,setback*t);
+        }
+        const d=.975*(e-91.35)+.222*(n-2162.14),v=-.222*(e-91.35)+.975*(n-2162.14);
+        pad(Math.max(Math.abs(v)-13,-32-d,d-9),17.8,19);
+        pad(Math.max(Math.abs(v)-13,605-d,d-647),17.8,22);
+      }
+    }
+    // Pothong banks. Keep the mapped channel at its 10.7 m datum.
+    if((tile||localGrade!==undefined)&&i===13914&&(j===6259||j===6260)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const terrace=(d,h,r)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r))};
+      if(j===6259){
+        const x=-.676*(e+1378.9)-.737*(n+1302.05),z=.737*(e+1378.9)-.676*(n+1302.05);
+        terrace(Math.max(Math.abs(x)-110,-34-z,z-56),21,14);
+        terrace(Math.max(48-x,x-107,-105-z,z+21),21,14);
+        terrace(Math.hypot(e+1414,n+1214)-30,21,16);
+        terrace(Math.hypot(e+1350,n+992)-86,12,19);
+        terrace(Math.hypot(e+1408,n+1057)-26,12,12);
+        const a=e+1533.4,b=n+885.9;
+        terrace(Math.min(Math.hypot(a,b)-84,Math.max(Math.abs(.744*a-.668*b)-27,-.668*a-.744*b-130,.668*a+.744*b)),13,20);
+        const k=e+1664,t=n+283.65;
+        terrace(Math.max(Math.abs(.728*k-.685*t)-18,Math.abs(.685*k+.728*t)-17),17,9);
+        const along=.672*(e+1143)+.741*(n+929),back=-.741*(e+1143)+.672*(n+929);
+        terrace(Math.max(Math.abs(along)-34,back-27,-12-back),10.7+1.23*T.MathUtils.smoothstep(back,5,17),14);
+      }else{
+        const x=.6*(e+1268)-.8*(n-735),z=.8*(e+1268)+.6*(n-735);
+        terrace(Math.max(-87-x,x-120,-65-z,z-78),20,22);
+        const a=e+1875,b=n-1034.4;
+        terrace(Math.hypot(a,b)-72,17.5,26);
+        terrace(Math.max(Math.abs(-.624*a+.782*b)-17,.782*a+.624*b-115,62-.782*a-.624*b),17.5,18);
+      }
+    }
+    // West Pothong visitor approaches. Evaluate on both sides of
+    // 13913/14 and 6259/60 so a single entrance has one ground grade.
+    if((tile||localGrade!==undefined)&&(i===13913||i===13914)&&(j===6259||j===6260)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const level=(d,h,r=16)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r))};
+      if(n< -100&&e< -1630){
+        const x=.738*(e+1909)-.675*(n+483),z=.675*(e+1909)+.738*(n+483);
+        level(Math.max(Math.abs(x)-99,-106-z,z-132),18,42);
+        level(Math.max(Math.abs(x)-79,106-z,z-229),18,23);
+      }
+      if(n>400&&n<650){
+        level(Math.hypot(e+2306.6,n-501.5)-29,12,11);
+        const x=.726*(e+1492.78)-.688*(n-552.97),z=.688*(e+1492.78)+.726*(n-552.97);
+        level(Math.max(-17-x,x-87,-3-z,z-23-.185*x),13.2,12);
+      }
+      if(n>805&&n<1510){
+        const x=.79608*(e+1582.75)+.60519*(n-1003.4),z=-.60519*(e+1582.75)+.79608*(n-1003.4);
+        level(Math.max(-71-x,x-101,Math.abs(z)-87),19.5,18);
+        level(Math.max(70-x,x-168,Math.abs(z)-34),19.5,31);
+        const a=-.793*(e+1740.5)-.609*(n-1357.3),b=.609*(e+1740.5)-.793*(n-1357.3);
+        level(Math.min(Math.max(-64-a,a-126,5-b,b-58),Math.max(-63-a,a-45,-55-b,b-5),
+          Math.max(-62-a,a+40,-75-b,b+55)),16,12);
+        const f=.96535*(e+2071.92)-.26094*(n-1317.31),g=.26094*(e+2071.92)+.96535*(n-1317.31);
+        level(Math.min(Math.max(-51-f,f-31,-61-g,g-64),Math.max(20-f,f-121,-62-g,g-35),
+          Math.hypot(f-151,g+17.5)-41),17,14);
+      }
+    }
+    // Kaeson gateway, Pothong and the two stone courts beside the river.
+    // Suppress DEM roof spikes on the footprints. Blend to the surrounding streets.
+    if((tile||localGrade!==undefined)&&i===13915&&(j===6258||j===6259)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      // Moran Hill: narrow terraces at Hyonmu and Pubyok. Preserve
+      // the steep river face beyond the pavilion. Level the stadium bowl
+      // across the tile seam, feathering into the hill outside its walls.
+      const bench=(d,h,r)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r));};
+      if(n< -950&&n> -2240&&e>0&&e<900){
+        const bowl=Math.hypot(Math.max(0,Math.abs(e-415.6)-23),Math.max(0,Math.abs(n+1292.4)-51));
+        // Smooth the public approach from the lower metro side to the west gates.
+        const westLane=Math.abs(n+1292.4-.193*(e-415.6));
+        if(e<310)bench(Math.max(westLane-27,151-e),21+13*T.MathUtils.smoothstep(e,138,284),60);
+        bench(bowl-105,34,40);
+        bench(Math.hypot(e-673.04,n+1146.66)-16,66.6,15);
+        const face=Math.max(781-e,e-814,-1050-n,n+1023);
+        bench(face,36,e>814?12:18);
+        bench(Math.max(43-e,e-111,-1252-n,n+1198),19+2*T.MathUtils.clamp((e-52)/9,0,1),17);
+        // Northwest ceremonial stair and the transverse garden walks.
+        if(n< -1980&&e>135&&e<368){
+          const x=.8*(e-257.9)-.6*(n+2090.6),z=.6*(e-257.9)+.8*(n+2090.6);
+          const dist=Math.max(Math.abs(x)-19,-68-z,z-19);
+          const h=45-2.1*T.MathUtils.clamp((-z-3)/10,0,1)-2.6*T.MathUtils.clamp((-z-16)/13,0,1)
+            -5.3*T.MathUtils.clamp((-z-34)/27,0,1);
+          bench(dist,h,23);
+        }
+        if(n< -1645&&n> -1920){
+          const pad=(x,z,r,h)=>bench(Math.hypot(e-x,n-z)-r,h,12);
+          pad(294,-1721,20,27.5);pad(328,-1695,21,27.5);pad(341,-1742,20,29);
+          pad(394,-1748,21,31);pad(479,-1827,23,34);pad(545,-1810,35,38);
+        }
+      }
+      const d=Math.hypot(Math.max(0,-18-e,e-59),Math.max(0,-1422-n,n+1361));
+      if(d<26)y=T.MathUtils.lerp(21.5-96,y,T.MathUtils.smoothstep(d,0,26));
+    }
+    if((tile||localGrade!==undefined)&&(i===13914||i===13915)&&j===6260){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const blend=(d,h,r=24)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r));};
+      if(i===13914)blend(Math.hypot(e+956,n-565.5)-36,17.6,26);
+      if(n>1050&&n<1730&&e> -535&&e<415){
+        const x=.97344*(e+27)+.22898*(n-1397),z=Math.abs(.97344*(n-1397)-.22898*(e+27));
+        blend(Math.max(-201-x,x-224,z-(x>75?55:87)),19+5*T.MathUtils.smoothstep(-x,164,198),32);
+        // The four masonry blocks either side of the main square and
+        // paired museums share its floor. Keep the rear drives on the DEM.
+        const side=.97344*(n-1397)-.22898*(e+27);
+        const court=(l,r,t,b)=>Math.max(l-x,x-r,t-side,side-b);
+        const offset=Math.min(court(-162,-87,-236,-76),court(-158,-86,76,257),
+          court(-63,51,88,233),court(-42,46,-200,-92),
+          court(96,203,-118,115),court(46,96,-129,90));
+        blend(offset,19,27);
+        const l=.96891*(e+328)+.2474*(n-1325),w=.96891*(n-1325)-.2474*(e+328);
+        blend(Math.max(-108-l,l-104,Math.abs(w)-79),37-13*T.MathUtils.smoothstep(l,76,100),34);
+        const p=.971*(e-257.9)+.238*(n-1440.4),q=-.238*(e-257.9)+.971*(n-1440.4);
+        if(p<47){
+          const h=19-8.5*T.MathUtils.clamp(p/19,0,1);
+          blend(Math.max(22-p,-220-q,q-90,3*(p-38)),10.5,24);
+          blend(Math.max(-80-p,-29-q,q-70,2*(p-38)),h,16);
+        }
+      }
+    }
+    // Ulmil south terrace. Preserve the northern descent below the wall.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>106&&a<125&&b>40&&b<60){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const d=Math.hypot(Math.max(0,558-e,e-583),Math.max(0,-1035-n,n+1011));
+      if(d<22)y=T.MathUtils.lerp(75.5-96,y,T.MathUtils.smoothstep(d,7,22));
+    }
+    if((tile||localGrade!==undefined)&&(i===13914||i===13915)&&j===6260&&b>32&&b<88){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      if(e<0){
+        // Bridge the discrepant DEM grades on either side of the theatre street.
+        const x=.96891*(e+336.6)+.2474*(n-879.04),z=.96891*(n-879.04)-.2474*(e+336.6);
+        const back=.96891*(e+393.6)+.2474*(n-879.97),side=.96891*(n-879.97)-.2474*(e+393.6);
+        const court=Math.hypot(Math.max(0,-31-back,back-40),Math.max(0,-24-side,side));
+        if(court<21)y=T.MathUtils.lerp(38.6-96,y,T.MathUtils.smoothstep(court,7,21));
+        const gallery=Math.hypot(back-36,Math.max(0,34-side,side-112));
+        if(gallery<25)y=T.MathUtils.lerp(35.7-96,y,T.MathUtils.smoothstep(gallery,9,25));
+        const west=Math.hypot(Math.max(0,-24-x,x-18),Math.max(0,Math.abs(z)-21));
+        if(west<31)y=T.MathUtils.lerp(34-96,y,T.MathUtils.smoothstep(west,9,31));
+        const d=Math.hypot(Math.max(0,-298-e,e+165),Math.max(0,876-n,n-1069));
+        if(d<29)y=T.MathUtils.lerp(32.5-96,y,T.MathUtils.smoothstep(d,9,29));
+      }else if(e>255&&e<410){
+        // Keep the Bell, paired river pavilions and Taedong passage on
+        // adjoining grades. Follow the stone river edge, away from the channel.
+        const bank=371+24*(1-T.MathUtils.smoothstep(n,991,1017));
+        const d=Math.hypot(Math.max(0,297-e,e-bank),Math.max(0,961-n,n-1086));
+        if(d<25){
+          const h=16.6+2.7*T.MathUtils.smoothstep(n,1029,1056);
+          const blend=Math.max(T.MathUtils.smoothstep(d,7,25),T.MathUtils.smoothstep(e,bank,bank+9));
+          y=T.MathUtils.lerp(h-96,y,blend);
+        }
+      }
+    }
+    // Moran Hill pond 9225047572. Keep the water and bank on one
+    // grade through the pavilion slab and south approach.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>87&&a<103&&b>73&&b<97){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const d=Math.hypot(Math.max(0,406-e,e-431),Math.max(0,-789-n,n+757));
+      if(d<24)y=T.MathUtils.lerp(51.7-96,y,T.MathUtils.smoothstep(d,9,24));
+    }
+    // Two historic courtyards and the west steps of Taedongmun Cinema.
+    // Hold the forecourts to local DEM estimates, preserve the slope behind.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6260&&a<80&&b>29&&b<58){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      if(e<0){
+        const d=Math.hypot(Math.max(0,Math.abs(e+154.9)-25),Math.max(0,808-n,n-878));
+        if(d<28)y=T.MathUtils.lerp(34.5-96,y,T.MathUtils.smoothstep(d,9,28));
+      }else{
+        const x=.97412*(e-208.4)+.22603*(n-825.3),z=.97412*(n-825.3)-.22603*(e-208.4);
+        const d=Math.hypot(Math.max(0,-54-x,x-9),Math.max(0,Math.abs(z)-26));
+        if(d<21)y=T.MathUtils.lerp(34-96,y,T.MathUtils.smoothstep(d,7,21));
+      }
+    }
+    // Moran Hill and Haktanggol. Leave terrain between the sites untouched.
+    // Estimated landings based on surrounding DEM values, not roof heights.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>95&&a<133&&b>105&&b<157){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      if(n< -465){
+        const d=Math.hypot(Math.max(0,572-e,e-591),Math.max(0,-531-n,n+509));
+        if(d<21)y=T.MathUtils.lerp(58-96,y,T.MathUtils.smoothstep(d,5,21));
+      }else{
+        const d=Math.hypot(e-507.9,n+324.2);
+        if(d<62)y=T.MathUtils.lerp(54.4-96,y,T.MathUtils.smoothstep(d,43,62));
+      }
+    }
+    if((tile||localGrade!==undefined)&&(i===13914||i===13915)&&j===6260&&b<33){
+      const d=Math.hypot((u-13915.156024889)*1900.023+316.79,(v-6259.738752705)*1900.023-633.06);
+      if(d<91)y=T.MathUtils.lerp(25.4-96,y,T.MathUtils.smoothstep(d,68,91));
+    }
+    // Puksae garden. The raw grid rises by 12 m between the two
+    // parallel walks. Estimate a gentle bank rising from the eastern
+    // edge of OSM river 26369113, and leave the channel itself level.
+    if((tile||localGrade!==undefined)&&i===13914&&j===6259&&a>199&&a<234&&b>145&&b<190){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const shore=n< -200?-573-(n+200)*.019:n< -146?-573-(n+200)*.13:
+        n< -121?-580-(n+146)*.24:-586-(n+121)*.265;
+      const inland=e-shore;
+      if(inland>0&&inland<93){
+        const influence=(1-T.MathUtils.smoothstep(inland,49,93))*
+          T.MathUtils.smoothstep(n,-277,-212)*(1-T.MathUtils.smoothstep(n,-79,-36));
+        const promenade=10.7-96+Math.max(0,inland-5)*.084;
+        y=T.MathUtils.lerp(y,promenade,influence);
+      }
+    }
+    // Pyongyang theatre approaches. The DEM includes parts of the roofs.
+    // Match each entrance to the adjacent pavement. Feather outside the
+    // footprints plus one grid interval. Use the same datum across tile edges.
+    if((tile||localGrade!==undefined)&&i===13915&&(j===6259||j===6260)&&a<75){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      if(n>336&&n<523){
+        const d=Math.hypot(e-50.5,n-429.15);
+        if(d<88)y=T.MathUtils.lerp(29-96,y,T.MathUtils.smoothstep(d,58,88));
+      }else if(n< -275&&n> -435){
+        const d=Math.hypot(Math.max(0,156-e,e-190),Math.max(0,-399-n,n+305));
+        if(d<26)y=T.MathUtils.lerp(51-96,y,T.MathUtils.smoothstep(d,8,26));
+      }
+    }
+    // Mansu Hill. Keep the granite terrace on one DEM datum and blend
+    // back into the hill beyond the museum and the lower approach.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<65&&b>155&&b<225){
+      const e=(a-39.44237)*7.42196,s=(b-188.62069)*7.42196;
+      const x=.222*e-.975*s,z=.975*e+.222*s;
+      const d=Math.hypot(Math.max(0,Math.abs(x)-57),Math.max(0,-44-z,z-76));
+      if(d<40)y=T.MathUtils.lerp(tile?surfaceValue(tile,189*256+40):58-96,y,T.MathUtils.smoothstep(d,13,40));
+    }
     // Seoul, Geunjeongjeon. Terrarium 14/13970/6344, 2026-12-28:
     // column 220 reads 43.7 m on the hall (row 12), 40.1 by the steps
     // (15), 39.2 in the open court (19). Use the court sample for both
@@ -808,6 +1211,29 @@ export function terrain(world,survey,invalidate,frame,lighting){
         if(t.abort.signal.aborted)return;
         patch?.applyPerthGround(raw,column,j);
       }
+      if(column>=13912&&column<=13917&&j>=6257&&j<=6262){
+        const river=await import('./pyongyangRivers.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        river?.levelRivers(raw,column,j);
+      }
+      // Paektu and Kanggye: isolated kilometre-deep Terrarium pits,
+      // sometimes in pairs or at tile edges. Inspect only anomalously low
+      // samples in these two highland tiles. Take the local 5x5 median
+      // from the untouched DEM, never from earlier corrections.
+      const floor=column===14020&&j===6082?1400:column===13953&&j===6144?0:null;
+      if(floor!==null){
+        let fixed;
+        for(let k=0;k<raw.length;k++){
+          if(raw[k]>=floor-96)continue;
+          const x=k&255,y=k>>8,near=[];
+          for(let v=Math.max(0,y-2);v<=Math.min(255,y+2);v++)
+            for(let u=Math.max(0,x-2);u<=Math.min(255,x+2);u++)near.push(raw[v*256+u]);
+          near.sort((a,b)=>a-b);
+          const median=near[near.length>>1];
+          if(median>=floor-96&&median-raw[k]>130)(fixed??=raw.slice())[k]=median;
+        }
+        if(fixed)raw=fixed;
+      }
       // Reject small isolated peaks and pits in nearly level terrain once,
       // before roads and collisions sample it. Leave shores and grades alone.
       t.pending=raw.slice();
@@ -868,12 +1294,16 @@ export function terrain(world,survey,invalidate,frame,lighting){
   function shade(k,colors,weights,p=pos.array){
     const u=cx+p[k],v=cz+p[k+2],y=p[k+1];
     const dx=k%(3*stride)?y-p[k-2]:0,dz=k>=3*stride?y-p[k-3*stride+1]:0;
-    if(y<=-95.98){
+    // Low-lying land (e.g. Mountain View) shares the flattened sea
+    // datum. Use the same mapped banks as the water shader once loaded.
+    const low=y<=-95.98;
+    const mapped=low&&streets?.surface(u,v,0,'grass');
+    if(low&&(!mapped||mapped==='water')){
       colors[k]=.075*colorScale;colors[k+1]=.39*colorScale;colors[k+2]=.59*colorScale;
       weights[k]=weights[k+1]=weights[k+2]=0;
       return;
     }
-    const kind=material(u,v,Math.sqrt(dx*dx+dz*dz)/10),tone=groundTones[kind];
+    const kind=mapped||material(u,v,Math.sqrt(dx*dx+dz*dz)/10),tone=groundTones[kind];
     const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
     weights[k]=kind==='urban'||kind==='hard'||kind==='grounds'?255:0;
     weights[k+1]=kind==='stone'||kind==='rust'?255:0;
@@ -1035,7 +1465,11 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(tile.data[k]<-96)return tile.data[k]+96;
     return height(x,z)+96;
   }
-  return {elevation,fish:water.subjects,connect(source){
+  // Tile bytes precede publication of both triangles and collision heights.
+  function landingReady(x,z){
+    return !changed&&!update&&Math.abs(x-cx)<reach&&Math.abs(z-cz)<reach&&Number.isFinite(elevation(x,z));
+  }
+  return {landingReady,elevation,fish:water.subjects,connect(source){
     streets?.onForumCut?.(null);
     streets=source;
     forumSize.set(0,0);

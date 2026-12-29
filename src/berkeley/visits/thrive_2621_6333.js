@@ -1,4 +1,7 @@
 // map-ref: thrive-warriors-plaza
+// Plaza sales area only. Q-SYS pp 1–2, Shawmut and YaniMade constrain
+// materials and fixture families. Rear display limits are estimates.
+// No inferred connector to the other level. Keep existing West Plaza hosts.
 // Golden State Shop (OSM Warriors Shop 9247776174). 2026-12-28 partial.
 // https://sfocii.org/files/2026-06/Item%202%20-%20Arena%20Entertainment%20Zone.pdf#page=17
 // https://commissions.sfplanning.org/cpcpackets/2014-002701OFA.pdf#page=96
@@ -36,8 +39,9 @@ export function apply(data,frame,key,i,j){
   const world=(x,z)=>[ox+c*x+s*z,oz-s*x+c*z]
   const local=(x,z)=>[(x-ox)*c-(z-oz)*s,(x-ox)*s+(z-oz)*c]
   const door={x:ox,z:oz,normal:angle,length:2.2,primary:true,side:'Thrive City'}
-  const room={id:'sales',name:'Plaza sales floor',kind:'room',x:-2.9,z:-5.5,w:6.5,d:5.5}
-  const inRoom=(x,z)=>x>=room.x&&x<=3.6&&z>=room.z&&z<=0
+  const outline=[[-2.9,0],[3.6,0],[3.6,-8.4],[-1.2,-8.4],[-1.2,-5.5],[-2.9,-5.5]]
+  const room={id:'sales',name:'Plaza sales floor',kind:'room',x:-2.9,z:-8.4,w:6.5,d:8.4,visitRings:[outline]}
+  const inRoom=(x,z)=>x>=(z< -5.5?-1.2:-2.9)&&x<=3.6&&z>=room.z&&z<=0
   const inShell=(x,z)=>{
     let yes=false
     for(let k=0,m=4;k<5;m=k++){
@@ -46,17 +50,17 @@ export function apply(data,frame,key,i,j){
     }
     return yes
   }
-  if(![-2.89,3.59].every(x=>inShell(...world(x,-5.49))))return
-  const plan={building:id,id:'P',floorLabel:'Plaza',revision:1,y:0,estimated:true,partial:true,
+  if(!outline.slice(2).every(([x,z])=>inShell(...world(x,z))))return
+  const plan={building:id,id:'P',floorLabel:'Plaza',revision:2,y:0,estimated:true,partial:true,
     source:'https://www.shawmut.com/project/fanatics-warriors-shop',
-    rooms:[room],doors:[[0,0,2.2,0]],windows:[],footprints:[],furniture:[],
+    rooms:[room],doors:[[0,0,2.2,0]],glazingLines:[],footprints:[],furniture:[],
     features:[{id:id+'-plaza',name:'Thrive City',x:0,z:0,kind:'exit',outdoors:true,publicEntry:true,to:[]}]}
   const plans=[plan],pieces=[],panes=[],blocks=[],lights=[],obstacles=[]
   const box=(x,y,z,w,h,t,color,yaw=0)=>pieces.push({x,y,z,w,h,t,color,yaw})
   function contact(x,z,w,t,h,kind='partition'){
     blocks.push({x,z,w,t,h})
     const l=Math.max(-2.9,x-w/2),r=Math.min(3.6,x+w/2)
-    const f=Math.min(0,z+t/2),g=Math.max(-5.5,z-t/2)
+    const f=Math.min(0,z+t/2),g=Math.max(room.z,z-t/2)
     if(l>=r||f<=g)return
     obstacles.push([(l+r)/2,0,(f+g)/2,r-l,h,f-g])
     plan.footprints.push({kind,points:[[l,g],[r,g],[r,f],[l,f]]})
@@ -68,67 +72,99 @@ export function apply(data,frame,key,i,j){
     const n=Math.ceil(w/1.55)
     for(let j=0;j<n;j++){
       const at=k*(1.1+(j+.5)*w/n)
-      panes.push([at,1.55,0,w/n-.055,2.92])
-      box(at+k*(w/n)/2,1.55,0,.055,3,.11,black)
+      panes.push([at,1.5,0,w/n-.055,2.82])
+      box(at+k*(w/n)/2,1.5,0,.055,2.82,.11,black)
     }
     const l=Math.max(x-w/2,-2.9),r=Math.min(x+w/2,3.6)
-    plan.windows.push([(l+r)/2,0,r-l,0])
+    plan.glazingLines.push([l,0,r,0])
     box(x,.045,0,w,.09,.13,black)
-    box(1.1*k,1.52,0,.065,3.04,.14,black)
+    box(1.1*k,1.48,0,.065,2.96,.14,black)
   }
-  panes.push([0,2.81,0,2.12,.4])
+  panes.push([0,2.76,0,2.135,.3])
   box(0,2.575,0,2.2,.07,.13,black)
   const mid=(ends[0]+ends[1])/2
   box(mid,3.46,0,len,1,.2,blue)
+  box(mid,2.935,0,len,.05,.13,black)
   box(mid,3.01,.11,len,.055,.045,yellow)
   // Public slice stops at perimeter display walls. No implied back rooms.
-  for(const [x,z,w,t] of [[-2.9,-2.75,.12,5.5],[3.6,-2.75,.12,5.5],[.35,-5.5,6.5,.12]]){
-    box(x,1.82,z,w,3.64,t,blue)
-    contact(x,z,w,t,3.64)
+  for(const [x,z,w,t] of [[-2.9,-2.75,.12,5.5],[3.6,-4.2,.12,8.4],[-2.05,-5.5,1.58,.12],[-1.2,-6.92,.12,2.96],[1.2,-8.4,4.68,.12]]){
+    box(x,1.795,z,w,3.59,t,blue)
+    contact(x,z,w,t,3.59)
   }
   box((ends[0]-2.96)/2,-.065,-.2,-2.96-ends[0],.13,.4,black)
   for(let j=0;j<3;j++){
-    const x=-3.55-j
-    box(x,1.58,-.28,.76,1.15,.07,[white,yellow,blue][j])
-    for(const k of [-1,1])box(x+k*.27,2.25,-.28,.18,.23,.07,[white,yellow,blue][j])
+    // Estimated rear-mounted display hardware inside the existing case.
+    const x=-3.55-j,cloth=[white,yellow,blue][j],trim=j===2?yellow:blue
+    box(x,2.32,-.3225,.7,.035,.085,'#737a80')
+    box(x,1.58,-.28,.76,1.15,.07,cloth)
+    for(const k of [-1,1]){
+      box(x+k*.27,2.26,-.28,.18,.21,.07,cloth)
+      box(x+k*.197,2.26,-.241,.034,.21,.008,trim)
+      box(x+k*.355,1.58,-.241,.05,1.15,.008,trim)
+    }
+    box(x,2.13,-.241,.36,.05,.008,trim)
+    box(x,1.07,-.241,.66,.035,.008,trim)
   }
   // Glazed display return on the short side beyond the sales slice.
   box((ends[0]-2.96)/2,1.55,-.41,-2.96-ends[0],3.1,.09,black)
-  box(.35,3.65,-2.75,6.5,.12,5.5,white)
-  box(.35,-.073,-2.75,6.5,.14,5.5,'#908e87')
-  for(let n=0;n<16;n++){
-    const z=-1.5-(n+.5)*.25,cut=(n%3)*.45
-    for(const [l,r] of [[-2.9,-1+cut],[-1+cut,1.25+cut],[1.25+cut,3.6]])
-      box((l+r)/2,-.002,z,r-l-.007,.004,.244,['#b77b48','#d6a568','#c68c53'][(n+Math.round(r*4)+9)%3])
+  const slabs=[[.35,-2.75,6.5,5.5],[1.2,-6.95,4.8,2.9]]
+  for(const [x,z,w,d] of slabs){
+    box(x,3.65,z,w,.12,d,white)
+    box(x,-.082,z,w,.156,d,'#908e87')
   }
+  box(.35,-.002,-.75,6.5,.004,1.5,'#adaea9')
   // Freestanding jersey rails. Keep a continuous aisle to the cap display.
   for(const x of [-1.93,2.48]){
-    contact(x,-2.94,1.04,2.05,1.68,'furniture')
-    box(x,.09,-2.94,1.04,.18,2.05,black)
-    for(const z of [-3.9,-1.98])box(x,.88,z,.045,1.57,.045,black)
+    // 58 cm jerseys plus 8 cm each side. Keep the real plinth,
+    // access raster and mounted collision on the same envelope.
+    const rackWidth=.74
+    contact(x,-2.94,rackWidth,2.05,1.665,'furniture')
+    box(x,.09,-2.94,rackWidth,.18,2.05,black)
+    for(const z of [-3.9,-1.98])box(x,.8975,z,.045,1.435,.045,black)
     box(x,1.64,-2.94,.05,.05,1.98,black)
     for(let n=0;n<11;n++){
       const z=-3.8+n*.17,color=[yellow,blue,white][(n+(x<0?0:1))%3]
+      const trim=color===blue?yellow:blue
       box(x,1.04,z,.58,.88,.089,color)
-      for(const k of [-1,1])box(x+k*.21,1.5,z,.13,.19,.089,color)
-      box(x,.69,z,.59,.045,.094,black)
+      // Connect the shoulder bar to the underside of the rail.
+      box(x,1.565,z,.38,.018,.02,'#af895d')
+      box(x,1.5945,z,.016,.041,.016,'#737a80')
+      for(const k of [-1,1])box(x+k*.21,1.5375,z,.13,.115,.089,color)
+      box(x,.69,z,.59,.045,.094,trim)
+      if(n===10){
+        box(x,1.455,z+.0485,.29,.05,.008,trim)
+        for(const k of [-1,1])box(x+k*.265,1.04,z+.0485,.035,.88,.008,trim)
+      }
     }
   }
-  contact(.35,-5.2,6.3,.51,2.35,'furniture')
+  // Folded apparel table to the right of the clear through aisle.
+  contact(2.46,-5.91,1.36,1.68,1.18,'furniture')
+  box(2.46,.835,-5.91,1.36,.07,1.68,'#c38b56')
+  for(const x of [1.88,3.04])for(const z of [-6.65,-5.17])box(x,.4,z,.055,.8,.055,black)
+  for(let j=0;j<6;j++){
+    const x=2.18+.56*(j%2),z=-6.44+.53*Math.floor(j/2)
+    for(let i=0;i<5-j%3;i++){
+      box(x,.901+i*.062,z,.43,.06,.4,[blue,yellow,white,'#9880c3',black,blue][j])
+      box(x,.901+i*.062,z+.201,.13,.014,.006,j===2?blue:white)
+    }
+  }
+  contact(1.2,-8.08,4.56,.52,2.35,'furniture')
+  box(1.2,1.175,-8.304,4.56,2.35,.072,black)
   for(let n=0;n<4;n++){
     const y=.55+.49*n
-    box(.35,y,-5.21,6.28,.05,.46,white)
-    for(let j=0;j<12;j++){
-      const x=-2.4+j*.5
-      box(x,y+.12,-5.18,.26,.18,.23,[yellow,black,white][(j+n)%3])
-      box(x,y+.044,-5,.27,.033,.16,blue)
+    box(1.2,y,-8.055,4.56,.05,.42,white)
+    for(let j=0;j<10;j++){
+      const x=-.825+j*.45
+      box(x,y+.12,-8.07,.26,.18,.23,[yellow,black,white][(j+n)%3])
+      box(x,y+.044,-7.906,.27,.033,.16,blue)
     }
   }
   for(let n=-8;n<=8;n++){
     const t=n*.14
     box(.35+2.82*Math.sin(t),3.32,-3.5+2.82*Math.cos(t),.407,.3,.27,white,t)
   }
-  for(const x of [-1.75,.35,2.45])for(const z of [-1.7,-4.1]){
+  for(const x of [-1.75,.35,2.45])for(const z of [-1.7,-4.1,-6.9]){
+    if(z===-6.9&&x<0)continue
     lights.push([x,2.88,z])
     box(x,3.31,z,.025,.58,.025,black)
     box(x,2.99,z,.32,.19,.32,black)
@@ -158,6 +194,18 @@ export function apply(data,frame,key,i,j){
     }
   }
 
+  // Same a-c diagonal as district.quad. Interpolate the sampled grade
+  // rather than following unsampled terrain inside a paved triangle.
+  function grade(x,z,base){
+    const [u,v]=world(x,z)
+    return base+(ground(u,v)-base)*z/4
+  }
+  function apron(x,z){
+    const i=Math.min(1,Math.max(-2,Math.floor(x/1.2))),j=Math.min(7,Math.floor(z*2))
+    const a=i*1.2,b=j*.5,f=x/1.2-i,g=2*z-j
+    return grade(a,b,floor)*(1-Math.max(f,g))+grade(a+1.2,b+.5,floor)*Math.min(f,g)+
+      (f>g?grade(a+1.2,b,floor):grade(a,b+.5,floor))*Math.abs(f-g)
+  }
   const art={id,entryId:id+'-entry',door,approach:5,pitch:-.1,
     components:[{id:id+'-glass',glass:true,lightSource:false},...lights.map((position,n)=>({
       id:id+'-pendant-'+n,glass:false,lightSource:true,
@@ -178,10 +226,10 @@ export function apply(data,frame,key,i,j){
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>6||Math.abs(z)>8)return
+      if(Math.abs(x)>6||Math.abs(z)>9)return
       update()
       if(inRoom(x,z))return floor
-      if(z>0&&z<=4&&Math.abs(x)<=2.4)return floor+(ground(px,pz)-floor)*z/4
+      if(z>0&&z<=4&&Math.abs(x)<=2.4)return apron(x,z)
     },
     mapAt(px,pz,y){
       if(floor==null)return
@@ -209,10 +257,16 @@ export function apply(data,frame,key,i,j){
         const [X,Z]=world(x,z)
         return store.add(solid(origin.x+X,origin.z+Z,w/2,t/2,angle,y+lo,y+hi,kind,more))
       }
-      add(.35,-2.75,6.5,5.5,-.16,0,'floor')
+      for(const [x,z,w,d] of slabs){
+        add(x,z,w,d,-.16,0,'floor')
+        add(x,z,w,d,3.59,3.71,'smooth',{noGrip:true,crossbar:true})
+      }
       add(0,0,2.2,.12,2.54,3.91,'smooth',{noGrip:true})
       for(const q of blocks)add(q.x,q.z,q.w,q.t,0,q.h,'smooth',{noGrip:true})
-      for(const q of leaves)q.hit=add(q.x,q.z,1.1,.064,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
+      for(const q of leaves){
+        q.hit=add(q.x,q.z,1.1,.064,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
+        if(q.hit){q.hit.c=Math.cos(angle+q.turn);q.hit.s=Math.sin(angle+q.turn)}
+      }
     },
     wall(host,{x,z,u,v,base,wall,quad}){
       quad([x,base-.45,z],[x,wall,z],[u,wall,v],[u,base-.45,v],black)
@@ -235,7 +289,7 @@ export function apply(data,frame,key,i,j){
       if(ground){
         const corner=(x,z)=>{
           const [u,v]=world(x,z)
-          return [u,base+(ground(u,v)-base)*z/4,v]
+          return [u,grade(x,z,base),v]
         }
         for(let i=-2;i<2;i++)for(let j=0;j<8;j++){
           const x=i*1.2,z=j*.5
@@ -245,13 +299,38 @@ export function apply(data,frame,key,i,j){
       const root=new T.Group()
       root.position.set(ox,base,oz);root.rotation.y=angle
       parent.add(root)
+      // Real-world UV pitch for the two adjoining court sections. Offset
+      // the back run by its actual origin so the boards meet at the seam.
+      const bytes=new Uint8Array(256*128*4)
+      for(let row=0;row<128;row++)for(let col=0;col<256;col++){
+        const i=4*(row*256+col),board=row>>4
+        const grain=4*Math.sin(row*2+Math.sin(col*Math.PI/64+row*.12))
+        const joint=row%16===0||(col+board*53)%128===0
+        const v=joint?-39:grain+(board*17%23)-11
+        bytes[i]=204+v;bytes[i+1]=153+v;bytes[i+2]=96+v;bytes[i+3]=255
+      }
+      const maple=new T.DataTexture(bytes,256,128)
+      maple.colorSpace=T.SRGBColorSpace
+      maple.wrapS=maple.wrapT=T.RepeatWrapping
+      maple.magFilter=T.LinearFilter;maple.minFilter=T.LinearMipmapLinearFilter
+      maple.generateMipmaps=true;maple.needsUpdate=true
+      const wood=new T.MeshStandardMaterial({map:maple,roughness:.49})
+      for(const [x,z,w,d] of [[.35,-3.5,6.5,4],slabs[1]]){
+        const geo=new T.PlaneGeometry(w,d)
+        const uv=geo.attributes.uv
+        for(let i=0;i<uv.count;i++)uv.setXY(i,(x+w*(uv.getX(i)-.5))/3.2,(-z+d*(uv.getY(i)-.5))/1.28)
+        const deck=new T.Mesh(geo,wood)
+        deck.rotation.x=-Math.PI/2;deck.position.set(x,0,z);root.add(deck)
+      }
+      const covers=G.sys.rainCovers??=new Map()
+      covers.set(root,slabs.map(([x,z,w,t])=>({x,z,w,t,bottom:-.16,top:3.71})))
       const cube=new T.BoxGeometry()
       const glass=new T.MeshStandardMaterial({color:0xb3d6e9,roughness:.14,transparent:true,opacity:.22,depthWrite:false})
       const metal=new T.MeshStandardMaterial({color:0x465264,metalness:.42})
       const lamp=new T.MeshStandardMaterial({color:0xffeed3,emissive:0xffe9c7,emissiveIntensity:1.7})
       cube.addEventListener('dispose',function cleanup(){
         cube.removeEventListener('dispose',cleanup)
-        glass.dispose();metal.dispose();lamp.dispose()
+        glass.dispose();metal.dispose();lamp.dispose();wood.dispose();maple.dispose();covers.delete(root)
       })
       function mesh(parent,mat,x,y,z,w,h,t){
         const m=new T.Mesh(cube,mat)
@@ -271,7 +350,7 @@ export function apply(data,frame,key,i,j){
       }
       lights.forEach(([x,y,z],n)=>{
         mesh(root,lamp,x,y,z,.29,.025,.29).name=id+'-pendant-'+n
-        if(n===2||n===3){
+        if(n===2||n===4){
           const light=new T.PointLight(0xffeedb,12,5.6,2)
           light.position.set(x,y-.06,z);root.add(light)
         }

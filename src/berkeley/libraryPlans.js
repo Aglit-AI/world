@@ -9,7 +9,7 @@ import {defaultLiftBanks} from '../submaps/liftReview.js';
 // Host door yaw sets world rotation. Car geometry and travel are estimates.
 const doe='https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf';
 const stacks='https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf';
-export const building='cal-doe-main', revision=17, rise=5.2, shaft=[58.68550845,-14.36794008];
+export const building='cal-doe-main', revision=19, rise=5.2, shaft=[58.68550845,-14.36794008];
 // Inverse Doe transform of the surveyed circular light at (-107.21,-80.62).
 const [sx,sz]=shaft,landingZ=sz+6;
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
@@ -114,7 +114,7 @@ export const liftBanks=[
 for(const f of plans)for(const b of liftBanks)if(b.levels.includes(f.id)){
  for(const x of b.xs)f.doors.push([x,b.z,1.56,0]);
  if(b.id==='doe-west'){
-  f.rooms.push({...room('',-23.4,26.5,2.8,2.15,'hall'),wallSegments:[[-23.5,27.575,.2,2.15,6],[-20.5,27.575,.2,2.15,6]]});
+  f.rooms.push({...room('',-23.4,26.5,2.8,2.15,'hall'),wallSegments:[[-23.5,27.575,.2,2.15,6],[-20.5,27.575,.2,2.15,6]].slice(f.id==='1'?1:0)});
   f.doors.push([-22,26.5,2.8,0]);
   if(f.id==='2'){f.rooms.push(room('',-29,20,8,6.5,'hall'));f.doors.push([-21,23,0,3])}
  }
@@ -170,19 +170,50 @@ function amenity(f,id,kind,name,x,z,opts={}){
 }
 amenity(lobby,'glade-door','exit','Memorial Glade',0,-1.22,{planOnly:false,outdoors:true,entryId:building});
 amenity(lobby,'welcome','service','Welcome',1.4,11);
-amenity(lobby,'west-wc','restroom','Morrison · west',-27,32);
-amenity(lobby,'desk-pc','computer','Circulation',58,11,{source:stacks});
+// Doe sheet 1: the west women's room opens off the lift return.
+// Stacks sheets 2–4: paired rooms south of the study core. Metric fits.
+export const washrooms=[]
+function wash(f,id,label,l,r,n,b,door,slide){
+ const roomSpec={...room('',l,n,r-l,b-n),kind:'restroom'}
+ const x=(l+r)/2,z=(n+b)/2
+ washrooms.push({f,label,room:roomSpec,door,slide})
+ f.rooms.push(roomSpec)
+ f.doors.push([door,n,1.46,0])
+ amenity(f,id,'restroom',label,x,z,{planOnly:false})
+}
+lobby.rooms.push(room('',-29,26.5,5.6,2.15,'hall'))
+lobby.doors.push([-23.4,27.575,0,2.15])
+wash(lobby,'west-wc','Women · West lift',-29,-23.59,28.65,32.28,-24.72,-1)
+for(const f of plans.slice(2)){
+ wash(f,'study-wc','Women · East',50.3,57.45,7.36,11.88,56.25,-1)
+ wash(f,'study-wc-men','Men · East',57.45,62.45,7.36,11.88,58.68,1)
+}
+export const fountains=[]
+function fountain(f,id,label,x,z){
+ fountains.push({f,x,z})
+ amenity(f,id,'water',label,x,z+1.24,{planOnly:false})
+}
+fountain(lobby,'brown-water','Brown Gallery',13.48,20.11)
+for(const f of plans.slice(2))fountain(f,'study-water','East',55.85,4.22)
+// Main Stacks visitor diagram A. Four public computers south of
+// Circulation. Use the same table and chair centres for the mounted visit.
+export const levelAComputers={table:[58,11.5,1.54,2.24],chairs:[]};
+const [pcX,pcZ]=levelAComputers.table;
+lobby.furniture.push(levelAComputers.table);
+for(const side of [-1,1])for(const row of [-1,1]){
+ const chair=[pcX+side*1.15,pcZ+row*.56,.5,.51];
+ levelAComputers.chairs.push(chair);
+ lobby.furniture.push(chair);
+}
+amenity(lobby,'desk-pc','computer','Circulation',pcX,pcZ-1.83,{source:stacks,planOnly:false});
 for(const [id,kind,x] of copies)
  amenity(lobby,id,kind,'Level A · Copy',x,7.64,{source:stacks,planOnly:false});
 amenity(lobby,'stacks-entry','passage','Main Stacks · Level A via Room 190',30,8.5,{planOnly:false,outdoors:false,source:stacks});
 amenity(lobby,'stacks-return','passage','Room 190 · Return to Doe',52.55,8.7,{planOnly:false,outdoors:false,source:stacks});
 for(const [id,kind,x] of referenceBanks)
  amenity(upper,id,kind,'Reference Hall',x,23.72,{planOnly:false,source:doe+'#page=2'});
-amenity(lobby,'brown-water','water','Brown Gallery',14,22.7,{source:doe+'#page=1'});
 for(const f of plans.slice(2)){
  amenity(f,'west-aisle','passage','East ↔ West',34,f.id==='B'?-10:-16,{planOnly:false,outdoors:false});
- amenity(f,'study-wc','restroom','East',56,10);
- amenity(f,'study-water','water','East',59,5);
  amenity(f,'study-pc','computer','East',39,-16);
  amenity(f,'study-scan','scanner','East',49,-16);
  if(f.id!=='B'){

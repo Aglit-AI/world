@@ -1,3 +1,4 @@
+import {moffittCafe,moffittLight,moffittSpill,moffittSign} from './moffitt.js';
 import {bookSpines} from './bookSpines.js';
 import {bindKoretDoor} from './koretDoor.js';
 import {starrPlans} from './starrPlan.js';
@@ -54,7 +55,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
   const [a,b]=site(z,-x);
   return store.add(box(origin.x+a,origin.z+b,w/2,d/2,angle,origin.y+floor+y,origin.y+floor+y+h,'smooth',{noGrip:true}));
  }
- const {parts,w:windows}=starr?starrLevel(group):cafe?moffittLevel(group,solid):koretLevel(group);
+ const {parts,w:windows}=starr?starrLevel(group):cafe?moffittCafe(wings[29]):koretLevel(group);
  let koret;
  if(slot===22){
   group.userData.revision='koret-gallery-f2-4';
@@ -72,34 +73,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  }
  yield;
  moffitt=cafe?moffittLevels({group,T,parts,plans,obstacles,angle,floor,seats,body,grade:(x,z)=>moffittGround?.(...site(z,-x),true)}):null;
- // One active task light follows the nearest actual diffuser. The shader
- // supplies the remaining low-cost room spill. No shadow maps per fixture.
- if(cafe){
-  const lights=parts.filter(row=>row[8]==='emitter'&&!row[0].startsWith('press/'))
-   .map(([id,x,y,z])=>({id,x,y,z,floorId:String(3+Math.floor(y/4.04)),kind:'panel',
-    color:0xffeed5,control:'room',groupId:'moffitt',lightSource:true}));
-  Object.assign(group.userData,{lights,revision:'moffitt-8'});
-  const light=new T.PointLight(0xffeed5,0,5.5,2);
-  light.userData={lightSource:true,glass:false,detailTier:1};
-  group.add(light);
-  const tick=moffitt.track;
-  moffitt.track=(u,v,y,inside)=>{
-   tick(u,v,y,inside);
-   const local=y-group.position.y;
-   let current=null,best=42;
-   if(inside)for(const lamp of lights){
-    const h=lamp.y-local;
-    if(h<1.8||h>3.94)continue;
-    const distance=(lamp.x+v)**2+(lamp.z-u)**2;
-    if(distance<best){best=distance;current=lamp}
-   }
-   if(current){
-    light.position.set(current.x,current.y-.08,current.z);
-    light.userData.id=current.id;
-   }
-   light.intensity=current?9*Math.max(0,1-best/42):0;
-  };
- }
+ if(cafe)moffittLight(group,T,parts,moffitt);
  const datum=origin.y+floor;
  yield;
  stack=starr?starrFloors(T,group,plans,parts,windows,solid,body,datum,seats):null;
@@ -234,7 +208,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
 function librarySigns(group,T,slot){
  const signs=slot===22?[
   ['THE BANCROFT LIBRARY','KORET ENTRY HALL']
- ]:[['←   FREE SPEECH MOVEMENT CAFÉ',-2.95,2.13,-3.107,0,2.85]];
+ ]:moffittSign;
  for(const row of signs){
   const koret=slot===22;
   const [name,x,y,z,turn,width]=koret?[row[0],-1.685,3.67,-5.05,Math.PI/2,2.84]:row;
@@ -311,18 +285,7 @@ function libraryPools(mat,type,slot){
    }
    vec3 sky=vec3(4.575,10.346,clamp(a.z,-28.,-9.))-a;
    lux+=.63/(1.+.13*dot(sky,sky));
-   `:slot===29?`
-   float storey=clamp(floor((a.y+.01)/4.04),-2.,2.);
-   vec3 strip=vec3(clamp(floor((a.x+10.)/8.+.5),0.,storey<0.?3.:6.)*8.-10.,storey*4.04+3.55,
-    clamp(floor((-a.z-5.)/8.+.5),0.,storey<0.?3.:4.)*(-8.)-5.)-a;
-   strip.x-=clamp(strip.x,-1.45,1.45);
-   vec3 ray=vec3(-9.75,3.09,-4.-1.3*clamp(floor((-a.z-4.)/1.3+.5),0.,4.))-a;
-   vec3 sideLamp=vec3(a.x< -9.75?-12.28:-7.19,3.14,a.z< -6.15?-7.65:-4.65)-a;
-   float lux=(1./(1.+.22*dot(ray,ray))+.55/(1.+.39*dot(sideLamp,sideLamp)))*smoothstep(3.1,3.6,-a.z);
-   lux*=step(abs(storey),.1);
-   lux+=1.55*smoothstep(.0,.42,strip.y)/(1.+.16*dot(strip,strip));
-   ray.y=max(ray.y,strip.y);
-   `:`
+   `:slot===29?moffittSpill:`
    vec3 ray=vec3(0.,3.99,-1.-3.*clamp(floor((-a.z+.5)/3.),0.,3.))-a;
    vec3 sconce=vec3(-.95,3.2,a.z< -5.05?-7.94:-2.16)-a;
    vec3 desk=vec3(-4.,3.94,-5.05)-a;
@@ -378,49 +341,6 @@ function starrLevel(group){
  }
  return {parts,w};
 }
-// Floor 3 café excerpt. The south doorway is at the centre of the 30.37 m
-// survey edge. Extend the original side glazing to the west return.
-function moffittLevel(group,solid){
- const parts=[],w=glazing(group,`
-  if(p.x< -14.85&&p.x> -17.8&&p.z> -45.95&&p.z<0.&&p.y>4.42&&p.y<11.71)discard;
-  if(p.z> -1.4&&p.z<.45&&p.x> -15.24&&p.x<45.25&&p.y>4.42&&p.y<11.71)discard;
-  if(p.x>43.2&&p.x<48.&&p.z> -46.1&&p.z<0.&&p.y>4.&&p.y<11.98)discard;
-  if(p.z> -49.5&&p.z< -44.5&&p.x> -15.3&&p.x<45.4&&p.y>4.35&&p.y<11.75)discard;
-  if(p.x< -14.88&&p.x> -16.7&&p.z> -9.88&&p.z< -3.32&&p.y>.64&&p.y<2.18)discard;`);
- w.street=true;
- w.limit([-18,0,-50],[48,12,2.2]);
- w.limit([-16.75,.59,-10],[-14.8,2.25,-3.24]);
- w.limit([-1.24,0,-.36],[1.24,2.8,1.15]);
- const west=-15.21,shift=west+9.5;
- for(const raw of wings[29]){
-  const a=raw.slice(),id=a[0];
-  if(id==='approach/east limit'||id==='approach/room.daylight')continue;
-  if(/^approach\/room\.(slate|end|ceiling)$/.test(id)){
-   a[1]+=shift/2;a[4]-=shift;
-  }else if(/^approach\/room\.(sill|shade|post|window|rear)/.test(id))a[1]+=shift;
-  else if(id==='approach/room.lightwell'||id.startsWith('cafe/beam'))a[1]=-9.75;
-  parts.push(a);
- }
- // No walk-through from the seating into the adjacent copy centre.
- parts.push(['cafe/return',-12.355,1.6,-3.2,5.71,3.2,.15,0xb9ac95,'solid']);
- w.pane('fsm/west',west,.64,2.18,-6.6,6.56,true);
- solid(west,.64,-6.6,.14,1.54,6.8);
- for(const z of [-9.94,-3.26])w.frame.box(0x393734,west,1.41,z,.29,1.55,.15);
- for(const y of [.64,2.18])w.frame.box(0x56463a,west,y,-6.6,.38,.06,6.8);
- for(const x of [-12.28,-7.19])for(const z of [-4.65,-7.65]){
-  parts.push(['cafe/spot/'+x+'/'+z,x,3.14,z,.18,.06,.18,0xffecd8,'emitter']);
- }
- for(const z of [-4.65,-7.65]){
-  for(const raw of wings[29]){
-   if(!raw[0].startsWith('approach/room.window'))continue;
-   const a=raw.slice();
-   a[0]='centre/'+z+'/'+a[0];a[1]+=-11.1+8.52;a[3]+=z+4.65;
-   parts.push(a);
-  }
- }
- return {parts,w};
-}
-
 // The Koret desk is SOUTH of the circular hall, not on its west axis.
 // Rotate the jambs, paired piers, sconces and desk as one assembly.
 function koretLevel(group){

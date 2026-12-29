@@ -12,6 +12,14 @@ const {west,east,side,bay}=evansFaces();
 // the sill. The south classrooms start later than the northern row, and
 // the east row stops short of both corners. Keep those recesses uncut.
 const bands=[
+  // fittedHall.expand: west podium bays 2,3,5,6 (zero-based).
+  // Each is solid below the lights, from 3.26 m outside the west
+  // door plane through to the room. Cut the soil in that masonry
+  // too, or the slope appears through the 4 m deep window reveals.
+  // Stop 2 mm inside the exterior outline. Preserve the central bay,
+  // outdoor stair, beds and ground sampler. No cut under open air.
+  [-3.258,west,-2.5*bay+.002,-.5*bay-.002],
+  [-3.258,west,.5*bay+.002,2.5*bay-.002],
   [0,west,-3.8,3.8],
   [west,6,-2.5*bay,2.5*bay],
   [6,17,-22,side-.2],
@@ -96,6 +104,11 @@ export function belowFloor(x,z){
     if(d>=0&&d<=clinic.depth&&Math.abs(a*clinic.nz-b*clinic.nx)<=clinic.half)return true;
   }
   if(belowDurant(x,z))return true;
+  if(Math.abs(x+68.1)<31&&Math.abs(z+260.5)<22){
+    const u=x+68.1,v=z+260.5;
+    const n=(-5.3*u-18.4*v)/davisLength,d=(18.4*u-5.3*v)/davisLength;
+    if(davisBands.some(([l,r,a,b])=>n>=l&&n<=r&&d>=a&&d<=b))return true;
+  }
   if(Math.abs(x-mlkX)<60&&Math.abs(z-mlkZ)<60){
     const d=-mc*(x-mlkX)+ms*(z-mlkZ),v=ms*(x-mlkX)+mc*(z-mlkZ);
     if(d>=dining.near&&d<=dining.far&&v>=dining.north&&v<=dining.south)return true;
@@ -144,6 +157,7 @@ export function floorCutout(localXZ,shader){
   return `{
     ${mlk}
     ${durantCut(localXZ,shader)}
+    ${davisCut(localXZ,shader)}
     ${jacobsCutout(localXZ)}
     ${clinic.half?`
       vec2 mcDelta=(${localXZ})-vec2(${clinic.x},${clinic.z});
@@ -171,4 +185,31 @@ export function floorCutout(localXZ,shader){
     float eastFloor=dot(deltaFloor,vec2(${c},-${s}));
     if(${spans.join(' || ')}) discard;
   }`;
+}
+
+// Davis Hall 13. Cut only below the permanent west passage and the
+// lower laboratory deck seen through its glazing. Keep the path outside.
+const davisLength=Math.hypot(18.4,5.3),davisSlabs={value:0}
+const davisBands=[[-1.65,1.65,0,2],[-1.65,10.6,2,4.5],[-10,10.6,4.5,26.4]]
+export function trackDavisSlab(frame){
+  let active=false
+  function attach(){if(!active){active=true;davisSlabs.value++}}
+  function detach(){if(active){active=false;davisSlabs.value--}}
+  frame.addEventListener('added',attach)
+  frame.addEventListener('removed',detach)
+  if(frame.parent)attach()
+}
+function davisCut(localXZ,shader){
+  if(!shader)return ''
+  shader.uniforms.uDavisSlabs=davisSlabs
+  shader.fragmentShader='uniform float uDavisSlabs;\n'+shader.fragmentShader
+  const spans=davisBands.map(([l,r,a,b])=>
+    `(nDavis>=${l.toFixed(3)} && nDavis<=${r.toFixed(3)} && dDavis>=${a.toFixed(3)} && dDavis<=${b.toFixed(3)})`)
+  return `if(uDavisSlabs>0.5){
+    vec2 deltaDavis=(${localXZ})-vec2(-68.1,-260.5);
+    vec2 axisDavis=normalize(vec2(18.4,-5.3));
+    float nDavis=dot(deltaDavis,vec2(axisDavis.y,-axisDavis.x));
+    float dDavis=dot(deltaDavis,axisDavis);
+    if(${spans.join(' || ')}) discard;
+  }`
 }

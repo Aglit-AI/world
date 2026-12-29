@@ -62,9 +62,9 @@ export function apply(data,frame,key,i,j){
 
 function visit(world,local,front,rings){
   const [dx,dz]=world(axis,sill)
-  const door={x:dx,z:dz,normal:angle,length:1.96,primary:true}
+  const door={id:id+'-court',x:dx,z:dz,normal:angle,length:1.96,primary:true}
   const plans=['G','1'].map((key,i)=>({building:id,id:key,y:i*H,floorLabel:i?'1F':'G',
-    revision:1,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
+    revision:2,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
     footprints:[],obstacles:[],windows:[],furniture:[],mapOrigin:'generated-collision'}))
   const [lower,upper]=plans,parts=[],blocks=[],panes=[],lights=[],obstacles=[]
   function room(f,key,x,z,w,d,title,kind='hall'){
@@ -76,14 +76,15 @@ function visit(world,local,front,rings){
   room(upper,'landing',-8.65,-2.6,3.05,head+2.6,'Landing')
   room(upper,'prints',-9.5,-9.4,3.9,6.8,'Sanganer prints','room')
   room(upper,'textiles',-5.6,-9.4,15.1,18.8,'Textile Gallery','room')
+  lower.doorIds=[door.id]
   lower.doors.push([axis,sill,1.96,0])
-  lower.features.push({id:id+'-court',kind:'exit',name:'Visitor courtyard',x:axis,z:sill,
+  lower.features.push({id:door.id,kind:'exit',name:'Visitor courtyard · प्रांगण',x:axis,z:sill,
     publicEntry:true,outdoors:true,to:[]})
   upper.doors.push([-5.6,-1.5,0,1.84],[-7.35,-2.6,2.2,0])
   const link={kind:'stairs',connectionId:id+'-side',estimated:true}
-  lower.features.push({...link,id:id+'-up',x:axis,z:foot-.42,name:'Up to textiles',to:['1'],
+  lower.features.push({...link,id:id+'-up',x:axis,z:foot-.42,name:'Textile Gallery · वस्त्र दीर्घा ↑',to:['1'],
     flights:[{to:'1',runs:[[axis,foot,axis,head,2.6,H,n]]}]})
-  upper.features.push({...link,id:id+'-down',x:axis,z:head+.42,name:'Down to exit',to:['G']})
+  upper.features.push({...link,id:id+'-down',x:axis,z:head+.42,name:'Courtyard · प्रांगण ↓',to:['G']})
   function put(x,z,w,d,lo,hi,color,solid=false){
     const row={x,z,w,d,lo,hi,color}
     if(color==='glass')panes.push(row)
@@ -140,8 +141,7 @@ function visit(world,local,front,rings){
     const z=-4-j*1.9
     put(-9.21,z,.46,1.82,H+.24,H+2.93,teak,true)
     put(-8.95,z,.07,1.61,H+.48,H+2.73,j===1?indigo:lime)
-    for(let u=-2;u<=2;u++)for(let v=0;v<6;v++)
-      put(-8.89,z+u*.29,.04,.14,H+.65+v*.34,H+.84+v*.34,(v+u)%2?red:brass)
+    // Printed swatches are drawn separately, behind the protective pane.
     put(-8.79,z,.04,1.8,H+.27,H+2.91,'glass',true)
   }
   put(2.7,3.9,6.48,2.38,H,H+.78,teak,true)
@@ -176,10 +176,8 @@ function visit(world,local,front,rings){
     f.footprints.push({kind:'step',points:[[axis-1.23,z],[axis+1.23,z],[axis+1.23,z+.035],[axis-1.23,z+.035]]})
   }
   // Doorway audit in the open pose, including the two parked leaves.
-  for(const k of signs){
-    const p=[axis+k*.98,0,sill-.49,.078,2.84,.98]
-    lower.obstacles.push(p);obstacles.push(p)
-  }
+  const openPath=obstacles.concat(signs.map(k=>[axis+k*.98,0,sill-.49,.078,2.84,.98]))
+  const reviewObstacles=()=>leaves.every(p=>p.group?.parent&&p.hit)?openPath:obstacles
   const inside=(x,z,ring)=>{
     let hit=false
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -202,11 +200,20 @@ function visit(world,local,front,rings){
     return rise*Math.min(n,1+Math.floor((foot-z)/run))
   }
   let floor,origin,terrain,open=0,last=0
-  const leaves=signs.map(k=>({k}))
+  const leaves=signs.map(k=>{
+    const row=[axis,0,sill,.98,2.84,.078]
+    lower.obstacles.push(row)
+    obstacles.push(row)
+    return {k,row}
+  })
   function sync(p){
     const a=-p.k*open*Math.PI/2
     p.c=Math.cos(a);p.s=Math.sin(a)
     p.x=axis+p.k*(.98-.49*p.c);p.z=sill+p.k*.49*p.s
+    // Map rows are local AABBs. Physical contacts retain the exact turn.
+    p.row[0]=p.x;p.row[2]=p.z
+    p.row[3]=.98*Math.abs(p.c)+.078*Math.abs(p.s)
+    p.row[5]=.98*Math.abs(p.s)+.078*Math.abs(p.c)
     if(p.group)p.group.rotation.y=a
     if(p.hit&&origin){
       const [x,z]=world(p.x,p.z)
@@ -214,24 +221,38 @@ function visit(world,local,front,rings){
     }
   }
   leaves.forEach(sync)
+  function nearEntry(p){
+    if(!p||!origin||floor==null)return false
+    const [x,z]=local(p.x-origin.x,p.z-origin.z)
+    return Math.abs(x-axis)<2.75&&Math.abs(z-sill)<3.8&&Math.abs(p.y-origin.y-floor)<2.9
+  }
   function update(){
     const p=G.player?.pos
     if(!origin||!p)return
-    const [x,z]=local(p.x-origin.x,p.z-origin.z)
     const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
     if(dt<.004)return
     last=now
-    const target=Math.abs(x-axis)<2.75&&Math.abs(z-sill)<3.8&&Math.abs(p.y-origin.y-floor)<2.9?1:0
+    const target=nearEntry(p)?1:0
     if(open===target)return
     open+=Math.max(-dt*2.5,Math.min(dt*2.5,target-open))
     leaves.forEach(sync)
   }
+  // Walk on the two triangles supplied to district.quad, not a second
+  // continuous ground sample. The diagonal joins near-left to far-right.
+  let grade
   function ramp(x,z){
-    const [u,v]=world(x,z)
-    return floor+(terrain(u,v)-floor)*Math.max(0,(z-sill-.3)/(apron-.3))
+    const i=x<axis?0:1,a=(x-axis)/1.42+1-i
+    const v=Math.max(0,Math.min(18,(z-sill)*18/apron))
+    const j=Math.min(17,Math.floor(v)),b=v-j,k=3*j+i
+    return grade[k]*(1-Math.max(a,b))+grade[k+4]*Math.min(a,b)
+      +(a>b?grade[k+1]*(a-b):grade[k+3]*(b-a))
   }
-  const art={id,door,entryId:id+'-court',approach:apron,pitch:-.09,plans,
-    wall(){},roof(){return false},splitContact:i=>i===front,
+  function vertex(x,z){
+    const [u,v]=world(x,z)
+    return floor+(terrain(u,v)+.012-floor)*Math.max(0,(z-sill-.3)/(apron-.3))
+  }
+  const art={id,door,entryId:door.id,approach:apron,pitch:-.09,plans,
+    tickEntry:update,wall(){},roof(){return false},splitContact:i=>i===front,
     components:lights.map((position,i)=>({id:id+'-light-'+i,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId:position[1]>H?'1':'G',color:'#ffdfae',control:'always',groupId:id}})),
     paved(px,pz,r=0){
@@ -261,20 +282,26 @@ function visit(world,local,front,rings){
       if(floor==null)return
       const [x,z]=local(px,pz),at=locate(x,z)
       if(!at||z>=sill||Math.abs(y+terrain(dx,dz)-floor-deck(x,z))>1.75)return
-      return {name,plans,id:at.f.id,x,z,room:at.room.name||'Stairs',planAngle:-angle,obstacles,outline:true}
+      return {name,plans,id:at.f.id,x,z,room:at.room.name||'Stairs',planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
     interior(b,{store,offset,solid,ground}){
       terrain=ground;origin=offset;floor=ground(dx,dz)+.24
+      grade=[]
+      for(let j=0;j<=18;j++)for(let k=-1;k<=1;k++)
+        grade.push(vertex(axis+k*1.42,sill+j*apron/18))
       if(!store)return
-      function contact(x,z,w,d,lo,hi){
+      function contact(x,z,w,d,lo,hi,noGrip=false){
         const [u,v]=world(x,z),y=offset.y+floor
-        store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+hi,'wall'))
+        store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+hi,'wall',{noGrip}))
       }
-      for(const p of blocks)contact(p.x,p.z,p.w,p.d,p.lo,p.hi)
+      for(const p of blocks)contact(p.x,p.z,p.w,p.d,p.lo,p.hi,true)
       for(const {z,y} of steps)contact(axis,z,2.6,run,-.36,y)
       for(const f of plans)for(const r of f.rooms)if(r.kind!=='stairs')
         contact(r.x+r.w/2,r.z+r.d/2,r.w,r.d,f.y-.36,f.y)
+      open=nearEntry(G.player?.pos)?1:0
       for(const p of leaves){
+        p.hit=null
+        sync(p)
         const [x,z]=world(p.x,p.z),y=offset.y+floor
         p.hit=store.add(solid(x+offset.x,z+offset.z,.49,.039,angle,y,y+2.84,'smooth',
           {noGrip:true,sweepRadius:2.2}))
@@ -335,7 +362,7 @@ function visit(world,local,front,rings){
       if(terrain){
         function point(x,d){
           const z=sill+d,[u,v]=world(x,z)
-          return [u,ramp(x,z)+.006,v]
+          return [u,ramp(x,z),v]
         }
         for(let j=0;j<18;j++)for(const k of signs){
           const x=axis+k*1.42,l=Math.min(x,axis),r=Math.max(x,axis),d=j*apron/18,e=(j+1)*apron/18
@@ -346,12 +373,33 @@ function visit(world,local,front,rings){
       labels.push({name:'Textile Gallery',engraved:true,theme:{tint:lime},plaque:base+1.23,
         letterHeight:.119,projection:.02,front:{a:mx,c:mz,nx:s,nz:c,l:1.54}})
       const [bx,bz]=world(2,-3)
-      if(origin)addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(bx,base+H,bz),origin)
+      if(origin){
+        const offset=origin
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(bx,base+H,bz),offset,{
+          get inside(){
+            const p=G.player?.pos
+            if(!p||Math.abs(p.y-offset.y-base-H)>1.05)return false
+            const [x,z]=local(p.x-offset.x,p.z-offset.z)
+            return locate(x,z)?.room.id==='textiles'
+          }
+        })
+      }
       const root=new T.Group()
       const [cx,cz]=world(0,0)
       root.position.set(cx,base,cz)
       root.rotation.y=angle
       parent.add(root)
+      const rain=G.sys.rainCovers??=new Map()
+      const volumes=plans.flatMap(f=>f.rooms.map(r=>({
+        x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,
+        bottom:r.kind==='stairs'?-.36:f.y-.36,top:H+4.4
+      })))
+      const mount=()=>{if(parent.parent&&root.parent===parent)rain.set(root,volumes)}
+      const retire=()=>rain.delete(root)
+      parent.addEventListener('added',mount)
+      parent.addEventListener('removed',retire)
+      root.addEventListener('removed',retire)
+      mount()
       const material=new T.MeshStandardMaterial({color:0xe1edef,opacity:.17,transparent:true,
         roughness:.12,depthWrite:false})
       const geo=new T.BoxGeometry()
@@ -361,6 +409,52 @@ function visit(world,local,front,rings){
       glass.userData.lightSource=false
       glass.onBeforeRender=update
       root.add(glass)
+      // Original repeating floral study, not a facsimile of a collection object.
+      // One UV atlas for the three existing Sanganer displays, viewed from +x.
+      const sheet=document.createElement('canvas')
+      sheet.width=768;sheet.height=384
+      const ctx=sheet.getContext('2d')
+      for(let j=0;j<3;j++){
+        ctx.save()
+        ctx.translate(256*j,0)
+        ctx.fillStyle=j===1?indigo:lime;ctx.fillRect(0,0,256,384)
+        ctx.strokeStyle=j===1?lime:indigo
+        for(const m of [6,11,18])ctx.strokeRect(m,m,256-2*m,384-2*m)
+        for(let u=0;u<5;u++)for(let v=0;v<7;v++){
+          ctx.save()
+          ctx.translate(43+u*42,42+v*49)
+          ctx.scale((j+u+v)%2?-1:1,1)
+          ctx.lineWidth=1.6
+          ctx.beginPath();ctx.moveTo(0,18);ctx.quadraticCurveTo(7,5,-2,-5);ctx.stroke()
+          ctx.fillStyle=j===1?lime:indigo
+          for(const k of signs){
+            ctx.beginPath();ctx.ellipse(2+k*6,6-k*3,7,3,-k*.6,0,Math.PI*2);ctx.fill()
+          }
+          ctx.translate(-2,-8)
+          ctx.fillStyle=j===1?brass:red
+          for(let n=0;n<5+j;n++){
+            ctx.rotate(2*Math.PI/(5+j))
+            ctx.beginPath();ctx.ellipse(0,7,3,5,0,0,Math.PI*2);ctx.fill()
+          }
+          ctx.fillStyle=j===1?red:brass;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill()
+          ctx.restore()
+        }
+        ctx.restore()
+      }
+      const cloth=new T.CanvasTexture(sheet)
+      cloth.colorSpace=T.SRGBColorSpace
+      const print=new T.MeshStandardMaterial({map:cloth,roughness:.94})
+      const sheets=[]
+      for(let j=0;j<3;j++){
+        const panel=new T.PlaneGeometry(1.59,2.23)
+        const uv=panel.attributes.uv
+        for(let i=0;i<uv.count;i++)uv.setX(i,(j+uv.getX(i))/3)
+        sheets.push(panel)
+        const swatch=new T.Mesh(panel,print)
+        swatch.rotation.y=Math.PI/2
+        swatch.position.set(-8.908,H+1.605,-4-j*1.9)
+        root.add(swatch)
+      }
       const wood=new T.MeshStandardMaterial({color:red}),metal=new T.MeshStandardMaterial({color:brass})
       for(const p of leaves){
         const group=p.group=new T.Group()
@@ -379,7 +473,15 @@ function visit(world,local,front,rings){
         const light=new T.PointLight(0xffdfa5,12,7,2)
         light.position.set(...lights[n]);root.add(light)
       }
-      glass.addEventListener('dispose',()=>{geo.dispose();material.dispose();wood.dispose();metal.dispose()})
+      glass.addEventListener('dispose',()=>{
+        retire()
+        parent.removeEventListener('added',mount)
+        parent.removeEventListener('removed',retire)
+        root.removeEventListener('removed',retire)
+        for(const panel of sheets)panel.dispose()
+        print.dispose();cloth.dispose()
+        for(const p of leaves)if(p.group?.parent===root)p.group=null
+        geo.dispose();material.dispose();wood.dispose();metal.dispose()})
       return true
     }}
   return art

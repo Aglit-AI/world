@@ -129,11 +129,41 @@ export function dressStudent(id,name,role,m,index,look){
       }
     }
   };
+  if(/^(scaleai_(lina|paz|ellis)|brannan888_(inez|sol)|brannan999_(ren|bea))$/.test(id)){
+    const high=['scaleai_paz','brannan888_inez','brannan999_ren'].includes(id);
+    const band=high?.72:.16;
+    Object.assign(m.pattern,{coat:high?'studio':'field',lower:'tapered',boot:'laced'});
+    Object.assign(m.outfit,{trim:look.trim,accent:look.trim,bottom:high?'#383149':'#263843'});
+    Object.assign(spec,{front:'buttons',shirt:'#fff3df',sleeve:'cuffed',legs:m.outfit.bottom,
+      fabric:[[0,top],[band,top],[band+.01,look.trim],[band+.08,look.trim],[band+.09,top],[1,top]]});
+  }
+  if(id==='scaleai_tommy'){
+    Object.assign(m.eyes,{color:'#653e2a',brow:'soft'});
+    Object.assign(m.outfit,{bottom:'#1d293d',boots:'#212836',trim:'#96b3c4',accent:'#f0b452'});
+    Object.assign(m.pattern,{coat:'field',lower:'tapered',cut:'sweep',fringe:'side',face:'rounds',boot:'laced'});
+    Object.assign(spec,{head:1.045,hair:'short',front:'officer',lower:'none',sleeve:'cuffed',
+      collar:1,shirt:'#e7edf2',legs:m.outfit.bottom,glasses:'#333d4a',brows:1,eye:.96,motif:'star',
+      fabric:[[0,top],[.69,top],[.7,'#96b3c4'],[.765,'#96b3c4'],[.775,top],[1,top]]});
+  }
   if(id==='thrive_nico'||id==='thrive_jo'){
     Object.assign(m.pattern,{coat:'varsity',boot:'laced',lower:'tapered'});
     Object.assign(spec,{front:'buttons',shirt:top,collar:true,lower:'none',sleeve:'cuffed'});
     spec.fabric=[[0,top],[.1,top],[.11,look.trim],[.15,look.trim],[.16,top],
       [.72,top],[.73,'#fffdf2'],[.75,'#fffdf2'],[.76,look.trim],[.81,look.trim],[.82,top],[1,top]];
+  }
+  if(look.korean){
+    // Keep the outfit on model.pattern for both the moving crowd mesh
+    // and the full conversation rig. The fallback uses the same palette.
+    const {pattern,leg,shoe}=look.wardrobe??{
+      pattern:{lower:look.skirt?'pleats':'tapered',hem:'midi',coat:look.cold?'long':'studio'},
+      leg:'#292c34',shoe:'#302a29'
+    };
+    Object.assign(m.outfit,{bottom:leg,trim:shade(top,.76),boots:shoe,accent:'#ded9cd'});
+    Object.assign(m.pattern,pattern,{cut:look.cut==='lowbun'?'knot':look.cut});
+    const pleated=pattern.lower==='pleats',overcoat=pattern.coat==='long';
+    Object.assign(spec,{front:'buttons',shirt:look.cold?'#e4ddce':top,
+      collar:pattern.collar==='high',legs:leg,lower:pleated?'skirt':overcoat?'coat':'none',
+      len:pleated&&pattern.hem==='midi'?.37:.55,sleeve:look.cold?'cuffed':'rolled'});
   }
   if(pickup)breakSide(m,spec);
   registerFolk(id,spec);

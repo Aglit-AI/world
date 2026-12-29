@@ -1,5 +1,7 @@
 # World agent guide
 
+**Always use World’s character system for every person.** This includes cyclists, scooter and motorcycle riders, drivers, passengers, pedestrians, staff and background crowds at every distance. Use the shared character rig, face, wardrobe and animation pipeline in `src/anime/` and `src/player.js`. Follow the character-design skill. Never bake a person into vehicle or scenery geometry, assemble a blocky or Minecraft-style figure, or substitute a mannequin, sprite or custom low-detail human, even temporarily. For performance, use the character system’s own detail levels, pool characters or show fewer people. Attach people to the actual moving seat or saddle and check hands, feet, posture and window visibility in play.
+
 World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
 
 ## Required before modeling any building or district
@@ -7,6 +9,7 @@ World is an original open-world action RPG in the browser: plain JavaScript modu
 Every new chat must read the [World district skill](skills/world-district/SKILL.md) and use the [ONE-SHOT brief and role checklist](skills/world-district/ONE-SHOT.md).
 
 - Check the canonical site and active assignments. Record the original artist chat ID and file owners in the site receipt. Never duplicate an active assignment. Always reuse that chat for follow-ups, sending only the changed requirement, receipt path and Dev build. Preserve prior evidence and edits. Capture the Dev revision and baseline views before changing geometry.
+- One artist owns one canonical JavaScript source file per building for the exterior and all interiors. Share each permanent opening, glass assembly, floor, map and contact. Consolidate touched legacy code into the existing building module as work proceeds. For new visit modules follow [canonical file names](skills/world-district/SKILL.md#canonical-file-names). Each artist saves a small renderable change early, even if the rest of the site must wait. One assigned writer integrates each shared path.
 - Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the building passes its live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
 - Check Google Images, Google Maps photos, Google 3D, Street View and available LiDAR before modeling. Record dated sources. Inspect exact-site photos and actual floor plans for each level where available. Mark missing evidence and estimates.
 - Build one continuous playable place. Align grounds, exterior, openings, public interiors, circulation, collision, interactions and maps in one coordinate system.

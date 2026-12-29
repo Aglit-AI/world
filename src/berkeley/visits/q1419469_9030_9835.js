@@ -20,6 +20,7 @@
 // No street panorama verified. Further galleries, court and offices out of scope.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
+import {t} from '../../i18n.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
@@ -66,7 +67,7 @@ function gallery(world,local,rim,front){
   const [dx,dz]=world(0,-entry),width=.84
   const door={x:dx,z:dz,length:2*width,normal:angle,primary:true}
   const rooms=[],features=[],doors=[],pieces=[],blocks=[],panes=[],steps=[],lights=[],seats=[]
-  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:7,y:0,estimated:true,partial:true,
     source:'https://www.iziko.org.za/wp-content/uploads/2024/05/2.1-Architectural-Specification-and-drawings-for-Iziko-SA-National-Gallery-ISANG.pdf#page=19',
     rooms,features,doors,footprints:[],windows:[],furniture:[]}
   const plans=[plan]
@@ -86,6 +87,23 @@ function gallery(world,local,rim,front){
     room(a.key,a.side<0?-11.3-w:11.3,w,near,far,a.label)
     doors.push([a.side*(11.3+a.thick/2),-cross,0,2*width])
   }
+  // B.02 rooms 124 and 121, D126 and D106. FFL 26.830. Width, beam and dome heights
+  // dimensioned. Depth and pier centres scaled from the 11830 mm bay.
+  const halfBay=5.915,begin=far+1.05,sill=far+.40
+  const bays=[{axis:-16.16,back:begin+18.7,key:'124',label:'Gallery 3'},
+    {axis:16.16,back:begin+18.695,key:'121',label:'Gallery 10'}]
+  for(const {axis,back,key,label} of bays){
+    room(key,axis-halfBay,2*halfBay,far,back,label)
+    doors.push([axis,-sill,2*width,0])
+  }
+  // B.02 room 104, scaled against the 3325 x 7850 oval and D105.
+  // IG02 Rev A confirms the plan form, but its door symbols predate B.02.
+  // https://www.iziko.org.za/wp-content/uploads/2022/05/6432IG02-RevA.pdf
+  const reveal=11.3+wings[1].thick+wings[1].span
+  const ovalStart=reveal+.90,ovalEnd=ovalStart+3.325,ovalAxis=(ovalStart+ovalEnd)/2
+  const d105=(reveal+ovalStart)/2
+  room('104',reveal,ovalEnd-reveal,cross-3.925,cross+3.925,'Gallery 11A')
+  doors.push([d105,-cross,0,width*2])
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.00001)
   function paved(x,z){
     return z>=0&&z<=end&&Math.abs(x)<=courtHalf||
@@ -116,14 +134,14 @@ function gallery(world,local,rim,front){
       wall(k*4.16,-p.z,.4,p.t,y-grade+.4,slate,grade-.4)
       add(k*4.16,-p.z,y,.45,.07,p.t,plinth)
     }
-    // Office windows W106 and W107 flank the recessed portico.
+    // Office windows W106 and W007 flank the recessed portico.
     wall(k*3.32,.06,1.44,.32,9.9,lime,grade-.35)
     wall(k*6.15,.06,1.42,.32,9.9,lime,grade-.35)
-    wall(k*4.74,.06,1.4,.32,.85-grade,plinth,grade-.35)
-    wall(k*4.74,.06,1.4,.32,4.53,lime,2.85)
-    add(k*4.74,.06,1.675,1.4,2.35,.045,'glass',true)
-    for(const u of [-.68,0,.68])add(k*4.74+u,.01,1.675,.06,2.35,.15,oak)
-    for(const y of [.51,1.9,2.84])add(k*4.74,.01,y,1.42,.065,.15,oak)
+    wall(k*4.74,.06,1.4,.32,1-grade,plinth,grade-.35)
+    wall(k*4.74,.06,1.4,.32,4.38,lime,3)
+    add(k*4.74,.06,1.825,1.4,2.35,.045,'glass',true)
+    for(const u of [-.68,0,.68])add(k*4.74+u,.01,1.825,.06,2.35,.15,oak)
+    for(const y of [.66,2.05,2.99])add(k*4.74,.01,y,1.42,.065,.15,oak)
     wall(k*2.72,2.05,.25,3.85,7.1,lime,porch)
     wall(k*2.18,.43,.76,.76,.55,plinth,porch)
     blocks.push({x:k*2.18,z:-.43,w:.72,t:.72,y:3.185,h:5.57})
@@ -152,14 +170,18 @@ function gallery(world,local,rim,front){
       for(const f of signs)add(k*(width+.05),d+f*t/2,1.53,.105,3.06,.09,oak)
     }
     wall(0,d,2*width,t,3.15,lime,3)
-    add(0,d,2.99,1.68,.06,t,oak)
+    add(0,d,3.03,2*width,.06,t+.02,oak)
   }
   add(0,entry-.195,porch-.12,5.2,.24,.39,plinth)
   wall(-3.25,5.875,.26,2.83,6.15)
   wall(6.27,5.875,.26,2.83,6.15)
   wall(0,5.875,12.6,2.83,.2,chalk,6.15)
   wall(2.72,6.48,.61,1.62,1.02,oak)
-  wall(2.72,6.48,.71,1.62,.09,plinth,1.02)
+  const counter=wall(2.72,6.48,.71,1.62,.09,plinth,1.02)
+  // B.02 room 108. The destination is in the foyer, clear of the
+  // counter edge, staff side, and both front door sweeps.
+  features.push({id:id+'-reception',kind:'service',x:counter.x-counter.w/2-.75,
+    z:counter.z,get name(){return t('izisang.reception','Reception')},to:[],estimated:true})
   for(let i=0;i<14;i++)add(2.408,5.75+i*.111,.48,.025,.87,.035,'#986844')
   // Timber floors and the doorway reveals share the ground datum.
   for(const r of rooms){
@@ -170,7 +192,8 @@ function gallery(world,local,rim,front){
       ['#ad7753','#bc8961','#b7815c','#ab7856'][i%4])
   }
   // Close the boundary of this partial visit at the real cross-doors.
-  wall(0,16.35,22.6,.34,8.6)
+  wall(0,16.315,22.6,.27,8.6)
+  wall(0,16.485,20.49,.07,8.6)
   for(const k of signs){
     // The paired sides of the pocket below replace the old end cap.
     wall(k*8.86,8.18,4.88,.34,8.6)
@@ -228,14 +251,24 @@ function gallery(world,local,rim,front){
     }
     wall(k*(11.3+thick/2),cross,thick,2*width,7-2.85,lime,2.85)
     wall(k*(11.3+thick/2),centre,thick,far-near,1.6,lime,7)
-    wall(k*(out+.15),centre,.3,far-near,7)
+    if(k<0)wall(k*(out+.15),centre,.3,far-near,7)
+    else{
+      wall(d105,centre,.9,far-near,7-4.6,lime,4.6)
+      wall(d105,cross,.9,width*2,4.6-2.85,lime,2.85)
+      for(const [lo,hi] of [[cross-3.925,cross-width],[cross+width,far]]){
+        for(const f of signs)wall(d105+f*.26,(lo+hi)/2,.38,hi-lo,4.6)
+        wall(d105,lo<cross?lo+.07:hi-.07,.14,.14,2.85)
+      }
+    }
     for(const f of signs){
       const face=f<0?near:far
-      wall(k*(mid-thick/2),face+f*.15,span+thick,.3,7)
-      add(k*mid,face-f*.04,.09,span,.18,.08,oak)
+      if(f<0){
+        wall(k*(mid-thick/2),face+f*.15,span+thick,.3,7)
+        add(k*mid,face-f*.04,.09,span,.18,.08,oak)
+      }
       add(k*mid,face-f*.055,4.72,span,.14,.11,chalk)
-      add(k*(out-.026),cross+f*.43,1.425,.052,2.85,.85,oak)
-      add(k*mid+f*.43,far-.047,1.425,.855,2.85,.086,oak)
+      if(k<0)add(k*(out-.026),cross+f*.43,1.425,.052,2.85,.85,oak)
+      // D126 and D106 now use moving leaves.
       // Framed colour studies behind shallow glazing on the front wall.
       for(const j of [0,1]){
         const x=k*mid+f*(.94+j*1.8)
@@ -260,6 +293,99 @@ function gallery(world,local,rim,front){
       add(k*mid,centre+u*(far-near)/2,(7.19+y)/2,span,7.19-y,(far-near)/27,chalk)
     }
   }
+  // One continuous board floor through the reveal. Separate wall skins
+  // stop either side of the sliding panels and the recessed pulls.
+  const galleryLamp=lights.length
+  for(const {axis,back,key} of bays){
+  wall(axis,(far+begin)/2,2*halfBay,begin-far,3.75,lime,2.85)
+  for(const k of signs){
+    const run=halfBay-width,x=axis+k*(width+run/2)
+    // B.02: panel line 0.40 into the 1.05 reveal, not centred.
+    wall(x,(far+sill-.07)/2,run,sill-.07-far,2.85)
+    wall(x,(begin+sill+.07)/2,run,begin-sill-.07,2.85)
+    wall(axis+k*1.96,sill,.16,.14,2.85)
+    add(x,begin+.035,.085,run,.17,.07,oak)
+    const edge=axis+k*halfBay
+    wall(edge+k*.14,(begin+back)/2,.28,back-begin,6.6)
+    // Shared Sky installation photo: recessed grey hanging field,
+    // stepped white dado, top mouldings and square pier plinths.
+    if(key==='121'){
+      const z=(begin+back)/2
+      add(edge-k*.009,z,1.78,.018,2.68,back-begin,'#696674')
+      for(const [y,h,t] of [[.15,.3,.12],[.37,.14,.085],[.47,.06,.13],
+        [3.14,.08,.08],[3.65,.09,.12],[3.74,.09,.16],[3.86,.15,.2]])
+        add(edge-k*t/2,z,y,t,h,back-begin,chalk)
+    }else add(edge-k*.03,(begin+back)/2,.09,.06,.18,back-begin,oak)
+    const col=axis+k*1.49
+    for(const d of [begin+6,back-6]){
+      wall(col,d,.39,.78,4)
+      wall(col,d,.56,.94,.19,plinth)
+      if(key==='121'){
+        for(const [y,h,w] of [[.26,.14,.515],[.59,.52,.47],[.88,.06,.535],[.96,.1,.49],[3.73,.08,.49]])
+          wall(col,d,w,.78+w-.39,h,chalk,y-h/2)
+      }
+      add(col,d,3.89,.55,.98,.22,chalk)
+    }
+    add(col,(begin+back)/2,4.3,.39,.6,back-begin,chalk)
+    // Barrel-profile plaster returns outside the central flat ceiling.
+    const span=halfBay-1.685
+    for(let i=0;i<32;i++){
+      const f=(i+.5)/32,under=4.6+2*Math.sqrt(4*f*(1-f))
+      add(axis+k*(1.685+f*span),(begin+back)/2,(6.8+under)/2,
+        span/32,6.8-under,back-begin,chalk)
+    }
+    const rail=axis+k*3.8
+    add(rail,(begin+back)/2,3.92,.055,.08,15,iron)
+    for(const d of [begin+3.4,begin+9.35,back-3.4]){
+      add(rail,d,5.23,.034,2.54,.034,iron)
+      add(rail,d,3.79,.32,.18,.32,iron)
+      add(rail,d,3.68,.285,.04,.285,LANTERN)
+      lights.push([rail,3.61,-d])
+    }
+    for(let j=0;j<5;j++){
+      const d=begin+2.55+j*3.4
+      wall(edge-k*.06,d,.12,1.94,1.48,oak,.96)
+      add(edge-k*.126,d,1.7,.012,1.36,1.82,chalk)
+      // Original colour studies, no claim of a specific exhibition.
+      for(let n=0;n<4;n++)add(edge-k*.14,d+(n-1.5)*.39,1.7,.012,1.11,.382,
+        ['#843e35','#c59965','#204a49','#424255','#d9bd99'][(n+j+(key==='121'?2:0))%5])
+      add(edge-k*.162,d,1.7,.012,1.29,1.76,'glass',true)
+    }
+    const bx=axis+k*3.59,bd=begin+9.35
+    seats.push(wall(bx,bd,2.5,.57,.1,oak,.37))
+    for(const f of signs)wall(bx+f*.93,bd,.12,.5,.37,iron)
+  }
+  for(const d of [begin+6,back-6])add(axis,d,4.3,2.59,.6,.78,chalk)
+  add(axis,(begin+back)/2,5.7,3.37,2.2,back-begin,chalk)
+  add(axis,(far+begin)/2,6.7,2*halfBay,.2,begin-far,chalk)
+  wall(axis,back+.15,2*halfBay,.3,6.6)
+  for(const k of signs)add(axis+k*.425,back-.05,1.425,.84,2.85,.1,oak)
+  }
+  // Keep D101 closed at the end of the documented visit. The two
+  // rounded ends have no windows. Use the same facets for map and solids.
+  wall(ovalEnd+.14,cross,.28,7.85,4.6)
+  add(ovalAxis,cross,4.70,3.325,.20,7.85,chalk)
+  add(d105,(near+cross-3.925)/2,4.70,.90,.20,near-cross+3.925,chalk)
+  const ovalLamp=lights.length
+  for(const k of signs){
+    add(ovalEnd-.043,cross+k*.42,1.425,.086,2.85,.838,oak)
+    const count=40,step=3.325/count
+    for(let j=0;j<count;j++){
+      const x=ovalStart+(j+.5)*step
+      // Returns step in around a 2.42 m diameter curved recess.
+      const u=Math.min(1,Math.abs(x-ovalAxis)/1.21)
+      const inset=1.21*(1-Math.sqrt(1-u*u))
+      const d=cross+k*(3.925-inset/2)
+      wall(x,d+k*.07,step,inset+.14,4.6,lime)
+      const face=cross+k*(3.925-inset)
+      add(x,face-k*.018,.085,step,.17,.036,oak)
+      add(x,face-k*.045,3.91,step,.14,.09,chalk)
+      add(x,face-k*.035,3.991,step,.022,.05,LANTERN)
+    }
+    lights.push([ovalAxis,4.08,-cross-k*3.45])
+  }
+  // Use the same backless seats for both map scales and the sit action.
+  for(const seat of seats)plan.furniture.push([seat.x,seat.z,seat.w,seat.t])
   const groundBlocks=blocks.filter(p=>p.y-p.h/2<1.95)
   const obstacles=[]
   for(const p of groundBlocks)for(const r of rooms){
@@ -273,19 +399,23 @@ function gallery(world,local,rim,front){
     const a=edgeX?Math.max(r.x,x0-.04):x0,b=edgeX?Math.min(r.x+r.w,x1+.04):x1
     const u=edgeZ?Math.max(r.z,z0-.04):z0,v=edgeZ?Math.min(r.z+r.d,z1+.04):z1
     const points=[[a,u],[b,u],[b,v],[a,v]]
-    plan.footprints.push({kind:p.h>2?'partition':'furniture',points})
+    if(!seats.includes(p))plan.footprints.push({kind:p.h>2?'partition':'furniture',points})
     if(edgeX||edgeZ)continue
     obstacles.push([(x0+x1)/2,p.y-p.h/2,(z0+z1)/2,x1-x0,p.h,z1-z0])
   }
   const fixed=obstacles.length
   const leaves=[entry,inner].flatMap(d=>signs.map(k=>({
-    d,k,pivot:k*width,x:k*width/2,z:-d,w:width,t:.08,h:3,r:0,open:0
+    d,k,pivot:k*width,x:k*width/2,z:-d,w:width,t:.204,h:3,r:0,open:0
   })))
   for(const {side,thick} of wings)for(const k of signs){
     const pivot=side*(11.3+thick/2)
     leaves.push({slide:true,k,d:cross,pivot,x:pivot,z:-cross+k*width/2,
       w:width,t:.08,h:2.85,r:-Math.PI/2,open:0})
   }
+  for(const {axis} of bays)for(const k of signs)leaves.push({slide:true,transverse:true,k,d:sill,pivot:axis,
+    x:axis+k*width/2,z:-sill,w:width,t:.08,h:2.85,r:0,open:0})
+  for(const k of signs)leaves.push({slide:true,k,d:cross,pivot:d105,x:d105,
+    z:-cross+k*width/2,w:width,t:.08,h:2.85,r:-Math.PI/2,open:0})
   function project(){
     obstacles.length=fixed
     for(const p of leaves){
@@ -300,10 +430,25 @@ function gallery(world,local,rim,front){
   project()
   function reviewObstacles(){
     if(!leaves.every(l=>l.hit&&l.group))return obstacles
-    return obstacles.slice(0,fixed).concat(leaves.map(l=>l.slide?
+    return obstacles.slice(0,fixed).concat(leaves.map(l=>l.transverse?
+      [l.pivot+l.k*1.5*width,0,-sill,width,l.h,l.t]:l.slide?
       [l.pivot,0,-cross+l.k*1.5*width,l.t,l.h,width]:[l.pivot,0,-l.d+width/2,l.t,l.h,width]))
   }
   let terrain,floor,origin,mount,last=0
+  // Outward swing. In hinge coordinates the leaf turns from +u to +v.
+  // Test the whole pending sector, including the pull envelope.
+  function swingClear(l,x,z,from,to){
+    const u=l.k*(l.pivot-x),v=z+l.d
+    const radius=(G.player?.shape?.r??.4)+l.t/2+.004
+    const a=Math.min(from,to),b=Math.max(from,to)
+    const phi=Math.max(a,Math.min(b,Math.atan2(v,u)))
+    for(const t of [a,b,phi]){
+      const C=Math.cos(t),S=Math.sin(t)
+      const q=Math.max(0,Math.min(width,u*C+v*S))
+      if(Math.hypot(u-q*C,v-q*S)<radius)return false
+    }
+    return true
+  }
   function update(){
     const p=G.player?.pos
     if(!origin||!p)return
@@ -315,14 +460,18 @@ function gallery(world,local,rim,front){
     last=now
     let changed=false
     for(const l of leaves){
-      const nearDoor=l.slide?Math.abs(x-l.pivot)<3&&Math.abs(z+cross)<1.75:
+      const nearDoor=l.transverse?Math.abs(x-l.pivot)<1.9&&Math.abs(z+sill)<3:l.slide?Math.abs(x-l.pivot)<3&&Math.abs(z+cross)<1.75:
         Math.abs(x)<2.4&&Math.abs(z+l.d)<3.25
       const target=nearDoor&&Math.abs(y)<2.8?1:0
       if(target===l.open)continue
+      if(!l.slide&&y> -1.85&&y<l.h&&!swingClear(l,x,z,Math.abs(l.r),target*Math.PI/2))continue
       changed=true
       l.open+=Math.max(-amount,Math.min(amount,target-l.open))
       const travel=l.open*l.open*(3-2*l.open)
-      if(l.slide){
+      if(l.transverse){
+        l.x=l.pivot+l.k*width*(.5+travel)
+        if(l.group)l.group.position.x=l.x+l.k*width/2
+      }else if(l.slide){
         l.z=-cross+l.k*width*(.5+travel)
         if(l.group)l.group.position.z=l.z+l.k*width/2
       }else{
@@ -401,6 +550,37 @@ function gallery(world,local,rim,front){
       floor=datum(ground)
       origin=offset
       if(!store)return
+      const pos=G.player?.pos
+      for(const l of leaves){
+        l.group=l.hit=null
+        if(l.transverse||!pos)continue
+        const [u,v]=local(pos.x-offset.x,pos.z-offset.z)
+        const y=pos.y-offset.y-floor
+        if(y< -1.85||y>=l.h)continue
+        if(l.slide){
+          if(Math.abs(u-l.pivot)<3&&Math.abs(v+cross)<1.75){
+            l.open=1
+            l.z=-cross+l.k*width*1.5
+          }
+        }else if(Math.abs(u)<2.4&&Math.abs(v+l.d)<3.25){
+          const right=Math.PI/2
+          if(swingClear(l,u,v,right,right))l.open=1
+          else if(!swingClear(l,u,v,Math.abs(l.r),Math.abs(l.r))&&swingClear(l,u,v,0,0))l.open=0
+          l.r=l.k*right*l.open*l.open*(3-2*l.open)
+          l.x=l.pivot-l.k*width/2*Math.cos(l.r)
+          l.z=-l.d+l.k*width/2*Math.sin(l.r)
+        }
+      }
+      for(const l of leaves)if(l.transverse){
+        l.group=l.hit=null
+        if(pos){
+          const [u,v]=local(pos.x-offset.x,pos.z-offset.z)
+          if(Math.abs(u-l.pivot)<1.9&&Math.abs(v+sill)<3&&Math.abs(pos.y-offset.y-floor)<2.8)
+            l.open=1
+        }
+        l.x=l.pivot+l.k*width*(.5+l.open*l.open*(3-2*l.open))
+      }
+      project()
       for(const p of [...blocks,...steps]){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y,stair=steps.includes(p)
         store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
@@ -408,8 +588,10 @@ function gallery(world,local,rim,front){
       }
       for(const l of leaves){
         const [x,z]=world(l.x,l.z),y=offset.y+floor
-        l.hit=store.add(solid(x+offset.x,z+offset.z,width/2,l.t/2,angle+l.r,y,y+l.h,'smooth',
-          {sweepRadius:1.7,noGrip:true}))
+        const body=solid(x+offset.x,z+offset.z,width/2,l.t/2,angle+l.r,y,y+l.h,'smooth',
+          {sweepRadius:1.7,noGrip:true})
+        const registered=store.add(body)
+        l.hit=registered&&Number.isFinite(registered.x)?registered:body
       }
     },
     drawElevation(b,{i,box,quad,T,parent,base:groundBase}){
@@ -446,7 +628,7 @@ function gallery(world,local,rim,front){
             const pos=G.player?.pos
             if(!pos||Math.abs(pos.y-origin.y-base)>.14)return false
             const [u,v]=local(pos.x-origin.x,pos.z-origin.z)
-            if(Math.abs(u-p.x)>p.w/2-.29+.001||locate(u,v)?.id!=='112')return false
+            if(Math.abs(u-p.x)>p.w/2-.29+.001||locate(u,v)?.id!==locate(p.x,p.z)?.id)return false
             const reach=(v-p.z)*side
             if(G.player.seat?.bench&&Math.abs(reach)<.2)
               return Math.cos(G.player.seat.yaw-angle)*side>0
@@ -462,7 +644,7 @@ function gallery(world,local,rim,front){
       if(mounted){
         const covers=G.sys.rainCovers??=new Map()
         covers.set(root,[...rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,
-          bottom:-.2,top:r.id==='112'?8.79:wings.some(a=>a.key===r.id)?7.19:6.35})),
+          bottom:-.2,top:r.id==='104'?4.8:(r.id==='124'||r.id==='121')?6.8:r.id==='112'?8.79:wings.some(a=>a.key===r.id)?7.19:6.35})),
           {x:0,z:-entry/2,w:5.2,t:entry,bottom:-.32,top:6.63}])
         parent.addEventListener('removed',function release(){
           parent.removeEventListener('removed',release)
@@ -475,23 +657,27 @@ function gallery(world,local,rim,front){
       const wood=new T.MeshStandardMaterial({color:oak})
       const inset=new T.MeshStandardMaterial({color:0x865739})
       const metal=new T.MeshStandardMaterial({color:brass,roughness:.34,metalness:.58})
-      const glass=new T.MeshStandardMaterial({color:0x819899,transparent:true,opacity:.52,depthWrite:false})
+      const glass=new T.MeshStandardMaterial({color:0x819899,transparent:true,side:T.DoubleSide,opacity:.31,depthWrite:false})
       for(const k of signs){
         const shaft=new T.Mesh(column,paint)
         shaft.position.set(k*2.18,3.185,-.43)
         root.add(shaft)
       }
+      // Each closed pane has two interfaces. Combined normal opacity
+      // is about .52. Preserve the narrow contact on the same centreline.
+      glass.forceSinglePass=true
       for(const p of panes){
         const pane=new T.Mesh(unit,glass)
         pane.position.set(p.x,p.y,p.z)
         pane.scale.set(p.w,p.h,p.t)
         pane.userData.lightSource=false
+        pane.userData.glass=true
         root.add(pane)
       }
       for(const l of leaves){
         const group=new T.Group()
         if(mounted)l.group=group
-        group.position.set(l.pivot,0,l.slide?l.z+l.k*width/2:-l.d)
+        group.position.set(l.transverse?l.x+l.k*width/2:l.pivot,0,l.slide&&!l.transverse?l.z+l.k*width/2:-l.d)
         group.rotation.y=l.r
         root.add(group)
         function panel(u,y,z,w,h,t,material){
@@ -506,7 +692,7 @@ function gallery(world,local,rim,front){
           panel(l.slide?.1:.727,1.14,(l.slide?.036:.068)*f,.035,.39,l.slide?.008:.068,metal)
         }
       }
-      for(const i of [2,9,12,13,14,17,18,21]){
+      for(const i of [2,9,12,13,14,17,18,21,galleryLamp+1,galleryLamp+4,galleryLamp+7,galleryLamp+10,ovalLamp,ovalLamp+1]){
         const light=new T.PointLight(0xffe5bf,34,10,2)
         light.position.set(...lights[i])
         root.add(light)

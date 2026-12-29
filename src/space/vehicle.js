@@ -1,3 +1,4 @@
+import {compileRoom} from '../anime/look/streamLighting.js';
 import {exhaustJet} from './exhaust.js';
 import {overlapsColumn} from '../climb/solids.js';
 import * as T from 'three';
@@ -42,6 +43,22 @@ function steering(){
   };
 }
 
+// Keep the equipment menu interactive while the driver links the hull,
+// glass and exhaust against the same lighting and HDR target as takeoff.
+export async function readyRocket({renderer,camera,scene}){
+  const ship=rocket();
+  if(renderer.extensions.has('KHR_parallel_shader_compile')){
+    try{
+      const materials=compileRoom(renderer,ship,camera,scene);
+      const programs=Array.from(materials,m=>renderer.properties.get(m).currentProgram);
+      const until=performance.now()+1600;
+      while(performance.now()<until&&programs.some(p=>p?.isReady&&!p.isReady()))
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+    }catch(error){console.warn('[space] rocket warmup',error);}
+  }
+  return ship;
+}
+
 // Metres in both the chase camera and landing site. Feet y=0, tip y=22.
 export function rocket(){
   const root=new T.Group(), hull=new T.Group();
@@ -81,7 +98,33 @@ export function rocket(){
   }
   const tube=(top,bottom,h,y,color)=>mesh(new T.CylinderGeometry(top,bottom,h,48),color,0,y,0);
   tube(2,1.75,2,3,navy);
-  tube(2,2,12,10,white);
+  // One continuous shell with eight true portholes. Split just the
+  // window band into short arcs, keeping the original radius and bounds.
+  const shell=[],step=Math.PI/4;
+  function strip(a,b,y0,y1,h0,h1){
+    const point=(u,y)=>[2*Math.sin(u),y,2*Math.cos(u)];
+    const p=point(a,y0),q=point(b,y1),r=point(b,h1),s=point(a,h0);
+    shell.push(...p,...q,...r,...p,...r,...s);
+  }
+  for(let i=0;i<8;i++){
+    const angle=i*step;
+    for(let j=0;j<20;j++){
+      const a=Math.PI*j/20,b=Math.PI*(j+1)/20;
+      const x=angle-.19*Math.cos(a),z=angle-.19*Math.cos(b);
+      const u=.38*Math.sin(a),v=.38*Math.sin(b);
+      strip(x,z,4,4,14-u,14-v);strip(x,z,14+u,14+v,16,16);
+    }
+    for(let j=0;j<4;j++){
+      const gap=(step-.38)/4;
+      strip(angle+.19+j*gap,angle+.19+(j+1)*gap,4,4,16,16);
+    }
+  }
+  const wall=new T.BufferGeometry();
+  wall.setAttribute('position',new T.Float32BufferAttribute(shell,3));
+  const normal=[];
+  for(let i=0;i<shell.length;i+=3)normal.push(shell[i]/2,0,shell[i+2]/2);
+  wall.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+  mesh(wall,white,0,0,0,{side:T.DoubleSide});
   tube(1.55,2,2,17,white);
   tube(1.2,1.55,1,18.5,navy);
   tube(.72,1.2,1.7,19.85,orange);
@@ -112,7 +155,7 @@ export function rocket(){
     const rim=mesh(new T.TorusGeometry(.4,.065,8,32),gold,1.99*Math.sin(a),14,1.99*Math.cos(a));
     rim.rotation.y=a;
     const glass=mesh(new T.SphereGeometry(.4,24,16),0x204467,1.99*Math.sin(a),14,1.99*Math.cos(a),
-      {emissive:0x106b94,roughness:.08});
+      {emissive:0x106b94,roughness:.08,transparent:true,opacity:.29,depthWrite:false});
     glass.scale.z=.3; glass.rotation.y=a;
   }
   for(let i=0;i<4;i++){
@@ -212,12 +255,12 @@ export function flightMotion(updateWake){
   return pose;
 }
 
-export function chaseView(ship){
+export function chaseView(){
   const stage=new T.Scene(),eye=new T.PerspectiveCamera(45,1,.1,1000);
   const sun=new T.DirectionalLight(0xfff4d8,2.25);sun.position.set(-5,8,4);
   const rim=new T.DirectionalLight(0x70caff,1.5);rim.position.set(5,1,-6);
   const fill=new T.HemisphereLight(0xe3f1ff,0x5d83aa,1.05),tint=new T.Color();
-  stage.add(sun,rim,fill,ship);
+  stage.add(sun,rim,fill);
   // Share the highlight between the painted hull and the fur without
   // another mesh or render pass. Ink outlines keep their original colour.
   const towards={value:new T.Vector3()},shine={value:new T.Color()};
@@ -254,8 +297,6 @@ export function chaseView(ship){
     if(toStar&&glow>0)towards.value.lerp(toStar,T.MathUtils.smoothstep(glow,0,.36)).normalize();
     rim.position.copy(towards.value);
     eye.aspect=aspect;eye.updateProjectionMatrix();
-    ship.position.copy(pose.position);ship.quaternion.copy(pose.rotation);
-    ship.userData.burn(pose.power,pose.time);
     if(bear){
       bear.position.copy(pose.saddle);
       bear.quaternion.copy(pose.animal);

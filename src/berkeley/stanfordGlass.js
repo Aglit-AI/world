@@ -80,7 +80,14 @@ function elevation(kit,lights,stained,upper=false){
     if(timber){
       // Keep the existing non-public timber panels closed. Transom above.
       const y=base+2.58;
-      for(const side of [-1,1]){
+      if(light.ten){
+        band(a,(base+y)/2-.12,plane,2*r,2.82,.14,'#432f28','windowFrame');
+        for(const h of [.66,1.86]){
+          band(a,base+h,plane+.081,2*r-.19,1.04,.044,'#614239','windowFrame');
+          band(a,base+h,plane+.107,2*r-.28,.95,.024,'#51362f','windowFrame');
+        }
+        band(a+r-.145,base+1.07,plane+.144,.064,.27,.11,'#b48f5a','windowFrame');
+      }else for(const side of [-1,1]){
         const m=a+side*r/2;
         band(m,(base+y)/2-.12,plane,r,2.82,.14,'#55352a','windowFrame');
         for(const h of [.64,1.85])band(m,base+h,plane+.083,r-.17,1.03,.045,'#704934','windowFrame');
@@ -101,9 +108,11 @@ function elevation(kit,lights,stained,upper=false){
         panes.triangle(p(a,spring,plane),arc(j,plane),arc(j+1,plane),jewels[(j+index)%6]);
       }
     }
-    const rows=stained?6:timber?1:3,cols=stained?3:2;
+    const rows=light.ten?(timber?1:2):stained?6:timber?1:3,cols=light.ten?1:stained?3:2;
     for(let j=0;j<rows;j++){
-      const y=low+(spring-low)*j/rows,h=low+(spring-low)*(j+1)/rows;
+      const split=light.ten&&!timber;
+      const y=split?(j?base+2.80:low):low+(spring-low)*j/rows;
+      const h=split?(j?spring:base+2.58):low+(spring-low)*(j+1)/rows;
       for(let k=0;k<cols;k++){
         const a0=left+2*r*k/cols,a1=left+2*r*(k+1)/cols;
         const A=p(a0,y,plane),B=p(a1,y,plane),C=p(a1,h,plane),D=p(a0,h,plane);
@@ -118,12 +127,22 @@ function elevation(kit,lights,stained,upper=false){
       }
       frame(a,h,2*r,stained?.037:.075);
     }
-    for(let k=0;k<=cols;k++)frame(left+2*r*k/cols,(low+spring)/2,stained?.045:.081,spring-low);
+    for(let k=0;k<=cols;k++){
+      const stile=left+2*r*k/cols;
+      if(light.ten&&!timber){
+        frame(stile,(low+base+2.58)/2,.081,base+2.58-low);
+        frame(stile,(base+2.80+spring)/2,.081,spring-base-2.80);
+      }else frame(stile,(low+spring)/2,stained?.045:.081,spring-low);
+    }
     frame(a,low,2*r,.08);
-    band(a,low-.072,.038,2*r+.28,.14,.29,cream,'windowFrame');
+    if(light.ten){
+      stone(left,right,base+2.58,base+2.80);
+      if(!timber)frame(a,base+2.80,2*r,.08);
+    }
+    if(!(light.ten&&timber))band(a,low-.072,.038,2*r+.28,.14,.29,cream,'windowFrame');
     for(const side of [-1,1])band(a+side*(r+.074),(low+spring)/2,.061,.148,spring-low,.16,
       stained?cream:'#c99967','windowFrame');
-    const site=stained?'stanford-memorial-north/'+(upper?'upper':'f1'):'stanford-main-quad';
+    const site=light.ten?'stanford-01-010':stained?'stanford-memorial-north/'+(upper?'upper':'f1'):'stanford-main-quad';
     panes.register(site+'/glazing/'+i+'/'+index,start);
   }
   stone(cursor,l,foot,top);
@@ -145,6 +164,19 @@ export function quadElevation(b,kit){
   const {i,x,z,u,v,l,base,top,quad}=kit;
   const inner=courtRange&&i>=courtRange[0]&&i<=courtRange[1];
   if(inner){
+    // Building 10, looking north from the Inner Quad. East to west.
+    // https://campus-map.stanford.edu/images_repo/bldg/01-010/01-010-1.jpg
+    // Stations fitted between the corner and the west passage reveal.
+    // Neither closed office panel is registered as a walkable entrance.
+    if(i===b.campusArt.tenEdge&&l>20&&l<25){
+      const lights=[3,4.42,5.84,8.02,10.46,12.87,15.34,17.55,18.97,20.39]
+        .map((s,j)=>{
+          const timber=j===3||j===6;
+          return {a:s*l/22.7,r:(timber?.66:.54)*l/22.7,
+            low:base+(timber?2.80:1.07),high:base+3.53,timber,ten:true};
+        });
+      return elevation(kit,lights,false);
+    }
     // The merged court ring wraps the sanctuary. The six old flat
     // coloured blocks belong on these two jamb-to-jamb wall runs.
     const station=(a,d)=>(d-door.z)*door.dx-(a-door.x)*door.dz;

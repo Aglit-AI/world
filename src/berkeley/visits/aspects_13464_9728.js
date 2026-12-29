@@ -7,6 +7,10 @@
 // 0002.jpg rounded display, 0006.jpg counter and terrazzo, 0007.jpg timber cases.
 // Bollig 2005 project. No surveyed internal sheet. East entry chainage, slope,
 // internal limits, furniture and lighting inferred. Only the public sales floor.
+// https://www.bgpa.wa.gov.au/visiting-disability confirms open-plan ramp access.
+// https://www.bollig.com.au/index.php/aspects-kings-park gallery and bookshop.
+// Book and glass positions estimated on existing timber cases, no new partition.
+import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 
 const id='aspects-kings-park',name='Aspects of Kings Park'
@@ -35,10 +39,10 @@ export function apply(data,frame,key,i,j){
   const world=(x,z)=>[dx+x*c+(z+1)*s,dz-x*s+(z+1)*c]
   const local=(x,z)=>[(x-dx)*c-(z-dz)*s,(x-dx)*s+(z-dz)*c-1]
   const rim=ring.map(p=>local(...p))
-  const door={x:dx,z:dz,primary:true,normal:angle,width:2.4,length:2.4}
-  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,estimated:true,partial:true,
+  const door={id:id+'-bridge',glazedEntry:true,x:dx,z:dz,primary:true,normal:angle,width:2.4,length:2.4}
+  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,estimated:true,partial:true,
     source:'https://www.bgpa.wa.gov.au/sites/default/files/2024-10/kings-park-fraser-avenue-precinct-map_0.pdf',
-    rooms:[],doors:[[0,-1,2.4,0]],furniture:[],windows:[],footprints:[],
+    rooms:[],doors:[[0,-1,2.4,0]],furniture:[],windows:[],glazingLines:[],footprints:[],
     features:[{id:id+'-bridge',kind:'exit',name:'Fraser Avenue',x:0,z:-1,
       publicEntry:true,outdoors:true,to:[]}]}
   const paint='#eee7d5',steel='#424a4d',wood='#bf8956',stone='#957a59'
@@ -73,7 +77,7 @@ export function apply(data,frame,key,i,j){
     span(x,z,X,Z,.11,.22,.18,steel,true)
     span(x,z,X,Z,4.13,.54,.2,paint)
     part(x,z,2.03,.09,3.8,.09,steel)
-    plan.windows.push({x:(x+X)/2,z:(z+Z)/2,width:X-x})
+    plan.glazingLines.push([x,z,X,Z])
   }
   span(left,-4,left,back,2.2,4.4,.2,paint,true)
   span(left,back,right,back,2.2,4.4,.2,paint,true)
@@ -91,7 +95,7 @@ export function apply(data,frame,key,i,j){
         ['#b59672','#867160','#ceb796','#a28a65'][(j+3*r)%4])
     }
     part(k*2,-1.09,1.35,1.6,2.7,.03,'glass',true)
-    plan.windows.push({x:k*2,z:-1,width:1.6})
+    plan.glazingLines.push([k*2-.8,-1.09,k*2+.8,-1.09])
     part(k*1.24,-1.09,1.35,.08,2.7,.09,steel)
     part(k*2.77,-1,2.2,.08,4.4,.2,steel)
     part(k*1.4,-1,3.58,.055,1.64,.09,steel)
@@ -100,19 +104,47 @@ export function apply(data,frame,key,i,j){
   part(0,-1,3.595,5.6,1.61,.03,'glass')
   part(0,.94,4.49,6.2,.18,4.25,paint,true)
   for(let i=-10;i<=10;i++)part(i*.3,.94,4.61,.055,.065,4.25,steel)
-  function casework(x,z,w,d,h){
-    plan.furniture.push([x,z,w,d])
+  // Keep the four-column map rectangles independent from vertical stock placement.
+  const vessels=[]
+  function casework(x,z,w,d,h,stock='glass'){
+    plan.furniture.push([x,z,w+.035,d+.035])
     part(x,z,h/2,w,h,d,wood,true)
-    part(x,z,h+.025,w+.035,.05,d+.035,'#e2bd88')
+    part(x,z,h+.025,w+.035,.05,d+.035,'#e2bd88',true)
+    const top=h+.05
+    if(stock==='books'){
+      // Face-out books on a timber ledge, with a second row of flat volumes.
+      const colours=['#40675b','#bd7740','#43697b','#963f35','#e3c07b']
+      const run=w-.22
+      part(x,z-.15,top+.152,run,.304,.052,wood)
+      part(x,z-.04,top+.02,run,.04,.19,wood)
+      part(x,z-.08,top+.18,run,.36,.21,null,true)
+      for(let n=0;n<10;n++){
+        const bx=x+(n-4.5)*run/10,height=.265+.025*(n%3)
+        part(bx,z-.102,top+.04+height/2,.237,height,.04,colours[n%5])
+        part(bx,z-.079,top+.04+height*.77,.18,.021,.008,paint)
+        if(n%2)continue
+        part(bx,z+.247,top+.044,.22,.088,.296,paint,true)
+        part(bx,z+.247,top+.094,.224,.012,.30,colours[(n+2)%5],true)
+      }
+    }else if(stock==='glass'){
+      for(let j=-2;j<=2;j++){
+        const r=.115+.022*(j+2),height=.22+.08*((j+2)%3)
+        const vx=x+j*w*.18
+        vessels.push({x:vx,z,top,r,height,tint:j+2})
+        part(vx,z,top+height/2,2*r,height,2*r,null,true)
+      }
+    }
     part(x,z,h*.46,w-.08,h*.65,d+.012,'#715640')
     part(x,z,h*.46,w-.06,.045,d+.03,wood)
   }
-  casework(3.9,-5.8,4,1.18,1.02)
-  plan.features.push({id:id+'-desk',kind:'service',name:'Aspects of Kings Park',x:3.9,z:-5.8,to:[]})
+  casework(3.9,-5.8,4,1.18,1.02,'counter')
+  plan.features.push({id:id+'-desk',kind:'service',name:'Sales counter',x:3.9,z:-4.3,to:[]},
+    {id:id+'-books',kind:'service',name:'Books',x:0,z:-14.8,to:[]},
+    {id:id+'-glassware',kind:'service',name:'Glassware',x:-2,z:-10.2,to:[]})
   casework(-6.55,-3.85,4,.88,.79)
   casework(-5,-10.2,4,1.42,.85)
   casework(3.95,-10.2,3.7,1.42,.85)
-  for(const x of [-7,-3,1,5])casework(x,-16.35,3.9,.97,1.22)
+  for(const x of [-7,-3,1,5])casework(x,-16.35,3.9,.97,1.22,'books')
   for(const x of [-8,-4,0,4])for(const z of [-5,-10,-14]){
     lamps.push([x,4.32,z])
     part(x,z,4.37,.32,.06,.32,steel)
@@ -126,6 +158,7 @@ export function apply(data,frame,key,i,j){
     slide=t
     for(const p of leaves){
       p.x=p.k*(.6+1.32*t)
+      p.row[0]=p.x
       if(p.mesh)p.mesh.position.x=p.x
       if(p.hit){
         const [a,b]=world(p.x,p.z)
@@ -137,12 +170,19 @@ export function apply(data,frame,key,i,j){
     const a=Math.abs(Math.cos(p.yaw)),b=Math.abs(Math.sin(p.yaw))
     return [p.x,p.y-p.h/2,p.z,p.w*a+p.t*b,p.h,p.t*a+p.w*b]
   })
-  for(const p of blocks.filter(p=>p.y-p.h/2<2)){
+  // Stock sits inside each mapped worktop. Keep its vertical contacts only.
+  for(const p of blocks.filter(p=>p.y-p.h/2<2&&p.color)){
     const a=Math.cos(p.yaw),b=Math.sin(p.yaw)
     plan.footprints.push({kind:p.h>2?'partition':'furniture',points:
       [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
         [p.x+(u*p.w*a+v*p.t*b)/2,p.z+(v*p.t*a-u*p.w*b)/2])})
   }
+  const opened=obstacles.concat(leaves.map(p=>[p.k*1.92,0,p.z,p.w,2.65,p.t]))
+  for(const p of leaves){
+    p.row=[p.x,0,p.z,p.w,2.65,p.t]
+    obstacles.push(p.row)
+  }
+  const reviewObstacles=()=>leaves.every(p=>p.hit&&p.mesh?.parent)?opened:obstacles
   const contacts=[...blocks.filter(p=>p.y-p.h/2<2),...leaves]
   const plans=[plan],bridge=7
   // The rolling grass field samples streets.surface -> mask.paving. Reuse
@@ -228,12 +268,15 @@ export function apply(data,frame,key,i,j){
       if(floor==null)return
       const [x,z]=local(px,pz),feet=y+ground(dx,dz)-floor
       if(z>=-1.12||!inside(bounds,x,z)||feet<-.48||feet>3.85)return
-      return {name,plans,id:'G',room:name,x,z,planAngle:-angle,obstacles,outline:true}
+      return {name,plans,id:'G',room:name,x,z,planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
     interior(b,k){
       ground=k.ground;origin=k.offset
       floor=fitFloor(b.base)
       fitBridge()
+      for(const p of leaves)p.hit=null
+      const pos=G.player?.pos
+      if(pos&&origin)tickEntry(pos.x-origin.x,pos.z-origin.z)
       if(!k.store)return
       function solid(x,z,w,d,lo,hi,kind='wall',yaw=0,opts){
         const [a,b]=world(x,z),h=origin.y+floor
@@ -256,9 +299,13 @@ export function apply(data,frame,key,i,j){
     drawElevation(b,{i,T,parent,quad,box}){
       if(i!==front)return false
       const base=floor??b.base
-      b.doors.push({...door,y:base})
+      b.doors.push({...door,y:base,thresholdDepth:bridge})
       const root=new T.Group()
       root.position.set(dx,base,dz);root.rotation.y=angle;parent.add(root)
+      // Root z is plan z + 1. Match the two physical roof slabs.
+      const weather=G.sys.rainCovers??=new Map()
+      weather.set(root,[{x:-1,z:-8,w:18.7,t:16.7,bottom:-.24,top:4.65},
+        {x:0,z:1.94,w:6.2,t:4.25,bottom:-.24,top:4.58}])
       const glass=new T.MeshStandardMaterial({color:0xc2dde1,opacity:.19,transparent:true,
         depthWrite:false,roughness:.16,side:T.DoubleSide})
       const plane=new T.PlaneGeometry(),cube=new T.BoxGeometry()
@@ -314,18 +361,22 @@ export function apply(data,frame,key,i,j){
         }
       })
       const finishes=[0x729484,0xb37245,0x47767e,0xe8d3ab,0x805141].map(color=>
-        new T.MeshStandardMaterial({color,roughness:.28}))
+        new T.MeshStandardMaterial({color,roughness:.18,transparent:true,opacity:.81,depthWrite:false}))
       floorGeo.addEventListener('dispose',()=>{
+        weather.delete(root)
         map.dispose();mat.dispose();metal.dispose();glass.dispose();lit.dispose()
         for(const finish of finishes)finish.dispose()
         for(const p of leaves)if(p.mesh?.parent===root)p.mesh=null
       })
-      const vessel=new T.CylinderGeometry(.68,1,1,10)
-      for(const [x,z,w,,h] of plan.furniture){
-        for(let j=-2;j<=2;j++){
-          const r=.115+.022*(j+2),height=.22+.08*((j+2)%3)
-          mesh(vessel,finishes[j+2],x+j*w*.18,h+.05+height/2,z,r,height,r)
-        }
+      const vessel=new T.CylinderGeometry(.68,1,1,12,1,true)
+      const lip=new T.RingGeometry(.56,.68,12)
+      const bottom=new T.CircleGeometry(1,12)
+      for(const finish of finishes)finish.side=T.DoubleSide
+      for(const {x,z,top,r,height,tint} of vessels){
+        const finish=finishes[tint]
+        mesh(vessel,finish,x,top+height/2,z,r,height,r)
+        mesh(lip,finish,x,top+height,z,r,r,1).rotation.x=-Math.PI/2
+        mesh(bottom,finish,x,top+.002,z,r,r,1).rotation.x=-Math.PI/2
       }
       if(ends.length===2){
         const at=(x,z,h=0)=>pt(x,z,deck(x,z)-base+h)

@@ -83,14 +83,16 @@ export function apply(data,frame,key,i,j){
 }
 function museum(world,local){
  const [ox,oz]=world(0,0)
- const [dx,dz]=world(gate,front),door={x:dx,z:dz,length:2.4,primary:true,normal:yaw}
+ // South entrance. One track shared by the exterior, G and both leaves.
+ const track=front-.3,entryId=id+'-barnes'
+ const [dx,dz]=world(gate,track),door={id:entryId,x:dx,z:dz,length:2.4,primary:true,normal:yaw,thresholdDepth:9+front-track}
  const pieces=[],hits=[],glass=[],seats=[],lights=[],obstacles=[],circle=ring(outer),voidRing=ring(inner)
  const openings=sides.map(k=>stairSlot(k,head,openingEnd))
  const balcony=(x,z)=>inside(circle,x,z)&&!inside(voidRing,x,z)&&!openings.some(r=>inside(r,x,z))
  function plan(code,y,title,rings,label){
   const xs=rings[0].map(p=>p[0]),zs=rings[0].map(p=>p[1])
   const x=Math.min(...xs),z=Math.min(...zs)
-  return {id:code,building:id,floorLabel:code,y,revision:4,estimated:true,partial:true,
+  return {id:code,building:id,floorLabel:code,y,revision:6,estimated:true,partial:true,
    source:'https://www.iuav.it/sites/default/files/2024-12/Mimesis_2018-Altre-modernita.pdf#page=51',
    rooms:[{name:title,x,z,w:Math.max(...xs)-x,d:Math.max(...zs)-z,kind:'room',visitRings:rings,labelAt:label}],
    footprints:[],furniture:[],features:[],doors:[],windows:[],links:[],mapOrigin:'generated-collision'}
@@ -101,8 +103,11 @@ function museum(world,local){
  const f=plan('1',up,'Upper gallery',[circle,voidRing.slice().reverse(),
    ...sides.map(k=>stairSlot(k,splitZ,openingEnd))],[0,10.4])
  const plans=[g,f]
- g.doors.push([gate,front,door.length,0])
- g.features.push({id:id+'-exit',name:'Exit to Barnes Road',x:gate,z:front-1.12,kind:'exit',publicEntry:true,outdoors:true,to:[]})
+ // The upper gallery looks into the rotunda through its balustrade.
+ // Trace only the existing outer clerestory panes on M. No G doors here.
+ f.glazingLines=[]
+ g.doors.push([gate,track,door.length,0])
+ g.features.push({id:id+'-exit',name:'Exit to Barnes Road',x:gate,z:track-1.2,kind:'exit',publicEntry:true,outdoors:true,to:[]})
  function box(x,z,y,w,d,h,color,solid=false,a=0){
   const p={x,z,y,w,d,h,color,a}
   if(color==='glass')glass.push(p)
@@ -149,6 +154,7 @@ function museum(world,local){
  box(gate,front+4.4,3.98,8.52,.14,.48,black)
  // The gallery slab, its actual openings, and the stair landings share geometry.
  around(circle,(p,q,i)=>{
+  f.glazingLines.push([...p,...q])
   bar(p,q,up+1.78,3.56,.046,'glass','guard')
   box(...p,up+1.78,.12,.13,3.56,black)
   bar(p,q,up+.22,.44,.15,white)
@@ -282,16 +288,25 @@ function museum(world,local){
   for(const k of sides)box(x+k*1.06,z,.2,.13,.48,.4,black)
   box(x,z,.26,2.78,.58,.52,null,'guard')
  }
- const leaves=sides.map(k=>({k,x:gate+k*.6,z:front-.3,w:1.2,d:.162}))
- const position=(k,t)=>gate+k*(.6+1.25*t)
+ const leaves=sides.map(k=>({k,x:gate+k*.6,z:track,w:door.length/2,d:.162}))
+ // Recess the parked leaves along the solid front returns. Keep both
+ // end poses over two body radii apart beyond the width of a panel.
+ const position=(k,t)=>gate+k*(.6+2.12*t*t*(3-2*t))
  let base,ground,offset,owner,last=0,t=0
- function tickEntry(){
-  const p=G.player?.pos,now=performance.now()
-  if(!p||!offset||base==null||now-last<4)return
+ function doorwayBody(){
+  const player=G.player,p=player?.pos
+  if(!p||!offset||base==null)return
+  const h=p.y-offset.y-base
+  if(h>=2.8||h+Math.max(1.65,player.shape?.h??0)<=0)return
   const [x,z]=local(p.x-offset.x,p.z-offset.z)
-  const open=Math.abs(x-gate)<3.25&&Math.abs(z-front)<3.9&&Math.abs(p.y-offset.y-base)<2.4
-  t=Math.min(1,Math.max(0,t+(open?1:-1)*Math.min(.1,(now-last)/1000)*4))
-  last=now
+  return {x,z,r:Math.max(.4,player.shape?.r??.4)}
+ }
+ function gap(l,body,a,b){
+  const x=position(l.k,a),u=position(l.k,b)
+  return Math.hypot(Math.max(0,Math.min(x,u)-l.w/2-body.x,body.x-Math.max(x,u)-l.w/2),
+   Math.max(0,Math.abs(body.z-l.z)-l.d/2))-body.r
+ }
+ function syncEntry(){
   for(const l of leaves){
    l.x=position(l.k,t)
    if(l.mesh)l.mesh.position.x=l.x
@@ -300,6 +315,34 @@ function museum(world,local){
     l.hit.x=u+offset.x;l.hit.z=v+offset.z
    }
   }
+ }
+ function resumeEntry(){
+  const body=doorwayBody()
+  if(body&&leaves.some(l=>gap(l,body,t,t)<-1e-7)){
+   const clearance=f=>Math.min(...leaves.map(l=>gap(l,body,f,f)))
+   t=clearance(1)>clearance(0)?1:0
+  }
+  last=performance.now()
+  syncEntry()
+ }
+ function tickEntry(){
+  const now=performance.now()
+  if(!G.player?.pos||!offset||base==null||now-last<4)return
+  const body=doorwayBody(),step=Math.min(.1,(now-last)/1000)/1.6
+  last=now
+  const goal=body&&Math.abs(body.x-gate)<3.9&&Math.abs(body.z-front)<3.9?1:0
+  if(t===goal)return
+  // A visitor waiting flush at the meeting stile must not pin the doors
+  // shut. Permit tangent separation only when the entire remaining sweep
+  // preserves clearance and ends farther away. Never advance into a body.
+  if(body&&leaves.some(l=>{
+   const sweep=gap(l,body,t,goal)
+   if(sweep>=.004)return false
+   const here=gap(l,body,t,t)
+   return sweep< -1e-7||sweep<here-1e-7||gap(l,body,goal,goal)<=here+1e-7
+  }))return
+  t=Math.abs(goal-t)<=step?goal:t+Math.sign(goal-t)*step
+  syncEntry()
  }
  const snapshot=open=>obstacles.concat(leaves.map(l=>[open?position(l.k,1):l.x,0,l.z,l.w,2.8,l.d]))
  const stair=(x,z)=>Math.abs(Math.abs(x)-stairX)<openingWidth/2&&z<=toe&&z>=head
@@ -322,7 +365,7 @@ function museum(world,local){
   return sill+(a+(b-a)*u-sill)*n/6
  }
  const roofY=r=>up+3.56+3.1*(1-(r/outer)**2)
- const art={id,entryId:id+'-barnes',door,approach,pitch:-.08,tickEntry,wall(){},splitContact:()=>true,
+ const art={id,entryId,door,approach:door.thresholdDepth,pitch:-.08,tickEntry,wall(){},splitContact:()=>true,
   components:[{id:'clerestory',glass:true,lightSource:false},{id:'entry',glass:true,lightSource:false},
    ...lights.map(([x,z,y],i)=>({id:'spot-'+i,glass:false,lightSource:true,
     light:{position:[x,y,z],floorId:'G',kind:'lamp',color:'#fff2d5',control:'always',groupId:id}}))],
@@ -340,8 +383,9 @@ function museum(world,local){
    if(inside(wing,x,z))return true
    if(Math.abs(x)>18||Math.abs(z)>24)return false
    tickEntry()
-   return leaves.some(l=>Math.abs(x-l.x)<l.w/2&&Math.abs(z-l.z)<l.d/2)||hits.some(p=>{
-    if(p.y-p.h/2>1.7)return false
+   const feet=offset&&base!=null&&G.player?.pos?G.player.pos.y-offset.y-base:0
+   return (feet<2.8&&feet+1.65>0&&leaves.some(l=>Math.abs(x-l.x)<l.w/2&&Math.abs(z-l.z)<l.d/2))||hits.some(p=>{
+    if(p.y-p.h/2>=feet+1.65||p.y+p.h/2<=feet+.12)return false
     const a=x-p.x,b=z-p.z,C=Math.cos(p.a),S=Math.sin(p.a)
     return Math.abs(a*C-b*S)<p.w/2&&Math.abs(a*S+b*C)<p.d/2
    })
@@ -356,7 +400,7 @@ function museum(world,local){
   mapAt(px,pz,y){
    if(base==null)return
    const [x,z]=local(px,pz),h=y+ground(dx,dz)-base
-   if(!inside(hall,x,z)||h<-.42||h>up+2.2||Math.hypot(x,z)>outer&&h>2.5)return
+   if((z>track&&Math.abs(x-gate)<=door.length/2)||!inside(hall,x,z)||h<-.42||h>up+2.2||Math.hypot(x,z)>outer&&h>2.5)return
    const stairs=stair(x,z)&&Math.abs(h-(toe-z)*rise/run)<.64
    const level=stairs?(z<splitZ?f:g):h>=up-.42&&balcony(x,z)?f:h<2.4?g:null
    if(!level)return
@@ -368,9 +412,12 @@ function museum(world,local){
    owner=ctx.parent;ground=ctx.ground;offset=ctx.offset;base=b.base+1.13
    for(const leaf of leaves){leaf.hit=null;leaf.mesh=null}
    if(!offset||!ctx.store)return
+   resumeEntry()
    function hit(x,z,w,d,lo,hi,a=0,more=null,kind='wall'){
     const [u,v]=world(x,z),y=offset.y+base
-    return ctx.store.add(ctx.solid(u+offset.x,v+offset.z,w/2,d/2,yaw+a,y+lo,y+hi,kind,more))
+    const q=ctx.solid(u+offset.x,v+offset.z,w/2,d/2,yaw+a,y+lo,y+hi,kind,more)
+    ctx.store.add(q)
+    return q
    }
    for(const p of hits)hit(p.x,p.z,p.w,p.d,p.y-p.h/2,p.y+p.h/2,p.a,
      p.guard?{noGrip:true}:null,p.guard?'smooth':'wall')
@@ -380,7 +427,7 @@ function museum(world,local){
    hit(0,0,52,52,3.72,4,0,mask((x,z)=>inside(hall,x,z)&&!inside(circle,x,z)))
    for(const k of sides)for(let n=0;n<count;n++)
     hit(k*stairX,toe-run*(n+.5),2.2,run,n*rise,(n+1)*rise,0,{stair:true,noGrip:true},'smooth')
-   for(const l of leaves)l.hit=hit(l.x,l.z,l.w,l.d,0,2.8,0,{sweepRadius:2.5,noGrip:true},'smooth')
+   for(const l of leaves)l.hit=hit(l.x,l.z,l.w,l.d,0,2.8,0,{sweepRadius:3,noGrip:true},'smooth')
   },
   drawElevation(b,{i,box:paint,tri,quad,parent,T}){
    if(i!==0)return true
@@ -527,7 +574,7 @@ function museum(world,local){
       if(!p||Math.abs(p.y-origin.y-y0)>.16)return false
       const [u,v]=local(p.x-origin.x,p.z-origin.z)
       if(!inside(hall,u,v)||Math.abs(u-x)>1.1||v-z>1.55||v-z<-.01)return false
-      return !!player.seat?.bench||v-z>=.28+(player.shape?.r??.4)
+      return !!player.seat?.bench||v-z>=.29+(player.shape?.r??.4)
      }}
      return {frame,access}
     })
@@ -558,6 +605,7 @@ function museum(world,local){
     const detach=()=>{attached=false;covers.delete(root)}
     function attach(){
      if(attached)return
+     if(owner===parent)resumeEntry()
      attached=true
      covers.set(root,volumes)
      for(const {frame,access} of benches)addBench(parent,frame,origin,access)

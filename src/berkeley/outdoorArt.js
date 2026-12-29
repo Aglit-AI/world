@@ -205,6 +205,8 @@ export const outdoorArt={
 // Attachments are drawn by their existing campus, plaza, or street owners.
 // Anchor points come from the actual facade edges and path geometry.
 export const attachedStops={
+  'seoul-geunjeongjeon-dapdo':['Phoenix Relief at Geunjeongjeon',[37.57838931,126.97698254],[37.57836812,126.97698147],.36,'Seoul Gyeongbokgung Geunjeongjeon dapdo bonghwang phoenix relief 근정전 답도 봉황 경복궁'],
+  'taihedian-sundial':['Equatorial sundial at the Hall of Supreme Harmony',[39.915420166,116.391032413],[39.915398138,116.391009740],-.14,'Beijing Palace Museum Forbidden City Taihedian 太和殿 日晷 赤道式日晷 sundial gnomon marble'],
   'kyoto-romon-foxes':["Foxes of the Rōmon Gate",[34.96716416,135.77257913],[34.96712480,135.77254661],-.38,"Kyoto Fushimi Inari Taisha kitsune fox pair Romon 楼門 伏見稲荷大社 狐 key jewel"],
   'berkeley-durant-lions':["Durant Hall guardian lions",[37.87114659,-122.260047],[37.87112081,-122.26003846],.03,"Durant Hall Old Art Gallery Albert Bender stone lions Berkeley"],
   'berkeley-sather-reliefs':["Sather Gate reliefs",[37.87025618,-122.25943202],[37.87022627,-122.25942519],-.18,"Melvin Earl Cummings Berkeley Sproul marble carving"],
@@ -214,6 +216,7 @@ export const attachedStops={
   'berkeley-giannini-harvest':["Agricultural figures at Giannini Hall",[37.87358624,-122.2622332],[37.87361525,-122.26216185],-.66,"Ellah Hays Berkeley harvest agriculture relief"],
   'sf-pierpoint-ichiren':["Ichiren-Bozu",[37.76984745,-122.38911478],[37.769849,-122.389076],-.22,"Masako Miki Pierpoint Lane Mission Bay San Francisco bronze beads"],
   'sf-pierpoint-orbital':["Orbital",[37.76982,-122.387867],[37.769845,-122.387925],-.16,"FUTUREFORMS Pierpoint Lane Mission Bay San Francisco stainless steel"],
+  'ucla-powell-owl':['Owl of Wisdom',[34.07191233,-118.4421759],[34.07198634,-118.4421759],-.39,'UCLA Powell Library Westwood Los Angeles Dickson Plaza owl relief tympanum God of Light God of Learning'],
   'stanford-memorial-mosaic':["Memorial Church mosaic",[37.427163,-122.17036],[37.427214,-122.170333],-.64,"Stanford Main Quad Antonio Paoletti Salviati Lorenzo Zampato mosaic"]
 };
 export const artRoutes=Object.entries(outdoorArt).map(([id,w])=>[

@@ -31,7 +31,8 @@ export async function relief(body,url,signal){
   if(grid.length!==720*360)throw Error('Incomplete elevation grid');
   const earth=body.id==='Earth',mars=body.id==='Mars';
   // Fewer triangles on small displays. Sample the same source coordinates.
-  const stride=matchMedia('(max-width: 700px), (pointer: coarse)').matches?2:1;
+  const compact=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+  const stride=(compact?2:1)*(earth?1:.5);
   const rows=180/stride,cols=360/stride;
   // Keep steering responsive while building a newly visible globe.
   let slice=performance.now();

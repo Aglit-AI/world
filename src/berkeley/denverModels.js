@@ -32,10 +32,10 @@ function arcPaving({grade,face}){
 
 // Metres. Local +Z faces the viewer before the site rotation. Internal dimensions
 // and surface colours are estimates from the two city photographs per record.
-export function denver({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
+export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,parent},store,offset){
   const g=sculpture(x,z,ground,store,offset);
   const {frame,grade,contact,post,face,grid,block,oval,beam,disk,tube}=g;
-  if(id==='denver-arc-five')arcPaving(g);
+  if(!outlineOnly&&id==='denver-arc-five')arcPaving(g);
   const {sin,cos,PI,sqrt,hypot}=Math, tau=2*PI;
   const steel=0xb9c3c8, iron=0x303337, rust=0x8f482e, stone=0xc7bbaa, red=0xcd2d23;
   function bar([a,y,b],[u,v,w],width,depth,c){

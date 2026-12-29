@@ -2,9 +2,10 @@ import { NET } from '../net/protocol.js';
 import { t } from '../i18n.js';
 
 // Maps can pause the simulation. Measure elapsed time independently of frames.
+const production = globalThis.location?.origin === 'https://world.aglit.ai';
 let readyAt = 0;
 export function traveled(ms = NET.TELEPORT_MS) {
-  readyAt = performance.now() + ms;
+  if (production) readyAt = performance.now() + ms;
 }
 export function travelWait() {
   const count = Math.ceil((readyAt - performance.now()) / 1000);

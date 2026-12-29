@@ -193,12 +193,26 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       const [width,depth,yaw]=work.buildingFootprint,c=Math.cos(yaw),s=Math.sin(yaw);
       covers=(a,b)=>Math.abs((a-x)*c-(b-z)*s)<=width/2+.5&&
         Math.abs((a-x)*s+(b-z)*c)<=depth/2+.5;
+      // These are separate OSM towers. Keep the public space between
+      // them free of building overrides and retain the existing owner checks.
+      if(id==='prairie-crown-fountain'&&second){
+        const north=covers,[u,v]=second;
+        covers=(a,b)=>north(a,b)||(Math.abs((a-u)*c-(b-v)*s)<=width/2+.5&&
+          Math.abs((a-u)*s+(b-v)*c)<=depth/2+.5);
+      }
       if(work.stands){
         // Existing concrete owns the finish. Keep the public route from
         // the Arch to the west stand free of generated grass and shrubs.
         if(id==='savanna-169866122'&&work.stands.some(([way])=>way===169866129)){
           const points=[[0,18],[96,18],[96,28],[0,28]].map(([u,v])=>[x-u*c-v*s,z-v*c+u*s]);
           installCourt(data,frame,key,cellSize,{source:id+'-west',local:true,surfaceBuilt:true,points},changed);
+        }
+        // Keep the concrete apron to the inner east aisle contiguous.
+        // This is a surface mask only. No additional floor or travel pin.
+        if(id==='savanna-169866122'&&cellSize&&work.stands.some(([way])=>way===169866130)){
+          const points=[[0,28],[-96,28],[-96,16],[-46,16],[-46,18],[0,18]]
+            .map(([u,v])=>[x-u*c-v*s,z-v*c+u*s]);
+          installCourt(data,frame,key,cellSize,{source:id+'-east',local:true,surfaceBuilt:true,points},changed);
         }
         // Mount each spectator stand in its own street cell. Use the same
         // transforms to retire generic shells, including later tile arrivals.
@@ -210,11 +224,11 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
           data.cells.get(slot).sites.push({...handmade,kind:'monument',id,x:a,z:b,work,stand,draw:models[work.model]});
           changed.add(slot);
           const ca=Math.cos(yaw),sa=Math.sin(yaw);
-          if(id==='savanna-169866122'&&way===169866129&&cellSize){
+          if(id==='savanna-169866122'&&(way===169866129||way===169866130)&&cellSize){
             // One outdoor property through the rake, not a floor over the court.
             const world=(u,v)=>[a+u*ca+v*sa,b+v*ca-u*sa];
             const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>world(i*width/2,j*depth/2));
-            installCourt(data,frame,key,cellSize,{source:id+'-169866129',local:true,surfaceBuilt:true,points},changed);
+            installCourt(data,frame,key,cellSize,{source:id+'-'+way,local:true,surfaceBuilt:true,points},changed);
             const title=(px,pz,feet,ground)=>{
               const u=(px-a)*ca-(pz-b)*sa,v=(px-a)*sa+(pz-b)*ca;
               if(Math.abs(u)>width/2||Math.abs(v)>depth/2)return;

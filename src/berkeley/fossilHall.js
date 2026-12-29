@@ -1,6 +1,7 @@
 import {mallBays,mallLining} from './nmnhSouth.js';
 import {collectSpecimen,deepTimeSpecimens} from './specimens.js';
 import {eastGallery} from './rotunda.js';
+import * as T from 'three';
 import {galleryFit,hall} from './galleryPlans.js';
 
 // Smithsonian NMNH, first floor. Reconstruct the feeding mount and its
@@ -56,7 +57,9 @@ export function plan(){
   return {...galleryFit['deep-time'],works,collect:collectSpecimen,pitch:.045,dist:3.25,draw({kit,group,barrier,seats=[],walkIn=false}){
     const {box,rod}=kit;
     const trim=walkIn ? .25 : 0;
-    box(0xb0a99c,0,-.09,-trim/2,24.5,.16,18.5-trim);
+    // Use the original footprint until the F1 plan exports the new bay.
+    const oceanOpen=walkIn&&!!hall.ocean;
+    box(0xb0a99c,0,-.09,oceanOpen?0:-trim/2,24.5,.16,18.5-(oceanOpen?2:1)*trim);
     for(let i=-8;i<8;i++)for(let j=-6;j<6;j++)
       box([0xd6ccba,0xd8cebb,0xd5cbb9,0xd9cfbe][(i*7+j*j+100)%4],1.5*i+.75,-.04,1.5*j+.75,1.49,.08,1.49);
     box(0xded8c8,0,10.11,0,24.5,.22,18.5);
@@ -71,6 +74,8 @@ export function plan(){
           barrier(a*6.6,8.89,10.8,.57);
         }
         box(0xddd4bf,0,(2.76+10)/2,9.1,2.4,10-2.76,.2);
+      }else if(oceanOpen&&s<0){
+        oceanEntry(group,kit,barrier);
       }else{
         box(0xddd4bf,0,5,9.1*s,24.4,10,.2);
         box(0x595549,0,.22,8.88*s,24,.44,.25);
@@ -82,6 +87,7 @@ export function plan(){
       // Leave the Mall-side entrance surround in stone. Glazing and
       // reveals are aligned to the exterior bays, not the rear grid.
       if(!opening)for(let x=-10;x<=10;x+=4){
+        if(oceanOpen&&s<0&&Math.abs(x)<4)continue;
         box(0x4d6468,x,3.07,8.86*s,3.86,5.25,.23);
         box(0x283f43,x,1.18,8.71*s,3.86,1.47,.08);
         box(0xc7dedb,x,7.91,8.91*s,3.25,2.94,.08);
@@ -126,4 +132,118 @@ export function plan(){
       seats.push({x:x+side*width/4,y:0,z,yaw:Math.PI,width:width/2-.08,height});
     }
   }};
+}
+
+// The four tower portals and first biodiversity case. Geometry stays in
+// the F1 frame, +x east, -z north. buildCirculation supplies the level
+// slab and three outer walls. This is an excerpt, not a through route.
+function oceanEntry(group,{box,rod,bead},barrier){
+  const {h,r}=galleryFit['deep-time'],{width:w,depth:d,gate,towers,cases}=hall.ocean;
+  const blue=0x113b59,edge=0x577b88,silver=0xccd6d4;
+  const sky=0xbbe0ec,deep=0x0b2a43;
+  const at=v=>-r-v;
+  for(const sign of [-1,1]){
+    const span=h-gate/2,x=sign*(gate/2+span/2);
+    box(0xddd4bf,x,5,at(.1),span,10,.2);
+    box(0x595549,x,.22,at(-.12),span,.44,.25);
+    barrier(x,at(-.0225),span,.445);
+    box(blue,sign*(gate/2+.1),2.5,at(.22),.2,5,.24);
+    barrier(sign*(gate/2+.1),at(.22),.2,.24,0,0,5);
+  }
+  box(0xddd4bf,0,7.5,at(.1),gate,5,.2);
+  barrier(0,at(.1),gate,.2,0,5,10);
+  const mid=at(d/2);
+  box(0x263c4c,0,10.11,mid-.125,w,.22,d-.25);
+  barrier(0,mid,w,d,0,9.92,10.22);
+  // Light well with translucent-looking diffusers under the skylight.
+  for(let n=0;n<6;n++){
+    const z=at(.75+1.5*n);
+    box(sky,0,9.915,z,6.3,.15,1.43);
+    for(const side of [-1,1])box(edge,3.2*side,9.79,z,.1,.42,1.5);
+  }
+  barrier(0,mid,6.5,d,0,9.58,9.92);
+  for(const side of [-1,1]){
+    const x=side*(w/2-.3);
+    barrier(x,at(5.52),.6,5.6,0,0,3.6);
+    for(let j=0;j<7;j++){
+      const z=at(3.12+j*.8);
+      box(j%2?blue:deep,x+side*.08,1.8,z,.28,3.6,.79);
+      box(edge,x-side*.11,.82,z,.36,.18,.78);
+      for(let k=0;k<5;k++)
+        rod(0x65b5bd,[x-side*.08,1.22+k*.28,z-.33],
+          [x-side*.08,1.31+k*.28,z+.33],.014);
+    }
+  }
+  const pane=new T.MeshStandardMaterial({color:0xaddbe0,transparent:true,
+    opacity:.17,roughness:.12,side:T.DoubleSide,depthWrite:false});
+  function glass(x,y,z,width,height,yaw){
+    const m=new T.Mesh(new T.PlaneGeometry(width,height),pane);
+    m.position.set(x,y,z);m.rotation.y=yaw;m.userData.glass=true;group.add(m);
+  }
+  for(const x of towers){
+    const z=at(1.55);
+    box(blue,x,2.3,z-.12,1.04,4.6,.86);
+    box(edge,x,.48,z+.43,1.04,.96,.24);
+    box(blue,x,3.63,z+.43,1.04,1.94,.24);
+    for(const k of [-1,1])box(edge,x+k*.49,1.81,z+.43,.06,1.7,.24);
+    glass(x,1.81,z+.55,.92,1.7,0);
+    for(let j=0;j<11;j++){
+      const a=j*.52,rad=.026*j;
+      bead(j%2?0xd8a765:0xe3cc99,x+rad*Math.cos(a),1.72+rad*Math.sin(a),z+.405,.032+j*.006,.032+j*.006,.065);
+    }
+    barrier(x,z,1.04,1.1,0,0,4.6);
+  }
+  box(deep,0,4.99,at(1.55),13.04,.78,1.1);
+  barrier(0,at(1.55),13.04,1.1,0,4.6,5.38);
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#e6f8ff';ctx.font='bold 76px sans-serif';ctx.textAlign='center';
+  ctx.fillText(t('art.nmnhOcean',hall.ocean.title),512,91,975);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const label=new T.Mesh(new T.PlaneGeometry(4.1,.5125),
+    new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+  label.position.set(0,4.99,at(.992));group.add(label);
+  // Three joined facets of one walk-around vitrine. Only exposed edges
+  // receive glazing. No duplicate panes between the segments.
+  cases.forEach(([x,v],i)=>{
+    const z=at(v);
+    box(deep,x,.4,z,1.42,.8,1.2);
+    box(edge,x,2.22,z,1.42,.08,1.2);
+    barrier(x,z,1.42,1.2,0,0,2.26);
+    for(const k of [-1,1]){
+      glass(x+k*.71,1.49,z,1.2,1.38,k*Math.PI/2);
+      if(i===1-k)glass(x,1.49,z+k*.6,1.42,1.38,k>0?0:Math.PI);
+      if(i!==1-k)glass(x+k*.59,1.49,z+k*.6,.24,1.38,k>0?0:Math.PI);
+      rod(silver,[x+k*.68,.8,z],[x+k*.68,2.18,z],.018);
+    }
+    for(let j=-2;j<=2;j++){
+      const a=x+.19*j,b=z+.19*Math.sin(j),y=1.22+.16*Math.cos(i+j);
+      rod(silver,[a,.8,b],[a,y,b],.009);
+      bead([0xdea37d,0x728f92,0xd6c59b][i],a,y,b,.077,.082,.12);
+      for(let n=0;n<5;n++)rod(0xdcc08e,[a,y,b],[a+.085*Math.sin(n*1.257),y+.12,b+.09*Math.cos(n*1.257)],.012);
+    }
+  });
+  // Original display models after the Smithsonian section 1 description.
+  const z=at(4.48);
+  bead(0xcf6736,-.24,2.59,z,.185,.13,.21);
+  for(const k of [-1,1])for(let n=-2;n<=2;n++){
+    const elbow=[-.24+k*.49,2.79-.035*Math.abs(n),z+n*.155];
+    rod(0xe68446,[-.24+k*.12,2.56,z+n*.064],elbow,.027);
+    rod(0xf1d2ae,elbow,[-.24+k*.603,2.26,z+n*.228],.018);
+  }
+  barrier(-.24,z,1.3,1.06,0,2.26,2.84);
+  const fish=at(6.88);
+  rod(silver,[.24,2.26,fish],[.24,2.68,fish],.019);
+  bead(silver,.24,2.74,fish,.46,.108,.098);
+  rod(0x43596a,[.6,2.75,fish],[1.04,2.8,fish],.023,true);
+  for(let i=0;i<18;i++){
+    const x=-.08+i*.031;
+    rod(blue,[x,2.79,fish],[x-.09,2.95+.16*Math.sin(i*.17),fish],.019);
+  }
+  for(const k of [-1,1])rod(edge,[-.18,2.74,fish],[-.43,2.74+.22*k,fish],.061,true);
+  barrier(.28,fish,1.56,.26,0,2.26,3.15);
+  const lamp=new T.PointLight(0xd9f4ff,42,9,2);
+  lamp.position.set(0,5.4,at(5.6));group.add(lamp);
+  label.geometry.addEventListener('dispose',()=>lamp.dispose());
 }

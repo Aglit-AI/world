@@ -3,6 +3,7 @@ import {indoorBoom} from '../move/indoorBoom.js';
 import {illuminateRoom} from './roomLamps.js';
 import {moffittApproach,moffittContacts} from './moffittDoors.js';
 import {shopDoorOffset} from './shops.js';
+import {stockEntry} from './stockRoom.js';
 import {entryInside,fitEntry,landingHeight} from './entryFit.js';
 import * as T from 'three';
 import {storefront} from '../business.js';
@@ -87,6 +88,11 @@ function registeredEntry(b,door){
   if(!Number.isFinite(x+z+normal)||b.height<3||!b.rim?.length)return;
   const nx=Math.sin(normal),nz=Math.cos(normal);
   const site=(u,v=0)=>[x+nx*u-nz*v,z+nz*u+nx*v];
+  if(door.campusRoom?.create&&Number.isFinite(door.y)){
+    return {...door.campusRoom,site,yaw:normal-Math.PI/2,outward:normal,floor:door.y,
+      offset:.8,radius:1,inferred:true,glazedEntry:true,previewGlass:true,
+      doorType:door.doorType,exit:door.side};
+  }
   if(b.name==='Alumni House'&&door.id==='cal-alumni-south'&&door.primary&&
       Number.isFinite(door.y)&&Math.hypot(x+311,z-268.3)<.25){
     const inside=entryInside(b,site);
@@ -488,6 +494,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   function planFor(host,door,shop){
     if(!plans.has(door)){
       let plan=shop?null:registeredEntry(host,door);
+      if(!plan&&!shop&&door.stock)
+        plan=stockEntry(host,door,district.frame.coords(door.x,door.z),ground);
       if(plan?.create&&!shop&&!door.id&&plan.floor==null){
         const level=landingHeight(plan.site,origin,district.climb,ground(...plan.site(0),true));
         if(level!=null){plan.floor=level;plan.portico=true}
@@ -510,7 +518,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(hasFloor(host))return [];
     const doors=host.interiorDoors??host.doors??[];
     return doors.filter(d=>Number.isFinite(d.normal)&&!d.stairs&&!d.gallery&&(
-      d.id==='cal-alumni-south'||d.clinic||d.officeLobby||d.entranceId==='cal-haviland-west'||
+      d.stock&&!host.outlets?.length&&!host.interiorDoors&&!d.booked&&!d.listing&&
+        !venues.some(v=>v.source===d||v.threshold===d||v.host===host)||
+      d.campusRoom?.create||d.id==='cal-alumni-south'||d.clinic||d.officeLobby||d.entranceId==='cal-haviland-west'||
       d.southRoom||d.id==='cal-durant-west'||d.evansWest||d.primary&&(Number.isFinite(d.hesseSill)||host.name==='McCone Hall')||
       ['usc-leavey-front','usc-bovard-east','usc-doheny-front','usc-bovard-front','cal-mclaughlin-main'].includes(d.id)));
   }
@@ -525,6 +535,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         if(door.evansWest)for(const landing of door.evansLandings??[]){
           const d=(landing.x-a)**2+(landing.z-b)**2;
           if(d<144)hits.push({host,door,landing,d});
+        }
+        if(door.officeTwin){
+          const q=door.officeTwin,d=(q.x-a)**2+(q.z-b)**2;
+          if(d<225)hits.push({host,door,twin:q,d});
         }
         const d=(door.x-a)**2+(door.z-b)**2;
         if((d<30||d<625&&door.returnPanes?.length||d<225&&(door.glazedEntry||door.streetPanes?.length))&&Number.isFinite(door.normal))hits.push({host,door,d});
@@ -542,7 +556,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       if(buildings)for(const host of buildings)consider(host);
     }
     let nearest=null,source=null,best=196;
-    for(const {host,door,shop,landing} of hits){
+    for(const {host,door,shop,landing,twin} of hits){
       let plan=planFor(host,door,shop);
       if(!plan)continue;
       if(landing){
@@ -550,6 +564,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         plan={...plan,evansLanding:landing,entryYaw:angle-Math.PI/2,outward:angle,
           approachPoint:[landing.x+plan.offset*Math.sin(angle),landing.z+plan.offset*Math.cos(angle)]};
       }
+      // The same resident and map serve both approaches. Shift only the prompt.
+      if(twin)plan={...plan,alternateSill:twin,approachPoint:plan.site(plan.offset,twin.v)};
       const [x,z]=plan.approachPoint??plan.site(plan.offset);
       const doorD=(x-a)**2+(z-b)**2;
       const d=plan.previewGlass&&!landing?streetDistance(plan,a,b,x,z):doorD;
@@ -565,7 +581,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       if(G.focus===dynamic)G.focus=null;
       return;
     }
-    if(inferred.source!==source||inferred.evansLanding!==nearest.evansLanding||!dynamic.available){
+    if(inferred.source!==source||inferred.alternateSill!==nearest.alternateSill||inferred.evansLanding!==nearest.evansLanding||!dynamic.available){
       // Do not rebind a live preview to another address.
       if(street?.venue===inferred&&inferred.source!==source)clearStreet();
       const [x,z]=nearest.approachPoint??nearest.site(nearest.offset);
@@ -604,6 +620,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     // Do not spend an async load or a stalled frame in one visible jump.
     const dt=Math.min(50,Math.max(0,now-state.tick));
     state.tick=now;
+    if(!within&&state.sillDistance){
+      const dx=G.player.pos.x-state.x,dz=G.player.pos.z-state.z;
+      distance2=(dx*state.c-dz*state.s-state.venue.offset)**2+state.sillDistance(dx*state.s+dz*state.c)**2;
+    }
     const leaving=!within&&distance2>3.8**2;
     let closing=leaving;
     // A closed pair inside is still a live visit. Measure from the sill,
@@ -613,7 +633,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       const u=dx*state.c-dz*state.s,v=dx*state.s+dz*state.c;
       const hold=state.entranceNear;
       state.entranceNear=Math.abs(p.y-state.y)<1.5&&
-        Math.abs(v)<(hold?2.1:1.4)&&Math.abs(u)<(hold?4.2:3.6);
+        (state.sillDistance?.(v)??Math.abs(v))<(hold?2.1:1.4)&&Math.abs(u)<(hold?4.2:3.6);
       closing=!state.entranceNear;
     }
     // Smoothstep already eases both endpoints. On a mid-stroke reversal
@@ -695,6 +715,14 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   // inventory. Share the campus light budget without loading other rooms.
   const localDev=typeof location!=='undefined'&&location.origin==='http://localhost:8801';
   const reserveLights=persistent||localDev;
+  // Evans has physical windows well outside the doorway preview and above
+  // the walkable approach. Share its one floor stack across all entrances.
+  const windowHall=localDev&&!persistent&&district.list.find(b=>b.name==='Evans Hall');
+  function nearHall(a,b){
+    if(!windowHall||!district.frame.home)return false;
+    const range=residents.size?180:120;
+    return (a-windowHall.x)**2+(b-windowHall.z)**2<range*range;
+  }
   let previewLamps=0;
   function reservePreview(count){
     previewLamps=count;
@@ -767,6 +795,19 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         queue.push(entry);
       }
     }
+    if(!persistent){
+      // This local inventory contains only the fitted west source. No
+      // street venue, secondary landing or unvisited campus room joins it.
+      if(nearHall(a,b)){
+        const door=roomDoors(windowHall).find(d=>d.evansWest&&d.glazedEntry&&Number.isFinite(d.y));
+        if(door)offer(door,windowHall,door.x,door.z,()=>{
+          const plan=planFor(windowHall,door);
+          return plan?.create?{...plan,source:door}:null;
+        });
+      }
+      for(const entry of residents.values())if(entry.epoch!==epoch)retire(entry);
+      return;
+    }
     const reserved=new Set();
     for(const v of venues){
       if(v.remote?!v.front||district.frame.home:!district.frame.home)continue;
@@ -777,6 +818,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       offer(v,v.front||v.threshold||v,v.x,v.z,()=>v);
     }
     function hostRooms(host,block){
+      if(host.doors?.[0]?.stock)return;
       for(const door of roomDoors(host)){
         if(reserved.has(door))continue;
         offer(door,block||host,door.x,door.z,()=>{
@@ -896,7 +938,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   async function buildVisit(venue,floor,signal){
     const key=keyFor(venue);
-    if(!persistent)return createRoom(venue,floor,signal);
+    if(venue.stock||!(persistent||windowHall&&key?.evansWest))
+      return createRoom(venue,floor,signal);
     const previous=residents.get(key);
     if(previous&&!previous.owner&&(previous.error||previous.raw&&previous.floor!==floor))retire(previous);
     if(!residents.has(key)){
@@ -987,7 +1030,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(room.extendsRoom?.(u,lateral,y))return room.store;
     if(u< -room.venue.depth-.1||u>1.1)return;
     if(u<=0&&room.contains)return room.contains(u,lateral)?room.store:undefined;
-    const v=Math.abs(lateral);
+    const v=room.sillDistance?.(lateral)??Math.abs(lateral);
     if(v<=(u<=0?room.venue.half+.1:1.2))return room.store;
   }
   function surface(x,z){
@@ -1039,7 +1082,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     const allowed=(px,pz)=>{
       const u=(px-room.x)*room.c-(pz-room.z)*room.s;
       if(room.extendsRoom?.(u,(px-room.x)*room.s+(pz-room.z)*room.c))return true;
-      if(u>0)return from.y<room.y+2.76 && Math.abs((px-room.x)*room.s+(pz-room.z)*room.c)<=1.2;
+      if(u>0){
+        const v=(px-room.x)*room.s+(pz-room.z)*room.c;
+        return from.y<room.y+2.76&&(room.sillDistance?.(v)??Math.abs(v))<=1.2;
+      }
       return localSource(px,pz,feet)===room.store;
     };
     for(let i=0;i<n;i++){
@@ -1070,7 +1116,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       }
       if(!allowed(out.x,out.z)||Math.hypot(out.x-a,out.z-b)>.24){hit=true;break}
       a=out.x;b=out.z;hit=hit||out.hit;
-      if((a-room.x)*room.c-(b-room.z)*room.s>0&&Math.abs((a-room.x)*room.s+(b-room.z)*room.c)<1.2&&from.y>=room.y-.5)break;
+      if((a-room.x)*room.c-(b-room.z)*room.s>0&&from.y>=room.y-.5){
+        const lateral=(a-room.x)*room.s+(b-room.z)*room.c;
+        if((room.sillDistance?.(lateral)??Math.abs(lateral))<1.2)break;
+      }
     }
     out.x=a;out.z=b;out.hit=hit;out.tree=null;
     return true;
@@ -1149,7 +1198,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         for(const q of venue.threshold.wheelerContacts)place.store.add(q);
       }else if(venue.wing===29){
         for(const q of moffittContacts(venue.threshold))place.store.add(q);
-      }else if(!venue.source?.southRoom&&!venue.source?.durantLeaf){
+      }else if(!place.sillDistance&&!venue.source?.southRoom&&!venue.source?.durantLeaf){
         for(const sign of [-1,1])add(.43,sign*1.35,1.34,.3,-1,2.76);
         add(.43,0,1.34,2.4,2.76,venue.ceiling);
       }
@@ -1589,7 +1638,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       }
       if(enabled&&!venue.infoOnly&&(venue.create||venue.portal))approach(venue);
     }
-    if(persistent&&active&&G.mode==='play'&&G.sys.climb.solids.sources.includes(district.climb))
+    if((persistent||windowHall&&(residents.size||nearHall(a,b)))&&
+       active&&G.mode==='play'&&G.sys.climb.solids.sources.includes(district.climb))
       backgroundRooms(a,b);
     // Only one doorway can own the player. Reuse the same group when
     // the player reaches the sill, including while the door swings shut.
@@ -1640,7 +1690,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       const [x,z]=venue.site(0);
       add(x,z,venue.outward);
       if(venue.id==='cal-vlsb-north')for(const d of vlsbDoors){
-        if(!d.court)add(...venue.site(-d.z,d.x),venue.outward);
+        if(!d.court&&d.id!=='north')add(...venue.site(-d.z,d.x),venue.outward+(d.id==='se'?Math.PI:0));
       }
     }
   }
@@ -1754,6 +1804,14 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     return {...sheet,x,z};
   }
   return {collisionMap,miniEntries,activate,deactivate,update,leave,entrance,insideCafe,surface,inside,resolveWalk,supportedWalk,
+    // The mounted door frame, only on the supported entrance level.
+    get surveyRoom(){
+      return room?.inside&&room.mapAt&&!room.openAir&&Math.abs(G.player.pos.y-room.y)<.45?room:null;
+    },
+    get stockHost(){
+      if(!room?.inside||!room.stockHost||Math.abs(G.player.pos.y-room.y)>.45)return null;
+      return room.stockHost;
+    },
     get indoorMap(){
       const p=G.player.pos;
       if(!room)return;
@@ -1764,10 +1822,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       if(!room.inside&&!localSource(p.x,p.z,p.y))return;
       const threshold=u>=0&&!room.extendsRoom?.(u,v);
       if(threshold&&room.venue.wing===122)return;
-      if(threshold&&(!room.open||u>1.1||Math.abs(v)>1.2||p.y>=room.y+2.76))return;
+      if(threshold&&(!room.open||u>1.1||(room.sillDistance?.(v)??Math.abs(v))>1.2||p.y>=room.y+2.76))return;
       const plan=room.mapAt?.(u,v,p.y);
       if(plan?.plans?.some(f=>f.id===plan.id&&f.rooms?.length))
-        return {...plan,arrival:arrival.bind(null,room),planAngle:plan.planAngle??Math.PI/2-room.venue.yaw};
+        return {...plan,arrival:plan.stock?undefined:arrival.bind(null,room),planAngle:plan.planAngle??Math.PI/2-room.venue.yaw};
     },
     get roomName(){
       if(!room?.inside||!room.roomName)return;
@@ -1783,7 +1841,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     get indoorArt(){return room?.indoorArt},
     artView:aspect=>room?.artView?.(aspect),
     get museum(){return room?.venue.gallery},
-    get inTower(){return !!room?.venue.threshold?.stairs},
+    get inTower(){return !!room?.venue.threshold?.stairs||!!room?.venue.stock},
     // Continue the same boom policy across the fitted courtyard sill.
     // Weather, maps and movement still switch at the actual wall.
     get thresholdCamera(){

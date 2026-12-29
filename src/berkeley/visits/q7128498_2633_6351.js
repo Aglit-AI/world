@@ -16,6 +16,16 @@
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
+// 2026-12-28 West return and Historic Courtyard. SZS sheet 2 west
+// https://www.paloalto.gov/files/assets/public/public-works/engineering-services/webpages/pf-93009-ada-transition-plan/ada-transition-plan-reports/ada-transition-plan-palo-alto-art-center.pdf#page=210
+// Hall entry and diamond court planter registered from the two inside returns.
+// PAAC visitor narrative 2021 p13 and studio guide pp5,16. Finishes, seat
+// widths, tree and foliage, placement within existing galleries estimated.
+// City SZS ground floor west, 22 Nov 2016, drawing 2/3 (PDF p210).
+// Court pairs at 130/302 and 244/302 of the return between the wings.
+// 2025 visitor map p1 identifies the hall. Studio narrative p16 shows
+// brick paving and benches. Offsets, furnishings and swing timing inferred.
+import {bindVisitSlab} from '../terrain.js'
 import {pave} from '../pavement.js'
 
 const survey=[[25.52,1.06],[16.99,1.06],[16.99,-5.58],[7.03,-4.63],[7.03,29.98],[-7.66,29.98],[-7.66,26.66],[-35.64,26.66],[-35.64,11.49],[-7.19,11.49],[-7.19,-1.78],[-21.89,-1.78],[-21.89,4.85],[-34.69,4.85],[-34.69,-1.78],[-38.01,-1.78],[-38.01,-16.48],[-7.19,-16.95],[-7.19,-26.91],[13.67,-26.91],[13.67,-19.8],[48.28,-19.8],[48.28,-23.12],[66.77,-23.12],[66.77,1.54],[48.28,1.54],[48.28,-5.58],[25.52,-5.58]]
@@ -57,20 +67,26 @@ function center(ox,oz,pins,ring){
     {n:15,x:left,z:-10,west:true,normal:-Math.PI/2,depth:6,primary:false,title:'Newell Road'}
   ]
   const half=1.14
-  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:5,y:0,partial:true,estimated:true,
     source:'https://www.cityofpaloalto.org/files/assets/public/v/1/community-services/art-center/facility-rentals/art-center-map.pdf',
     rooms:[],doors:[],features:[],windows:[],furniture:[],footprints:[]}
   const plans=[plan],blocks=[],pieces=[],seats=[],leaves=[],obstacles=[],lights=[]
-  let floor,ground,offset,last=0,occupied=false
+  let floor,ground,offset,last=0,occupied=false,pendingPlan=false
   // Restrict each prompt to an approach on its own floor and in its
   // own room. Check the segment against furniture and live leaf bounds.
-  function seatState(x,z){
+  function seatState(x,z,width){
     const room=locate(x,z)
     return {get inside(){
       const pos=G.player?.pos
       if(!occupied||!offset||!pos||Math.abs(pos.y-offset.y-floor)>.85)return false
       const u=pos.x-offset.x-ox,v=pos.z-offset.z-oz
       if(locate(u,v)!==room||Math.hypot(u-x,v-z)>1.85)return false
+      // A seated player can reattach to this cushion, not its neighbor.
+      // Standing users still need a clear segment to the seat front or side.
+      if(G.player.seat?.bench)return Math.abs(u-x)<=width/2+.001&&Math.abs(v-z)<.29
+      if(Math.abs(pos.y-offset.y-floor)>.19||Math.abs(u-x)>width/2+.82)return false
+      const radius=G.player.shape?.r??.4
+      if(width<1&&v-z<-.24&&Math.abs(u-x)<width/2+radius)return false
       for(const [cx,,cz,w,,d] of obstacles){
         if(Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2)continue
         let lo=0,hi=1
@@ -94,6 +110,15 @@ function center(ox,oz,pins,ring){
   room('Main Gallery',b,top,end,bottom,'#b7b3a9')
   room('Glass Gallery',-21,top,a,bottom,'#c5c2b9')
   room('Newell Road',left,top,-21,bottom,'#adaeab')
+  const west=rim[11][0],east=rim[10][0],sill=rim[10][1],span=east-west
+  const passage=east+span*48/570,stop=east+3.04
+  room('Kids and Teens Hallway',west,bottom,stop,sill,'#bea98c')
+  const court=(x,z)=>x>=west&&x<=east&&z>=sill&&z<=sill+8
+  const exits=[244,130].map(n=>{
+    const x=east-span*n/302
+    return {x,z:sill,court:true,size:span*34/570,at:(u,v)=>[x+u,sill+v],uv:(u,v)=>[u-x,v-sill]}
+  })
+  let grades
   const locate=(x,z)=>plan.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
   function put(x,y,z,w,h,d,color){pieces.push({x,y,z,w,h,d,color})}
   function block(x,z,w,d,h,color,furniture=false){
@@ -128,7 +153,51 @@ function center(ox,oz,pins,ring){
   block(end,(top+bottom)/2,.2,bottom-top,4.65,white)
   block((b+end)/2,top,end-b,.18,4.65,white)
   block((left+a)/2,top,a-left,.18,4.65,null)
-  block((left+end)/2,bottom,end-left,.18,4.65,white)
+  // A second glazed pair turns from the lobby side into the hallway.
+  // These internal leaves never register as exterior entrances.
+  const gap=span*56/570
+  const hall={size:gap/2,at:(u,v)=>[passage+u,bottom-v],uv:(x,z)=>[x-passage,bottom-z]}
+  for(const side of sides){
+    const row=[0,0,0,0,2.54,0]
+    obstacles.push(row);leaves.push({e:hall,side,row,progress:0})
+    put(passage+side*(gap/2+.04),1.27,bottom,.08,2.54,.2,ink)
+  }
+  plan.doors.push([passage,bottom,gap,0])
+  for(const [lo,hi] of [[left,passage-gap/2],[passage+gap/2,end]])
+    block((lo+hi)/2,bottom,hi-lo,.18,4.65,white)
+  put(passage,3.595,bottom,gap,2.11,.18,white)
+  for(const x of [west,stop])block(x,(bottom+sill)/2,.18,sill-bottom,4.6,brick)
+  block((east+stop)/2,sill,stop-east,.18,4.6,white)
+  const bays=[]
+  let start=west
+  for(const e of exits){
+    bays.push([start,e.x-e.size])
+    start=e.x+e.size
+    for(const side of sides){
+      const row=[0,0,0,0,2.54,0]
+      leaves.push({e,side,row,progress:0});obstacles.push(row)
+    }
+  }
+  bays.push([start,east])
+  for(const [lo,hi] of bays)obstacles.push([(lo+hi)/2,0,sill,hi-lo,4.6,.18])
+  // Corridor display rail with original framed paper studies.
+  for(let j=0;j<4;j++){
+    const x=west+1.45+j*2.24
+    put(x,1.73,bottom+.126,1.53,1.5,.072,ink)
+    put(x,1.73,bottom+.171,1.42,1.38,.018,ivory)
+    for(let k=0;k<4;k++)put(x-.42+k*.28,1.72+.14*Math.sin(k+j),bottom+.186,.21,.45+.11*k,.012,
+      [rust,'#457971','#c99837',ink][(k+j)%4])
+  }
+  // SZS p204, measured at a 3200-pixel page width. Square surround
+  // turned 45 degrees. Only the first tree is inside this paved excerpt.
+  const treeX=east-span*358/570,treeZ=sill+span*149/570
+  const angle=Math.PI/4,R=span*54/570/Math.SQRT2
+  const benchDepth=.41,benchWidth=2*(R-benchDepth)
+  const ledges=sides.map(side=>{
+    const yaw=side<0?angle+Math.PI:angle
+    return {yaw,x:treeX+Math.sin(yaw)*(R-benchDepth/2),z:treeZ+Math.cos(yaw)*(R-benchDepth/2)}
+  })
+  function onPlanter(x,z){return Math.abs(x-treeX)+Math.abs(z-treeZ)<R*Math.SQRT2}
   for(const x of [a,b])block(x,(top+north)/2,.18,top-north,4.65,brick)
 
   const doors=entries.map(e=>{
@@ -151,7 +220,16 @@ function center(ox,oz,pins,ring){
     }
     return {id:key,x:ox+e.x,z:oz+e.z,normal:e.normal,width:half*2,length:half*2,primary:e.primary,gallery:true}
   })
+  for(const [i,e] of exits.entries()){
+    const key=id+'-courtyard-'+(i+1)
+    plan.doors.push([e.x,sill,2*e.size,0])
+    plan.features.push({id:key,kind:'exit',publicEntry:true,outdoors:true,to:[],name:'Historic Courtyard',x:e.x,z:sill})
+    doors.push({id:key,x:ox+e.x,z:oz+sill,normal:0,length:2*e.size,width:2*e.size,primary:false,gallery:true,thresholdDepth:1.8})
+  }
   // Gallery entry, freestanding wayfinder, front desk and low plinths.
+  // Visitor-facing floor feature in front of the existing counter.
+  // The service point is neither a room nor an exterior opening.
+  plan.features.push({id:id+'-desk',kind:'service',name:'Front Desk',x:9.6,z:-16.4,to:[]})
   block(9.6,-15,4.6,1.1,.97,'#80523d',true)
   put(9.6,.955,-15,4.6,.08,1.1,ivory)
   block(3.3,-20,.76,.44,1.88,ink,true)
@@ -240,6 +318,10 @@ function center(ox,oz,pins,ring){
   put(6.56,4.3125,-21,.18,.575,.18,ink)
   lights.push([6.56,4,-21],[.5,4.025,-22.7])
 
+  for(const e of exits){
+    put(e.x,4.42,sill-1.72,1.85,.36,.12,ink)
+    lights.push([e.x,4.215,sill-1.72])
+  }
   // Path from the auditorium lot around its southeast corner to both
   // studio doors. One non-overlapping strip, with open planting outside.
   const path=[[72,1.8],[69,5],[62,7],[49,7],[36,9],[24,12],[14,11],[10,8],[7.03,8]]
@@ -272,15 +354,16 @@ function center(ox,oz,pins,ring){
   function hard(px,pz){
     const x=px-ox,z=pz-oz
     if(x< -46||x>75||z< -36||z>31)return false
-    return !!locate(x,z)||paving.some(poly=>inside(poly,x,z))||entries.some(e=>{
+    return !!locate(x,z)||court(x,z)||paving.some(poly=>inside(poly,x,z))||entries.some(e=>{
       const [u,v]=e.uv(x,z)
       return Math.abs(u)<=2&&v>=0&&v<=e.depth
     })
   }
   function pose({e,side},progress){
+    const half=e.size??1.14
     const turn=progress*Math.PI/2,c=Math.cos(turn),s=Math.sin(turn)
     const [x,z]=e.at(side*half*(1-c/2),half*s/2)
-    const yaw=e.west?-Math.PI/2+side*turn:-side*turn
+    const yaw=e.court?side*turn:e.west?-Math.PI/2+side*turn:-side*turn
     const w=half*Math.abs(Math.cos(yaw))+.07*Math.abs(Math.sin(yaw))
     const d=half*Math.abs(Math.sin(yaw))+.07*Math.abs(Math.cos(yaw))
     return {x,z,yaw,row:[x,0,z,w,2.54,d]}
@@ -306,16 +389,38 @@ function center(ox,oz,pins,ring){
       return leaf?pose(leaf,1).row:row
     })
   }
+  // The door axis points along u. v points out of each pair. Reject
+  // a full swept sector before advancing either leaf, including reversal.
+  function safe(l,u,v,from,to,r){
+    const half=l.e.size??1.14
+    const x=half-l.side*u,lo=Math.min(from,to)*Math.PI/2,hi=Math.max(from,to)*Math.PI/2
+    const theta=Math.atan2(v,x)
+    if(theta>=lo&&theta<=hi&&Math.hypot(x,v)<=half+r+.036)return false
+    for(const t of [lo,hi]){
+      const c=Math.cos(t),s=Math.sin(t),a=Math.max(0,Math.min(half,x*c+v*s))
+      if(Math.hypot(x-a*c,v-a*s)<=r+.036)return false
+    }
+    return true
+  }
   function tickEntry(px,pz){
     const x=px-ox,z=pz-oz,now=performance.now(),dt=Math.min(.12,(now-last)/1000)
     last=now;occupied=!!locate(x,z)
+    let changed=false
     for(const l of leaves){
-      const [u,v]=l.e.uv(x,z)
-      const want=Math.abs(u)<2.5&&Math.abs(v)<4?1:0
-      if(l.progress===want)continue
+      const player=G.player?.pos
+      const [u,v]=player&&offset?l.e.uv(player.x-offset.x-ox,player.z-offset.z-oz):l.e.uv(x,z)
+      const h=offset&&G.player?.pos?G.player.pos.y-offset.y-floor:0
+      const active=h<2.54&&h+1.85>0
+      const reach=l.e===hall?2.5:4
+      const want=active&&Math.abs(u)<2.5&&Math.abs(v)<reach?1:0
+      if(l.progress===want||active&&!safe(l,u,v,l.progress,want,G.player?.shape?.r??.4))continue
       l.progress+=Math.sign(want-l.progress)*Math.min(Math.abs(want-l.progress),dt*(want?3.5:1.25))
       place(l)
+      changed=true
     }
+    // A new reference only after motion settles, not on every animation frame.
+    if(changed)pendingPlan=true
+    else if(pendingPlan){plans[0]={...plan};pendingPlan=false}
   }
   function ramp(e,u,v){
     const i=Math.min(7,Math.max(0,Math.floor((u+2)*2)))
@@ -328,22 +433,32 @@ function center(ox,oz,pins,ring){
     }
     return floor*(1-f)+e.grade[i]*Math.max(0,f-t)+e.grade[i+1]*Math.min(f,t)
   }
+  const cols=30,rows=16
+  function patio(x,z){
+    const a=(x-west)*cols/span,b=(z-sill)*rows/8
+    const i=Math.max(0,Math.min(cols-1,Math.floor(a))),j=Math.max(0,Math.min(rows-1,Math.floor(b)))
+    const t=Math.max(0,Math.min(1,a-i)),r=Math.max(0,Math.min(1,b-j)),p=grades[j],q=grades[j+1]
+    return p[i]*(1-Math.max(t,r))+p[i+1]*Math.max(0,t-r)+q[i]*Math.max(0,r-t)+q[i+1]*Math.min(t,r)
+  }
   const art={id,entryId:doors[0].id,door:doors[0],approach:6,pitch:-.1,hard,tickEntry,
     wall(){},roof(){return false},
     components:[{id:'main-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'track-'+i,lightSource:true,glass:false,light:{kind:'lamp',position,floorId:'G',
         color:'#ffebcd',control:'always',groupId:id}}))],
-    splitContact(index){return entries.some(e=>e.index===index)},
+    splitContact(index){return index===edge(10)||entries.some(e=>e.index===index)},
     blockedAt(px,pz){
       const x=px-ox,z=pz-oz
       if(x< -42||x>69||z< -30||z>32)return false
+      if(Math.abs(z-sill)<.09&&x>=west&&x<=east&&exits.every(e=>Math.abs(x-e.x)>e.size))return true
+      if(onPlanter(x,z))return true
       if(blocks.some(q=>Math.abs(q.x-x)<q.w/2&&Math.abs(q.z-z)<q.d/2))return true
       for(const l of leaves){
         const u=x-l.x,v=z-l.z,c=Math.cos(l.yaw),s=Math.sin(l.yaw)
-        if(Math.abs(c*u-s*v)<half/2&&Math.abs(s*u+c*v)<.035)return true
+        if(Math.abs(c*u-s*v)<(l.e.size??half)/2&&Math.abs(s*u+c*v)<.035)return true
       }
       for(const e of entries){
         const [u,v]=e.uv(x,z)
+        if(Math.abs(u-(e.west?1.48:-1.48))<.08&&Math.abs(v-.18)<.08)return true
         if(e.west&&Math.abs(v-4.7)<.07&&Math.abs(Math.abs(u)-3.18)<1.4)return true
         if(Math.abs(v)<.09&&u>=e.limits[0]&&u<=e.limits[1])return Math.abs(u)>half
       }
@@ -353,6 +468,7 @@ function center(ox,oz,pins,ring){
       if(floor==null)return
       const x=px-ox,z=pz-oz
       if(locate(x,z))return floor
+      if(grades&&court(x,z))return patio(x,z)
       for(const e of entries){
         const [u,v]=e.uv(x,z)
         if(Math.abs(u)<=2&&v>=0&&v<=e.depth)return ramp(e,u,v)
@@ -408,11 +524,27 @@ function center(ox,oz,pins,ring){
         if((q[0]-p[0])*(r[2]-p[2])>(r[0]-p[0])*(q[2]-p[2]))pts.reverse()
         pave(pts,.055,'#c7bfb1',ground,k.tri)
       }
+      // Flat landing and seat approaches to 5.5 m, then meet the existing brick court
+      // grade across the whole width. Rendering and walk query share seam.
+      grades=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,i)=>{
+        const x=west+span*i/cols,z=sill+j*.5
+        if(j<=11)return floor
+        const h=ground(ox+x,oz+z)+.055,t=(j-11)/5
+        return floor*(1-t)+t*h
+      }))
+      const node=(i,j)=>[ox+west+span*i/cols,grades[j][i],oz+sill+j*.5]
+      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+        const a=node(i,j),b=node(i+1,j),c=node(i+1,j+1),d=node(i,j+1)
+        const tint=(i+2*j)%3?'#b6785c':'#ae7058'
+        k.tri(a,d,c,tint);k.tri(a,c,b,tint)
+      }
       shell.doors.push(...doors.map(d=>({...d,y:floor})))
       if(!k.store)return
       function solid(x,z,w,d,lo,hi,kind='wall',yaw=0,more={}){
         const y=offset.y+floor
-        return k.store.add(k.solid(ox+x+offset.x,oz+z+offset.z,w/2,d/2,yaw,y+lo,y+hi,kind,more))
+        const q=k.solid(ox+x+offset.x,oz+z+offset.z,w/2,d/2,yaw,y+lo,y+hi,kind,more)
+        const result=k.store.add(q)
+        return result&&Number.isFinite(result.x)?result:q
       }
       for(const r of plan.rooms){
         const x=r.x+r.w/2,z=r.z+r.d/2
@@ -424,6 +556,15 @@ function center(ox,oz,pins,ring){
       // The portal owns fixed panes through eave, operator header and
       // swept doors. No second climbable district contact at the hinges.
       const head=Math.max(4.65,shell.eave-floor)
+      solid(passage,bottom,gap,.18,2.54,4.65,'smooth',0,{noGrip:true})
+      for(const [lo,hi] of bays)solid((lo+hi)/2,sill,hi-lo,.18,-Infinity,head,'smooth',0,{noGrip:true})
+      for(const e of exits)solid(e.x,sill,2*e.size,.18,2.54,head,'smooth',0,{noGrip:true})
+      solid(treeX,treeZ,2*R,2*R,-.1,.46,'smooth',angle,{noGrip:true})
+      solid(treeX,treeZ,.47,.47,.4,5.35,'smooth',angle,{noGrip:true})
+      const heights=grades.flat()
+      solid((west+east)/2,sill+4,span,8,Math.min(...heights)-floor-.2,Math.max(...heights)-floor,'roof',0,{
+        sampleTop:(x,z)=>offset.y+patio(x-offset.x-ox,z-offset.z-oz)
+      })
       for(const e of entries){
         solid(e.x,e.z,e.west?.2:half*2,e.west?half*2:.2,2.54,head,'smooth',0,{noGrip:true})
         for(const side of sides){
@@ -441,6 +582,18 @@ function center(ox,oz,pins,ring){
         solid(x,z,.14,2.8,dy,dy+1.64)
       }
       for(const l of leaves){
+        const half=l.e.size??1.14
+        const player=G.player?.pos
+        if(player&&player.y-offset.y-floor<2.54&&player.y-offset.y-floor> -1.85){
+          const [u,v]=l.e.uv(player.x-offset.x-ox,player.z-offset.z-oz)
+          const r=G.player.shape?.r??.4
+          const clear=t=>{
+            const a=t*Math.PI/2,c=Math.cos(a),s=Math.sin(a),p=half-l.side*u
+            return Math.hypot(Math.max(0,Math.abs(p*c+v*s-half/2)-half/2),Math.max(0,Math.abs(v*c-p*s)-.035))+1e-7>=r
+          }
+          const want=Math.abs(u)<2.5&&Math.abs(v)<(l.e===hall?2.5:4)?1:0
+          l.progress=[want,l.progress,1-want].find(clear)??l.progress
+        }
         const [x,z]=l.e.at(l.side*half,0)
         l.hit=solid(x,z,half,.07,0,2.54,'smooth',l.yaw,{noGrip:true,sweepRadius:1.25})
         place(l)
@@ -454,7 +607,8 @@ function center(ox,oz,pins,ring){
       function band(d,h,w,height,t,color){
         box(x+(u-x)*d/l,y+h,z+(v-z)*d/l,w,height,t,yaw,color)
       }
-      if(!e&&!studio&&!corridor){
+      const courtSide=i===edge(10)
+      if(!e&&!studio&&!corridor&&!courtSide){
         band(l/2,(H-1.6)/2,l,H+1.6,.19,brick)
         band(l/2,H-.4,l,.8,.33,ivory)
         return true
@@ -466,7 +620,69 @@ function center(ox,oz,pins,ring){
         const mesh=new T.Mesh(new T.PlaneGeometry(w,h),glass)
         mesh.position.set(px,y+py,pz);mesh.rotation.y=angle;parent.add(mesh)
       }
+      if(courtSide){
+        // The horizontal contact patch and visible seat top use the same datum.
+        const X=ox+treeX,Z=oz+treeZ
+        box(X,y+.17,Z,2*R,.38,2*R,angle,brick)
+        box(X,y+.365,Z,benchWidth,.012,benchWidth,angle,'#57463a')
+        for(const a of [0,1,2,3]){
+          const yaw=angle+a*Math.PI/2,r=R-benchDepth/2
+          box(X+r*Math.sin(yaw),y+.41,Z+r*Math.cos(yaw),a%2?2*R:benchWidth,.10,benchDepth,yaw,'#cebd9d')
+        }
+        if(offset)for(const {x,z,yaw} of ledges){
+          const matrix=new T.Matrix4().makeRotationY(yaw)
+            .scale(new T.Vector3(benchWidth/2.78,.46/.52,1))
+            .setPosition(ox+x,y,oz+z)
+          addBench(parent,matrix,offset,{get inside(){
+            const p=G.player?.pos
+            if(!p||!offset)return false
+            const u=p.x-offset.x-ox-x,v=p.z-offset.z-oz-z
+            if(Math.abs(u*Math.cos(yaw)-v*Math.sin(yaw))>benchWidth/2-.16)return false
+            const r=u*Math.sin(yaw)+v*Math.cos(yaw)
+            if(G.player.seat?.bench)return Math.abs(r)<.26&&Math.abs(p.y-offset.y-y)<.83
+            return r>=benchDepth/2+(G.player.shape?.r??.4)&&r<1.22&&Math.abs(p.y-offset.y-y)<.19
+          }})
+        }
+        const bark=new T.MeshStandardMaterial({color:'#685542'})
+        const trunk=new T.CylinderGeometry(.16,.28,4.96,10)
+        const wood=new T.Mesh(trunk,bark)
+        wood.position.set(X,y+2.85,Z);parent.add(wood)
+        const foliage=new T.IcosahedronGeometry(1,1)
+        const greens=['#526839','#6e8048','#78894f'].map(color=>new T.MeshStandardMaterial({color,flatShading:true}))
+        for(let n=0;n<8;n++){
+          const t=2.4*n,r=n===0?0:1.83
+          const crown=new T.Mesh(foliage,greens[n%3])
+          crown.position.set(X+Math.cos(t)*r,y+5.37+.59*Math.sin(3*t),Z+Math.sin(t)*r)
+          crown.scale.set(2.11,1.56,1.97);crown.rotation.y=t;parent.add(crown)
+        }
+        parent.addEventListener('removed',function clear(){
+          parent.removeEventListener('removed',clear)
+          bark.dispose();trunk.dispose();foliage.dispose()
+          for(const m of greens)m.dispose()
+        })
+        function face(x,h,w,t,d,col){box(ox+x,y+h,oz+sill,w,t,d,0,col)}
+        face((west+east)/2,-.8,span,1.6,.18,brick)
+        face((west+east)/2,(H+2.54)/2,span,H-2.54,.18,ivory)
+        for(const [lo,hi] of bays){
+          const n=Math.ceil((hi-lo)/1.72),w=(hi-lo)/n
+          face((lo+hi)/2,.23,hi-lo,.46,.18,brick)
+          for(let k=0;k<n;k++){
+            const cx=lo+(k+.5)*w
+            pane(ox+cx,1.5,oz+sill,w-.10,2.08,0)
+            for(const sign of sides)face(cx+sign*(w/2-.025),1.5,.05,2.08,.16,ink)
+          }
+        }
+        parent.addEventListener('removed',function release(){
+          parent.removeEventListener('removed',release)
+          glass.dispose()
+        })
+        return true
+      }
       if(!e){
+        parent.addEventListener('removed',function releasePane(){
+          parent.removeEventListener('removed',releasePane)
+          glass.dispose()
+        })
         const segments=studio?[rim[3][1],6,10,20,22,rim[4][1]]:null
         if(studio){
           const X=ox+rim[3][0]
@@ -522,17 +738,19 @@ function center(ox,oz,pins,ring){
             frame(side*(4.35+j),row*.19+.095,.012,.178,.012,'#c28b76',.103)
         }
       }
-      frame(0,2.57,2*half,.08,.14,ink)
+      frame(0,2.575,2*half,.07,.14,ink)
       pane(ox+e.x,2.905,oz+e.z,2*half,.59,e.normal)
       for(const s of sides){
         const far=Math.abs(e.limits[s<0?0:1]),bay=Math.min(4.35,far)
         if(far>bay)frame(s*(far+bay)/2,1.6,far-bay,3.2,.2,brick)
         frame(s*(bay+half)/2,.19,bay-half,.38,.2,brick)
-        const pitch=(bay-half)/2
+        // Keep jambs wholly outside the leaf span, including the last
+        // four centimetres. Registered width and smooth returns now agree.
+        const first=half+.04,pitch=(bay-half-.08)/2
         for(let n=0;n<=2;n++){
-          frame(s*(half+n*pitch),1.6,.08,3.2,.15,ink)
+          frame(s*(first+n*pitch),1.6,.08,3.2,.15,ink)
           if(n<2){
-            const [px,pz]=pt(...e.at(s*(half+(n+.5)*pitch),0))
+            const [px,pz]=pt(...e.at(s*(first+(n+.5)*pitch),0))
             pane(px,1.79,pz,pitch-.08,2.82,e.normal)
           }
         }
@@ -549,7 +767,10 @@ function center(ox,oz,pins,ring){
         // The same local rectangles own floor, ceiling and indoor shelter.
         // Keep the sculpture garden, historic court and aprons outside.
         const covers=G.sys.rainCovers??=new Map()
-        covers.set(carrier,plan.rooms.map(r=>({
+        bindVisitSlab(ground,parent,[ox,oz,1,0],[[west,stop,-sill,-bottom],[west,east,-sill-8,-sill]])
+        // Merge contiguous Newell and Glass roof bounds only for rain.
+        const covered=[plan.rooms[0],plan.rooms[1],{x:left,z:top,w:a-left,d:bottom-top},plan.rooms[4]]
+        covers.set(carrier,covered.map(r=>({
           x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.22,top:4.78
         })))
         parent.addEventListener('removed',function release(){
@@ -557,19 +778,39 @@ function center(ox,oz,pins,ring){
           covers.delete(carrier)
         })
       }
-      for(const leaf of leaves.filter(q=>q.e===e||e.primary&&q.e===gallery)){
+      for(const leaf of leaves.filter(q=>q.e===e||e.primary&&(q.e===gallery||q.e===hall||q.e.court))){
+        const half=leaf.e.size??1.14
         const group=leaf.group=new T.Group()
         carrier.add(group)
-        const sill=leaf.e===gallery?.1:e.west?.8:.18
+        const sill=(leaf.e===gallery||leaf.e===hall)?.1:e.west?.8:.18
+        // City studio guide p5 shows dark vertical pulls on both leaves
+        // at the brick return. Keep them within the moving contact depth.
         for(const [X,Y,w,h] of [[0,sill/2,half,sill],[0,2.47,half,.14],
           ...sides.map(s=>[s*(half-.09)/2,(2.4+sill)/2,.09,2.4-sill])]){
           const bar=new T.Mesh(new T.BoxGeometry(w,h,.07),rail)
           bar.position.set(X,Y,0);group.add(bar)
         }
+        if(leaf.e===hall){
+          for(const side of sides){
+            const pull=new T.Mesh(new T.BoxGeometry(.026,.44,.024),rail)
+            pull.position.set(-leaf.side*(half/2-.136),1.08,side*.023)
+            group.add(pull)
+            for(const dy of [-.20,.20]){
+              const foot=new T.Mesh(new T.BoxGeometry(.058,.022,.022),rail)
+              foot.position.set(-leaf.side*(half/2-.107),1.08+dy,side*.023)
+              group.add(foot)
+            }
+          }
+        }
         const sheet=new T.Mesh(new T.PlaneGeometry(half-.18,2.4-sill),glass)
         sheet.position.y=(2.4+sill)/2;group.add(sheet)
         place(leaf)
       }
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release)
+        for(const leaf of leaves)if(leaf.group?.parent===carrier)leaf.group=null
+        rail.dispose();glass.dispose()
+      })
       if(e.west){
         // Newell's slatted screen stops short of the open pedestrian gate.
         for(const side of sides){
@@ -580,7 +821,7 @@ function center(ox,oz,pins,ring){
         }
         return true
       }
-      // Same two rectangles as the public floor. The street block retires
+      // The original lobby and gallery rectangles stay in forumCut. The street block retires
       // the terrain cut together with this mount, leaving both courts open.
       const cx=(a+b)/2,cz=(north+bottom)/2
       parent.userData.forumCut=[ox+cx,oz+cz,1,0,(b-a)/2,(bottom-north)/2,
@@ -593,7 +834,7 @@ function center(ox,oz,pins,ring){
       for(const p of pieces)box(ox+p.x,y+p.y,oz+p.z,p.w,p.h,p.d,0,p.color)
       for(const [X,Z,width=2.6] of seats)if(offset){
         const m=new T.Matrix4().makeScale(width/2.78,.48/.52,1).setPosition(ox+X,y,oz+Z)
-        addBench(parent,m,offset,seatState(X,Z))
+        addBench(parent,m,offset,seatState(X,Z,width))
       }
       const canvas=document.createElement('canvas')
       canvas.width=256;canvas.height=384
@@ -617,9 +858,12 @@ function center(ox,oz,pins,ring){
       const bulbs=new T.InstancedMesh(new T.BoxGeometry(.15,.05,.15),lightMaterial,lights.length)
       lights.forEach(([X,Y,Z],n)=>bulbs.setMatrixAt(n,new T.Matrix4().makeTranslation(ox+X,y+Y,oz+Z)))
       bulbs.userData.lightSource=true;parent.add(bulbs)
-      for(const idx of [4,10,15,16]){
+      for(const idx of [4,10,15,16,17,18]){
         const [X,Y,Z]=lights[idx],light=new T.PointLight(0xffe6c2,22,13,2)
         light.position.set(ox+X,y+Y-.12,oz+Z);parent.add(light)
+        parent.addEventListener('removed',function disposeLight(){
+          parent.removeEventListener('removed',disposeLight);light.dispose?.()
+        })
       }
       return true
     }}

@@ -1,3 +1,6 @@
+import {nearZip} from './trafficZip.js';
+import {registrationCounty,municipality} from './trafficLocal.js';
+import {localFleet} from './trafficDistricts.js';
 import {roadLocation,registrations,weekly,britishCounts} from './trafficWorld.js';
 
 // Interior city windows for tiles without ISO tags. These are scenery hints,
@@ -50,15 +53,15 @@ function registered(total,heavy,tesla,ford,toyota,honda,waymo=0){
   // registration totals, then estimate van and bus fractions within duty.
   const light=96*total/(total+heavy),large=96-light;
   const classes=[2,2,light*.88,large*.28,light*.12,large*.72];
-  const weights=[rest*.16+honda*share*.48,rest*.29+(toyota*.55+honda*.33)*share,
-    rest*.04,rest*.43+(toyota*.45+honda*.19+ford*.55)*share,rest*.08,
-    waymo,tesla*share,ford*share*.45,0];
+  const weights=[rest*.16+honda*share*.48,rest*.29+(toyota*.42+honda*.33)*share,
+    rest*.04,rest*.43+(toyota*.37+honda*.19+ford*.55)*share,rest*.08,
+    waymo,tesla*share,ford*share*.45,0,0,toyota*share*.08,0,0,toyota*share*.13];
   return {classes,weights};
 }
 // Hatch, sedan, taxi, SUV, van, I-PACE taxi, Model Y, F-Series, tall kei.
 // Other areas are estimates. Honda N-Box led FY24 Japan sales.
 const mix={
-  general:[31,30,3,26,6,0,2,2,0],
+  general:[27,25,4,26,3,0,0,0,0,3,6,0,6],
   US:[12,28,2,36,6,0,4,12,0],
   california:registered(29089441,935364,1032847,2524399,5856808,3533936), // 90000-96199
   sf:registered(410237,7885,23099,20713,93631,48640,2), // 94102-94159
@@ -70,24 +73,164 @@ const mix={
   sacramento:registered(624103,27205,15328,60127,142728,79666), // 95811-95865
   la:registered(1474785,34767,48186,103551,311988,186201,1), // 90001-90099
   phoenix:[10,26,2,35,6,2,5,14,0],
-  JP:[19,16,4,12,10,0,1,0,38],
-  GB:[37,18,4,32,7,0,2,0,0],
-  AU:[18,21,2,36,9,0,4,10,0],
   IN:[38,22,9,22,9,0,0,0,0],
-  MX:[30,32,6,19,6,0,1,6,0],
-  BR:[43,22,3,22,6,0,0,4,0]
 };
+// Passenger silhouettes are estimates unless a registration override exists.
+// Hatch, saloon, taxi, SUV, camper, autonomous taxi, Model Y, full-size
+// pickup, kei, estate, mid-size pickup, London cab, MPV, liftback.
+// Never assign a US-specific fleet merely because a country lacks data.
+const markets=new Map();
+function market(list,weights){
+  for(const code of list.split(' '))markets.set(code,weights);
+}
+market('CA PM',[12,22,2,36,5,0,3,12,0,3,3,0,2]);
+market('PR VI GU MP AS UM',[18,27,3,31,3,0,1,6,0,1,6,0,4]);
+market('DE AT CH LI LU',[27,17,3,25,3,0,3,0,0,17,1,0,3,1]);
+market('FR MC BE NL',[39,12,3,24,3,0,3,0,0,8,1,0,5,2]);
+market('SE FI DK IS AX FO GL',[21,12,2,30,3,0,6,0,0,19,2,0,3,2]);
+market('NO SJ',[18,9,2,32,3,0,12,0,0,16,2,0,3,3]);
+market('IT VA SM ES AD PT GR MT CY GI',[48,12,3,21,3,0,1,0,0,5,2,0,4,1]);
+market('GB IE JE IM GG',[35,15,4,26,3,0,2,0,0,8,1,0,4,2]);
+market('PL CZ SK HU SI HR LT LV EE RO BG RS ME BA MK AL XK MD UA BY',[30,25,4,18,2,0,1,0,0,15,1,0,4]);
+market('KP',[16,42,7,16,1,0,0,0,0,4,3,0,11]);
+market('RU KZ KG UZ TM TJ AM AZ GE MN',[17,39,5,29,1,0,0,0,0,5,2,0,2]);
+market('AE BH QA KW SA OM',[9,35,6,36,1,0,1,3,0,0,7,0,2]);
+market('IL PS LB TR JO SY IR IQ YE',[24,38,5,20,1,0,1,0,0,2,5,0,3,1]);
+market('CN MO',[12,34,6,31,1,0,4,0,0,1,2,0,8,1]);
+market('HK',[10,18,16,22,1,0,5,0,0,1,0,0,24,3]);
+market('TW KR',[13,32,6,31,1,0,2,0,0,2,2,0,8,3]);
+market('JP',[15,13,4,12,1,0,1,0,36,1,0,0,10,7]);
+market('SG',[14,30,10,19,1,0,2,0,0,2,0,0,15,7]);
+market('TH LA KH MM',[15,22,6,20,1,0,1,0,0,0,26,0,8,1]);
+market('ID PH MY BN TL VN',[19,17,6,24,1,0,0,0,0,0,10,0,22,1]);
+market('BD BT NP LK PK MV AF',[32,28,8,14,1,0,0,0,0,2,6,0,8,1]);
+market('AU NZ CX CC NF',[17,16,2,32,3,0,3,1,0,4,16,0,3,3]);
+market('FJ FM KI MH NR NU PG PW PN FK SB TO WS TV VU CK TK WF NC PF GS AQ IO TF',[15,16,5,28,3,0,0,0,0,3,19,0,10,1]);
+market('MX GT HN NI CR PA BZ SV',[27,29,6,17,2,0,1,3,0,1,10,0,4]);
+market('BR AR UY PY CL',[40,19,4,20,1,0,0,1,0,2,10,0,3]);
+market('CO EC PE BO VE GY SR GF',[27,28,8,20,1,0,0,0,0,2,10,0,4]);
+market('AG AI AW BB BL BM BQ BS CU CW DM DO GD GP HT JM KN KY LC MF MQ MS SX TC TT VC VG',[22,27,6,23,1,0,0,0,0,3,8,0,9,1]);
+market('MA DZ TN EG LY EH SD',[32,30,9,13,2,0,0,0,0,3,6,0,5]);
+market('ZA NA BW ZW SZ LS MZ ZM AO',[27,18,4,21,1,0,0,0,0,2,21,0,6]);
+market('KE UG TZ RW BI ET SO DJ ER SS MG MU RE YT KM SC MW',[20,22,6,22,1,0,0,0,0,6,10,0,12,1]);
+market('BJ BF CV CM CF TD CG CD CI GQ GA GM GH GN GW LR ML MR NE NG ST SN SL TG SH',[22,29,8,19,1,0,0,0,0,4,8,0,9]);
+
+// City windows only tune visible passenger types. Independent road class
+// counts, driving side and measured hourly schedules retain precedence.
+const metros={
+  JP:[['Tokyo',35.51,139.56,35.82,139.94,[14,21,12,13,1,0,1,0,13,1,0,0,14,10]],
+      ['Kyoto',34.89,135.64,35.12,135.87,[18,13,10,10,1,0,1,0,25,1,0,0,12,9]],
+      ['Osaka',34.57,135.39,34.79,135.62,[16,16,9,12,1,0,1,0,21,1,0,0,15,8]]],
+  DE:[['Berlin',52.34,13.08,52.68,13.77]],
+  TH:[['Bangkok',13.55,100.33,13.98,100.92,[17,29,13,17,1,0,1,0,0,0,12,0,9,1]]],
+  KR:[['Seoul',37.42,126.76,37.71,127.19]],
+  AE:[['Dubai',24.95,55.01,25.31,55.45]],
+  TW:[['Taipei',24.95,121.43,25.20,121.67]],
+};
+const nyc=new Set(['Manhattan','Bronx','Queens','Brooklyn','Staten']);
+const borough=[10,29,11,30,1,0,3,3,0,1,2,0,6,4];
+const manhattan=[7,26,23,26,1,0,3,1,0,1,1,0,6,5];
+const london=[28,19,0,22,2,0,3,0,0,7,0,9,5,5];
+const localUS=new Map();
+function stateMix(district){
+  if(!district)return mix.US;
+  if(!localUS.has(district.id)){
+    const share=district.truckShare;
+    // Broad FHWA truck totals cannot distinguish make or body style.
+    const utility=share*74,sedan=87-utility;
+    localUS.set(district.id,[sedan*.28,sedan*.72,2,utility*.66,3,0,3,utility*.24,0,1,utility*.1,0,4]);
+  }
+  return localUS.get(district.id);
+}
+// Registration distributions apply to the private fleet only. Preserve
+// the service share from the city profile before normalizing private types.
+const boroughs={'New York':'Manhattan',Richmond:'Staten',Kings:'Brooklyn',Queens:'Queens',Bronx:'Bronx'};
+function countyCars(county,base){
+  const [state,name,data]=county;
+  const [total,a,b,c,d,e,f,g]=data;
+  const weights=new Array(18).fill(0);
+  const service=base[2]/base.reduce((x,y)=>x+y,0);
+  if(state==='NY'){
+    // SUBN includes SUVs, wagons and MPVs. Their relative proportions
+    // and the split between Model 3/S and Y/X remain estimates.
+    const sedan=total-a-b-c-e,utility=a-d;
+    weights[0]=sedan*.16;weights[1]=sedan*.72;weights[13]=sedan*.12;
+    weights[3]=utility*.76;weights[9]=utility*.11;weights[12]=utility*.13+c;
+    weights[7]=f;weights[10]=b-f-g;weights[15]=g;
+    weights[6]=d*.88;weights[17]=d*.12;
+    weights[14]=e*.87;weights[16]=e*.13;
+  }else{
+    // Washington reports the models directly. Remove the estimated
+    // Tesla share before filling remaining slots from the state mix.
+    const other=base.reduce((n,v,i)=>n+(i===6||i===2?0:v),0);
+    const share=(total-a-b-c-d-e)/other;
+    for(let i=0;i<base.length;i++)if(i!==2&&i!==6)weights[i]=base[i]*share;
+    weights[14]=a;weights[6]=b;weights[16]=c;weights[17]=d;weights[15]=e;
+  }
+  weights[2]=total*service/(1-service);
+  return {weights,colors:data.slice(8),fleetName:name+' County'};
+}
+// LTA 2024 annual car population by make. Excludes the taxi overlay.
+// https://data.gov.sg/datasets/d_20d3fc7f08caa581c5586df51a8993c5/view
+const singapore=markets.get('SG').map((n,i)=>i===2?660339/9:i===6?5163:n*(660339-5163)/88);
+function neighborhood(code,lat,lon,district,county,fleet){
+  if(county)return countyCars(county,fleet.weights||fleet);
+  if(code==='US'&&(district?.id==='US-CA'||fleet===mix.california||fleet.classes)){
+    const point=nearZip(lat,lon);
+    if(point){
+      const [zip,,,total,heavy,tesla,ford,toyota,honda,early]=point;
+      const local=registered(total,heavy,tesla,ford,toyota,honda,fleet.weights?.[5]||0);
+      const w=local.weights,unit=w[6]/(tesla||1);
+      // No Model Y before 2020. DMV reports make and year, not model.
+      // Split each cohort using estimates; preserve total Tesla share.
+      w[6]=(tesla-early)*unit*.59;
+      w[14]=unit*(early*.56+(tesla-early)*.34);
+      w[15]=0;w[16]=unit*(early*.29+(tesla-early)*.03);
+      w[17]=unit*(early*.15+(tesla-early)*.04);
+      return {...local,fleetName:'near '+zip};
+    }
+  }
+  if(code==='BR'){
+    const row=municipality(lat,lon,district?.id);
+    if(row){
+      const motor=row[5];
+      return {weights:fleet,classes:[motor.reduce((a,b)=>a+b,0)/24,...motor],colors:row[6],fleetName:row[1]};
+    }
+  }
+  if(code==='SG')return {weights:singapore,fleetName:'LTA'};
+  return fleet;
+}
 export function trafficRegion(lat,lon,country=''){
   const name=String(country).trim().toUpperCase();
   const iso=Object.hasOwn(aliases,name)?aliases[name]:/^[A-Z]{2}$/.test(name)?name:'';
   const {zone,code:hint}=roadLocation(lat,lon);
   const local=iso||hint;
   const area=areas.find(([code,s,w,n,e])=>(!local||code===local)&&lat>=s&&lat<n&&lon>=w&&lon<e);
-  const code=local||area?.[0]||'',city=area?.[5];
+  const code=local||area?.[0]||'';
+  const county=code==='US'?registrationCounty(lat,lon):null;
+  const city=county?.[0]==='NY'?boroughs[county[1]]:area?.[5];
   const stop=city==='quebec'?'ARRÊT':code==='JP'?'止まれ':['MX','GT','HN','SV','NI','CR'].includes(code)?'ALTO':pare.has(code)?'PARE':'STOP';
-  const fleet=(city==='bay'?mix.california:mix[city])||mix[code]||(code==='CA'?mix.US:mix.general);
-  return {code,zone,stop,area:city,left:leftSide.has(code),whiteCenter:['GB','IE','AU','JP','NZ','IN'].includes(code),
-    weights:fleet.weights||fleet,classes:fleet.classes||stock[code]};
+  const metro=metros[code]?.find(([,s,w,n,e])=>lat>=s&&lat<n&&lon>=w&&lon<e);
+  const homeState=county?'US-'+county[0]:nyc.has(city)?'US-NY':city==='phoenix'?'US-AZ':
+    code==='US'&&city&&city!=='california'?'US-CA':
+    code==='JP'?({Kyoto:'JP-26',Tokyo:'JP-13',Osaka:'JP-27'})[metro?.[0]]:null;
+  const district=localFleet(code,lat,lon,homeState);
+  // The coarse California windows touch western Nevada and Arizona.
+  // Don't leak California ZIP registrations over a known state border.
+  const outsideCA=district&&district.id!=='US-CA'&&code==='US';
+  const place=outsideCA&&city==='california'?undefined:metro?.[0]||city;
+  const taxi=nyc.has(city)?'NY':code==='HK'||code==='JP'?code:code==='SG'?'Singapore':place;
+  const named=outsideCA&&city==='california'?null:city==='bay'?mix.california:mix[city];
+  const base=metro?.[5]||named||(city==='Manhattan'?manhattan:nyc.has(city)?borough:
+    city==='London'?london:code==='US'?district?.id==='US-CA'?mix.california:stateMix(district):
+    markets.get(code)||mix[code]||mix.general);
+  const fleet=neighborhood(code,lat,lon,district,county,base);
+  const weights=fleet.weights||fleet;
+  const {colors,fleetName}=fleet;
+  const paintTotal=colors?.reduce((s,n)=>s+n,0);
+  return {code,zone,stop,area:place,taxi,colors,paintTotal,fleetName,district:county?'US-'+county[0]:district?.id,left:leftSide.has(code),
+    whiteCenter:['GB','IE','AU','JP','NZ','IN'].includes(code),
+    weights,total:weights.reduce((a,b)=>a+b,0),classes:fleet.classes||district?.classes||stock[code]};
 }
 
 // DfT 2025 counts, same selection as trafficCounts.js. Major then minor.
@@ -125,6 +268,7 @@ export function permitted(kind,road,width){
   if(kind==='motorcycle'||kind==='scooter')return !road.noMotorcycles&&(kind!=='scooter'||!road.fast);
   if(kind==='rickshaw')return !road.fast;
   if(['bus','coach','doubleDecker','minibus'].includes(kind))return !road.noBus;
+  if(kind==='semi'&&road.region?.area==='Manhattan'&&!road.fast)return false;
   if(['semi','tanker','boxTruck','refuse'].includes(kind))
     return !road.noFreight&&(kind!=='refuse'||!road.fast)&&(kind!=='semi'||width>=10||road.ramp);
   return true;
@@ -162,15 +306,16 @@ export function vehicleType(road,width,slot){
     if(choice<.004)kind='police';
     else if((code==='IN'||code==='TH')&&choice<.19)kind='rickshaw';
   }
-  if(group===3)kind=road.fast?'coach':area==='London'&&choice<.68?'doubleDecker':
+  if(group===3)kind=road.fast?'coach':(area==='London'||code==='HK')&&choice<.68?'doubleDecker':
     choice<.21?'minibus':choice>.91?'coach':'bus';
   if(group===4)kind=choice<.025?'ambulance':'van';
   if(group===5&&usInterstate&&choice<49968/71568)kind='semi';
   else if(group===5)kind=choice<.04?'fireEngine':choice<.14&&!road.fast?'refuse':
     choice<.27?'tanker':choice<.62&&width>=10&&!usInterstate?'semi':'boxTruck';
+  if(kind==='semi'&&area==='Manhattan'&&!road.fast)kind='boxTruck';
   if(kind&&permitted(kind,road,width))return kind;
   const weights=region?.weights||mix.general;
-  let roll=Math.random()*100;
+  let roll=Math.random()*(region?.total||100);
   for(let i=0;i<weights.length;i++)if((roll-=weights[i])<0)return i;
   return 0;
 }

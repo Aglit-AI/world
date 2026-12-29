@@ -13,7 +13,7 @@ import {G} from '../core.js';
 import {evansFaces,evansLevels,westCourtFace,moveWestPair,upperEntries,upperMotion} from './fittedHall.js';
 
 const access='https://odac.berkeley.edu/wayfinding/campus-buildings/evans-hall';
-const building='campus-slot-5',revision=105;
+const building='campus-slot-5',revision=462;
 const ids=['G','1','2','3','4','5','6','7','8','9','10'];
 const cream=0xe0ddd1,steel=0x454744,oak=0x996748,porcelain=0xf2f0e8;
 // October 1981 Berkeley Campus Space Plan II.1.3–6 (PDF pp 15–18),
@@ -38,6 +38,11 @@ function teachingPlan(f,n){
   if(!n){
     // ODAC explicitly lists Window for 03/05/07/09. The fitted west
     // podium owns the return, pane and jambs. Keep the room-side guard.
+    f.glazingLines=[];
+    for(const sign of [-1,1])for(const centre of [5.44,7.53,11.52,13.53]){
+      const a=sign*centre;
+      f.glazingLines.push([a-.425,west,a+.425,west]);
+    }
     space('03',-2.5*bay,west,-1.5*bay,6,'E','W');
     space('05',-1.5*bay,west,-3.8,6,'E','W');
     space('07',3.8,west,1.5*bay,6,'E','W');
@@ -58,11 +63,50 @@ function teachingPlan(f,n){
       space(id,-side+.2,17+i*5,-22,22+i*5,'N');
   }
   if(n===1){
+    // Room 100, historical configuration only. UC Berkeley Space Plan
+    // II.1.3-6 (1981). Partitions and desk positions are estimates.
+    f.revision=revision*100+1;
+    f.glazingLines=[];
+    function library(key,label,x,z,X,Z,door,glass='',centres=[],pitch=0){
+      space('100-'+key,x,z,X,Z,door,glass);
+      const r=f.rooms.at(-1);
+      r.library=key;
+      r.number='100';
+      r.name='Former Math Library · '+label;
+      // fittedHall.expand uses .74 of each non-entry lower bay.
+      // Project the real aperture along the room edge. Only the fitted
+      // shell supplies the panes, ribs, jambs and transoms.
+      for(const c of centres){
+        const h=pitch*.37;
+        if(glass==='W'||glass==='E'){
+          const v=glass==='W'?z:Z;
+          f.glazingLines.push([c-h,v,c+h,v]);
+        }else{
+          const u=glass==='S'?x:X;
+          f.glazingLines.push([u,c-h,u,c+h]);
+        }
+      }
+    }
+    library('service','100 · Circulation',-9,8,14,17,'E');
+    library('stacks','Stacks',-9,20,14,30,'W');
+    // Keep the centre bay on each face for the existing entrances.
+    // Align room ends with concrete piers rather than cutting a pane.
+    for(const s of [-1,1]){
+      const a=s<0?-3.5*bay:.5*bay,b=a+3*bay;
+      const long=[1,2,3].map(i=>s*i*bay);
+      library('west'+s,'West reading room',a,west,b,6,'E','W',long,bay);
+      library('east'+s,'East reading room',a,32,b,east,'W','E',long,bay);
+      const [l,r,pitch]=wing,start=s<0?l-2*pitch:r;
+      const short=[start+.5*pitch,start+1.5*pitch];
+      library('north'+s,'North study',22,start,side,start+2*pitch,'S','N',short,pitch);
+      library('south'+s,'South study',-side,start,-22,start+2*pitch,'N','S',short,pitch);
+    }
     for(const {face,x,z} of upperEntries()){
       if(face===1)space('East lobby',-bay/2,32,bay/2,z,'W','E',true);
       else if(face===2)space('North lobby',22,wing[0],x,wing[1],'S','N',true);
       else space('South lobby',x,wing[0],-22,wing[1],'N','S',true);
       f.doors.push([x,z,face===1?2.4:0,face===1?0:2.4]);
+      (f.doorIds??=[])[f.doors.length-1]=building+'-upper-'+face+'-sill';
     }
   }
   if(n===2)space('North landing',22,wing[0],side,wing[1],'S','N',true);
@@ -91,6 +135,32 @@ function teachingPlan(f,n){
     space(...args);
     f.rooms.at(-1).study=true;
   };
+  // Berkeley Campus Space Plan, II.1.4–6 (Oct 1981), north at left.
+  // https://digicoll.lib.berkeley.edu/record/265181/files/berkeley_space_plan_v2_2.pdf#page=16
+  // West offices, not general classrooms. Historical room numbers and
+  // adjacency, no names. Fit door centres to the standing corridor. The
+  // shell supplies the only glazing and returns between the paired lights.
+  if(n>=2&&n<=6){
+    f.glazingLines=[];
+    const half=.65*bay/2;
+    for(let i=-3;i<=3;i++){
+      const a=i*bay;
+      f.glazingLines.push([a-half,west,a-.105,west],[a+.105,west,a+half,west]);
+    }
+    const row=[
+      [227,225,223,221,219,217,215,213,211,209,207,205,203,201],
+      [327,325,323,321,319,317,315,313,311,309,307,305,303,301],
+      [427,425,423,421,419,417,415,413,411,409,405,405,403,401],
+      [527,525,523,523,519,517,515,513,511,509,507,505,503,501],
+      [627,625,623,623,619,611,611,611,611,609,607,605,603,601]
+    ][n-2];
+    for(let i=0;i<row.length;){
+      const id=row[i],hi=(7-i)*bay/2;
+      do{i++}while(row[i]===id);
+      // The previously authored Peixotto Room already covers -bay to +bay.
+      if(id!==611)study(String(id),(7-i)*bay/2,west,hi,6,'E','W');
+    }
+  }
   if(n>=7){
     if(n<10){
       // Transcribed in sheet order, including the jump over 777.
@@ -192,6 +262,7 @@ function sheet(n,y){
   if(!n){
     rect(-3.8,0,7.6,6,'West lobby');
     f.doors.push([0,0,2.4,0]);
+    (f.doorIds??=[])[f.doors.length-1]=building+'-west-sill';
   }
   // Top floor turns inward on the west. The ninth and tenth omit the
   // through passage at the court. No deck over that opening.
@@ -570,10 +641,140 @@ export function evansHall(origin,floor,site,yaw){
       f.furniture.push([a,b,W,D]);
       if(seat)seats.push({x:-b,y,z:a,yaw:W>D?-Math.PI/2:0,width:Math.max(W,D),height:h});
     }
+    if(r.library){
+      // Plan +x north and +z east become +Z and -X in the seat frame.
+      const long=glass==='W'||glass==='E';
+      function table(a,b,along){
+        furnishing(a,b,along?.92:1.55,along?1.55:.92,.75,oak);
+        for(const s of [-1,1]){
+          const i=along?a+s*.99:a,j=along?b:b+s*.99;
+          furnishing(i,j,.48,.48,.46,0x4a645a);
+          box(i+(along?s*.21:0),y+.645,j+(along?0:s*.21),
+            along?.06:.48,.37,along?.48:.06,oak,'wood');
+          seats.push({x:-j,y,z:i,yaw:along?(s>0?Math.PI:0):s*Math.PI/2,width:.48,height:.46});
+        }
+        box(a,y+.78,b,.26,.06,.34,0x465169);
+        box(a+.01,y+.82,b,.23,.02,.31,porcelain);
+      }
+      if(glass){
+        // Opposite the door leave a central turning space, including
+        // the four shorter end bays. No casework across the windows.
+        for(const s of [-1,1]){
+          if(long)for(const step of [3.1,7])table(cx+s*step,cz,true);
+          else table(cx,cz+s*3,false);
+        }
+        return;
+      }
+      if(r.library==='service'){
+        furnishing(-3.2,14.9,6.1,.82,.98,oak);
+        for(const a of [-5,-2]){
+          box(a,y+1.08,14.9,.12,.2,.12,steel);
+          box(a,y+1.32,14.9,.59,.35,.085,steel);
+          box(a,y+1.32,14.95,.53,.3,.02,0x254355);
+        }
+        for(const a of [-5,.1,6.5,11])table(a,10.7,true);
+        for(const a of [6.5,11])table(a,14.4,true);
+        return;
+      }
+      // Straight 2.5 m+ central aisle. Short runs preserve transverse
+      // paths at both ends. Clustered spines stay in existing batches.
+      for(const s of [-1,1])for(let k=0;k<4;k++){
+        const a=cx+s*(2.1+k*2.55);
+        stop(a,y,cz,.62,2.08,5.9,'thing');
+        f.furniture.push([a,cz,.62,5.9]);
+        box(a,y+1.04,cz,.07,2.08,5.9,steel);
+        for(const side of [-1,1])box(a,y+1.04,cz+side*2.915,.62,2.08,.07,oak,'wood');
+        for(let i=0;i<6;i++){
+          const h=y+.105+i*.39;
+          box(a,h,cz,.62,.05,5.76,oak,'wood');
+          if(i===5)break;
+          for(let j=0;j<6;j++){
+            const colour=[0x596a51,0x8b5041,0x3f5265,0xa98557][(i+k+j+(s>0?1:0))%4];
+            box(a,h+.17,cz-2.4+j*.96,.54,.29,.92,colour);
+          }
+        }
+      }
+      return;
+    }
+    if(f.id==='G'&&['03','05','07','09'].includes(r.number)){
+      // Estimated teaching layout. Leave the whole doorway axis open
+      // between rows and keep all four west reveals clear of tall storage.
+      const ink=['03','09'].includes(r.number)?0x395468:0x48635b;
+      box(x+.105,y+1.62,cz,.065,1.42,d-1.1,steel);
+      box(x+.146,y+1.62,cz,.022,1.32,d-1.2,0x324b44);
+      box(x+.176,y+.91,cz,.19,.05,d-1.1,oak,'wood');
+      // Projecting tray included in the contact and floor plan.
+      stop(x+.17,y,cz,.21,.94,d-1.1,'thing');
+      f.furniture.push([x+.17,cz,.21,d-1.1]);
+      // Two runs face plan south. Seat positions use parent coordinates.
+      for(const sign of [-1,1]){
+        const desk=cx+sign*1.55-.32,chair=desk+.65;
+        const run=d-2.64;
+        furnishing(desk,cz,.52,run,.755,oak);
+        for(const j of [-1,0,1]){
+          const b=cz+j*run/3;
+          furnishing(chair,b,.46,.51,.47,ink);
+          box(chair+.22,y+.71,b,.065,.51,.51,ink);
+          stop(chair+.22,y+.47,b,.065,.495,.51,'thing');
+          seats.push({x:-b,y,z:chair,yaw:Math.PI,width:.51,height:.47});
+        }
+        box(desk,y+.775,cz+sign*run/3,.29,.04,.36,ink);
+        // Pin boards face the narrow west lights on the solid returns
+        // either side of the door. No invented room signage or content.
+        const a=cx+sign*(w/4+.44),u=w/2-1.14;
+        box(a,y+1.66,z+d-.112,u,1.15,.065,oak,'wood');
+        box(a,y+1.66,z+d-.151,u-.09,1.06,.02,ink);
+      }
+      return;
+    }
     if(lobby){
       // Along a solid return, clear of the glazing and centre path.
       if(door==='S'||door==='N')furnishing(cx,z+.49,2.12,.54,.46,oak,true);
       else furnishing(x+.49,cz,.54,2.12,.46,oak,true);
+      return;
+    }
+    // F3 east-west teaching pair. See Space Plan II.1.5 and
+    // https://www.stat.berkeley.edu/~bartlett/courses/153-fall2005/
+    // Classroom 330 versus computing lab 342. Estimated movable places,
+    // not a capacity survey. Keep the door's 1.6 m centre aisle clear.
+    if(f.id==='3'&&['330','332','334','340','342','344'].includes(r.number)){
+      const lab=door==='W',dir=lab?-1:1;
+      const depth=t=>lab?z+d-t:z+t;
+      const front=(u,t,h,W,D,H,c,finish)=>box(cx+u,y+h,depth(t),W,H,D,c,finish);
+      // Anodized track, panel seam, tray and chalk. Above the skirting.
+      front(0,.10,1.65,5.36,.06,1.48,steel);
+      for(const s of [-1,1])front(s*1.32,.142,1.65,2.62,.024,1.38,lab?0xd2d9d6:0x304540);
+      front(0,.19,.938,5.34,.18,.046,oak,'wood');
+      front(-1.86,.2,.974,.16,.023,.023,porcelain);
+      front(1.18,.2,1.0,.21,.085,.078,0x595652);
+      const ink=lab?0x344f63:0x526357;
+      for(let row=0;row<3;row++)for(const s of [-1,1])for(const u of [1.35,2.52]){
+        const a=s*u,t=2.04+row*(d-3.68)/2,desk=t-.36,chair=t+.36;
+        // Both contacts and plan footprints include the full projections.
+        const obstacle=(b,W,D,h)=>{
+          stop(cx+a,y,depth(b),W,h,D,'thing');
+          f.furniture.push([cx+a,depth(b),W,D]);
+        };
+        front(a,desk,.734,.96,.54,.064,0xb58c60,'wood');
+        for(const side of [-1,1]){
+          front(a+side*.397,desk,.35,.046,.41,.7,steel);
+          front(a+side*.176,chair,.208,.04,.35,.416,steel);
+        }
+        front(a,chair,.438,.49,.46,.07,ink);
+        front(a,chair+.218,.675,.465,.054,.45,ink);
+        obstacle(desk,.96,.54,.766);
+        obstacle(chair,.49,.49,.9);
+        seats.push({x:-depth(chair),y,z:cx+a,yaw:dir*Math.PI/2,width:.49,height:.473});
+        if(lab){
+          front(a,desk-.1,.887,.09,.065,.242,steel);
+          front(a,desk-.1,1.141,.566,.058,.344,steel);
+          front(a,desk-.063,1.141,.52,.016,.3,0x203849);
+          front(a,desk+.123,.78,.398,.145,.028,0x45464a);
+        }else if((row+u>3.3)&&s<0){
+          front(a,desk,.783,.225,.29,.034,0x743e34,'wood');
+          front(a,desk,.804,.212,.277,.008,porcelain);
+        }
+      }
       return;
     }
     if(r.number==='611'){

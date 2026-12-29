@@ -134,6 +134,51 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     }
     deadline = performance.now() + 2500;
   }
+  // Turning in flight can expose a whole district in one frame. Submit
+  // the other directions while cruising, before the first draw needs
+  // uniforms. Use the current HDR target, fog and selected lamp slots.
+  const flightBatch = new THREE.Group(), cold = new Map();
+  flightBatch.traverse = visit => cold.forEach(mesh => visit(mesh));
+  const linking = new Set();
+  let nextFlightScan = 0;
+  function prepareFlight() {
+    if (!(look.flight > .005)) { linking.clear(); return; }
+    if (nextFlightScan === Infinity) return;
+    try {
+      // Three defers uniform and attribute discovery until the first draw.
+      // Finish one ready program per frame, never waiting for a link.
+      for (const program of linking) {
+        linking.delete(program);
+        if (!program.program) continue;
+        if (program.isReady()) program.getUniforms();
+        else linking.add(program);
+        break;
+      }
+      warmFlight();
+    } catch (error) {
+      linking.clear();
+      nextFlightScan = Infinity;
+      console.warn('[World] Flight shader preparation stopped', error);
+    } finally { cold.clear(); }
+  }
+  function warmFlight() {
+    if (seconds < nextFlightScan ||
+        !renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    nextFlightScan = seconds + .5;
+    scene.traverseVisible(mesh => {
+      if (cold.size >= 16 || !mesh.isMesh || !mesh.layers.test(camera.layers)) return;
+      const m = mesh.material;
+      if (!m?.visible || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshBasicMaterial) ||
+          m.clippingPlanes?.length || renderer.properties.get(m).currentProgram) return;
+      cold.set(m, mesh);
+    });
+    if (!cold.size) return;
+    if (cold.size === 16) nextFlightScan = seconds + .08;
+    for (const material of renderer.compile(flightBatch, camera, scene)) {
+      const program = renderer.properties.get(material).currentProgram;
+      if (program?.isReady) linking.add(program);
+    }
+  }
   const adopt = () => scene.traverse((o) => {
     if (lamps && o.isPointLight && !o.castShadow) return;
     if (o.isLight) { if (o !== sun && o !== ambient && o.visible && !o.userData.keepLight) { old.lights.add(o); o.visible = false; } }
@@ -241,6 +286,20 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   }
 
   const look = {
+    // During ascent the last pass writes to a texture instead of the
+    // default framebuffer. That changes the output color-space program.
+    prepareCapture() {
+      if (!sceneRT || !renderer.compileAsync) return;
+      const prev = renderer.getRenderTarget(), material = quad.material;
+      try {
+        quad.material = fxaa ? M.fxaa : M.composite;
+        renderer.setRenderTarget(sceneRT);
+        return renderer.compileAsync(stage, flat);
+      } finally {
+        renderer.setRenderTarget(prev);
+        quad.material = material;
+      }
+    },
     sun, ambient, stats, shadows: kept.stats,
     /** The current timeAt() result with overrides applied, plus hour and weather {density, light, key, grey, cloud}. */
     get time() { return time; },
@@ -308,6 +367,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
           }
         }
         pending = null;
+        if (world && !opening) prepareFlight();
         renderer.render(scene, camera);
       }
       finally { lamps?.restore(); if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
@@ -354,7 +414,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   };
   const hook = (h, r, w) => look.snap(h, r, w);
   
-  onRestored(renderer, () => { warmed = 0; pending = null; TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; nativeShadow = renderer.shadowMap.render; worldPass = false; kept.restored(); build(); });
+  onRestored(renderer, () => { warmed = 0; pending = null; nextFlightScan = 0; linking.clear(); TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; nativeShadow = renderer.shadowMap.render; worldPass = false; kept.restored(); build(); });
   setRegion(region, true); setWeather(weather, true); refreshTime(); look.quality(tier);
   writePack(time, { ...REGIONS.meadow, haze: lin(REGIONS.meadow.haze) }, skyNow); light();        // PACK is valid before the first compile
   return look;

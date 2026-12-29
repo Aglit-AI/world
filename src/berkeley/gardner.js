@@ -1,6 +1,6 @@
 import {stairEnds,stairPad as pad,turn as tau,stairMouth as mouth} from './gardnerStair.js';
 import {strips} from './stacksLighting.js';
-import {liftBanks,plans,shaft,rise,copies,stairRecess} from './libraryPlans.js';
+import {liftBanks,plans,shaft,rise,copies,levelAComputers,stairRecess} from './libraryPlans.js';
 // Public routes based on the Library's floor plans. The stair radius,
 // shelf runs and room fittings are inferred. All floors use Doe's datum.
 export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
@@ -123,8 +123,46 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
  for(const side of [-1,1])wall(cx+side*2.11,0,mouth/2,.22,4,-mouth);
  for(let i=0;i<8;i++){
   const a=(i-3.5)*.31,x=63+3*Math.cos(a),z=8.8+3*Math.sin(a);
-  wall(x,0,z,1.08,1.03,1.03,teal);box(x,1.07,z,1.21,.1,1.19,oak);
+  // Berkeley Library, Doe_Circulation.jpg. Timber apron, pale counter,
+  // paired hanging lights. Keep the existing arc and staff clearances.
+  wall(x,0,z,1.08,1.03,1.03,oak);box(x,1.07,z,1.21,.1,1.19,stone);
   if(i%3===1)box(x,1.39,z,.11,.56,.67,iron);
+  if(i%2===0){
+   const px=x+.61;
+   box(px,3.79,z,.23,.045,.23,brass,round);
+   box(px,3.44,z,.034,.7,.034,brass,round);
+   box(px,3.11,z,.045,.045,.68,brass);
+   for(const side of [-1,1]){
+    box(px,3.08,z+side*.31,.38,.048,.38,brass,round);
+    box(px,2.995,z+side*.31,.37,.21,.37,light,ball);
+   }
+  }
+ }
+ // Level A south wall. Keep this in the buried circulation batch so it
+ // cannot appear above the terrace. Leave the through aisle north of it.
+ const [tx,tz,tw,td]=levelAComputers.table;
+ box(tx,.735,tz,tw,.07,td,oak);
+ blocks.push([tx,0,tz,tw,.77,td]);
+ blocks.push([tx,.77,tz,.38,.55,1.72]);
+ for(const i of [-1,1]){
+  box(tx,.35,tz+i*(td/2-.09),tw-.14,.7,.065,oak);
+  box(tx,.04,tz+i*(td/2-.09),tw-.09,.08,.085,iron);
+ }
+ box(tx,.52,tz,.08,.36,td-.22,dark);
+ for(const [x,z,w,d] of levelAComputers.chairs){
+  const side=Math.sign(x-tx),u=tx+side*.155;
+  box(u,.79,z,.24,.04,.28,iron);
+  box(u,.935,z,.048,.26,.082,steel);
+  box(u,1.14,z,.054,.36,.60,iron);
+  box(u+side*.029,1.14,z,.006,.31,.55,0x34454b);
+  box(tx+side*.54,.788,z,.19,.036,.48,iron);
+  box(tx+side*.54,.798,z-side*.332,.115,.055,.074,steel,ball);
+  box(x,.45,z,w,.08,d,0x475746);
+  box(x+side*.22,.69,z,.06,.43,d-.03,0x475746);
+  for(const a of [-1,1])for(const b of [-1,1])
+   box(x+a*.195,.205,z+b*.20,.038,.41,.038,steel);
+  blocks.push([x,0,z,w,.905,d]);
+  seat(x,0,z,-side*Math.PI/2,d,.49);
  }
  plaque('CIRCULATION',70.85,2.69,7,-Math.PI/2,5);
  plaque('MAIN STACKS    B   C   D',59,3.02,.18,0,4.6);

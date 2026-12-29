@@ -950,20 +950,24 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
       // returns. Keep the original approach, figure and inscription axis.
       const radius=1.32,flat=radius*cos(PI/6),step=.165;
       const hex=(r,y)=>path(6,u=>radial(tau*u+PI/6,r,y));
-      const foot=hex(radius,step);
+      // Ossewa, 2018-03-02, Rutherfoord Fountain at Company's Garden
+      // views 01 (scroll edge) and 02 (front, basin and stone swags).
+      // Keep the footprint fixed. Roll the exposed rim into the walking top.
+      const foot=hex(radius,step-.017),lip=hex(radius-.018,step);
       const bottom=Math.min(-.12,...foot.map(([u,,v])=>grade(u,v)-.08));
       const skirt=hex(radius,bottom);
       // The three inscribed rectangles share one top and exactly cover
       // the hexagon without projecting a wall across its corners.
       for(let j=0;j<3;j++)contact(0,0,radius,2*flat,step,j*PI/3);
-      const inset=hex(radius-.12,step+.003);
+      const inset=hex(radius-.12,step);
       face(inset,'#857d76');
       for(let j=0;j<6;j++){
         const k=(j+1)%6;
         face([skirt[j],skirt[k],foot[k],foot[j]],'#665f5b');
-        face([foot[j],foot[k],inset[k],inset[j]],'#a59d91');
+        face([foot[j],foot[k],lip[k],lip[j]],'#988b85');
+        face([lip[j],lip[k],inset[k],inset[j]],'#a59d91');
       }
-      block(0,step+.003,(flat+.44)/2,.014,.006,flat-.44,'#534c46');
+      block(0,step+.001,(flat+.44)/2,.014,.002,flat-.44,'#534c46');
       // Short run of the photographed hexagonal paving around the stone.
       // Sample the walk at each corner, without a new raised floor.
       const tile=.128,pitch=tile*Math.sqrt(3);
@@ -974,8 +978,11 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
         face(hex(tile-.002,0).map(([a,,b])=>[u+a,grade(u+a,v+b)+.018,v+b]),
           ['#a89d90','#b8afa4','#ada497'][Math.abs(i*7+j*11)%3]);
       }
-      disk(0,0,step,.205,.451,'#67635d',.446,32);
-      disk(0,0,.37,.083,.443,'#afa291',.369,32);
+      // A narrow projecting toe and rounded moulding below the inscription.
+      disk(0,0,step,.033,.451,'#58544c',.451,36);
+      disk(0,0,step+.033,.172,.439,'#817b70',.434,36);
+      lathe([[.37,.434],[.382,.445],[.405,.441],[.434,.407],
+        [.453,.369],[.453,.292]],'#afa291',40);
       disk(0,0,.453,.386,.294,'#c9ac92',.294,40);
       // Shallow curved inscription and curled edges under the basin.
       for(let j=0;j<11;j++){
@@ -992,15 +999,43 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
           hoop(...radial(a,.307,y),.055,.018,'#d8bfa6',0,a,16);
       }
       disk(0,0,.82,.089,.31,'#d3baa2',.435,32);
-      post(0,0,.451,.91,step);
+      post(0,0,.451,.453,step);
+      post(0,0,.294,.82,.453);
+      post(0,0,.435,.909,.82);
       lathe([[.884,.398],[.936,.704],[.991,.827],[1.136,.847],
         [1.159,.83],[1.188,.853],[1.21,.846],[1.21,.774],
         [1.16,.764],[1.042,.709],[1.018,.327]],rose,44);
       disk(0,0,1.027,.012,.704,'#716651',.704,44);
-      post(0,0,.853,1.21,.884);
-      disk(0,0,1.039,.478,.321,alabaster,.293,12);
+      // Follow the flare in short bands. No radius-sized column down
+      // to paving, and no invisible seat or interaction in the basin.
+      post(0,0,.704,.936,.884);
+      post(0,0,.827,.991,.936);
+      post(0,0,.853,1.21,.991);
+      disk(0,0,1.039,.478,.321,alabaster,.293,32);
       for(let h of [1.04,1.417,1.526])disk(0,0,h,.067,.408,fawn,.393,18);
+      // Swags descend from the front boss. No replacement taps or cups.
       disk(0,0,1.576,.166,.399,alabaster,.38,24);
+      for(const k of sides){
+        const swag=t=>radial(k*(.09+t*1.29),.404,1.687-.153*sin(t*PI*.58));
+        tube(path(12,(_,j)=>swag(j/11)),.041,'#d3c6ad');
+        for(let j=0;j<6;j++){
+          const [a,h,b]=swag((j+.5)/6);
+          oval(a,h,b,.047,.052,.049,fawn,k*.38,0,9);
+        }
+      }
+      oval(0,1.69,.402,.06,.05,.037,alabaster,0,0,10);
+      for(let j=0;j<3;j++)oval(0,1.617-j*.054,.399,.042-j*.005,.039,.033,fawn,0,0,9);
+      // Walking and jumping contacts follow the existing robe profile.
+      // Retain bowl access around the shaft and the openings under the arms.
+      post(0,0,.321,1.417,1.21);
+      post(0,0,.408,1.742,1.417);
+      post(0,0,.33,1.857,1.742);
+      post(-.04,0,.287,2.222,1.857);
+      post(-.05,0,.224,2.571,2.222);
+      post(0,0,.182,2.797,2.571);
+      contact(.04,0,.51,.29,3.141,0,2.797);
+      post(.04,.016,.145,3.33,3.141);
+      post(.04,0,.145,3.708,3.33);
       profiles([[1.728,.329,.333],[1.857,.301,.311],[2.222,.253,.264,-.073],[2.571,.211,.183,-.029],[2.797,.169,.144,.023],[3.141,.253,.137,.051],[3.233,.112,.119,.038]],fawn,38,.088);
       head(.034,3.482,.041,.308,white,shade,grey,.163);
       oval(.048,3.573,-.042,.151,.135,.151,alabaster,.157,0,10);
@@ -1010,6 +1045,8 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
       oval(.26,2.417,.209,.112,.149,.12,alabaster);
       disk(.263,.203,2.508,.125,.061,alabaster,.077,13);
       hoop(.342,2.543,.211,.079,.018,white);
+      post(.26,.209,.112,2.633,2.268);
+      post(-.262,.43,.137,3.031,2.915);
       break;
     }
     case 'fynbos-ct5':{

@@ -63,10 +63,10 @@ export function apply(data,frame,key,i,j){
 }
 
 function visit(data,rings,edge,world,local,angle,left,right){
-  const [X,Z]=world(0,0)
-  const door={x:X,z:Z,length:clear,width:clear,normal:angle,primary:true,thresholdDepth:apron}
-  const rooms=[],doors=[],features=[],footprints=[],furniture=[],obstacles=[]
-  const plans=[{building:id,id:'G',floorLabel:'G',revision:2,y:0,partial:true,estimated:true,
+  const [X,Z]=world(0,0),[sx,sz]=world(0,-.125)
+  const door={id:id+'-wharf',x:sx,z:sz,length:clear-.08,width:clear-.08,normal:angle,primary:true,thresholdDepth:apron}
+  const rooms=[],glazingLines=[],doors=[],features=[],footprints=[],furniture=[],obstacles=[]
+  const plans=[{building:id,id:'G',floorLabel:'G',revision:4,y:0,trainingEligible:false,glazingLines,partial:true,estimated:true,
     mapOrigin:'generated-collision',rooms,doors,features,footprints,furniture}]
   // +x toward the north end, +z out to the wharf. All contacts and
   // markers share the same signed plan coordinates as the room boxes.
@@ -88,7 +88,8 @@ function visit(data,rings,edge,world,local,angle,left,right){
   features.push(
     {id:'services',kind:'counter',name:'Visitor Services',x:-3.06,z:-8.5,to:[]},
     {id:'cases',kind:'activity',name:'Display cases',x:-12.6,z:-4.56,to:[]},
-    {id:'cargo',kind:'activity',name:'Bonded cargo',x:-20.3,z:-7.85,to:[]},
+    {id:'cargo',kind:'activity',name:'Bonded cargo',x:-18.53,z:-7.85,to:[]},
+    {id:'sacks',kind:'activity',name:'Stacked sacks',x:-21.43,z:-7.85,to:[]},
     {id:'table',kind:'activity',name:'Cargo records',x:-15,z:-9.65,to:[]})
   const pieces=[],panes=[],blocks=[],leaves=[],lights=[],seats=[]
   function add(x,z,y,w,d,h,color){
@@ -119,7 +120,13 @@ function visit(data,rings,edge,world,local,angle,left,right){
     doors.push([0,z-.125,clear-.08,0])
     for(const k of sides){
       const w=2.7-clear/2
-      partition(k*(clear/2+w/2),z,w,.06,'glass')
+      glazingLines.push([k*clear/2,z,k*2.7,z])
+      // Stop the fixed lights at the opaque header instead of embedding
+      // the top metre and a half of transparent material in the lintel.
+      add(k*(clear/2+w/2),z,1.35,w,.06,2.7,'glass')
+      contact(k*(clear/2+w/2),z,w,.06,0,2.7)
+      const a=k*clear/2,b=k*2.7
+      footprints.push({kind:'partition',points:[[a,z-.03],[b,z-.03],[b,z+.03],[a,z+.03]]})
       for(const x of [clear/2,2.63]){
         add(k*x,z,1.37,.08,.15,2.74,iron)
         contact(k*x,z,.08,.15,0,2.74)
@@ -147,6 +154,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
     doors.push([-6,z,0,2.7])
     add(-6,z,3.6,.3,2.7,1.2,oak)
     contact(-6,z,.3,2.7,3,H)
+    if(z===-11.4)add(-5.832,z,3.49,.036,1.48,.44,iron)
   }
   for(const r of rooms){
     const x=r.x+r.w/2,z=r.z+r.d/2
@@ -203,19 +211,26 @@ function visit(data,rings,edge,world,local,angle,left,right){
       barrels.push([x,z])
     }
   }
-  // Interpretive bonded cargo stack against the timber end wall, not
-  // a surveyed inventory. Aisles to the original cases at either end
-  // remain 1.61 m wide. No invented connection into the rest of the museum.
-  item(-22.21,-7.85,1.38,3.18,1.84)
+  // Ground-floor reconstructed cargo, Salterton Arts Review March 2025.
+  // https://saltertonartsreview.com/wp-content/uploads/2025/12/IMG-20241220-WA0248-1024x768.jpg
+  // Stack against timber lining, beside casks. Interpretive staging inside
+  // the existing gallery. A clear return links the two aisles behind the
+  // freestanding cases without cutting a portal in the external wall.
+  const crateX=-20,sackX=-22.52,sackZ=-7.85
+  item(crateX,sackZ,1.38,3.18,1.84)
   for(let i=-1;i<=1;i++){
-    const z=-7.85+i*1.05
-    cargo(-22.21,z,0,1.22,.98,.88)
-    cargo(-22.21,z,.88,1.14,.93,.92)
+    const z=sackZ+i*1.05
+    cargo(crateX,z,0,1.22,.98,.88)
+    cargo(crateX,z,.88,1.14,.93,.92)
     for(const y of [.44,1.34]){
-      add(-21.59,z,y,.11,.44,.23,trim)
-      for(let j=-1;j<=1;j++)add(-21.531,z,y+j*.055,.008,.25+.04*j,.022,dark)
+      add(crateX+.62,z,y,.11,.44,.23,trim)
+      for(let j=-1;j<=1;j++)add(crateX+.679,z,y+j*.055,.008,.25+.04*j,.022,dark)
     }
   }
+  item(sackX,sackZ,.76,3.06,2.02)
+  for(let j=-2;j<=2;j++)add(sackX,sackZ+j*.61,.05,.75,.596,.1,dark)
+  add(-21.45,sackZ,3.64,.045,.045,.52,iron)
+  light(-21.45,sackZ,3.29,.32,.54)
   item(-15,-7.85,3.6,1.56,1.35)
   for(const k of sides)for(const t of sides)add(-15+k*1.6,-7.85+t*.62,.45,.14,.14,.9,dark)
   add(-15,-7.85,.91,3.6,1.56,.17,oak)
@@ -250,8 +265,21 @@ function visit(data,rings,edge,world,local,angle,left,right){
     add(x,z,3.67,.044,.044,.7,iron)
     light(x,z,3.28,.45,.45)
   }
+  // Red suspended lanterns beside the aisle, IMG-20241220-WA0288.
+  for(const x of [-20,-15,-10])for(const z of [-4.37,-11.33]){
+    add(x,z,3.44,.045,.045,.27,iron)
+    add(x,z,3.16,.245,.245,.31,'#b43424')
+    for(const h of [2.99,3.33])add(x,z,h,.285,.285,.052,iron)
+    for(const k of sides)add(x+k*.121,z,3.16,.022,.05,.31,iron)
+    add(x,z,2.957,.19,.19,.018,LANTERN)
+    lights.push([x,2.957,z])
+  }
   const dialX=-9.55,dialZ=-7.85
+  // Story for Information pp 6–7 and WellingtonNZ Museum 22.
+  // Both desk passages work in both directions. Neither is an outside exit.
+  features.push({kind:'activity',id:'blue-circle',name:'Blue circle',x:dialX+1.72,z:dialZ,to:[]})
   item(dialX,dialZ,1.78,1.78,2.28)
+  contact(dialX,dialZ,.36,.36,2.24,3.05)
   contact(dialX,dialZ,2.94,2.94,3.02,3.23)
   // Keep the original surveyed perimeter except this exact wharf face.
   // Rebuild all of it around the red bay so no shell remains across either track.
@@ -302,7 +330,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   // consider the fully open positions, after all four leaves mount.
   const opened=obstacles.concat(leaves.map(l=>[slide(l.k,1),...l.rect.slice(1)]))
   for(const l of leaves)obstacles.push(l.rect)
-  const reviewObstacles=()=>leaves.every(l=>l.group?.parent&&l.hit)?opened:obstacles
+  const reviewObstacles=()=>leaves.every(l=>!l.held&&l.group?.parent&&l.hit)?opened:obstacles
   let origin,floor,ground,last=0,grid
   function sync(l){
     l.rect[0]=l.x=slide(l.k,l.t)
@@ -312,6 +340,28 @@ function visit(data,rings,edge,world,local,angle,left,right){
       l.hit.x=origin.x+x;l.hit.z=origin.z+z
     }
   }
+  // Inward edge of each moving panel, expressed on its own signed axis.
+  // Clamp both sweeps, including the side pocket during an opening.
+  function advance(l,x,z,y,dt,mount){
+    const stroke=clear/2+.075,at=l.t*stroke
+    const target=Math.abs(x)<2.6&&Math.abs(z-l.z)<3.35&&Math.abs(y)<2.8?stroke:0
+    let next=mount?at:at+Math.max(-dt*2.8*stroke,Math.min(dt*2.8*stroke,target-at))
+    const radius=Math.max(.4,G.player?.shape?.r??.4)+.01
+    const gap=Math.max(0,Math.abs(z-l.z)-.037)
+    l.held=false
+    if(gap<radius&&y<2.67&&y> -2){
+      const reach=Math.sqrt(radius*radius-gap*gap)
+      const low=x*l.k-reach-clear/2,high=x*l.k+reach
+      if(at<=low)next=Math.min(next,low)
+      else if(at>=high)next=Math.max(next,high)
+      else if(mount)next=high<=stroke?stroke:low>=0?0:at
+      else next=x*l.k>at+clear/4?Math.min(next,at):Math.max(next,at)
+      l.held=next<high&&next>low||next<=low&&low<stroke
+    }
+    if(at===next)return
+    l.t=next/stroke
+    sync(l)
+  }
   function update(){
     const p=G.player?.pos
     if(!p||!origin)return
@@ -319,12 +369,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
     if(dt<.004)return
     last=now
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
-    for(const l of leaves){
-      const target=Math.abs(x)<2.6&&Math.abs(z-l.z)<3.35&&Math.abs(p.y-origin.y-floor)<2.8?1:0
-      if(l.t===target)continue
-      l.t+=Math.max(-dt*2.8,Math.min(dt*2.8,target-l.t))
-      sync(l)
-    }
+    for(const l of leaves)advance(l,x,z,p.y-origin.y-floor,dt,false)
   }
   // Same triangle diagonal and heights as the threshold paving below.
   function apronHeight(x,z){
@@ -335,7 +380,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   return {id,door,entryId:id+'-wharf',edgeHall:true,approach:apron,pitch:-.08,tickEntry:update,
     components:[{id:id+'/blue-canopy',glass:false,lightSource:true,light:{kind:'lamp',position:[dialX,2.64,dialZ],floorId:'G',color:'#429aff',control:'always',groupId:id}},{id:id+'/glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:id+'/lamp/'+i,glass:false,lightSource:true,light:{kind:'panel',position,
-        floorId:'G',color:'#ffe3ba',control:'always',groupId:id}}))],
+        floorId:'G',color:position[1]===2.957?'#ff7643':'#ffe3ba',control:'always',groupId:id}}))],
     splitContact:i=>i===edge,
     wall(b,{x,z,u,v,l,wall,box}){
       if(l>.4)box((x+u)/2,wall-.15,(z+v)/2,l,.22,.34,-Math.atan2(v-z,u-x),trim)
@@ -360,7 +405,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
     },
     mapAt(px,pz,y){
       if(floor==null||voidAt(px,pz))return
-      const [x,z]=local(px,pz),r=locate(x,z),feet=y+ground(X,Z)-floor
+      const [x,z]=local(px,pz),r=locate(x,z),feet=y+ground(sx,sz)-floor
       if(!r||z>=-.125||feet<-.7||feet>2.95)return
       return {name,building:id,plans,obstacles,reviewObstacles,id:'G',room:r.name,x,z,planAngle:-angle,outline:true}
     },
@@ -401,11 +446,12 @@ function visit(data,rings,edge,world,local,angle,left,right){
       hit((left+right)/2,0,right-left,.31,H,Math.max(H+.1,b.base+b.height-floor),'wall')
       const pos=G.player?.pos
       for(const l of leaves){
-        if(pos&&Math.abs(pos.y-origin.y-floor)<2.8){
+        l.hit=null
+        if(pos){
           const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
-          if(Math.abs(x)<2.6&&Math.abs(z-l.z)<3.35)l.t=1
+          advance(l,x,z,pos.y-origin.y-floor,0,true)
         }
-        l.hit=null;sync(l)
+        sync(l)
         l.hit=hit(l.x,l.z,clear/2,.074,0,2.67,'smooth',{noGrip:true,sweepRadius:3})
         sync(l)
       }
@@ -424,6 +470,10 @@ function visit(data,rings,edge,world,local,angle,left,right){
         signs.push({name:label,engraved:true,theme:{tint:color},plaque:y+h,letterHeight:.23,
           projection:.045,front:{a,c,nx:Math.sin(angle),nz:Math.cos(angle),l:w}})
       }
+      // The exit-labelled bypass is also a permitted inward route.
+      const [ex,ez]=world(-5.81,-11.4)
+      signs.push({name:'Exit',engraved:true,theme:{tint:iron},plaque:y+3.49,
+        projection:.035,letterHeight:.22,front:{a:ex,c:ez,nx:Math.cos(angle),nz:-Math.sin(angle),l:1.48}})
       const root=new T.Group()
       root.position.set(X,y,Z);root.rotation.y=angle;parent.add(root)
       const covers=G.sys.rainCovers??=new Map()
@@ -432,7 +482,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       function keep(o){resources.add(o);return o}
       const unit=keep(new T.BoxGeometry())
       const pane=keep(new T.MeshPhongMaterial({color:0xa4cbd3,transparent:true,opacity:.2,
-        depthWrite:false,shininess:65}))
+        depthWrite:false,side:T.DoubleSide,shininess:65}))
       const material=color=>keep(new T.MeshStandardMaterial({color,roughness:.56}))
       const frame=material(iron),metal=material(brass),paint=material(blue),timber=material(oak)
       const glow=keep(new T.MeshBasicMaterial({color:0x90cdff}))
@@ -455,13 +505,53 @@ function visit(data,rings,edge,world,local,angle,left,right){
         }
         part(g,0,1.1,0,clear/2,.048,.051,metal)
       }
+      // Pinched ends and a shallow belly on the filled canvas sacks.
+      // One local instanced batch, retaining the box's UVs and disposal.
+      const bag=keep(new T.BoxGeometry(1,1,1,4,2,8))
+      const pos=bag.attributes.position
+      for(let i=0;i<pos.count;i++){
+        const a=pos.getX(i),h=pos.getY(i),c=pos.getZ(i)
+        const end=Math.pow(2*c,4)
+        pos.setXYZ(i,a*(1-.12*end),h*(1-.74*end-.54*a*a)+.045*Math.sin(7*c+3*a),c)
+      }
+      bag.computeVertexNormals()
+      const linen=material('#ffffff')
+      const stack=new T.InstancedMesh(bag,linen,30)
+      const pose=new T.Object3D(),cloth=new T.Color()
+      let index=0
+      for(let row=0;row<10;row++)for(let col=-1;col<=1;col++){
+        pose.position.set(sackX+.019*Math.sin(row+col),.202+.19*row,sackZ+col+.022*Math.cos(row))
+        pose.rotation.set(0,.038*Math.sin(row*3+col),.025*Math.cos(row+col))
+        pose.scale.set(.66-.006*row,.201,1.005)
+        pose.updateMatrix()
+        stack.setMatrixAt(index,pose.matrix)
+        stack.setColorAt(index++,cloth.set(['#cabb9d','#b6a588','#d3c7b0','#c6b396'][(row+col+1)%4]))
+      }
+      stack.receiveShadow=true
+      root.add(stack)
+      resources.add(stack)
       const cylinder=keep(new T.CylinderGeometry(1,1,1,24))
       const disc=(x,h,z,r,t,mat)=>mesh(root,cylinder,mat,x,h,z).scale.set(r,t,r)
       for(const [x,z] of barrels){
         disc(x,.62,z,.47,1.24,timber)
         for(const h of [.1,.4,.88,1.14])disc(x,h,z,.49,.061,frame)
       }
-      disc(dialX,1.12,dialZ,.83,2.24,paint)
+      // Eight framed faces under a round light ring. Keep every panel
+      // within the existing display footprint and use the kit box UVs.
+      const drum=keep(new T.CylinderGeometry(.855,.855,2.24,8,1,false,Math.PI/8))
+      mesh(root,drum,paint,dialX,1.12,dialZ)
+      const ivory=material('#d7dfdc')
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4
+        const face=new T.Group()
+        face.position.set(dialX,0,dialZ);face.rotation.y=a;root.add(face)
+        part(face,0,1.42,.795,.61,1.34,.018,ivory)
+        part(face,0,.412,.795,.61,.42,.018,ivory)
+        part(face,0,.425,.81,.31,.315,.02,frame)
+        for(const k of sides)part(face,k*.312,1.12,.788,.022,2.04,.038,frame)
+        part(face,0,1.967,.81,.4,.122,.018,metal)
+        part(face,0,1.967,.824,.32,.072,.014,frame)
+      }
       disc(dialX,2.63,dialZ,.18,.84,frame)
       disc(dialX,3.12,dialZ,1.47,.2,paint)
       for(const h of [.15,.68,2.15])disc(dialX,h,dialZ,.875,.09,frame)
@@ -477,8 +567,8 @@ function visit(data,rings,edge,world,local,angle,left,right){
         }
       }
       for(const [x,h,z] of lights){
-        if(!(x===0||x===-3&&z===-11||x===-17.5&&z===-10.3||x===-21&&z===-5.4||x===-13.5&&z===-5.4))continue
-        const lamp=new T.PointLight(0xffdcad,15,8,2)
+        if(!(x===0||x===-21.45||x===-15&&z===-4.37||x===-3&&z===-11||x===-17.5&&z===-10.3||x===-21&&z===-5.4||x===-13.5&&z===-5.4))continue
+        const lamp=new T.PointLight(h===2.957?0xff7643:0xffdcad,h===2.957?4:15,8,2)
         lamp.userData.lightSource=true;lamp.position.set(x,h-.12,z);root.add(lamp)
       }
       const halo=new T.PointLight(0x429aff,9,5,2)

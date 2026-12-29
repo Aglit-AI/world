@@ -1,4 +1,4 @@
-import {sodaArrival,sodaRooms} from './sodaArrival.js';
+import {sodaArrival,sodaRooms,lobbyCut} from './sodaArrival.js';
 // Surveyed roof plates and penthouse. Gallery openings and the cladding are estimates.
 export function arcade(T,p,compact=false){
  const scene=new T.Group(),trim=[],skin=[],uv=[],unit=new T.BoxGeometry().toNonIndexed()
@@ -24,11 +24,20 @@ export function arcade(T,p,compact=false){
  for(let k=0;k<levels.length;k++){
   const [z,y]=levels[k],lo=k?levels[k-1][1]:footing
   if(k===0&&p.entrances){
-   // Split the first plate around both passages. Leave the upper floors intact.
+   // Match the physical lobby returns, not just the two narrow porticos.
+   // West entry advances along +X. East retains its full eight-metre recess.
+   // sodaArrival owns the soffits over the openings and the interior contacts.
    const station=p.entrances[0].v,north=station-1.94,south=station+1.94
-   tile(cx,(lo+y)/2,(z+north)/2,w,y-lo,north-z)
-   tile(cx,(lo+y)/2,(south+end)/2,w,y-lo,end-south)
-   tile(cx,(lo+y)/2,station,w-16,y-lo,3.88)
+   const near=left+lobbyCut.start,far=left+lobbyCut.depth
+   const a=station+lobbyCut.north,b=station+lobbyCut.south
+   const block=(x0,x1,v0,v1)=>tile((x0+x1)/2,(lo+y)/2,(v0+v1)/2,x1-x0,y-lo,v1-v0)
+   block(left,right,z,a)
+   block(left,right,b,end)
+   for(const [v0,v1] of [[a,north],[south,b]]){
+    block(left,near,v0,v1)
+    block(far,right,v0,v1)
+   }
+   block(far,right-8,north,south)
   }else tile(cx,(lo+y)/2,(end+z)/2,w,y-lo,end-z)
   box(cx,y-.07,(end+z)/2,w+.18,.17,end-z+.1,roof)
   tile(cx,y+.27,z+.11,w,.63,.22)

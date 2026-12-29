@@ -181,8 +181,8 @@ function library(world,local,angle,edge,rings){
   const [dx,dz]=world(0,0)
   const door={x:dx,z:dz,normal:angle,length:2*half,primary:true,id:id+'-main'}
   const rooms=[],features=[],doors=[],windows=[],footprints=[],fixed=[]
-  const plan={id:'1',building:id,floorLabel:'1',y:0,partial:true,estimated:true,revision:1,
-    rooms,features,doors,windows,footprints,obstacles:fixed,furniture:[],source}
+  const plan={id:'1',building:id,floorLabel:'1',y:0,partial:true,estimated:true,revision:3,
+    rooms,features,doors,glazingLines:windows,footprints,obstacles:fixed,furniture:[],source}
   const plans=[plan],pieces=[],blocks=[],panes=[],leaves=[],lights=[],seats=[]
   const room=(key,label,a,b,u,v,kind='room')=>rooms.push({id:key,name:label,x:a,z:-v,w:b-a,d:v-u,kind})
   room('lobby','Lobby',-4.7,right,0,4.35,'hall')
@@ -221,23 +221,32 @@ function library(world,local,angle,edge,rings){
   wall(-13.9,14.65,9.4,4.1)
   // Three exterior pairs, three inner pairs. Adjacent pockets slide on
   // separate tracks so the leaves cannot intersect in the open position.
-  const stop=(bay,k,f)=>bay+k*(half/2+shift*f)
+  // Shorter outward track at the end jambs. Leave the fitted bay centers
+  // and both banks of glass in place. The exterior trim starts at 4.535.
+  const travel=(bay,k)=>bay*k>0?.53:shift
+  const stop=(bay,k,f)=>bay+k*(half/2+travel(bay,k)*f)
+  const aperture=bay=>{
+    const lo=bay-Math.min(half,travel(bay,-1))
+    const hi=bay+Math.min(half,travel(bay,1))
+    return [(lo+hi)/2,hi-lo]
+  }
   for(const d of [0,4.35]){
     let start=-4.7
     for(const bay of bays){
       const w=bay-half-start,x=start+w/2
       add(x,d,1.32,w,2.64,.055,glass,true)
-      windows.push([x,-d,w,0])
-      gap(bay,d,2*half)
-      if(!d)features.push({id:'entry'+bay,name:'Kittredge Street',kind:'exit',publicEntry:true,outdoors:true,x:bay,z:0,to:[]})
+      windows.push([start,-d,bay-half,-d])
+      const [center,width]=aperture(bay)
+      gap(center,d,width)
+      if(!d)features.push({id:bay?id+'-entry-'+bay:door.id,name:'Kittredge Street · '+(bay<0?'east bay':bay>0?'west bay':'center bay'),kind:'exit',publicEntry:true,outdoors:true,x:center,z:0,to:[]})
       for(const k of [-1,1]){
         add(bay+k*(half+.025),d,1.32,.05,2.64,.13,pewter)
-        leaves.push({bay,k,x:stop(bay,k,0),z:-d-(bay===0?.14:.24),w:half,t:.06,y:1.3,h:2.6})
+        leaves.push({bay,k,x:stop(bay,k,1),z:-d-(bay===0?.14:.24),w:half,t:.06,y:1.3,h:2.6})
       }
       start=bay+half
     }
     add((start+4.7)/2,d,1.32,4.7-start,2.64,.055,glass,true)
-    windows.push([(start+4.7)/2,-d,4.7-start,0])
+    windows.push([start,-d,4.7,-d])
     add(0,d,2.71,9.4,.22,.45,pewter,true)
     add(0,d,3.22,9.4,.8,.07,glass)
     add(0,d,3.635,9.4,.03,.15,pewter)
@@ -246,8 +255,13 @@ function library(world,local,angle,edge,rings){
   for(const [a,b] of [[-23.7,-18.3],[-15.5,corner]]){
     add((a+b)/2,4.35,1.8,b-a,3.6,.065,glass,true)
     for(let k=a;k<=b;k+=1.2)add(k,4.35,1.8,.06,3.6,.11,ink)
-    windows.push([(a+b)/2,-4.35,b-a,0])
+    windows.push([a,-4.35,b,-4.35])
   }
+  // Frame the existing Teen Room opening and tie both glazed runs
+  // into the ceiling. The jamb faces finish at the clear opening.
+  for(const x of [-18.34,-15.46])add(x,4.35,1.8,.08,3.6,.122,ink)
+  add((-23.7+corner)/2,4.35,3.618,corner+23.7,.064,.137,ink)
+  add(-16.9,4.35,3.51,2.8,.152,.119,oak)
   gap(-16.9,4.35,2.8)
   wall(-23.7,(north+4.35)/2,.18,4.35-north)
   for(const [u,v] of [[north,-2.7],[.1,4.3],[7.3,13.2],[15.5,rear]])
@@ -281,7 +295,11 @@ function library(world,local,angle,edge,rings){
       if(side)add(x+v,d+u,y,t,b,a,color,hit)
       else add(x+u,d+v,y,a,b,t,color,hit)
     }
-    part(0,h/2,0,w,h,.6,oak,true)
+    // Include the projecting shelves and end trim in both the aisle
+    // contacts and the plan, keeping the original book faces visible.
+    part(0,h/2,0,w,h,.6,oak)
+    blocks.push({x,z:-d,y:(h+.0375)/2,h:h+.0375,
+      w:side?.71:w+.076,t:side?w+.076:.71})
     const bays=Math.ceil(w/1.08),bay=w/bays
     for(let j=0;j<rows;j++){
       const y=.14+j*.32
@@ -309,8 +327,18 @@ function library(world,local,angle,edge,rings){
   for(const d of [-7.6,-5.7,-3.8,-1.9,1.2,3])shelf(-8.4,d,3.34)
   for(const x of [-21,-17.7,-14.4])shelf(x,-6.4,2.5,true,3)
   function chair(x,d,k,color){
-    wall(x,d,.59,.56,.46,color)
-    add(x,d+k*.255,.68,.59,.44,.074,color,true)
+    // Cushioned seat above a four-legged frame. One continuous footprint
+    // through the rail prevents climbing into the gap under a chair.
+    add(x,d,.41,.59,.10,.56,color)
+    add(x,d,.335,.55,.05,.51,oak)
+    for(const side of [-1,1]){
+      add(x+side*.239,d-k*.211,.16,.047,.32,.047,dark)
+      add(x+side*.239,d+k*.22,.407,.047,.814,.047,dark)
+    }
+    add(x,d+k*.255,.714,.59,.328,.074,color)
+    add(x,d+k*.255,.887,.59,.026,.08,oak)
+    blocks.push({x,z:-d,y:.23,w:.59,h:.46,t:.56})
+    blocks.push({x,z:-d-k*.25,y:.68,w:.59,h:.44,t:.09})
     seats.push([x,d,k])
   }
   function table(x,d,w,color){
@@ -433,15 +461,29 @@ function library(world,local,angle,edge,rings){
     if(!leaves.every(q=>q.hit&&q.node))return obstacles
     return fixed.concat(leaves.map(q=>row(q,stop(q.bay,q.k,1))))
   }
-  let floor,origin,terrain,f=0,last=0
+  let floor,origin,terrain,f=1,last=0
   function update(){
     const pos=G.player?.pos,now=performance.now()
     if(!pos||!origin||now-last<5)return
     const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
-    const target=Math.abs(x)<5.1&&z<4.1&&z> -8.3&&Math.abs(pos.y-origin.y-floor)<2.5?1:0
-    const step=Math.min(.1,(now-last)/1000)*3.35
+    const target=Math.abs(x)<5.1&&z<6.5&&z> -8.3&&Math.abs(pos.y-origin.y-floor)<2.5?1:0
+    const step=Math.min(.2,(now-last)/1000)*3.35
     last=now
     if(f===target)return
+    // Hold both banks if the complete remaining sweep contains the body.
+    // Start parked upon mounting, so a threshold arrival can walk out.
+    if(Math.abs(pos.y-origin.y-floor)<2.65){
+      const r=Math.max(.4,G.player?.shape?.r||0)+.008
+      for(const q of leaves){
+        const end=stop(q.bay,q.k,target)
+        // Only skip an opening sweep when the whole leaf is moving
+        // away from the body. Closed meeting stiles can otherwise hold
+        // both banks shut if a low-rate frame reaches the glass first.
+        if(target===1&&q.k*(q.x-x)>=q.w/2)continue
+        const gap=Math.max(0,Math.min(end,q.x)-x-q.w/2,x-Math.max(end,q.x)-q.w/2)
+        if(Math.hypot(gap,Math.max(0,Math.abs(z-q.z)-q.t/2))<=r)return
+      }
+    }
     f+=Math.max(-step,Math.min(step,target-f))
     for(const q of leaves){
       q.row[0]=q.x=stop(q.bay,q.k,f)
@@ -454,6 +496,9 @@ function library(world,local,angle,edge,rings){
     }
   }
   const front=edge(9)
+  // Edge 7 is the straight Kittredge frontage west of the recessed bank.
+  // Keep frontagePosts on that wall. Entrances still use the primary sill.
+  const wing=edge(7)
   return {id,door,entryId:door.id,approach:9,pitch:-.06,wall(){},roof(){return false},
     components:[{id:'kittredge-glass',glass:true,lightSource:false},...lights.map((position,n)=>({
       id:'reading-'+n,glass:false,lightSource:true,
@@ -467,6 +512,14 @@ function library(world,local,angle,edge,rings){
       if(leaves.some(p=>contains(p,x,z))||contacts.some(p=>contains(p,x,z)))return true
       if(z>=0&&Math.abs(x)<4.46)return false
       return !locate(x,z)&&inside(x,z,rings[0])
+    },
+    // The library owns only its mounted apron, from the inner edge of
+    // the footway to the door. Keep all shops and other grades discoverable.
+    outdoorTitleAt(a,b,feet){
+      if(!terrain||!Number.isFinite(feet))return
+      const [x,z]=local(a,b)
+      if(z<0||z>deep||Math.abs(x)>4.42)return
+      if(Math.abs(feet-terrain(a,b)-.082)<.8)return name
     },
     walkAt(a,b){
       if(floor==null)return
@@ -486,6 +539,15 @@ function library(world,local,angle,edge,rings){
       origin=offset
       terrain=ground
       floor=ground(dx,dz)+.09
+      // A cell may survive its previous parent. Seed new leaves and
+      // obstacle rows together before registering any new solid.
+      f=1
+      last=0
+      for(const q of leaves){
+        q.hit=null
+        q.node=null
+        q.row[0]=q.x=stop(q.bay,q.k,f)
+      }
       if(!store)return
       const contact=(p,extra)=>{
         const [a,v]=world(p.x,p.z),y=offset.y+floor+p.y
@@ -498,9 +560,20 @@ function library(world,local,angle,edge,rings){
     drawElevation(b,{i,box,T,parent,top}){
       if(i!==front)return false
       const base=floor??b.base+.09
+      if(!b.front){
+        // A reversed polygon reverses the segment too. Orient its tangent
+        // in increasing local X so both windings face the street.
+        const ring=b.rim[0]
+        let A=ring[wing],B=ring[(wing+1)%ring.length]
+        if(local(...A)[0]>local(...B)[0])[A,B]=[B,A]
+        const yaw=Math.atan2(A[1]-B[1],B[0]-A[0])
+        b.front={i:wing,a:(A[0]+B[0])/2,c:(A[1]+B[1])/2,
+          l:Math.hypot(B[0]-A[0],B[1]-A[1]),yaw,nx:Math.sin(yaw),nz:Math.cos(yaw)}
+      }
       for(const bay of bays){
-        const [x,z]=world(bay,0)
-        b.doors.push({...door,id:bay?id+'-entry-'+bay:door.id,x,z,y:base,primary:bay===0})
+        const [center,length]=aperture(bay)
+        const [x,z]=world(center,0)
+        b.doors.push({...door,id:bay?id+'-entry-'+bay:door.id,x,z,length,y:base,primary:bay===0})
       }
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
@@ -590,7 +663,18 @@ function library(world,local,angle,edge,rings){
         addBench(parent,m,origin,{get inside(){
           const pos=G.player?.pos
           return !!room&&!!pos&&Math.abs(pos.y-origin.y-base)<1.3&&
-            locate(...local(pos.x-origin.x,pos.z-origin.z))===room
+            canReach(pos)
+          function canReach(p){
+            const [u,z]=local(p.x-origin.x,p.z-origin.z)
+            if(locate(u,z)!==room)return false
+            const front=(z+d)*k,side=Math.abs(u-x)
+            // Retain the seated center across a streamed rebuild. Otherwise
+            // approach from the free side or front, never across the desk.
+            if(Math.hypot(front,side)<.19)return true
+            if(front<-.19)return false
+            if(room.id==='commons'&&(x===-34.25||x===-25.15))return side<=1.12&&front<=.87
+            return side<=1.12&&front<.42
+          }
         }})
       }
       if(terrain)bindReadingSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],cut)

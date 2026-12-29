@@ -24,6 +24,10 @@ import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
+// Map_012026 p7. The drinking fountain precedes the checkroom south
+// of the Fourth Street entrance. Only the approach to the counter is public.
+// Estimate the depth, finish, counter, lighting and jambs in this envelope.
+const checkBay=(x,z)=>x>=-24&&x<=-8.6&&z>=1&&z<=6
 const id='nga-east-fourth',name='National Gallery of Art · East Building'
 const gap=2.4,H=16,stone='#ddcabb',pale='#d5cabb',iron='#514e4a',sides=[-1,1]
 function inside(r,x,z){
@@ -92,9 +96,38 @@ export function apply(data,frame,key,i,j){
     return {west,east:new Set(east),nose,ends}
   }
   const link=holes.some(q=>q.some(([x,z])=>extension(x,z))||inside(q,0,43))?null:join()
-  const hard=(x,z)=>paved(x,z)||!!link&&extension(x,z)
-  const closed=(x,z)=>(inside(r,x,z)||inside(tr,x,z)||link&&inside(far.rim[0],x,z))&&!holes.some(q=>inside(q,...local(x,z)))
-  const art=visit(world,local,yaw,c,s,L,entrance,north,closed,link)
+  // Like the north tower, the south tower overlaps a shorter edge on
+  // the 18 m shell. Keep its full exterior outside the common passage.
+  const S=[-53.5,3.2],W=[-79.5,12.5]
+  const south=match(S,W,[-53.5,22.3],[-79,31.5])
+  function serviceJoin(){
+    if(!south||south.lift||south.protected||south.authored||south.profile||south.model||
+       south.campusArt||south.part||south.tiered||south.residence||south.rim.length!==1)return
+    const ring=south.rim[0],p=corner(ring,...W),q=corner(ring,...S)
+    const main=edge(r,b,corner(r,...S)),side=edge(ring,p,q)
+    if(Math.min(main,side)<0)return
+    const start=local(...p),end=local(...q)
+    if(start[1]>=0||end[1]<=6)return
+    const at=z=>[start[0]+(end[0]-start[0])*(z-start[1])/(end[1]-start[1]),z]
+    // The main wall starts at an extra quantized PBF vertex on this
+    // continuous party wall. Allow at most one grid unit at the seam.
+    if(at(1)[0]>-9||at(6)[0]<-23||Math.abs(at(0)[0]+L/2)>.47)return
+    const insideBay=([x,z])=>checkBay(x,z)
+    if(holes.some(h=>h.some(insideBay)))return
+    for(const h of stock)if(h!==hall&&h!==south&&!h.lift&&h.rim[0].some(v=>insideBay(local(...v))))return
+    // Validate the full width on both sides of the seam, including turns.
+    for(let i=0;i<=31;i++)for(let j=0;j<=10;j++){
+      const u=-24+i*15.4/31,v=1+j*.5,[x,z]=world(u,v)
+      if(holes.some(h=>inside(h,u,v)))return
+      if(!inside(r,x,z)&&!inside(ring,x,z)&&Math.abs(u-at(v)[0])>.47)return
+      for(const h of stock)if(h!==hall&&h!==south&&!h.lift&&inside(h.rim[0],x,z))return
+    }
+    return {main,side,start,end,at}
+  }
+  const bay=serviceJoin()
+  const hard=(x,z)=>paved(x,z)||!!link&&extension(x,z)||!!bay&&checkBay(x,z)
+  const closed=(x,z)=>(inside(r,x,z)||inside(tr,x,z)||bay&&inside(south.rim[0],x,z)||link&&inside(far.rim[0],x,z))&&!holes.some(q=>inside(q,...local(x,z)))
+  const art=visit(world,local,yaw,c,s,L,entrance,north,closed,link,bay)
   const applyPart=(h,component)=>Object.assign(h,handmade,{name,campusArt:component,
     colour:stone,shape:'flat',pitched:false,unknown:false})
   applyPart(hall,art)
@@ -103,6 +136,9 @@ export function apply(data,frame,key,i,j){
   // west canopy keep the district roof and independent perimeter contacts.
   applyPart(tower,{id:id+'-north',streetEdges:new Set([baseEdge]),wall(){},roof(){return false},
     splitContact:n=>n===baseEdge,drawElevation:(b,{i})=>i===baseEdge,blockedAt:art.blockedAt,interior(){}})
+  if(bay)applyPart(south,{id:id+'-south',streetEdges:new Set([bay.side]),wall(){},roof(){return false},
+    splitContact:n=>n===bay.side,drawElevation:(b,{i})=>i===bay.side,
+    blockedAt:art.blockedAt,interior(){}})
   if(link)applyPart(far,{id:id+'-east',streetEdges:link.east,wall(){},roof(){return false},
     splitContact:n=>link.east.has(n),drawElevation:(b,{i})=>link.east.has(i),
     blockedAt:art.blockedAt,interior(){}})
@@ -119,9 +155,11 @@ const inFloor=(x,z)=>z>=0&&z<=34&&x>=-8.6&&x<=(z<=12?24:7)
 // hexagon inside the mapped diamond, short of the stair at the far end.
 const american=[[-4.1,54],[3.1,54],[7.1,67],[3.1,79],[-4.1,79],[-8.1,67]]
 const extension=(x,z)=>z>=34&&z<=54&&x>=-4.1&&x<=3.1||inside(american,x,z)
-function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
-  const floor=(x,z)=>inFloor(x,z)||!!link&&extension(x,z)
+function visit(world,local,yaw,c,s,L,entrance,north,closed,link,bay){
+  const floor=(x,z)=>inFloor(x,z)||!!link&&extension(x,z)||!!bay&&checkBay(x,z)
   const cuts=new Set([entrance,north,...(link?.west??[])])
+  if(bay)cuts.add(bay.main)
+  const checkroom='Checkroom'
   const title='E106 · American Art'
   const track=.15,[dx,dz]=world(0,track)
   const door={x:dx,z:dz,normal:yaw+Math.PI,length:gap,width:gap,thresholdDepth:2.15,primary:true,id:id+'-main'}
@@ -143,6 +181,15 @@ function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
       {id:id+'-info',kind:'service',name:'Information',x:-4,z:9,to:[]}],
     furniture:furnishings,windows:[],links:[],source:'https://www.nga.gov/sites/default/files/2025-03/nga-map-english.pdf#page=7'}]
   if(link)plans[0].doors.push([-.5,53.9,3.6,0])
+  if(bay){
+    const plan=plans[0]
+    plan.revision=3
+    rooms.push({id:'checkroom',name:checkroom,kind:'room',x:-24,z:1,w:15.4,d:5})
+    spans.push({x:-24,z:1,w:15.4,d:5,h:4.2})
+    plan.doors.push([-8.6,3.5,0,3.6])
+    plan.features.push({id:id+'-check',kind:'service',name:checkroom,x:-20.8,z:1.97,to:[]},
+      {id:id+'-water',kind:'water',name:'Drinking fountain',x:-10.65,z:1.39,to:[]})
+  }
   function piece(x,z,w,d,lo,hi,color,hit=false,a=0){
     const row={x,z,w,d,lo,hi,color,a}
     const batch=(color==='glass'?glass:pieces)
@@ -174,7 +221,38 @@ function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
   piece(0,-1,17.2,2,3.43,3.87,stone,true)
   line([18.11,-11.53],[L/2,0],.24,-1,33,stone,true).noGrip=true
   line([L/2,0],[8.85,14.31],.22,H,33,stone,true)
-  fixed(-8.6,17,.18,34,H,stone)
+  if(!bay)fixed(-8.6,17,.18,34,H,stone)
+  else{
+    fixed(-8.6,.85,.18,1.7,H,stone)
+    fixed(-8.6,19.65,.18,28.7,H,stone)
+    piece(-8.6,3.5,.18,3.6,3.45,H,stone,true)
+    // No full wall, contact or climb strip remains across the passage.
+    line(bay.start,bay.at(1),.2,-1,33,stone,true)
+    line(bay.at(1),bay.at(6),.2,4.32,33,stone,true)
+    line(bay.at(6),bay.end,.2,-1,33,stone,true)
+    fixed(-24,3.5,.18,5,4.2,stone)
+    for(const z of [1,6]){
+      fixed(-16.3,z,15.4,.18,4.2,stone)
+      piece(-16.3,z===1?1.11:5.89,15.2,.04,0,.14,iron)
+    }
+    // West counter and return. The public side runs along +z.
+    fixed(-20.8,1.6,6.2,1.02,.96,'#83553a',true)
+    piece(-20.8,1.6,6.23,1.03,.96,1.025,pale)
+    for(let i=0;i<20;i++)piece(-23.67+i*.3,2.11,.025,.015,.08,.93,'#543c32')
+    piece(-20.8,1.14,5.8,.08,1.12,2.55,'#5f4336')
+    // Hanger motif in metal on the back panel.
+    piece(-20.8,1.2,.94,.04,1.53,1.57,'#edd9b2')
+    for(let i=0;i<=8;i++)for(const k of i?sides:[1])
+      piece(-20.8+k*i*.055,1.2,.063,.04,1.79-i*.03,1.83-i*.03,'#edd9b2')
+    piece(-20.8,1.2,.04,.04,1.81,1.95,'#edd9b2')
+    piece(-20.86,1.2,.16,.04,1.95,1.99,'#edd9b2')
+    piece(-20.92,1.2,.04,.04,1.9,1.97,'#edd9b2')
+    fixed(-10.65,1.39,.82,.58,.82,'#777c7e',true)
+    piece(-10.65,1.39,.84,.59,.82,.87,'#c8cece')
+    piece(-10.65,1.38,.54,.36,.87,.88,'#525b5c')
+    piece(-10.95,1.47,.06,.07,.86,.98,'#c8cece')
+    for(const x of [-11,-15.5,-20.8])lights.push([x,4.14,3.35])
+  }
   if(!link)fixed(-.8,34,15.6,.18,H,stone)
   else{
     // Full-height returns stop at the connector. Both low portals are
@@ -318,8 +396,8 @@ function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
     mapAt(px,pz,y){
       if(base==null)return
       const [x,z]=local(px,pz),feet=y+ground(dx,dz)-base
-      const room=z>=54?title:x>=11?gallery:atrium
-      if(!floor(x,z)||feet<-.5||feet>=(z>=34||room===gallery?5.6:H)||Math.abs(x)<=gap/2&&z<=track)return
+      const room=bay&&checkBay(x,z)?checkroom:z>=54?title:x>=11?gallery:atrium
+      if(!floor(x,z)||feet<-.5||feet>=(room===checkroom?4.2:z>=34||room===gallery?5.6:H)||Math.abs(x)<=gap/2&&z<=track)return
       return {building:id,name,id:'G',room,x,z,plans,planAngle:-yaw,
         obstacles:route,reviewObstacles,outline:true,estimated:true,partial:true,trainingEligible:false}
     },
@@ -380,7 +458,7 @@ function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
 
       for(const r of spans){
         const [x,z]=world(r.x+r.w/2,r.z+r.d/2)
-        box(x,y-.08,z,r.w,.16,r.d,yaw,r.h===H?'#cdbca9':'#b98f66')
+        box(x,y-.08,z,r.w,.16,r.d,yaw,r.h===H||r.h===4.2?'#cdbca9':'#b98f66')
         box(x,y+r.h+.06,z,r.w,.12,r.d,yaw,r.h===H?'#e3edef':'#eee6da')
       }
       const point=(x,z,h)=>{const [a,v]=world(x,z);return [a,h,v]}
@@ -399,6 +477,7 @@ function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
       // inscribed band never cut the exterior beyond the angled walls.
       const releaseEast=link&&ground?bindVisitSlab(ground,parent,[ax,az,c,s],
         [[-4.1,3.1,-79,-34],[-6,5,-73,-61]]):null
+      const releaseBay=bay&&ground?bindVisitSlab(ground,parent,[ax,az,c,s],[[-24,-8.6,-6,-1]]):null
       const resources=new Set()
       const own=o=>{resources.add(o);return o}
       const geo=new T.BoxGeometry()
@@ -408,7 +487,7 @@ function visit(world,local,yaw,c,s,L,entrance,north,closed,link){
       const glow=new T.MeshStandardMaterial({color:0xfff3db,emissive:0xffedcd,emissiveIntensity:.85})
       geo.addEventListener('dispose',function cleanup(){
         geo.removeEventListener('dispose',cleanup)
-        rain.delete(root);release?.();releaseEast?.()
+        rain.delete(root);release?.();releaseEast?.();releaseBay?.()
         for(const o of resources)o.dispose()
         clear.dispose();frame.dispose();glow.dispose()
         for(const leaf of leaves)if(leaf.mesh?.parent===root)leaf.mesh=null

@@ -1,8 +1,9 @@
+import {wheelerPortal} from './campusMap.js'
 import {strips} from './glassOpenings.js'
 import {installLifts} from './libraryLifts.js'
 // Wheeler 150, campus-slot-122. W1 raked banks and stage, with the
 // existing quality pass folded into the batches. No duplicate exterior.
-const building='campus-slot-122',revision=9,liftId='wheeler-nw'
+const building=wheelerPortal.id,revision=11,liftId='wheeler-nw'
 // https://classrooms.berkeley.edu/classroom-database/wheeler-auditorium-0150
 // 2018 refresh, checked 2026. High confidence: 744 seats, solid centre and two aisles.
 // https://haarchs.com/ucberkeley-wheelerhall (photos undated, reviewed 2026)
@@ -12,6 +13,8 @@ const rowDepth=(row,x)=>10.65+row*.94+.008*x*x
 const lastSeat=row=>row<12?20:19
 const seatX=j=>j<10?.28+.56*j:7.8+.56*(j-10)
 const lobby=10.7,shift=lobby-7,axis=8.4
+const auditoriumDoors=[-axis,axis],leafWidth=1,leafDepth=.075,leafHeight=2.45
+const {half:southHalf,head:southHead}=wheelerPortal
 const floor=d=>-2.88*Math.max(0,Math.min(1,(d-10)/18))
 const finishes = {
   cushion:[.96,0], shell:[.78,0], arm:[.54,0], pedestal:[.52,.32],
@@ -43,10 +46,10 @@ function makePlans(){
  Object.assign(plans[2],{
  rooms:[{name:'South lobby',x:-18,z:-lobby,w:36,d:lobby,kind:'hall'},
         {name:auditorium,x:-15,z:-36-shift,w:30,d:29,kind:'room'}],
- doors:[[0,0,2.4,0],[-axis,-lobby,2,0],[axis,-lobby,2,0]],
+ doors:[[0,0,2*southHalf,0],...auditoriumDoors.map(x=>[x,-lobby,2*leafWidth,0])],
  features:[{id:'south',building,floor:'M',kind:'exit',name:'South exit · Mezzanine',x:0,z:0,
             outdoors:true,estimated:true,planOnly:false,to:[]},
-   ...[-axis,axis].map(x=>({id:x<0?'150-west':'150-east',building,floor:'M',kind:'entrance',
+   ...auditoriumDoors.map(x=>({id:x<0?'150-west':'150-east',building,floor:'M',kind:'entrance',
     name:x<0?'150 west doors':'150 east doors',x,z:-lobby,estimated:true,planOnly:false,to:[]}))],
  furniture:Array.from({length:18},(_,row)=>{
    const end=seatX(lastSeat(row)),inner=seatX(10),centre=seatX(9)
@@ -153,14 +156,14 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
  }
  // The permanent wheelerSouth pair and the lobby share this 2.4 m sill.
  for(const s of [-1,1]){
-  lining(s*9.6,16.8,0,5)
+  lining(s*(18+southHalf)/2,18-southHalf,0,5)
   // Doorway-sized cut through both the lobby wall and its solid.
   wall(s*18,1.9,.25,5,3.8,stone)
   wall(s*18,(6.2+lobby)/2,.25,5,lobby-6.2,stone)
   wall(s*18,5,.25,2.36,2.4,stone,2.64)
   for(const d of [3.72,6.28])box('trim',s*18,1.32,d,.31,2.64,.16,oak)
  }
- lining(0,2.4,2.76,2.24)
+ lining(0,2*southHalf,southHead,5-southHead)
  for(let i=0;i<36;i++)for(let j=0;j<11;j++)
   box('tile',i-17.5,-.07,(j+.5)*lobby/11,1,.14,lobby/11,(i+j)%2?0xb49775:0xc5ab86)
  for(let j=-21;j<=21;j++){
@@ -176,24 +179,24 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
  // The plan suggests an outboard entry with a transverse turn before the first rank.
  offset=shift
  zone='rear'
- const edge=axis+1
- for(const [x,w] of [[0,2*(axis-1)],[-(18+edge)/2,18-edge],[(18+edge)/2,18-edge]]){
+ const edge=axis+leafWidth
+ for(const [x,w] of [[0,2*(axis-leafWidth)],[-(18+edge)/2,18-edge],[(18+edge)/2,18-edge]]){
   wall(x,7,w,7,.32,0x613f30)
   box('plaster',x,2.38,6.8,w,4.76,.11,0xf1e8d5)
   box('dado',x,.61,6.7,w,1.22,.16,0xc8bda9)
  }
  yield
  walnut=new T.MeshStandardMaterial({color:0x633c29,roughness:.52,map})
- for(const x of [-axis,axis]){
-  wall(x,7,2,4.55,.36,0x583625,2.45)
+ for(const x of auditoriumDoors){
+  wall(x,7,2*leafWidth,7-leafHeight,.36,0x583625,leafHeight)
   box('exit',x,2.74,7.24,.56,.22,.09,0x39ef92)
   for(const s of [-1,1]){
    const pivot=new T.Group(),panel=new T.Mesh(cube,walnut)
-   pivot.position.set(x+s,0,-lobby)
-   panel.scale.set(1,2.45,.075);panel.position.set(-s*.5,1.225,0)
+   pivot.position.set(x+s*leafWidth,0,-lobby)
+   panel.scale.set(leafWidth,leafHeight,leafDepth);panel.position.set(-s*leafWidth/2,leafHeight/2,0)
    panel.userData={id:building+'/rear/leaf/'+x+'/'+s,glass:false,lightSource:false,estimated:true,revision}
    pivot.add(panel);group.add(pivot)
-   const leaf=solid(x+s*.5,7,1,.075,0,2.45,'smooth',0,{sweepRadius:1.6},true)
+   const leaf=solid(x+s*leafWidth/2,7,leafWidth,leafDepth,0,leafHeight,'smooth',0,{sweepRadius:1.6},true)
    doors.push({x,s,leaf,pivot,t:0})
   }
  }
@@ -215,6 +218,17 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
   box('side panel',s*14.75,-1.65,30,.1,2.46,1.6,oak)
  }
 
+ // Fictional classmates, one per chosen row, reachable from the two aisles.
+ // Only the mounted M plan supplies their actual seat and supported foot height.
+ const readers=[]
+ const roster={
+  2:[-1,9,'Maren','F','#345986','I got the example working on my laptop.','Then I closed the notebook and tried to explain it. That was harder.','Want to compare notes this time?'],
+  4:[1,10,'Ishan','M','#a34b35','Can you read the last line from here?','I wrote down the question and forgot to copy the code above it.','This time I brought my glasses.'],
+  6:[-1,10,'Talia','F','#416858','I’m trying to predict the answer before I run it.','My lab partner makes me say it out loud so I can’t change my mind.','What’s your prediction today?'],
+  9:[1,9,'Jules','M','#725089','We trade notebooks after lecture.','One of us writes down the examples and the other writes down where we got lost.','I’m on examples today.'],
+  12:[-1,9,'Noemi','F','#a16a2b','I like the break when we talk to a neighbor.','Yesterday we had different answers and somehow both of us had made the same mistake.','Ready for another round?'],
+  15:[1,10,'Kenji','M','#305069','My section meets right after this.','I’m saving one good question for my TA. I’ve got three to choose from.','I finally asked all three.']
+ }
  for(let row=0;row<18;row++)for(let side of [-1,1])for(let j=0;j<=lastSeat(row);j++){
   if(j===0)yield
   const x=side*seatX(j), d=rowDepth(row,x)
@@ -237,27 +251,12 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
    seat('arm',hand*.308,.583,.046,.021,.045,.078,0x404046)
    seat('guide',hand*.32,.574,.046,.009,.018,.045,0xffedbf)
   }
-  // Reserve small study groups in the actual curved rows. Leave the end
-  // seats and cross aisles open. Occupied chairs never offer a second sit.
-  const seed=(row*79+j*37+(side+1)*23)%101
-  if(row>1&&j!==9&&j!==10&&j!==lastSeat(row)&&seed<31){
-   const skin=[0x975938,0xe9b488,0xb77a58,0x744332,0xd49871][seed%5]
-   const hair=[0x32221c,0x19151b,0x593e29,0x9d673e][seed%4]
-   const shirt=[0x24477a,0xc19a4a,0x3a5555,0x895249,0x354357,0x675478,0x8c969f][seed%7]
-   const h=1.19+(seed%6)*.016
-   seat('jeans',0,.59,-.21,.34,.12,.4,0x27364b)
-   seat('knees',0,.343,-.363,.316,.47,.128,0x27364b)
-   seat('sweater',0,(.62+h-.11)/2,-.086,.366,h-.73,.245,shirt,-.085)
-   seat('face',0,h,-.115,.197,.218,.194,skin)
-   seat('hair',0,h+.098,-.107,.211,.093,.22,hair)
-   seat('hair',0,h+.005,-.021,.206,seed%3?.14:.29,.059,hair)
-   if(seed%2===0){
-    seat('notebook',0,.738,-.285,.26,.019,.184,0xe3d7b5,-.18)
-    seat('hand',.11,.761,-.246,.075,.047,.09,skin)
-   }
-   continue
-  }
-  seats.push({x,y,z:-d-shift,yaw:Math.PI+a,width:.54,height:.535})
+  const chair={x,y,z:-d-shift,yaw:Math.PI+a,width:.54,height:.535}
+  const member=roster[row]
+  if(member&&side===member[0]&&j===member[1]){
+   const [,,given,base,top,first,reply,again]=member
+   readers.push([given,'CS 61A · Wheeler 150',x,chair.z,chair.yaw,base,top,first,reply,again,{reserved:chair}])
+  }else seats.push(chair)
   solid(x,d,.54,.64,y-.07,1.12,'thing',a)
  }
  zone='stage'
@@ -336,10 +335,17 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
  solid(-.65,32.1,1.1,.77,-2.5,1.16,'thing')
  solid(-1.52,32.1,.68,.77,-2.5,.82,'thing')
  solid(0,35.32,20,.6,-2.5,9)
+ // Fictional peer facilitator. The course reference on the slide is separate.
+ // Keep all six seat indices. Stand behind the lectern, facing the class.
+ readers.push(['John','World study host · Wheeler 150',-.65,-33.2-offset,0,'M','#36675e',
+  'Welcome to our study group! What would you predict for the example on the screen?',
+  'Try tracing it with your neighbor. I draw a box for each object and an arrow for each name. Two arrows can point to one box.',
+  'Back for another example? Let’s trade predictions.',{stageY:-2.5}])
  // Each wing connects to the north passage. All partitions, sill marks and
  // seats below use the same plan frame. Keep the auditorium's own rake intact.
  offset=0
  const plans=makePlans()
+ plans[2].wheelerReaders=group.userData.wheelerReaders=readers
  const tile=0xbdaa8b,cream=0xe9ddc9
  const slab=(l,r,a,b,y,c=tile)=>{
   box('tile',(l+r)/2,y-.09,(a+b)/2,r-l,.18,b-a,c)
@@ -528,7 +534,7 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
  // map retains the actual pose. Each leaf pivots toward the south lobby.
  function leafBounds(o,t){
   const a=t*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
-  return [o.x+o.s*(1-.5*c),0,-lobby+.5*s,c+.075*s,2.45,s+.075*c]
+  return [o.x+o.s*leafWidth*(1-.5*c),0,-lobby+leafWidth*.5*s,leafWidth*c+leafDepth*s,leafHeight,leafWidth*s+leafDepth*c]
  }
  const obstacles=fixed.concat(doors.map(o=>leafBounds(o,0)))
  const opened=fixed.concat(doors.map(o=>leafBounds(o,1)))
@@ -561,10 +567,10 @@ function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolid
    const t=Math.min(1,Math.max(0,o.t+dt*(r<3?2.8:r>3.55?-1.8:0)))
    if(t===o.t)continue
    o.t=t
-   obstacles[fixed.length+i]=leafBounds(o,t)
+   const bounds=obstacles[fixed.length+i]=leafBounds(o,t)
    const a=o.s*t*Math.PI/2
    o.pivot.rotation.y=a
-   const [x,z]=site(-lobby+o.s*.5*Math.sin(a),-o.x-o.s+o.s*.5*Math.cos(a))
+   const [x,z]=site(bounds[2],-bounds[0])
    Object.assign(o.leaf,{x:origin.x+x,z:origin.z+z,c:Math.cos(angle+a),s:Math.sin(angle+a)})
   }
  }

@@ -359,6 +359,18 @@ export function taiheDuplicate(b,cx,cz){
     l=Math.min(l,x-cx);r=Math.max(r,x-cx);
     n=Math.min(n,z-cz);s=Math.max(s,z-cz);
   }
+  // OFM 20261220 14/13489/6207, 6381570050. Only the short returns
+  // already built by beijingPlan parts 8 and 9. The adjoining long
+  // walls share this feature and must continue to the two gates.
+  if(!b.model&&!b.edited&&!b.lift&&!b.part&&!b.tiered&&!b.inferred&&
+     b.height===17&&b.colour==='#b22222'&&
+     b.rim.length===1&&b.rim[0].length===4){
+    const corners=l>0?
+      [[31.47,11.88],[31.02,9.59],[33.76,9.59],[33.76,11.88]]:
+      [[-33.11,13.72],[-33.11,12.34],[-30.82,11.88],[-30.82,13.72]];
+    if(corners.every(([u,v])=>b.rim[0].some(([x,z])=>
+      Math.hypot(x-cx-u,z-cz-v)<.12)))return true;
+  }
   // Only the three separate stair solids, never a surrounding course,
   // its holes or the adjoining gate. Compare in the mapped plinth frame.
   if(!b.model&&!b.edited&&!b.lift&&b.rim.length===1&&b.rim[0].length===4&&

@@ -205,7 +205,7 @@ export async function roofBuilder(fetchAsset,inside,offset){
     const covered=b.wings.reduce((sum,w)=>sum+w.width*w.length,0);
     return covered>=.8*b.size;
   }
-  function fit(b,y,tint,mode,pitch){
+  function fit(b,y,tint,mode,pitch,local){
     b.ridges=[];
     if(mode==='flat'||b.roofBudget===0)return;
     if(b.profile){
@@ -226,6 +226,23 @@ export async function roofBuilder(fetchAsset,inside,offset){
       for(let lane=0;lane<lanes;lane++){
         const shift=(lane+.5-lanes/2)*w;
         b.ridges.push({x:x+c*shift,z:z-s*shift,yaw,width:w,length,rise:Math.max(0,4.89*h-.09)});
+        // Irregular ordinary footprints still use the fitted wings. Keep
+        // contact on the same ridge, with a shallow tiled gable on each
+        // wing instead of the timber kit and its projecting dormers.
+        if(local&&w>1&&length>1){
+          const {tri,coat,box}=local;
+          const ridge=b.ridges.at(-1);
+          const height=ridge.rise=Math.min(ridge.rise,w*(b.kpTown==='samjiyon'?.31:.205));
+          const point=(u,v,l)=>[ridge.x+c*u+s*l,y+v,ridge.z-s*u+c*l];
+          const edge=w/2+.1,end=length/2+.08;
+          const near=point(0,height,-end),far=point(0,height,end);
+          const a=point(-edge,0,-end),p=point(-edge,0,end),q=point(edge,0,end),d=point(edge,0,-end);
+          tri(a,p,far,tint,true);tri(a,far,near,tint,true);
+          tri(near,far,q,tint,true);tri(near,q,d,tint,true);
+          tri(a,near,d,coat);tri(p,q,far,coat);
+          box(ridge.x,y+height,ridge.z,.19,.115,length+.26,yaw,tint);
+          continue;
+        }
         function piece(name,u,v,l,r,a,b,d){
           u+=(lane+.5-lanes/2)*w;
           put(name,x+c*u+s*l,y+v,z-s*u+c*l,yaw+r,a,b,d,tint);

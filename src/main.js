@@ -12,7 +12,8 @@ const guestQA=(location.origin==='http://localhost:8801'||location.origin==='htt
 // Only the existing isolated guest review frame. Never cap a player's game.
 const sessionQuery=new URLSearchParams(location.search);
 const requestedFPS=Number(sessionQuery.get('fps'));
-const sessionFPS=Number.isInteger(requestedFPS)&&requestedFPS>=10&&requestedFPS<=120?requestedFPS:Infinity;
+// Permit the idle-review rate and above only on the isolated guest frame.
+const sessionFPS=Number.isInteger(requestedFPS)&&requestedFPS>=(guestQA?6:10)&&requestedFPS<=120?requestedFPS:Infinity;
 const economyQA=guestQA&&sessionQuery.get('qaRate')!=='full';
 let reviewActiveUntil=0;
 if(guestQA){
@@ -48,6 +49,7 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getEl
   import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
 }
 import * as core from './core.js';
+import { t as translate } from './i18n.js';
 import { registerOffline } from './offline-client.js';
 import { stability, prepareRecovery } from './session.js';
 import { account, dreamSelected, check as checkAccount } from './account.js';
@@ -301,7 +303,14 @@ function respawn() {
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
 let openingPainted = false;
+let lastChatDraw = -Infinity;
 const draw = dt => {
+  // Leave GPU time for on-device inference without slowing input or network simulation.
+  if (G.mode === 'dialogue' && G.sys.talk?.replying?.()) {
+    const now = performance.now();
+    if (now - lastChatDraw < 100) return;
+    lastChatDraw = now;
+  }
   if (G.sys.space && !(G.mode === 'menu' && G.menu === 'character')) return G.sys.space.draw(renderer,scene,camera);
   if (G.mode === 'menu' && G.sys.fittingRoom?.draw(renderer)) return;
   if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer)) return;
@@ -460,7 +469,11 @@ function frameLimit(t) {
   const requested=keepPace?Math.max(24,sessionFPS):sessionFPS;
   let cap = Math.min(requested,G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60);
   if(economyQA){
-    if(!document.hasFocus()&&!document.pointerLockElement)return Math.min(cap,3);
+    if(!document.hasFocus()&&!document.pointerLockElement){
+      // Keep quality's requestedCap in sync with the actual guest cadence.
+      const background=Math.min(cap,3);
+      return G.sys.quality?.frames(background,t)??background;
+    }
     cap=Math.min(cap,t<reviewActiveUntil?24:6);
   }
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
@@ -489,6 +502,8 @@ function loop(t) {
     measuring=G.sys.guestFrameCosts;
     // Attribute synchronous calls only. Music can request the same index.
     measuring.visitMs=measuring.roadMs=measuring.indexMs=measuring.visitIndexMs=measuring.indexRuns=0;
+    measuring.contactMs=0;
+    measuring.titlePrep=measuring.titleFacades=measuring.titleGround=0;
     measuring.roadSlices.fill(0);
     measuring.timingArrivals=true;
   }
@@ -522,8 +537,14 @@ const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
   sample.endRoad=(i,t=performance.now())=>{slices[i]+=t-roadClock;roadClock=t};
   G.sys.guestFrameCosts=sample;
   let since=0,count=0,work=0,peak=0,npc=0,builds=0,detail='';
-  let trafficTotal=0,trafficPeak=0;
+  let trafficTotal=0,trafficPeak=0,contactTotal=0,contactPeak=0;
+  // Reset only for visibility changes. A long foreground frame is the
+  // most useful sample here, even if it spans the reporting interval.
+  document.addEventListener('visibilitychange',()=>{since=0});
   return (t,cost)=>{
+    if(!since){
+      since=t;count=work=peak=npc=builds=trafficTotal=trafficPeak=contactTotal=contactPeak=0;
+    }
     if(cost>peak){
       peak=cost;
       detail=' · slowest '+Math.round(cost)+' ms (NPC '+sample.npc.toFixed(1)+' · UI '+Math.round(sample.ui)+' · draw '+Math.round(sample.render)+')'
@@ -532,6 +553,9 @@ const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
         +'\nPeak frame ms · visits '+sample.visitMs.toFixed(1)
         +' (incl. index '+sample.visitIndexMs.toFixed(1)+') · roads '+sample.roadMs.toFixed(1)
         +' · all index '+sample.indexMs.toFixed(1)+' ('+sample.indexRuns+' builds)';
+      if(sample.titlePrep+sample.titleFacades+sample.titleGround>0){
+        detail+='\nLogin ms · prep '+Math.round(sample.titlePrep)+' · facades '+Math.round(sample.titleFacades)+' · ground '+Math.round(sample.titleGround);
+      }
       if(sample.roadMs>0){
         const parts=queueNames.map((_,i)=>slices[i?roadNames.length+i-1:6]);
         const queueMs=parts.reduce((sum,v)=>sum+v,0);
@@ -545,14 +569,17 @@ const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
     builds+=sample.builds;npc+=sample.npc;
     sample.builds=sample.npc=sample.render=sample.ui=0;
     sample.guarded=sample.slowest=0;sample.step='';
-    if(!since||t-since>5000){since=t;count=work=peak=npc=builds=trafficTotal=trafficPeak=0;return}
+    contactTotal+=sample.contactMs;contactPeak=Math.max(contactPeak,sample.contactMs);
     trafficTotal+=slices[1];trafficPeak=Math.max(trafficPeak,slices[1]);
     count++;work+=cost;
-    if(t-since<3000)return;
-    const seconds=(t-since)/1000;
-    label.textContent=(count/seconds).toFixed(1)+' fps · '+Math.round(work/seconds)+' ms/s main thread'+detail+' · '+builds+' NPC builds '+npc.toFixed(1)+' ms total'+(sample.loadArea?' · upfront '+(sample.rooms??'…'):'');
+    const end=performance.now();
+    if(end-since<3000)return;
+    const seconds=(end-since)/1000;
+    label.textContent=(count/seconds).toFixed(1)+' fps · requested '+(Number.isFinite(sessionFPS)?sessionFPS:'unset')+' · cap '+lastLimit+' · '+Math.round(work/seconds)+' ms/s main thread'+detail+' · '+builds+' NPC builds '+npc.toFixed(1)+' ms total'+(sample.loadArea?' · upfront '+(sample.rooms??'…'):'');
     label.textContent+='\nTraffic (road + rail) ms/frame · mean '+(trafficTotal/count).toFixed(2)+' · peak '+trafficPeak.toFixed(2);
-    since=t;count=work=peak=npc=builds=trafficTotal=trafficPeak=0;
+    label.textContent+=' · contact mean '+(contactTotal/count).toFixed(3)+' · peak '+contactPeak.toFixed(2);
+    if(sample.fleet&&end-sample.fleetAt<1500)label.textContent+='\nFleet · '+sample.fleet;
+    since=end;count=work=peak=npc=builds=trafficTotal=trafficPeak=contactTotal=contactPeak=0;
   };
 })():null;
 
@@ -765,15 +792,38 @@ async function boot(hot) {
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));
-  on('world:update', () => {
-    if (document.getElementById('world-update')) return;
+  // A missing area can also mean a temporary network failure. Check the
+  // page's own entry point, bypassing the immutable browser cache.
+  let versionCheck;
+  function expiredBuild() {
+    if (!/^https?:/.test(import.meta.url)) return Promise.resolve(false);
+    return versionCheck ??= fetch(import.meta.url, {
+      method:'HEAD', cache:'no-store', signal:AbortSignal.timeout(4000)
+    }).then(r => r.status === 404 || r.status === 410)
+      .catch(() => false).finally(() => { versionCheck = null; });
+  }
+  async function checkUpdate(fallback) {
+    if (await expiredBuild()) emit('world:update', {expired:true});
+    else if (fallback) emit('toast', {text:fallback});
+  }
+  window.addEventListener('world:missing-scenery', () => checkUpdate());
+  on('world:loadError', checkUpdate);
+  on('world:update', (event) => {
+    const expired = event?.expired === true;
+    const existing = document.getElementById('world-update');
+    if (existing && (!expired || existing.getAttribute('role') === 'alert')) return;
+    existing?.remove();
     const notice=document.createElement('aside');
-    notice.id='world-update'; notice.setAttribute('role','status');
+    notice.id='world-update'; notice.setAttribute('role',expired ? 'alert' : 'status');
     const refresh=document.createElement('button'), later=document.createElement('button');
-    refresh.textContent='Refresh'; later.textContent='Later';
+    refresh.textContent=translate('update.refresh','Refresh');
+    later.textContent=translate('update.later','Later');
     refresh.onclick=()=>{ save(true); location.reload(); };
     later.onclick=()=>notice.remove();
-    notice.append('World updated. Refresh when you’re ready.',refresh,later);
+    const message = expired
+      ? translate('update.expired','This app received an update. Refresh or reopen the app to continue.')
+      : translate('update.available','World updated. Refresh when you’re ready.');
+    notice.append(message,refresh,later);
     document.body.append(notice);
   });
   on('settings:changed', (e) => { if (e && e.key === 'quality') resize(); });

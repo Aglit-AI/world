@@ -69,7 +69,7 @@ function museum(world,local,rim){
   const [dx,dz]=world(0,0)
   const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
   const pieces=[],blocks=[],panes=[],seats=[],rooms=[],lights=[],doors=[]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'1',floorLabel:'1F',revision:4,y:0,estimated:true,partial:true,
     source:'https://www.kyohaku.go.jp/jp/assets/about/facilities/floorguide_en.pdf#page=3',
     rooms,doors,footprints:[],furniture:[],windows:[],
     features:[{id:id+'-front',kind:'exit',name:'Front Entrance',x:0,z:0,to:[],publicEntry:true,outdoors:true}]}
@@ -81,9 +81,17 @@ function museum(world,local,rim){
   room('entry','Front Entrance',-2.6,2.6,0,4.2)
   room('lobby','Lobby',-76.1,5.9,4.2,12.2)
   room('info','Information',-5,5.9,12.2,27.5)
+  // Guide p3: the 1F shop opens directly east of Information.
+  // Follow the registered setback rather than extending over the plaza.
+  // https://www.kyohaku.go.jp/jp/visit/shop/ (cards and catalogues)
+  // Furniture, stock, seating and room proportions are interpretive.
+  const shopWest=5.9,shopEast=18.1,shopFront=17.6,shopBack=24
+  room('shop','Museum Shop',shopWest,shopEast,shopFront,shopBack,'room')
+  const first=shopFront+.08,lastEdge=shopBack-.09
+  doors.push([shopWest,-(first+lastEdge)/2,0,lastEdge-first])
   room('spine','Gallery Passage',-63,-5,24,27.5,'passage')
   room('sculpture','1F-1 Sculpture',-50,-11,27.5,45.5,'room')
-  room('feature','1F-2 Feature Exhibitions',-63,-50,27.5,45.5,'room')
+  room('feature','1F-2 Layered Histories',-63,-50,27.5,45.5,'room')
   const south=[
     ['script','1F-3 Calligraphy',-63,-47,-51.6],
     ['cloth','1F-4 Textiles and Costumes',-47,-34,-38.6],
@@ -152,7 +160,10 @@ function museum(world,local,rim){
   wall(-40.05,12.2,72.1,.23,6)
   wall(4.95,12.2,1.9,.23,6)
   wall(-5,18.1,.18,11.8)
-  wall(5.9,22.59,.18,9.82)
+  // The shell already carries the south and east sides. Finish only
+  // the return behind the shop and the wall at the end of Information.
+  wall(shopWest,(shopBack+.09+27.41)/2,.18,27.41-shopBack-.09)
+  wall((shopEast-.08+shopWest-.09)/2,shopBack,shopEast-.08-shopWest+.09,.18)
   wall(-2.55,27.5,16.9,.18)
   // Bound the gallery suite once. All openings run down to the slab.
   const across=(l,r,d)=>wall((l+r)/2,d,r-l,.18,6,plaster)
@@ -173,14 +184,15 @@ function museum(world,local,rim){
   across(start,-5,24)
   // Recessed vitrine. Opaque backing, transparent front and sides,
   // a single solid envelope for the visitor limit and both maps.
-  function vitrine(x,d,w,h,front){
+  function vitrine(x,d,w,h,front,island=false){
     const t=1.1
     blocks.push({x,z:-d,w,t,h,y:h/2,yaw:0})
     add(x,d,.32,w,.64,t,dark)
     add(x,d,.67,w,.06,t,stone)
     add(x,d,h-.07,w,.14,t,metal)
     const span=h-.84,y=.7+span/2
-    add(x,d-front*.52,y,w,span,.06,'#52493f')
+    if(island)add(x,d-front*.535,y,w,span,.03,glass)
+    else add(x,d-front*.52,y,w,span,.06,'#52493f')
     add(x,d+front*.535,y,w,span,.03,glass)
     for(const k of signs){
       add(x+k*(w/2-.02),d,y,.04,span,.98,glass)
@@ -215,11 +227,79 @@ function museum(world,local,rim){
     vitrine(x,17.8,w*.52,1.37,-1)
   }
   vitrine(-56.5,44.6,10,2.55,-1)
-  for(const x of [-60,-53])vitrine(x,36.4,3.05,1.52,-1)
+  // A dated installation study, not a live exhibition feed.
+  // https://www.kyohaku.go.jp/eng/exhibitions/feature/b/2026_tea/
+  // NDL 1114551, 茶入茶碗名器百図 上巻, 喜左衛門井戸. The protective
+  // materials are documented. Case sequence and mounts are interpretive.
+  for(const x of [-60,-53]){
+    vitrine(x,36.4,3.05,1.52,-1,true)
+    add(x,36.4,.79,2.54,.18,.79,'#d0bea4')
+  }
+  // A purple crepe cushion and a black lacquer inner box.
+  for(let i=0;i<3;i++)
+    add(-60.38,36.4,.896+i*.032,.41-i*.034,.032,.37-i*.026,['#503a55','#765576','#5a435d'][i])
+  function casket(x,w,h,color,edge){
+    const t=w-.024
+    add(x,36.4,.888,w,.016,t,color)
+    for(const k of signs){
+      add(x+k*(w-.014)/2,36.4,.896+h/2,.014,h,t,color)
+      add(x,36.4+k*(t-.014)/2,.896+h/2,w-.028,h,.014,color)
+    }
+    // Detached lid next to the open box, within the same glass envelope.
+    add(x+w+.052,36.4,.9,w,.04,t,color)
+    add(x+w+.052,36.4,.924,w-.018,.008,t-.018,edge)
+  }
+  casket(-59.93,.221,.176,'#211e22','#423027')
+  casket(-53.87,.32,.251,'#b79060','#d6b984')
+  casket(-52.98,.423,.33,'#d2b58a','#e6cfaa')
+  // Raised close-view mount and a low, warm wash in the north wall case.
+  add(-56.5,44.58,.899,1.21,.398,.72,'#625143')
+  add(-56.5,44.58,1.11,1.24,.024,.75,'#deceae')
+  for(const k of signs)lights.push([-56.5+k*.64,2.45,44.47])
+  // A reverse view through the eastern island and a clear stand-up lane.
+  seats.push([-53,39.2])
+  add(-53,39.2,.437,2.78,.1,.57,oak,true)
+  for(const k of signs)add(-53+k,39.2,.194,.12,.388,.51,dark)
   // Viewing seat clear of the centre aisle, facing the passage.
   seats.push([-60,32])
   add(-60,32,.437,2.78,.1,.57,oak,true)
   for(const k of signs)add(-60+k,32,.194,.12,.388,.51,dark)
+  // Low catalogue tables, a wall rack and a pause by the eastern end.
+  // A single contact per display covers plinth, lip and merchandise.
+  const inks=['#385065','#934637','#467469','#c09449','#72586b']
+  for(const x of [9.15,13.05]){
+    const d=21.05
+    blocks.push({x,z:-d,w:2.48,t:1.06,h:1.08,y:.54,yaw:0})
+    add(x,d,.06,2.12,.12,.78,dark)
+    add(x,d,.47,2.34,.7,.96,oak)
+    add(x,d,.86,2.48,.08,1.06,plaster)
+    for(let i=0;i<5;i++)for(const k of signs){
+      const u=x+(i-2)*.45,v=d+k*.235,h=.06+.035*((i+(k+1))%4)
+      add(u,v,.9+h/2,.32,h,.39,'#f2e4c5')
+      add(u,v,.906+h,.334,.012,.404,inks[i])
+      add(u-.07,v,.915+h,.046,.006,.29,'#e8ce92')
+    }
+  }
+  const rack=shopEast-.38
+  blocks.push({x:rack,z:-20.65,w:.52,t:4.1,h:2.15,y:1.075,yaw:0})
+  add(rack,20.65,.35,.52,.7,4.1,oak)
+  add(rack+.22,20.65,1.425,.08,1.45,4.1,'#674633')
+  for(let j=0;j<3;j++){
+    const y=.72+j*.47
+    add(rack-.04,20.65,y,.44,.04,4.1,oak)
+    for(let i=0;i<10;i++){
+      const d=18.85+i*.4
+      add(rack+.145,d,y+.19,.07,.34,.25,plaster)
+      add(rack+.105,d,y+.21,.01,.24,.21,inks[(i+j)%5])
+    }
+  }
+  seats.push([15.4,22.9])
+  add(15.4,22.9,.437,2.78,.1,.57,oak,true)
+  for(const k of signs)add(15.4+k,22.9,.1935,.12,.387,.51,dark)
+  for(const x of [8,12,16])for(const d of [19,22.5]){
+    add(x,d,5.92,.34,.12,.34,dark)
+    lights.push([x,5.92,d])
+  }
   // Pale oak desk below the glazed bridge; circulation stays east of it.
   wall(-3.29,17.6,2.96,.83,1.02,oak)
   add(-3.29,17.6,1.055,3.08,.07,.95,plaster)
@@ -449,6 +529,65 @@ function museum(world,local,rim){
       })
       works.addEventListener('dispose',()=>{carving.dispose();patina.dispose()})
       root.add(works)
+      // Museum photograph 20261222_tea.jpg. Double profile with open mouth,
+      // hollow foot, throwing ridges and a gently irregular stoneware lip.
+      const profile=[[0,.012],[.018,.012],[.021,0],[.027,0],[.026,.009],
+        [.028,.016],[.035,.021],[.043,.025],[.046,.029],[.05,.031],
+        [.053,.036],[.057,.039],[.063,.048],[.067,.057],[.074,.079],
+        [.077,.087],[.077,.09],[.075,.091],[.073,.09],[.071,.083],
+        [.064,.061],[.055,.045],[.043,.035],[.027,.029],[0,.028]]
+      const clay=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),56)
+      const pos=clay.attributes.position,colors=[]
+      for(let i=0;i<pos.count;i++){
+        const j=i%profile.length,a=Math.floor(i/profile.length)*Math.PI/28
+        const tint=new T.Color(j<6?0x99623a:j>15?0xd6a476:0xc88a54)
+        tint.multiplyScalar(.94+.08*Math.sin(13*a+j*16)+.05*Math.cos(19*a+j))
+        colors.push(tint.r,tint.g,tint.b)
+        if(j>5&&j<24)pos.setY(i,pos.getY(i)+.0008*Math.sin(3*a)*j/24)
+      }
+      clay.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+      clay.computeVertexNormals()
+      const glaze=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,side:T.DoubleSide,
+        emissive:0x351c0c,emissiveIntensity:.35})
+      const tea=new T.Mesh(clay,glaze)
+      tea.position.set(-56.5,1.122,-44.47)
+      root.add(tea)
+      // One bilingual sign atlas. Positions in the same x / north frame
+      // as the wall reveals. No signs or new contacts across the opening.
+      const labels=[
+        [-49.9,30.25,1.77,2.8,.59,Math.PI/2,'←  1F-2   特集展示','Layered Histories   ·   via passage'],
+        [-52.4,27.398,1.72,3.4,.72,0,'1F-2   特集展示','Layered Histories    2026–27'],
+        [-60.6,27.602,1.72,3.4,.72,Math.PI,'←   1F-1   彫刻','Sculpture   ·   via passage'],
+        [-60,35.844,.47,1.38,.29,0,'内箱  ・  紫縮緬蒲団','Lacquer box and crepe cushion'],
+        [-53,35.844,.47,1.38,.29,0,'中箱  ・  外箱','Paulownia storage boxes'],
+        [-56.5,45.052,1.76,1.96,.41,0,'大井戸茶碗  喜左衛門','Kizaemon   ·   Kohō-an, Kyoto']]
+      const atlas=document.createElement('canvas')
+      atlas.width=1024;atlas.height=1536
+      const ctx=atlas.getContext('2d'),xyz=[],uv=[],ix=[]
+      ctx.fillStyle='#282625';ctx.fillRect(0,0,1024,1536)
+      ctx.textAlign='center';ctx.textBaseline='middle'
+      labels.forEach(([x,d,y,w,h,a,title,line],i)=>{
+        const top=i*256,b=i*4
+        ctx.fillStyle='#d7b47a';ctx.fillRect(12,14+top,8,228)
+        ctx.font='600 80px sans-serif';ctx.fillStyle='#fff5e4';ctx.fillText(title,512,79+top,945)
+        ctx.font='54px sans-serif';ctx.fillStyle='#f1d6a8';ctx.fillText(line,512,179+top,950)
+        for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+          xyz.push(x+u*w*.5*Math.cos(a),y+h*.5*v,-d-u*w*.5*Math.sin(a))
+          uv.push((512+u*510)/1024,1-(top+128-v*126)/1536)
+        }
+        ix.push(b,b+1,b+2,b,b+2,b+3)
+      })
+      const texture=new T.CanvasTexture(atlas),plates=new T.BufferGeometry()
+      texture.colorSpace=T.SRGBColorSpace
+      plates.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+      plates.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      plates.setIndex(ix)
+      const lettering=new T.MeshBasicMaterial({map:texture})
+      root.add(new T.Mesh(plates,lettering))
+      parent.addEventListener('removed',function releaseTea(){
+        parent.removeEventListener('removed',releaseTea)
+        clay.dispose();glaze.dispose();texture.dispose();plates.dispose();lettering.dispose()
+      })
       const rail=new T.MeshStandardMaterial({color:0x503f35})
       for(const leaf of moving){
         const group=leaf.group=new T.Group()
@@ -468,7 +607,7 @@ function museum(world,local,rim){
         lamps.setMatrixAt(n,new T.Matrix4().makeScale(.28,.04,.28).setPosition(x,y-.08,-d))
       })
       root.add(lamps)
-      for(const [x,y,d] of [[0,4.2,9.8],[-2,5.7,17],[-13,5.7,26],[-31,4.8,33],[-56,4,37],[-38,4,18]]){
+      for(const [x,y,d] of [[0,4.2,9.8],[-2,5.7,17],[-13,5.7,26],[-31,4.8,33],[-56,4,37],[-38,4,18],[12,4.3,20]]){
         const light=new T.PointLight(0xffe2b9,18,10,2)
         light.position.set(x,y,-d)
         root.add(light)

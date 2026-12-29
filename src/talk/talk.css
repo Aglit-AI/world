@@ -1,24 +1,26 @@
-.L-dialogue.talking > :is(.dlg,.dlg-choices) {display:none}
 .talk {
-  width:min(32rem,94vw);display:flex;flex-direction:column;align-items:flex-start;gap:5px;
+  width:min(32rem,94vw);display:flex;flex-direction:column;gap:6px;
   pointer-events:auto;font:600 16px/1.32 var(--f-body);color:#fffaf1;
+  --reply-height:clamp(2.84em,calc(var(--talk-height,100dvh) * .18),5.68em);
 }
-.talk-scroll {
-  width:100%;max-height:60dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:3px;
+.talk .talk-answers {
+  width:100%;margin:0 0 1em;max-height:max(50px,calc(var(--talk-height,100dvh) * .75 - 146px));
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:3px;
 }
-.talk-scroll > .dlg {width:100%;margin:1em 0 .6em}
-.talk-scroll > .dlg-choices {width:100%;margin:.5em 0}
-.talk-scroll .talk-log:empty,.talk-row .dlg-choice[hidden] {display:none}
-.talk-log {
-  display:flex;flex-direction:column;gap:5px;align-items:flex-start;width:100%;
+.talk-answers > .dlg-choices.on {display:contents}
+.talk-answers .dlg-choice[hidden] {display:none}
+.talk > .dlg {width:100%;min-height:0;padding:1.35em 1.35em .85em}
+.talk .dlg-text {
+  height:var(--reply-height);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  overflow-wrap:anywhere;font-size:1.08em;text-wrap:wrap;
 }
-.talk-card {
-  flex:none;max-width:92%;padding:6px 10px;border-radius:8px;background:rgb(13 32 51 / 90%);
-  overflow-wrap:anywhere;text-shadow:0 1px 2px #061625;
-}
-.talk-card strong {color:#ffda78}
-.talk-card.mine {align-self:flex-end;background:#284860ed}
-.talk-card.mine strong {color:#c0edff}
+.talk .dlg-plate {max-width:80%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.talk .talk-guest {pointer-events:none;cursor:default}
+.talk .talk-guest .talk-reply {pointer-events:auto}
+.talk .talk-guest .dlg-next,
+.talk .talk-live > :is(.dlg-plate,.dlg-text,.dlg-source):not(.talk-speaker,.talk-reply),
+.talk .dlg:not(.talk-live) > :is(.talk-speaker,.talk-reply) {display:none}
+.talk .talk-reply[aria-busy]::after {content:' …';color:var(--world-gold)}
 .talk-row,.talk-field {display:flex;align-items:center;gap:6px;width:100%}
 .talk-field {position:relative;min-width:0;flex:1}
 .talk-field input {

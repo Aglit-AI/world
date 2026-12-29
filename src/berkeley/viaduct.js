@@ -1,3 +1,4 @@
+import {taedongFrame} from './taedongBridge.js';
 // Resolve bridge profiles over the nearby road graph. A tile boundary or a
 // change of road class isn't an abutment. Only an open end meets the ground.
 // The graph is temporary. A segment retains only its two fitted cross sections.
@@ -29,6 +30,8 @@ export function fitDecks(parts,ground){
     const a=node(x-dx/2,z-dz/2,layer,approach||t-l/2<.02);
     const b=node(x+dx/2,z+dz/2,layer,approach||route.length-t-l/2<.02);
     if(a===b)return;
+    if(route?.taedong)a.taedong=b.taedong=true;
+    if(route?.okryu)a.okryu=b.okryu=true;
     a.joins.push({to:b,l,w});b.joins.push({to:a,l,w});
     // Only locally annotated overhead approaches constrain shared nodes.
     if(s.deckFloor)for(const n of [a,b])n.deckFloor=n.base+s.deckFloor(n.x,n.z);
@@ -59,7 +62,7 @@ export function fitDecks(parts,ground){
   // ends at the physical span. Stop at the first junction or sharp turn.
   const used=new Set();
   for(const start of nodes.slice()){
-    if(start.joins.length!==1)continue;
+    if(start.taedong||start.joins.length!==1)continue;
     let here=start,from=start.joins[0].to;
     const width=start.joins[0].w,run=width>=12?50:width>=7?33:14;
     for(let reach=0;reach<run;){
@@ -70,6 +73,7 @@ export function fitDecks(parts,ground){
       if(w<width*.5||ux*vx+uz*vz<.72*Math.hypot(ux,uz)*Math.hypot(vx,vz))break;
       const pair=link(s,start.layer,true);
       if(!pair)break;
+      if(start.okryu)pair[0].okryu=pair[1].okryu=true;
       used.add(s);
       reach+=Math.hypot(dx,dz);
       from=here;here=pair[0]===here?pair[1]:pair[0];
@@ -132,6 +136,16 @@ export function fitDecks(parts,ground){
       if(pass===3&&n.deckFloor!=null)n.y=Math.max(n.y,n.deckFloor);
     }
   }
+  // Okryu spans a steep bank. Following the riverbed produced a dip
+  // and left the pavement below the crown of the riverside trees.
+  // Estimate a 21 m ASL span, blending from each street over its ramp.
+  for(const n of nodes)if(n.okryu){
+    n.y=Math.max(n.base,n.clear,n.deckFloor??-Infinity,
+      n.base+(21-96-n.base)*ease(n.dist/43));
+  }
+  // Both Taedong abutments are levelled to the same 17.8 m datum.
+  // A partially streamed span must keep its full height at a cell seam.
+  for(const n of nodes)if(n.taedong)n.y=17.8-96;
   function cross(n,other,w){
     let miter=0,scale=1;
     if(n.joins.length===2){
@@ -144,7 +158,7 @@ export function fitDecks(parts,ground){
         scale=(w+next.w)/(2*w);
       }
     }
-    return [n.y,miter,scale,1-ease((n.y-n.base)/1.1)];
+    return [n.y,miter,scale,n.taedong?0:1-ease((n.y-n.base)/1.1)];
   }
   const fitted=new Map();
   for(const {a,b,s,approach} of links){
@@ -199,26 +213,41 @@ function deckFloor(faces,solid){
 // Each end of the ribbon shares its height and miter with the next. Paint
 // and pavement use adjacent faces, so lane stripes never fight the asphalt.
 export function renderDeck(s,ground,quad,box,solid){
-  const [x,z,dx,dz,w]=s;
+  const [x,z,dx,dz,width]=s;
   const {start:a,end:b,barrier,piers}=s.deck;
-  const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=h+(w>=7?1.22:.26);
+  const okryu=s[7]?.okryu;
+  const endDistance=okryu?Math.min(s[8],s[7].length-s[8]):0;
+  const spread=okryu?ease(endDistance/30):0;
+  const taedong=s[7]?.taedong;
+  const w=taedong?7.2:width+spread*(17.4-width);
+  const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=taedong?6.03:h+(w>=7?1.22:.26)+4.33*spread;
   const grade=.082;
   function point(t,d){
     const scale=a[2]+t*(b[2]-a[2]),miter=a[1]+t*(b[1]-a[1]);
+    // Sample the taper at shared section boundaries, including at
+    // the abutments. A midpoint width leaves gaps between railing runs.
+    if(okryu&&endDistance<32){
+      const distance=s[8]+(t-.5)*l;
+      const fraction=ease(Math.max(0,Math.min(distance,s[7].length-distance))/30);
+      const half=(width+fraction*(17.4-width))*.5;
+      const magnitude=Math.abs(d);
+      d=Math.sign(d)*(magnitude<=h?magnitude*half/h:
+        half+(magnitude-h)*(1.22+4.33*fraction)/(side-h));
+    }
     const v=d*scale,u=(t-.5)*l+miter*v;
     const px=x+ux*u+uz*v,pz=z+uz*u-ux*v;
     const bank=a[3]+t*(b[3]-a[3]);
     const y=a[0]+t*(b[0]-a[0]);
     return [px,y+grade+(bank?bank*(ground(px,pz)-ground(x+ux*u,z+uz*u)):0),pz];
   }
-  const faces=solid&&(a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
+  const faces=solid&&((okryu&&endDistance<32)||a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
   function band(left,right,color,from=0,to=1){
     const p=point(from,left),q=point(from,right),r=point(to,right),s=point(to,left);
     quad(p,q,r,s,color);
     if(faces)faces.push(p,q,r,p,r,s);
   }
   const meta=s.road||{},road=w>=9?'#555b68':w>=5?'#676d77':'#bdbcb7';
-  const division=barrier&&!meta.ramp?meta.division:'none';
+  const division=taedong?'yellow':okryu?'double':barrier&&!meta.ramp?meta.division:'none';
   const motorway=meta.kind==='motorway'||meta.kind==='trunk'||meta.ramp;
   const yellow='#ffc53d',white='#f1f1e6';
   // Paint into the deck rather than layering a second face over it. A sample is
@@ -233,7 +262,7 @@ export function renderDeck(s,ground,quad,box,solid){
     if(b<1)band(d-.075,d+.075,road,b,1);
   }
   const marked=barrier&&w>=7,edge=h-(marked?.27:0);
-  const lanes=Math.min(Math.floor(w/2.65),Math.max(2,Math.round(meta.lanes||2)));
+  const lanes=okryu?4:Math.min(Math.floor(w/2.65),Math.max(2,Math.round(meta.lanes||2)));
   if(division==='white'){
     let left=-edge;
     for(let i=1;i<lanes;i++){
@@ -265,11 +294,60 @@ export function renderDeck(s,ground,quad,box,solid){
         band(sign*(h-.11),sign*h,road);
       }
       band(sign*h,sign*(h+.22),'#97999e');
-      const guide=!motorway&&barrier;
+      const guide=!taedong&&!motorway&&barrier;
       if(guide)band(sign*(h+.22),sign*(h+.49),'#e2af46');
       band(sign*(h+(guide?.49:.22)),k,motorway?'#97999e':'#bdbcb7');
     }else band(sign*h,k,'#97999e');
     const start=point(0,k),end=point(1,k);
+    if(taedong){
+      const yaw=-Math.atan2(dz,dx);
+      const strip=(lo,hi,col)=>quad(shift(start,lo),shift(end,lo),shift(end,hi),shift(start,hi),col);
+      strip(-1.44,-.45,'#5a5654');strip(-.45,-.13,'#847d75');strip(-.13,0,'#bfb7a9');
+      strip(.07,.16,'#575857');strip(.89,1.01,'#636362');
+      const [u,y,v]=point(.5,k);
+      box(u,y+.97,v,l+.01,.12,.103,yaw,'#6c7071');
+      for(let j=0;j<6;j++){
+        const [px,py,pz]=point((j+.5)/6,k);
+        box(px,py+.47,pz,j===0?.105:.042,.94,.067,yaw,'#686861');
+      }
+      if(solid){
+        solid(u,v,l*.507,.07,yaw,y-.06,y+1.01,0);
+        const [ix,,iz]=point(.5,sign*3.97);
+        solid(ix,iz,l*.507,.18,yaw,y-.06,y+.48,0);
+      }
+      continue;
+    }
+    if(okryu){
+      // David Stanley (2010) Taedong Pyongyang.jpg and Nicor (2012)
+      // Okryu Bridge, Taedong River, Pyongyang.JPG. Reuse the fitted
+      // walking surface. Pier spacing and edge courses are estimates.
+      const yaw=-Math.atan2(dz,dx);
+      const strip=(bottom,top,col)=>quad(shift(start,bottom),shift(end,bottom),shift(end,top),shift(start,top),col);
+      strip(-.23,0,'#d4c7ab');strip(-.64,-.23,'#998f7d');
+      strip(-1.49,-.64,'#c1b8a8');strip(-1.64,-1.49,'#8b8075');
+      if(endDistance>4){
+        strip(0,.16,'#c0b49d');strip(.4,.46,'#a69b85');strip(.81,.94,'#ddd2bb');
+        for(const t of [.25,.75]){
+          const [u,y,v]=point(t,k);
+          box(u,y+.51,v,.125,.78,.15,yaw,'#b4aa96');
+        }
+        const [u,y,v]=point(.5,k);
+        if(solid){
+          solid(u,v,l*.51,.105,yaw,y-.08,y+.49,0);
+          solid(u,v,l*.51,.105,yaw,y+.39,y+.96,0);
+        }
+        if((from+30)%30<l){
+          const [lx,ly,lz]=point(.5,k-sign*.28);
+          box(lx,ly+3.63,lz,.145,7.26,.145,yaw,'#85888a');
+          box(lx,ly+.36,lz,.35,.72,.35,yaw,'#aaa593');
+          const [ex,,ez]=point(.5,k-sign*1.12);
+          box(ex,ly+7.18,ez,.12,.12,1.75,yaw,'#959a9a');
+          const [fx,,fz]=point(.5,k-sign*1.95);
+          box(fx,ly+7.10,fz,.43,.17,.87,yaw,'#eceade');
+        }
+      }
+      continue;
+    }
     quad(start,end,shift(end,-.56),shift(start,-.56),'#756f74');
     if(barrier){
       quad(shift(start,.84),shift(end,.84),shift(end,.94),shift(start,.94),'#e0d3b0');
@@ -277,9 +355,27 @@ export function renderDeck(s,ground,quad,box,solid){
       box(u,y+.43,v,.09,.91,.09,0,'#5f6070');
     }
   }
-  const lower=(t,d)=>shift(point(t,d),-.56);
+  // Close both transitions to the thinner approach road underside.
+  if(okryu&&endDistance<l*.51){
+    const t=s[8]<s[7].length/2?0:1;
+    const left=point(t,-side),right=point(t,side);
+    quad(shift(left,-.56),shift(right,-.56),shift(right,-1.64),shift(left,-1.64),'#998f7d');
+  }
+  if(taedong)taedongFrame(s[7],from,l,quad,box);
+  const lower=(t,d)=>shift(point(t,d),taedong?-1.44:okryu?-1.64:-.56);
   quad(lower(0,-side),lower(1,-side),lower(1,side),lower(0,side),'#706777');
-  if(w>=7&&piers&&s[8]%42<l){
+  if(okryu&&piers&&endDistance>38){
+    const spacing=s[7].length/12;
+    if((from+spacing)%spacing<l){
+      const bottom=ground(x,z)-1,top=(a[0]+b[0])/2-1.54;
+      const yaw=-Math.atan2(dz,dx),depth=top-bottom;
+      if(depth>1.8){
+        box(x,bottom+(depth-1.1)/2,z,3.55,depth-1.1,21.4,yaw,'#a59c8b');
+        box(x,top-.55,z,5.62,1.1,25.5,yaw,'#bdb09a');
+        box(x,bottom+.84,z,5.4,1.68,23.5,yaw,'#79736a');
+      }
+    }
+  }else if(!taedong&&!okryu&&w>=7&&piers&&s[8]%42<l){
     const bottom=ground(x,z)-1,depth=(a[0]+b[0])/2-bottom-.51;
     if(depth>0)box(x,bottom+depth*.5,z,1.7,depth,2,-Math.atan2(dz,dx),'#ad9f92');
   }

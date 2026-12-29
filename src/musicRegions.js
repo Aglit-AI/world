@@ -141,6 +141,14 @@ const near = (point, centre, metres) => separation(point.lat,point.lon,centre) <
 // Approximate district footprints. Each alias is valid only around its own
 // centre. East/west and north/south half-widths in metres allow long corridors.
 const districts = [
+  ['lake-of-letters',21.0343,105.8514,510,530,'old quarter|phố cổ'],
+  ['ferry-at-dusk',13.7464,100.4906,320,360,'tha tien|ท่าเตียน'],
+  ['brass-in-the-shade',6.4489,3.3965,260,260,'freedom park|lagos island'],
+  ['red-earth-radio',-1.2864,36.822,480,510,'city centre|city square'],
+  ['balconies-at-five',30.048,31.241,590,560,'downtown cairo|وسط البلد'],
+  ['arches-of-light',28.6562,77.2301,620,330,'chandni chowk|चांदनी चौक'],
+  ['the-last-table',-34.6208,-58.3715,450,590,'san telmo'],
+  ['late-checkers',5.556,-0.182,450,580,'osu'],
   ['signal-bloom',37.76872,-122.38946,440,390,'mission bay south|openai'],
   ['signal-bloom',37.78857,-122.39625,390,360,'transbay|anthropic'],
   ['signal-bloom',37.422,-122.0841,1350,950,'north bayshore|googleplex'],
@@ -188,12 +196,21 @@ const districts = [
   ['last-train-in-peach',35.705,139.65,850,950,'koenji|kōenji|高円寺|高円寺南'],
   ['last-train-in-peach',35.66,139.699,1000,960,'shibuya|渋谷|宇田川町'],
   ['last-train-in-peach',35.699,139.772,750,720,'akihabara|秋葉原|外神田'],
-  ['ink-on-water',35.002,135.778,960,1690,'gion|higashiyama|祇園|東山区'],
-  ['ink-on-water',35.015,135.676,1060,1020,'arashiyama|嵐山'],
-  ['ink-on-water',37.578,126.982,1310,1190,'bukchon|jongno|samcheong-dong|북촌|삼청동'],
-  ['last-train-in-peach',37.554,126.922,1100,990,'hongdae|seogyo-dong|홍대|서교동'],
-  ['ink-on-water',1.282,103.86,1460,1310,'marina bay|bayfront|滨海湾'],
-  ['wheatpaste-waltz',18.929,72.832,920,1300,'kala ghoda|fort|काला घोड़ा'],
+  ['footsteps-on-wood',35.002,135.778,960,1690,'gion|higashiyama|祇園|東山区'],
+  ['shadow-of-bamboo',35.015,135.676,1060,1020,'arashiyama|嵐山'],
+  ['courtyard-pines',37.5795,126.977,475,630,'gyeongbokgung|경복궁'],
+  ['paper-and-rain',37.5826,126.983,550,670,'bukchon|samcheong-dong|북촌|삼청동'],
+  ['courtyard-pines',37.58,126.966,590,600,'seochon|서촌'],
+  ['paper-and-rain',37.5741,126.9895,310,310,'ikseondong|ikseon-dong|익선동'],
+  ['river-in-glass',37.49795,127.02762,650,850,'gangnam station|강남역|역삼동'],
+  ['breakwater-radio',35.1532,129.1187,850,570,'gwangalli|광안리'],
+  ['canal-lights',34.6687,135.5013,660,300,'dōtonbori|dotonbori|道頓堀'],
+  ['coral-stairs',26.2162,127.687,850,570,'kokusai street|国際通り'],
+  ['lantern-workshop',35.714,139.796,610,640,'asakusa|浅草'],
+  ['neon-fireflies',35.695,139.703,470,460,'kabukichō|kabukicho|歌舞伎町'],
+  ['after-the-encore',37.554,126.922,1100,990,'hongdae|seogyo-dong|홍대|서교동'],
+  ['tomorrows-garden',1.282,103.86,1460,1310,'marina bay|bayfront|滨海湾'],
+  ['gallery-monsoon',18.929,72.832,920,1300,'kala ghoda|fort|काला घोड़ा'],
   ['last-train-in-peach',35.6613,139.6668,850,850,'shimokitazawa|shimo-kitazawa|下北沢|北沢'],
   ['jacaranda-patio',19.3495,-99.162,1350,1250,'coyoacán|coyoacan|villa coyoacán|villa coyoacan'],
 ].map(([id,lat,lon,x,y,names]) => ({id,lat,lon,x,y,names:names.split('|'),scale:111195*Math.cos(lat*rad)}));
@@ -288,7 +305,7 @@ const cityAliases = new Map(Object.entries({
   'nyc':'new york','sf':'san francisco','san josé':'san jose','bangalore':'bengaluru',
   'bogota':'bogotá','medellin':'medellín','sao paulo':'são paulo','new delhi':'delhi',
   '北京':'beijing','上海':'shanghai','杭州':'hangzhou','深圳':'shenzhen','大阪':'osaka',
-  '京都':'kyoto','서울특별시':'seoul','台北':'taipei','臺北':'taipei','saigon':'ho chi minh city',
+  '京都':'kyoto','부산':'busan','부산광역시':'busan','서울특별시':'seoul','台北':'taipei','臺北':'taipei','saigon':'ho chi minh city',
 }));
 function cityKey(value) {
   const key = normalize(value).split(',',1)[0];

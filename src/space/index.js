@@ -14,13 +14,16 @@ import {atmosphere,skyLayers} from './atmosphere.js';
 import {navigation} from './navigation.js';
 import {observations} from './observations.js';
 import {spaceArrival} from './guide.js';
+import {linePaint} from './figures.js';
+import {discs} from './discs.js';
 import {pilot,limit as topSpeed,rateText,compactLy} from './pilot.js';
 import {neighbourhood,survey} from './systems.js';
 import {giants,fillDestinations} from './destinations.js';
 import * as T from 'three';
 import {t,number} from '../i18n.js';
-import {distanceKm,compactKm} from '../distance.js';
-import {rocket,chaseView,advance,flightMotion} from './vehicle.js';
+import {elevationSources} from './elevationGrid.js';
+import {distanceKm,compactKm,shortDistance} from '../distance.js';
+import {chaseView,advance,flightMotion} from './vehicle.js';
 import {flightRider} from './walk.js';
 import {flightWake} from './wake.js';
 import {bearRocket} from './bear.js';
@@ -30,7 +33,7 @@ import {spacePet} from '../pet/travel.js';
 import {chart} from './chart.js';
 import {regionalSky,starRow,siriusB} from './starField.js';
 import {starDetail} from './stellarCatalog.js';
-import {firmament,radiusOf,horizon} from './sky.js';
+import {firmament,radiusOf,horizon,starPaint} from './sky.js';
 import {INK} from '../anime/look/palette.js';
 import {sceneTime,useOrbitSky} from '../berkeley/astronomy.js';
 import {PC,LY,AU,xyz,solar,position,sightline,projectGlobe,orient,data,globe,dispose} from './models.js';
@@ -241,45 +244,59 @@ export function previewChart(body,header,launchRocket){
 }
 
 // Resolve terrain while World physics and input are still running.
+// Link the actual orbital materials while the district is still rendering.
+function flightScene(){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.01,3000);
+  scene.background=new T.Color(0x020611);
+  const pose=flightMotion(flightWake(scene)),skyDome=firmament();
+  const light=new T.DirectionalLight(0xfff7e9,3.1),ambient=new T.AmbientLight(0xddeaff,.24);
+  scene.add(skyDome,camera,light,ambient);
+  return {scene,camera,pose,skyDome,light,ambient,lights:discs(scene)};
+}
 export async function departureModel(){
-  const layers=skyLayers();
+  const layers=skyLayers(),flight=flightScene();
+  const {scene,camera}=flight;
+  // The star catalog arrives after takeoff. Hold both program variants
+  // until the first real points arrive or the flight is cancelled.
+  const stars=[starPaint(),starPaint(new Float32Array(48))].map(material=>{
+    const points=new T.Points(new T.BufferGeometry(),material);
+    points.visible=false;scene.add(points);return points;
+  });
+  const lines=new T.LineSegments(new T.BufferGeometry(),linePaint());
+  lines.visible=false;scene.add(lines);stars.push(lines);
   try{
     const [mesh]=await Promise.all([
       globe({id:'Earth',radius:solar.Earth}),
       layers.prepare(worldState).catch(error=>console.warn('[space] shader warmup',error))
     ]);
     layers.globe(mesh.geometry);
-    return {mesh,layers,discard(){layers.dispose();dispose(mesh);}};
-  }catch(error){layers.dispose();throw error;}
+    scene.add(mesh);
+    try{await worldState.three.renderer.compileAsync?.(scene,camera);}
+    catch(error){console.warn('[space] orbital warmup',error);}
+    return {mesh,layers,flight,stars,discard(){layers.dispose();dispose(scene);}};
+  }catch(error){layers.dispose();dispose(scene);throw error;}
 }
 export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const ui=controls(), abort=new AbortController(), signal=abort.signal;
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.01,3000);
-  scene.background=new T.Color(0x020611);
-  const pose=flightMotion(flightWake(scene));
-  const skyDome=firmament();scene.add(skyDome);
-  const light=new T.DirectionalLight(0xfff7e9,3.1), ambient=new T.AmbientLight(0xddeaff,.24);
-  let ship,chase,bear,rider;
+  const {scene,camera,pose,skyDome,light,ambient,lights}=departureModel?.flight||flightScene();
+  let chase,bear,rider;
   // Ascents keep the existing World mount. Build the distant chase rig
   // only if the rider actually needs it for another body or a route.
   function prepareChase(){
-    ship=rocket();chase=chaseView(ship);bear=bearRocket(G.world.outfits?.galactic_bear);
-    // World-style stepped light and dark ink silhouettes on the two foreground figures.
+    chase=chaseView();bear=bearRocket(G.world.outfits?.galactic_bear);
     const ink=new T.MeshBasicMaterial({color:INK,side:T.BackSide});
-    for(const figure of [ship,bear]){
-      const parts=[];
-      figure.traverse(m=>{if(m.isMesh&&m.material.isMeshStandardMaterial&&!m.material.transparent)parts.push(m);});
-      for(const m of parts){
-        const original=m.material;
-        // The game's global toon shader expects the main scene lighting rig.
-        // Keep secondary passes independent and preserve the painted ink edges.
-        m.material=new T.MeshLambertMaterial({color:original.color,
-          emissive:original.emissive.clone().add(original.color.clone().multiplyScalar(.105))});
-        original.dispose();
-        const edge=new T.Mesh(m.geometry,ink);
-        edge.scale.setScalar(figure===bear?1.032:1.018);
-        m.add(edge);
-      }
+    const parts=[];
+    bear.traverse(m=>{if(m.isMesh&&m.material.isMeshStandardMaterial&&!m.material.transparent)parts.push(m);});
+    for(const m of parts){
+      const original=m.material;
+      // The game's global toon shader expects the main scene lighting rig.
+      // Keep secondary passes independent and preserve the painted ink edges.
+      m.material=new T.MeshLambertMaterial({color:original.color,
+        emissive:original.emissive.clone().add(original.color.clone().multiplyScalar(.105))});
+      original.dispose();
+      const edge=new T.Mesh(m.geometry,ink);
+      edge.scale.setScalar(1.032);
+      m.add(edge);
     }
     chase.stage.add(bear);
   }
@@ -288,7 +305,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const previousVisibility=worldLabels?.style.visibility;
   if(worldLabels) worldLabels.style.visibility='hidden';
   G.focus=null;
-  scene.add(camera,light,ambient);
+
   const bodies=catalog();
   const linked=link?.spawn||link?.route;
   if(linked&&!bodies.some(b=>b.id===linked.id))bodies.push(linked);
@@ -321,11 +338,23 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const attitude=new T.Euler(0,0,0,'YXZ');
   let piloting=false,departing=!!departureModel;
   const terrain=surface(G,observer,signal),rocks=flyby(signal,scene);
-  const manual=pilot(scene,observer,signal,terrain,G),motion=manual.state;
+  const manual=pilot(scene,observer,signal,terrain,G,lights),motion=manual.state;
   const nearby=neighbourhood(signal);
   const air=atmosphere(G,bodies[0],observer,manual,departureModel?.layers);
   const showBearings=bearings(G,observer,label,signal);
   const study=observations(G,terrain,signal);
+  // Space handles input outside the normal ground interaction loop.
+  let lookedAfterLanding=false;
+  const board={kind:'spaceRide',prompt:'Ride',enabled:false,label:'',use(){
+    if(!board.enabled||G.focus!==board||!terrain.walking||G.uiHold||G.mode!=='play')return false;
+    return G.sys.mount.manage(spacePet,'ride');
+  }};
+  G.interactables.push(board);
+  signal.addEventListener('abort',()=>{
+    if(G.focus===board)G.focus=null;
+    const i=G.interactables.indexOf(board);
+    if(i>=0)G.interactables.splice(i,1);
+  },{once:true});
   const nav=navigation(G,observer,terrain,signal,label,body=>{
     // The camera is already at the rendered viewpoint, including after
     // inspecting a body from Maps. Continue from it without a relocation.
@@ -399,7 +428,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     piloting=true;
     attitude.setFromQuaternion(camera.quaternion,'YXZ');
     yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
-    if(terrain.walking&&G.player.ride?.rocket)G.sys.mount?.dismount();
   }
   if(current.pin&&restored){restoreView(restored);restored=null;}
   function linkView(){
@@ -475,7 +503,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     lastClock=performance.now()+4000;
   }
   function ensureRide(){
-    if(!G.player.ride?.space)G.sys.mount?.rideVehicle(rocket,'rocket');
+    if(!G.player.ride?.space)G.sys.mount?.manage(spacePet,'ride');
     if(G.player.ride?.space)G.player.ride.takingOff=false;
   }
   async function travel(body,spawn=false,site=null) {
@@ -567,6 +595,8 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   }
   function input(dt){
     const it=G.intent;
+    if(terrain.walking&&it.lookY)lookedAfterLanding=true;
+    if(it.interact&&G.focus===board){board.use();return;}
     if(study.input(it))return;
     nav.input(it);
     motion.boost=it.boost;
@@ -636,7 +666,11 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const source=body.id==='Moon'?t('space.moonTemp','Estimated surface temperature · Sun angle · NASA Moon Facts'):
       body.id==='Sun'?'NASA · Photosphere':['Jupiter','Saturn','Uranus','Neptune'].includes(body.id)?
       'NASA · Mean at 1 bar':'NASA · Mean surface temperature';
-    const range=piloting||flight?(gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))):'';
+    // On foot clearance is always zero. Report signed terrain elevation
+    // relative to each data set’s datum, retaining clearance in flight.
+    const range=terrain.walking&&terrain.body===body&&elevationSources[body.id]?
+      shortDistance((terrain.floor-body.radius)*1000):
+      piloting||flight?(gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))):'';
     return {body,temp,source,range};
   }
   let lens=1,sonic=false,luminal=false;
@@ -682,8 +716,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const localBodies=nearby(now,observer,bodies,nav.target||current);
     if(departing){
       air.start(eye,date);departing=false;piloting=true;refresh();
-      // Compile the distant scene during the last fully local frames.
-      renderer.compileAsync?.(scene,camera).catch(()=>{});
     }
     if(!model&&world&&eye){renderer.render(world,eye);return;}
     if(model&&now>=nextLocalCheck&&(!air.active||air.height>1.5)){
@@ -773,7 +805,11 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
           attitude.setFromQuaternion(camera.quaternion,'YXZ');yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
           if(terrain.walking&&!wasWalking)milestone=terrain.body.id==='Moon'?'moonwalker':terrain.body.id==='Mars'?'martian':null;
         }
-        if(terrain.walking&&!wasWalking&&G.player.ride?.rocket)G.sys.mount.dismount();
+        if(terrain.walking&&!wasWalking){
+          lookedAfterLanding=false;
+          G.sys.mount?.dismount();
+          if(!summoned())G.sys.mount?.manage(spacePet,'summon');
+        }
         wasWalking=terrain.walking;
         if(before!==motion.near)refresh();
         if(G.sys.real&&!air.active&&motion.near?.id==='Earth'&&
@@ -842,6 +878,15 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       terrain.walking||((focus===subject||!focus&&terrain.body===subject)&&
         observer.distanceTo(position(subject,date))<(subject.type==='hole'?25:7)*subject.radius));
     nav.offer(!model||busy||flight||feature||inspect?null:piloting?focus:current,date);
+    // Look down to inspect the ground. At normal walking pitch offer the bear.
+    if(G.focus===board)G.focus=null;
+    board.enabled=terrain.walking&&!G.player.ride?.space&&!!G.sys.mount&&!busy&&!flight&&
+      !nav.target&&!G.uiHold&&G.mode==='play'&&
+      (!lookedAfterLanding||normal.set(0,0,-1).applyQuaternion(camera.quaternion).dot(terrain.up)>-.55);
+    if(board.enabled){
+      board.label=G.world.stable?.names?.[spacePet]||t('pets.bear','Galactic Bear');
+      G.focus=board;
+    }
     study.offer(camera,model&&(piloting||inspect)&&!busy&&!flight&&!nav.target,inspect?subject:null,factor);
     if(air.active){
       if(air.render(renderer,world,eye,scene,camera,dt,date,bodies[1],pose,direct,current===bodies[0]?model:manual.meshes.get(bodies[0])))return;
@@ -849,7 +894,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(!chase)prepareChase();
     bear.visible=!!summoned();
     const riding=bear.visible&&G.player.ride?.space&&!G.player.ride.rocket;
-    ship.visible=!riding;
 
     if(bear.visible&&!riding){
       bear.position.copy(pose.companion);
@@ -857,9 +901,9 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       bear.userData.animate(pose.time,pose.power);
     }
     if(riding)rider??=flightRider(bear);
-    // Keep the feature alive during an inspection. The ship, navigation
+    // Keep the feature alive during an inspection. Navigation
     // and physics remain paused with every other Examine dialogue.
-    if(terrain.draw(renderer,camera,solarDt,ship,bear,riding,chase,rider,pose))return;
+    if(terrain.draw(renderer,camera,solarDt,bear,riding,chase,rider,pose))return;
     // A luminous disc fills more of the hull's sky throughout approach.
     const glow=photosphere(terrain.body)?Math.pow(terrain.body.radius/
       (terrain.body.radius+Math.max(0,terrain.height)),2):0;
@@ -886,10 +930,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     get navigating(){return !!nav.target||nav.holding;},
     get canDescend(){return canDescend();},
     get earthMap(){return earthMap;},
-    rideRocket(){
-      G.sys.mount?.rideVehicle(rocket,'rocket');
-      if(terrain.walking&&G.player.ride?.rocket)G.player.ride.takingOff=true;
-    },
     get elevation(){return air.active?air.elevation:undefined;},
 
     get airborne(){return !terrain.walking;},
@@ -911,7 +951,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       }
       const place=!body?region():body.id==='Earth'?t('space.orbit','Orbit'):label(body);
       const detail=flight?rateText(flight.rate||0)+' · '+Math.round(flight.t*100)+'%':
-        piloting?(motion.free?(motion.orbit?t('space.boundOrbit','Orbit'):t('space.freeFall','Free fall'))+' · ':'')+rateText(motion.rate):busy||lastClock>performance.now()?ui.status.textContent:atlas.nearest();
+        terrain.walking?rateText(terrain.walkRate):piloting?(motion.free?(motion.orbit?t('space.boundOrbit','Orbit'):t('space.freeFall','Free fall'))+' · ':'')+rateText(motion.rate):busy||lastClock>performance.now()?ui.status.textContent:atlas.nearest();
       const context=range?range:flight?compactLy(observer.distanceTo(flight.end)):
         piloting&&!body?(observer.length()>.99*HORIZON?compactLy(observer.length())+' '+t('space.fromEarth','from Earth'):
           compactLy(observer.length())+' '+t('space.fromSun','from Sun')):place!==region()?region():'';
@@ -938,7 +978,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   };
   if(link?.spawn?.craft)ui.orbiters();
   if(departing){
-    model=departureModel.mesh;scene.add(model);
+    model=departureModel.mesh;
   }
   const initial=departing||current.pin?Promise.resolve(refresh()):travel(current,false,link?.place);
   function localCatalog(){
@@ -971,7 +1011,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     known.add(body.id);
     if(!bodies.some(b=>b.id===body.id)){bodies.push(body);add(body);}
   }
-  field=regionalSky(scene,signal,register,true);
+  field=regionalSky(scene,signal,register,true,departureModel?.stars);
   const routes=Promise.allSettled([
     data('routes',signal).then(rows=>{if(!signal.aborted)for(const row of rows)register(starRow(row));}),
     data('galaxies',signal).then(rows=>{

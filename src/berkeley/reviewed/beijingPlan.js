@@ -91,10 +91,24 @@ balustrade((turnWest+east[0].head)/2,turnSouth-.5,east[0].head-turnWest,false,3,
 const middleEnd=east[1].axis-east[1].clear/2-curb
 balustrade((east[2].toe+middleEnd)/2,east[1].head-.5,middleEnd-east[2].toe,false,6,true)
 
+// East public lane of the main stair, clear of the axial relief and
+// the cheeks. Same section for tread boxes, approach map and height.
+const lane=11,clearLane=6.2
+const flightFace=tier=>59-going+(2-tier)*8
 // Use the walkable strip only, never the inclined guards. Share the
 // elevation query with both the teleport and ordinary terrain sampler.
 hall.eastWalk=(u,v)=>{
   const x=u*c+v*s,z=v*c-u*s
+  // The DEM is the bare court. Give arrivals the mounted upper paving
+  // south of the hall, short of its stair cheeks and imperial stone.
+  if(Math.abs(x)<26&&z>=back&&z<59-going)return 6+steps*rise
+  if(Math.abs(x-lane)<clearLane/2-.32&&z>=flightFace(2)){
+    for(let tier=2;tier>=0;tier--){
+      const face=flightFace(tier)
+      if(z<face+steps*going)
+        return 3*tier+rise*(steps-Math.max(0,Math.floor((z-face)/going)))
+    }
+  }
   if(x<26||x>54||z<29||z>44)return
   for(const f of east){
     const along=f.west?x:z,across=f.west?z:x
@@ -112,6 +126,42 @@ hall.walkMap=(ctx,x,z)=>{
   ctx.translate(x,z)
   ctx.rotate(angle)
   ctx.lineJoin='round'
+  // Zhongzuomen is down in the court. The fire wall stays continuous
+  // across the high terrace. OFM 14/13489/6207 paths 427405600 and
+  // 14514647162/72. Show paving across the two open courts, leaving
+  // the actual gate and both live door marks to the visit owner.
+  ctx.fillStyle='#e1d7c4'
+  ctx.fillRect(lane-clearLane/2,52,clearLane,flightFace(0)+steps*going-52)
+  ctx.fillStyle='#827663'
+  for(let t=0;t<3;t++)for(let j=0;j<steps;j+=3)
+    ctx.fillRect(lane-clearLane/2,flightFace(t)+j*going,clearLane,.34)
+  // Preserve the separate alignment of the gate, not the hall yaw.
+  const gx=77.28*c+9.71*s,gz=9.71*c-77.28*s,turn=-.0293-angle
+  const mouth=v=>[gx-v*Math.sin(turn),gz+v*Math.cos(turn)]
+  const path=(...points)=>{
+    ctx.beginPath()
+    ctx.moveTo(...points[0])
+    for(const p of points.slice(1))ctx.lineTo(...p)
+    ctx.lineWidth=2.4
+    ctx.strokeStyle='#eee5d0'
+    ctx.stroke()
+  }
+  path([lane,flightFace(0)+steps*going],[lane,84],[63.1,84],[63.1,51.6],[76.9,51.5],mouth(27.55))
+  path(mouth(-27.55),[75.9,-33.8],[75.6,-58.5],[43.2,-58.45])
+  ctx.save()
+  ctx.translate(gx,gz)
+  ctx.rotate(turn)
+  for(const k of [-1,1]){
+    ctx.fillStyle='#e1d7c4'
+    ctx.fillRect(-5.72,k>0?10.55:-27.55,11.44,17)
+    ctx.fillRect(-11.68,k>0?7.9:-10.55,23.36,2.65)
+    ctx.fillStyle='#827663'
+    for(const side of [-1,1]){
+      ctx.fillRect(side*5.52-.20,k>0?10.55:-27.55,.4,17)
+      ctx.fillRect(side>0?5.72:-11.68,k*10.29-.26,5.96,.52)
+    }
+  }
+  ctx.restore()
   const [a,b,d]=east
   ctx.beginPath()
   ctx.moveTo(a.toe,a.axis)
@@ -137,7 +187,7 @@ hall.walkMap=(ctx,x,z)=>{
 }
 
 for (let tier=0; tier<3; tier++) {
-  const face = 59 - going + (2-tier)*8, base = tier*3;
+  const face = flightFace(tier), base = tier*3;
   const span = width - tier*2;
   // The deck itself forms the last riser. No coincident tread on its top.
   const landing = face + going, floor = base + steps*rise;
