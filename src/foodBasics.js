@@ -48,13 +48,40 @@ function plate(form,{root,oval,disk,hoop,loaf,add,cream,teal,gold}){
           const a=i*Math.PI/18;
           oval(i%3?0x542211:0x773017,.728*Math.sin(a),.607+j*.22,.728*Math.cos(a),.084,.078+.015*Math.sin(7*a),.077);
         }
-        if(form!=='hamburger')loaf(0xffba12,0,.712+j*.22,0,1.27,.046,1.27).rotation.y=.51+j*.6;
+        if(form!=='hamburger'){
+          // The four unsupported corners soften down over the edge of the patty.
+          const slice=new T.BoxGeometry(1.31,.044,1.31,14,1,14);
+          const p=slice.attributes.position;
+          for(let k=0;k<p.count;k++){
+            const x=p.getX(k),z=p.getZ(k),r=Math.hypot(x,z);
+            const over=Math.max(0,r-.733);
+            const pull=1-2.8*over*over;
+            p.setXYZ(k,x*pull,p.getY(k)-4.8*over*over,z*pull);
+          }
+          slice.computeVertexNormals();
+          add(slice,0xffb012,0,.722+j*.22,0).rotation.y=.51+j*.6;
+        }
       }
       const h=.525+count*.22;
       const bun=[[0,0],[.72,0],[.79,.04],[.816,.109],[.786,.187],[.705,.26],[.58,.323],[.4,.37],[.23,.393],[0,.402]];
-      add(new T.LatheGeometry(bun.map(p=>new T.Vector2(...p)),40),0xde7824,0,h,0);
-      hoop(0xffbb59,0,h+.063,0,.788,.023);
-      spots(33,(x,z,i)=>oval(cream,x*.63,h+.414-.108*(x*x+z*z),z*.63,.044,.014,.021).rotation.y=i);
+      const crown=new T.LatheGeometry(bun.map(p=>new T.Vector2(...p)),64);
+      const colors=[],p=crown.attributes.position;
+      const toast=[0x9b451b,0xc46a25,0xf8b651,0xffc468,0xf9a242,0xe67c23,0xd5691e,0xcf601a,0xc75918,0xb85118];
+      for(let k=0;k<p.count;k++){
+        const x=p.getX(k),z=p.getZ(k),v=p.getY(k);
+        const brown=Math.sin(17*x+5*z)*Math.cos(24*z-x);
+        const tint=new T.Color(toast[k%bun.length]).multiplyScalar(1+.114*brown);
+        colors.push(tint.r,tint.g,tint.b);
+        p.setY(k,v+.009*brown*v/.402);
+      }
+      crown.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      crown.computeVertexNormals();
+      add(crown,0xffffff,0,h,0);
+      spots(48,(x,z,i)=>{
+        const r=Math.hypot(x,z)*.69;
+        const seed=oval(i%3?cream:0xffcc75,x*.69,h+.412-.23*r*r-.15*r**4,z*.69,.043,.014,.02);
+        seed.rotation.set(-.46*z,i,.46*x,'ZXY');
+      });
       root.userData.pitch=.33;
       root.userData.center=.57;
       break;
@@ -112,20 +139,84 @@ function plate(form,{root,oval,disk,hoop,loaf,add,cream,teal,gold}){
       }
       sauce(.792,.08,shrimp?beef:red);break;
     }
-    case 'lanzhou-beef':case 'spicy-noodles':case 'bone-noodles':{
+    // Ryomyong Street serving, Jan 2025. The pancake lies over radial
+    // shreds of chicken and mushrooms, with the rice just above the stock.
+    // https://exploredprk.com/cuisine/traditional-korean-dish-pyongyang-onban/
+    case 'pyongyang-onban':{
+      const bowl=[[0,.12],[.5,.12],[.53,.18],[.68,.22],[.81,.32],[.95,.57],[1,.74],[1.01,.81],
+        [1,.83],[.974,.83],[.957,.798],[.937,.7],[.9,.59],[.82,.47],[0,.47]];
+      add(new T.LatheGeometry(bowl.map(p=>new T.Vector2(...p)),64),0xfaf9f1,0,0,0);
+      disk(0xd9bb83,0,.592,0,.901,.026);
+      oval(0xfff8dd,0,.558,0,.722,.244,.71);
+      for(let i=0;i<54;i++){
+        const a=i*2.4,r=.56+.134*(i%7)/6;
+        oval(i%2?cream:0xfff9e9,r*Math.sin(a),.568+.24*Math.sqrt(1-r*r/.52),r*Math.cos(a),.048,.022,.019).rotation.y=a;
+      }
+      // Low, tapered fans. Brown mushroom slices occupy two sectors.
+      for(let i=0;i<40;i++){
+        const a=i*Math.PI/20,mushroom=Math.abs(Math.sin(a))<.34;
+        const tone=(mushroom?[0x794327,0xb67a40,0x8a4b22]:[0xe3b18b,0xf2cbac,0xd59b76])[i%3];
+        const r=.528+.029*Math.cos(i*7),h=.744+.032*Math.sin(i*4);
+        const slice=oval(tone,r*Math.sin(a),h,r*Math.cos(a),.069,.042,.306);
+        slice.rotation.set(.38,a,.17*Math.sin(i),'YXZ');
+        if(!mushroom){
+          const strand=oval(i%2?0xffe1c1:0xf0c19d,r*Math.sin(a),h+.036,r*Math.cos(a),.015,.013,.263);
+          strand.rotation.set(.38,a+.09*Math.sin(i),0,'YXZ');
+        }
+      }
+      // Radially uneven, lightly browned edge around a thin mung bean cake.
+      const rings=[[0,-.022],[.47,-.022],[.475,.009],[.47,.022]];
+      for(let i=9;i>=0;i--)rings.push([.047*i,.022]);
+      const cake=new T.LatheGeometry(rings.map(p=>new T.Vector2(...p)),48);
+      const points=cake.attributes.position;
+      for(let i=0;i<points.count;i++){
+        const x=points.getX(i),z=points.getZ(i),a=Math.atan2(x,z);
+        const k=1+.04*Math.cos(3*a)+.025*Math.sin(5*a)+.009*Math.cos(17*a);
+        points.setXYZ(i,k*x,points.getY(i)-.31*(x*x+z*z),k*z);
+      }
+      cake.computeVertexNormals();
+      add(cake,0xdca32e,0,.914,0);
+      spots(78,(x,z,i)=>{
+        const r=.442;
+        oval(i%4?0xbf7a19:0xf4c955,x*r,.937-.31*r*r*(x*x+z*z),z*r,.008+i%4*.003,.004,.009);
+      });
+      // Fine shreds of cooked egg over the centre.
+      for(let i=0;i<27;i++){
+        const a=i*2.4,r=.102*(1-i/28);
+        const egg=oval(i%3?0xffcf32:0xffeca3,r*Math.sin(a),.94+.003*i,r*Math.cos(a),.012,.011,.098-.001*i);
+        egg.rotation.set(.21*Math.sin(i),a+1.53,.12,'YXZ');
+      }
+      root.userData.center=.55;root.userData.pitch=.76;
+      break;
+    }
+    // https://ich.unesco.org/en/RL/pyongyang-raengmyon-custom-01695
+    case 'pyongyang-raengmyon':case 'lanzhou-beef':case 'spicy-noodles':case 'bone-noodles':{
+      const cold=form==='pyongyang-raengmyon';
       const spicy=form==='spicy-noodles',bone=form==='bone-noodles';
       const profile=[[0,.12],[.54,.12],[.57,.17],[.72,.23],[.89,.4],[1,.67],[1.02,.77],[.965,.77],[.94,.68],[0,.68]];
-      add(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),48),0x174862,0,0,0);
+      add(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),48),cold?0xc89545:0x174862,0,0,0);
       hoop(cream,0,.77,0,.997,.033);
       hoop(gold,0,.695,0,1.006,.012);
-      disk(spicy?0x932e10:0xb75517,0,.708,0,.96,.042);
-      spots(36,(x,z,i)=>oval(i%3?0xf08b1b:0xab300e,x*.89,.731,z*.89,.049,.004,.027));
+      disk(cold?0xdbaf70:spicy?0x932e10:0xb75517,0,.708,0,.96,.042);
+      if(!cold)spots(36,(x,z,i)=>oval(i%3?0xf08b1b:0xab300e,x*.89,.731,z*.89,.049,.004,.027));
       for(let i=0;i<10;i++){
         const path=Array.from({length:24},(_,j)=>{
           const a=j*.34+i*1.7,r=.38+.036*i+.065*Math.sin(4*a+i);
           return new T.Vector3(r*Math.cos(a),.761+.048*Math.sin(a*3+i)+i*.004,r*Math.sin(a)*.89);
         });
-        add(new T.TubeGeometry(new T.CatmullRomCurve3(path),64,.029,5,false),i%2?0xffdf8b:cream,0,0,0);
+        add(new T.TubeGeometry(new T.CatmullRomCurve3(path),64,cold?.019:.029,5,false),cold?(i%2?0x907156:0x695140):i%2?0xffdf8b:cream,0,0,0);
+      }
+      if(cold){
+        for(let i=0;i<5;i++){
+          oval(0x996044,-.5+i*.09,.86+i*.018,-.32,.16,.04,.29).rotation.y=-.48;
+          loaf(i%2?green:0xbada72,.31+i*.05,.86+i*.023,-.2,.045,.045,.58).rotation.y=.65;
+          oval(0xfaf0c6,-.52+i*.056,.86+i*.02,.27,.085,.039,.27).rotation.y=-.7;
+          loaf(i%2?red:0xf08e42,.32+i*.055,.86+i*.022,.31,.135,.045,.29).rotation.y=.4*i;
+        }
+        oval(cream,0,.975,0,.24,.105,.29);
+        oval(gold,0,1.064,0,.126,.031,.13);
+        root.userData.center=.52;root.userData.pitch=.84;
+        break;
       }
       if(spicy){
         spots(72,(x,z,i)=>oval([beef,0xa8390e,0xcd4813][i%3],x*.56,.989-.12*(x*x+z*z),z*.49,.108,.069,.078).rotation.y=i);

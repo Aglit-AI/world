@@ -206,7 +206,33 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
   // rim, lowering the interior only to the surface available in the cell.
   function bowl(a,b,r,h,sectors,rot){
     const P=(t,v,extra=0)=>[a+v*r*sin(t),.071+(h-.071)*(1-Math.sqrt(Math.max(0,1-v*v)))+extra,b+v*r*cos(t)];
-    disk(a,b,-.188,.241,r*1.076,slate,r*1.072,28);
+    // Only the two Kapali and two Jai Prakash bowls. On the 10 m
+    // triangulation, a linear patch reaches its extrema at perimeter
+    // vertices, triangle-edge cuts or an enclosed grid vertex. Retain
+    // the level bowl, scales and crosshairs as a single rigid assembly.
+    const first=vertices.length,R=r*1.076,X=x+a,Z=z+b;
+    let low=grade(a,b),lift=low;
+    const sample=(u,v)=>{
+      const y=grade(a+u,b+v);
+      low=Math.min(low,y);lift=Math.max(lift,y);
+    };
+    let u=0,v=R;
+    for(let i=1;i<=28;i++){
+      const U=R*sin(i*tau/28),V=R*cos(i*tau/28);
+      sample(U,V);
+      // Each side is shorter than one grid interval on all three axes.
+      const cut=(start,end)=>{
+        if(start===end)return;
+        const t=(Math.ceil(Math.min(start,end)/10)*10-start)/(end-start);
+        if(t>0&&t<1)sample(u+t*(U-u),v+t*(V-v));
+      };
+      cut(X+u,X+U);cut(Z+v,Z+V);cut(X+Z+u+v,X+Z+U+V);
+      u=U;v=V;
+    }
+    const gx=Math.round(X/10)*10-X,gz=Math.round(Z/10)*10-Z;
+    if(gx*gx+gz*gz<R*R)sample(gx,gz);
+    const toe=low-lift-.188;
+    disk(a,b,toe,.053-toe,R,slate,r*1.072,28);
     const n=sectors||1,da=tau/n,w=sectors?.519:1;
     for(let j=0;j<n;j++){
       const T=u=>rot+(j+u*w)*da;
@@ -224,7 +250,10 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       const p=P(k,1,.021),q=P(k+PI,1,.021);bar(p,q,.013,.013,slate);
     }
     disk(a,b,h+.016,.027,.062,graphite,.063,12);
-    post(a,b,r,h);
+    for(let i=first+1;i<vertices.length;i+=3)vertices[i]+=lift;
+    post(a,b,r*1.072,lift+.053,-Infinity,'smooth');
+    post(a,b,r,lift+h);
+    return lift;
   }
   switch(id){
     case 'deccan-1431104888':{
@@ -517,7 +546,32 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'deccan-5846373585':{
-      frame(0,0,2.509);
+      frame(0,0,hillYaw);
+      // SoC 2020 Annex B, job 460. The paving at the foot joins
+      // the surrounding esplanade. Fit the existing grade at the edges.
+      const edge=9.257;
+      for(let i=-12;i<12;i++){
+        const u=i*1.2;
+        for(let j=0;j<3;j++){
+          const b=edge+j;
+          const corner=(x,z)=>[x,grade(x,z)+.094,z];
+          const A=corner(u,b),B=corner(u+1.2,b),C=corner(u+1.2,b+1),D=corner(u,b+1);
+          const tint=['#c3b9aa','#bfb6a8','#c8beae'][(i+12+j)%3];
+          face([A,D,C],tint);face([A,C,B],tint);
+          if(store){
+            const C0=cos(hillYaw),S0=sin(hillYaw),Y=base+offset.y;
+            const X=x+offset.x+(u+.6)*C0+(b+.5)*S0,Z=z+offset.z+(b+.5)*C0-(u+.6)*S0;
+            store.add(handBox(X,Z,.6,.5,hillYaw,Y+Math.min(A[1],B[1],C[1],D[1])-.17,
+              Y+Math.max(A[1],B[1],C[1],D[1]),'smooth',{fixed:true,noGrip:true,
+                sampleTop(a,d){
+                  const h=.5+((a-X)*C0-(d-Z)*S0)/1.2,k=.5+(a-X)*S0+(d-Z)*C0;
+                  return Y+(h>k?(1-h)*A[1]+(h-k)*B[1]+k*C[1]:
+                    (1-k)*A[1]+(k-h)*D[1]+h*C[1]);
+                }
+              }));
+          }
+        }
+      }
       const turf='#798753',cast='#b9b09e',seam='#948f86';
       ramp(0,0,37.718,18.514,6.345,.096,cast);
       for(let i=0;i<4;i++){
@@ -525,8 +579,10 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         ramp(0,b+.587,37.949,1.181,6.397-i*.394,6.002-i*.394,turf);
       }
       const p=(a,b)=>[a,3.244-.33754*b,b];
-      for(let j=-15;j<=15;j++)bar(p(j*1.21,-4.567),p(j*1.21,9.132),.033,.036,seam);
-      for(let j=0;j<11;j++)bar(p(-18.801,9.052-j*1.322),p(18.801,9.052-j*1.322),.033,.036,seam);
+      // 0.60 x 1.20 m shuttering module measured on the inclined face.
+      for(let j=-15;j<=15;j++)bar(p(j*1.2,-4.567),p(j*1.2,9.132),.023,.036,seam);
+      const spacing=.60/Math.hypot(1,.33754);
+      for(let j=0;j<=24;j++)bar(p(-18.801,9.052-j*spacing),p(18.801,9.052-j*spacing),.023,.036,seam);
       const line=(u,v)=>{
         const a=u*2*PI;
         const [x,y,z]=p(-17.192+34.384*u,2.213+5.606*sin(a)+v*.419);
@@ -538,18 +594,52 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'deccan-10593797001':{
-      const angle=.643,cast='#bcb6a8',rim='#918a7c';
+      // Chandigarh 2020 SoC Annex C, wall and ramp plan and four
+      // site views. Keep surveyed pin and existing approximate bounds.
+      const angle=memorialYaw,cast='#bcb6a8',rim='#918a7c';
       frame(0,0,angle);
-      // A long walk up to the 12-foot platform and two perpendicular
-      // descending flights. Keep the open centre free of proposed additions.
-      ramp(8.203,0,2.777,19.287,3.652,1.837,cast);
-      slab(8.203,-8.234,2.79,2.781,3.6576,cast);
-      frame(0,0,angle+PI/2);
-      ramp(8.235,-3.157,2.778,21.861,.036,3.6576,cast);
-      ramp(-8.235,.011,2.777,19.212,.031,1.842,cast);
-      frame(0,0,angle);
+      const inner=6.846,outer=9.624,peak=3.6576,turn=peak/2;
+      const sandstone=['#a66e57','#b37e63','#aa775e','#b68269'];
+      // The three slopes used to overlap at the elbows. Rectangles
+      // abut at their actual landing levels, including in the solid store.
+      function walk(l,r,n,f,start,end,alongZ=false){
+        const w=r-l,d=f-n,u=(l+r)/2,v=(n+f)/2;
+        const h=(a,b)=>start+(end-start)*(alongZ?(b-n)/d:(a-l)/w);
+        const pt=(a,b)=>[a,h(a,b),b];
+        const corners=[[l,n],[r,n],[r,f],[l,f]];
+        const bottom=Math.min(-.145,...corners.map(([a,b])=>grade(a,b)-.15));
+        for(let i=0;i<4;i++){
+          const [a,b]=corners[i],[c,e]=corners[(i+1)%4];
+          // No transverse cheek between consecutive runs and landings.
+          const internal=(n===-outer&&l===inner&&(i===2||i===3))||
+            (f===outer&&n===inner&&l===inner&&(i===0||i===3))||
+            (alongZ&&(i===0||i===2))||(l<inner&&i===1);
+          if(!internal)face([[a,bottom,b],[c,bottom,e],pt(c,e),pt(a,b)],cast);
+        }
+        const nx=Math.max(1,Math.round(w/.72)),nz=Math.max(1,Math.round(d/.72));
+        for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+          const a=l+w*i/nx,b=n+d*j/nz,c=l+w*(i+1)/nx,e=n+d*(j+1)/nz;
+          const coping=alongZ?(i===0||i===nx-1):(j===0||j===nz-1);
+          face([pt(a,b),pt(a,e),pt(c,e),pt(c,b)],coping?'#bda48e':sandstone[(i+3*j)%4]);
+        }
+        if(!store)return;
+        const C=cos(angle),S=sin(angle);
+        const X=x+offset.x+u*C+v*S,Z=z+offset.z+v*C-u*S,Y=base+offset.y;
+        store.add(handBox(X,Z,w/2,d/2,angle,Y+bottom,Y+Math.max(start,end),'smooth',{
+          fixed:true,noGrip:true,sampleTop(A,B){
+            const dx=A-X,dz=B-Z;
+            return Y+h(u+dx*C-dz*S,v+dx*S+dz*C);
+          }
+        }));
+      }
+      const toe=(u,v)=>grade(u,v)+.094;
+      walk(-14.0875,inner,-outer,-inner,toe(-14.0875,-8.235),peak);
+      walk(inner,outer,-outer,-inner,peak,peak);
+      walk(inner,outer,-inner,inner,peak,turn,true);
+      walk(inner,outer,inner,outer,turn,turn);
+      walk(-9.595,inner,inner,outer,toe(-9.595,8.235),turn);
       // Low-relief wheel on the courtyard wall.
-      const [cx,cy,cz]=[2.621,1.283,-6.821];
+      const [cx,cy,cz]=[2.621,1.283,-6.85];
       band(cx,cy,cz,.829,.829,.091,.074,rim,36);
       around(24,t=>bar([cx,cy,cz],[cx+.789*sin(t),cy+.789*cos(t),cz],.033,.072,rim));
       beam([cx,cy,cz-.086],[cx,cy,cz+.093],.154,rim,.153,16);
@@ -1236,12 +1326,17 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
     case 'deccan-10891551241':{
       for(let k of sides){
         const a=-.046*k,b=k*4.521;
-        bowl(a,b,2.667,1.484,6,k<0?0:PI/6);
+        const lift=bowl(a,b,2.667,1.484,6,k<0?0:PI/6);
         for(let j=0;j<6;j++){
           const t=j*tau/6+(k<0?0:PI/6)+.799;
           for(let n=0;n<5;n++){
             const r=1.823+.241*n;
-            block(a+r*sin(t),.211+n*.206,b+r*cos(t),.766,.21,.248,shade,t);
+            // Seat the lowest course on the disk. Keep every previous
+            // tread top relative to its own rim, including the outer lip.
+            const u=a+r*sin(t),v=b+r*cos(t),top=lift+.316+n*.206;
+            const bottom=n?top-.21:lift+.053;
+            block(u,(bottom+top)/2,v,.766,top-bottom,.248,shade,t);
+            if(n>=3)contact(u,v,.766,.248,top,t,bottom);
           }
         }
       }
@@ -1267,13 +1362,47 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
     }
     case 'deccan-1172205346':{
       for(let k of sides){
-        frame(k*11.476,k*.218,k>0?.261799:0);
-        const r=k>0?4.266:4.324;
-        disk(0,0,-.186,.266,r+.236,jShade,r+.226,36);
-        disk(0,0,.074,r,.271,Jaipur,.264,16);post(0,0,.278,r);
+        const dx=k*11.476,dz=k*.218,angle=k>0?.261799:0;
+        frame(dx,dz,angle);
+        const r=k>0?4.266:4.324,outer=r+.236,inner=r-.166;
+        // The mesh origin is between the two instruments. Fit each level
+        // masonry base independently on every terrain-driven block bake.
+        // Sample the lip and inside the disk. Bury the toe below low grade.
+        let low=grade(0,0),lift=low;
+        around(72,a=>{
+          for(const radius of [outer*.5,outer]){
+            const y=grade(radius*sin(a),radius*cos(a));
+            low=Math.min(low,y);lift=Math.max(lift,y);
+          }
+        });
+        // A ten-metre terrain vertex can also fall inside this disk.
+        const gx=Math.round((x+dx)/10)*10,gz=Math.round((z+dz)/10)*10;
+        if(Math.hypot(gx-x-dx,gz-z-dz)<outer){
+          const y=ground(gx,gz)-base;
+          low=Math.min(low,y);lift=Math.max(lift,y);
+        }
+        const first=vertices.length,toe=low-lift-.186;
+        disk(0,0,toe,.08-toe,outer,jShade,r+.226,36);
+        disk(0,0,.074,r,.271,Jaipur,.264,16);
+        post(0,0,.278,lift+.074+r);
+        if(store){
+          const X=x+offset.x+dx,Z=z+offset.z+dz,Y=offset.y+base+lift;
+          // Twelve raised marble sectors, alternating with open strips of
+          // the lower disk. The .342 m step stays below the .45 m walk limit.
+          const period=tau/12;
+          store.add(handRound(X,Z,r+.226,-Infinity,Y+.422,'smooth',{
+            fixed:true,noGrip:true,stair:true,
+            sampleTop(px,pz){
+              if(Math.hypot(px-X,pz-Z)>inner)return Y+.08;
+              const a=Math.atan2(px-X,pz-Z)-angle;
+              return Y+(a-Math.floor(a/period)*period<.261799 ? .422 : .08);
+            }
+          }));
+        }
         around(12,a=>{
           const p=(u,y,t)=>radial(a+u*.261799,t,y);
           grid(3,1,(u,v)=>p(u,.422,v*(r-.166)),marble);
+          for(const side of [0,1])grid(1,1,(u,v)=>p(side,.08+.342*u,v*inner),cream);
           grid(3,1,(u,v)=>p(u,.422+v*(r-.319),r-.166),cream);
           grid(3,1,(u,v)=>p(u,.069+v*(r+.034),r+.171),Jaipur);
           grid(3,1,(u,v)=>p(u,r+.103,r-.166+.337*v),white);
@@ -1282,8 +1411,11 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
             grid(3,1,(u,v)=>p(u,.433,.562*j+.024*v),tick);
             grid(3,1,(u,v)=>p(u,.563*j+.025*v,r-.179),tick);
           }
-          contact(r*sin(a+.131),r*cos(a+.131),r*.262,.402,r+.103,a+.131);
+          contact(r*sin(a+.131),r*cos(a+.131),r*.262,.402,lift+r+.103,a+.131);
         });
+        // Only this twin's mesh vertices. Contact heights above already
+        // include its grade offset in the sculpture's shared frame.
+        for(let i=first+1;i<vertices.length;i+=3)vertices[i]+=lift;
       }
       break;
     }
@@ -1780,11 +1912,19 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
 // perimeter remain part of their respective resident meshes.
 // Open Hand, OSM 1431104888. Mask only the concrete that is actually
 // present in the at-grade study. The trench has no verified section here.
+const hillYaw=2.509,memorialYaw=.643;
+const rotatedWalk=(angle,ring)=>ring.map(([u,v])=>[
+  u*cos(angle)+v*sin(angle),v*cos(angle)-u*sin(angle)]);
+const hillFoot=rotatedWalk(hillYaw,[[-14.4,9.257],[14.4,9.257],[14.4,12.257],[-14.4,12.257]]);
+const memorialWalk=rotatedWalk(memorialYaw,[[-14.0875,-9.624],[9.624,-9.624],
+  [9.624,9.624],[-9.595,9.624],[-9.595,6.846],[6.846,6.846],
+  [6.846,-6.846],[-14.0875,-6.846]]);
 const handYaw=.642,handWidth=7.3,handDepth=5.251;
 const handBase=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
   const u=i*handWidth/2,v=j*handDepth/2,c=cos(handYaw),s=sin(handYaw);
   return [u*c+v*s,v*c-u*s];
 });
-deccan.pavingOutline=id=>id==='deccan-1431104888'?handBase:
+deccan.pavingOutline=id=>id==='deccan-5846373585'?hillFoot:
+  id==='deccan-10593797001'?memorialWalk:id==='deccan-1431104888'?handBase:
   id==='deccan-5790192353'?towerApron:id==='deccan-102878289'?
   [[-20.2,-22.4],[20.2,-22.4],[20.2,21.3],[2.2,21.3],[2.2,22.65],[-2.2,22.65],[-2.2,21.3],[-20.2,21.3]]:null;

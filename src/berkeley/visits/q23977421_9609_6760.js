@@ -327,7 +327,10 @@ export function apply(data,frame,key,i,j){
   // No access to the pit. No changes to nile-sphinx or the parallel lower
   // path. No surveyed seats, electric lights, indoor floor or moving door.
   const runs=[],guards=[],details=[]
-  const skew=39/167
+  // OFM 1006503290, straight public walk only. Keep the fork and
+  // separate southern return on their mapped terrain. See photos above.
+  const west=352,skew=39/(519-west)
+  const axis=u=>3885+(u-519)*skew
   function strip(a,b,c,d,k,y0,y1,tint){
     const edge=u=>c+(u-b)*k
     const contains=(u,v)=>u>=a&&u<=b&&v>=edge(u)&&v<=edge(u)+(d-c)
@@ -356,14 +359,21 @@ export function apply(data,frame,key,i,j){
         block(u,v-.5,.32,m,h-.74,1.3,n%2?buff:chalk,0,true)
     }
     strip(519,526,3881,3892,0,top,top,3)
-    // First run follows the measured azimuth. The last bays meet the
-    // existing path at its sampled centre grade rather than ending in air.
-    const low=ground(...world(475,3885.5-44*skew))+.04
-    const ridge=Math.max(top,ground(...world(491,3885.5-28*skew))+.21)
-    for(let n=0;n<11;n++){
-      const b=519-4*n,c=3881-4*n*skew
-      const H=t=>t<=7?top+(ridge-top)*t/7:ridge+(low-ridge)*(t-7)/4
-      strip(b-4,b,c,c+9,skew,H(n+1),H(n),n)
+    // Terrace from the existing landing to the first surveyed bend.
+    // Use the same shared cross-sections for surface, walk and contacts.
+    // DEM supports an overall climb to the west, not exact paving heights.
+    const count=Math.ceil((519-west)/4)
+    const stations=Array.from({length:count+1},(_,n)=>{
+      const u=519-(519-west)*n/count,v=axis(u)
+      const center=ground(...world(u,v))
+      const high=Math.max(center,ground(...world(u,v-3)),ground(...world(u,v+3)))
+      const blend=Math.min(1,n/5),end=Math.min(1,(count-n)/4)
+      const height=Math.max(center+.105,top+(high+.14-top)*blend)
+      return {u,y:n===0?top:height*end+(center+.065)*(1-end)}
+    })
+    for(let n=0;n<count;n++){
+      const {u:b,y:y1}=stations[n],{u:a,y:y0}=stations[n+1]
+      strip(a,b,axis(b)-4,axis(b)+5,skew,y0,y1,n)
     }
     // Stone edging, continuous contact below the two rails. Keep both
     // the downhill branch and the west end unobstructed.
@@ -387,13 +397,23 @@ export function apply(data,frame,key,i,j){
     border(519,3881.4,525.6,3881.4,top,top,true)
     border(519,3889.6,519,3891.6,top,top,false)
     border(519,3891.6,521.35,3891.6,top,top,false)
+    // View-side ropes hang between the posts, not in free-standing
+    // short pieces. Tile spacing, rope sag and heights are estimates.
     for(const r of runs)if(r.k){
-      border(r.a,r.edge(r.a)+.4,r.b,r.c+.4,r.y0,r.y1,true)
+      const edge=u=>r.edge(u)+.4
+      const span=(r.b-r.a)*m*Math.hypot(1,skew)
+      const yaw=-Math.atan(skew)
+      const post=u=>block(u,edge(u),.105,.105,r.height(u)-.13,1.17,iron,yaw)
+      post(r.a)
+      if(r.b===519)post(r.b)
+      const [x,z]=world((r.a+r.b)/2,edge((r.a+r.b)/2))
+      const lo=Math.min(r.y0,r.y1)-.18
+      guards.push({x,z,w:span+.03,d:.16,lo,h:Math.max(r.y0,r.y1)+1.04-lo,yaw})
       border(r.a,r.edge(r.a)+8.6,r.b,r.c+8.6,r.y0,r.y1,false)
     }
   }
   function outside(u,v){
-    if(u<475||u>526||v<3870||v>3906)return
+    if(u<west||u>526||v<3842||v>3906)return
     return runs.find(r=>r.contains(u,v))
   }
   function contactLookout(store,offset,solid){
@@ -416,6 +436,25 @@ export function apply(data,frame,key,i,j){
         const [x,z]=world(u,r.edge(u)+t*(r.d-r.c))
         return [x,r.height(u)-drop,z]
       }
+      if(r.k){
+        // Square cord section. The two ends disappear into the posts.
+        const len=Math.hypot(1,skew)
+        for(const h of [.55,.94]){
+          let prev
+          for(let i=0;i<=4;i++){
+            const f=i/4,u=r.a+(r.b-r.a)*f
+            const [x,z]=world(u,r.edge(u)+.4)
+            const y=r.height(u)+h-.065*4*f*(1-f)
+            const section=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+              [x-a*.014*skew/len,y+b*.014,z+a*.014/len])
+            if(prev)for(let k=0;k<4;k++){
+              const j=(k+1)%4
+              quad(prev[k],section[k],section[j],prev[j],k===2?'#907856':'#604f39')
+            }
+            prev=section
+          }
+        }
+      }
       const rows=Math.ceil((r.d-r.c)*m/.93),cols=Math.ceil((r.b-r.a)*m/1.28)
       for(let n=0;n<rows;n++)for(let i=0;i<cols;i++){
         const u=r.a+i*(r.b-r.a)/cols,a=u+(r.b-r.a)/cols,t=n/rows,f=(n+1)/rows
@@ -424,7 +463,14 @@ export function apply(data,frame,key,i,j){
       // Face all exposed edges, including each south-facing stair riser.
       const ring=[[r.a,0],[r.a,1],[r.b,1],[r.b,0]]
       ring.forEach((p,i)=>{
-        if((i===0||i===2)&&r.k||i===3&&r.a===521.2)return
+        if(r.k&&(i===2||i===0&&r.a!==west)||i===3&&r.a===521.2)return
+        // Only the short exposed return below the upper landing needs
+        // facing. Its west edge above that return joins the first bay.
+        if(i===0&&r.a===519){
+          const f=9/(r.d-r.c)
+          quad(point(519,f),point(519,f,.85),point(519,1,.85),point(519,1),'#ae895d')
+          return
+        }
         if(i===1&&r.a===519){
           quad(point(519,1),point(519,1,.85),point(521.2,1,.85),point(521.2,1),'#ae895d')
           return
@@ -521,7 +567,7 @@ export function apply(data,frame,key,i,j){
     }}
   const art={...masonry,id,door,entryId:id+'-north',approach:11,pitch:-.08,
     blockedAt(x,z){
-      if(x<=X-83*m&&x>=X-135*m&&z<=Z+3*m&&z>=Z-36*m){
+      if(x<=X-83*m&&x>=X-(610-west)*m&&z<=Z+3*m&&z>=Z-63*m){
         for(const p of guards){
           const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z
           if(Math.abs(dx*c-dz*s)<=p.w/2&&Math.abs(dx*s+dz*c)<=p.d/2)return true

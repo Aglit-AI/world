@@ -504,7 +504,7 @@ export function sculpt(plan,coarse){
   positions.length=colors.length=0;
   const west=new T.Group();
   west.rotation.y=-plan.yaw;root.add(west);
-  nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse);
+  nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},coarse);
   root.rotation.y=plan.yaw;
   return root;
 }
@@ -684,6 +684,10 @@ function walkMap(ctx,cx,cz){
   for(const [x,z] of stops)ctx.fillRect(x-.14,z-.14,.28,.28);
   ctx.fillStyle='#466432';
   for(const [x,z] of grove)ctx.fillRect(x-.25,z-.25,.5,.5);
+  ctx.fillStyle='#8d8985';
+  for(const [l,r,a,b] of cyclePads)ctx.fillRect(l,a,r-l,b-a);
+  ctx.fillStyle='#524b45';
+  for(const [x,z,w,d] of cycleFixtures)ctx.fillRect(x-w/2,z-d/2,w,d);
   ctx.rotate(-gateYaw);
   ctx.fillStyle='#c6bca8';
   ctx.fillRect(bank.west,-halfFlight,-jamb-bank.west,2*halfFlight);
@@ -823,7 +827,22 @@ function axisZ(x){
   }
   return omoteAxis.at(-1)[1];
 }
+// OpenStreetMap contributors, OFM 20261227 tile 14371/6491.
+// Foot gate 11740378091 to the bicycle parking point (-70.4,24).
+// Estimated public aisle only. Stop before the service lane at z=29.
+// https://www.goriluckey.com/wp-content/uploads/DSC_0664-1.jpg
+// https://www.goriluckey.com/wp-content/uploads/DSC_0667-2.jpg
+const cyclePads=[[-70.35,-68.31,10.48,19.85],[-75.05,-68.31,19.85,24.94]];
+const parked=[[-74.33,23.46,0x963e39],[-73.43,23.48,0x4f7374],[-72.55,23.46,0x777369]];
+const cycleSign=[-67.55,10.71,.24,.15,1.57];
+const cycleFixtures=[
+  [-68.18,15.53,.25,8.68,2.73],
+  [-70.49,16.1,.26,6.96,1.09],
+  cycleSign,
+  ...parked.map(([x,z])=>[x,z,.53,1.82,1.05])
+];
 export function omoteHard(x,z,r=0){
+  if(cyclePads.some(([l,u,a,b])=>x>=l-r&&x<=u+r&&z>=a-r&&z<=b+r))return true;
   return x>=-147.47-r&&x<=-30.44+r&&Math.abs(z-axisZ(x))<=5.06+r;
 }
 const ichi={x:-136.705,z:9.765,yaw:Math.atan2(.71,11.49)};
@@ -858,6 +877,7 @@ function omoteRings(){
       [x+(a*w*c+b*d*s)/2,z+(b*d*c-a*w*s)/2]));
   }
   for(const k of [-1,1])rect(...atIchi(0,k*3.21),1.06,1.06,ichi.yaw);
+  for(const [x,z,w,d] of cycleFixtures)rect(x,z,w,d);
   for(const k of [-1,1])rect(...cyclePost(k),.204,.235,cycle.yaw);
   for(const [x,z] of lampPair)rect(x,z,.72,.72);
   for(const [x,z] of grove)rect(x,z,.24,.31);
@@ -870,7 +890,7 @@ function omoteRings(){
   return rings;
 }
 
-function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse){
+function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},coarse){
   const scarlet=0xe4451e,shade=0xac301a,black=0x26252b,slate=0x514c48;
   const collect=name=>{
     const mesh=batch(name,positions.splice(0),colors.splice(0));
@@ -913,8 +933,16 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse
   const gate=collect('omote-ichi-no-torii');
   gate.rotation.y=ichi.yaw;
   for(const k of [-1,1]){
-    block(k*1.114,1.01,0,.204,2.82,.235,0x704f34);
-    block(k*1.114,.076,0,.225,.152,.258,0x655f58);
+    // Weathered jambs at the bicycle gate. Keep the granite shoes.
+    // https://fushimiinari-guide.com/wp-content/uploads/IMG_7698_20210405.jpg
+    if(coarse)block(k*1.114,1.286,0,.204,2.268,.235,0x704f34);
+    else for(let i=0;i<6;i++){
+      const x=k*1.114+(i-2.5)*.034,foot=.44+.066*Math.sin(5*i+k);
+      block(x,(foot+.152)/2,0,.034,foot-.152,.235,i%2?0x594d42:0x655447);
+      block(x,(foot+2.42)/2,0,.034,2.42-foot,.235,
+        [0x73583e,0x705139,0x7e6046,0x745339,0x785c41,0x6b503d][i]);
+    }
+    block(k*1.114,-.124,0,.225,.552,.258,0x655f58);
     block(0,2.323,k*.19,2.82,.16,.136,0x604330);
     const eave=(x,t,y)=>[x,2.75-.34*t+y,k*t*.655];
     quad(eave(-1.52,0,0),eave(-1.52,1,0),eave(1.52,1,0),eave(1.52,0,0),0x544d46);
@@ -922,7 +950,15 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse
     for(let j=-9;j<=9;j++){
       const x=j*.161;
       quad(eave(x-.029,0,.022),eave(x-.029,1,.022),eave(x+.029,1,.022),eave(x+.029,0,.022),0x76716c);
-      block(x,2.345,k*.592,.055,.086,.095,0x76563a);
+      block(x,2.345,k*.592,.055,.086,.095,0xe4d9c3);
+      if(!coarse){
+        const rim=(i,r,d)=>[x+r*Math.cos(i*Math.PI/5),2.385+r*Math.sin(i*Math.PI/5),k*d];
+        for(let m=0;m<10;m++){
+          quad(rim(m,.063,.654),rim(m+1,.063,.654),rim(m+1,.063,.679),rim(m,.063,.679),0x646468);
+          quad(rim(m,.063,.679),rim(m+1,.063,.679),rim(m+1,.042,.679),rim(m,.042,.679),0x828282);
+          tri(rim(m,.042,.679),rim(m+1,.042,.679),rim(m,0,.68),m%2?0x454446:0x555559);
+        }
+      }
     }
     for(const end of [-1,1]){
       const x=end*1.52;
@@ -932,6 +968,98 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse
   block(0,2.765,0,3.1,.107,.13,slate);
   const portal=collect('omote-cycle-gate');
   portal.rotation.y=cycle.yaw;
+  // Working side of the gate. Tiled plaster return to the east and a
+  // low iron guard on a cast kerb to the west. Preserve the open aisle.
+  const recesses=[];
+  function fixture(i){
+    recesses.push({end:positions.length/3,spec:cycleFixtures[i]});
+  }
+  for(let j=0;j<8;j++){
+    const z=11.19+1.085*(j+.5);
+    block(-68.18,-.045,z,.25,.67,1.085,j%2?0x5a5752:0x625e55);
+    block(-68.18,1.435,z,.212,2.29,1.085,j%2?0xe1ded2:0xe5e2d7);
+    block(-68.18,2.62,z,.36,.08,1.085,0x595760);
+    if(!coarse)for(let i=-1;i<=1;i++)
+      block(-68.18,2.685,z+i*.362,.38,.054,.063,0x746f69);
+  }
+  fixture(0);
+  block(-70.49,-.018,16.1,.26,.514,6.96,0xbab4a7);
+  for(const y of [.33,1.05])block(-70.49,y,16.1,.06,.068,6.96,0x373638);
+  for(let i=0;i<=40;i++){
+    const w=i%10?.019:.056;
+    block(-70.49,.624,12.65+i*.1725,w,.858,w,0x34343a);
+  }
+  fixture(1);
+  const [signX,signZ,signW,signD,signH]=cycleSign;
+  block(signX,(signH-.14)/2,signZ,signW,signH+.14,signD,0x363239);
+  fixture(2);
+  // Stationary city cycles. Solid envelopes include the basket and bars.
+  // Paired annular tyres, bent tubes, an open mesh basket and a step-through.
+  const metal=0xada99f,rubber=0x343136;
+  for(const [index,[x,z,colour]] of parked.entries()){
+    const tube=(u,y,v,h,r,t)=>{
+      const a=[x-r,y,z+u],b=[x+r,y,z+u],c=[x+r,h,z+v],d=[x-r,h,z+v];
+      quad(a,b,c,d,t);
+      const len=Math.hypot(v-u,h-y),dy=(v-u)*r/len,dz=(h-y)*r/len;
+      quad([x,y+dy,z+u+dz],[x,y-dy,z+u-dz],[x,h-dy,z+v-dz],[x,h+dy,z+v+dz],t);
+    };
+    for(const u of [-.55,.55]){
+      const n=coarse?12:20;
+      const point=(j,r,w)=>[x+w,.338+Math.sin(j*2*Math.PI/n)*r,z+u+Math.cos(j*2*Math.PI/n)*r];
+      for(let j=0;j<n;j++){
+        const a=j+1;
+        for(const side of [-.021,.021])
+          quad(point(j,.339,side),point(a,.339,side),point(a,.3,side),point(j,.3,side),rubber);
+        quad(point(j,.339,-.021),point(j,.339,.021),point(a,.339,.021),point(a,.339,-.021),rubber);
+        if(j%(coarse?3:2)===0)tube(u,.338,u+.301*Math.cos(j*2*Math.PI/n),.338+.301*Math.sin(j*2*Math.PI/n),.004,metal);
+      }
+    }
+    for(const [u,y,v,h] of [[.55,.338,.08,.31],[.55,.338,.19,.76],[.08,.31,.19,.81],
+      [.08,.31,-.42,.72],[.13,.54,-.43,.76],[-.55,.338,-.39,.96]])tube(u,y,v,h,.021,colour);
+    block(x,.83,z+.19,.164,.065,.238,0x453630);
+    block(x,.967,z-.39,.52,.035,.041,metal);
+    tube(-.435,.71,-.638,.72,.018,metal);
+    block(x,.726,z-.638,.34,.02,.308,metal);
+    for(const y of [.81,.947]){
+      for(const f of [-1,1]){
+        block(x+.17*f,y,z-.638,.018,.015,.31,metal);
+        block(x,y,z-.638+.154*f,.34,.015,.018,metal);
+      }
+    }
+    for(const f of [-1,1])for(const g of [-1,1])
+      block(x+.17*f,.834,z-.638+.154*g,.017,.228,.017,metal);
+    fixture(index+3);
+  }
+  const yard=collect('omote-cycle-aisle'),rest=yard.geometry.attributes.position.array.slice();
+  let marker;
+  if(!coarse&&typeof document!=='undefined'){
+    const canvas=document.createElement('canvas');canvas.width=128;canvas.height=512;
+    const ctx=canvas.getContext('2d');
+    if(ctx){
+      ctx.fillStyle='#353137';ctx.fillRect(0,0,128,512);
+      for(const y of [8,141]){
+        ctx.fillStyle='#edece4';ctx.fillRect(6,y,116,114);
+        ctx.lineWidth=4;ctx.strokeStyle='#302f32';
+        for(const x of [31,96]){
+          ctx.beginPath();ctx.arc(x,y+76,19,0,2*Math.PI);ctx.stroke();
+        }
+        ctx.beginPath();ctx.moveTo(31,y+76);ctx.lineTo(52,y+49);
+        ctx.lineTo(85,y+49);ctx.lineTo(64,y+76);ctx.lineTo(31,y+76);
+        ctx.moveTo(64,y+76);ctx.lineTo(46,y+36);ctx.lineTo(37,y+36);
+        ctx.moveTo(96,y+76);ctx.lineTo(81,y+31);ctx.lineTo(95,y+31);ctx.stroke();
+        if(y===141){ctx.fillStyle='#302f32';ctx.fillRect(30,y+36,47,11);ctx.fillRect(50,y+50,25,22)}
+      }
+      ctx.fillStyle=ctx.strokeStyle='#edece4';ctx.font='30px sans-serif';ctx.textAlign='center';
+      ctx.fillText('Parking',64,329,120);ctx.lineWidth=13;
+      ctx.beginPath();ctx.moveTo(14,420);ctx.lineTo(110,420);
+      ctx.moveTo(69,379);ctx.lineTo(110,420);ctx.lineTo(69,461);ctx.stroke();
+      const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+      const geo=new T.PlaneGeometry(signW-.016,.896);
+      marker=new T.Mesh(geo,new T.MeshLambertMaterial({map:texture}));
+      marker.rotation.y=Math.PI;west.add(marker);
+      geo.addEventListener('dispose',()=>texture.dispose());
+    }
+  }
   const lights=lampPair.map(([x,z],i)=>{
     const light=lamp.clone();light.name='omote-lantern-'+i;
     light.position.set(x,0,z);west.add(light);return light;
@@ -1027,6 +1155,24 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse
       }
       ends.push(xyz.length/3);
     }
+    // Join the exact south edge, including the slight grade across
+    // the shoulder. Split the apron on the same DEM diagonals. Keep
+    // asphalt UVs within the aggregate, avoiding dressed stone seams.
+    function strip(l,r,a,b,t,join=false){
+      const pt=(x,z,u,v)=>[x+dx,0,z+dz,u,v];
+      const near=x=>join?axisZ(x)+5.06:a;
+      pave([pt(l,near(l),.04,.04),pt(l,b,.04,.96),pt(r,b,.96,.96),
+        pt(r,near(r),.96,.04)],0,t,flat,face);
+    }
+    for(const [l,r,a,b] of cyclePads){
+      if(a<11)strip(l,r,a,11.34,0xb2aea6,true);
+      const start=Math.max(a,11.34),n=Math.ceil(b-start);
+      const cuts=a<11?[l,(l+r)/2,r]:[l,-74.82,-74.76,-73.88,-73.82,-72.99,-72.93,-72.11,-72.05,-71,-70,-69,r];
+      const cols=cuts.length-1;
+      for(let i=0;i<cols;i++)for(let j=0;j<n;j++)
+        strip(cuts[i],cuts[i+1],start+(b-start)*j/n,start+(b-start)*(j+1)/n,
+          cuts[i+1]-cuts[i]<.07&&j>=n-2?0xd8d6ce:(i+j)%2?0x615f60:0x636161);
+    }
     if(!paving){
       paving=batch('omote-flagstones',xyz,rgb);
       west.add(paving);
@@ -1081,6 +1227,30 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse
           return base+grade(u,Math.max(v-5.06,Math.min(v+5.06,z-oz)));
         }});
     }
+    for(let i=ends.at(-1);i<p.count;i++)p.setY(i,grade(p.getX(i),p.getZ(i)));
+    for(const [l,r,a,b] of cyclePads){
+      const floor=(x,z)=>grade(Math.max(l,Math.min(r,x)),Math.max(a,Math.min(b,z)));
+      const corners=[floor(l,a),floor(l,b),floor(r,a),floor(r,b)];
+      hit((l+r)/2,(a+b)/2,r-l,b-a,0,Math.min(...corners)-.2,Math.max(...corners)+.1,
+        {stair:true,sampleTop(x,z){return base+floor(x-ox,z-oz)}});
+    }
+    let first=0;
+    const ap=yard.geometry.attributes.position;
+    for(const {end,spec} of recesses){
+      const [x,z,w,d,h]=spec;
+      // The marker stands on the unpaved strip. Keep its face parallel
+      // to its post on slopes by moving the whole object rigidly.
+      const sign=spec===cycleSign,foot=sign?sample(x,z):0;
+      if(sign&&marker)marker.position.set(x,foot+h-.469,z-d/2-.003);
+      let bottom=Infinity,top=-Infinity;
+      for(;first<end;first++){
+        const y=sign?foot:grade(ap.getX(first),ap.getZ(first));
+        bottom=Math.min(bottom,y);top=Math.max(top,y);
+        ap.setY(first,y+rest[first*3+1]);
+      }
+      hit(x,z,w,d,0,bottom-(sign?.14:.38),top+h);
+    }
+    refresh(yard);
     refresh(paving);
     const y=Math.max(...[-1,1].map(k=>grade(...atIchi(0,k*3.21))));
     gate.position.set(ichi.x,y,ichi.z);
@@ -1096,7 +1266,7 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse
       const z=(j+.5)*11.5/12,[x,v]=atIchi(0,z);
       hit(x,v,1.116,11.5/12,ichi.yaw,y+7.93+bow(z),y+8.78+bow(z));
     }
-    const landing=Math.max(...[-1,0,1].map(k=>sample(...cyclePost(k))));
+    const landing=Math.max(...[-1,0,1].map(k=>grade(...cyclePost(k))));
     portal.position.set(cycle.x,landing,cycle.z);
     for(const k of [-1,1])hit(...cyclePost(k),.225,.258,cycle.yaw,landing-.4,landing+2.42);
     hit(cycle.x,cycle.z,3.04,1.31,cycle.yaw,landing+2.243,landing+2.818);

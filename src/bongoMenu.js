@@ -1,8 +1,3 @@
-import { t } from './i18n.js';
+import {menuItems} from './foodRegistry.js';
 
-export default [
-  [t('biz.cheeseburger','Cheeseburger'),'cheeseburger/plain/none'],
-  [t('biz.crispyChicken','Crispy chicken sandwich'),'sandwich/chicken/none'],
-  [t('biz.steakSandwich','Steak sandwich'),'sandwich/beef/none'],
-  [t('biz.fries','French fries'),'plain-fries/plain/none']
-];
+export default menuItems('cheeseburger crispyChicken steakSandwich fries');

@@ -1,3 +1,4 @@
+import { chooseStyle } from './worldStyle.js';
 import {entryMark} from './submaps/entryMark.js';
 import {worldLabel,indoorTitle,visitLabel} from './submaps/circulation.js';
 import {indoorMap} from './indoorMap.js';
@@ -6,7 +7,7 @@ import {distanceKm,shortDistance} from './distance.js';
 import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
 import {inWater,flightElevation} from './pet/travel.js';
 import { businessChat, businessPage, closeBusinessView } from './business.js';
-import { dialogueChoice, hudActions, menuFrame, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
+import { dialogueChoice, hudActions, menuFrame, styleButton, stylePicker, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
 import { portrait as fieldPortrait } from './fieldPortrait.js';
 import { t, htmlText as msg, number } from './i18n.js';
 import { promptLabel, plantLabel, animalLabel } from './fieldLabels.js';
@@ -15,7 +16,7 @@ import { fieldEntries } from './fieldJournal.js';
 import { artworks } from './berkeley/publicArt.js';
 import { artCollection, artMapButton } from './artCollection.js';
 import { passport } from './passport.js';
-import { autoFpsTarget, compactGraphics } from './quality/index.js';
+import { autoFpsTarget, compactGraphics, redraw } from './quality/index.js';
 import { survey } from './survey.js';
 import { loadoutLock } from './loadout.js';
 import { openFittingRoom } from './wardrobe/fittingRoom.js';
@@ -1720,7 +1721,7 @@ const MENU_META = {
   privateParty: ['Private party','heart'],
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
-  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], npcs: ['My NPCs', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
+  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], style: ['Style', 'gear'], controls: ['Controls', 'menu'], npcs: ['My NPCs', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
   quests: ['Journal', 'quest'], speciesMap: ['Locations', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1733,7 +1734,7 @@ export function openMenu(id, arg) {
   if (id === 'npcs' && !G.sys.talk?.available()) return;
   if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
-    const child = id === 'controls' || id === 'journey';
+    const child = id === 'style' || id === 'controls' || id === 'journey';
     if (id !== 'settings' && !(menu.overlay && child)) return;
     menu.overlay = true; menu.returnTo = child ? {id:'settings', parent:null} : null;
   } else if (G.mode === 'play') {
@@ -1747,7 +1748,7 @@ export function openMenu(id, arg) {
       || menu.id === 'pause' && id !== 'pause'
       || menu.id === 'quests' && id === 'speciesMap'
       || (menu.id === 'quests' || menu.id === 'art' || menu.id === 'speciesMap') && id === 'map' && arg?.fieldRegion
-      || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['controls','character','journey','art','passport','explore','survey'].includes(id));
+      || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['style','controls','character','journey','art','passport','explore','survey'].includes(id));
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
@@ -2189,6 +2190,20 @@ SCREENS.privateParty = {
     host.append(partySettings(G.sys.net, () => sharedView(G)));
   },
 };
+SCREENS.style = {
+  custom: true,
+  build(host) {
+    host.innerHTML = stylePicker();
+    host.querySelector('[aria-pressed="true"]')?.focus();
+  },
+};
+ACT.chooseStyle = id => {
+  chooseStyle(id);
+  for (const item of menu.body.querySelectorAll('[data-act="chooseStyle"]')) {
+    item.setAttribute('aria-pressed', String(item.dataset.arg === id));
+  }
+  redraw();
+};
 SCREENS.settings = {
   custom: true,
   build(host) {
@@ -2225,6 +2240,7 @@ SCREENS.settings = {
     const smart = el('div', '');
     smart.dataset.smartConvo = '';
     list.prepend(account, controls, smart);
+    list.insertAdjacentHTML('afterbegin', styleButton());
     G.sys.talk?.settings();
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
@@ -2487,7 +2503,7 @@ function closeGuide() {
   releaseGuide?.();
   releaseGuide = null;
 }
-const journalTabs = { quests: 'Quests', animals: 'Animals', plants: 'Plants', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered' };
+const journalTabs = { quests: 'Quests', animals: 'Animals', plants: 'Plants', foods: 'Foods', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered' };
 ACT.browseSamples = () => {
   menu.sel.browseSamples = !menu.sel.browseSamples;
   renderMenuBody(true);
@@ -2550,6 +2566,7 @@ function journalEntries(host,tab,entries,point) {
   const list = el('ul','field-list scroll');
   const hint = tab === 'materials' ? msg('journal.noMaterials','Find a sample on open ground and choose Examine.') :
     tab === 'fossils' ? msg('journal.noFossils','Examine a fossil in Berkeley’s Wallace Atrium or the Smithsonian’s Deep Time hall.') :
+    tab === 'foods' ? msg('journal.noFoods','Visit a restaurant, select a dish from Menu or Examples and choose Record.') :
     tab === 'plants' ? msg('journal.noPlants','Walk up to a plant and choose Examine.') :
     tab === 'art' ? msg('journal.noArt','Walk up to an artwork and choose Examine.') : msg('journal.noAnimals','Choose Examine near an animal, or catch a fish.');
   list.append(el('li','empty',hint));
@@ -3366,7 +3383,7 @@ function bindEvents() {
     hud.mapReady = false; hud.miniS = 0; hud.dirty = true;
     hud.beacon.has = false;
     menu.sel.browseSamples = false;
-    menu.sel.undiscovered = menu.sel.nature = menu.sel.animals = menu.sel.materials = menu.sel.art = menu.sel.fossils = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
+    menu.sel.undiscovered = menu.sel.nature = menu.sel.animals = menu.sel.foods = menu.sel.materials = menu.sel.art = menu.sel.fossils = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
     menu.pending = null; menu.tab.journal = 'quests';
     dlg.full = null; dlg.force = true;
   });
@@ -3630,7 +3647,7 @@ function endArrival() {
 function beginArrival(trip) {
   endArrival();
   clearAreaBanner();
-  if (!trip || !ui.L.world || G.mode === 'title') return;
+  if (!trip || !ui.L.world || G.mode === 'title' || G.sys.enteringWorld) return;
   const {space,dream,id,lat=0,lon=0} = trip;
   const real = !space && !dream ? G.sys.real : null;
   if (!space && !dream && !real) return;
@@ -3677,7 +3694,7 @@ function beginArrival(trip) {
 }
 function showArrivalScenery() {
   const real = !G.sys.space && G.sys.real;
-  if (!arrival && real?.arrivalPending) beginArrival({id:'Earth',...real.surveyPoint(),name:real.arrivalName});
+  if (!arrival && real?.arrivalPending && !real.arrivalFromTitle) beginArrival({id:'Earth',...real.surveyPoint(),name:real.arrivalName});
   const a = arrival;
   if (!a || a.fading) return;
   const {trip,cover,map,label,reduced} = a;

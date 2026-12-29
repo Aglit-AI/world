@@ -373,7 +373,7 @@ function offices(houses,owned){
     const panes=[]
     for(let i=0;i<37;i++){
       const y=H[i],rise=H[i+1]-y,ceiling=rise-.22
-      const p={building:A.id,id:ID(i),floorLabel:i?String(i+1):'G',index:i,y,revision:4,
+      const p={building:A.id,id:ID(i),floorLabel:i?String(i+1):'G',index:i,y,revision:5,
         partial:true,estimated:true,trainingEligible:false,source:front.source,mapOrigin:'generated-collision',
         rooms:[],features:[],doors:[[0,0,1.56,0],[6,0,1.6,0]],links:[],windows:[],glazingLines:[],
         furniture:[],footprints:[],obstacles:[]}
@@ -545,20 +545,75 @@ function offices(houses,owned){
         box(12,y+3.42,-2,7.8,.12,4,orange)
         box(12,y+3.33,-3.74,7.34,.06,.085,0xffedc1)
         box(12,y+3.33,-.28,7.34,.06,.085,0xffedc1)
-        for(const x of [9.65,11.45]){
-          fixed(x,-3,1.18,1,.44,melon)
-          wall(x,y+.44,-3.4,1.18,.43,.2,orange)
-          const m=new T.Matrix4().makeScale(.41,.44/.52,1)
-          m.setPosition(X+x,base+y,Z-2.91)
+        // NBBJ reInvent-6374 and Seneca 6115 show two curved seats,
+        // a small round table and a low drum. Retain the G game fit.
+        // Profiles are estimates. A single indexed mesh shares seams.
+        const vertices=[],colors=[],faces=[],sides=32
+        function profile(x,z,w,d,h,back,rows){
+          const start=vertices.length/3
+          for(const [j,[radius,level,lift,tint]] of rows.entries()){
+            const color=new T.Color(tint)
+            for(let k=0;k<sides;k++){
+              const a=k*2*Math.PI/sides,dx=Math.cos(a),dz=Math.sin(a)
+              const shoulder=Math.max(0,(-dz+.28)/1.28)**1.45
+              vertices.push(x+dx*radius*w/2,y+h*level+back*lift*shoulder,z+dz*radius*d/2)
+              colors.push(color.r,color.g,color.b)
+              if(!j)continue
+              const lo=start+(j-1)*sides,hi=lo+sides,q=(k+1)%sides
+              faces.push(lo+k,hi+k,lo+q,lo+q,hi+k,hi+q)
+            }
+          }
+        }
+        function footprint(x,z,w,d,h){
+          // Inscribed strips keep the approaches around the curved ends.
+          const points=[]
+          for(let k=0;k<sides;k++){
+            const a=k*Math.PI*2/sides
+            points.push([x+Math.cos(a)*w/2,z+Math.sin(a)*d/2])
+          }
+          p.footprints.push({kind:'furniture',points})
+          for(let j=0;j<7;j++){
+            const depth=d/7,center=z+(j-3)*depth
+            const width=w*Math.sqrt(1-((j-3)*2/7)**2)
+            hit(x,y,center,width,h,depth)
+            p.obstacles.push([x,y,center,width,h,depth])
+          }
+        }
+        function loungeSeat(x,z,w,d,h,back){
+          profile(x,z,w,d,h,back,[
+            [.82,0,0,0x924129],[.83,.09,0,0x9e4422],[.96,.12,0,orange],
+            [1,.25,0,0xf2893a],[1,.78,.75,0xf19449],[.98,.89,.95,melon],
+            [.92,.97,1,0xffb666],[.85,.98,.98,0xffb563],[.8,.965,.87,melon],
+            [.75,.94,.38,0xe57b38],[.71,.95,0,0xda6c2f],
+            [.65,.99,0,melon],[.49,1,0,0xffad60],[0,1,0,melon]])
+          footprint(x,z,w,d,h)
+          if(back){
+            hit(x,y+h,z-.396,.78,back,.15)
+            p.obstacles.push([x,y+h,z-.396,.78,back,.15])
+          }
+          const seatZ=z+(back ? .09 : 0)
+          const m=new T.Matrix4().makeScale(.36,h/.52,1)
+          m.setPosition(X+x,base+y,Z+seatZ)
           addBench(parent,m,offset,{get inside(){
-            const p=G.player?.pos
-            if(!p)return false
-            const z=p.z-offset.z-Z
-            return Math.abs(p.y-Y)<.8&&Math.abs(p.x-offset.x-X-x)<.83&&z> -3.31&&z< -1.38
+            const pos=G.player?.pos
+            if(!pos)return false
+            const across=pos.x-offset.x-X-x,along=pos.z-offset.z-Z-seatZ
+            return Math.abs(pos.y-Y-y)<.75&&Math.abs(across)<w*.65&&
+              along>-.12&&along<1.52
           }})
         }
-        fixed(10.55,-2.98,.48,.48,.46,oak)
-        fixed(13.64,-2.75,1.12,.96,.35,melon)
+        for(const x of [9.65,11.45])loungeSeat(x,-3,1.18,1,.44,.43)
+        loungeSeat(13.64,-2.75,1.12,.96,.35,0)
+        profile(10.55,-2.98,.48,.48,.46,0,[
+          [.73,0,0,oak],[.74,.05,0,oak],[.12,.08,0,0xa2522f],
+          [.10,.92,0,0xb46439],[1,.94,0,oak],[1,1,0,0xf9a454],[0,1,0,0xffb467]])
+        footprint(10.55,-2.98,.48,.48,.46)
+        const shape=new T.BufferGeometry()
+        shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+        shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+        shape.setIndex(faces)
+        shape.computeVertexNormals()
+        root.add(new T.Mesh(shape,new T.MeshStandardMaterial({vertexColors:true,roughness:.84})))
         for(const x of [12.85,13.58,14.31]){
           box(x,y+2.99,-2.75,.018,.72,.018,metal)
           box(x,y+2.55,-2.75,.21,.21,.21,0xffedc1,Math.PI/4)
@@ -570,20 +625,20 @@ function offices(houses,owned){
     const car=installLifts({T,root,base:Y,plans,liftBanks:[bank],zone(){},wall,box,
       iron:0x282a2d,stone:0x575757,brass:0xb89860,oak:0x80573e})
     car.bind((x,z)=>hit(x,0,z,1.56,2.56,.12))
-    // Use the engine's single car and destination menu. The stock brass
-    // column is pitched at 140 mm and reaches 3.39 m below a 37-stop cab.
-    // Replace ONLY that contiguous button tail with a moving readout on
-    // the existing panel. Never modify a leaf, gate, button handler or hit.
+    // The library now fits a backlit key matrix to the rear plate.
+    // Read its translation only. Keep all shared keys and highlights.
     function instruments(){
       const lift=root.children.find(o=>o.isInstancedMesh&&o.name==='Public elevators')
       if(!lift)return
       const a=lift.instanceMatrix.array,n=bank.levels.length,start=lift.count-n
       const near=(v,w)=>Math.abs(v-w)<.001
-      if(start<1||!near(a[(start-1)*16],.34)||!near(a[(start-1)*16+12],.93))return
+      const plate=(start-1)*16
+      if(start<1||!near(a[plate],.34)||!near(a[plate+5],.68)||
+         !near(a[plate+12],.93)||!near(a[plate+13],1.44)||!near(a[plate+14],-2.315))return
       for(let i=0;i<n;i++){
         const o=(start+i)*16
-        if(!near(a[o],.08)||!near(a[o+5],.08)||!near(a[o+10],.05)||
-           !near(a[o+12],.93)||!near(a[o+13],1.65-i*.14)||!near(a[o+14],-2.265))return
+        if(Math.abs(a[o+12]-.93)+a[o]/2>.17||Math.abs(a[o+13]-1.44)+a[o+5]/2>.34||
+           !near(a[o+14],-2.265))return
       }
       const canvas=document.createElement('canvas')
       canvas.width=192;canvas.height=128
@@ -597,11 +652,10 @@ function offices(houses,owned){
       const m=new T.Matrix4()
       H.slice(0,n).forEach((y,i)=>dial.setMatrixAt(i,m.makeScale(.53,.353,1).setPosition(0,y+2.99,.102)))
       const at=(start-1)*16+13,initial=a[at]
-      const panel=y=>m.makeScale(.304,.203,1).setPosition(.93,1.51+y,-2.281)
+      const panel=y=>m.makeScale(.304,.203,1).setPosition(.93,1.965+y,-2.330)
       dial.setMatrixAt(n,panel(0))
       dial.computeBoundingSphere()
       dial.boundingSphere.radius+=2
-      lift.count=start
       root.add(dial)
       let last=NaN,code=''
       function update(){

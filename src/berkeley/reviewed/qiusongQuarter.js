@@ -8,7 +8,7 @@ import {G} from '../../core.js';
 import {t} from '../../i18n.js';
 import {lots,setbacks} from './qiusongLots.js';
 import {addBench} from '../../benches.js';
-import {box} from '../../climb/solids.js';
+import {box,round} from '../../climb/solids.js';
 const step=3.24,wood=0x80472a,oak=0xba8152,ink=0x332a26,cream=0xf6e7ca,slate=0x434747;
 const names={silk:'绸布庄',zhao:'赵孟頫故居旧址纪念馆',tea:'茶室',books:'书屋',bakery:'糕点铺',pottery:'陶艺坊',noodles:'面馆',home:'民居',school:'教学楼',museum:'中国湖笔博物馆',garden:'双亭'};
 const display={silk:t('huzhou.silk','Cloth shop'),zhao:t('huzhou.zhao','Zhao Mengfu Memorial'),tea:t('huzhou.tea','Tea house'),books:t('huzhou.books','Bookshop'),bakery:t('huzhou.bakery','Bakery'),
@@ -35,16 +35,24 @@ function drop(u,v){
 }
 const rampDrop=drop((inner+outer)/2,rampEnd),rise=drop(0,landing+run)/3;
 export const brushGate={at:hub.at(0,sill),angle:hub.a};
+// Public forecourt. The fit stops short of projecting a path across the road.
+const courtDepth=11;
+function inCourt(x,z){
+ const a=x-hub.x,b=z-hub.z,v=a*hub.s+b*hub.c-hub.D;
+ return v>=0&&v<=courtDepth&&Math.abs(a*hub.c-b*hub.s)<=hub.W;
+}
 export function brushApron(x,z){
  const a=x-hub.x,b=z-hub.z;
- if(Math.abs(a)>15||Math.abs(b)>15)return;
+ if(!inCourt(x,z))return;
  const u=a*hub.c-b*hub.s,v=a*hub.s+b*hub.c-hub.D;
  if(v<0)return;
  if(v<=rampStart&&u>=-2.52&&u<=outer)return hub.y;
  if(u>=inner&&u<=outer&&v<=rampEnd)return hub.y-rampDrop*(v-rampStart)/(rampEnd-rampStart);
- if(Math.abs(u)>2.52)return;
- if(v<=landing)return hub.y;
- if(v<landing+run)return hub.y-rise*Math.floor((v-landing)*3/run);
+ if(Math.abs(u)<=2.52){
+  if(v<=landing)return hub.y;
+  if(v<landing+run)return hub.y-rise*Math.floor((v-landing)*3/run);
+ }
+ return hub.y-drop(u,v);
 }
 export const outlines=blocks.map(q=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>q.at(u*q.W,v*q.D)));
 const byCell=new Map(),key=(x,z)=>Math.floor(x/32)*4096+Math.floor(z/32);
@@ -56,6 +64,7 @@ for(const q of blocks)for(let i=Math.floor((q.x-q.r-2)/32);i<=Math.floor((q.x+q.
  }
 }
 export function pathAt(x,z){
+ if(inCourt(x,z))return true;
  return byCell.get(key(x,z))?.some(q=>Math.abs(q.x-x)<21&&Math.abs(q.z-z)<21&&q.inside(x,z,1.2)||Math.abs((x-q.x)*q.c-(z-q.z)*q.s)<q.W&&Math.abs((x-q.x)*q.s+(z-q.z)*q.c-q.D-3.5)<(q.i<11?1:4.5));
 }
 export function insideLot(x,z){
@@ -82,6 +91,156 @@ export function intersects(points,overlaps){
    return lo<=hi;
   });
  });
+}
+// Entry exhibit, 中国湖笔博物馆. Interpret the 2020/21 views within
+// the shortened gallery. No facsimile of the inscription or painting.
+function porcelainBrush(draw,block,z,stone,post){
+ const canvas=document.createElement('canvas');
+ canvas.width=256;canvas.height=512;
+ const c=canvas.getContext('2d');
+ c.fillStyle='#f6f1dc';c.fillRect(0,0,256,512);
+ const blue='#214676';
+ for(const [v,h] of [[0,24],[320,26]]){
+  c.fillStyle=blue;c.fillRect(0,v,256,h);
+  c.fillStyle='#dadccf';c.fillRect(0,v+h-4,256,2);
+  for(let x=8;x<256;x+=16){
+   c.beginPath();c.moveTo(x,v+1);c.lineTo(x+7,v+10);
+   c.lineTo(x,v+19);c.lineTo(x-7,v+10);c.closePath();c.fill();
+   c.fillStyle=blue;c.beginPath();c.arc(x,v+10,4,0,2*Math.PI);c.fill();
+   c.fillStyle='#dadccf';c.fillRect(x-1,v+9,2,2);
+  }
+ }
+ // Layered distant peaks, broken washes and short dark hatching.
+ for(let j=0;j<3;j++){
+  c.fillStyle=['#96b4c755','#5186a977','#2d568b88'][j];
+  for(let x=0;x<256;x++){
+   const a=x*Math.PI/128;
+   const v=231+j*30+19*Math.sin(5*a+j)+8*Math.cos(13*a)+3*Math.sin(39*a+j);
+   c.fillRect(x,v,1,318-v);
+   c.fillRect(x,v-2,1,5);
+   if(x%3===0)for(let k=0;k<3;k++)c.fillRect(x,v+k*6+3,1,2+2*Math.cos(x*k));
+  }
+ }
+ const hair=c.createLinearGradient(0,346,0,512);
+ for(const [u,col] of [[0,'#a9896b'],[.24,'#ddc4a0'],[.56,'#896548'],[.64,'#302722'],[1,'#171816']])hair.addColorStop(u,col);
+ c.fillStyle=hair;c.fillRect(0,346,256,166);
+ for(let x=0;x<256;x++){
+  c.fillStyle=x%2?'#37251a66':'#fff1cd55';
+  c.fillRect(x,346+19*Math.abs(Math.sin(x*41)),1,53+71*Math.abs(Math.sin(x*17)));
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ const glaze=new T.MeshStandardMaterial({map,roughness:.32});
+ const shape=[[0,.03],[.057,.035],[.083,.2],[.16,.44],[.232,.65],[.262,.91],
+  [.266,.955],[.297,1.11],[.314,1.24],[.3,1.36],[.218,1.62],[.173,1.89],
+  [.13,2.25],[.126,2.46],[.152,2.69],[.205,2.79],[.21,2.868],[0,2.868]];
+ const body=new T.LatheGeometry(shape.map(([r,h])=>new T.Vector2(r,h)),36);
+ const {position,uv}=body.attributes;
+ for(let j=0;j<position.count;j++)uv.setY(j,position.getY(j)/2.868);
+ draw(0,0,z,1,1,1,0xffffff,glaze,0,0,body);
+ // Dark floor, reveal and belt perimeter share one furniture footprint.
+ draw(0,.018,z,1.88,.036,1.36,0x231f20);
+ draw(0,1.43,z-.71,2.35,2.86,.09,0xece3d6);
+ draw(0,.09,z-.65,2.35,.18,.045,0x452923);
+ block(0,z-.71,2.35,.09,0,2.86,'thing');
+ for(const x of [-.86,.86]){
+  for(const dz of [-.54,.54]){
+   draw(x,.063,z+dz,.23,.054,.23,0x262426,stone,0,0,post);
+   draw(x,.47,z+dz,.074,.82,.074,0x23252b,stone,0,0,post);
+  }
+  draw(x,.808,z,.024,.061,1.08,0x205071);
+ }
+ draw(0,.808,z+.54,1.72,.061,.024,0x205071);
+ block(0,z,1.88,1.36,0,2.86,'thing');
+}
+// Lotus Manor, 2023 views 01/02 and hz66 street view. All offsets from
+// the gate facade. Replace this lot's stock grid so no two decks coincide.
+const leader={x:-5.34,v:2.56,r:.19,top:5.17};
+function brushCourt(draw,stone,post){
+ const D=hub.D;
+ const level=(x,z)=>-drop(x,z);
+ function tile(x,z,w,d,color,h=.085,lip=0){
+  const rx=level(x,z-.5)-level(x,z+.5),rz=level(x+.5,z)-level(x-.5,z);
+  draw(x,level(x,z)-h/2+lip,D+z,w,h,d,color,stone,rx,rz);
+ }
+ // Cut the paving at both apron edges. Break joints on alternate courses.
+ function course(left,right,start,end){
+  const rows=Math.ceil((end-start)/.53),pitch=(end-start)/rows;
+  const n=Math.ceil((right-left)/1.02),unit=(right-left)/n;
+  for(let r=0;r<rows;r++)for(let j=0;j<n+(r%2);j++){
+   const u=left+(j-.5*(r%2))*unit;
+   const l=Math.max(left,u),b=Math.min(right,u+unit);
+   tile((l+b)/2,start+(r+.5)*pitch,b-l-.007,pitch-.007,
+     [0xb8b2aa,0xb4aea6,0xaca79f,0xb9b4ad,0xb1ada6][(j*3+r*7+j*r)%5]);
+  }
+ }
+ course(-hub.W,-2.52,0,landing+run);
+ course(2.52,inner,rampStart,landing+run);
+ course(-hub.W,inner,landing+run,rampEnd);
+ course(outer,hub.W,0,rampEnd);
+ course(-hub.W,hub.W,rampEnd,courtDepth);
+ // Utility cover and pale corners on the paving below the treads.
+ tile(.12,5.35,.34,.54,0x685e55,.023,.004);
+ tile(.12,5.35,.292,.494,0x423a34,.016,.007);
+ for(let j=-3;j<=3;j++)tile(.12,5.35+j*.059,.235,.014,0x786d62,.009,.009);
+ for(const side of [-1,1]){
+  tile(side*2.03,3.98,.44,.083,0xe1dcd0,.016,.005);
+  tile(side*2.21,4.16,.08,.29,0xe1dcd0,.016,.005);
+ }
+ // Curb rounds the existing clipped bed on the left. Keep the right rail clear.
+ for(let j=0;j<16;j++){
+  const x=-2.89-.412*j,z=3.48+.77*(1-Math.exp(-.22*j));
+  tile(x,z,.416,.205,0x908b80,.16,.091);
+  tile(x,(z+1.91)/2,.413,z-1.91,0x505330,.083,.06);
+ }
+ const crown=new T.SphereGeometry(.5,10,7);
+ for(let j=0;j<5;j++){
+  const x=5.68+j*.73,z=1.91+.14*Math.sin(j);
+  draw(x,.99,D+z,1.52,2.36-.12*j,1.66,j%2?0x415629:0x53682f,stone,0,0,crown);
+ }
+
+ // Crooked leader and long lateral boughs above the clipped hedge.
+ const z=D+leader.v;
+ function limb(x,y,u,v,w){
+  draw((x+u)/2,(y+v)/2,z,w,Math.hypot(u-x,v-y)+.077,w,0x635345,stone,0,-Math.atan2(u-x,v-y),post);
+ }
+ // A continuous grippable axis runs from grade to the top fork.
+ // Fit the bends inside the trunk contact so ascent has no false ledges.
+ const {x:axis,top}=leader;
+ const nodes=[[axis-.14,level(axis,leader.v)-.045],[axis+.05,1.16],
+  [axis-.13,1.89],[axis+.12,2.65],[axis-.05,3.39],[axis+.09,4.33],[axis,top]];
+ for(let i=1;i<nodes.length;i++)limb(...nodes[i-1],...nodes[i],.37-.042*i);
+ // Two branches meet the leader under the highest spray. The upper
+ // surface at the fork matches the native round contact's release height.
+ for(const side of [-1,1]){
+  limb(axis,top-.08,axis+side*.32,top-.08,.16);
+  limb(axis+side*.32,top-.08,axis+side*.61,top+.12,.083);
+ }
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+ const ctx=canvas.getContext('2d');
+ let seed=258;
+ const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+ ctx.lineWidth=1.8;
+ for(let i=0;i<74;i++){
+  const a=i*2.4,r=Math.sqrt(rand())*91,x=128+r*Math.cos(a),y=128+r*Math.sin(a);
+  ctx.strokeStyle='#4f4b30';ctx.beginPath();ctx.moveTo(128,137);ctx.lineTo(x,y);ctx.stroke();
+  for(let j=0;j<42;j++){
+   const theta=a+(rand()-.5)*4,len=11+rand()*25;
+   ctx.strokeStyle=['#183629','#344e31','#5d733f','#75854d'][j%4];
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(theta)*len,y+Math.sin(theta)*len);ctx.stroke();
+  }
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ const needles=new T.MeshStandardMaterial({map,alphaTest:.34,side:T.DoubleSide,roughness:.91});
+ const fan=new T.PlaneGeometry();
+ for(const [i,x,y,r] of [[2,-7.36,2.43,1.14],[2,-4.39,2.28,.52],[3,-6.65,3.23,1.23],
+  [4,-4.85,3.8,.73],[4,-7.31,4.12,1.48],[5,-6.22,4.89,1.3],[5,-4.36,4.97,1.08],[6,-5.27,5.48,1.19]]){
+  limb(...nodes[i],x,y,.089);
+  for(let k=0;k<6;k++){
+   const a=k*2.4;
+   draw(x+r*.47*Math.cos(a),y+.11*(k%3),z+.48*Math.sin(a),
+     1.74*r,1.29*r,1,0xffffff,needles,.56+.34*k,.18*Math.cos(a),fan);
+  }
+ }
 }
 export function neighborhood(S,yaw,world,art){
  const cube=new T.BoxGeometry(),stone=finishes();
@@ -284,7 +443,7 @@ export function neighborhood(S,yaw,world,art){
      for(let j=-2;j<=2;j++)draw(side*2.26+j*.033,1.731,D+1.96,.026,.445,.03,0xbc422b);
     }
     // Low clipped planting on the left only. No invented registration.
-    block(-5.04,D+2.64,4.62,1.26,-.36,.64,'plant');
+    // The clipped crown is bound separately from the woody leader.
     for(let j=0;j<14;j++)for(let r=0;r<4;r++){
      const u=-7.18+j*.33,v=2.16+.31*r;
      draw(u,.197,D+v,.383,.825,.351,[0x577433,0x48652d,0x708940][(j+r)%3],stone,0,.025*Math.sin(j));
@@ -295,7 +454,8 @@ export function neighborhood(S,yaw,world,art){
     draw(0,top-.11,z,2.42,.22,.419,j%2?0xaa9d8f:0xbbae9d);
     block(0,z,2.42,.42,-.7,top,'tread');
    }
-   if(i>=11){
+   if(brush)brushCourt(draw,stone,post);
+   else if(i>=11){
     // Lay narrow paving flags along the front, stopping at the next plot.
     const length=i<58||i>=621?8:2,cols=Math.ceil(w/1.28);
     for(let j=0;j<length;j++){
@@ -462,6 +622,7 @@ export function neighborhood(S,yaw,world,art){
      table(x,z);chair(x,z+.86,1);
     }
    }else if(museum){
+    if(brush&&!l)porcelainBrush(draw,block,d/4,stone,post);
     for(let j=0;j<5;j++){
      const x=-W+3.34+j*1.54;
      draw(x,y+1.64,-D+.38,1.23,2.43,.11,wood);
@@ -597,7 +758,7 @@ export function neighborhood(S,yaw,world,art){
    if(!l&&rear)features.push({id:'lane',kind:'exit',name:t('floor.exit','Exit'),x:0,z:-D,publicEntry:true,outdoors:true,to:[]});
    if(!top)features.push({kind:'stairs',id:'up',name:t('floor.stairs','Stairs'),x:stairX,z:2.64,to:[String(l+2)]});
    if(l)features.push({kind:'stairs',id:'down',name:t('floor.stairs','Stairs'),x:stairX,z:-2.64,to:[String(l)]});
-   plans.push({building:'qiusong-lane-'+i,id,floorLabel:q.name+' · '+id,revision:brush?2:1,
+   plans.push({building:'qiusong-lane-'+i,id,floorLabel:q.name+' · '+id,revision:brush?3:1,
     ...(brush?{glazingLines:glassLines[l],source:'https://www.ezhejiang.gov.cn/2021-11/02/c_676550.htm'}:{}),y,partial:true,estimated:true,trainingEligible:false,
     rooms:[{id:'main',kind:'room',name:brush?(l?'书画作品':'湖笔发展史'):display[use],x:-W,z:-D,w,d}],doors:l?[]:leaves.map(leaf=>[0,leaf.z,2.24,0]),features,links:[],
     furniture:bounds.slice(first).filter(p=>p[6]==='thing'&&p[5]>y+.08&&(!brush||p[4]>=y-.001)).map(p=>p.slice(0,4))});
@@ -612,6 +773,22 @@ export function neighborhood(S,yaw,world,art){
     const [u,v]=world(...q.at(x,z)),Y=ref[1]+q.y;
     store.add(box(ref[0]+u,ref[2]+v,w/2,d/2,angle,Y+lo,Y+hi,kind==='tread'?'thing':kind,
       kind==='tread'?{stair:true,noGrip:true}:{noGrip:true}));
+   }
+   if(q===hub){
+    const Y=ref[1]+q.y;
+    const point=(x,v)=>world(...q.at(x,q.D+v));
+    const [dx,dz]=point(leader.x,leader.v);
+    // One collector-bearing wall. The native climb survey follows this
+    // same solid and can release at the fork without a second collider.
+    store.add(round(ref[0]+dx,ref[2]+dz,leader.r,Y-drop(leader.x,leader.v)-.045,Y+leader.top,'wall',
+     {tree:'Conifer',form:'tree',base:Y-drop(leader.x,leader.v)}));
+    // Foliage supports descending feet only. No extra discovery labels.
+    const [hx,hz]=point(-5.04,2.64);
+    store.add(box(ref[0]+hx,ref[2]+hz,2.31,.63,angle,Y-.36,Y+.64,'plant',{low:true}));
+    for(let j=0;j<5;j++){
+     const [u,v]=point(5.68+j*.73,1.91+.14*Math.sin(j));
+     store.add(round(ref[0]+u,ref[2]+v,.55,Y-.28,Y+2.17-.06*j,'plant',{low:true}));
+    }
    }
    for(const door of leaves)for(const part of door.parts){
     const [u,v]=world(...q.at(part.sign*(.55+door.slide),door.z));
@@ -684,7 +861,9 @@ export function neighborhood(S,yaw,world,art){
    for(const door of leaves){
     const side=door.face*(v-door.z),ax=Math.abs(u);
     const margin=q===hub&&door.held ? .38 : 0;
-    const open=ax<3.1+margin&&Math.abs(side)<4.6+margin;
+    // Walking over the foyer upstairs must not actuate the street leaves.
+    const atEntry=q!==hub||!ref||Math.abs(G.player.pos.y-ref[1]-q.y)<step*.65;
+    const open=atEntry&&ax<3.1+margin&&Math.abs(side)<4.6+margin;
     if(q===hub)door.held=open;
     const next=T.MathUtils.damp(door.slide,open?1.18:0,17,dt);
     if(Math.abs(next-door.slide)>.00001){

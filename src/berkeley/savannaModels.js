@@ -669,10 +669,11 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
       const turn=.201+PI,ivory='#f5efdf',sand='#dfc695',steel='#596166',ochre='#b69967';
       // Both inner returns frame the arrival. See accra378.md for image
       // provenance. Private reviewing levels have no invented approach.
-      // First western spectator roof north of the Arch's southwest return.
+      // Two adjacent western spectator roofs north of the southwest return.
       // Existing mapped yaw faces back into the court. Reuse the continuous
       // half-step aisles and bench contacts in that roof's own local frame.
-      const westApproach=stand?.way===169866124;
+      const westMiddle=stand?.way===169866121;
+      const westApproach=stand?.way===169866124||westMiddle;
       const shelter=(yaw,covers)=>{
         if(!store||!parent)return;
         const root=new T.Group();
@@ -684,7 +685,7 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
         register();
       };
       if(stand?.way===169866129||stand?.way===169866130||westApproach){
-        // OSM 169866129 / 169866130 / 169866124 alongside pedestrian way 11529315.
+        // OSM 169866129 / 169866130 / 169866124 / 169866121 alongside pedestrian way 11529315.
         // HACSA Independence Square, stands and canopy. Retain the prior
         // six bays and fifteen tiers as estimates. No enclosed rooms.
         const {yaw,width:w,depth:d}=stand,c=cos(yaw),s=sin(yaw);
@@ -736,9 +737,9 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
             // Estimated section, not a surveyed bench dimension.
             const inset=.10,seatZ=b-.42-inset/2,paint=b-.209-inset;
             slabAt(r,u+bay-.72,b-.21-inset/2,h,j%2?'#a8a091':'#aba496',true,inset);
-            slabAt(r,u+bay-.72,seatZ,h+2*rise,j%3?stand.seat:'#596c59',false,.42-inset);
+            slabAt(r,u+bay-.72,seatZ,h+2*rise,j%3?stand.seat:(westMiddle?'#bc932f':'#596c59'),false,.42-inset);
             face([[r,h+.28,paint],[u+bay-.72,h+.28,paint],
-              [u+bay-.72,h+.312,paint],[r,h+.312,paint]],'#87937e');
+              [u+bay-.72,h+.312,paint],[r,h+.312,paint]],westMiddle?'#e0b84e':'#87937e');
             if(store&&offset)frames.push(new T.Matrix4().makeRotationY(yaw)
               .scale(new T.Vector3(len/2.78,2*rise/.52,1))
               .setPosition(x+a*c+seatZ*s,base+h,z+seatZ*c-a*s));

@@ -175,16 +175,34 @@ export function build(T){
     piece(-10.27,.51,mid,.22,.89,.21,ink);
     piece(-10.35,1.03,mid,.175,.53,.9,white,0,-.21);
     piece(-10.451,1.01,mid,.035,.44,.79,0x406779,0,-.21);
+    // Soft-lit score grids. Leave unused score fields empty.
+    for(let row=0;row<3;row++){
+      const a=(row-1)*.099;
+      lights.push([-10.48+a*.21,1.015+a,mid,.024,.073,.68,row===0?0xb3ddda:0x6e95a5,0,-.21]);
+    }
+    for(let col=0;col<10;col++)piece(-10.495,1.015,mid+(col-4.5)*.065,.015,.29,.008,ink,0,-.21);
     stop(-10.3,mid,.38,.84,0,1.3);
-    for(let k=0;k<4;k++){
-      const v=mid+(k-1.5)*.61;
+    for(let k=0;k<3;k++){
+      const v=mid+(k-1)*.59;
       piece(-13.16,.35,v,.15,.47,.15,ink);
+      piece(-13.16,.16,v,.49,.064,.34,ink);
+      piece(-13.523,.99,v,.018,.46,.426,0x263f8b);
+      piece(-13.535,.89,v,.016,.03,.32,0x4971ab);
       piece(-13.16,.59,v,.56,.14,.55,white);
       piece(-13.16,.68,v,.52,.06,.485,0x324fac);
       piece(-13.46,.94,v,.105,.69,.55,white,0,.065);
       piece(-13.39,.97,v,.06,.52,.482,0x324fac,0,.065);
     }
-    stop(-13.24,mid,.71,2.4,0,1.29);
+    stop(-13.24,mid,.71,1.74,0,1.29);
+  }
+  // Crimson ledge and spectator ball racks behind the circulation aisle.
+  for(const z of [-24,-13,-2,17,28]){
+    for(const v of [z-3.4,z+3.4])piece(-18.7,.53,v,.66,.87,.12,bronze);
+    piece(-18.7,1.02,z,.9,.13,7.8,0x962e32);
+    piece(-18.7,.57,z,.68,.1,7.6,0x775338);
+    stop(-18.7,z,.9,7.8,0,1.08);
+    for(let j=0;j<12;j++)balls.push([-18.56,.73,z-2.9+j*.43,.112,.112,.112,
+      [0x433145,0x517376,0x315c92,0x963242][j%4]]);
   }
   // A single atlas for the 40 pinsetter numbers. Looking east, the
   // north end is at the left. No invented scores or customer names.
@@ -263,8 +281,9 @@ export function build(T){
   const furniture=[[-25,-16,1.24,12],[-25,21,1.24,12]];
   for(let j=0;j<20;j++){
     const z=(j-9.5)*3.1;
-    furniture.push([-13.24,z,.71,2.4],[-10.3,z,.38,.84],[-7.8,z,3.15,.46]);
+    furniture.push([-13.24,z,.71,1.74],[-10.3,z,.38,.84],[-7.8,z,3.15,.46]);
   }
+  for(const z of [-24,-13,-2,17,28])furniture.push([-18.7,z,.9,7.8]);
   const plans=[{id:'1',building:id,revision:1,y:0,floorLabel:'Main hall',estimated:true,trainingEligible:false,
     source:'https://kkfonline.com/wp-content/uploads/2023/05/Dpr-Korea-Juche-112-5.pdf#page=44',
     rooms,furniture,doors:[[-32.82,door,0,2.4],[-17,0,0,66.8]],
@@ -272,15 +291,35 @@ export function build(T){
   function mapAt(e,n,h){
     const [x,z]=local(e,n);
     if(x< -32.82||x>16.25||Math.abs(z)>33.4||h<root.position.y-.5||h>root.position.y+6.2)return;
-    return {name,plans,id:'1',x,z,planAngle:yaw,room:rooms[x< -17?0:1].name,
+    return {name,plans,id:'1',x,z,planAngle:-yaw,room:rooms[x< -17?0:1].name,
       orientation:'West entrance at left',obstacles:[]};
   }
   return {root,blocks,follow,connect,mapAt,rings:[[[-33,-33.8],[33,-33.8],[33,54],[-5,54],[-5,73],[-33,73]].map(p=>at(...p))]};
 }
-export const probes=[anchor,at(-68,26),at(-68,-26)];
+export const probes=[anchor,at(-68,26),at(-68,-26),at(47,-19),at(80,37),at(-55,65)];
 export function garden(T,ground){
   const root=new T.Group();
   planting(T,root,false,(tree,bush,rand)=>{
+    // Estimated planting within OFM clearances. Keep the centre of the
+    // rear court, service lane and west approach clear.
+    for(const [x,stations] of [
+      [-69,[-89,-82,-75,-68,-61,-54,-47,-40,51,58,65,72,79,86]],
+      [-55,[-82,-68,-61,-54,-47,-40,51,58,65,72]],
+      [-45,[-54,-47,-40,58,65,72]],
+      [40,[-61,-54,-47,-40,-33,-26,-19,9,16,23,30]],
+      [47,[-33,-26,-19,16,23,30]], [56,[-40,-33,-26,-19,-12,16]],
+      [64,[-12,-5,16]], [72,[23,30,37,44]], [80,[16,23,30,37,44]]
+    ]){
+      for(const z of stations){
+        const [e,n]=at(x,z),pine=x!==-69&&rand()<.24;
+        tree(e,ground(e,n)-.14,n,6.7+rand()*4.1,pine);
+        const r=rand()*.38+.68;
+        for(let j=-2;j<=2;j++){
+          const [a,b]=at(x+.48*Math.sin(j+z),z+1.03*j);
+          bush(a,ground(a,b)-.12,b,r*(1-.08*Math.abs(j)));
+        }
+      }
+    }
     for(const z of [-33,-26,-19,-12,22,29,36,43]){
       const [e,n]=at(-69,z);
       tree(e,ground(e,n)-.12,n,6.8+rand()*3,z===43);

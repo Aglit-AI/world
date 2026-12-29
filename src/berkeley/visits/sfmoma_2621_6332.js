@@ -50,6 +50,9 @@ export function apply(data,frame,key,i,j){
   // Check the full slab union, not just the two launch points. A restored
   // outline enclosing a slab has no crossing edge, so test its center too.
   const slabs=[[L,R,end,0],[R,outer,foot,0],[R,aisle,0,7]]
+  // Howard sidewalk node at local (15.0,2.4), OFM 20261227.
+  // Never displace another footprint or invalidate the original shopfront.
+  let turn=3
   function crosses([x,z],[u,v],[l,r,a,b]){
     let lo=0,hi=1
     for(const [p,d,min,max] of [[x,u-x,l,r],[z,v-z,a,b]]){
@@ -63,6 +66,11 @@ export function apply(data,frame,key,i,j){
   for(const h of houses)if(h!==host&&!(h.lift>2.5)&&h.rim?.length){
     const rings=h.rim.map(loop=>loop.map(p=>local(...p)))
     const shape2={x:-200,z:-200,w:400,d:400,visitRings:rings}
+    if(turn){
+      const patch=[aisle,outer,0,turn]
+      if(roomContains(shape2,(aisle+outer)/2,turn/2)||
+          rings.some(loop=>loop.some((p,i)=>crosses(p,loop[(i+1)%loop.length],patch))))turn=0
+    }
     for(const bounds of slabs){
       const [l,r,a,b]=bounds
       if(roomContains(shape2,(l+r)/2,(a+b)/2))return
@@ -78,7 +86,7 @@ export function apply(data,frame,key,i,j){
   })
   const door=gates[0].door
   const inside=(x,z)=>x>=L&&x<=R&&z>=end&&z<=0
-  const outside=(x,z)=>x>=R&&x<=(z<=0?outer:aisle)&&z>=foot&&z<=7
+  const outside=(x,z)=>x>=R&&x<=(z<=turn?outer:aisle)&&z>=foot&&z<=7
   const mask=data.mask.paving
   data.mask.paving=(X,Z)=>{
     const [x,z]=local(X,Z)
@@ -181,9 +189,11 @@ export function apply(data,frame,key,i,j){
     const start=rows.at(-1),n=Math.ceil(target-start)
     for(let j=1;j<=n;j++)rows.push(j===n?target:start+(target-start)*j/n)
   }
+  for(let z=1;z<=turn;z++)rows.push(z)
   function sampleStrip(f,sample){
     return rows.map(z=>columns.map((x,i)=>{
-      if(!i||!sample)return f
+      if(!sample)return f
+      if(!i)return grade(z,f,edgeY)
       const y=sample(...at(x,z))
       return Number.isFinite(y)?y+.018:f
     }))
@@ -291,7 +301,7 @@ export function apply(data,frame,key,i,j){
       add((R+aisle)/2,3.5,aisle-R,7,e-f-.24,0,'floor',{
         sampleTop:(X,Z)=>o.y+grade(local(X-o.x,Z-o.z)[1],f,e)})
       const heights=grid.flat()
-      add((aisle+outer)/2,foot/2,outer-aisle,-foot,Math.min(...heights)-f-.24,Math.max(...heights)-f,'floor',{
+      add((aisle+outer)/2,(foot+turn)/2,outer-aisle,turn-foot,Math.min(...heights)-f-.24,Math.max(...heights)-f,'floor',{
         sampleTop:(X,Z)=>o.y+surface(...local(X-o.x,Z-o.z),grid),noGrip:true})
       for(const [z,d,w,lo,hi] of rail)add(railX,z,w,d,lo,hi,'smooth',{crossbar:true})
       add((L+aisle)/2,foot/2,aisle-L,-foot,H,H+.24)
@@ -358,19 +368,33 @@ export function apply(data,frame,key,i,j){
         for(let i=0;i<p.count;i++)uv.setXY(i,(x+p.getX(i)*w)/1.25,(z+p.getZ(i)*d)/1.25)
         resources.push(geo)
       }
-      const corner=(x,z)=>{
-        const [X,Z]=at(x,z)
-        return [X,active?grade(z,base,edgeY):base,Z]
-      }
-      for(let j=0;j<7;j++)k.quad(corner(R,j),corner(R,j+1),corner(aisle,j+1),corner(aisle,j),j%2?'#b4b1ad':'#bbb8b4')
+      // Use the same slab datum, texture scale and diagonal as the
+      // adjoining gallery and sampled sidewalk. No second paving overlay.
       const grid=active?strip:sampleStrip(base,null)
-      const vertex=(i,j)=>{
-        const [X,Z]=at(columns[i],rows[j])
-        return [X,grid[j][i],Z]
+      const xyz=[],uvs=[],faces=[]
+      function sheet(xs,zs,height){
+        const start=xyz.length/3,w=xs.length
+        for(let j=0;j<zs.length;j++)for(let i=0;i<w;i++){
+          const x=xs[i],z=zs[j]
+          xyz.push(x,height(i,j,z)-base,z)
+          uvs.push(x/1.25,z/1.25)
+          if(i+1<w&&j+1<zs.length){
+            const a=start+j*w+i,b=a+w
+            faces.push(a,b,b+1,a,b+1,a+1)
+          }
+        }
       }
-      for(let j=0;j<rows.length-1;j++)for(let i=0;i<2;i++)
-        k.quad(vertex(i,j),vertex(i,j+1),vertex(i+1,j+1),vertex(i+1,j),
-          j%2?'#b4b1ad':'#bbb8b4')
+      sheet([R,aisle],[0,1,2,3,4,5,6,7],(i,j,z)=>active?grade(z,base,edgeY):base)
+      sheet(columns,rows,(i,j)=>grid[j][i])
+      const paving=new T.BufferGeometry()
+      paving.setIndex(faces)
+      paving.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+      paving.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
+      paving.computeVertexNormals()
+      const path=new T.Mesh(paving,concrete)
+      path.receiveShadow=true
+      root.add(path)
+      resources.push(paving)
       mesh(root,plaster,(L+aisle)/2,H+.12,foot/2,aisle-L,.24,-foot)
       mesh(root,plaster,mid,H+.12,(end+foot)/2,R-L,.24,foot-end)
       for(const args of panes)mesh(root,glass,...args)
@@ -397,7 +421,7 @@ export function apply(data,frame,key,i,j){
         }
       }
       const release=active?bindVisitSlab(ground,parent,[ox,oz,c,s],[[L,R,0,-end],[R,outer,0,-foot]]):null
-      const releaseApron=active?bindVisitSlab(ground,parent,[ox,oz,c,s],[[R,aisle,-7,0]]):null
+      const releaseApron=active?bindVisitSlab(ground,parent,[ox,oz,c,s],[[R,aisle,-7,0],...(turn?[[aisle,outer,-turn,0]]:[])]):null
       const covers=G.sys.rainCovers??=new Map()
       covers.set(root,[{x:mid,z:end/2,w:R-L,t:-end,bottom:-.24,top:H},
         {x:(R+aisle)/2,z:foot/2,w:aisle-R,t:-foot,bottom:-.24,top:H}])

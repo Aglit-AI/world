@@ -64,7 +64,7 @@ function visit(world,local,front,rings){
   const [dx,dz]=world(axis,sill)
   const door={id:id+'-court',x:dx,z:dz,normal:angle,length:1.96,primary:true}
   const plans=['G','1'].map((key,i)=>({building:id,id:key,y:i*H,floorLabel:i?'1F':'G',
-    revision:3,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
+    revision:4,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
     footprints:[],obstacles:[],windows:[],furniture:[],mapOrigin:'generated-collision'}))
   const [lower,upper]=plans,parts=[],blocks=[],panes=[],lights=[],obstacles=[]
   function room(f,key,x,z,w,d,title,kind='hall'){
@@ -85,7 +85,8 @@ function visit(world,local,front,rings){
   const gateX=-5.6,gateZ=-1.5,passage=1.84,printSpan=2.2
   upper.doors.push([gateX,gateZ,0,passage],[axis,-2.6,printSpan,0])
   for(const [key,x,z,title] of [
-    ['dress',1.9,-6.28,'Court dress · शाही पोशाक'],
+    ['dress',3.055,-6.28,'Court dress · शाही पोशाक'],
+    ['brocade',-.98,-4.84,'Brocade · ज़रीदार कपड़ा'],
     ['print',axis,-5.9,'Sanganer prints · सांगानेरी छपाई']
   ])upper.features.push({id:id+'-'+key,x,z,kind:'exhibit',name:title,to:[],
     publicEntry:false,outdoors:false,estimated:true})
@@ -160,7 +161,8 @@ function visit(world,local,front,rings){
   // Historic display composition, interpreted within the existing case run.
   // Warm teak cabinets and separately glazed faces. The examples are
   // interpretive flared garments, sashes and hand-block print studies.
-  for(const x of [-2.9,1.9,6.7]){
+  const cabinetAxes=[-2.9,1.9,6.7]
+  for(const x of cabinetAxes){
     put(x,-8.42,4.69,1.61,H,H+.55,teak,true)
     put(x,-9.19,4.69,.1,H+.55,H+3.19,teak,true)
     put(x,-8.42,4.69,1.61,H+3.19,H+3.38,teak,true)
@@ -168,6 +170,12 @@ function visit(world,local,front,rings){
     for(const k of signs){
       const a=x+k*1.155
       put(a,-7.65,2.22,.03,H+.55,H+3.19,'glass',true)
+      // The central indigo silhouette spans its whole light. Reserve the
+      // shelf for the hem rather than intersecting it with folded textiles.
+      if(x===cabinetAxes[1]&&k===1){
+        put(a,-8.42,1.71,.82,H+.55,H+.71,sand)
+        continue
+      }
       for(let i=0;i<3;i++){
         const z=-7.98-i*.012
         put(a-.59,z,.78-i*.05,.41,H+.55+i*.065,H+.615+i*.065,[indigo,ochre,red][i])
@@ -177,6 +185,12 @@ function visit(world,local,front,rings){
     }
     put(x,-8.37,4.3,.31,H+3.11,H+3.17,LANTERN)
     lights.push([x,H+2.99,-8.1])
+    // The three high pierced arches are visible above the continuous
+    // case in the museum photograph. These are internal screen sections,
+    // not evidence for a sightline through a particular exterior facade.
+    put(x,-9.235,4.69,.1,H+4.27,H+4.39,ochre)
+    put(x,-9.18,4.69,.04,H+4.27,H+4.305,lime)
+    for(const k of signs)put(x+k*2.314,-8.42,.062,1.5,H+.55,H+3.19,teak,true)
   }
   for(let j=0;j<3;j++){
     const z=-4-j*1.9
@@ -504,7 +518,7 @@ function visit(world,local,front,rings){
         swatch.position.set(-8.908,H+1.605,-4-j*1.9)
         root.add(swatch)
       }
-      const clearDress=mountDress585(T,root,H)
+      const clearDress=mountDress585(T,root,H,cabinetAxes)
       const wood=new T.MeshStandardMaterial({color:red}),metal=new T.MeshStandardMaterial({color:brass})
       // Dark inset panels and brass pulls. The infill is opaque as
       // the photographs do not establish transparency on these doors.
@@ -544,7 +558,7 @@ function visit(world,local,front,rings){
 
 // Original woven pattern studies in one atlas, hung behind six glazed lights.
 // No collection image is loaded. UVs follow the folds around the waist.
-function mountDress585(T,root,H){
+function mountDress585(T,root,H,axes){
   const sheet=document.createElement('canvas')
   sheet.width=1536;sheet.height=512
   const ctx=sheet.getContext('2d')
@@ -553,6 +567,20 @@ function mountDress585(T,root,H){
     ctx.save()
     ctx.translate(i*256,0)
     ctx.fillStyle=dyes[i];ctx.fillRect(0,0,256,512)
+    if(i===3){
+      ctx.fillStyle='#cba450'
+      for(let x=6;x<256;x+=16)ctx.fillRect(x,0,4,512)
+      ctx.fillStyle='#181e34';ctx.fillRect(0,416,256,80)
+      ctx.strokeStyle='#edc47b';ctx.lineWidth=3
+      for(let x=0;x<256;x+=32){
+        ctx.beginPath()
+        ctx.moveTo(x,456);ctx.lineTo(x+16,428);ctx.lineTo(x+32,456)
+        ctx.lineTo(x+16,484);ctx.closePath();ctx.stroke()
+      }
+      ctx.fillStyle='#efc985';ctx.fillRect(0,415,256,6);ctx.fillRect(0,491,256,9)
+      ctx.restore()
+      continue
+    }
     ctx.strokeStyle='#edc47b'
     for(const n of [4,9,16,21])ctx.strokeRect(n,n,256-2*n,512-2*n)
     for(let y=35;y<490;y+=26)for(let x=32;x<228;x+=24){
@@ -583,18 +611,49 @@ function mountDress585(T,root,H){
     index.push(n,n+2,n+1,n+1,n+2,n+3)
   }
   for(let i=0;i<6;i++){
-    const x=[-2.9,1.9,6.7][i>>1]+(i%2?1:-1)*1.155
+    const x=axes[i>>1]+(i%2?1:-1)*1.155
     const first=pos.length/3
     for(let j=0;j<=36;j++){
       const u=j/36,z=-8.998+.024*Math.cos(j*Math.PI*.5)
-      vertex(i,x+2.12*(u-.5),1.06+.14*(i%3),z,u,0)
-      vertex(i,x+2.12*(u-.5),3.087,z,u,1)
+      vertex(i===3?2:i,x+2.12*(u-.5),1.06+.14*(i%3),z,u,0)
+      vertex(i===3?2:i,x+2.12*(u-.5),3.087,z,u,1)
       if(j<36)strip(first,j)
+    }
+    if(i===3){
+      // A striped upper garment and a fanned indigo skirt in front of
+      // the gold hanging. Display forms, not a dressed character.
+      // https://www.mapsofindia.com/maps/rajasthan/images/city-palace/Royal-clothes-on-display-inside-Mubarak-Mahal.jpg
+      // https://reassuring-breeze-03b7dee7bc.media.strapiapp.com/DSC_09687_ceaddb9ec0.jpg
+      const tube=(rows,divisions)=>{
+        let last=-1
+        for(const [cx,y,rx,rz,v,pleats] of rows){
+          const start=pos.length/3
+          for(let j=0;j<=divisions;j++){
+            const u=j/divisions,a=2*Math.PI*u
+            const scale=1+pleats*Math.cos(16*a)
+            vertex(3,x+cx+rx*Math.sin(a)*scale,y,-8.42+rz*Math.cos(a)*scale,u,v)
+            if(last>=0&&j){
+              const q=last+j,r=start+j
+              index.push(q-1,q,r-1,r-1,q,r)
+            }
+          }
+          last=start
+        }
+      }
+      tube([[0,.71,.91,.435,0,.065],[0,.875,.89,.427,.17,.065],
+        [0,1.44,.55,.306,.67,.036],[0,1.795,.252,.167,.99,.021]],96)
+      tube([[0,1.783,.27,.176,0,0],[0,1.865,.269,.173,.19,0],
+        [0,2.178,.324,.194,.73,0],[0,2.302,.315,.153,.91,0],
+        [0,2.347,.138,.096,.99,0]],48)
+      for(const k of [-1,1])tube([[k*.441,2.029,.104,.129,0,0],
+        [k*.432,2.094,.106,.131,.2,0],[k*.348,2.245,.126,.138,.84,0],
+        [k*.281,2.302,.057,.091,1,0]],24)
+      continue
     }
     const base=pos.length/3
     for(let j=0;j<=72;j++){
       const u=j/72,a=2*Math.PI*u,r=.58+.036*Math.cos(18*a)
-      vertex(i,x+.41+r*Math.sin(a),.72,-8.42+.81*r*Math.cos(a),u,0)
+      vertex(i,x+.41+r*Math.sin(a),.71,-8.42+.81*r*Math.cos(a),u,0)
       vertex(i,x+.41+.214*Math.sin(a),1.66+.19*(i%3),-8.42+.17*Math.cos(a),u,1)
       if(j<72)strip(base,j)
     }
@@ -604,5 +663,55 @@ function mountDress585(T,root,H){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(index);geo.computeVertexNormals()
   root.add(new T.Mesh(geo,textile))
-  return ()=>{geo.dispose();textile.dispose();texture.dispose()}
+  const release=screen593(T,root,H,axes)
+  return ()=>{release();geo.dispose();textile.dispose();texture.dispose()}
+}
+
+// The available band starts above the case at 3.38 and ends under
+// the cornice at 4.27, measured from the same 1F slab as the dresses.
+function screen593(T,root,H,axes){
+  const ink='#643e32',ivory='#ffe5ad'
+  const tile=document.createElement('canvas')
+  tile.width=768;tile.height=256
+  const pen=tile.getContext('2d')
+  pen.translate(384,256)
+  pen.beginPath();pen.ellipse(0,0,378,252,0,Math.PI,Math.PI*2);pen.closePath()
+  pen.clip()
+  pen.fillStyle=ivory;pen.fillRect(-384,-256,768,256)
+  pen.strokeStyle=ink;pen.lineWidth=4
+  for(let row=0;row<7;row++)for(let j=-8;j<=8;j++){
+    pen.save()
+    pen.translate(53*j+(row%2)*26.5,-row*46)
+    pen.beginPath()
+    for(let k=0;k<6;k++){
+      pen.rotate(Math.PI/3)
+      pen.moveTo(0,0);pen.quadraticCurveTo(17,-12,0,-30)
+      pen.quadraticCurveTo(-17,-12,0,0)
+    }
+    pen.stroke();pen.restore()
+  }
+  for(const [r,w,color] of [[1,115,ink],[.965,66,'#bb804c'],[.906,16,ivory],[.868,12,ink]]){
+    pen.beginPath();pen.ellipse(0,0,378*r,252*r,0,Math.PI,Math.PI*2)
+    pen.lineWidth=w;pen.strokeStyle=color;pen.stroke()
+  }
+  for(const k of [-1,1]){
+    pen.beginPath();pen.moveTo(k*151,0);pen.lineTo(k*245,-188)
+    pen.strokeStyle=ink;pen.lineWidth=19;pen.stroke()
+  }
+  const map=new T.CanvasTexture(tile)
+  map.colorSpace=T.SRGBColorSpace
+  const screen=new T.MeshStandardMaterial({map,alphaTest:.45,roughness:.92,
+    emissive:0xffffff,emissiveMap:map,emissiveIntensity:.28})
+  const plane=new T.PlaneGeometry(2.72,.871)
+  const arcades=new T.InstancedMesh(plane,screen,axes.length)
+  axes.forEach((x,i)=>arcades.setMatrixAt(i,new T.Matrix4().makeTranslation(x,H+3.825,-9.27)))
+  root.add(arcades)
+  // A raised reveal keeps the painted edge readable from the landing.
+  const edging=new T.TorusGeometry(1,.037,6,48,Math.PI)
+  const stone=new T.MeshStandardMaterial({color:0xc19762,roughness:.87})
+  const ribs=new T.InstancedMesh(edging,stone,axes.length)
+  axes.forEach((x,i)=>ribs.setMatrixAt(i,new T.Matrix4().makeScale(1.34,.835,1.5)
+    .setPosition(x,H+3.39,-9.199)))
+  root.add(ribs)
+  return ()=>{edging.dispose();stone.dispose();plane.dispose();screen.dispose();map.dispose()}
 }

@@ -57,7 +57,7 @@ export function campusLayer(svg,buildings,project,frame=home){
  }
  const origin=project(...frame.coords(x0,z0)),unit=1/(N*frame.span);
  const path=document.createElementNS(svg.namespaceURI,'path');
- path.style.cssText='fill:#74988c;fill-opacity:.24;stroke:#395e58;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none';
+ path.style.cssText='fill:#916467;fill-opacity:.72;stroke:#563f49;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none';
  path.setAttribute('d',buildings.filter(b=>!undergroundName(b.name)).flatMap(b=>b.rim.map(r=>'M'+r.map(([x,z])=>(x-x0)+','+(z-z0)).join(' ')+'Z')).join(''));
  svg.append(path);
  // Only an explicitly bounded reviewed site supplies a walk overlay.

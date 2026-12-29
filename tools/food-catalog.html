@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kitchen · World asset library</title>
+<title>World food registry</title>
 <script type="importmap">{"imports":{"three":"/assets/vendor/three/build/three.module.js"}}</script>
 <style>
 *{box-sizing:border-box}
@@ -38,99 +38,36 @@ code{overflow-wrap:anywhere;user-select:all}
 footer{background:#efeada;padding:6px 6px 6px 14px;border-radius:12px}
 footer button{flex:none}
 @media(max-width:680px){section{display:flex;flex-direction:column-reverse;gap:14px}main{margin:8px auto}header{margin-bottom:12px}#results{height:210px}h1{font-size:28px}select{font-size:14px;padding:4px}figure{padding:10px}small{font-size:10px}}
+[hidden]{display:none!important}body{margin:0;padding:0 10px}main{width:min(1080px,100%)}#summary,.note{color:#586965;margin:8px 0 0;line-height:1.45}
+#results button{text-transform:none;font-weight:600}#results span{font-weight:400}
+#info p{margin:9px 0;line-height:1.45}a{color:#16615c}summary{cursor:pointer;padding:12px 0}#missing{line-height:1.75}
+.end{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-top:20px;padding-top:12px;border-top:1px solid #d9cdb6}
+.end button{flex:none}header button{flex:none}h2{text-transform:none}.note{font-size:13px}#view{display:grid;place-items:center;min-width:0}
+@media(max-width:680px){header{align-items:start}header button{font-size:12px}#summary{font-size:13px}h2{font-size:23px}.end{flex-wrap:wrap}article{display:contents}section{flex-direction:column}figure{order:-1}#results{height:165px}input,select{margin:4px 0}#view{height:195px}}
 </style>
 <main>
-<header><div><small>World &nbsp; / &nbsp; Asset library</small><h1>Kitchen</h1></div><button id="shuffle">Surprise me ↗</button></header>
+<header><div><small>World &nbsp; / &nbsp; Kitchen</small><h1>Food registry</h1><p id="summary">Loading dishes…</p></div><button id="shuffle">Surprise me ↗</button></header>
 <section>
 <aside>
-<label>Search recipes<input type="search" id="search" placeholder="Chicken, latte, mango…" autocomplete="off"></label>
+<label>Search the registry<input type="search" id="search" placeholder="Dish, region, menu or ID…" autocomplete="off"></label>
 <select id="category" aria-label="Category"><option value="">All categories</option></select>
+<select id="scope" aria-label="Collection">
+<option value="">All collections</option><option value="hand">Handcrafted models</option><option value="variant">Recipe variations</option><option value="menu">Sourced menus</option><option value="example">Illustrative examples</option><option value="unused">Unassigned models</option></select>
 <div id="results"></div>
 <nav><button id="prev" aria-label="Previous page">←</button><output id="count"></output><button id="next" aria-label="Next page">→</button></nav>
 </aside>
-<article>
+<article id="detail">
 <figure><small id="group"></small><h2 id="title"></h2><div id="view"></div><figcaption>Drag to rotate &nbsp; · &nbsp; ← →</figcaption></figure>
-<div class="fields">
+<div class="fields" id="fields">
 <label>Form<select id="form"></select></label>
 <label>Main<select id="main"></select></label>
 <label>Finish<select id="finish"></select></label>
 </div>
-<footer><code id="key"></code><button id="copy">Copy ID</button></footer>
+<footer><code id="key"></code><button id="copy">Copy ID</button></footer><div id="info"></div>
 </article>
 </section>
+<div class="end"><details><summary id="gapCount"></summary><p id="missing"></p></details><button id="download">Export JSON ↓</button></div>
+<p class="note">Menu links document specific venues. Regional examples illustrate possible dishes. Recipe variations are visual combinations.</p>
 </main>
-<script type="module">
-import {recipes,recipe,words,families} from '../src/foodCatalog.js';
-import {foodViewer} from '../src/foodModels.js';
-const el=id=>document.getElementById(id);
-const category=el('category'),search=el('search'),list=el('results');
-const fields=['form','main','finish'].map(el);
-const items=[[]],viewer=foodViewer(el('view'),items,'Drag to rotate');
-let ids=[],offset=0,current;
-const size=40;
-for(const f of families)category.add(new Option(f.name,f.name));
-function page(){
-  list.replaceChildren();
-  for(const id of ids.slice(offset,offset+size)){
-    const {form,main,finish}=recipe(id);
-    const button=document.createElement('button');
-    button.textContent=words(form);
-    const sub=document.createElement('span');
-    sub.textContent=words(main)+' · '+words(finish);
-    button.append(sub);
-    button.setAttribute('aria-pressed',String(id===current));
-    button.onclick=()=>select(id);
-    list.append(button);
-  }
-  list.scrollTop=0;
-  if(!ids.length)list.textContent='No matches. Try a different ingredient.';
-  el('count').textContent=ids.length?(offset+1)+'–'+Math.min(offset+size,ids.length)+' of '+ids.length.toLocaleString():'0 results';
-  el('prev').disabled=!offset;
-  el('next').disabled=offset+size>=ids.length;
-}
-function filter(){
-  ids=Array.from(recipes(search.value,category.value));
-  offset=0;
-  page();
-}
-function select(id){
-  const r=recipe(id);
-  if(!r)return;
-  current=id;
-  const f=families[r.group];
-  el('title').textContent=words(r.form);
-  el('group').textContent=f.name;
-  el('key').textContent=id;
-  el('copy').textContent='Copy ID';
-  fields.forEach((field,i)=>{
-    const options=[f.forms,f.mains,f.finishes][i];
-    field.replaceChildren(...options.map(v=>new Option(words(v),v)));
-    field.value=id.split('/')[i];
-  });
-  items[0]=[words(id),id];
-  viewer.select(0);
-  history.replaceState(null,'','#'+id);
-  Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(ids[offset+i]===id)));
-}
-function reveal(id){
-  const index=ids.indexOf(id);
-  if(index>=0){
-    offset=Math.floor(index/size)*size;
-    page();
-    list.scrollTop=list.children[index-offset].offsetTop-list.firstElementChild.offsetTop;
-  }
-  select(id);
-}
-for(const field of fields)field.onchange=()=>reveal(fields.map(v=>v.value).join('/'));
-el('prev').onclick=()=>{offset-=size;page()};
-el('next').onclick=()=>{offset+=size;page()};
-search.oninput=category.onchange=filter;
-el('shuffle').onclick=()=>{if(ids.length)reveal(ids[Math.floor(Math.random()*ids.length)])};
-el('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(current);el('copy').textContent='Copied'}
-  catch{getSelection().selectAllChildren(el('key'));el('copy').textContent='ID selected'}
-};
-filter();
-reveal(recipe(location.hash.slice(1))?.id||'burger/chicken/basil');
-</script>
+<script type="module" src="./food-browser.js"></script>
 </html>

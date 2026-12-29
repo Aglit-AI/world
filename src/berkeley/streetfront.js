@@ -119,6 +119,16 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
     doorAt=b.front.entrance;
     doorIndex=Math.min(cols-1,Math.floor(doorAt/step));
   }
+  // Closed leaf on an anonymous street elevation. Keep it out of the
+  // opening, collision, room and map registries. A surveyed door always wins.
+  const closedFront=hasEntry&&ordinary&&local&&b.outerEdge&&b.front?.nearPath&&
+    b.front.i===b.edgeIndex&&sharedTop==null&&doorAt==null&&!b.mappedEntry&&
+    (b.detailTier==null||b.detailTier===4)&&!b.name&&!b.edited&&!b.protected&&
+    !b.doorType&&!b.entryId&&!b.interiorDoors&&!b.doors?.length&&!b.tenants?.length&&
+    !b.reviewedShell&&!b.measured&&!b.steps&&!b.colonnade&&!b.mappedCanopy&&
+    !b.heritage&&!b.stepped&&!b.listing&&!b.residence&&!b.booked&&!b.draw&&
+    (!use||cottage||multi||use==='yes'||use==='terrace')&&raw!=='glass'&&
+    b.size>=35&&b.size<=600&&step>=2.1&&height<=18;
   // Only retain ground-level bays reachable by this door's room (half
   // width at most 7 m). The room axis runs along the signed wall tangent.
   const record=doorAt!=null&&!b.model&&!b.campusArt&&!b.authored&&!b.outlets?.length;
@@ -254,6 +264,27 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       if(k>0&&!b.lift&&y<grade+.15)continue;
       const available=y+floor-level;
       if(available<1.1)continue;
+      if(closedFront&&!k&&j===doorIndex&&available>=2.65){
+        // Swap one window for a painted panel, with a shadow reveal,
+        // transom and a shallow hood. The plinth projects .095 m.
+        const slope=side=>ground(x+dx*(t+side*.68),z+dz*(t+side*.68));
+        if(Math.max(Math.abs(slope(-1)-grade),Math.abs(slope(1)-grade))<.15){
+          const wide=multi&&step>=2.65,w=wide?1.48:1.02;
+          const ink=['#365d59','#834939','#364960','#62533b'][(seed>>>9)&3];
+          const enamel=mix(localFrame||accent,ink,localFrame?.22:.68);
+          const depth=plane+.12;
+          put(t,grade+1.16,w+.22,2.38,.15,depth,slate);
+          put(t,grade+1.06,w,2.04,.055,depth+.09,enamel);
+          put(t,grade+2.21,w,.18,.04,depth+.09,glass);
+          if(wide)put(t,grade+1.06,.05,2.04,.05,depth+.13,slate);
+          else put(t,grade+1.54,.64,.56,.025,depth+.13,mix(glass,slate,.36));
+          put(t+(wide?.09:.36),grade+1.04,.045,.32,.075,depth+.17,'#deb978');
+          put(t,grade+.025,w+.28,.095,.32,depth+.1,sillTone);
+          put(t,grade+2.4,w+.54,.13,.62,depth+.22,enamel);
+          put(t,grade+2.44,w+.55,.045,.055,depth+.53,sillTone);
+          continue;
+        }
+      }
       const entry=doorAt!=null&&j===doorIndex&&k===0&&available>2.48;
       if(!entry&&sharedTop!=null&&level<sharedTop-.1)continue;
       const shop=!k&&!b.lift&&(nearLobby||raw==='glass');

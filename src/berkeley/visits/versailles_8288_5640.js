@@ -12,6 +12,17 @@
 // counts are documented. Dimensions, spacings, court grade, clock relief,
 // seat positions and open centre leaves are estimates. The visitor map
 // locates Entrance A at Dufour. No onward garden or ticketing route here.
+// Galerie basse. The palace explicitly directs visitors across this room:
+// https://www.chateauversailles.fr/sites/default/files/images/numerique-mesdames.pdf#page=7
+// https://www.tanniou.com/versailles/plans/rdc02aa.jpg rooms 31 to 33
+// https://www.tanniou.com/versailles/photos/vestmarbre1401.JPG (open axis)
+// https://www.tanniou.com/versailles/photos/galbasse1401.JPG (vault and lanterns)
+// https://www.tanniou.com/versailles/photos/galbasse1402.JPG (raised statue walk)
+// https://www.tanniou.com/versailles/photos/galbasse1403.JPG (opposite view)
+// Scale by the mapped 23.4 m court, not the bitmap's nominal print size.
+// Fit the lower aisle inside the rear wall. No garden break or exit into
+// Mesdames. Four risers and axial widths estimated from these views.
+import {LANTERN} from '../../anime/look/palette.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {addBench} from '../../benches.js'
@@ -70,13 +81,35 @@ export function apply(data,frame,key,i,j){
 }
 
 function fit({world,local,angle,c,s,front,rings,len}){
-  const [dx,dz]=world(0,0),r=rings[0],gap=1.22,W=6.42,D=14.5
+  const [dx,dz]=world(0,0),r=rings[0],gap=1.22,W=5.08,D=10.65
+  const bay=3.36,A=5.5*bay,step=.355,rise=.156,top=14.15,foot=top+4*step
+  const end=24,low=-4*rise,axes=Array.from({length:11},(_,i)=>(i-5)*bay)
+  const lintels=[[-1.8275,1.305],[1.8275,1.305],[-4.66,.84],[4.66,.84]]
+  const piers=axes.slice(1).map(x=>x-bay/2)
+  const statues=axes.filter(x=>Math.abs(x)>W)
+  const lamps=[-4,-2,0,2,4].map(i=>[i*bay,3.26,-(foot+21.74)/2])
+  const treads=Array.from({length:4},(_,i)=>[top+(i+.5)*step,-(i+1)*rise])
+  const deck=z=>-rise*Math.max(0,Math.min(4,Math.ceil((-z-top)/step)))
   const door={id:id+'-cour',x:dx,z:dz,normal:angle,length:2*gap,primary:true}
-  const plan={building:id,id:'RDC',revision:1,floorLabel:'RDC',y:0,source,
+  const plan={building:id,id:'RDC',revision:4,floorLabel:'RDC',y:0,source,
     estimated:true,partial:true,mapOrigin:'generated-collision',
     rooms:[{id:'vestibule',x:-W,z:-D,w:2*W,d:D,name:'Vestibule de Marbre',kind:'hall'}],
     features:[{id:door.id,x:0,z:0,kind:'exit',name:'Cour de Marbre',to:[],outdoors:true,publicEntry:true}],
     doorIds:[door.id],doors:[[0,0,gap*2,0]],windows:[],footprints:[],furniture:[],obstacles:[]}
+  // One level with a short internal change in grade, not a lift or a
+  // second floor. The eleven gaps share the same risers and footprint.
+  const stairLabel='Galerie basse · 4 marches'
+  plan.rooms.push(
+    {id:'statues',x:-A,z:-top,w:2*A,d:top-D,kind:'hall',name:'Galerie basse · Sculptures'},
+    {id:'descent',x:-A,z:-foot,w:2*A,d:foot-top,kind:'stairs',name:stairLabel},
+    {id:'gallery',x:-A,z:-end,w:2*A,d:end-foot,kind:'hall',name:'Galerie basse'})
+  for(const x of [-bay,0,bay])plan.doors.push([x,-D,x===0?2.35:1.76,0])
+  for(const x of axes)plan.windows.push([x,-end,2.12,0])
+  // One full-width flight split by the arcade. Keep the central marker
+  // on the level lower landing. Both sides are RDC, with no floor link.
+  const upper={floor:plan.id,x:0,z:-top+.5},lower={floor:plan.id,x:0,z:-foot-.5}
+  plan.features.push({id:id+'-marches-5',kind:'stairs',x:lower.x,z:lower.z,
+    name:stairLabel,to:[],estimated:true,steps:treads.length,sameFloorFlight:{upper,lower}})
   const blocks=[],seats=[],columns=[],obstacles=plan.obstacles
   function obstacle(x,z,w,d,lo,hi,kind='partition'){
     blocks.push({x,z,w,d,lo,hi})
@@ -91,21 +124,39 @@ function fit({world,local,angle,c,s,front,rings,len}){
     // Three jambs, only the middle opening is traversable. The regular
     // shell contact remains continuous across both closed lights.
     obstacle(k*(gap+W)/2,0,W-gap,.24,0,5.1)
-    for(const a of [1.82,5.14]){
-      for(const z of [-2,-5.47,-9.03,-12.5]){
+    for(const a of [1.69,4.43]){
+      for(const z of [-1.44,-4.02,-6.62,-9.21]){
         columns.push([k*a,z])
         obstacle(k*a,z,.76,.76,0,5.1)
       }
-      obstacle(k*a,1.26,.59,.59,0,5.12)
+      obstacle(k*(a<2?1.82:5.14),1.26,.59,.59,0,5.12)
     }
     for(const z of [6.8,15.1,23.4]){
       const x=k*(len/2-.99)+z*(k>0?.023:.027)
       seats.push([x,z,-k*pi/2])
     }
   }
-  obstacle(0,-D-.13,W*2,.26,0,5.1)
+  for(const [x,w] of lintels)obstacle(x,-D,w,.54,0,5.1)
+  for(const k of sides){
+    obstacle(k*(W+A)/2,-D,A-W,.48,0,5.1)
+    obstacle(k*(A+.12),-(end+D)/2,.24,end-D,low,5.1)
+    obstacle(k*(A-.345),-(foot+21.74)/2,.69,1.33,low,low+.99)
+    obstacle(k*(A-.235),-(top+foot)/2,.47,foot-top,low,5.2)
+    obstacle(k*(A-.235),-22.87,.47,2.26,low,5.2)
+  }
+  for(const x of piers){
+    obstacle(x,-(top+foot)/2,.94,foot-top,low,5.2)
+    obstacle(x,-22.87,.94,2.26,low,5.2)
+  }
+  for(const [i,x] of statues.entries()){
+    obstacle(x,-11.55,1.13,1.06,0,2.87,'exhibit')
+    plan.features.push({id:id+'-figure-'+i,x,z:-11.55,kind:'exhibit',
+      name:'Sculpture',to:[],outdoors:false,estimated:true})
+  }
+  obstacle(0,-end-.12,2*A,.24,low,5.3)
   obstacle(0,-D/2,W*2,D,5.03,5.37)
-  const inRoom=(x,z)=>Math.abs(x)<W&&z>=-D&&z<=0
+  obstacle(0,-(D+end)/2,2*A,end-D,5.42,5.63)
+  const inRoom=(x,z)=>z<=0&&z>=-end&&Math.abs(x)<(z<=-D?A:W)
   const inCourt=(x,z)=>Math.abs(x)<=11.6&&z>=0&&z<=29
   let floor,terrain,origin,samples
   const groundAt=(x,z)=>terrain(...world(x,z))
@@ -120,10 +171,12 @@ function fit({world,local,angle,c,s,front,rings,len}){
     return samples[q]*(1-Math.max(a,b))+samples[q+nx+2]*Math.min(a,b)+
       (a>b?samples[q+1]*(a-b):samples[q+nx+1]*(b-a))
   }
-  const art={id,entryId:door.id,door,plans:[plan],approach:18,pitch:-.28,
+  const art={id,components:lamps.map((position,i)=>({id:id+'-lantern-'+i,glass:false,lightSource:true,
+    light:{kind:'lamp',position,floorId:'RDC',color:'#ffdfae',control:'always',groupId:id}})),entryId:door.id,door,plans:[plan],approach:18,pitch:-.28,
     wall(){},roof(){return false},
     paved(px,pz,pad=0){
       const [x,z]=local(px,pz)
+      if(z<=-D&&z>=-end-pad&&Math.abs(x)<=A+pad)return true
       return z>=-D-pad&&z<=130+pad&&Math.abs(x)<(z<30?12:z<55?18:27)+pad
     },
     splitContact(n,wall){
@@ -143,14 +196,18 @@ function fit({world,local,angle,c,s,front,rings,len}){
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz)
-      if(inRoom(x,z))return floor
+      if(inRoom(x,z))return floor+deck(z)
       if(inCourt(x,z))return height(x,z)
     },
     mapAt(px,pz,y){
       const [x,z]=local(px,pz)
-      if(floor==null||!inRoom(x,z)||Math.abs(y+terrain(dx,dz)-floor)>1.9)return
-      return {name,plans:[plan],id:plan.id,x,z,room:plan.rooms[0].name,planAngle:-angle,
-        obstacles,outline:true}
+      if(floor==null||!inRoom(x,z)||Math.abs(y+terrain(dx,dz)-floor-deck(z))>1.9)return
+      return {name,plans:[plan],id:plan.id,x,z,room:plan.rooms[z> -D?0:z> -top?1:z> -foot?2:3].name,planAngle:-angle,
+        obstacles,outline:true,
+        // Sample the mounted walking surface in plan-relative metres.
+        flightHeight(level,u,v){
+          if(level===plan&&floor!=null&&inRoom(u,v))return art.walkAt(...world(u,v))-floor
+        }}
     },
     outdoorTitleAt(px,pz,feet){
       if(floor==null)return
@@ -168,6 +225,7 @@ function fit({world,local,angle,c,s,front,rings,len}){
         samples.push(floor+(groundAt(x,z)+.117-floor)*weight)
       }
       bindVisitSlab(ground,parent,[dx,dz,c,s],[[-W,W,0,D],[-1.47,1.47,-1.42,0]])
+      bindVisitSlab(ground,parent,[dx,dz,c,s],[[-A,A,D,end]])
       if(!store||!offset)return
       function hit(x,z,w,d,a,h){
         const [u,v]=world(x,z)
@@ -175,6 +233,9 @@ function fit({world,local,angle,c,s,front,rings,len}){
       }
       for(const {x,z,w,d,lo,hi} of blocks)hit(x,z,w,d,floor+lo,floor+hi)
       hit(0,-D/2,W*2,D,floor-.3,floor)
+      hit(0,-(D+top)/2,2*A,top-D,floor-.32,floor)
+      for(const [d,y] of treads)hit(0,-d,2*A,step,floor+low-.29,floor+y)
+      hit(0,-(foot+end)/2,2*A,end-foot,floor+low-.34,floor+low)
       for(const [x,z] of seats){
         const h=height(x,z)
         hit(x,z,.54,2.78,h-.19,h+.52)
@@ -253,7 +314,7 @@ function fit({world,local,angle,c,s,front,rings,len}){
   const stoneTone='#bea986'
   function pavilion(b,k,F){
     const {T,parent,box,quad}=k
-    const panes=[],shafts=[]
+    const panes=[],shafts=[],marble=[],paving=[]
     function put(x,z,w,d,y,t,col,yaw=0){
       const [a,h]=world(x,z)
       box(a,F+(y+t)/2,h,w,t-y,d,angle+yaw,col)
@@ -272,7 +333,9 @@ function fit({world,local,angle,c,s,front,rings,len}){
       put(x,z,w+.04,w+.04,base+.26,base+.37,cream)
       for(const [y,end,r,col] of [[.37,.48,.32,chalk],[.48,h-.49,.266,rance],
         [h-.49,h-.345,.296,bronze],[h-.345,h-.19,.343,capital]]){
-        shafts.push([x,base+y,z,r,end-y,col])
+        const row=[x,base+y,z,r,end-y,col]
+        if(col===rance)marble.push(row)
+        else shafts.push(row)
       }
       put(x,z,w+.09,w+.09,base+h-.2,base+h,capital)
     }
@@ -386,7 +449,7 @@ function fit({world,local,angle,c,s,front,rings,len}){
       quad(pt(-.033,15.35,.62),pt(.033,15.35,.62),pt(X+.03,15.35+Y,.62),pt(X-.03,15.35+Y,.62),gold)
     }
     // White stone panels, four files of Rance marble columns and sixteen
-    // engaged pilasters. Decorative flanks and rear are intentionally closed.
+    // engaged pilasters. The gallery opens on the three plan openings.
     for(const k of sides){
       put(k*(W+.13),-D/2,.26,D,0,5.1,pale)
       for(let j=0;j<8;j++){
@@ -396,15 +459,14 @@ function fit({world,local,angle,c,s,front,rings,len}){
       }
       for(const y of [.18,.42,4.47,4.9])put(k*(W-.024),-D/2,.084,D,y,y+.089,rance)
     }
-    put(0,-D-.13,2*W,.26,0,5.1,pale)
     put(0,-D/2,2*W,D,5.03,5.37,cream)
-    for(const x of [-3.6,0,3.6]){
-      put(x,-D+.06,2.12,.12,.02,3.37,steel)
-      arc(x,3.37,-D+.129,1.06,.92,.92,0,pi,steel)
-      arc(x,3.37,-D+.144,1.24,1.13,.19,0,pi,chalk)
-      put(x,-D+.14,.105,.07,.05,4.25,cream)
+    for(const z of [-1.44,-4.02,-6.62,-9.21])put(0,z,2*W,.55,4.88,5.03,chalk)
+    for(const [x,w] of lintels){
+      put(x,-D,w,.54,0,5.1,pale)
+      for(const k of sides)put(x,-D+k*.285,w-.18,.042,.14,4.54,rance)
+      for(const h of [.06,.31,4.34,4.54])put(x,-D,w+.02,.65,h,h+.11,chalk)
     }
-    for(const z of [-2,-5.47,-9.03,-12.5])put(0,z,10.63,.55,4.88,5.03,chalk)
+    put(0,-D,2*W,.58,4.52,5.1,cream)
     for(const [x,z] of columns)pair(x,z,0,4.91,chalk,true)
     // The marble pavement and its darker double border share vertices
     // with the walking surface. The streamed Royal Court remains uncovered.
@@ -413,7 +475,120 @@ function fit({world,local,angle,c,s,front,rings,len}){
       quad(v(x,z),v(x,z+d),v(x+w,z+d),v(x+w,z),col)
     }
     for(let j=0;j<20;j++)for(let i=0;i<18;i++)
-      floorTile(-W+i*2*W/18,-D+j*D/20,2*W/18,D/20,()=>F,(i+j)%2?ink:pale)
+      paving.push([-W+i*2*W/18,-D+j*D/20,2*W/18,D/20,0,(i+j)%2?ink:pale])
+    // Galerie basse. Full-depth radial reveals, not flat arch decals.
+    const limestone='#dfd3bc',vault='#e8e2d4',trim='#cbbfa8'
+    const crown=5.42
+    function arcade(z,depth){
+      for(const x of piers){
+        put(x,z,.94,depth,low,3.04,limestone)
+        for(const y of [.07,1.56,2.95])put(x,z,.969,depth+.026,y-.043,y+.032,trim)
+      }
+      for(const x of axes){
+        const radius=(bay-.94)/2
+        const on=(i,k,cap=false)=>{
+          const t=i*pi/16
+          return pt(x+radius*Math.cos(t),cap?crown:3.04+1.23*Math.sin(t),z+k*depth/2)
+        }
+        for(let i=0;i<16;i++){
+          for(const k of sides)quad(on(i,k),on(i+1,k),on(i+1,k,true),on(i,k,true),limestone)
+          quad(on(i,-1),on(i+1,-1),on(i+1,1),on(i,1),i%3?chalk:trim)
+        }
+      }
+      for(const x of piers)put(x,z,.94,depth,3.04,crown,limestone)
+      for(const k of sides)put(k*(A-.235),z,.47,depth,low,crown,limestone)
+    }
+    arcade(-(top+foot)/2,foot-top)
+    arcade(-22.87,2.26)
+    // The long axis is transverse to the vestibule. Roll a pale barrel
+    // vault over the lower aisle and put the lanterns on its centre line.
+    const hy=-(foot+21.74)/2,radius=(21.74-foot)/2
+    function ceiling(x,i){
+      const t=i*pi/28
+      return pt(x,4.27+1.135*Math.sin(t),hy+radius*Math.cos(t))
+    }
+    for(let i=0;i<28;i++)quad(ceiling(-A,i),ceiling(A,i),ceiling(A,i+1),ceiling(-A,i+1),
+      [vault,'#ebe5d9','#ebe5d7',vault][i%4])
+    put(0,-(end+D)/2,2*A,end-D,crown,5.63,vault)
+    for(const [x,y,z] of lamps){
+      put(x,z,.034,.034,y+.72,5.38,bronze)
+      for(const k of sides)for(const j of sides){
+        put(x+k*.303,z+j*.303,.032,.032,y-.48,y+.48,bronze)
+        put(x+k*.137,z+j*.137,.047,.047,y-.27,y+.038,cream)
+        put(x+k*.137,z+j*.137,.056,.056,y+.038,y+.148,LANTERN)
+      }
+      for(const h of [y-.49,y+.42])for(const k of sides){
+        put(x+k*.301,z,.038,.64,h,h+.049,gold)
+        put(x,z+k*.301,.64,.038,h,h+.049,gold)
+      }
+      put(x,z,.08,.08,y-.48,y+.75,bronze)
+      put(x,z,.47,.47,y+.47,y+.55,bronze)
+      put(x,z,.22,.22,y+.54,y+.73,gold)
+      put(x,z,.43,.43,y-.323,y-.27,bronze)
+    }
+    // A light coloured closed rear reveal. No access beyond the active
+    // model, and no views that pretend to be live garden geometry.
+    put(0,-end-.12,A*2,.24,low,crown,stoneTone)
+    for(const x of axes){
+      put(x,-end+.022,2.42,.056,low,3.21,'#bec7ca')
+      arc(x,3.19,-end+.073,1.204,1.1,1.099,0,pi,'#bec7ca')
+      arc(x,3.19,-end+.08,1.18,1.06,.11,0,pi,cream)
+      for(const a of [-1.08,0,1.08])put(x+a,-end+.118,.10,.13,low,3.23,pale)
+      for(let n=0;n<6;n++)put(x,-end+.115,2.25,.108,low+.63*n,low+.63*n+.066,cream)
+    }
+    // Restrained carved volumes on square pedestals. Interpret the
+    // posture and scale of the reliefs without naming individual works.
+    function figure(x,z,y,turn,index){
+      const pose=index%2?1:-1
+      function course(h,t,a,d,b=x){
+        shafts.push([b,y+h,z,a,t,d])
+      }
+      put(x,z,1.13,1.06,y,y+.47,chalk)
+      put(x,z,1.16,1.08,y+.47,y+.544,pale)
+      course(.54,.15,.42,cream)
+      course(.68,.83,.31,vault)
+      course(1.49,.63,.273,pale,x+pose*.056)
+      course(2.09,.13,.303,cream,x+pose*.062)
+      course(2.2,.15,.114,pale,x+pose*.071)
+      course(2.32,.297,.176,vault,x+pose*.08)
+      course(2.6,.078,.14,chalk,x+pose*.092)
+      for(const k of sides){
+        put(x+k*.302,z,.111,.155,y+1.59,y+2.074,cream,turn)
+        for(let i=1;i<=3;i++)put(x+k*i*.076,z+.236,.05,.108,y+.67,y+1.38-i*.05,pale)
+      }
+    }
+    for(const k of sides){
+      put(k*(W+A)/2,-D,A-W,.48,low,5.42,limestone)
+      put(k*(A+.12),-(end+D)/2,.24,end-D,low,crown,limestone)
+      // The ends are closed in this visit. Retain the paired panel rhythm.
+      for(const t of sides){
+        const z=hy+t*1.84
+        put(k*(A-.054),z,.11,1.71,low,3.39,cream)
+        put(k*(A-.128),z,.062,1.47,low,3.16,'#958c7d')
+        for(const h of [low+.14,low+1.22,low+2.51])put(k*(A-.172),z,.057,1.29,h,h+.92,'#ada696')
+      }
+      put(k*(A-.345),hy,.69,1.33,low,low+.99,chalk)
+      for(const h of [.34,.49,3.89,4.15])put(k*(A-.362),hy,.713,1.39,h,h+.105,cream)
+    }
+    for(const [i,x] of statues.entries()){
+      put(x,-D-.264,2.32,.09,0,3.38,trim)
+      arc(x,3.36,-D-.322,1.16,1.05,1.045,0,pi,trim)
+      arc(x,3.36,-D-.337,1.26,1.15,.104,0,pi,pale)
+      figure(x,-11.55,0,pi,i)
+    }
+    // Same 4 rises, landings and centre lines as the collision and map.
+    for(const [d,y] of treads){
+      put(0,-d,2*A,step,low-.2,y,pale)
+      put(0,-d-step/2+.019,2*A,.038,y-.047,y+.002,trim)
+    }
+    function checkers(z,d,n,y){
+      for(let j=0;j<n;j++)for(let i=0;i<66;i++){
+        const q=.56
+        paving.push([-A+i*q,z+j*d/n,q,d/n,y,(i+j)%2?'#49454b':'#ebe7de'])
+      }
+    }
+    checkers(-top,top-D,6,0)
+    checkers(-end,end-foot,15,low)
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
       const b=Math.min(i,j,nx-1-i,nz-1-j)
       const dark=b===1||b===3||b>4&&((i%4===1||i%4===2)===(j%4===1||j%4===2))
@@ -447,6 +622,57 @@ function fit({world,local,angle,c,s,front,rings,len}){
     batch(panes,new T.BoxGeometry(),new T.MeshStandardMaterial({transparent:true,opacity:.22,
       color:0xabc6ce,roughness:.16,depthWrite:false}),false)
     batch(shafts,new T.CylinderGeometry(.96,1,1,14),new T.MeshStandardMaterial({roughness:.44}),true)
+    // One local, non-emissive vein field. Cut stone samples different
+    // regions of it. Replace the old faces rather than overlaying them.
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=256
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#fdfdfd'
+    ctx.fillRect(0,0,256,256)
+    let seed=1679
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+    for(let i=0;i<46;i++){
+      let y=rnd()*354-120,slope=rnd()*.52+.19
+      ctx.beginPath()
+      ctx.moveTo(0,y)
+      for(let u=4;u<=256;u+=4){
+        slope=slope*.91+.036+(rnd()-.5)*.41
+        y+=4*slope+(rnd()-.5)*3
+        ctx.lineTo(u,y)
+      }
+      ctx.strokeStyle='rgba(81,70,68,.037)'
+      ctx.lineWidth=4+rnd()*9
+      ctx.stroke()
+      ctx.strokeStyle='rgba(83,70,65,.126)'
+      ctx.lineWidth=.7+rnd()*1.5
+      ctx.stroke()
+    }
+    const map=new T.CanvasTexture(canvas)
+    map.colorSpace=T.SRGBColorSpace
+    const stone=new T.MeshStandardMaterial({map,roughness:.38,vertexColors:true})
+    const pos=[],uv=[],rgb=[],indices=[],shadeTile=new T.Color()
+    for(const [x,z,w,d,y,col] of paving){
+      const n=pos.length/3,u=rnd()*.72,v=rnd()*.72
+      const du=rnd()<.5?.25:-.25,dv=rnd()<.5?.25:-.25
+      const a=u+Math.max(0,-du),b=v+Math.max(0,-dv)
+      pos.push(x,y,z,x,y,z+d,x+w,y,z+d,x+w,y,z)
+      uv.push(a,b,a,b+dv,a+du,b+dv,a+du,b)
+      shadeTile.set(col).multiplyScalar(.98+rnd()*.056)
+      for(let j=0;j<4;j++)rgb.push(shadeTile.r,shadeTile.g,shadeTile.b)
+      indices.push(n,n+1,n+2,n,n+2,n+3)
+    }
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geo.setIndex(indices)
+    geo.computeVertexNormals()
+    const pavement=new T.Mesh(geo,stone)
+    pavement.userData.lightSource=false
+    root.add(pavement)
+    const polished=new T.MeshStandardMaterial({map,roughness:.34})
+    batch(marble,new T.CylinderGeometry(.96,1,1,14),polished,true)
+    geo.addEventListener('dispose',()=>{stone.dispose();polished.dispose();map.dispose()})
   }
   return art
 }

@@ -1,7 +1,11 @@
-import {t} from './i18n.js';
+import {roadLocation} from './berkeley/trafficWorld.js';
+import {menuItem} from './foodRegistry.js';
 
 // These are examples from the 3D library, never a claim about a branch's menu.
-const groups=[
+export const groups=[
+  [/onban|온반/,['onban','raengmyon','mandu']],
+  [/pyongyang|raengmyon|평양|랭면|옥류관|okryu/,['raengmyon','onban','mandu','rice']],
+  [/korean|한식|한국|조선료리/,['mandu','rice','raengmyon']],
   [/pizz|ピザ|披萨|피자/,['cheese','pepperoni','veggie']],
   [/burger|hamburg|mcdonald|shake shack|バーガー|マクドナルド|汉堡|버거/,['cheeseburger','fries','hamburger']],
   [/taco|burrit|mexican|taquer[ií]a|メキシ/,['regularBurrito','birria','nachos']],
@@ -20,34 +24,48 @@ const groups=[
   [/sandwich|deli\b|subway/,['sandwich','meatballSub','orangeJuice']],
   [/fast food/,['fries','sandwich','cheeseburger']]
 ];
-const dishes={
-  cheese:['Cheese slice','pizza'],pepperoni:['Pepperoni slice','pepperoni'],veggie:['Veggie slice','veggie'],
-  cheeseburger:['Cheeseburger','cheeseburger'],fries:['French fries','plain-fries'],hamburger:['Hamburger','hamburger'],
-  regularBurrito:['Regular burrito','burrito'],birria:['Beef birria tacos','birria'],nachos:['Nachos','nachos/tomato/none'],
-  maki:['Salmon maki','maki/salmon/none'],shrimp:['Shrimp tempura','shrimp-tempura'],rice:['Rice bowl','rice-bowl/tofu/sesame'],
-  ramen:['Ramen','ramen/beef/scallions'],udon:['Udon','udon/mushroom/scallions'],dumplings:['Dumplings','dumplings/chicken/scallions'],
-  katsu:['Chicken katsu','chicken-katsu'],xiaolongbao:['Shrimp and pork xiaolongbao','xiaolongbao'],friedRice:['Fried rice','fried-rice/shrimp/scallions'],
-  pho:['Beef pho','pho/beef/basil'],sandwich:['Chicken sandwich','sandwich/chicken/none'],coldTea:['Iced tea','iced-tea/peach/lemon'],
-  dosa:['Dosa','dosa'],dal:['Dal','dal'],naan:['Naan','plain-naan'],chai:['Chai','chai'],
-  spaghetti:['Spaghetti','spaghetti/tomato/basil'],lasagna:['Lasagna','lasagna'],ravioli:['Ravioli','ravioli/spinach/none'],
-  gelato:['Gelato','gelato/strawberry/none'],sorbet:['Mango sorbet','sorbet/mango/mint'],sundae:['Sundae','sundae/banana/chocolate'],
-  boba:['Milk tea','milk-tea/vanilla/pearls'],matcha:['Matcha lemonade','lemon'],crepe:['Crepe','crepe/strawberry/chocolate'],
-  orangeJuice:['Orange juice','orange-juice'],espresso:['Espresso','espresso'],croissant:['Croissant','croissant'],
-  muffin:['Blueberry muffin','muffin/blueberry/none'],latte:['Latte','latte'],meatballSub:['Meatball sub','meatball-sub'],
-  salad:['Salad','salad/avocado/none']
-};
-export function examples(name,info){
+// Starter selections for unnamed cuisines. Extend these with stable dish keys
+// as regional models arrive. Branch menus bypass this module entirely.
+const regions=[
+  ['KP','raengmyon onban mandu rice'],['KR','mandu rice raengmyon'],
+  ['JP','udon maki katsu'],['CN HK MO','dumplings xiaolongbao friedRice'],
+  ['TW','xiaolongbao friedRice boba'],['VN','pho sandwich coldTea'],
+  ['TH ID MY SG PH','friedRice skewers coldTea'],['IN','dosa dal lassi'],
+  ['PK BD NP','dal naan chai'],['LK','dal rice chai'],
+  ['IT VA SM','ravioli spaghetti gelato'],['FR MC','crepe croissant espresso'],
+  ['ES','paella croissant espresso'],['BE','waffle fries espresso'],
+  ['GB IE','sandwich fries latte'],['AT DE CH NL','sandwich fries espresso'],
+  ['TR GR CY LB IL JO SY EG PS','pita skewers salad'],['MA TN DZ','couscous skewers orangeJuice'],
+  ['MX','taco birria regularBurrito'],['US','hamburger fries cheese'],
+  ['CA','bagel fries sandwich'],['AU NZ','latte sandwich salad'],
+  ['BR AR CL PE CO ZA','skewers salad orangeJuice']
+];
+export const byCountry=new Map(regions.flatMap(([codes,keys])=>codes.split(' ').map(code=>[code,keys.split(' ')])));
+export const localSelections=[
+  {code:'US',name:'New York City',bounds:[40.37,-74.38,41.09,-73.58],keys:['cheese','bagel','sandwich']},
+  {code:'US',name:'California',bounds:[32.5,-124.6,42,-114],keys:['regularBurrito','taco','salad']}
+];
+export const generic=['salad','rice','sandwich'];
+function regional(code,coords){
+  const [lat,lon]=coords||[];
+  const area=localSelections.find(({code:c,bounds:[s,w,n,e]})=>
+    c===code&&lat>s&&lat<n&&lon>w&&lon<e);
+  return area?.keys||byCountry.get(code);
+}
+
+export function examples(name,info,country,coords){
+  const code=country||roadLocation(...(coords||[])).code;
   const clues=[info.cuisine,info.brand,name,info.nameEn,info.style,info.theme,info.amenity];
   let ids;
   for(const clue of clues){
     if(!clue)continue;
     const text=String(clue).toLowerCase().replaceAll('_',' ');
+    if((code==='KP'||code==='KR')&&/^(korean|noodles?)$|국수|냉면/.test(text)){
+      ids=byCountry.get(code);
+      break;
+    }
     ids=groups.find(([pattern])=>pattern.test(text))?.[1];
     if(ids)break;
   }
-  return (ids||['salad','rice','sandwich']).map(key=>{
-    const [label,model]=dishes[key];
-    const basic=['pizza','pepperoni','veggie','lemon','latte'].includes(model);
-    return [t('biz.'+key,label),basic||model.includes('/')?model:model+'/plain/none'];
-  });
+  return (ids||regional(code,coords)||generic).map(key=>[...menuItem(key),code]);
 }

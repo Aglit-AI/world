@@ -20,7 +20,8 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
   const root = node('section','animal-book');
   const index = node('nav','animal-index scroll');
   const fossils = tab === 'fossils';
-  const title = fossils ? t('journal.fossils','Fossils') : tab === 'materials' ? t('journal.materials','Materials') : tab === 'art' ? t('journal.art','Art') :
+  const food = tab === 'foods';
+  const title = food ? t('journal.foods','Foods') : fossils ? t('journal.fossils','Fossils') : tab === 'materials' ? t('journal.materials','Materials') : tab === 'art' ? t('journal.art','Art') :
     tab === 'plants' ? t('journal.plants','Plants') : t('journal.animals','Animals');
   index.setAttribute('aria-label', title);
   if(tab==='materials' && G.sys.real){
@@ -47,7 +48,7 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
       button.setAttribute('aria-pressed',String(entries[i] === entry));
       if (entries[i] === entry) button.scrollIntoView({block:'nearest',inline:'nearest'});
     }
-    const guide = fossils ? {scientific:entry.taxon} : tab === 'materials' ? sampleGuide(entry) : tab === 'art' ? {} : speciesGuide(entry);
+    const guide = fossils ? {scientific:entry.taxon} : tab === 'materials' ? sampleGuide(entry) : tab === 'art' || food ? {} : speciesGuide(entry);
     const stage = node('div','animal-stage');
     const bio = node('div','animal-bio');
     const name = node('h2','',entry.name);
@@ -98,7 +99,7 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
     bio.append(facts);
     const plant=entry.kind==='plant',catalog=plant&&Number.isSafeInteger(entry.catalog)?entry.catalog:undefined;
     const scientific=guide.scientific||(catalog?entry.id:'');
-    const observations = !fossils && G.sys.real && (tab==='materials' ? sampleRange(entry) :
+    const observations = !food && !fossils && G.sys.real && (tab==='materials' ? sampleRange(entry) :
       sightingsFor(entry.name,plant?{...guide,scientific,group:'Plantae'}:guide,catalog?'catalog_'+catalog:entry.id));
     // An authored garden may have only a saved label. Resolve the scientific
     // identity from the field guide, never from translated display text.
@@ -135,7 +136,10 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
     }
     page.replaceChildren(stage,bio);
     page.scrollTop = 0;
-    const makeFigure = fossils ? async () => {
+    const makeFigure = food ? async () => {
+      const {foodFigure}=await import('./foodModels.js');
+      return stage.isConnected ? foodFigure(entry.id,true) : undefined;
+    } : fossils ? async () => {
       const { specimenFigure } = entry.id.startsWith('ucmp-')
         ? await import('./berkeley/wallaceAtrium.js') : await import('./berkeley/deepTime.js');
       return stage.isConnected ? specimenFigure(entry.id) : undefined;

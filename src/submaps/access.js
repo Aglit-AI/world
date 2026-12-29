@@ -33,7 +33,51 @@ export async function checkAccessAsync(site,signal){
  }
 }
 
+// A short, straight change of grade can lie wholly on one plan. It
+// contributes no graph edge. After the public flood, check the actual
+// walk surface from upper to lower landing, including the intervening
+// stair band. A walkable detour around a blocked flight is insufficient.
+function* checkFlight(site,{f,rooms,nearest},p,reached){
+ const {upper,lower}=p.sameFloorFlight
+ const landing=a=>a?.floor===f.id&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&
+   rooms.some(r=>r.kind!=='stairs'&&roomContains(r,a.x,a.z))
+ if(!landing(upper)||!landing(lower)||p.x!==lower.x||p.z!==lower.z||
+    !Number.isInteger(p.steps)||p.steps<1||p.steps>32||
+    !site.obstacles?.length||typeof site.flightHeight!=='function')return false
+ const dx=lower.x-upper.x,dz=lower.z-upper.z,d=Math.hypot(dx,dz)
+ if(!(d>.64&&d<=16))return false
+ const n=Math.ceil(d/.08)
+ let node,prev,steps=0
+ for(let i=0;i<=n;i++){
+  if(i%8===0)yield
+  const x=upper.x+dx*i/n,z=upper.z+dz*i/n
+  const cell=nearest(x,z,.23)
+  if(!cell||!reached.has(cell.node)||(node&&node!==cell.node))return false
+  node=cell.node
+  const y=site.flightHeight(f,x,z)
+  if(!Number.isFinite(y))return false
+  const band=rooms.some(r=>r.kind==='stairs'&&roomContains(r,x,z))
+  if(!band&&!rooms.some(r=>roomContains(r,x,z)))return false
+  if(i){
+   const drop=prev-y
+   if(Math.abs(drop)>.002){
+    if(drop<.04||drop>.23||!band||i*d/n<.32||(n-i)*d/n<.32)return false
+    steps++
+   }
+  }
+  prev=y
+  // Check at the local height as well as the nominal plan height.
+  let k=0
+  for(const [u,b,v,w,h,t] of site.obstacles){
+   if(++k%512===0)yield
+   if(b+h>y+.13&&b<y+1.85&&Math.abs(x-u)<=w/2+.32&&Math.abs(z-v)<=t/2+.32)return false
+  }
+ }
+ return steps===p.steps
+}
+
 function* components(site){
+ const flights=[],verifiedFlights=new Set()
  const issues=[],levels=new Map(),edges=new Map(),reached=new Set(),q=[]
  // The 480k cap is per raster. Retain at most 4 MiB of positive
  // component labels plus one working raster and one shared flood queue.
@@ -111,7 +155,9 @@ function* components(site){
    if(from){enqueue(from);entry=true}
   }
   if(!['stairs','lift','elevator'].includes(p.kind))continue
-  if(!p.to?.length)issues.push(f.id+' · no destination '+p.id)
+  if(p.kind==='stairs'&&p.sameFloorFlight&&!p.connectionId&&Array.isArray(p.to)&&!p.to.length)
+   flights.push([f,p])
+  else if(!p.to?.length)issues.push(f.id+' · no destination '+p.id)
   if(!from){issues.push(f.id+' · blocked '+p.id);continue}
   for(const id of p.to||[]){
    const other=levels.get(id),back=other?.f.features?.find(t=>t.kind===p.kind&&!t.planOnly&&t.to?.includes(f.id)&&
@@ -125,6 +171,10 @@ function* components(site){
  }
  if(!entry)issues.push('No registered public entry')
  for(let i=0;i<q.length;i++)for(const to of edges.get(q[i])||[])enqueue(to)
+ for(const [f,p] of flights){
+  if(yield* checkFlight(site,levels.get(f.id),p,reached))verifiedFlights.add(p)
+  else issues.push(f.id+' · no destination '+p.id+' · same-floor route unverified')
+ }
  for(const {f,rooms,rect,node} of levels.values())for(const r of rooms){
   let found=false
   yield* rect(r.x,r.z,r.w,r.d,(i,x,z)=>{if(!found&&reached.has(node(i))&&(!r.visitRings||roomContains(r,x,z)))found=true})
@@ -142,7 +192,7 @@ function* components(site){
   }
  }
  if(!site.obstacles)issues.push('Missing collision evidence')
- return {issues,landing(f,p,accept){
+ return {issues,verifiedFlights,landing(f,p,accept){
   if(!entry||p.planOnly||p.emergencyOnly||!site.obstacles)return
   return levels.get(f.id)?.nearest(p.x,p.z,2.2,(id,x,z)=>reached.has(id)&&accept(x,z))
  }}

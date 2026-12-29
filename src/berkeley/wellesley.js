@@ -317,7 +317,7 @@ const planObstacles=[...terraceSides,...terraceReturns]
    const extra=wangSeats.some(([a,c])=>a===x&&c===z) ? .4 : 0;
    return [x,y,z+mapFront,w+extra,furnitureTop(i),d+extra];
  }));
-const northTrack=-.30;
+const northTrack=-.30,northEntryId='wellesley-wang-campus-center-north-bridge';
 const wangPanes=southLights.map(([a,b])=>[a,b]);
 const sideStart=davisEntry+davisHalf+.055,sideEnd=-2.5;
 const lobbyPanes=[davisSide,...davisBays];
@@ -356,9 +356,10 @@ function localizeNorth(f){
  // Center the target in the aisle, off both solid footprints.
  features.push({id,kind:'service',name:t('wang.loungeTable','Lounge table'),
    x,z:(z-depth/2+table[1]+table[3]/2)/2,to:[]});
- return frontageView({...f,revision:9,floorLabel:t('wang.second',f.floorLabel),
+ return frontageView({...f,revision:10,doorIds:f.doors.map((_,i)=>i?f.doorIds?.[i]??'':northEntryId),
+   floorLabel:t('wang.second',f.floorLabel),
    rooms:f.rooms.map((p,i)=>({...p,name:t(['wang.foyer','wang.hall','wang.forum'][i],p.name)})),
-   features},northGlass);
+   features:features.map(p=>p.publicEntry?{...p,entryId:northEntryId}:p)},northGlass);
 }
 const {foyer,hall,forum,benches,sofaTables,column,lounge,lowTable}=northLayout;
 // Register the usable cushion line between the arms, clear of the back.
@@ -549,8 +550,11 @@ function wangBridge(ring,ox,oz,holes){
  const skew=.30,run=7.8,landing=10,slope=.022,half=1.65,scale=Math.hypot(1,skew);
  const {half:room,depth,gap}=bridgeEntry;
  const clearHeight=2.44,soffit=3.36,projection=1.32;
- const turn=yaw+Math.atan(skew),door={x:cx,z:cz,normal:yaw,width:2*gap,length:2*gap,
-   thresholdDepth:projection,id:wangId+'-north-bridge',primary:false};
+ const [trackX,trackZ]=at(0,northTrack);
+ // Same plane as the sliding leaves and both indoor maps. The outer
+ // limit of the canopy banner is still c=projection.
+ const turn=yaw+Math.atan(skew),door={x:trackX,z:trackZ,normal:yaw,width:2*gap,length:2*gap,
+   thresholdDepth:projection-northTrack,id:northEntryId,primary:false};
  if(cutsRoom(holes,local,northRooms))return;
  const sliders=wangLeaves(cx,cz,yaw,gap,clearHeight,northTrack,'north');
  // Retain the live per-mount leaf arrays. The front wall contacts end
@@ -559,25 +563,29 @@ function wangBridge(ring,ox,oz,holes){
    [box[0],0,mapFront-.12,box[3],soffit,.24]:box).concat(sliders.stops);
  const locate=(a,c)=>northRooms.find(r=>a>=r.x&&a<=r.x+r.w&&c>=r.z&&c<=r.z+r.d+1e-7);
  const inside=(a,c)=>!!locate(a,c);
- let floor,landingLeft,landingRight,pathRows;
- // Mapped path beyond the final post. Both ends of each section come
- // from the same terrain sample as the mesh, including its crossfall.
- const pathRun=2.44,pathEnd=landing+pathRun;
- const centerAt=c=>c<=landing?skew*c:skew*landing+(3.57-skew*landing)*(c-landing)/pathRun;
+ let floor,pathRows;
+ // Keep the last two post positions fixed. Ease the open apron onto
+ // footway 43840554, then follow it to the 281664789 branch. Estimated
+ // local projection of nodes 556322348 and 2856527401, in metres.
+ const pathEnd=12.44,branch=3.57;
+ const joinA=2.91+(branch-2.91)*(landing-7.13)/(pathEnd-7.13);
+ const centerAt=c=>c<=run?skew*c:c<landing?
+   skew*run+(joinA-skew*run)*(c-run)/(landing-run):
+   joinA+(branch-joinA)*(c-landing)/(pathEnd-landing);
+ const across=6,steps=5;
+ const station=j=>j===0?run:landing+(pathEnd-landing)*(j-1)/steps;
+ const lateral=(i,c)=>centerAt(c)+half*(2*i/across-1);
+ const deck=c=>floor+c*slope+.012*Math.min(1,c*18/run);
  function pathHeight(a,c){
-   const row=Math.max(0,Math.min(5,5*(c-landing)/pathRun));
-   const j=Math.min(4,Math.floor(row)),v=row-j;
-   const u=Math.max(0,Math.min(1,(a-centerAt(c)+half)/(2*half)));
-   const [A,B]=pathRows[j],[D,C]=pathRows[j+1];
-   // A-D-B and B-D-C meet on u+v=1.
-   return u+v<=1?A*(1-u-v)+B*u+D*v:B*(1-v)+D*(1-u)+C*(u+v-1);
- }
- function deck(a,c){
-   if(c<=run)return floor+c*slope;
-   // Same diagonal as the two rendered apron triangles. Transfer the
-   // crossfall only on the apron and meet both ends of the sidewalk.
-   const u=(a-skew*c+half)/(2*half),v=(c-run)/(landing-run);
-   return (floor+run*slope)*(1-v)+landingLeft*Math.min(1-u,v)+landingRight*Math.max(0,u+v-1);
+   if(c<=run)return deck(c);
+   const row=c<landing?(c-run)/(landing-run):1+steps*(c-landing)/(pathEnd-landing);
+   const col=Math.min(across,Math.max(0,(a-centerAt(c)+half)*across/(2*half)));
+   const j=Math.min(steps,Math.floor(row)),i=Math.min(across-1,Math.floor(col));
+   const u=col-i,v=Math.min(1,row-j);
+   const r=pathRows[j],s=pathRows[j+1];
+   // Same diagonal as the two emitted paving triangles, even on crossfall.
+   return u+v<=1?r[i]*(1-u-v)+s[i]*v+r[i+1]*u:
+     r[i+1]*(1-v)+s[i]*(1-u)+s[i+1]*(u+v-1);
  }
  return {edge,tick:sliders.tick,blocked:sliders.blocked,
    paved(p,q){const [a,c]=local(p,q);
@@ -600,7 +608,7 @@ function wangBridge(ring,ox,oz,holes){
      const [a,c]=local(p,q);
      if(inside(a,c))return floor;
      if(c>=0&&c<=pathEnd&&Math.abs(a-centerAt(c))<=half)
-       return c>landing?pathHeight(a,c):deck(a,c)+.012*Math.min(1,c*18/run);
+       return pathHeight(a,c);
    },
    map(p,q){
      const [a,c]=local(p,q);
@@ -610,8 +618,6 @@ function wangBridge(ring,ox,oz,holes){
        orientation:t('wang.forumSide','North bridge at bottom · Partial College Road level')};
    },
    build(b,{ground,store,solid,offset,tri}){
-     landingLeft=ground(...at(skew*landing-half,landing));
-     landingRight=ground(...at(skew*landing+half,landing));
      // Use the actual rendered sidewalk datum rather than forcing the
      // coarse terrain to climb the survey's full inter-level difference.
      floor=ground(...at(skew*run,run))-run*slope+.045;
@@ -623,11 +629,11 @@ function wangBridge(ring,ox,oz,holes){
      for(const r of northRooms)for(let i=0;i<=Math.ceil(r.w);i++)for(let j=0;j<=Math.ceil(r.d);j++)
        floor=Math.max(floor,ground(...at(r.x+Math.min(i,r.w),r.z+Math.min(j,r.d)))+.05);
      b.doors.push({...door,y:floor});
-     const pt=(w,c)=>{const a=skew*c+w,[p,q]=at(a,c);return [p,deck(a,c)+.012*Math.min(1,c*18/run),q]};
+     const pt=(w,c)=>{const a=skew*c+w,[p,q]=at(a,c);return [p,deck(c),q]};
      // Terminate the deck exactly at the final post. Do not straddle
      // that grade change with a paving strip or leave floating edges.
-     for(let j=0;j<=18;j++){
-       const c=j*run/18,t=j===18?landing:(j+1)*run/18;
+     for(let j=0;j<18;j++){
+       const c=j*run/18,t=(j+1)*run/18;
        const A=pt(-half,c),B=pt(half,c),C=pt(half,t),D=pt(-half,t);
        const color=['#a29485','#a6998d','#a2968a'][j%3];
        tri(A,D,B,color);tri(B,D,C,color);
@@ -636,23 +642,27 @@ function wangBridge(ring,ox,oz,holes){
          tri(q,p,lower(p),'#73695d');tri(q,lower(p),lower(q),'#73695d');
        }
      }
-     // August 2026 visitor map, north path. OSM footways 43840554
-     // and 281664789 meet at node 2856527401. Follow terrain beyond
-     // the landing, ending before the service drive. Width estimated.
-     pathRows=Array.from({length:6},(_,j)=>[-half,half].map(w=>{
-       const c=landing+pathRun*j/5;
-       return ground(...at(centerAt(c)+w,c))+(j===5?0:.012);
-     }));
-     const join=(w,f)=>{
-       const c=landing+pathRun*f,a=centerAt(c)+w;
-       const [p,q]=at(a,c);
-       return [p,pathHeight(a,c),q];
+     // Sample the middle and both wheel lines as well as the edges.
+     // The branch center previously inherited the mean of two unrelated
+     // terrain edges. End flush on the actual centerline and both flanks.
+     pathRows=Array.from({length:steps+2},(_,j)=>{
+       const c=station(j);
+       return Array.from({length:across+1},(_,i)=>j===0?deck(run):
+         ground(...at(lateral(i,c),c))+(j===steps+1?0:.012));
+     });
+     const corner=(i,j)=>{
+       const c=station(j),[p,q]=at(lateral(i,c),c);
+       return [p,pathRows[j][i],q];
      };
-     for(let j=0;j<5;j++){
-       const a=j/5,b=(j+1)/5;
-       const A=join(-half,a),B=join(half,a),C=join(half,b),D=join(-half,b);
-       const color=j%2?'#a5998b':'#a99d8f';
+     for(let j=0;j<=steps;j++)for(let i=0;i<across;i++){
+       const A=corner(i,j),B=corner(i+1,j),C=corner(i+1,j+1),D=corner(i,j+1);
+       const color=j===0?'#a29485':j%2?'#a99d8f':'#a5998b';
        tri(A,D,B,color);tri(B,D,C,color);
+       if(!j&&(i===0||i===across-1)){
+         const [P,Q]=i===0?[A,D]:[C,B];
+         const down=([x,y,z])=>[x,y-.22,z];
+         tri(Q,P,down(P),'#73695d');tri(Q,down(P),down(Q),'#73695d');
+       }
      }
      if(!store||!offset)return;
      function barrier(a,c,w,d,lo,hi,rot=yaw){
@@ -679,7 +689,7 @@ function wangBridge(ring,ox,oz,holes){
    },
    draw({base,top,T,parent,night},mounted){
      if(floor==null)return false;
-     const prefix=wangId+'/bridge/',rev='wang-bridge-v21',rel=floor-base;
+     const prefix=wangId+'/bridge/',rev='wang-bridge-v22',rel=floor-base;
      const point=(a,y,c)=>{const [p,q]=at(a,c);return [p,floor+y,q]};
      const parts=[],rails=[],glass=[];
      const put=(s,y,d,w,h,t,c,key,finish)=>parts.push({s,y,d,w,h,t,c,key,finish});

@@ -61,6 +61,10 @@ import * as taedongSail from './taedongSail.js';
 import * as youthOpenAir from './youthOpenAir.js';
 import * as paekHall from './paekHall.js';
 import * as samjiyonTheatre from './samjiyonTheatre.js';
+import * as youthWalk from './youthParkWalk.js';
+import * as moranMetro from './osm24560220_13915_6259.js';
+import * as flags from './osm2394247112_13916_6259.js';
+import * as partyFounding from './osm10663897492_13916_6259.js';
 import * as goldLane from './osm12788417562_13915_6260.js';
 import * as rungraRollerPark from './rungraRollerPark.js';
 import * as tongamGate from './tongamGate.js';
@@ -112,11 +116,14 @@ export function buildDistrict(root,coarse){
   const westSites=[ryugyongHotel,hwanggumbolMetro,pothongStore,pothongStadium,changgwangHotel,changgwangHealth];
   const southSites=[haebangsanHotel,taedonggangHotel,pyongyangShop,taedongWestBank];
   const eastBank=[jucheSouthBank,andaeriQuay,taedongDiplomaticClub,jucheApartments,taedongSail];
-  const innerSites=[goldLane,rungraRollerPark,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
+  const innerSites=[youthWalk,moranMetro,flags,partyFounding,goldLane,rungraRollerPark,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
   const modules=[...innerSites,...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
   const active=new Map(),rings=[],bounds=[];
   return {rings,
-    follow(e,n){active.get(goldLane)?.follow(e,n)},
+    follow(e,n){
+      active.get(goldLane)?.follow(e,n);
+      active.get(riverside)?.follow?.(e,n);
+    },
     mapAt(e,n,h){return active.get(goldLane)?.mapAt?.(e,n,h)},
     // Retain an extra band behind the walker. A stop at the load edge
     // must not repeatedly discard and rebuild the street and map.
@@ -127,13 +134,13 @@ export function buildDistrict(root,coarse){
         const part=active.get(module);
         const distance=Math.hypot(x-e,z-n);
         if(part){
-          if(distance<(module===ryugyongHotel?2680:module===jucheTower?1210:860))continue;
+          if(distance<(module===ryugyongHotel?2680:module===jucheTower?1210:module===partyFounding?1300:860))continue;
           if(part.walk)retire(part.walk);
           retire(part.root);
           active.delete(module);
         }else{
           // Keep the tower silhouette visible from the opposite square.
-          if(distance>(module===ryugyongHotel?2450:module===jucheTower?1060:655))continue;
+          if(distance>(module===ryugyongHotel?2450:module===jucheTower?1060:module===partyFounding?1100:655))continue;
           const item=module.build?module.build(T,coarse):{root:new T.Group(),blocks:[],rings:[]};
           if(coarse)item.root.traverse(m=>{if(m.isMesh)m.castShadow=false});
           root.add(item.root);
@@ -283,7 +290,7 @@ export function buildDistrict(root,coarse){
           part.walk.removeFromParent();
           part.walk.traverse(m=>{if(m.isInstancedMesh)m.dispose();m.geometry?.dispose();m.material?.dispose()});
         }
-        part.walk=module.garden(T,ground);
+        part.walk=module===youthWalk?module.garden(T,ground,coarse):module.garden(T,ground);
         root.add(part.walk);
         part.revision=stamp;
       }

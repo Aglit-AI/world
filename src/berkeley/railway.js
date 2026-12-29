@@ -22,6 +22,16 @@ export function trainFade(train,opacity){
   }
 }
 function railTop(ground,route,x,z,s){
+  const spans=route.profile;
+  if(spans?.length&&!route.stationSpan){
+    let lo=0,hi=spans.length-1;
+    while(lo<hi){
+      const m=(lo+hi)>>1;
+      if(spans[m][1]<s)lo=m+1;else hi=m;
+    }
+    const [a,b,y,h]=spans[lo];
+    if(s>=a-.02&&s<=b+.02)return T.MathUtils.lerp(y,h,T.MathUtils.clamp((s-a)/(b-a||1),0,1))+(route.kind==='tram'?.148:.355);
+  }
   const deck=route.bridge?Math.max(0,Math.min(4.6,s*.095,(route.length-s)*.095)):0;
   const top=ground(x,z)+deck+(route.kind==='tram'?.148:.355);
   return route.stationSpan?Math.max(top,route.stationSpan.railFloor(ground,x,z)):top;
@@ -123,6 +133,7 @@ function network(rows,ground,includeBore=false){
         for(let j=Math.floor(p.z)-1;j<=Math.floor(p.z)+1;j++){
           for(const q of ends.get(i+','+j)||[]){
             if(used.has(q.run)||q.run.source.kind!==seed.source.kind)continue;
+            if(p.run.source.tunnel&&q.run.source.tunnel&&p.run.source.layer!==q.run.source.layer)continue;
             const gap=Math.hypot(q.x-p.x,q.z-p.z),dy=Math.abs(p.y-q.y);
             const alignment=-(p.ux*q.ux+p.uz*q.uz);
             if(gap>.38||dy>.23||alignment<.92)continue;
@@ -240,9 +251,10 @@ export function trains(scene,ground){
       half:heavy?12.58:6.64,w:heavy?1.47:1.39,door:heavy?6.45:4.43,pitch,count:3};
     scene.add(train);
   }
-  let inside=false;
-  function setRider(on){
-    inside=riding=on;
+  let riderIndex=1;
+  function setRider(on,i){
+    riderIndex=i??1;
+    riding=on;
     if(on&&train){depart=clock+2.25;stop=nextStop()}
   }
   // Cars use YXZ: undo yaw, then intersect the vertical descent with
@@ -270,7 +282,7 @@ export function trains(scene,ground){
       }
       const y=car.position.y+u*st+h*ct;
       if(from<y-.15||to>y)continue;
-      inside=false;riding=true; // Roof riders remain outside the cabin.
+      riderIndex=i;riding=true; // Roof riders remain outside the cabin.
       // The waiting shuttle's 85 m turnaround no longer applies. Keep
       // the current speed and dwell when landing on a moving carriage.
       stop=nextStop();
@@ -292,49 +304,14 @@ export function trains(scene,ground){
     }
     return {s,name};
   }
-  // Caltrain Tunnel 1 is 1,796 ft long (Figure 20, p.110,
-  // https://www.caltrain.com/media/6786/download#page=110). The other
-  // portal is outside the visible cells. Use the decoded tile only at a
-  // seated terminus, never draw subsurface rails or push a rider below grade.
-  function crossBore(){
-    if(!riding||!heavy||!inside)return false;
-    const end=direction>0?route.parts.at(-1):route.parts[0];
-    const {source}=end.run,corridor=source.caltrain;
-    if(!corridor?.bore.length)return false;
-    const facing=end.sign*direction;
-    // Refuse a gap in a streamed surface run before the actual portal.
-    const atEnd=r=>r.source===source&&Math.abs(facing>0?
-      r.high-end.run.high:r.low-end.run.low)<.025;
-    const graph=network([corridor.surface,corridor.bore],ground,true);
-    const anchor=graph.runs.find(atEnd);
-    if(!anchor)return false;
-    const {parts}=graph.chain(anchor,facing);
-    let i=parts.findIndex(p=>p.run===anchor)+1,distance=0;
-    while(parts[i]?.run.source.tunnel){
-      const {low,high}=parts[i++].run;
-      distance+=high-low;
-    }
-    // Require the actual continuous mapped bore in either direction,
-    // excluding the much shorter Tunnel 2 south of 22nd Street.
-    const exit=parts[i];
-    if(!exit||Math.abs(distance-547.44)>35)return false;
-    const surface=network([corridor.surface],ground);
-    const first=surface.runs.find(r=>r.source===exit.run.source&&
-      r.low===exit.run.low&&r.high===exit.run.high);
-    if(!first)return false;
-    const next=surface.chain(first,exit.sign);
-    if(next.byRun.get(first).at!==0||next.length<2*margin+5)return false;
-    // Resume with every axle on mapped surface track. This is an express
-    // transition, not a tunnel interior. A roof rider cannot safely warp.
-    route=next;position=margin;direction=1;station=null;
-    stop=nextStop();depart=clock;
-    return true;
-  }
   function select(x,z,blocks){
     const rows=[];
-    for(const block of blocks.values())if(block.rails?.length)rows.push(block.rails);
+    for(const block of blocks.values()){
+      if(block.rails?.length)rows.push(block.rails);
+      if(block.tunnelRails?.length)rows.push(block.tunnelRails);
+    }
     if(!lines||rows.length!==lines.rows.length||rows.some((r,i)=>r!==lines.rows[i])){
-      lines=network(rows,ground);
+      lines=network(rows,ground,true);
       if(route){
         // Rebase distances around the centre car when cells stream in or
         // out. Do not restart its dwell, flip the cab, or move the passenger.
@@ -378,7 +355,7 @@ export function trains(scene,ground){
     }
     const ranked=[];
     for(const run of lines.runs){
-      if(api.scheduledRail&&run.source.kind==='rail')continue;
+      if(run.source.tunnel||api.scheduledRail&&run.source.kind==='rail')continue;
       const nearby=platform&&(platform.muni?
         ['tram','funicular','cable_car','light_rail','preserved'].includes(run.source.kind):run.source.kind==='rail');
       const bias=!platform&&route?.byRun.has(run)?50:0;
@@ -455,12 +432,10 @@ export function trains(scene,ground){
       if(left<=travel+.002){
         position=stop.s;station=stop;
         const terminal=position<=margin+.01||position>=route.length-margin-.01;
-        if(!terminal||stop.turn||stop.name||!crossBore()){
           if(stop===route.platform)direction=position<route.length*.5?1:-1;
           else if(stop.turn||terminal)direction*=-1;
           depart=clock+(station===route.platform?25:station.turn?3:station.name?12:5);
           stop=nextStop();
-        }
       }else position+=direction*travel;
     }
     for(let i=0;i<3;i++){
@@ -478,13 +453,16 @@ export function trains(scene,ground){
       body.prevZ=continuous?body.z:car.position.z;
       body.prevUX=continuous?body.ux*reverse:ux;
       body.prevUZ=continuous?body.uz*reverse:uz;
+      body.inBore=!!section(route,s).run.source.tunnel;
       body.car=car;body.sign=sign;body.ux=ux;body.uz=uz;
       body.x=car.position.x;body.y=car.position.y;body.z=car.position.z;
       body.bounds=heavy?heavyBox:lightBox;
       body.pace=continuous&&dt?Math.min(14,Math.abs(travel)/dt):0;
     }
   }
-  const api={update,reset,setRider,roof,bodies,hold(){depart=clock+2.25},get platform(){return route?.platform},get train(){return route?train:null},get heavy(){return heavy},
+  const api={update,reset,setRider,roof,bodies,
+    riderAt(i){riderIndex=i},
+    get tunnel(){return riding&&!!bodies[riderIndex]?.inBore},hold(){depart=clock+2.25},get platform(){return route?.platform},get train(){return route?train:null},get heavy(){return heavy},
     get stopped(){return clock<depart},get station(){return station?.name||''},
     get next(){return stop?.name||''},get line(){return route&&section(route,position).run.source.line},
     get mode(){return route?.kind},

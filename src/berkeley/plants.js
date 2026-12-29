@@ -1,4 +1,5 @@
 import {bayShrub,gardenShrubs,treeKind} from './plantIdentity.js';
+import {ginkgo} from './ginkgo.js';
 import {crownRadius} from './crown.js';
 
 // The caller supplies the species groups observed near this tile. Only
@@ -61,6 +62,8 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
   size=horizontal(size,kind,mapped);
   const vertical=mapped?.height&&top[kind]?(mapped.height+.085)/top[kind]:0;
+  if(mapped?.label==='Ginkgo'&&mapped.spread&&mapped.rise)
+    return ginkgo(x,y,z,tri,trunk,mapped);
   const has=k=>flora?.has(k),yaw=n*19.42;
   const roll=(n*29.79)%1,accent=(n*91.21)%1;
   const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
@@ -158,6 +161,9 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
     return;
   }
   if(kind.startsWith('pine_')){
+    // Optional local silhouette on an accepted candidate. Keep the same
+    // ground sample, collector and per-block disposal as inventory trees.
+    if(typeof mapped?.drawPine==='function')return mapped.drawPine(x,y,z,tri,trunk,mapped)
     const width=size*(.78+.3*n);
     put(kind,x,y,z,yaw,width,vertical||size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74',mapped?.label||((mapped?.kind??mapped)==='needleleaf'?'Conifer':'Pine'));
     return;

@@ -57,6 +57,11 @@ function visit([X,Z],[U,V],edge,W){
   }
   const cars=[-11,-15.3],lz=-20.2,levels=plans.map(p=>p.id)
   const labels=Object.fromEntries(plans.map((p,i)=>[p.id,p.floorLabel+' · '+title[i]]))
+  // The B1 sheet shows BOTH cars at the same west lobby as 1F.
+  // Keep 1F first (initial car position) and the original ten indices.
+  const basement=-3.68,lion='銀座ライオン · Ginza Lion'
+  levels.push('B1')
+  labels.B1='B1 · 銀座ライオン'
   const banks=cars.map((x,i)=>({id:id+'-ev'+i,xs:[x],z:lz,dir:1,name:'EV '+(i+1),levels,labels}))
   const sliders=[]
   function sliding(x,z,y,w,sign,height){
@@ -205,12 +210,24 @@ function visit([X,Z],[U,V],edge,W){
     if(n%2){
       const label=n===1?'多機能トイレ · WC':n===5?'男性用 WC':'トイレ · WC'
       const z=n===1?-15.4:-11
-      room(p,label,-48,-44,z-2,z+2,'restroom')
-      p.features.push({id:'wc'+n,kind:'restroom',name:label,x:-42.96,z,to:[]})
-      p.doors.push([n===1?-43.89:-44,z,0,1.18])
+      // Even floors only. The 2F operator sheet identifies the shared
+      // accessible WC. Select the clear floor beyond the actual threshold.
+      // https://akihabara-radiokaikan.co.jp/wp-ark/wp-content/uploads/2020/12/floorBig2F.jpg
+      const rear=-48,entry=-44,center=(rear+entry)/2
+      p.revision++
+      room(p,label,rear,entry,z-2,z+2,'restroom')
+      p.features.push({id:'wc'+n,kind:'restroom',name:label,x:center,z,to:[],
+        accessible:n===1,estimated:true})
+      p.doors.push([n===1?-43.89:entry,z,0,1.18])
+      // Match the jambs as partitions rather than drawing them as furniture.
+      const partitionWC=(x,v,w,d)=>{
+        block(null,x,y,v,w,3.51,d,snow)
+        p.footprints.push({kind:'partition',points:[
+          [x-w/2,v-d/2],[x+w/2,v-d/2],[x+w/2,v+d/2],[x-w/2,v+d/2]]})
+      }
       for(const side of [-1,1]){
-        block(p,-46,y,z+side*1.95,4,3.51,.1,snow)
-        block(p,-44,y,z+side*1.295,.12,3.51,1.41,snow)
+        partitionWC(center,z+side*1.95,entry-rear,.1)
+        partitionWC(entry,z+side*1.295,.12,1.41)
       }
       block(null,-44,y+2.28,z,.12,1.23,1.18,steel)
       block(p,-47.25,y,z+.8,.82,.44,.53,snow)
@@ -233,6 +250,87 @@ function visit([X,Z],[U,V],edge,W){
       add(-.07,y+3.45,-W/2,.24,.46,W,snow)
     }
   }
+  // Append only after the above-grade flight and terminal-guard pass.
+  // https://akihabara-radiokaikan.co.jp/wp-ark/wp-content/uploads/2020/12/floorBigB1F.jpg
+  // https://www.ginzalion.jp/shop/brand/lion/shop14.html
+  // Public dining excerpt. Estimated room section, open portal and layout.
+  // No routes through the grey service area or to the separate street stair.
+  const lower={building:id,id:'B1',floorLabel:'B1F',y:basement,revision:1,
+    partial:true,estimated:true,trainingEligible:false,rooms:[],features:[],doors:[],
+    source:'https://akihabara-radiokaikan.co.jp/floor-guide/?f=B1',
+    windows:[],footprints:[],furniture:[],glazingLines:[]}
+  plans.push(lower)
+  const west=-17.5,back=-20,frontX=-2,east=-1,la=-17.5,lb=-8.8
+  const inLion=(x,z)=>x>=back&&x<=frontX&&z>=west&&z<=east
+  const inLobby=(x,z)=>x>=la&&x<=lb&&z>=lz&&z<west
+  const inLower=(x,z)=>inLion(x,z)||inLobby(x,z)||shaft(x,z)
+  const below=h=>h<basement/2
+  const walnut='#573129',oak='#a56739',wine='#883a33',tile='#d9cebf'
+  const b=basement
+  for(const bank of banks){
+    const x=bank.xs[0]
+    lower.features.push({kind:'lift',name:bank.name,id:bank.id,connectionId:bank.id,
+      x,z:lz,liftDir:1,shaftClear:true,to:levels.filter(k=>k!==lower.id)})
+    lower.doors.push([x,lz,1.56,0])
+    room(lower,bank.name,x-1.5,x+1.5,lz-2.55,lz,'lift')
+  }
+  room(lower,'B1 · EV',la,lb,lz,west,'hall')
+  room(lower,lion,back,frontX,west,east)
+  block(null,(la+lb)/2,b-.17,(lz+west)/2,lb-la,.17,west-lz,tile,'roof')
+  block(null,(back+frontX)/2,b-.17,(west+east)/2,frontX-back,.17,east-west,tile,'roof')
+  function partition(x,z,w,d,color=walnut){
+    block(null,x,b,z,w,3.51,d,color)
+    lower.footprints.push({kind:'partition',points:[
+      [x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
+  }
+  for(const x of [la,lb])partition(x,(west+lz)/2,.12,west-lz)
+  for(const [a,c] of [[la,cars[1]-1.5],[cars[1]+1.5,cars[0]-1.5],[cars[0]+1.5,lb]])
+    partition((a+c)/2,lz,c-a,.12,steel)
+  for(const x of [back,frontX])partition(x,(west+east)/2,.14,east-west,'#ae7963')
+  partition(-11,east,18,.14,'#bb9078')
+  // One open dining threshold off the shared landing. Keep a clear
+  // 3 m turning aisle from either car through the middle of the room.
+  const mouth=(cars[0]+cars[1])/2
+  for(const [a,c] of [[back,mouth-1.5],[mouth+1.5,frontX]])
+    partition((a+c)/2,west,c-a,.16)
+  block(null,mouth,b+2.68,west,3,.83,.16,walnut)
+  lower.doors.push([mouth,west,3,0])
+  // Walnut wall rails, raised panels and divided red seating.
+  for(const x of [-19.89,-2.11]){
+    add(x,b+.48,-9.25,.08,.96,16.32,walnut)
+    for(let i=0;i<13;i++)add(x+(x< -10?.046:-.046),b+.48,-16.7+i*1.24,.012,.74,1.09,'#76432d')
+  }
+  const tabletops=[],pendants=[]
+  for(const x of [-16.75,-9.48,-5.1])for(const z of [-14.25,-9.36,-4.46]){
+    const booth=x===-5.1
+    block(lower,x,b,z,1.76,.766,.92,null)
+    for(const k of [-1,1]){
+      add(x+k*.58,b+.36,z,.09,.72,.12,ink)
+      add(x+k*.58,b+.035,z,.45,.07,.58,ink)
+      for(const u of [-.43,.43]){
+        const a=x+u,v=z+k*.93
+        block(lower,a,b,v,.54,.46,.52,null)
+        add(a,b+.412,v,.54,.096,.52,wine)
+        for(const dx of [-.21,.21])for(const dz of [-.19,.19])
+          add(a+dx,b+.182,v+dz,.055,.364,.055,walnut)
+        block(null,a,b+.46,v+k*.227,.54,.46,.066,booth&&k>0?wine:walnut)
+        chairs.push([a,b,v,k>0?Math.PI:0])
+      }
+    }
+    tabletops.push([x,b+.743,z])
+    add(x,b+.784,z,.27,.036,.15,walnut)
+    add(x,b+.924,z,.19,.244,.018,red)
+    add(x,b+.932,z-.011,.14,.15,.004,snow)
+    pendants.push([x,b+2.51,z])
+    add(x,b+3.065,z,.028,.89,.028,ink)
+  }
+  // Quiet cream field with grout lines in the same basis as the slab.
+  for(let j=1;j<30;j++)add(back+j*.6,b+.001,-9.25,.009,.002,16.32,'#bcae99')
+  for(let j=1;j<28;j++)add(-11,b+.001,west+j*.6,17.84,.002,.009,'#bcae99')
+  // Pair of mosaic strips framing the central aisle.
+  for(const k of [-1,1])for(let j=0;j<40;j++)
+    add(mouth+1.05*k,b+.003,-17.15+j*.4,.22,.006,.39,j%2?steel:'#b4a596')
+  lit.push([mouth,b+3.44,-18.82,3,.06,.27])
   // Narrow front casings and the ATM/AED core shown on the current 1F guide.
   const lo=plans[0]
   // 1F, station-side gift store just inside the north sliders.
@@ -386,6 +484,7 @@ function visit([X,Z],[U,V],edge,W){
   function shaft(x,z){return z<lz&&z>lz-2.55&&cars.some(a=>Math.abs(a-x)<1.44)}
   function height(x,z,feet){
     if(state&&shaft(x,z))return state.lift.surface(x,z,undefined,feet)
+    if(below(feet))return inLower(x,z)&&feet>=basement-.6?basement:undefined
     const i=nearest(feet)
     if(x>=-29&&x<=-19){
       for(const n of [i-1,i])if(n>=0&&n<9&&Math.abs(z-lane(n))<.9){
@@ -401,7 +500,7 @@ function visit([X,Z],[U,V],edge,W){
     splitContact(i){return i===edge},
     components:[{id:id+'-glass',glass:true,lightSource:false},...plans.map(p=>({
       id:'lamp'+p.id,glass:false,lightSource:true,light:{kind:'lamp',floorId:p.id,
-        position:[world(-15,-14)[0],p.y+3.46,world(-15,-14)[1]],color:'#fffce7',control:'always',groupId:id}}))],
+        position:p===lower?[world(mouth,-10)[0],basement+2.91,world(mouth,-10)[1]]:[world(-15,-14)[0],p.y+3.46,world(-15,-14)[1]],color:'#fffce7',control:'always',groupId:id}}))],
     walkAt(u,v){
       if(!state)return
       const [x,z]=local(u,v)
@@ -413,13 +512,16 @@ function visit([X,Z],[U,V],edge,W){
     blockedAt(u,v){
       const [x,z]=local(u,v)
       if(x>0||x< -49||z< -W||z>0)return false
+      if(state&&below((G.player?.pos.y??state.Y)-state.Y))return !inLower(x,z)
       return !inside(x,z)||x>-.23&&(Math.abs(z+12)>1.3||sliders.slice(0,2).some(l=>Math.abs(l.row[2]-z)<.65))
     },
     mapAt(u,v,y){
       if(!state)return
       const [x,z]=local(u,v),h=y+ground(dx,dz)-floor
-      if(!inside(x,z)||h<-.42||h>36.6)return
-      const p=state.lift.ridingFrom(x,z)??plans[nearest(h)]
+      if(!inside(x,z)||h<basement-.42||h>36.6)return
+      const ride=state.lift.ridingFrom(x,z)
+      if(!ride&&h<-.42&&(!below(h)||!inLower(x,z)))return
+      const p=ride??(below(h)?lower:plans[nearest(h)])
       const r=p.rooms.find(t=>x>=t.x&&x<=t.x+t.w&&z>=t.z&&z<=t.z+t.d)
       return {building:id,name,id:p.id,room:r?.name??name,plans,x,z,planAngle:-yaw,
         liftStops:state.lift.stops,reviewObstacles,obstacles,outline:true,estimated:true,partial:true,trainingEligible:false}
@@ -452,7 +554,7 @@ function visit([X,Z],[U,V],edge,W){
         brass:0xc1c5c7,iron:0x414143,oak:0x9b9d9f,stone:0xeeeae1,
         wall(x,y,z,w,h,d,col){fixed.push([x,y+h/2,z,w,h,d,col]);hit(x,y,z,w,h,d)},
         box(...a){fixed.push(a)}})
-      lift.bind((x,z)=>hit(x,-.2,z,1.56,37,.085))
+      lift.bind((x,z)=>hit(x,basement-.2,z,1.56,37-basement,.085))
       const cabs=cars.map(x=>({x,floor:hit(x,-.17,lz-1.275,2.78,.17,2.55,'roof'),
         cap:hit(x,2.585,lz-1.275,2.78,.13,2.5,'roof')}))
       batch(root,T,fixed,new T.MeshStandardMaterial())
@@ -506,7 +608,31 @@ function visit([X,Z],[U,V],edge,W){
         obj.rotation.y=angle;obj.position.set(x,y,z);root.add(obj)
         return map
       }
-      const maps=[
+      // One procedural timber texture with full box UVs and one globe batch.
+      const grain=document.createElement('canvas')
+      grain.width=256;grain.height=128
+      const paint=grain.getContext('2d')
+      paint.fillStyle=oak;paint.fillRect(0,0,256,128)
+      for(let j=0;j<128;j+=2){
+        paint.strokeStyle=j%4?'#7f43285c':'#f9bb7459'
+        paint.beginPath();paint.moveTo(0,j)
+        paint.bezierCurveTo(74,j+Math.sin(j)*5,164,j-3,256,j)
+        paint.stroke()
+      }
+      for(const u of [32,64,96]){paint.fillStyle=walnut;paint.fillRect(0,u,256,1)}
+      const grainMap=new T.CanvasTexture(grain);grainMap.colorSpace=T.SRGBColorSpace
+      const tops=batch(root,T,tabletops.map(q=>[...q,1.76,.046,.92]),
+        new T.MeshStandardMaterial({map:grainMap,roughness:.52}))
+      const bulbs=new T.InstancedMesh(new T.SphereGeometry(.155,12,8),
+        new T.MeshBasicMaterial({color:0xffedca}),pendants.length)
+      pendants.forEach(([x,y,z],j)=>bulbs.setMatrixAt(j,new T.Matrix4().makeTranslation(x,y,z)))
+      root.add(bulbs)
+      const lamp=new T.PointLight(0xffdfaf,74,17,1.7)
+      lamp.position.set(mouth,basement+2.91,-10);root.add(lamp)
+      const maps=[grainMap,
+        panel(mouth,basement+3.08,west-.09,2.4,.57,768,170,g=>{
+          g.fillStyle='#ffe1a5';g.font='bold 125px sans-serif';g.fillText('銀座ライオン',19,128,728)
+        },Math.PI),
         panel(mid,2.963,front-.092,3.42,.51,1024,152,g=>{
           g.fillStyle='#ffbd55';g.font='bold 62px sans-serif'
           g.fillText('GIFT SHOP',20,102,364)
@@ -521,18 +647,20 @@ function visit([X,Z],[U,V],edge,W){
           g.fillStyle='#df6918';g.font='bold 86px sans-serif';g.fillText('The AkiBa',45,79)
           g.fillStyle=red;g.font='bold 49px sans-serif';g.fillText('AKIHABARA RADIOKAIKAN',840,66)
         }),
-        panel(-16.55,1.23,-8.2,1.53,2.11,768,1056,g=>{
+        panel(-16.55,1.23,-8.2,1.53,2.11,768,1150,g=>{
           g.fillStyle=gold;g.fillRect(0,0,768,100);g.fillStyle=ink
           g.font='bold 57px sans-serif';g.fillText('フロアガイド',42,70)
-          for(let i=0;i<10;i++){
+          for(let i=0;i<11;i++){
             g.fillStyle=i%2?'#41434a':ink;g.fillRect(0,100+i*95,768,95)
-            g.fillStyle=snow;g.font='bold 48px sans-serif';g.fillText(labels[String(10-i)],35,164+i*95,705)
+            g.fillStyle=snow;g.font='bold 48px sans-serif';g.fillText(labels[i===10?'B1':String(10-i)],35,164+i*95,705)
           }
         })]
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,[{x:-24,z:-W/2,w:48,t:W,bottom:-.2,top:37}])
+      covers.set(root,[{x:-24,z:-W/2,w:48,t:W,bottom:basement-.2,top:37}])
       parent.addEventListener('removed',function end(){
         parent.removeEventListener('removed',end);covers.delete(root);for(const m of maps)m.dispose()
+        for(const obj of [tops,bulbs]){obj.geometry.dispose();obj.material.dispose();obj.dispose?.()}
+        lamp.dispose?.()
       })
       return true
     }}

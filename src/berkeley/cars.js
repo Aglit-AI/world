@@ -319,6 +319,8 @@ function lanes(blocks,x,z,quiet){
     let group=starts.get(at);
     if(!group)starts.set(at,group=[]);
     group.push(link);
+    // Underground traffic enters through connected roads, not curb spawns.
+    if(seg[7]?.tunnel)return;
     // Keep the outer ring for continuity only. Never spend a spawn
     // attempt or vehicle budget on distant, unseen roads.
     const dx0=x-seg[0],dz0=z-seg[1],dist=dx0*dx0+dz0*dz0;
@@ -342,7 +344,7 @@ function lanes(blocks,x,z,quiet){
       nearby.push(link);
     }
   }
-  for(const block of blocks.values())for(const part of block.parts)for(const s of part.roads){
+  for(const block of blocks.values())for(const part of block.parts)for(const s of part.tunnelRoads?part.roads.concat(part.tunnelRoads):part.roads){
     if(!s.road?.drivable||(s[4]<7&&!(s.road.ramp&&s[4]>=5.5))||
        (s[0]-x)**2+(s[1]-z)**2>(retention+68)**2)continue;
     const len=Math.hypot(s[2],s[3]);
@@ -355,7 +357,8 @@ function lanes(blocks,x,z,quiet){
   const tile=(x,z)=>Math.floor(x)*1048576+Math.floor(z);
   function reconnect(link,type,lane){
     const {seg,sign,ux,uz}=link;
-    if(seg.deck||seg.road.fast||seg.road.ramp||seg[7])return;
+    const highway=seg.deck||seg.road.fast||seg.road.ramp||seg[7];
+    const exit=sign>0?'end':'start';
     if(!seams){
       seams=new Map();
       for(const group of starts.values())for(const n of group){
@@ -368,7 +371,15 @@ function lanes(blocks,x,z,quiet){
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       for(const p of seams.get(tile(x+i,z+j))||[]){
         const {n}=p,s=n.seg,dx=p.x-x,dz=p.z-z;
-        if(s.deck||s[7]||s.road.fast||s.road.ramp||s.road.left!==seg.road.left||
+        if(highway){
+          // Tiny straight omissions only. next() also checks deck heights,
+          // legal direction, lane restrictions and vehicle permissions.
+          if(s.road.kind!==seg.road.kind||!!s.road.ramp!==!!seg.road.ramp||
+             s[7]?.layer!==seg[7]?.layer||!!s.deck!==!!seg.deck||
+             n.ux*ux+n.uz*uz<.985||Math.abs(dx*uz-dz*ux)>.24||
+             (s.deck&&Math.abs(seg.deck[exit][0]-s.deck[n.sign>0?'start':'end'][0])>.18))continue;
+        }else if(s.deck||s[7]||s.road.fast||s.road.ramp)continue;
+        if(s.road.left!==seg.road.left||
            Math.abs(s[4]-seg[4])>1.5||n.ux*ux+n.uz*uz<.94||
            dx*dx+dz*dz>1||dx*ux+dz*uz<-.12||Math.abs(dx*uz-dz*ux)>.42)continue;
         if(!next(n,type,lane))continue;
@@ -391,6 +402,11 @@ function lanes(blocks,x,z,quiet){
         (road.freeway||other.freeway)&&dot<.55)continue;
       if(vehicles[type]&&!permitted(type,n.seg.road,n.seg[4]))continue;
       const begin=n.sign>0?'start':'end';
+      const inTube=seg[7]?.tunnel,outTube=n.seg[7]?.tunnel;
+      if(inTube&&!outTube&&!(seg.mouth&(sign>0?2:1)))continue;
+      if(!inTube&&outTube&&!(n.seg.mouth&(n.sign>0?1:2)))continue;
+      if(inTube&&outTube&&seg[7].layer!==n.seg[7].layer&&
+        (!seg.joinLevel||!n.seg.joinLevel))continue;
       const a=seg.deck?.[end],b=n.seg.deck?.[begin];
       if(a&&b?Math.abs(a[0]-b[0])>.25:a&&a[3]<.95||b&&b[3]<.95)continue;
       const same=seg.road===n.seg.road;
@@ -451,7 +467,7 @@ function extend(car,network,ground){
   if(end.at-car.at>horizon-7||car.stop===network.id)return;
   while(end.at-car.at<horizon&&path.length<64){
     let link=network.next(end.link,car.type,car.lane);
-    if(!link&&car.wait>=1.2){
+    if(!link&&(car.wait>=1.2||end.link.seg.road.fast||end.link.seg.road.ramp)){
       link=network.reconnect(end.link,car.type,car.lane);
       if(link){
         const p=station(link,ground,car.type,car.lane);
@@ -471,6 +487,7 @@ function sample(path,d,out){
   while(i<path.length-1&&path[i].at<d)i++;
   const a=path[i-1],b=path[i],u=Math.max(0,Math.min(1,(d-a.at)/(b.at-a.at||1)));
   out.set(a.x+u*(b.x-a.x),a.y+u*(b.y-a.y),a.z+u*(b.z-a.z));
+  return (u<.5?a:b).link.seg;
 }
 
 // Bake a single paint colour for the player's hatchback. No traffic simulation.
@@ -701,7 +718,7 @@ export function cars(scene,ground){
           if(ahead<10||ahead>90||Math.abs(dx*car.uz-dz*car.ux)>p.width+2||
              Math.abs(p.u*car.ux+p.v*car.uz)<.78)continue;
           // Let traffic already past the gate clear the tracks.
-          if(ahead>bumper+10)room=Math.min(room,Math.max(0,ahead-bumper-12));
+          if(ahead>bumper+p.setback-1)room=Math.min(room,Math.max(0,ahead-bumper-p.setback-1));
         }
       }
       for(const other of moving){
@@ -744,7 +761,8 @@ export function cars(scene,ground){
       extend(car,network,ground);
       const left=path.at(-1).at-car.at;
       const axle=Math.min(car.at,Math.max(.5,left),styles[car.type][0]*.59);
-      sample(path,car.at-axle,a);sample(path,car.at+axle,b);
+      const rear=sample(path,car.at-axle,a),front=sample(path,car.at+axle,b);
+      car.inBore=!!(rear[7]?.tunnel||front[7]?.tunnel);
       pose.position.lerpVectors(a,b,.5);
       car.prevX=car.x;car.prevZ=car.z;car.prevUX=car.ux;car.prevUZ=car.uz;
       car.x=pose.position.x;car.y=pose.position.y;car.z=pose.position.z;
@@ -811,7 +829,7 @@ export function cars(scene,ground){
   function roof(x,z,from,to){
     if(to>=from)return;
     for(const car of moving){
-      if(car.hit||car.fade<.58||car.rider||narrow(car.type))continue;
+      if(car.inBore||car.hit||car.fade<.58||car.rider||narrow(car.type))continue;
       const [l,w,,h]=styles[car.type];
       const dx=x-car.x,dz=z-car.z,y=car.y+h;
       if(from<y-.46||to>y||Math.abs(dx*car.uz-dz*car.ux)>w+.12||Math.abs(dx*car.ux+dz*car.uz)>l-.1)continue;
@@ -826,7 +844,7 @@ export function cars(scene,ground){
     let hit;
     for(let index=0;index<moving.length+service.rail.length;index++){
       const car=index<moving.length?moving[index]:service.rail[index-moving.length];
-      if(car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>(car.bounds?1.1:impact?.85:.68)||
+      if(car.inBore||car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>(car.bounds?1.1:impact?.85:.68)||
           movingOnly&&car.pace<1.4)continue;
       const [l,w]=car.bounds||styles[car.type],dx=x-car.x,dz=z-car.z;
       if(dx*dx+dz*dz>(l+w+r+7)**2)continue;
@@ -862,7 +880,7 @@ export function cars(scene,ground){
   function smack(x,y,z){
     let struck;
     for(const car of moving){
-      if(narrow(car.type)||car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>.85)continue;
+      if(car.inBore||narrow(car.type)||car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>.85)continue;
       const dx=x-car.x,dz=z-car.z,[l,w]=styles[car.type];
       const across=dx*car.uz-dz*car.ux,along=dx*car.ux+dz*car.uz;
       if(Math.abs(across)>w+.62||Math.abs(along)>l+.62){

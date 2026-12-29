@@ -1,6 +1,7 @@
 // Resolve labels before selecting a render kit. Only explicit species tags
 // can identify a mapped plant. No nearby sighting upgrades a surveyed point.
 const synonyms = new Map([
+  ['Ginkgo biloba','Ginkgo'],['은행나무','Ginkgo'],
   ['Quercus agrifolia','Coast live oak'],['Quercus suber','Cork Oak'],
   ['Sequoia sempervirens','Coast redwood'],['Magnolia × soulangeana','Saucer magnolia'],
   ['Magnolia x soulangeana','Saucer magnolia'],['Platanus x acerifolia','London plane'],

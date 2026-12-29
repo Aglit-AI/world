@@ -2,6 +2,8 @@
 // Only the visible spatial branches are read. Geometry stays out of gameplay
 // modules and the search index, even on a map with millions of installations.
 import {N} from './projection.js';
+import {outdoorArt} from './outdoorArt.js';
+const pyramids=Object.entries(outdoorArt).filter(([,w])=>w.model==='pyramid'&&w.center&&w.width);
 const unit=2**31,cache=new Map(),waiting=new Map(),queue=[];
 let active=0;
 function pump(){
@@ -70,7 +72,25 @@ export function atlasOutlines(path,refresh){
   }
   function paint({cx,cy,scale,w,h}){
     visible.clear();large.clear();
+    // The three solid monuments own their footprints even when artwork
+    // index tiles are still loading. Pins retain their visitor approaches.
+    if(scale>=256*2**14)for(const [id,{center:[lat,lon],width}] of pyramids){
+      const x=(lon+180)/360-cx,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2-cy;
+      const u=w/2+(x-Math.round(x))*scale,v=h/2+y*scale,r=width*scale/metres(lat)/2;
+      if(u+r<0||v+r<0||u-r>w||v-r>h)continue;
+      let shape=shapes.get(id);
+      if(!shape){
+        shape=document.createElementNS(path.namespaceURI,'path');
+        shape.setAttribute('data-art-id',id);
+        shape.style.cssText='fill:#916467;fill-opacity:.72;stroke:#563f49;stroke-width:1.25;stroke-opacity:.85;vector-effect:non-scaling-stroke;pointer-events:none';
+        shape.setAttribute('d','M-1 -1H1V1H-1Z');
+        shapes.set(id,shape);overlay.append(shape);
+      }
+      shape.setAttribute('transform','translate('+u+' '+v+') scale('+r+')');
+      visible.add(id);large.add(id);
+    }
     if(scale>=256*2**14)for(const [[l,t,r,b],id,lat,lon,rings] of items){
+      if(outdoorArt[id]?.model==='pyramid')continue;
       const dx=(l+r)/(2*unit)-cx;
       if(Math.abs(dx-Math.round(dx))*scale>(w+(r-l)*scale/unit)/2+3||
          Math.abs((b+t)/(2*unit)-cy)*scale>(h+(b-t)*scale/unit)/2+3)continue;
@@ -110,7 +130,7 @@ export function miniOutlines(frame){
         if(stale())return;
         if(incomplete)retry=performance.now()+15000;
         for(const [,id,lat,lon,rings] of items){
-          if(/^giza-(khafre|menkaure)$/.test(id))continue; // shaded facets in real.js
+          if(outdoorArt[id]?.model==='pyramid')continue; // drawn with buildings in real.js
           const [a,b]=frame.position(lat,lon),p=new Path2D();
           for(const ring of rings){
             p.moveTo(a+ring[0]/1000,b+ring[1]/1000);

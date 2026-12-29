@@ -155,7 +155,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
     const {count,issues}=reviewLifts(site)
     issues.push(...(site.circulation?.issues||[]),...review.issues)
     for(const level of plans)for(const p of level.features||[]){
-     if(p.kind==='stairs'&&(p.planOnly||!p.to?.length))issues.push(level.id+' · '+(p.name||p.id)+' · check stair landings')
+     if(p.kind==='stairs'&&(p.planOnly||(!p.to?.length&&!review.verifiedFlights?.has(p))))issues.push(level.id+' · '+(p.name||p.id)+' · check stair landings')
     }
     summary.textContent=count+' lift markers · '+issues.length+' connection flags'
     if(review.unchecked!=null)summary.textContent+=' · access review incomplete at '+review.unchecked

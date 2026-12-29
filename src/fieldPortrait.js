@@ -102,6 +102,10 @@ function currentLook(id) {
 }
 export async function fieldFigure(entry, signal = new AbortController().signal) {
   const { id, kind, look = currentLook(id) } = entry;
+  if (kind === 'food') {
+    const {foodFigure}=await import('./foodModels.js');
+    return signal.aborted?null:foodFigure(id);
+  }
   if (kind === 'material') return (await import('./sampleFigure.js')).sampleFigure(id);
   if (kind === 'plant' && entry.row?.[4]==='plant' && entry.row[1]===id &&
       (entry.catalog===entry.row[0]||entry.catalog==null&&entry.form==='marine')) {

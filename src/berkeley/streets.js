@@ -90,7 +90,7 @@ function parcelMatcher(parcels,courts,inside,x0,z0,span){
 }
 // Don't run an entire urban tile between two input events. Abandon
 // partially decoded streets if the player has since left this district.
-async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltrainTile,restoreOutline,bukchonTile,reviewShell,roadFrame){
+async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,restoreOutline,bukchonTile,reviewShell,roadFrame){
   // Bukchon-ro beside 사우디대사관. OpenFreeMap 20261220_080001_pt
   // 14/13971/6343 feature 11191735432 is a service drive with layer=1.
   // It leaves the street, doubles back and crosses no lower road.
@@ -101,7 +101,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
     return ((at(a,966,2961)&&at(b,1062,2952))||(at(b,966,2961)&&at(a,1062,2952)))&&
       path.some(p=>at(p,1060,3026));
   }
-  const caltrain=caltrainTile&&!preview?{surface:[],bore:[]}:null;
+  const undergroundNetwork=preview?null:streetNetwork(roadFrame);
   let until=performance.now()+4;
   async function giveTime(){
     if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
@@ -311,10 +311,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
     }
     if(layer!=='transportation')return;
     const underground=tags.brunnel==='tunnel'||tags.tunnel==='yes'||tags.location==='underground';
-    // Only preserve mainline heavy rail as a route-only link. Underground
-    // geometry must never reach surface rendering, collisions or station picks.
-    const bore=underground&&caltrain&&type===2&&!tags.service&&
-      (tags.subclass||tags.class)==='rail';
+    // Underground lines never mask surface buildings or create curbside stops.
+    const bore=underground&&type===2&&!preview;
     if(underground&&!bore)return;
     // Open cuttings and ramps can be below another road without being tunnels.
     const roadClass=String(tags.class||'').replace(/_link$/,'');
@@ -350,14 +348,15 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
       if(['abandoned','disused','construction','proposed','razed','miniature'].includes(kind))return;
       const roadWidth=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,track:3,path:2.3,raceway:9,busway:7})[roadClass];
       const ramp=!!roadWidth&&(+tags.ramp===1||/_link$/.test(kind)||roadClass!==tags.class);
-      if(!rail&&!roadWidth&&kind!=='platform')return;
+      if(!rail&&!roadWidth&&(bore||kind!=='platform'))return;
       const width=rail?(kind==='tram'?2.55:3.65):kind==='platform'?3:ramp?Math.min(roadWidth,Number(tags.lanes)>1?7:5.5):roadWidth;
       if(preview&&(kind==='platform'||width<3&&!rail))return;
       if(!preview&&!bore)routes.push({paths,width:width+4});
       for(const path of paths){
         const driveway=bukchonTile&&kind==='service'&&+tags.layer===1&&bukchonDrive(path);
-        const bridge=tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(!rail&&+tags.layer>0&&!driveway);
-        const route=!preview&&(rail||bridge)?{kind,line:tags.name||tags.ref,service:tags.service,bridge,layer:Math.min(4,Math.max(1,+tags.layer||1)),path,length:0,points:[0],stops:[]}:null;
+        const bridge=!bore&&(tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(+tags.layer>0&&!driveway));
+        const layer=bore?-Math.min(6,Math.max(1,Math.abs(Number(tags.layer)||1))):Math.min(4,Math.max(1,+tags.layer||1));
+        const route=!preview&&(rail||bridge||bore)?{kind,line:tags.name||tags.ref,service:tags.service,bridge,tunnel:bore,layer,path,length:0,points:[0],stops:[]}:null;
         // Okryu Bridge, OpenFreeMap 14/13915/6260, way 289975808.
         // Scope cross-section changes to the mapped endpoints and bend.
         if(route&&bridge&&!rail&&roadClass==='primary'&&path.length===3&&
@@ -371,10 +370,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
         }
         if(rail&&route&&!route.service){
           if(!bore)tracks.push(route);
-          if(bore)route.tunnel=true;
-          else if(caltrain&&kind==='rail')Object.defineProperty(route,'caltrain',{value:caltrain});
         }
-        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?network.add(path,width,kind,ramp?{...tags,class:roadClass,ramp:1}:tags,bridge):null;
+        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?(bore?undergroundNetwork:network).add(path,width,kind,ramp?{...tags,class:roadClass,ramp:1}:tags,bridge):null;
         for(let i=1;i<path.length;i++){
           const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z,l=Math.hypot(dx,dz);
           if(route){route.length+=l;route.points.push(route.length)}
@@ -392,20 +389,29 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
             const t=start+(j+.5)*dt,u=x+dx*t,v=z+dz*t;
             if(!owns(u,v)||campus(u,v)&&!(roadWidth>=5&&!rail))continue;
             const seg=[u,v,dx*dt,dz*dt,width,j===0,j===n-1];
+            const part=at(u,v);
             if(bore){
-              caltrain.bore.push([...seg,route,route.points[i-1]+l*t]);
+              seg.push(route,route.points[i-1]+l*t);
+              if(j===0&&start>0)seg.clipStart=true;
+              if(j===n-1&&end<1)seg.clipEnd=true;
+              if(rail)(part.tunnelRails??=[]).push(seg);
+              else if(street){
+                seg.road=street.road;seg.distance=seg[8];
+                street.segments.push(seg);(part.tunnelRoads??=[]).push(seg);
+              }
               continue;
             }
-            const part=at(u,v);
             if(preview)(rail?part.rails:part.roads).push(seg);
             else if(rail){
               const line=[...seg,route,route.points[i-1]+l*t];
               part.rails.push(line);
-              if(route.caltrain)caltrain.surface.push(line);
             }
             else if(kind==='platform')part.sites.push({kind:'platform',x:u,z:v,seg});
             else {
               if(bridge)seg.push(route,route.points[i-1]+l*t);
+              // Only clipped continuations are eligible for cross-tile welding.
+              if(j===0&&start>0)seg.clipStart=true;
+              if(j===n-1&&end<1)seg.clipEnd=true;
               seg.road=street.road;seg.distance=street.points[i-1]+l*t;
               street.segments.push(seg);part.roads.push(seg);
             }
@@ -453,7 +459,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
     }
     return {cells,mask,names};
   }
-  network.finish();
+  network.finish();undergroundNetwork.finish();
   indexStreetNames(cells,names);
   if(performance.now()>=until)await giveTime();
   restoreOutline?.(hidden,at);
@@ -749,6 +755,16 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(Math.abs(.392*(a-637.79)-.92*(b+768.14))<5.5&&
              Math.abs(.92*(a-637.79)+.392*(b+768.14))<3.8)return true;
         }
+        // Both parts of 24560220 belong to the curved metro entrance.
+        if(Math.hypot(a-306.02,b-16.27)<7||Math.hypot(a-295.04,b-19.38)<7)return true;
+        // Stepped Munsu Street wings, including the small middle bays.
+        if(a>2150&&a<2270&&b>380&&b<675){
+          const X=.97437*(a-2035.8)+.22495*(b-481.4),Z=.97437*(b-481.4)-.22495*(a-2035.8);
+          if(Z> -127&&Z<134&&X>(Z< -25?175.5:Z<33?171.5:178.5)&&X<(Z< -25?192.5:Z<33?199.5:196.5))return true;
+        }
+        // 10663897492 and the individual building:part records for
+        // each stone tool, fist and plinth share one authored monument.
+        if((a-2035.8)**2+(b-481.4)**2<27*27)return true;
         // Gold Lane, OSM 12788417562 and 30967120 frontage.
         if(a>1270&&a<1390&&b>668&&b<809){
           const x=.97568*(a-1340.5)+.21921*(b-723),z=.97568*(b-723)-.21921*(a-1340.5);
@@ -789,6 +805,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // Remember their anchors once per bake, alongside the block's own lifetime.
   const artBlocks=new Map();
   let artGeneration=0;
+  const bores=tunnelView(scene);
   const tiles=new Map(),blocks=new Map(),traffic=lineService(scene,ground,frame,trains(scene,ground)),autos=cars(scene,ground);
   // Palo Alto Caltrain, 95 University Ave. The 511 station map (media/533/show)
   // distinguishes the two rail platforms from the adjacent bus islands.
@@ -1217,7 +1234,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
             }
           }
           if(t.controller.signal.aborted)return;
-          return await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal,buildingMask(),(i%N+N)%N===2621&&j===6333,
+          return await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal,buildingMask(),
             restore?(hidden,at)=>restore(hidden,at,Object.assign(projection(),{ox,oz,span})):null,
             (i%N+N)%N===13971&&j===6343,reviewedShells((i%N+N)%N,j),
             Object.assign(projection(),{ox,oz,span,country:frame.country}));
@@ -1474,6 +1491,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         fitRailPlatforms(result,frame)
       }
       t.data=result;
+      deckKey=''; // Full streets published or replaced, including skyline upgrades.
       t.failed=!!streetError;
       t.problem=streetError?.message;
       if(streetError)retry=performance.now()+20000;
@@ -1793,7 +1811,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     roadEnd?.(1);
     // Keep destination roads and collision data for exit validation. While
     // underground, skip drawing the surface and building the outer ring.
-    const tunnel=traffic.tunnel;
+    const ridingRoad=autos.service.fleet.some(c=>c.inBore&&(c.occupied||c.rider));
+    const tunnel=traffic.tunnel||ridingRoad;
+    bores.update(blocks,x,z,generation,ridingRoad||(!traffic.named&&traffic.tunnel));
     surfaceView(tunnel);
     // Use the same lower-cost mapped facades on a passenger bus. Keep
     // them during traffic-light stops to avoid rebuilding each intersection.
@@ -1899,6 +1919,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(keep.size>=(horizon<1000?4:6))break;
         keep.add(q.k);
         if(force&&tiles.get(q.k)?.failed){
+          if(tiles.get(q.k).data)deckKey='';
           tiles.get(q.k).controller.abort();
           tiles.delete(q.k);
         }
@@ -1906,10 +1927,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
     }
     for(const [k,t] of tiles)if(!keep.has(k)){
-      t.controller.abort();tiles.delete(k);coverVersion++;
+      t.controller.abort();tiles.delete(k);
+      // A cancelled request with no published street or skyline tile
+      // contributed neither names nor outlines to the active window.
+      if(t.data||t.preview)coverVersion++;
       if(t.data?.mask.water.length)waterVersion++;
       if(t.preview)maskVersion++;
-      if(t.data){maskVersion++;treeVersion++}
+      if(t.data){deckKey='';maskVersion++;treeVersion++}
     }
     // Descent can make multiple cached previews eligible in one frame.
     // Decode the nearest first. Its completion queues the next pass.
@@ -1946,7 +1970,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Include a halo around the visible cells so an approach isn't pinned
     // to the ground when a map cell beyond it hasn't been built yet.
     roadEnd?.(3);
-    const profile=last+','+rev+','+maskVersion;
+    // Full tile publication, retirement and reset invalidate deckKey.
+    // Photos, distant previews and painted courts do not alter road or rail
+    // segments. Keep the entire halo, terrain revision and GTFS projection.
+    const profile=last+','+rev+','+ox+','+oz+','+span;
     if(deckKey!==profile){
       const nearby=[];
       for(const t of tiles.values())if(t.data){
@@ -1955,7 +1982,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(p)nearby.push(p);
         }
       }
-      fitDecks(nearby,ground);
+      fitDecks(nearby,ground,traffic.clearTrack);
       deckKey=profile;
     }
     roadEnd?.(4);
@@ -2192,7 +2219,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }finally{queries=null}
       if(blocks.has(k))remove(k,blocks.get(k));
       const busPosts=sites.filter(p=>p.type==='bus'&&p.draw);
-      blocks.set(k,{passing,floorStudy:houses.find(h=>h.campusArt?.mapAt)?.campusArt,trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
+      const tunnelRails=parts.some(p=>p.tunnelRails)?parts.flatMap(p=>p.tunnelRails||[]):null;
+      blocks.set(k,{passing,tunnelRails,floorStudy:houses.find(h=>h.campusArt?.mapAt)?.campusArt,trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
         shops:reuse&&!pending.houses?previous.shops:details.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);if(tunnel)surfaceView(true);
       if(group.userData.forumCut){
@@ -2380,7 +2408,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         // Keep stable identities until this block is replaced. The mounted
         // houses include mapped corrections absent from the input tile.
         block.mapLayers??=(block.parts.length?block.parts:[{roads:[],rails:[],sites:[]}]).map((p,index)=>({
-          roads:p.roads,rails:p.rails,sites:p.sites,houses:index===0?block.houses:[]
+          mounted:true,roads:p.roads,rails:p.rails,sites:p.sites,houses:index===0?block.houses:[]
         }));
         parts.push(...block.mapLayers);
       }
@@ -2410,7 +2438,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
-    gradeDeferred=false;surfaceView(false);passing=false;
+    bores.reset();gradeDeferred=false;surfaceView(false);passing=false;
     clearPlateau();
     grid=null;
     failedBlocks.clear();
@@ -2420,6 +2448,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     extraFits=null;treeVersion++;
     for(const t of tiles.values())t.controller.abort();
     for(const [k,b] of blocks)remove(k,b);
+    deckKey='';
     coverVersion++;maskVersion++;waterVersion++;tiles.clear();dirty=true;last='';retry=0;
   }
   function nearestRoad(x,z,limit=50,approach=false){
@@ -2697,4 +2726,72 @@ export function footprint(h,ground){
   const faces=T.ShapeUtils.triangulateShape(rings[0],rings.slice(1)).flat();
   h.radius=Math.max(...h.rim[0].map(([x,z])=>Math.hypot(x-h.x,z-h.z)));
   return {...h,base,eave,design:towerDesign(h),shape:h.tiered?'flat':h.shape,points:h.rim.flat().flatMap(([x,z])=>[x,eave,z]),faces,segments:h.rim.flat().map(()=>1)};
+}
+
+// Keep tunnel geometry independent of surface blocks. The surrounding
+// ground and buildings can be culled without losing the tunnel itself.
+function tunnelView(scene){
+  let mesh,bx,bz,version,mode,used;
+  const pose=new T.Object3D(),color=new T.Color();
+  function draw(s,rail,x,z,inside){
+    if(!s.profile)return;
+    const [u,v,dx,dz,w,,,route,t]=s;
+    const dist=(u-x)**2+(v-z)**2;
+    if(dist>175**2||!inside&&!s.mouth)return;
+    if(!mesh){
+      mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),6144);
+      mesh.frustumCulled=false;scene.add(mesh);
+    }
+    const [a,b]=s.profile,len=Math.hypot(dx,dz),length=Math.hypot(len,b-a);
+    const half=rail?2.06:w/2+.45,height=rail?6.6:w<4?3.5:5.6;
+    const yaw=Math.atan2(-dz,dx),pitch=Math.atan2(b-a,len);
+    function panel(side,y,width,h,paint,l=length+.1,along=0){
+      if(used>=mesh.instanceMatrix.count)return;
+      pose.rotation.set(0,yaw,pitch,'YXZ');
+      pose.position.set(u+(dx*along-dz*side)/len,(a+b)/2+y+(b-a)*along/len,v+(dz*along+dx*side)/len);
+      pose.scale.set(l,h,width);pose.updateMatrix();
+      mesh.setMatrixAt(used,pose.matrix);mesh.setColorAt(used++,color.set(paint));
+    }
+    if(s.mouth){
+      const offset=(s.mouth&1?-1:1)*len/2;
+      panel(0,height+.22,2*half+1.1,.49,0x8b9093,.78,offset);
+      for(const k of [-1,1]){
+        panel(k*(half+.23),height/2,.53,height,0x7c8387,.8,offset);
+        panel(k*(half-.06),1.15,.12,1.8,0xffbb36,.82,offset);
+      }
+    }
+    if(!inside)return;
+    panel(0,rail?.04:-.07,half*2,.25,rail?0x514d49:0x474a54);
+    panel(0,height,half*2+.45,.28,0x343741);
+    for(const k of [-1,1]){
+      panel(k*(half+.08),height/2,.26,height,0x666970);
+      panel(k*(half-.08),1.05,.12,.23,0xdbc697);
+      if(Math.floor((t-len/2)/9)!==Math.floor((t+len/2)/9))
+        panel(k*(half-.31),height-.32,.29,.14,0xffedc1,2.3);
+      if(rail)panel(k*(route.kind==='narrow_gauge'?.51:.718),.26,.09,.17,0xaaaaae);
+      else panel(k*(half-.32),.07,.11,.025,0xe3dfcb);
+    }
+    if(!rail&&w>=7){
+      const lanes=Math.min(Math.floor(w/2.6),s.road.lanes||2);
+      for(let j=1;j<lanes;j++)if(!s.road.oneway||t%9<3)
+        panel(w*(j/lanes-.5),.07,.11,.024,s.road.oneway?0xeeeeeb:0xffc249);
+    }
+  }
+  function update(blocks,x,z,revision,inside){
+    if(version===revision&&mode===inside&&Math.abs(x-bx)<24&&Math.abs(z-bz)<24)return;
+    bx=x;bz=z;version=revision;mode=inside;used=0;
+    for(const block of blocks.values())for(const p of block.parts){
+      if(p.tunnelRoads)for(const s of p.tunnelRoads)draw(s,false,x,z,inside);
+      if(p.tunnelRails)for(const s of p.tunnelRails)draw(s,true,x,z,inside);
+    }
+    if(mesh){
+      mesh.visible=used>0;mesh.count=used;mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }
+  }
+  function reset(){
+    if(mesh){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();mesh=null}
+    version=undefined;
+  }
+  return {update,reset};
 }

@@ -100,6 +100,7 @@ export function assemble(spec, kit, cheap) {
   root.add(body);
   const r = { root, body, head: null, legs: [], tail: null, wings: [], shadow: null, face: null, lids: null, meshes: [] };
   if (kit.body) piece(kit.body, body, null, line, r.meshes);
+  if (kit.pot) r.pot = piece(kit.pot, body, null, line, r.meshes);
   if (kit.head) r.head = piece(kit.head, body, spec.headAt, line, r.meshes);
   if (kit.face) { r.face = new THREE.Mesh(kit.face, paintMat()); r.head.add(r.face); r.lids = new THREE.Mesh(kit.lids, paintMat()); r.lids.visible = false; r.head.add(r.lids); }
   if (kit.leg) for (const at of spec.legsAt || []) { const l = piece(kit.hind && r.legs.length > 1 ? kit.hind : kit.leg, root, at, cheap ? 0 : line * 0.8, r.meshes); if (at[0] < 0 && (folk[spec.id] || spec.model)) l.children[0].scale.x = -1; r.legs.push(l); }

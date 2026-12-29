@@ -5,6 +5,9 @@ import {marineByName} from './wildlife/marineLife.js';
 import {t,number} from './i18n.js';
 
 const notes=new Map([
+  ['Ginkgo',['Ginkgo biloba',
+    'Fan-shaped leaves have repeatedly forked veins and often a central notch. They turn yellow in autumn.',
+    'Native to China and cultivated in parks and streets. Ginkgos grow along Chollima Street in Pyongyang. Individual tree positions are estimated.']],
   ['Macrocystis pyrifera',['Macrocystis pyrifera','Gas bladders lift the blades of this large brown alga toward the sun.','Rocky reefs in cool coastal water.']],
   ['Thalassia testudinum',['Thalassia testudinum','Ribbon-shaped leaves grow from a creeping stem. This seagrass is a flowering plant.','Sunlit shallows in the Caribbean and Gulf of Mexico.']],
   ['Ulva',['Ulva','Thin green sheets distinguish this group of green algae.','Shallow coastal water and tidal rock pools.']],

@@ -140,18 +140,22 @@ export function eyes(o) {
     const line = (x) => lidY - (x * x) / (r * r) * tall * 0.34 + x * side * (o.slant || 0), put = (l) => move(l, { x: side * o.x, y: o.y, z: o.z, ry: side * (o.yaw || 0), rx: -(o.pitch || 0) });
     const L = (rx, ry, s, k, c, f) => lens(rx, ry, s, k * e, B, R, c, f), ix = -side * r * (o.cross === undefined ? 0.1 : o.cross);
     shut.push(...put([...L(r * 1.2, tall * 1.17, [0, 0], 10, o.lid), ...keep(L(r * 1.22, tall * 1.2, [0, 0], 12, dark), (x, y) => tall * 0.09 - Math.abs(y + tall * 0.42 - (x * x) / (r * r) * tall * 0.38))]));
-    // Reuse the pet slime's bead, wide and star expressions on round-eyed animals.
-    // Keep sleepy lids and slit pupils on the animals whose look depends on them.
+    // Keep the rounded silhouette and large pupil. A crescent of the species'
+    // iris catches light below it, leaving the top in the shadow of the lid.
     if (!o.slit && o.open >= 0.86) {
       const wide = o.open >= 0.94, w = r * (wide ? 1.12 : 1), h = Math.min(tall * 1.05, w * (wide ? 1.1 : 1.17));
-      const bead = L(w, h, [0, 0], 1, '#30182b');
+      const iris = L(w * 0.84, h * 0.81, [0, -h * 0.075], 3, o.iris || dark);
+      const bead = [
+        ...L(w, h, [0, 0], 1, dark),
+        ...mark(iris, (x, y) => -y - h * 0.47 - x * x * 0.36 / w, o.glow || o.iris || dark),
+        ...L(w * 0.59, h * 0.61, [ix * 0.55, h * 0.055], 5, '#24182e'),
+      ];
       if (o.open >= 0.97) {
-        // A tiny gold four-point star for the most excitable faces.
-        bead.push(...L(w * 0.49, h * 0.18, [0, 0], 4, '#ffe28a'),
-          ...L(w * 0.18, h * 0.55, [0, 0], 5, '#ffe28a'));
+        bead.push(...L(w * 0.49, h * 0.18, [0, 0], 7, '#ffe28a'),
+          ...L(w * 0.18, h * 0.55, [0, 0], 8, '#ffe28a'));
       } else {
-        bead.push(...L(w * 0.31, h * 0.28, [-w * 0.25, h * 0.31], 4, '#fff7f0'));
-        if (wide) bead.push(...L(w * 0.15, h * 0.14, [w * 0.33, -h * 0.39], 4, '#fff7f0'));
+        bead.push(...L(w * 0.26, h * 0.225, [-w * 0.29, h * 0.37], 7, '#fffdf4'),
+          ...L(w * 0.12, h * 0.105, [w * 0.39, -h * 0.38], 7, '#fff8ed'));
       }
       open.push(...put(bead));
       continue;

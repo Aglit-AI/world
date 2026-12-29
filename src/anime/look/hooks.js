@@ -12,6 +12,13 @@ import { PACK, GLSL, SHADOW, BANDS } from './palette.js';
 
 /** Bind as shader.uniforms.uLK = LOOK in any onBeforeCompile / ShaderMaterial. */
 export const LOOK = { value: PACK };
+import { worldStyle, onWorldStyle } from '../../worldStyle.js';
+export { worldStyle };
+// Three clones ordinary uniforms. The typed array keeps live materials in sync.
+const lighting = id => id==='default'?0:id==='anime'?5:id==='clay'?1:id==='storybook'?2:
+  ['pastel','watercolor','diorama'].includes(id)?3:4;
+export const styleLight = {value:new Float32Array([lighting(worldStyle)])};
+onWorldStyle(id=>{styleLight.value[0]=lighting(id);});
 let done = false;
 const swap = (chunk, from, to) => { const s = THREE.ShaderChunk[chunk]; if (!s.includes(from)) throw new Error('look/hooks: ' + chunk + ' does not match r160'); THREE.ShaderChunk[chunk] = s.replace(from, to); };
 
@@ -20,6 +27,7 @@ export function installLook() {
   const C = THREE.ShaderChunk, F = (n) => Number(n).toFixed(4);
 
   // ---- uniforms: typed array, so UniformsUtils.clone keeps the reference
+  THREE.ShaderLib.toon.uniforms.uWorldLight = styleLight;
   THREE.UniformsLib.fog.uLK = LOOK;                                             // MToon merges UniformsLib.fog
   for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) u.uLK = LOOK; }
 
@@ -65,7 +73,7 @@ export function installLook() {
   swap('lights_fragment_begin', 'IncidentLight directLight;', 'IncidentLight directLight;\n#ifndef LK_CAST\n#define LK_CAST directLight.color\n#endif');
   swap('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef LK_TOON\n lkSun = 1.0; lkCast = 1.0;\n#endif');
   swap('lights_fragment_begin', 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]', 'LK_CAST *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]');
-  swap('lights_toon_pars_fragment', 'varying vec3 vViewPosition;', 'varying vec3 vViewPosition;\n' + GLSL.common + '\n#define LK_TOON\nfloat lkSun = 0.0;\nfloat lkCast = 1.0;\n#define LK_CAST lkCast');
+  swap('lights_toon_pars_fragment', 'varying vec3 vViewPosition;', 'varying vec3 vViewPosition;\n' + GLSL.common + '\n#define LK_TOON\nuniform float uWorldLight[1];\nfloat lkSun = 0.0;\nfloat lkCast = 1.0;\n#define LK_CAST lkCast');
   const B = BANDS.beast;
   swap('lights_toon_pars_fragment', 'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;', `if ( lkSun > 0.5 ) {
     float t = lkBand( dot( geometryNormal, directLight.direction ), lkFirm( lkCast ), ${F(B.T)}, ${F(B.W)}, 0.0 );
@@ -74,7 +82,20 @@ export function installLook() {
     float edge = 1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0);
     float rim = edge * edge * edge * t * uLK[0].w;
     vec3 shade = lkAutoShade(base) + lkLum(base) * vec3(0.018, 0.014, 0.032);
+    if(uWorldLight[0]==5.){
+      // A single cel shadow with a cool reflected colour.
+      vec3 shadowPaint = base * vec3(.53,.58,.76);
+      reflectedLight.directDiffuse += lkShade(base, shadowPaint, smoothstep(.43,.55,t));
+    }else if(uWorldLight[0]==1.){
+    float wrap = smoothstep(-.62,1.,dot(geometryNormal,directLight.direction));
+    reflectedLight.directDiffuse += lkShade(base,shade*.78,wrap*(.42+.58*lkFirm(lkCast)));
+    reflectedLight.directDiffuse += .085*edge*edge*(base+.14);
+    }else if(uWorldLight[0]==2.){
+    // A flat local colour plus one soft shadow. Keep weather and time of day.
+    reflectedLight.directDiffuse += lkShade(base, mix(shade,base,.58), smoothstep(.28,.72,t));
+    }else{
     reflectedLight.directDiffuse += lkShade(base, shade, t) + rim * vec3(0.15, 0.085, 0.032) * (base + 0.12);
+    }
     return;
   }
   vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;`);

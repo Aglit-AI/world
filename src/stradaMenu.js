@@ -1,11 +1,3 @@
-import { t } from './i18n.js';
+import {menuItems} from './foodRegistry.js';
 
-export default [
-  [t('biz.latte','Latte'), 'latte'],
-  [t('biz.matcha','Matcha lemonade'), 'lemon'],
-  [t('biz.egg','Egg and cheddar sandwich'),'egg'],
-  [t('biz.oats','Overnight oats with dried fruit'),'oats'],
-  [t('biz.espresso','Espresso'),'espresso/plain/none'],
-  [t('biz.orangeJuice','Orange juice'),'orange-juice/plain/none'],
-  [t('biz.croissant','Croissant'),'croissant/plain/none']
-];
+export default menuItems('latte matcha egg oats espresso orangeJuice croissant');

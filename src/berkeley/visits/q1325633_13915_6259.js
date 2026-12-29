@@ -3,7 +3,10 @@
 // estimated from Commons DPRK - (40247907324).png. No photographic textures.
 import * as T from 'three';
 import {chollimaBronze} from './chollimaBronze.js';
+import {mapGarden} from './youthParkWalk.js';
+import {courtMap} from './osm10663897492_13916_6259.js';
 import {buildDistrict} from './mansuDistrict.js';
+import {theatrePlanting} from './theatrePlanting.js';
 import {mansuPaths} from './mansuPaths.js';
 import {court,outline,terrace} from './chollimaCourt.js';
 import {box} from '../../climb/solids.js';
@@ -11,15 +14,62 @@ const yaw=Math.atan2(.975,.222),c=Math.cos(yaw),s=Math.sin(yaw);
 const world=([x,z])=>[c*x+s*z,c*z-s*x];
 const museum=[[-132,-65],[-132,-157],[-56,-157],[-56,-136],[74,-136],[74,-105],[85,-105],[85,-41],[-95,-41],[-95,-65]];
 export default {rings:[museum.map(world),outline]};
-// Teleports must start on the finished surface, including the ten risers.
+// OFM 14/13915/6259. Path 2309387162 connects the service crossing
+// to plaza 267567482. Counts and intermediate landing are estimates.
+// Each strip carries its far edge and finished top, shared by arrival,
+// collision and masonry. Keep the original Popular pose above the flight.
+const descent=[[74.2,.09]];
+for(let i=1;i<=12;i++)descent.push([74.2+i*.34,.09-i*.16]);
+descent.push([80.2,-1.83]);
+for(let i=1;i<=12;i++)descent.push([80.2+i*.34,-1.83-i*.16]);
+const plazaTop=-3.75,plazaEnd=138;
+const onApproach=(x,z)=>Math.abs(x+2)<(z<84.28?58:54.5)&&z>=60.8&&z<=plazaEnd;
+
+// Sungri Street ascent. Mapped polygons 2309387232, 55072263,
+// 2309387242, 2309387222 and 3554239282. Total fall estimated
+// from Terrarium. Risers and landings distribute that drop evenly.
+const hillRows=[];
+function flight(from,to,runs,count,pause){
+  const length=(to-from-(runs-1)*pause)/(runs*count);
+  let z=from;
+  for(let i=0;i<runs;i++){
+    if(i){hillRows.push([z,z+pause,hillRows.at(-1)[2]]);z+=pause}
+    for(let j=0;j<count;j++){
+      const top=(hillRows.at(-1)?.[2]??plazaTop)-.16;
+      hillRows.push([z,z+length,top]);z+=length;
+    }
+  }
+  hillRows.at(-1)[1]=to;
+}
+flight(138,156,3,14,1.86);
+const gardenTop=hillRows.at(-1)[2];
+hillRows.push([156,179,gardenTop]);
+flight(179,253,10,12,1.6);
+flight(253,263,2,11,1.2);
+function stairLevel(x,z){
+  if(z<138||z>263||Math.abs(x+3.5)>(z>=156&&z<179?38:23))return;
+  let lo=0,hi=hillRows.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(z<hillRows[mid][1])hi=mid;
+    else lo=mid+1;
+  }
+  return hillRows[lo][2];
+}
+
 // Leave the protected pedestal and the side processions to their barriers.
 const deck=1.6;
 const tread=i=>deck-(i+1)*.14;
 export function courtSurface(e,n){
   const x=e*c-n*s,z=e*s+n*c;
-  if(Math.abs(x)>42||z<5.8||z>76)return;
+  if(z>plazaEnd){
+    if(z<156&&Math.abs(Math.abs(x+3.5)-29)<6)return stairLevel(-3.5,z)+.08;
+    return stairLevel(x,z);
+  }
+  if(onApproach(x,z))return descent.find(row=>z<row[0])?.[1]??plazaTop;
+  if(Math.abs(x)>42||z<5.8||z>=60.8)return;
   if(z<=56)return deck;
-  if(z>=60.8)return .09;
+
   return tread(Math.min(9,Math.floor((z-56)/.48)));
 }
 
@@ -29,18 +79,68 @@ export function covers(b,u,v,node){
   return x<85&&x>-132&&z<-41&&z>-157&&(x>=-95||z<-65)&&(x<-56||z>-136)&&(x<74||z>-105);
 }
 export function walkMap(ctx,x,z){
+  courtMap(ctx,x,z);
+  mapGarden(ctx,x,z);
+  ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);
+  ctx.fillStyle='#d3c6b1';
+  ctx.fillRect(-26.5,138,46,125);ctx.fillRect(-41.5,156,76,23);
+  ctx.fillStyle='#628353';ctx.fillRect(-10.5,179,14,74);
+  for(const u of [-35,23])ctx.fillRect(u,162.7,5,10.6);
+  ctx.fillStyle='#a59481';
+  for(const [a,b] of hillRows)if(b-a>1&&a!==156){
+    if(a>179&&a<253)for(const u of [-26.5,3.5])ctx.fillRect(u,a,16,b-a);
+    else ctx.fillRect(-26.5,a,46,b-a);
+  }
+  ctx.restore();
   ctx.save();ctx.translate(x+1340.5,z+723);ctx.rotate(.221);
   ctx.fillStyle='#654c2c';ctx.fillRect(-34.2,4.75,2.55,3.3);
   ctx.fillStyle='#ffda4a';ctx.fillRect(-33.92,5.03,2,2.74);
   ctx.restore();
 }
-export function paved(e,n,node){return terrace(e,n)||node.userData.district.paved(e,n)||Math.abs(e*c-n*s)<56&&e*s+n*c>-42&&e*s+n*c<76}
+// The level stair foot meets diagonal footway 540395240. Sample
+// each triangle from the streamed hill so it follows the street grade.
+const sidewalk=x=>285.7-.91*x;
+function streetFan(ground,coarse){
+  const cols=coarse?23:46,rows=coarse?24:48;
+  const xyz=[],uv=[],index=[];
+  for(let i=0;i<=cols;i++){
+    const x=-26.5+46*i/cols;
+    for(let j=0;j<=rows;j++){
+      const z=263+(sidewalk(x)-263)*j/rows,[e,n]=world([x,z]);
+      xyz.push(e,ground(e,n)+.064,n);uv.push(x/8,z/8);
+      if(i&&j){
+        const k=i*(rows+1)+j;
+        index.push(k-rows-2,k-rows-1,k,k-rows-2,k,k-1);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(index);geo.computeVertexNormals();
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const pen=canvas.getContext('2d');
+  pen.fillStyle='#a79d8d';pen.fillRect(0,0,256,256);
+  for(let i=0;i<16;i++)for(let j=-1;j<8;j++){
+    pen.fillStyle=['#c7bfaf','#c4bcac','#c8c1b4'][(i*7+j+1)%3];
+    pen.fillRect(j*32+(i%2)*16,i*16,31,15);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;
+  const mat=new T.MeshLambertMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  mat.addEventListener('dispose',()=>map.dispose());
+  const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true;return mesh;
+}
+export function paved(e,n,node){
+  const x=e*c-n*s,z=e*s+n*c;
+  if(z>=263&&Math.abs(x+3.5)<23&&z<=sidewalk(x))return true;
+  return terrace(e,n)||node.userData.district.paved(e,n)||onApproach(e*c-n*s,e*s+n*c)||stairLevel(e*c-n*s,e*s+n*c)!=null||Math.abs(e*c-n*s)<56&&e*s+n*c>-42&&e*s+n*c<60.8}
 export function contacts(plan,solids,origin,u,v,floor,node,district){
   const hill=node.userData.north;
   const ground=(e,n)=>district.outer.height(u+e,v+n)-floor;
   node.userData.district.place(ground,solids,origin,u,v,floor);
   const h=hill.court.place(ground,solids,origin,u,v,floor);
-  const stamp=[ground(11,-183),ground(31,-147),ground(-16,-200),ground(22,-126),h].join('/');
+  const stamp=[ground(11,-183),ground(31,-147),ground(-16,-200),ground(22,-126),ground(116,-52),ground(108,99),ground(284,84),ground(263,51),h].join('/');
   if(hill.stamp!==stamp){
     hill.stamp=stamp;
     if(hill.paths){
@@ -48,6 +148,18 @@ export function contacts(plan,solids,origin,u,v,floor,node,district){
       hill.paths.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
     }
     hill.paths=mansuPaths(T,ground,hill.coarse);
+    // Sample the flanking woods on each grade revision. Individual
+    // crowns estimated inside buffered mapped woodland off footpaths.
+    const grove=new T.Group();
+    theatrePlanting(T,grove,hill.coarse,(tree,bush,rand)=>{
+      const trunks=[[-97,121],[78,70],[-75,138],[-80,120],[-87,132],[-73,127],[59,112],[-91,117],[58,132],[80,86],[85,65],[70,81],[-67,133],[84,75],[-101,79],[59,123],[71,92],[-73,118],[-101,88],[-103,71],[-83,139],[60,140],[-94,129],[-86,124],[-101,141],[76,77]];
+      for(const point of trunks){
+        const [x,z]=world(point);
+        tree(x,ground(x,z)-.21,z,7.2+rand()*5.9,rand()<.39);
+        if(rand()<.7)bush(x+1,ground(x+1,z)-.08,z,1+rand()*.64);
+      }
+    });
+    hill.paths.add(grove,streetFan(ground,hill.coarse));
     hill.root.add(hill.paths);
   }
   node.userData.stations=[
@@ -112,7 +224,7 @@ export function sculpt(plan,coarse){
   const pale=0xe1dcd4,shade=0xafa99f,bronze=0xa76a3e,edge=0xc18a56,dark=0x69432e;
   const axis=-1.8;
   // Lower apron, ten shallow risers, upper court.
-  slab(0,-.25,15,112,.68,122,0x98938e);
+  slab(0,-.25,7.4,112,.68,106.8,0x98938e);
   slab(0,.68,7,112,1.84,98,0xc1bbb2);
   blocks.push([0,7,112,98,deck]);
   for(let i=0;i<10;i++){
@@ -121,7 +233,7 @@ export function sculpt(plan,coarse){
   }
   // Staggered rectangular paving visible in Mauricio Moreno's 5 March
   // 2018 view. Repeat a small, seeded granite study across each level.
-  function pavement(z,depth,y,upper){
+  function pavement(z,depth,y,upper,x=0,width=112){
     const tile=document.createElement('canvas');tile.width=tile.height=512;
     const brush=tile.getContext('2d');
     let state=upper?3021:2407;
@@ -141,13 +253,81 @@ export function sculpt(plan,coarse){
     brush.putImageData(pixels,0,0);
     const map=new T.CanvasTexture(tile);
     map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
-    map.repeat.set(14,depth/8);map.anisotropy=4;
-    const mat=new T.MeshPhongMaterial({map,specular:0x171513,shininess:18});
+    map.repeat.set(width/8,depth/8);map.anisotropy=4;
+    // Bias the granite finish over its support and the streamed plaza
+    // mesh when both round to the same depth in the flight camera.
+    const mat=new T.MeshPhongMaterial({map,specular:0x171513,shininess:18,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
     mat.addEventListener('dispose',()=>map.dispose());
-    const face=new T.Mesh(new T.PlaneGeometry(112,depth),mat);
-    face.rotation.x=-Math.PI/2;face.position.set(0,y,z);face.receiveShadow=true;group.add(face);
+    const face=new T.Mesh(new T.PlaneGeometry(width,depth),mat);
+    face.rotation.x=-Math.PI/2;face.position.set(x,y,z);face.receiveShadow=true;group.add(face);
   }
-  pavement(7,98,deck+.014,true);pavement(68.4,15.2,.104,false);
+  pavement(7,98,deck+.014,true);
+  let start=60.8;
+  for(const [end,h] of [...descent,[plazaEnd,plazaTop]]){
+    const z=(start+end)/2,d=end-start,w=end===plazaEnd?109:116;
+    slab(-2,(h-6)/2,z,w,h+6,d,0xb6afa4);
+    blocks.push([-2,z,w,d,h]);
+    if(d>1)pavement(z,d,h+.014,false,-2,w);
+    else{
+      slab(-2,h-.021,end-.006,w,.042,.014,0x857f75);
+      if(!coarse)for(let j=-18;j<=18;j++)
+        slab(-2+j*3+(Math.round(h*6.25)%2)*1.5,h+.002,z,.014,.004,d,0x928a80);
+    }
+    start=end;
+  }
+  // Split pale stone around the central planted strip. A common stair
+  // contact per row keeps the planting edges free from invisible walls.
+  for(const [a,b,h] of hillRows){
+    const d=b-a,z=(a+b)/2,w=a===156?76:46;
+    const twin=z>=179&&z<253;
+    blocks.push([-3.5,z,w,d,h]);
+    slab(-3.5,h-2.325,z,w,4.35,d-.02,0xb9b3a8);
+    if(a===156){slab(-3.5,h-.075,z,w,.15,d,shade);pavement(z,d,h+.014,true,-3.5,w);continue}
+    for(const x of twin?[-18.5,11.5]:[-3.5]){
+      const width=twin?16:46;
+      slab(x,h-.085,z,width,.17,d,d>1?0xc8c0b5:0xd8d3c8);
+      slab(x,h-.025,b-.008,width,.043,.04,0xafa494);
+      if(!coarse){
+        const joints=twin?3:9;
+        for(let i=-joints;i<=joints;i++)
+          slab(x+i*2.35+(Math.round(h/.16)%2)*.55,h+.002,z,.014,.004,d,0x968f86);
+      }
+    }
+    if(twin){
+      slab(-3.5,h-.054,z,14,.252,d,z<182||z>244?0x897561:0x344e39);
+      for(const x of [-10.4,3.4])slab(x,h+.054,z,.2,.108,d,pale);
+    }
+  }
+  // Paired rectangular lawns at the landing and the smaller panels
+  // beside the upper stair, visible from above. Plant varieties estimated.
+  const planting=new T.Group();group.add(planting);
+  theatrePlanting(T,planting,coarse,(tree,bush,rand)=>{
+    for(const side of [-1,1]){
+      const center=-3.5+side*29;
+      slab(center,gardenTop+.035,168,5,.07,10.6,0x797555);
+      for(const offset of [-2.5,2.5])slab(center+offset,gardenTop+.06,168,.16,.12,10.6,pale);
+      for(const z of [162.7,173.3])slab(center,gardenTop+.06,z,5,.12,.16,pale);
+      tree(center,gardenTop,168,6.8,false);
+      for(const z of [165,171])bush(center,gardenTop,z,1.18);
+      for(const [a,b,h] of hillRows){
+        if(a>=156)break;
+        const z=(a+b)/2;
+        slab(center,h-2.2,z,12,4.48,b-a,0x42593d);
+        blocks.push([center,z,12,b-a,h+.08]);
+        if(z>141&&z<145||z>148&&z<152)
+          slab(center,h+.094,z,8.4,.028,b-a,0x8f7e69);
+        for(const offset of [-5.86,5.86])slab(center+offset,h+.06,z,.28,.12,b-a,shade);
+      }
+      for(const z of [140,146.5,153.7])for(let i=-4;i<=4;i++)
+        bush(center+i*1.14,stairLevel(-3.5,z),z,.62+.18*rand());
+    }
+    for(let i=0;i<35;i++){
+      const z=183+i*1.74,h=stairLevel(-3.5,z);
+      for(const x of [-9.5,2.5])bush(x,h+.04,z,.81+.17*rand());
+      if(!coarse&&i%2===0)for(const x of [-6.6,-3.5,-.4])bush(x,h,z,.63+.24*rand());
+    }
+  });
   for(let i=0;i<10;i++){
     const z=56.24+i*.48,h=tread(i);
     slab(0,h-.017,z+.238,112,.034,.018,0xafa79b);

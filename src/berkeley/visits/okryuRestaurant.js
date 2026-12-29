@@ -1,3 +1,5 @@
+import {G,emit} from '../../core.js';
+import {storefront} from '../../business.js';
 // 옥류관, west entrance and Taedong river frontage.
 // OpenFreeMap 14/13915/6259 OSM 425997885, local X to the river, Z downstream.
 // Koryo Tours exterior photo 2471, Kounosu (2007), Uwe Brodrecht (2015),
@@ -224,5 +226,48 @@ export function build(T,coarse){
   geo.setIndex(idx);
   const mesh=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x111417,shininess:19}));
   mesh.castShadow=!coarse;mesh.receiveShadow=true;local.add(mesh);
-  return {root,rings,blocks};
+  // Offer illustrative regional dishes at the top landing. No branch
+  // menu or dining-room access is implied. Rebase with the stair solids.
+  let owner;
+  const door={
+    kind:'business',id:'okryu-examples',prompt:'Examine',label:'옥류관 · Okryu',
+    radius:1.8,enabled:false,
+    use(){
+      if(!door.enabled||G.mode!=='play'||G.uiHold)return false;
+      const arg=storefront(door.label,null,false,{amenity:'restaurant',nameEn:'Okryu Restaurant'},[39.02881,125.75858]);
+      emit('menu:open',{menu:'storefront',arg});
+      return true;
+    }
+  };
+  const [east,south]=world(-20,0);
+  function detach(){
+    door.enabled=false;
+    const i=G.interactables.indexOf(door);
+    if(i>=0)G.interactables.splice(i,1);
+    if(G.focus===door)G.focus=null;
+    owner?.removeEventListener('removed',detach);
+    root.removeEventListener('removed',detach);
+    owner=null;
+  }
+  function connect(solids,x,z,base){
+    door.x=x+east;door.z=z+south;door.y=base+top;
+  }
+  // Initial collision setup can precede journey initialization. Register
+  // only while the visitor is near the landing, after the player exists.
+  function follow(e,n){
+    if(Math.abs(e-east)>12||Math.abs(n-south)>12){
+      if(owner)detach();
+      return;
+    }
+    if(!Number.isFinite(door.y))return;
+    if(!owner){
+      owner=root.parent?.parent;
+      if(!owner)return;
+      owner.addEventListener('removed',detach);
+      root.addEventListener('removed',detach);
+    }
+    if(!G.interactables.includes(door))G.interactables.push(door);
+    door.enabled=true;
+  }
+  return {root,rings,blocks,connect,follow};
 }

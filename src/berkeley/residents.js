@@ -595,7 +595,14 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     if(local){
       // Keep generic visitors out of local roles.
       for(const post of occupied.values())release(post);
-      hosts.localStreet(x,z,limit-(guest?1:0),inView);
+      // The three Mansudae viewpoints share the same processional axis.
+      // Keep the whole pair visible, including shoes below the near crest.
+      const pair=frame.mansuArt?.find(q=>q.id==='pyongyang-mansudae');
+      const reserved=pair?(a,b)=>{
+        const e=a-pair.x,n=b-pair.z,along=.975*e+.222*n;
+        return (along>=-9&&along<=139&&Math.abs(.222*e-.975*n+2)<14)||inView(a,b);
+      }:inView;
+      hosts.localStreet(x,z,limit-(guest?1:0),reserved);
       return;
     }
     if(!frame.home){
@@ -758,10 +765,14 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       const [a,b]=frame.position(lat,lon);
       if(Math.hypot(a-x,b-z)>98)continue;
       const key='stop'+lat+','+lon;
-      const offsets=name==='Mansudae'?[[6,18],[1,35],[8,15],[2,39]]:[[4,3],[-5,-4],[8,-4],[-7,8],[0,9],[10,8]];
+      // Use the flat side margins. Additional camera pins must not
+      // create new hosts on the stairs or interrupt the approach.
+      if(name.startsWith('Mansudae upper court')||name.startsWith('Mansudae lower plaza'))continue;
+      const offsets=name==='Mansudae'?[[-11,17],[-12,21],[-13,25],[-14,29]]:[[4,3],[-5,-4],[8,-4],[-7,8],[0,9],[10,8]];
       for(let k=0;k<offsets.length;k++){
         const [dx,dz]=offsets[k],slot=k%2;
-        offer(key+':'+slot,a+dx,b+dz,Math.atan2(-dx,-dz),name,slot);
+        const facing=name==='Mansudae'?Math.atan2(-69.8-dx,-17.7-dz):Math.atan2(-dx,-dz);
+        offer(key+':'+slot,a+dx,b+dz,facing,name,slot);
       }
     }
     const options=[];

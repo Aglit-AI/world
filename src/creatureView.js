@@ -52,6 +52,8 @@ export function creatureView(stage, entry, failure, makeFigure) {
   // A suspended skeleton is very shallow from the edge of the wing.
   // Start along the body axis so both wingtips and the beak are visible.
   const spread=entry.id==='ucmp-wallace';
+  // Look down at plates so their toppings stay visible through a full turn.
+  const elevation=entry.kind==='food'?3.4:spread?2.36:1.15;
   let fossilHeight=0;
   let yaw = spread ? Math.PI*.47 : entry.closeUp ? .32 : entry.kind === 'fish' || entry.kind === 'fossil' ? .12 : .62;
   function request() {
@@ -75,7 +77,7 @@ export function creatureView(stage, entry, failure, makeFigure) {
     const extent = fossilHeight ? Math.max(fossilHeight,radius*h/w) : radius * Math.max(1,h/w);
     camera.top = extent; camera.bottom = -extent;
     camera.right = extent*w/h; camera.left = -camera.right;
-    camera.position.set(Math.sin(yaw)*radius*4, radius*(spread?2.36:1.15), Math.cos(yaw)*radius*4);
+    camera.position.set(Math.sin(yaw)*radius*4, radius*elevation, Math.cos(yaw)*radius*4);
     camera.near = radius*.1; camera.far = radius*10;
     camera.lookAt(0,0,0);
     camera.updateProjectionMatrix();
@@ -124,7 +126,7 @@ export function creatureView(stage, entry, failure, makeFigure) {
     // Retain framing at every yaw and let long, low mounts use the width
     // of the page. The scale bar reads back the resulting camera width.
     if(entry.kind==='fossil'||entry.closeUp){
-      const pitch=Math.atan((spread?2.36:1.15)/4);
+      const pitch=Math.atan(elevation/4);
       fossilHeight=.56*(dimensions.y*Math.cos(pitch)+Math.hypot(dimensions.x,dimensions.z)*Math.sin(pitch));
     }
     observer.observe(stage); request();

@@ -5,6 +5,8 @@ const birds = new Map([
   // length (m), mantle, breast, crown, wing, primaries, tail, bill, label
   // https://australian.museum/learn/animals/birds/laughing-kookaburra/
   // https://animals.sandiegozoo.org/animals/laughing-kookaburra
+  // Adult at rest. Holmes, January 2006, https://avifauna.hkbws.org.hk/species/0260/033600
+  ['Pica serica',        [.480,0x222730,0xf6f3e9,0x191e28,0x225466,0x1b2535,0x255055,0x333947,'Oriental magpie · graduated tail']],
   ['Dacelo novaeguineae',[.430,0x694934,0xeee4ce,0xf8eed5,0x75553e,0x47362f,0xb35b32,0x29262a,'Kookaburra · barred tail']],
   ['Calypte anna',       [.100,0x37814d,0xc3d0b8,0xe02465,0x3d7150,0x424655,0x29493d,0x171924,'Hovering male · rose gorget']],
   ['Cyanocitta stelleri',[.320,0x284678,0x25579e,0x202536,0x247ac6,0x15396e,0x1c5cb5,0x141822,'Crested jay']],
@@ -24,6 +26,7 @@ export function birdDetail(row,tri,compact=false){
   const name=row[1],look=birds.get(name);
   if(!look)return;
   const [length,back,breast,head,wing,primary,tail,bill,label]=look;
+  const magpie=name==='Pica serica';
   const kook=name==='Dacelo novaeguineae';
   const hum=name==='Calypte anna',crest=name==='Cyanocitta stelleri',scrub=name==='Aphelocoma californica';
   const junco=name==='Junco hyemalis',crow=name==='Corvus brachyrhynchos',hawk=name==='Falco peregrinus',robin=name==='Turdus migratorius';
@@ -68,7 +71,13 @@ export function birdDetail(row,tri,compact=false){
     }
   }
   // Short tarsi, a deep chest and a broad, almost square kingfisher head.
-  const rings=kook?[
+  // Low sloping mantle and flattened crown above a full, forward-set throat.
+  const rings=magpie?[
+    [13,-3,-3,0],[14,-9,2,4],[16,-13,8,7.4],[18,-20,12,8.8],
+    [20,-25,15,9.8],[23,-26,18,10.4],[26,-24,20,10.5],[29,-21,21.4,10.1],
+    [32,-16,22.4,9.4],[35,-9,23.8,8.5],[38,-1,25.2,7.4],[40,6,26.6,6.7],
+    [42,11.5,27.1,6.5],[44,14.7,26.3,5.7],[45.5,17.2,24.6,3.9],[46.1,21,21,0]
+  ]:kook?[
     [11,0,0,0],[12,-10,9,6],[15,-17,15,10],[19,-21,18,13],
     [24,-22,20,15],[29,-19,21,15.5],[34,-13,22,14.6],[38,-7,22,12.7],
     [41,-5,23,12.5],[44,-5.5,25,13.4],[47,-6,26,13.9],[50,-5,26,13.8],
@@ -94,6 +103,13 @@ export function birdDetail(row,tri,compact=false){
   }
   function plumage(y,a){
     const f=cos(a);
+    if(magpie){
+      if(y>34)return head;
+      if(y<16)return back;
+      // Dark bib reaches down the sternum. Black undertail bounds the white flanks.
+      if(f>1.02-Math.max(0,y-17)*.039)return head;
+      return f<-.32?back:breast;
+    }
     if(kook){
       if(y>58||y>53&&f<-.78)return 0x78553b;
       if(y>39)return head;
@@ -120,7 +136,7 @@ export function birdDetail(row,tri,compact=false){
     if(robin&&y<21&&f<.32)return cream;
     return f>(hawk?-.22:-.03)?breast:back;
   }
-  const sides=compact?10:22;
+  const sides=magpie?(compact?16:32):compact?10:22;
   let previous;
   for(let i=0;i<rings.length;i++){
     const y=rings[i][0],curr=Array.from({length:sides},(_,j)=>surface(y,j*2*PI/sides));
@@ -171,9 +187,9 @@ export function birdDetail(row,tri,compact=false){
       fleck(62.3+k*1.42,.24*(j+(k%2)*.45),1.7,.22,reds[(j+9+k)%5]);
   }
   // The culmen and lower mandible share a dark cutting edge.
-  const bx=kook?21:hum?18:24,by=hum?58.1:46.3;
-  const bl=kook?23:hum?22:junco?9.1:hawk?9.7:crow?16:robin?12.1:13.3;
-  const bd=kook?5.15:hum?1.08:junco?3.35:hawk?4.1:crow?3.4:robin?2:2.55;
+  const bx=magpie?23:kook?21:hum?18:24,by=magpie?42:hum?58.1:46.3;
+  const bl=magpie?10:kook?23:hum?22:junco?9.1:hawk?9.7:crow?16:robin?12.1:13.3;
+  const bd=magpie?2.03:kook?5.15:hum?1.08:junco?3.35:hawk?4.1:crow?3.4:robin?2:2.55;
   const tip=hawk?-4.7:hum?1.4:junco?-1.7:-1.35;
   const path=[[0,0,1.1],[.31,hum?.38:.24,.86],[.74,hum?1:.04,hawk?.73:.48],[.94,hawk?-1.72:tip*.61,hawk?.39:.19],[1,tip,0]];
   const bound=kook?(compact?8:12):compact?6:10;
@@ -193,7 +209,7 @@ export function birdDetail(row,tri,compact=false){
       stem(p(path[i-1]),p(path[i]),.108,.065,ink,3);
     }
   }
-  const eyeY=kook?48.6:hum?58.8:47.8,side=hum?1.28:1.23,eyeR=hawk||kook?2.07:junco?1.79:1.59;
+  const eyeY=magpie?43:kook?48.6:hum?58.8:47.8,side=magpie?1.48:hum?1.28:1.23,eyeR=magpie?1.12:hawk||kook?2.07:junco?1.79:1.59;
   for(const s of [-1,1]){
     const center=surface(eyeY,side*s,kook?.63:.09);
     const point=(x,y,z)=>[center[0]+x*.95+z*.31,center[1]+y,center[2]+s*(z*.95-x*.31)];
@@ -202,7 +218,7 @@ export function birdDetail(row,tri,compact=false){
       const edge=i=>point(r*cos(i*2*PI/n),r*sin(i*2*PI/n),depth);
       for(let i=0;i<n;i++)face(edge(i),edge(i+1),point(0,0,depth+.19),c);
     }
-    lens(eyeR*1.28,.19,hawk?0xffbe32:robin?cream:hum?0xaf886f:0x797168);
+    lens(eyeR*1.28,.19,magpie?0x464953:hawk?0xffbe32:robin?cream:hum?0xaf886f:0x797168);
     lens(eyeR*1.10,.40,0x362834);
     lens(eyeR*.87,.61,0x060b16);
     const glint=point(.34,.52,.89);
@@ -222,11 +238,63 @@ export function birdDetail(row,tri,compact=false){
     for(let i=0;i<5;i++)for(let k=-6;k<=6;k++){
       const a=(k+(i%2)*.5)*.242;
       const y=(hum?42:34)-i*2.39-.65*cos(2*a);
+      if(magpie&&y<32)continue;
       const c=plumage(y,a);
       fleck(y,a,hawk?.72:2.18,hawk?.145:.116,hawk?0x484554:tint(c,.91),.073*sin(a));
     }
   }
   for(const s of [-1,1]){
+    if(magpie){
+      // Compact and Journal use the same stepped outline, with narrower,
+      // separately shafted feathers at close range. Sheen is painted into
+      // the two vanes, keeping the scene's single vertex-colour material.
+      const pairs=compact?4:6;
+      for(let j=0;j<pairs;j++){
+        const u=j/(pairs-1),z=s*(.52+u*4.8);
+        const end=[-67+20*u*u,16.45+2.9*u*u-2.25*u,z];
+        const start=[-16,25.8-2.6*u,s*(.34+3.72*u)];
+        const c=tint(tail,1.05-.31*u);
+        // The outer rectrices cup below the centre pair in profile.
+        feather(start,end,[0,-.59,s*7.2/pairs],[0,.83,0],c,j%2?0x293649:0x222e36);
+        const underside=add(end,[.84,-.68,0]);
+        feather(add(start,[0,-1.17,0]),underside,[0,-.61,s*7.4/pairs],
+          [0,.46,0],0x233136,0x222534);
+        if(!compact){
+          const a=at(start,end,.34),b=at(start,end,.92);
+          a[1]+=.87;b[1]+=.37;
+          feather(a,b,[0,0,s*.53],[0,.19,0],j%2?0x484059:0x316167,0x242638);
+        }
+      }
+      // Deep blue flight feathers under steel-blue coverts. Both rows
+      // start inside the thorax and turn out over the sides of the ribs.
+      for(let j=0,n=compact?6:11;j<n;j++){
+        const u=j/(n-1);
+        const a=[8+6*u,33.1-5*u,s*(6.4+2.3*u)];
+        const b=[-31+18*u*u,24.1+2.1*u,s*(2+7*u)];
+        const col=u>.79?primary:tint(0x254875,1.18-.28*u);
+        feather(a,b,[-1.1,10/n,-s*7/n],[0,1.8,s*5.9],col,tint(col,.68));
+        const top=[11+4*u,34-6*u,s*(6.3+2.8*u)];
+        feather(top,[-12+13*u,31-6*u,s*(8+2.4*u)],
+          [-1,8/n,-s*4/n],[0,1.1,s*3.4],tint(wing,1.16-.47*u),0x263749);
+      }
+      // White scapulars sit high, separated from the flanks by the folded wing.
+      for(let j=0,n=compact?4:8;j<n;j++){
+        const u=j/(n-1);
+        feather([14-u,34.2-u,s*(5.1+3.7*u)],[-5+8*u,31.4-u,s*(9.4+2.7*u)],
+          [0,6/n,-s*4/n],[0,2.65,s*3.45],breast,tint(breast,.94));
+      }
+      const ankle=[-6-s*1.1,10.1,s*4.9],foot=[4-s*1.6,1,s*5.7];
+      stem([-3,17,s*4.25],ankle,3.6,1.59,head);
+      stem(ankle,foot,.84,.59,0x424650);
+      for(let i=-1;i<=2;i++){
+        const end=[foot[0]+(i===2?-5:8-1.9*abs(i)),.71,foot[2]+(i===2?0:i*3.4)];
+        const tip=add(end,[i===2?-1:1,.16,0]);
+        stem(foot,end,.48,.35,0x333741);
+        stem(end,tip,.36,.25,0x252734);
+        stem(tip,add(tip,[i===2?-.55:.55,-.87,0]),.25,0,ink);
+      }
+      continue;
+    }
     // Graduated rectrices. The white outer pair is visible on the Oregon junco.
     const count=compact?3:5;
     for(let j=0;j<count;j++){

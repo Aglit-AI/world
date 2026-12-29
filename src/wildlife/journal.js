@@ -110,7 +110,9 @@ function make() {
     } else if (grid.querySelector('.wl-tailor')||e.target===position) return;
     else if (e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
       e.preventDefault(); e.stopImmediatePropagation(); callMount();
-    } else if (!e.target.closest('input,select') && (['PageUp','PageDown'].includes(e.key)||e.target===grid&&['ArrowLeft','ArrowRight'].includes(e.key))) {
+    } else if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.target.isContentEditable &&
+        !e.target.closest('input,select,textarea,[role=textbox]') &&
+        ['PageUp','PageDown','ArrowLeft','ArrowRight'].includes(e.key)) {
       e.preventDefault(); e.stopImmediatePropagation(); turn(['PageUp','ArrowLeft'].includes(e.key)?-1:1);
     } else navigate(root,e);
   }, true);
@@ -125,15 +127,38 @@ function layout(){
   const max=grid.scrollWidth-grid.clientWidth;
   prev.disabled=grid.scrollLeft<=1;
   next.disabled=grid.scrollLeft>=max-1;
-  const step=grid.children[1]?.offsetLeft-grid.children[0]?.offsetLeft;
   position.max=Math.max(1,max);
   position.value=grid.scrollLeft;
   position.parentNode.hidden=max<=1;
-  position.setAttribute('aria-valuetext',String(1+Math.round(grid.scrollLeft/(step||1))));
+  position.setAttribute('aria-valuetext',String(1+nearestCard()));
+}
+// Locked offers and owned pets may have different widths. Use real card
+// positions so the final, partially visible page can also turn back cleanly.
+function nearestCard(){
+  const cards=grid.children;
+  let best=0;
+  for(let i=1;i<cards.length;i++){
+    const middle=(cards[i].offsetLeft+cards[i-1].offsetLeft)/2-cards[0].offsetLeft;
+    if(grid.scrollLeft<middle)break;
+    best=i;
+  }
+  return best;
 }
 function turn(delta){
-  const step=grid.children[1]?.offsetLeft-grid.children[0]?.offsetLeft;
-  if(step)grid.scrollBy({left:delta*step,behavior:'smooth'});
+  const cards=grid.children;
+  if(cards.length<2||grid.querySelector('.wl-tailor'))return;
+  const max=grid.scrollWidth-grid.clientWidth;
+  if(max<=1)return;
+  const x=grid.scrollLeft;
+  let left=delta>0?max:0;
+  for(const card of cards){
+    const start=card.offsetLeft-cards[0].offsetLeft;
+    if(delta>0&&start>x+1){left=Math.min(max,start);break;}
+    if(delta<0&&start<x-1)left=start;
+  }
+  // Do not leave focus on a summon or purchase action that just moved offscreen.
+  if(grid.contains(document.activeElement))grid.focus({preventScroll:true});
+  grid.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 
 let purchaseTimer,returnLeft=0;
@@ -437,6 +462,7 @@ export function toggle(want, parent = null) {
   if (open) {
     grid.scrollLeft=0;
     fill(); fillExtras(); scroller.scrollTop = 0;
+    grid.focus({preventScroll:true});
     refreshPets().then(changed=>{
       if(changed&&open&&!grid.querySelector('.wl-tailor'))fill();
     });

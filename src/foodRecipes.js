@@ -22,9 +22,13 @@ export function plateRecipe(r,kit){
     return add(new T.TubeGeometry(curve,Math.max(10,ps.length*2),w,6,false),c,0,0,0);
   }
   function bowl(h,r,col=teal){
-    disk(col,0,.12+h/2,0,r,h,r*.58);
-    hoop(cream,0,h+.12,0,r,.035);
-    hoop(gold,0,h+.076,0,r-.02,.012);
+    // Open profile with a foot and rolled lip. A capped cone hides the broth.
+    const profile=[[0,0],[.46,0],[.47,.09],[.62,.16],[.78,.32],[.91,.58],
+      [.985,.89],[1,1],[.965,1],[.91,.74],[.75,.41],[.48,.22],[0,.22]];
+    add(new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x*r,y*h)),48),col,0,.12,0);
+    hoop(cream,0,h+.12,0,r*.986,.029);
+    hoop(gold,0,.12+.88*h,0,r*.986,.012);
+    hoop(col,0,.135,0,r*.45,.021);
     return h+.12;
   }
   function seeds(c,y,radius,n,size=.05){
@@ -99,11 +103,52 @@ export function plateRecipe(r,kit){
       case 'wafers':loaf(0xe0a24d,x,y+.093,z,.091,.23,.045).rotation.z=.35;
     }
   }
+  function dumpling(x,z,t,j){
+    // A crescent with a broad steamed base and a pinched, pleated seam.
+    const skin=new T.SphereGeometry(1,48,18);
+    const pos=skin.attributes.position;
+    for(let k=0;k<pos.count;k++){
+      const u=pos.getX(k),v=pos.getZ(k),h=(1+pos.getY(k))/2;
+      const pleat=Math.sin(29*u+j)*h*h;
+      pos.setXYZ(k,.39*u*(1+.18*h),
+        .018+.307*h+.018*pleat,
+        .157*u*u+v*(.228-.123*h)+.033*pleat);
+    }
+    skin.computeVertexNormals();
+    const angle=-t+Math.PI/2;
+    add(skin,0xffdfaa,x,.114,z).rotation.y=angle;
+    const ridge=Array.from({length:39},(_,k)=>{
+      const u=(k-19)/20,h=(1+Math.sqrt(1-u*u))/2;
+      const pleat=Math.sin(29*u+j)*h*h;
+      return [.39*u*(1+.18*h),.018+.307*h+.018*pleat,.157*u*u+.033*pleat];
+    });
+    const seam=strand(0xf2bd71,ridge,.024);
+    seam.position.set(x,.114,z);seam.rotation.y=angle;
+    // Leave one wrapper partly open so the chosen filling is visible.
+    if(j===0){
+      const start=root.children.length;
+      topping(x,.422,z,j);
+      for(const part of root.children.slice(start)){
+        part.scale.multiplyScalar(.65);
+        part.position.sub(new T.Vector3(x,.422,z)).multiplyScalar(.65).add(new T.Vector3(x,.418,z));
+      }
+      for(const s of [-1,1])oval(cream,x+s*.075,.415,z,.035,.036,.154).rotation.x=.12*s;
+    }
+    garnish(x,j===0?.503:.449,z,t);
+  }
   function fruitPiece(x,y,z,t){
     if(a===0||a===4){
-      oval(color,x,y+.065,z,.121,.142,.116);
+      if(a===0){
+        const berry=new T.LatheGeometry([[0,0],[.055,.033],[.113,.125],[.124,.174],[.1,.218],[0,.233]]
+          .map(p=>new T.Vector2(...p)),16);
+        add(berry,color,x,y-.026,z);
+        for(let k=0;k<15;k++){
+          const angle=k*2.4,r=[.084,.111,.122][k%3];
+          oval(0xffb566,x+r*Math.sin(angle),y+.055+.045*(k%3),z+r*Math.cos(angle),.009,.015,.009);
+        }
+      }else oval(color,x,y+.065,z,.121,.142,.116);
       if(a===4)strand(0x486027,[[x,y+.17,z],[x+.02,y+.285,z],[x+.09,y+.35,z]],.012);
-      else circle(4,.045,(u,v,q)=>oval(leaf,x+u,y+.186,z+v,.082,.014,.035).rotation.y=-q);
+      else circle(4,.045,(u,v,q)=>oval(leaf,x+u,y+.212,z+v,.082,.014,.035).rotation.y=-q);
     }else if(a===1||a===5||a===9){
       const count=[0,3,0,0,0,6,0,0,0,8][a];
       circle(count,.07,(u,v,q,j)=>oval(color,x+u,y+.04+.02*(j%3),z+v,.067,.075,.064),t);
@@ -185,17 +230,35 @@ export function plateRecipe(r,kit){
   }else if(g===2||g===3){
     const y=bowl([.63,.54,.45,.74,.41,.27,.475,.568,.304,.223][i],i===9?1.13:.991,i%2?0x38567c:teal);
     const grain=[rice,0xffeee2,0xab6334,rice,0xe49828,0xeec388,0xda9328,0xb76838,0xffd889,0xfba321][i];
-    disk(g===2?grain:i<4?0xb5622b:0xd36828,0,y-.037,0,.946,.06);
+    const spread=i===9?1.088:.953;
+    disk(g===2?grain:i<4?0xa55120:0xc7481b,0,y-.037,0,spread,.06,spread*.91);
     if(g===2){
-      seeds(grain,y,.82,54,[.088,.071,.084,.068,.085,.118,.074,.044,.055,.096][i]);
+      oval(grain,0,y-.017,0,spread,.091,spread);
+      const size=[.068,.061,.064,.068,.065,.083,.064,.044,.055,.076][i];
+      for(let k=0;k<125;k++){
+        const a=k*2.4,r=Math.sqrt((k+.4)/125)*.93;
+        const tint=k%4===0?0xe7b267:k%4===1?cream:grain;
+        oval(tint,spread*r*Math.sin(a),y-.016+.089*Math.sqrt(1-r*r),spread*r*Math.cos(a),
+          size,.022,.031).rotation.y=k*1.71;
+      }
       if(i===9)for(const s of [-1,1])hoop(dark,s*1.18,y-.06,0,.188,.04);
     }else if(i<6){
-      for(let k=0;k<7;k++){
-        const path=Array.from({length:24},(_,j)=>{
-          const a=j*.37+k;
-          return [.69*Math.cos(a),y+.055+.009*k+.044*Math.sin(a*(i+2)),.66*Math.sin(a+k*.23)];
+      // Coil individual strands in the stock with alternating submerged ends.
+      const width=[.026,.052,.038,.03,.022,.036][i];
+      for(let k=0;k<(i===1?8:13);k++){
+        const path=Array.from({length:36},(_,j)=>{
+          const a=j*.27+k*2.4,r=.17+.51*j/35+.09*Math.sin(a*3+k)+.058*Math.sin(7*a);
+          return [r*Math.cos(a)+.085*Math.sin(k),y+.064+.04*Math.sin(4*a+k)-.115*Math.pow(j/35,6),r*Math.sin(a)+.081*Math.cos(k)];
         });
-        strand(i===3?0xbf945b:i===2||i===1?cream:0xf6d075,path,[.026,.056,.041,.03,.022,.036][i]);
+        strand(i===3?0xad7548:i===2||i===1?cream:k%2?0xf6d075:0xf9bc51,path,width);
+      }
+      if(i<4){
+        seeds(0xe98625,y-.005,.89,38,.034);
+        if(i===0){
+          // A halved, soft-set egg at the edge of the ramen.
+          oval(cream,0,y+.113,-.713,.236,.115,.192);
+          oval(0xff940e,0,y+.212,-.713,.134,.037,.111);
+        }
       }
     }else circle(14,.677,(x,z,t)=>{
       if(i===6)disk(0xffcd5f,x,y+.041,z,.074,.307).rotation.z=1.28;
@@ -203,7 +266,8 @@ export function plateRecipe(r,kit){
       if(i===8)oval(0xffde87,x,y+.034,z,.136,.106,.091).rotation.y=t;
       if(i===9)for(let k=0;k<4;k++)hoop(0xffb739,x,y+.04+k*.04,z,.072,.029).rotation.z=k*.26;
     });
-    scatter(y+(g===2 ? .087:.125),.506,6);
+    scatter(y+(g===2 ? .103:.125),.506,6);
+    if(g===2&&finish==='sesame')seeds(0x61381d,y+.073,.36,17,.031);
     center=y*.6;
   }else if(g===4){
     if(i===0){
@@ -258,14 +322,34 @@ export function plateRecipe(r,kit){
       disk(i===7?0xffbd26:crust,0,i===7 ? .235:.336,0,.959,i===7 ? .226:.432);
       if(i===8)disk(0xffcc63,0,.55,0,.88,.06);
       scatter(i===7 ? .39:.617);
-    }else circle(5,.703,(x,z,t,j)=>{
-      if(i===3)oval(cream,x,.287,z,.334,.179,.258).rotation.y=-t;
-      else{
-        disk(i===4?0x1b372f:0xffdcaf,x,.283,z,.286,.32);
-        disk(cream,x,.448,z,.255,.03);
-      }
-      topping(x,.488,z,j);garnish(x,.598,z,t);
-    });
+    }else if(i===3){
+      circle(5,.767,dumpling);
+      disk(teal,0,.196,0,.285,.15,.206);
+      hoop(gold,0,.273,0,.276,.012);
+      disk(0x552218,0,.276,0,.247,.014);
+      seeds(cream,.284,.187,9,.025);
+      pitch=.81;
+    }else{
+      circle(6,.69,(x,z,t,j)=>{
+        disk(0x17312a,x,.283,z,.293,.32);
+        disk(cream,x,.434,z,.27,.03);
+        circle(18,.224,(u,v,q,k)=>{
+          oval(k%3?cream:0xeec992,x+u,.451+.006*(k%2),z+v,.046,.018,.024).rotation.y=q*2;
+        });
+        // Recess the cut filling into the rice rather than balancing it on top.
+        const start=root.children.length;
+        topping(x,.445,z,j);
+        for(const part of root.children.slice(start)){
+          part.position.x=x+(part.position.x-x)*.77;
+          part.position.z=z+(part.position.z-z)*.77;
+          part.scale.multiplyScalar(.77);
+          part.position.y=.445+(part.position.y-.445)*.77;
+        }
+        loaf(0x81ae36,x+.096,.43,z+.112,.096,.09,.063).rotation.y=-.4;
+        garnish(x,.497,z,t);
+      });
+      pitch=.88;
+    }
   }else if(g===5||g===6){
     let y=.12,r=.768;
     if(g===5&&[3,4,5,6,8,9].includes(i)){
@@ -279,13 +363,31 @@ export function plateRecipe(r,kit){
       const h=i===7 ? .036:i===0 ? .123:.179;
       for(let j=0;j<count;j++){
         if(i===1||i===2)loaf(i===1?bun:crust,0,y+h/2,0,1.51,h,1.3).rotation.y=j*.194;
-        else disk(j%2?bun:0xe28b33,0,y+h/2,0,i===7?1.013:.858,h);
+        else if(i===0){
+          const r=.86+.016*Math.sin(j*4);
+          const cake=new T.LatheGeometry([[0,0],[r-.04,0],[r,.028],[r,.084],[r-.025,.112],[r-.085,h],[0,h]]
+            .map(p=>new T.Vector2(...p)),48);
+          add(cake,0xf5bc68,.018*Math.cos(j*3),y,.02*Math.sin(j*3));
+          disk(0xc67228,0,y+h-.002,0,r-.074,.01);
+        }else disk(j%2?bun:0xe28b33,0,y+h/2,0,1.013,h);
         y+=h;
       }
       if(i===1){
         for(let j=-3;j<=3;j++)for(let k=0;k<2;k++)
           loaf(0xfeca6f,k?0:j*.203,y,k?j*.18:0,k?1.44:.052,.084,k?.05:1.26).rotation.y=.194;
-      }else if(i===0||i===7)disk(0xbe6216,0,y,0,.58,.028);
+      }else if(i===0||i===7){
+        disk(0xa94311,0,y,0,.58,.028);
+        if(i===0){
+          for(const a of [.4,1.8,2.23,4.7,5.6]){
+            const drop=.21+.12*Math.cos(a*4);
+            const trail=[[.51,.006],[.76,.007],[.854,-.018],[.881,-.08],[.876,-drop]]
+              .map(([r,h])=>[r*Math.sin(a),y+h,r*Math.cos(a)]);
+            strand(0xa94311,trail,.032);
+            oval(0xa94311,...trail[4],.041,.052,.04);
+          }
+          loaf(0xffdc60,0,y+.058,0,.32,.084,.296).rotation.y=.36;
+        }
+      }
     }else if(i===0||i===3){
       disk(i===0?0x67a6b1:0x9b6340,0,.418,0,.604,.596,.453);
       circle(22,.538,(x,z,t)=>loaf(i===0?0x85c2bf:bun,x,.411,z,.054,.569,.046).rotation.set(-.24*Math.sin(t),-t,.24*Math.cos(t)));
