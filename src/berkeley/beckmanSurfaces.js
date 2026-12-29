@@ -1,7 +1,7 @@
 // Static direct light sampled on the actual receiving geometry. Heights
 // are relative to the lobby floor. No projected decals or per-bulb lights.
 // The three receiver groups keep the shell and house partition opaque.
-import {house,radius,entrance} from './beckmanPlan.js';
+import {house,radius,entrance,rows,portalX,portalZ,portalAngle} from './beckmanPlan.js';
 
 export function mountSurfaces(b,{T,parent,night},slots){
   const art=b.campusArt,data=art.receivers;
@@ -85,13 +85,22 @@ export function mountSurfaces(b,{T,parent,night},slots){
     geo.setAttribute(name,new T.Float32BufferAttribute(array,size));
   geo.setIndex(indices);
   const mat=new T.MeshLambertMaterial({vertexColors:true});
-  mat.customProgramCacheKey=()=>'beckman-receivers-4';
+  // Watkins reverse view and venue plot p1. Fit the carpet to the
+  // central fan and the return through each portal. Dye and width estimated.
+  const fan=rows.filter(row=>row.x===0);
+  const first=fan[0],last=fan[fan.length-1];
+  const wide=fan.find(row=>row.seats===last.seats);
+  const aisle=new T.Vector4(first.z,first.w/2+.58,wide.z,last.w/2+.58);
+  const rear=new T.Vector4(last.z+.375,portalX,portalZ,Math.tan(portalAngle));
+  mat.customProgramCacheKey=()=>'beckman-receivers-5';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.beckmanDusk=night;
+    shader.uniforms.beckmanFan={value:aisle};
+    shader.uniforms.beckmanRear={value:rear};
     const fields='varying vec3 hallPoint; varying float hallLight; varying float hallFinish;\n';
     shader.vertexShader=fields+'attribute float incident; attribute float finishId;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n hallPoint=position; hallLight=incident; hallFinish=finishId;');
-    shader.fragmentShader=fields+'uniform float beckmanDusk;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=fields+'uniform vec4 beckmanFan,beckmanRear; uniform float beckmanDusk;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>',`#include <color_fragment>
       // Filter metre-scale wood grain, aggregate and plaster at distance.
       vec3 p=hallPoint;
@@ -99,6 +108,18 @@ export function mountSurfaces(b,{T,parent,night},slots){
       float stone=sin(92.*p.x+57.*p.y)*sin(88.*p.z+33.*p.x);
       float plaster=sin(117.*p.y+13.*p.z)*sin(102.*p.z-51.*p.y);
       float pattern=hallFinish<.5?.055*grain:(hallFinish<1.5?.067*stone:.034*plaster);
+      if(hallFinish<.5){
+        vec4 fanEdge=beckmanFan,turn=beckmanRear;
+        float axis=mix(fanEdge.y,fanEdge.w,clamp((p.z-fanEdge.x)/(fanEdge.z-fanEdge.x),0.,1.));
+        axis=mix(axis,turn.y,clamp((p.z-turn.x)/(turn.z-turn.x),0.,1.));
+        float across=abs(p.x)-axis;
+        float endCut=p.z-turn.z+(abs(p.x)-turn.y)*turn.w;
+        float edgeDist=max(abs(across)-.51,max(fanEdge.x-.31-p.z,endCut));
+        float pixel=max(.001,length(fwidth(p.xz)));
+        float cloth=1.-smoothstep(-pixel,pixel,edgeDist);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.184,.019,.036),cloth);
+        pattern=mix(pattern,.045*sin(245.*across)*sin(219.*p.z),cloth);
+      }
       if(hallFinish>2.5){
         // Estimated joint pitch. Filter the diagonals at grazing angles.
         float u=atan(p.x,p.z)*23./1.55;

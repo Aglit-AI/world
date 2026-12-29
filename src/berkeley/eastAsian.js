@@ -157,7 +157,9 @@ function approach(t,block,point,ground,quad,contact){
     for(let i=0;i<f.count;i++){
       const a=f.start+i*pitch,b=a+pitch;
       slab(a,b,f.left,f.right,y(i+1),i%2?'#c6bcad':'#cfc6b9');
-      block(t-a-.012,y(i+1)+riser/2,.024,riser,f.right-f.left,(f.left+f.right)/2,'#a09689');
+      // Stop the riser facing at the underside of the 28 mm lip.
+      const faceHeight=riser-.028;
+      block(t-a-.012,y(i+1)+faceHeight/2,.024,faceHeight,f.right-f.left,(f.left+f.right)/2,'#a09689');
       // Keep the 33 mm downhill lip flush with the preceding tread at a.
       block(t-a-.0165,y(i)-.014,.033,.028,f.right-f.left,(f.left+f.right)/2,edge);
       for(const d of f.rails)contact?.(t-(a+b)/2,d,pitch,.066,y(i+1)-.1,y(i)+.94);
@@ -494,7 +496,9 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
     // The interior slab ends on the facade axis. Butt the bridge up
     // to that edge rather than overlapping the flush tile surface.
     landingSlab(-half,join,0,bridgeDepth);
-    landingSlab(-half,-2.5,bridgeDepth,9.4);
+    // Shared station for the top turn, the flight and the return guard.
+    const stairHead=-2.5,stairToe=5.3;
+    landingSlab(-half,stairHead,bridgeDepth,9.4);
     // Spot joints on the stone walking surface, clear of the moving leaves.
     for(let k=-5;k<=6;k++)block(t+k,entry+.002,.009,.004,3,1.65,'#857c70');
     for(let k=1;k<5;k++)block(t,entry+.0025,11.38,.004,.009,k*.64,'#857c70');
@@ -531,8 +535,8 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
         for(const y of [-.23,-.09])block(s,entry+y,.065,.055,.065,h,'#554f4c');
       }
     }
-    edge('bridge/guard',-2.5,3.21,join,3.21);
-    edge('bridge/return',-2.48,3.21,-2.48,7.14);
+    edge('bridge/guard',stairHead,3.21,join,3.21);
+    edge('bridge/return',stairHead+.02,3.21,stairHead+.02,7.14);
     edge('bridge/south',-5.71,.46,-5.71,7.14);
     pane('bridge/canopy',(u,v)=>point(t+(u-.5)*12.14,entry+3.53,3.52*v-.08));
     for(let k=-3;k<=3;k++)block(t+k*1.91,entry+3.47,.064,.09,3.34,1.72,rim);
@@ -543,26 +547,52 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
       evidence:'TEF Design · C.V. Starr exterior photographs'});
     // TWBTA .008 looks south up the outside flight beside the
     // overlook. Fit the interval between the two mapped levels.
-    const count=Math.ceil((entry-deck)/.17),run=7.8/count,rise=(entry-deck)/count;
+    const span=stairToe-stairHead,count=Math.ceil((entry-deck)/.17);
+    const at=i=>stairToe-span*i/count, height=i=>deck+(entry-deck)*i/count;
+    // Inside faces of the two 160 mm cheeks. Keep both the stone and
+    // its support between them. Set the contrast strip back from the toe.
+    const cheeks=[7.16,9.31],mid=(cheeks[0]+cheeks[1])/2,clear=cheeks[1]-cheeks[0]-.16;
     for(let i=0;i<count;i++){
-      const s=5.3-(i+.5)*run,y=deck+(i+1)*rise;
-      block(t+s,y-.17,run,.34,2.26,8.27,'#bfb7aa');
-      block(t+s+run/2,y-.014,.033,.032,1.99,8.24,'#756e64');
-      solid(s,8.27,run,2.26,y-.34,y);
-      for(const d of [7.16,9.31])solid(s,d,run,.16,deck-.2,y+1);
+      const a=at(i),b=at(i+1),s=(a+b)/2,y=height(i+1);
+      block(t+s,y-.17,a-b,.34,clear,mid,'#bfb7aa');
+      block(t+a-.023,y-.014,.033,.032,clear-.024,mid,'#756e64');
+      solid(s,mid,a-b,clear,y-.34,y);
+      // Enclose the grip and masonry in the existing two side contacts.
+      for(const d of cheeks){
+        const inward=d<mid?1:-1;
+        solid(s,d+inward*.0325,a-b,.225,deck-.2,y+1.07);
+      }
     }
     // Continuous coping above the nosings, with the handrail brackets
     // facing the inside of the stair. Keep the top turn clear.
-    for(const d of [7.16,9.31]){
-      const top=(s,h)=>point(t+s,deck+1.07+(5.3-s)*(entry-deck)/7.8,d+h);
+    for(const d of cheeks){
+      const inward=d<mid?1:-1;
+      const top=(s,h)=>point(t+s,deck+1.07+(stairToe-s)*(entry-deck)/span,d+h);
       const base=(s,h)=>point(t+s,deck,d+h);
-      for(const h of [-.08,.08])
-        quad(base(5.3,h),top(5.3,h),top(-2.5,h),base(-2.5,h),'#aca599');
-      quad(top(5.3,-.08),top(5.3,.08),top(-2.5,.08),top(-2.5,-.08),'#d8d0c7');
-      for(const s of [5.3,-2.5])
-        quad(base(s,-.08),base(s,.08),top(s,.08),top(s,-.08),'#958f83');
-      for(let i=0;i<=6;i++)
-        block(t+5.3-i*1.3,deck+.9+(entry-deck)*i/6,.045,.056,.14,d+(d<8?.092:-.058),rim);
+      // Wind opposite faces outward so the cheek reads from either approach.
+      for(const h of [-.08,.08]){
+        const a=h>0?stairToe:stairHead,b=h>0?stairHead:stairToe;
+        quad(base(a,h),top(a,h),top(b,h),base(b,h),'#aca599');
+      }
+      quad(top(stairToe,-.08),top(stairHead,-.08),top(stairHead,.08),top(stairToe,.08),'#d8d0c7');
+      for(const s of [stairToe,stairHead]){
+        const h=s===stairToe ? .08 : -.08;
+        quad(base(s,h),base(s,-h),top(s,-h),top(s,h),'#958f83');
+      }
+      // Connect each bracket to the underside of the same closed rail.
+      for(let i=0;i<=6;i++){
+        const f=i/6;
+        block(t+stairToe-span*f,deck+.885+(entry-deck)*f,.045,.056,.068,d+inward*.106,rim);
+      }
+      const section=(s,y)=>[[-.025,-.032],[.025,-.032],[.025,.032],[-.025,.032]]
+        .map(([u,v])=>point(t+s,y+.92+v,d+inward*.12+u));
+      const toe=section(stairToe,deck),head=section(stairHead,entry);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        quad(toe[i],toe[j],head[j],head[i],rim);
+      }
+      quad(toe[3],toe[2],toe[1],toe[0],rim);
+      quad(head[0],head[1],head[2],head[3],rim);
     }
     // A stepped masonry cheek facing the public path. Cover joints
     // on the retaining face without adding a wall across the landing.
@@ -572,12 +602,6 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
       solid(s,9.5,b-a,.19,deck-.3,deck+h);
       for(let i=1;i<h;i++)block(t+s,deck+i,b-a,.014,.014,9.597,'#756e65');
       block(t+s,deck+h/2,.014,h,.012,9.597,'#837d73');
-    }
-    for(const d of [7.28,9.19]){
-      const rail=(s,y,h)=>point(t+s,y+.92+h,d);
-      for(const h of [-.032,.032])quad(rail(5.3,deck,h),rail(-2.5,entry,h),
-        point(t-2.5,entry+.92+h,d+.05),point(t+5.3,deck+.92+h,d+.05),rim);
-      quad(rail(5.3,deck,-.032),rail(-2.5,entry,-.032),rail(-2.5,entry,.032),rail(5.3,deck,.032),rim);
     }
     for(const [s,d,w,l,h] of [[-4.1,9.2,3.2,.4,5.54],[-5.5,8.07,.4,2.26,5.54],[-3.5,7.3,2,.32,3.96]]){
       block(t+s,deck+h/2,w,h,l,d,'#9a9288');

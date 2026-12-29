@@ -807,7 +807,7 @@ async function build(coordinates){
       if(glade)G.cam.yaw=G.player.yaw=gladeStart.yaw;
     }
     const [a,b]=toLocal();
-    landing=view?.resume?null:{x:a,z:b,keepBearing:scenic,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    landing=view?.resume?null:{x:a,z:b,name,keepBearing:scenic,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     if(scenic&&!mall&&!entry&&!view?.art)armLanding();
     remember();
     api.musicTravel++;
@@ -1707,6 +1707,7 @@ async function build(coordinates){
   const api={
     rainRoofs:{near:district.climb.near,revision:roads.habitatVersion},
     stairFooting,stairCameraLimit,supportedWalk:interior.supportedWalk,
+    get arrivalName(){return landing?.name},
     get arrivalPending(){return !!landing?.waitUntil&&atLanding()},
     get belowCampus(){return interior.belowCampus},
     inMonument:false,

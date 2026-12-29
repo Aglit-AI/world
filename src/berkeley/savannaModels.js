@@ -669,7 +669,10 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
       const turn=.201+PI,ivory='#f5efdf',sand='#dfc695',steel='#596166',ochre='#b69967';
       // Both inner returns frame the arrival. See accra378.md for image
       // provenance. Private reviewing levels have no invented approach.
-      const eastStand=stand?.way===169866130;
+      // First western spectator roof north of the Arch's southwest return.
+      // Existing mapped yaw faces back into the court. Reuse the continuous
+      // half-step aisles and bench contacts in that roof's own local frame.
+      const westApproach=stand?.way===169866124;
       const shelter=(yaw,covers)=>{
         if(!store||!parent)return;
         const root=new T.Group();
@@ -680,8 +683,8 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
         parent.addEventListener('removed',retire);
         register();
       };
-      if(stand?.way===169866129||eastStand){
-        // OSM 169866129 / 169866130, within pedestrian way 11529315.
+      if(stand?.way===169866129||stand?.way===169866130||westApproach){
+        // OSM 169866129 / 169866130 / 169866124 alongside pedestrian way 11529315.
         // HACSA Independence Square, stands and canopy. Retain the prior
         // six bays and fifteen tiers as estimates. No enclosed rooms.
         const {yaw,width:w,depth:d}=stand,c=cos(yaw),s=sin(yaw);
@@ -728,7 +731,7 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
             slabAt(l,r,b-.42,h+rise,paleStone,true);
             if(i===3)continue;
             const a=u+bay/2,len=bay-1.44;
-            // South returns 169866129 and 169866130. Keep the rear line, risers and
+            // Keep the rear line, risers and
             // .84 pitch. Allow a standing footway at the seat face.
             // Estimated section, not a surveyed bench dimension.
             const inset=.10,seatZ=b-.42-inset/2,paint=b-.209-inset;

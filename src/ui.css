@@ -1826,3 +1826,41 @@ dialog.angler button:last-child {background:transparent;color:#254254}
 
 .atlas button.atlas-pin.waypoint.atlas-art {background:#974718;box-shadow:0 0 0 2px #653213,0 2px 5px #14264255}
 .atlas-pin.atlas-art .place-caption {color:#fff2cb;-webkit-text-stroke-color:#452516}
+
+/* Arrival chart sits between world labels and the interactive HUD. */
+.arrival-chart {
+  position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  display:grid;place-items:center;isolation:isolate;
+  background:
+    linear-gradient(#dfedff12 1px,transparent 1px) center / 8vmin 8vmin,
+    linear-gradient(90deg,#dfedff12 1px,transparent 1px) center / 8vmin 8vmin,
+    radial-gradient(ellipse at center,#305867,#14243e 75%);
+}
+.arrival-chart canvas {
+  position:absolute;width:144vmax;height:144vmax;opacity:.48;
+  mix-blend-mode:luminosity;mask-image:radial-gradient(circle,#000 10%,transparent 52%);
+}
+.arrival-chart::before,.arrival-chart::after {
+  content:"";position:absolute;width:40vmin;aspect-ratio:1;border-radius:50%;
+  border:1px solid #ffedb58c;
+}
+.arrival-chart::before {width:24vmin;border-style:dashed;opacity:.56}
+.arrival-chart b {
+  width:16px;height:16px;transform:rotate(45deg);background:#fff3c3;
+  border:3px solid #264556;box-shadow:0 0 0 1px #ffe6a6,0 0 24px #ffdc85;
+}
+.arrival-chart strong {
+  position:absolute;top:calc(50% + 22vmin);max-width:76%;text-align:center;text-wrap:balance;overflow-wrap:anywhere;
+  font:600 clamp(18px,4vmin,34px)/1.2 Sora,var(--f-body);
+  color:#fff8ea;text-shadow:0 2px 8px #09172b;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .arrival-chart canvas {animation:arrival-zoom 8s ease-out both}
+  .arrival-chart::after {animation:arrival-wave 2.4s ease-out infinite}
+}
+@keyframes arrival-zoom {from {transform:scale(.8)}}
+@keyframes arrival-wave {
+  from {transform:scale(.12);opacity:0}
+  20% {opacity:1}
+  to {transform:scale(1.5);opacity:0}
+}

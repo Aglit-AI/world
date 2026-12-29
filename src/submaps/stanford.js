@@ -1,5 +1,5 @@
 import {t} from '../i18n.js';
-import {sanctuaryLayout,portalOffsets,tenWalk} from '../berkeley/stanford.js';
+import {sanctuaryLayout,portalOffsets,tenWalk,court170} from '../berkeley/stanford.js';
 
 // North portal midpoint, east along the facade, south toward the altar.
 // © OpenStreetMap contributors via OpenFreeMap 14/2631/6352, 2026-12-20.
@@ -7,7 +7,7 @@ import {sanctuaryLayout,portalOffsets,tenWalk} from '../berkeley/stanford.js';
 // https://music.stanford.edu/venues-facilities/venues/memorial-church
 // https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
 // Room and fixture locations are schematic. Never use as collision bounds.
-export const revision='stanford-campus-20261229-565';
+export const revision='stanford-campus-20261229-572';
 // https://maps.stanford.edu/ada/pdf/ADAMAP01-500.pdf (13 July 2007)
 const outline='M-12.6 0H12.5V6.4Q14 8.6 12.4 10.4V24.6H14V29.1H17.6C27 31 28 45 14 47V52H9Q1 68 -9 52H-14Q-16 60 -23 58Q-32 53 -21 46C-28 38 -22 30 -14 30V24.5H-12.2V10.7Q-14 8.5 -12.3 6.8Z';
 const ink='#364749',sand='#ead7aa',gold='#ab7947',green='#226c61';
@@ -150,7 +150,7 @@ export function showPlans(host,position,signal){
      label(128,89,'↕ Elevator',2.2,green);stairs(144,86);label(152,89,'Stairs',2.2);
      return;
    }
-   svg.setAttribute('viewBox',quad?'-99 -105 198 172':'-33 -8 66 73');
+   svg.setAttribute('viewBox',quad?'-99 -127 198 194':'-33 -8 66 73');
    if(quad){
      // Memorial Court and the mapped passage to the Inner Quad.
      rect(-94,-81,188,87,sand);
@@ -171,6 +171,17 @@ export function showPlans(host,position,signal){
      rect(west,back,east-west,front-back+.6,'#fff7df');
      path('M'+west+' '+back+'V'+front+' M'+east+' '+back+'V'+front,'none',green,.52);
      label(76,-77.5,'Building 10',2.85);
+     rect(58.3,-114.4,32.9,17.2,'#fff7df');
+     rect(68.7,-124,23,9.6,sand);
+     label(80,-119,'Building 170',2.7);
+     path('M60.16 -95.17L65.44 -95.64L65.49 -88.28L60.21 -87.81Z',sand,ink,.25);
+     const {route,rack}=court170;
+     path('M'+route.map(p=>p.join(' ')).join('L'),'none',green,.52);
+     path('M70.68 -103.38V-109.2','none',green,.4);
+     for(const s of [-1,1]){
+       rect(rack[0]+s*1.25-.21,rack[1]-1.85,.42,3.7,ink);
+       rect(77.63+s*1.62-.18,-114,.36,8.25,gold);
+     }
      // S. Patel, 17 October 2025. Numbering begins at outer southeast.
      let island=8;
      for(const [u,v,r] of [[-61.24,-32.22,8.34],[-18.11,-19.62,8.33],[25.94,-8.51,8.87],[68.5,3.1,8.48],
@@ -196,8 +207,9 @@ export function showPlans(host,position,signal){
        const throughGate=cx>=-3.55&&cx<=1.05&&cy>=-81.1&&cy< -73.7;
        const memorialCourt=cx>=-21&&cx<=18.3&&cy>=-100&&cy< -81;
        const tenPass=cy>=back?cx>=west&&cx<=east&&cy< -74:cy>=-97&&cx>=58.6&&cx<=66;
-       if(tenPass||throughGate||memorialCourt||(Math.abs(cx)<88&&cy>=-74&&cy<=0)){
-         node('circle',{cx,cy,r:2.6,fill:'#176bd3',stroke:'white','stroke-width':.8});
+       const court=cy< -97&&cy>=-114.4&&cx>=58.3&&cx<=91.2;
+       if(court||tenPass||throughGate||memorialCourt||(Math.abs(cx)<88&&cy>=-74&&cy<=0)){
+         node('circle',{cx,cy,r:(court||tenPass) ? .85 : 2.6,fill:'#176bd3',stroke:'white','stroke-width':.8});
          notice.textContent=t('plan.here','Blue dot indicates your position');return;
        }
      }

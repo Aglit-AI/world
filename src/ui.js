@@ -3583,7 +3583,7 @@ export function update(dt) {
 }
 // Match preparing-world without re-entering title mode. Above projected
 // labels, below the existing area banner, HUD and menus. Physics owns readiness.
-let sceneryCover, sceneryFade, sceneryStill = false;
+let sceneryCover, sceneryFade, sceneryNextDraw, sceneryStill = false;
 function showArrivalScenery() {
   if (!G.sys.space && G.sys.real?.arrivalPending === true) {
     sceneryStill = false;
@@ -3592,16 +3592,36 @@ function showArrivalScenery() {
       sceneryFade.cancel();
       sceneryFade = null;
     }
-    if (sceneryCover?.isConnected) return;
-    const cover = sceneryCover = document.createElement('div');
-    cover.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at 70% 30%,#65649d,#342e58 55%,#1e1937);color:#fff8ea';
-    const cue = document.createElement('span');
-    cue.setAttribute('role','status');
-    cue.textContent = t('world.loadingScenery', 'Loading scenery…');
-    cover.append(cue);
-    ui.L.world.after(cover);
-    if (cue.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      cue.animate([{opacity:.72},{opacity:1}], {duration:1350,easing:'ease-in-out',direction:'alternate',iterations:16});
+    const real = G.sys.real;
+    const {lat,lon} = real.surveyPoint();
+    const destination = [lat,lon].map(value => value.toFixed(4)).join(', ');
+    if (!sceneryCover?.isConnected || sceneryCover.dataset.destination !== destination) {
+      sceneryCover?.remove();
+      const cover = sceneryCover = document.createElement('div');
+      cover.className = 'arrival-chart';
+      cover.dataset.destination = destination;
+      cover.setAttribute('role','status');
+      cover.setAttribute('aria-label',t('world.loadingScenery', 'Loading scenery…'));
+      const map = document.createElement('canvas');
+      map.width = map.height = 768;
+      map.setAttribute('aria-hidden','true');
+      const label = document.createElement('strong');
+      label.textContent = worldLabel(real.arrivalName || real.mapCity) || destination;
+      cover.append(map,document.createElement('b'),label);
+      ui.L.world.after(cover);
+      sceneryNextDraw = 0;
+    }
+    // Streets stream in while landing. Refresh the chart independently
+    // of the compositor's zoom and keep north fixed through camera turns.
+    if (ui.clock >= sceneryNextDraw) {
+      sceneryNextDraw = ui.clock + .75;
+      const map = sceneryCover.firstElementChild;
+      const ctx = map.getContext('2d');
+      // Match the HUD radius so both views share the street bitmap.
+      if (ctx) real.mini(ctx,map.width,map.width / (2 * MINI_RANGE),-Math.PI);
+      const label = sceneryCover.lastElementChild;
+      const title = worldLabel(real.arrivalName || real.mapCity) || destination;
+      if (label.textContent !== title) label.textContent = title;
     }
     return;
   }
@@ -3610,7 +3630,6 @@ function showArrivalScenery() {
   if (!sceneryStill) { sceneryStill = true; return; }
   const cover = sceneryCover;
   const reveal = () => {
-    cover.firstElementChild?.getAnimations?.().forEach(animation => animation.cancel());
     cover.remove();
     sceneryCover = sceneryFade = null;
   };

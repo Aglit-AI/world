@@ -124,6 +124,22 @@ export function mcconeDetail({plan,box,seat,stop}) {
     stop(room.x+depth/2,plan.y+.765,room.z+span-.165,5.1,1.725,.22);
   }
 
+  // 355. Fitted group tables, with two clear aisles linking both
+  // gallery openings around the window end. Keep the pane stops free.
+  function study355(room) {
+    const {part,chair,table,span,depth}=frame(room);
+    for(const v of [2.44,depth-2.475]){
+      table(span/2,v,3,1.04);
+      for(const side of [-1,1])for(const offset of [-.91,0,.91])
+        chair(span/2+offset,v-side*.86,side);
+    }
+    // Writing board and tray on the shared solid partition with 365.
+    const mid=depth/2;
+    part(.095,1.55,mid,.09,1.52,3.68,steel);
+    part(.15,1.55,mid,.02,1.44,3.6,enamel);
+    part(.18,.81,mid,.16,.04,3.6,steel);
+    stop(room.x+mid,plan.y+.79,room.z+.155,3.68,1.52,.21);
+  }
   function meeting(room) {
     const {chair,table,span,depth}=frame(room);
     // Fit a smaller meeting configuration than the posted event limit.
@@ -187,6 +203,7 @@ export function mcconeDetail({plan,box,seat,stop}) {
       case '241': classroom(room,[4],4,.77); break;
       case '265': case '325': classroom(room,[5,5],4,.71); break;
       case '365': teachingLab(room); break;
+      case '355': study355(room); break;
       case '575': classroom(room,[6],6,.74); break;
       case '183': case '220': case '369': meeting(room); break;
       case '196': case '290': case '390': case '490': case '592': case 'Women':

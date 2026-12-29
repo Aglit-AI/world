@@ -867,6 +867,30 @@ export function terrain(world,survey,invalidate,frame,lighting){
         if(d<26)y=T.MathUtils.lerp(51-96,y,T.MathUtils.smoothstep(d,8,26));
       }
     }
+    // Central visitor routes. Keep footway heights stable before and after
+    // the finer contours stream. Grades estimated from nearby open ground.
+    if((tile||localGrade!==undefined)&&(i===13914||i===13915)&&(j===6259||j===6260)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const pad=(d,h,r)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r))};
+      if(e>230&&e<510&&n> -250&&n< -10){
+        const x=.58*(e-382)+.815*(n+142),z=-.815*(e-382)+.58*(n+142);
+        const bowl=Math.max(Math.hypot(x,z-44)-125,Math.abs(x)-75,z-2);
+        pad(Math.min(bowl,Math.max(Math.abs(x)-57,-15-z,z-54),
+          Math.max(Math.abs(x)-43,48-z,z-109)),21,13);
+      }
+      if(e< -440&&n< -545){
+        const x=.735*(e+618)-.678*(n+730),z=.678*(e+618)+.735*(n+730);
+        pad(Math.min(Math.max(-42-x,x-44,-67-z,z-37),Math.max(-36-x,x-62,29-z,z-111)),15,10);
+      }
+      if(e>605&&n< -730){
+        const x=.392*(e-637.79)-.92*(n+768.14),z=.92*(e-637.79)+.392*(n+768.14);
+        pad(Math.max(Math.abs(x),Math.abs(z))-8,52,12);
+      }
+      if(e>293&&n>820){
+        const x=.985585*(e-336.5)+.169182*(n-865.15),z=-.169182*(e-336.5)+.985585*(n-865.15);
+        pad(Math.max(-12-x,x-22,-19-z,z-18),18.5,9);
+      }
+    }
     // Mansu Hill. Keep the granite terrace on one DEM datum and blend
     // back into the hill beyond the museum and the lower approach.
     if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<65&&b>155&&b<225){

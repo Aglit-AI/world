@@ -11,6 +11,18 @@ const yaw=Math.atan2(.975,.222),c=Math.cos(yaw),s=Math.sin(yaw);
 const world=([x,z])=>[c*x+s*z,c*z-s*x];
 const museum=[[-132,-65],[-132,-157],[-56,-157],[-56,-136],[74,-136],[74,-105],[85,-105],[85,-41],[-95,-41],[-95,-65]];
 export default {rings:[museum.map(world),outline]};
+// Teleports must start on the finished surface, including the ten risers.
+// Leave the protected pedestal and the side processions to their barriers.
+const deck=1.6;
+const tread=i=>deck-(i+1)*.14;
+export function courtSurface(e,n){
+  const x=e*c-n*s,z=e*s+n*c;
+  if(Math.abs(x)>42||z<5.8||z>76)return;
+  if(z<=56)return deck;
+  if(z>=60.8)return .09;
+  return tread(Math.min(9,Math.floor((z-56)/.48)));
+}
+
 export function covers(b,u,v,node){
   const e=b.x-u,n=b.z-v,x=e*c-n*s,z=e*s+n*c;
   if(terrace(e,n,true)||node.userData.district.covers(e,n))return true;
@@ -90,13 +102,13 @@ export function sculpt(plan,coarse){
     g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();add(g,col);
   }
   const pale=0xe1dcd4,shade=0xafa99f,bronze=0xa76a3e,edge=0xc18a56,dark=0x69432e;
-  const axis=-1.8,deck=1.6;
+  const axis=-1.8;
   // Lower apron, ten shallow risers, upper court.
   slab(0,-.25,15,112,.68,122,0x98938e);
   slab(0,.68,7,112,1.84,98,0xc1bbb2);
   blocks.push([0,7,112,98,deck]);
   for(let i=0;i<10;i++){
-    const z=56.24+i*.48,h=deck-(i+1)*.14;
+    const z=56.24+i*.48,h=tread(i);
     slab(0,h/2,z,112,h,.48,i%2?pale:0xd6d0c6);blocks.push([0,z,112,.48,h]);
   }
   // Staggered rectangular paving visible in Mauricio Moreno's 5 March
@@ -129,7 +141,7 @@ export function sculpt(plan,coarse){
   }
   pavement(7,98,deck+.014,true);pavement(68.4,15.2,.104,false);
   for(let i=0;i<10;i++){
-    const z=56.24+i*.48,h=deck-(i+1)*.14;
+    const z=56.24+i*.48,h=tread(i);
     slab(0,h-.017,z+.238,112,.034,.018,0xafa79b);
     if(!coarse)for(let j=-18;j<=18;j++)slab(j*3+(i%2)*1.5,h+.002,z,.014,.004,.48,0xaaa499);
   }
