@@ -751,6 +751,16 @@ function updateHud(dt) {
     flightWarm=true;
     import('./space/index.js').catch(()=>{flightWarm=false;});
   }
+  // Start one cancellable preparation during a sustained rocket burn.
+  // The actual switch still requires 120 m and a live climb.
+  if(!launching&&!ascent&&upward&&G.player.ride?.rocket&&canSwitchToSpace(false,50)){
+    const ride=G.player.ride;
+    const pending=import('./space/index.js').then(flight=>flight.departureModel()).catch(()=>null);
+    ascent={ride,pending};
+  }
+  if(ascent&&(G.player.ride!==ascent.ride||G.player.grounded||G.sys.space||G.player.state!=='glide'||!canSwitchToSpace(false,30))){
+    ascent.pending.then(model=>model?.discard());ascent=null;
+  }
   if (!G.sys.space && (G.player.grounded || (G.player.state==='glide' &&
       ((!G.intent.jumpHeld && !upward) || !highFlight)))) climbArmed=true;
   const burning=p.ride?.space&&(G.intent.boost||G.intent.moveZ>.05||p.ride.takingOff);
@@ -2326,7 +2336,7 @@ export function petEquipment(close) {
 }
 
 
-let launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
+let ascent=null, launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
 let flightRetryAt=0,flightRetryDelay=0;
 // Measured above local ground, so a mountaintop alone cannot trigger a switch.
 function canSwitchToSpace(fromMap=false,threshold=120) {
@@ -2351,7 +2361,12 @@ async function launchRocket(origin,destination) {
     if (origin && (!origin.isConnected || menu.id !== 'map')) return;
     const direct=canSwitchToSpace(!!origin);
     if (!origin && !direct) return;
-    const departure=!destination&&direct?await flight.departureModel():null;
+    let departure=null;
+    if(!destination&&direct){
+      const prepared=ascent?.ride===G.player.ride?ascent:null;
+      if(prepared)ascent=null;
+      departure=await prepared?.pending||await flight.departureModel();
+    }
     if(departure&&!canSwitchToSpace()){departure.discard();climbArmed=true;return;}
     flight.launch(G,resumeGame,direct,destination,departure);
     flightRetryAt=flightRetryDelay=0;
