@@ -12,8 +12,10 @@ function save(k,on){
   if(!available)return;
   try{if(on)localStorage.setItem(k,'yes');else localStorage.removeItem(k)}catch{}
 }
-let opted=allowed(key), first=true, current='', since=0, frame, ready=false;
-let timer, status='', loaded=false;
+let opted=allowed(key), first=true, current='', since=0, status='';
+// Each property loads its own tag. A Physical page view cannot acknowledge
+// the Virtual queue, and a failed Virtual load can retry independently.
+const physical={}, virtual={};
 export function reportingStatus(){
   if(!opted&&!sharingErrors()&&!sharingVisits())return '';
   if(status)return status;
@@ -81,54 +83,70 @@ export function errorConsent(on){
   save(crashKey,on);
   if(!sharingErrors()){faults.length=0;resetFrame()}
 }
+function closeChannel(channel){
+  clearTimeout(channel.timer);
+  channel.frame?.remove();
+  channel.frame=null;
+  channel.ready=channel.loaded=false;
+}
 function resetFrame(){
-  clearTimeout(timer);
-  frame?.remove();frame=null;ready=loaded=false;
+  closeChannel(physical);
+  closeChannel(virtual);
   forgetCookies();updateStatus('');
   if(needsPage()||waiting.size||faults.length)send();
 }
-function unavailable(){
-  clearTimeout(timer);
-  frame?.remove();frame=null;ready=loaded=false;
+function unavailable(channel){
+  closeChannel(channel);
   updateStatus('Google Analytics could not load. Gameplay is unaffected.');
 }
-// A loaded iframe may contain a stale release or an error page. Wait for
-// the new frame's acknowledgment before handing it either report type.
 if(available)window.addEventListener('message',e=>{
-  if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow)return;
+  if(e.origin!==location.origin||!e.source)return;
+  const channel=[physical,virtual].find(c=>c.frame?.contentWindow===e.source);
+  if(!channel)return;
   switch(e.data?.worldReportsV2){
     case 'ready':
-      if(!ready){ready=true;send()}
+      if(!channel.ready){channel.ready=true;sendChannel(channel)}
       break;
     case 'loaded':
-      clearTimeout(timer);
-      loaded=true;faults.length=0;waiting.clear();
+      clearTimeout(channel.timer);
+      channel.loaded=true;
+      if(channel===virtual)waiting.clear();
+      else faults.length=0;
       updateStatus('Google Analytics loaded. Delivery is unconfirmed.');
       break;
-    case 'unavailable':unavailable();break;
+    case 'unavailable':unavailable(channel);break;
   }
 });
 function send(){
   if(!reviewed)return;
-  if(!needsPage()&&!(waiting.size&&allowed(key))&&!(faults.length&&sharingErrors()))return;
-  if(!frame){
-    const target=frame=document.createElement('iframe');
+  sendChannel(physical);
+  sendChannel(virtual);
+}
+function sendChannel(channel){
+  const cities=channel===virtual;
+  const pending=cities ? waiting.size&&allowed(key) : needsPage()||(faults.length&&sharingErrors());
+  if(!pending)return;
+  if(!channel.frame){
+    const frame=channel.frame=document.createElement('iframe');
     frame.hidden=true;frame.title='Optional game analytics';
     frame.referrerPolicy='no-referrer';
     frame.src='/src/analytics/visits.html';
     updateStatus('Loading Google Analytics…');
-    timer=setTimeout(()=>{if(frame===target)unavailable()},20000);
+    channel.timer=setTimeout(()=>{if(channel.frame===frame)unavailable(channel)},20000);
     document.body.append(frame);
-  }else if(ready){
+  }else if(channel.ready){
+    const target=channel.frame.contentWindow;
+    if(cities){
+      target.postMessage({worldReportsV2:{cities:[...waiting]}},location.origin);
+      if(channel.loaded)waiting.clear();
+      return;
+    }
     if(needsPage()){
-      frame.contentWindow.postMessage({worldReportsV2:{page:true}},location.origin);
+      target.postMessage({worldReportsV2:{page:true}},location.origin);
       pageSent=true;
     }
-    if(waiting.size&&allowed(key))frame.contentWindow.postMessage({worldReportsV2:{cities:[...waiting]}},location.origin);
-    if(faults.length&&sharingErrors())frame.contentWindow.postMessage({worldReportsV2:{faults:[...faults]}},location.origin);
-    // If loading fails, the next eligible report retries this bounded
-    // queue. Repeated messages in one frame are deduplicated by visits.js.
-    if(loaded){faults.length=0;waiting.clear()}
+    if(faults.length&&sharingErrors())target.postMessage({worldReportsV2:{faults:[...faults]}},location.origin);
+    if(channel.loaded)faults.length=0;
   }
 }
 function schedule(city){waiting.add({city,visit:++sequence});send()}
