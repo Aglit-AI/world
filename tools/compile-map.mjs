@@ -97,6 +97,22 @@ export async function compileMap(out, encode) {
     'maldives','mariana','monterey','ningaloo','raja','redsea','reef','ross','socorro',
   ];
   const publicData = new Set([file,'odbl.bin','bright-stars.json',...dives.map(id=>path.join('dives',id+'.json'))]);
+  // Reviewed 400 m height averages and sampled roof colours only. Bind
+  // the sorted filenames and bytes so new or changed packs require review.
+  const tileDigests = {
+    heightGrid: '3b7eaf783b17f370277356d011fcb156503d5793268207f8bd13fc25bc238659',
+    roofColors: '9c8f8013abb0cba8fec8fd241821cd5bda97c5fad245cd5567175a6cca0e614f',
+  };
+  for (const [folder, expected] of Object.entries(tileDigests)) {
+    const digest = createHash('sha256');
+    const names = (await readdir(path.join(dir, folder))).filter(n => n.endsWith('.bin')).sort();
+    for (const name of names) {
+      const bytes = await readFile(path.join(dir, folder, name));
+      digest.update(name).update('\0').update(createHash('sha256').update(bytes).digest());
+    }
+    if (digest.digest('hex') !== expected) throw Error('Review changed map tiles in ' + folder);
+    for (const name of names) publicData.add(path.join(folder, name));
+  }
   for (const name of await readdir(dir,{recursive:true})) {
     if (/\.(bin|json)$/i.test(name) && !publicData.has(name)) {
       throw Error('Review new district data before publishing: '+name);
