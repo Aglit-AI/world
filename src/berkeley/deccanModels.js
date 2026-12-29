@@ -1471,10 +1471,44 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       }
       // One unraised continuous stone finish. Keep the path and foot
       // collision grade owned by terrain. No new steps at the perimeter.
+      // Pale mottled paving visible in figs 2a/b. Estimated slab rhythm.
+      // UVs live in the court frame across every clipped terrain seam.
+      const paving=[],uv=[],faces=[];
       rashiCourt.forEach((corner,i)=>{
-        drape([[0,0],rashiCourt[(i+1)%rashiCourt.length],corner],
-          ring=>face(ring.map(([u,y,v])=>[u,y+.026,v]),'#c7bba8'));
+        drape([[0,0],rashiCourt[(i+1)%rashiCourt.length],corner],ring=>{
+          const first=paving.length/3;
+          for(const [u,y,v] of ring){
+            paving.push(u,y+.026,v);uv.push(u/6.4,v/6.4);
+          }
+          for(let j=2;j<ring.length;j++)faces.push(first,first+j-1,first+j);
+        });
       });
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=512;
+      const pen=canvas.getContext('2d'),stone=pen.createImageData(512,512);
+      const tones=Array.from({length:128},()=>random()*13-6);
+      for(let j=0;j<512;j++)for(let i=0;i<512;i++){
+        const row=j>>5,col=(i+(row%2)*32)%512;
+        const seam=col%64===0||j%32===0;
+        const fleck=sin(i*tau/64+sin(j*tau/128)*2)+cos(j*tau/32+i*tau/128);
+        const value=tones[row*8+(col>>6)]+fleck*2+random()*9-4-(seam?29:0);
+        const k=4*(512*j+i);
+        stone.data[k]=204+value;stone.data[k+1]=195+value;
+        stone.data[k+2]=179+value;stone.data[k+3]=255;
+      }
+      pen.putImageData(stone,0,0);
+      const map=new T.CanvasTexture(canvas);
+      map.colorSpace=T.SRGBColorSpace;
+      map.wrapS=map.wrapT=T.RepeatWrapping;
+      const apron=new T.BufferGeometry();
+      apron.setAttribute('position',new T.Float32BufferAttribute(paving,3));
+      apron.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      apron.setIndex(faces);apron.computeVertexNormals();
+      const pavingFinish=new T.MeshPhongMaterial({map,shininess:9,specular:0x161616});
+      const floorMesh=new T.Mesh(apron,pavingFinish);
+      floorMesh.position.set(x,base,z);floorMesh.receiveShadow=true;
+      apron.addEventListener('dispose',()=>{map.dispose();pavingFinish.dispose()});
+      parent.add(floorMesh);
       for(const [cx,cz,R,az,alt] of instruments){
         const a=alt*PI/180,turn=-az*PI/180,c=cos(turn),s=sin(turn);
         frame(cx,cz,turn);

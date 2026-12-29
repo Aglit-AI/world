@@ -285,8 +285,12 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const bound=Math.max(radius+1,corridor?distance+3.5:0);
     const parts=regional&&cellSize&&!second&&!covers&&bound<cellSize*2?
       nearby(x,z,bound):data.cells;
+    const rashi=regional&&cellSize&&id==='deccan-705888124'&&data.mask?.artCourts?.keys.has(id);
     const treeFitsArt=([a,b,kind])=>{
       const dx=a-x,dz=b-z;
+      // Keep mapped garden plants outside this court. The discovery
+      // radius also covers neighbouring lawns, not all of it is masonry.
+      if(rashi&&kind==='mapped')return true;
       if(terrace&&((dx>=-23&&dx<=23&&Math.abs(dz)<33)||
         (dx>=-18&&dx<=11&&Math.abs(dz)>=33&&Math.abs(dz)<42)||
         (dx>=35&&dx<=45&&Math.abs(dz)<34)))return false;
@@ -319,6 +323,39 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       if(!before)continue;
       part.trees=part.trees.filter(treeFitsArt);
       if(part.trees.length!==before)changed.add(cell);
+    }
+    if(rashi){
+      // Shylaja et al., fig. 2a from the great sundial. Low clipped
+      // borders, open entrances and canopy back against the SW wall.
+      // https://files.sciengine.com/pdfs/1440-2807/756168D023A844D0A30CE69641CBA33C.pdf#page=2
+      // Photo estimates, never surveyed inventory. Use the existing
+      // planted cell so tree clearance, terrain updates and LOD apply.
+      const reserve=(u,v,plant,pad)=>{
+        const a=x+u,b=z+v,slot=key(a,b);
+        if(data.mask.paving(a,b))return;
+        for(const [,part] of nearby(a,b,pad)){
+          if(part.trees.some(([m,n])=>(m-a)**2+(n-b)**2<pad*pad))return;
+        }
+        if(!data.cells.has(slot))data.cells.set(slot,{houses:[],roads:[],rails:[],trees:[],sites:[]});
+        data.cells.get(slot).trees.push([a,b,'garden',plant]);
+        changed.add(slot);
+      };
+      reserve(-31,1.1,{kind:'tree_round_a',spread:.86,rise:.89,tint:'#587440'},6);
+      reserve(-37.4,-.5,{kind:'tree_round_b',spread:.91,rise:.82,tint:'#466439'},6);
+      const hedge={kind:'shrub',hedge:true,height:.84};
+      const run=(u,v,m,n,count)=>{
+        for(let j=0;j<count;j++){
+          const t=j/(count-1);
+          reserve(u+(m-u)*t,v+(n-v)*t,hedge,1.12);
+        }
+      };
+      // Leave the gaps on 170189410/428 and 1545722068/70/72 open.
+      run(-21.62,-15.4,-22.1,1.6,12);
+      run(-10.3,-18.36,-3.1,-18.47,6);
+      run(2.2,-18.52,8.1,-18.58,5);
+      run(15.1,-18.64,20.2,-18.79,4);
+      run(22.02,-16.6,21.88,-5.2,8);
+      run(21.77,3.8,21.63,14.9,8);
     }
     const site={...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
       art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}};

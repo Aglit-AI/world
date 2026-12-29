@@ -78,7 +78,9 @@ export function build(T){
   item(5.6,1.4,.61,1.45,1.29,metal);
   for(let i=0;i<4;i++)piece(5.27,.4+i*.29,1.4,.07,.045,.51,frame);
   for(const x of [3.8,4.26])piece(x,1,-1.47,.34,.045,.44,lime);
-  item(-4.33,-2.17,2.95,.62,.13,metal);
+  furniture.push([-4.33,-2.17,2.95,.62]);
+  blocks.push([...at(-4.33,-2.17),2.95,.62,yaw,.18,2.27]);
+  piece(-4.33,.245,-2.17,2.95,.13,.62,metal);
   for(const x of [-5.73,-2.93])piece(x,1.22,-2.17,.065,2.1,.62,metal);
   for(let j=0;j<4;j++){
     piece(-4.33,.76+j*.49,-2.17,2.9,.06,.6,metal);

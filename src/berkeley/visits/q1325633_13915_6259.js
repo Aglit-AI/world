@@ -165,7 +165,7 @@ function southWalk(ground,coarse){
     });
     for(let j=1;j<edge.length;j++){
       const [x,z,n,m]=edge[j-1],[p,q,u,v]=edge[j],length=Math.hypot(p-x,q-z);
-      const count=Math.ceil(length/(coarse?1.7:.95));
+      const count=Math.ceil(length/(width>6?(coarse?1.7:.95):(coarse?1:.55)));
       function band(low,high,cols,dy,tone,skip){
         const start=pos.length/3;
         for(let i=0;i<=count;i++){
@@ -174,7 +174,10 @@ function southWalk(ground,coarse){
             const d=low+(high-low)*h/cols,px=x+(p-x)*t+d*(n+(u-n)*t),pz=z+(q-z)*t+d*(m+(v-m)*t);
             const [e,r]=world([px,pz]);
             const y=ground(e,r),join=width>6?Math.max(0,(px+61.5)/5):Math.max(0,(px+49.5)/8);
-            pos.push(e,y+dy+join*((width>6?plazaTop:gardenTop)+.014-y-.1),r);
+            // The legacy footway spans the hillside with broader triangles.
+            // Feather extra clearance into the diagonal, away from both joins.
+            const lift=width>6?0:.064*Math.min(1,Math.max(0,(pz-105)/12),Math.max(0,(-px-50)/10));
+            pos.push(e,y+dy+lift+join*((width>6?plazaTop:gardenTop)+.014-y-.1),r);
             color.setHex(tone).multiplyScalar(.98+.02*Math.sin(17*i+3*h));
             rgb.push(color.r,color.g,color.b);
             if(i&&h&&!(skip&&skip(px,pz))){
