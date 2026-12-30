@@ -3,5 +3,7 @@
   "hip": 65,
   "gable": 25,
   "midrisePitch": 15,
-  "frontage": "shades"
+  "frontage": "shades",
+  "wideFrom": 14,
+  "wideFrontage": "eaves"
 }
