@@ -3,5 +3,7 @@
   "hip": 45,
   "gable": 35,
   "midrisePitch": 15,
-  "frontage": "shades"
+  "frontage": "shades",
+  "wideFrom": 20,
+  "wideFrontage": "bands"
 }

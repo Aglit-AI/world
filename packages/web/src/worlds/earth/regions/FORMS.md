@@ -2,7 +2,7 @@
 
 Each city file controls anonymous residential buildings around an existing city centre. Hip and gable weights divide detached roofs, with the remainder flat. The midrise pitch weight controls how often eligible three- to six-storey blocks try a sloped roof. These are design estimates. The roof fitter checks actual footprints and clearance.
 
-Choose shades, bays, bands, pilasters or eaves for street-facing details. Keep surveyed and authored work in its current modules. Shared regional fallbacks live in [stockForms.js](stockForms.js).
+Choose shades, bays, bands, pilasters or eaves for street-facing details. Set wideFrom in metres and wideFrontage together for an alternate treatment on longer street edges. Keep surveyed and authored work in its current modules. Shared regional fallbacks live in [stockForms.js](stockForms.js).
 
 From the web package run `node tools/city-forms.mjs` after changing defaults. Then run `node tools/regional-trim.unit.mjs`. Coordinate the generated files through one integrator.
 

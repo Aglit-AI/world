@@ -226,8 +226,16 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   // clear of party walls and glazing. At most four extra boxes per front.
   const form=stockSkin&&local&&treatment&&!kp&&!jp&&!north&&!b.shared?.size&&
     b.outerEdge&&b.edgeIndex!=null&&(b.front?.i??b.entryEdge)===b.edgeIndex&&l>=5&&height>=5&&stockForm(b,localPaint);
-  const frontage=form?.frontage;
-  if(frontage==='eaves'){
+  // Evaluate the actual street edge, never the axis-aligned footprint width.
+  const wide=form?.wideFrom!=null&&l>=form.wideFrom;
+  const frontage=wide?form.wideFrontage:form?.frontage;
+  if(wide&&frontage==='pilasters'&&step>2.4&&!classical&&!ribbon){
+    // Keep the central span open. Paired returns sit on the end piers.
+    for(const side of [.10,l-.10]){
+      put(side,wall-(height-3)/2,.17,height-3,.34,.13,sillTone);
+      put(side,wall-.42,.20,.16,.46,.18,trim);
+    }
+  }else if(frontage==='eaves'){
     put(l/2,wall-.17,l+.22,.14,1.08,.38,slate);
     put(l/2,wall-.29,l+.15,.11,.15,.83,trim);
   }else if(frontage==='bands'&&floor>=2.7&&!belt){
@@ -525,7 +533,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
             put(t,high+.12,w+.4,.14,.56,offset+.19,trim);
             put(t,low-.18,w+.4,.12,.56,offset+.19,slate);
             framed=true;
-          }else if(frontage==='pilasters'&&!framed&&!classical){
+          }else if(frontage==='pilasters'&&!wide&&!framed&&!classical){
             for(const side of [-1,1])put(t+side*(w/2+.13),cy,.19,h+.27,.36,offset+.12,sillTone);
             framed=true;
           }
