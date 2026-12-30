@@ -12,9 +12,21 @@ Use the strongest evidence actually used for the named feature and revision. Rec
 | 3 · Rules from examples | A reusable rule derived from handmade places and fitted to local measurements or footprint. Record the rule and version. | Plausible generated geometry, such as a repeated floor plate, room pattern or lift core. Never present inferred layouts as observed. |
 | 4 · Default | Base renderer with no stronger contribution for this feature. | Ordinary fallback appearance. No coverage record means unknown, not a confirmed Tier 4 result. |
 
+## Exterior passes
+
+Prioritize visible coverage before new interiors. Use the evidence table above per component. Record distinct affected building IDs, the rule version or image evidence, unchanged control examples and the actual frontage inspected. Count overlapping passes once per feature at the strongest supported tier. Report verified exterior coverage separately from implemented, served, walked and independently reviewed whole buildings. Never count the radius of a rule as completed coverage. Leave unbuilt interiors on the same owner's backlog.
+
 ## Applying the rubric
 
 Record buildingId, revision, scope, coverageTier, sourceIds and method in the private revision receipt. Keep each floor and feature distinct. A roof can be Tier 2 while the rooms are Tier 3. A map legend must state whether it shows candidates, generated output or verified gameplay. For mutually exclusive footprint counts, label the strongest observed contribution and keep other contributions inspectable. A draft, old numeric marker or listing cannot establish a pass. Missing evidence stays unknown. Protect authored work and keep all levels in scope. When evidence arrives, revise only affected areas and recheck dependent routes and maps.
+
+## Delivery checklist
+
+- Before more work, reconcile unintegrated receipts with the original owner. Pin the canonical site ID, file, input SHA-256 or confirmed absence, and expected output SHA-256.
+- Record private draft, accepted, installed, registered, served, visible and walked separately for each revision. Trace the loader and tile or direct registration to the intended file. Check the Popular registry ID, aliases and arrival against that site.
+- Compare canonical and served hashes on the same build. Confirm the intended geometry appears at the arrival and reverse view after settling. A served file alone cannot prove visibility.
+- At bends, verify both wall segments, maps and collision use the same world coordinates for each opening. Walk the sill both ways and check leaf contacts through the full swing. Record the nearest outstanding gaps and any blocked checks.
+- When World rendering is deferred, public reference research in a temporary tab remains allowed unless separately restricted. Keep walkthrough evidence pending.
 
 ## Previous conventions
 

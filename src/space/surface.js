@@ -335,5 +335,5 @@ export function surface(G,observer,signal){
   }
   return {prepare,finish,draw,spawn,approach,resume,clear,get body(){return body;},get walking(){return walking;},
     get walkRate(){return walkRate;},get site(){return groundedAt;},get height(){return h;},get up(){return up;},get floor(){return floor;},
-    get feature(){return arcs?.feature;},get axes(){return axes;},get anchored(){return aim;},get relative(){return relative;}};
+    get feature(){return walking?patch?.sampleAhead(yaw):arcs?.feature;},get axes(){return axes;},get anchored(){return aim;},get relative(){return relative;}};
 }

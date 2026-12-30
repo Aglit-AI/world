@@ -151,16 +151,17 @@ function providers(action) {
 const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">' + msg('title.terms','Terms') + '</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">' + msg('title.privacy','Privacy') + '</a> · <a href="mailto:legal@aglit.ai">' + msg('title.report','Report a concern') + '</a></small>';
 export function buttons(esc, saved) { return playButtons(esc,saved) + policies; }
 function playButtons(esc, saved) {
+  const settingsButton = '<button class="btn" type="button" data-act="settings" aria-label="' + msg('menu.settings','Settings') + '">' +
+      menuIcon('Settings', 'ic') + '</button>';
   if (account.state === 'in') {
     const name = account.name.split('#')[0];
     return '<div class="title-welcome" role="status">' + (name ? msg('title.welcome','Welcome, {name}',{name}) : msg('title.back','Welcome back')) +
       '</div><button class="btn big gold" data-act="enter">' + msg('title.play','Play') + '</button>' +
-      '<button class="btn" type="button" data-act="settings" aria-label="' + msg('menu.settings','Settings') + '">' +
-      menuIcon('Settings', 'ic') + '</button>' + offer();
+      settingsButton + offer();
   }
   const note = account.waiting ? t('title.checking','Checking your account…') : account.closed ? t('title.closed','Account unavailable.') :
     account.again ? t('title.again','Sign in again to use your account.') : '';
-  return '<button class="btn big gold" data-act="local">' + msg('title.play','Play') + '</button>' +
+  return '<button class="btn big gold" data-act="local">' + msg('title.play','Play') + '</button>' + settingsButton +
     (note ? '<small class="title-local">' + esc(note) + '</small>' : '') +
     '<details class="login-options"><summary>' + msg('title.login','Have an account?') + ' <u>' + msg('title.signIn','Login') + '</u></summary>' +
     (providers('signin') || '<small>' + (account.preview ? msg('title.preview','Login is disabled in this preview.') : msg('title.off','Sign-in is currently unavailable.')) + '</small>') +

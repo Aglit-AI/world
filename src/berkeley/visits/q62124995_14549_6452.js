@@ -1,3 +1,4 @@
+import {worldDate} from '../calendar.js';
 // Hachikō, Takeshi Andō, 1948. Q62124995, OSM node 597685675.
 // © OpenStreetMap contributors (ODbL). Positive local Z faces the plaza.
 // https://withnews.jp/article/f0170408001qq000000000000000W06d10601qq000015004A
@@ -230,7 +231,7 @@ function roundGarden({box,quad,tri,put,parent,addBench},x,y,z,r,phase,store,offs
     }
   }
   // Ginkgo biloba inferred from the plaza planters. No specimen ID.
-  const date=new Date(Date.now()+9*3600000),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
+  const date=worldDate(),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
   const bare=day>=1216||day<405;
   const contact=(a,h,b,rise,height)=>{
     if(ready)store.add(round(a+offset.x,b+offset.z,rise,h+offset.y,h+offset.y+height,
@@ -386,7 +387,7 @@ function memorialBed(data,key,at){
       }
       for(const [a,b] of [[-2.72,-4.34],[-3.02,-3.331],[-1.051,-4.458],[-.59,-4.787],[.343,-4.689],[3.516,-3.036],[3.58,-2.222]]){
         const [i,j]=at(a,b);
-        const month=new Date(Date.now()+9*3600000).getUTCMonth()+1;
+        const month=worldDate().getUTCMonth()+1;
         // Dwarf mondo grass inferred between stones. Arching evergreen blades.
         for(let k=0;k<7;k++){
           const t=a+k*2.4,d=k?.145:0;

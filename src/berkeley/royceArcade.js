@@ -51,7 +51,19 @@ export function royceStairs(b,{box,ground}){
     // tread or the arcade deck, even on the last course.
     const bed=top-.075;
     box(x,(bottom+bed)/2,z,w,bed-bottom,going,yaw,'#bf9267');
-    box(x,(bed+top)/2,z,w,top-bed,going,yaw,i%2?'#efd6af':'#e9cfa6');
+    // Individual ashlar treads share a single, level bearing surface.
+    // Half bond on alternate rows. End stones stop at the actual flight.
+    const n=Math.max(2,Math.round(w/1.46)),pitch=w/n,shift=i%2?.5:0;
+    for(let k=0;k<n+shift;k++){
+      const l=Math.max(0,k-shift)*pitch,r=Math.min(n,k+1-shift)*pitch;
+      const s=(l+r-w)/2;
+      const tone=['#e9cfa6','#efd6af','#e6c9a0','#f0d9b6'][(k+3*i)%4];
+      const lip=going*.16;
+      box(x+dx*s-dz*lip/2,(bed+top)/2,z+dz*s+dx*lip/2,
+        r-l,top-bed,going-lip,yaw,tone);
+      box(x+dx*s+dz*(going-lip)/2,(bed+top)/2,z+dz*s-dx*(going-lip)/2,
+        r-l,top-bed,lip,yaw,'#f4deb9');
+    }
   }
   // Blend only across a riser. The middle half of each tread supports
   // feet at the drawn height. Meet the court and the deck exactly.
@@ -94,9 +106,32 @@ export function royceFront(b,kit){
   const {x,z,u,v,l,i,base,fixtureKit,quad,signs}=kit;
   const {p,band,arch,glazedArch}=surface(x,z,(u-x)/l,(v-z)/l,kit);
   const delta=i-b.campusArt.edge;
-  if(Math.abs(delta)===1)return;
+  if(Math.abs(delta)===1){
+    // Short return between the tower pier and the outer door. Use the
+    // host masonry as mortar behind the clipped running bond.
+    const lo=delta<0?.94:.31,hi=l-(delta<0?.31:.94);
+    if(hi<=lo)return;
+    const course=(y,h,d,t)=>band((hi+lo)/2,base+y+h/2,d/2-.002,hi-lo,h,d+.004,t);
+    course(1.22,.16,.046,edge);
+    course(1.38,.52,.032,stone);
+    course(1.9,.09,.044,edge);
+    const clay=['#a85842','#b3624b','#ae5744','#bc6a50','#a95848'];
+    for(let row=0;row<43;row++){
+      const y=base+1.99+row*.14;
+      for(let i=0;i*.4-(row%2)*.2<hi-lo;i++){
+        const start=lo+i*.4-(row%2)*.2;
+        const a=Math.max(start,lo)+.006,b=Math.min(hi,start+.4)-.006;
+        if(b>a)quad(p(a,y+.006,.009),p(b,y+.006,.009),p(b,y+.134,.009),
+          p(a,y+.134,.009),clay[(row*3+i*i+i*row+(delta+1))%5]);
+      }
+    }
+    course(8.01,.09,.033,edge);
+    course(8.1,.22,.046,stone);
+    course(8.32,.12,.055,edge);
+    return;
+  }
   if(Math.abs(delta)===2){
-    towerBase(l,base,delta,{p,band,arch},quad);
+    towerBase(l,base,delta,{p,band,arch},quad,kit.tri);
     const nx=(v-z)/l,nz=(x-u)/l;
     if(delta*nz<0){
       // Fit the stone between the tower return and the first arch trim.
@@ -128,13 +163,61 @@ export function royceFront(b,kit){
       const raise=([x,,z])=>[x,high,z];
       for(let n=0;n<20;n++){
         const A=arc(n,depth),B=arc(n+1,depth),C=arc(n+1,depth-.91),D=arc(n,depth-.91);
-        quad(A,B,C,D,'#94664c');
+        // Return the radial joints through the reveal. The original
+        // plane stopped short of the front stone ring by seven cm.
+        const warm=['#9b7151','#ab805c','#8d644c','#b28965'];
+        const throat=(k,d)=>arc(k,d);
+        for(const s of [0,1]){
+          const front=depth+.07-.49*s,back=front-.49;
+          quad(throat(n,front),throat(n+1,front),throat(n+1,back),throat(n,back),
+            warm[(n+2*s+(upper?1:0))%4]);
+        }
+        // A moulded archivolt, closed at its outer and stepped edges.
+        // Keep all the returns outside the supporting radius.
+        const cuts=[[0,.10,.07,edge],[.10,.34,.116,n%4?stone:edge],
+          [.34,.4,.073,'#fff0ca']];
+        for(const [k,[lo,hi,out,tint]] of cuts.entries()){
+          const d=depth+out,R=r+hi,to=depth+(cuts[k+1]?.[2]??0);
+          quad(arc(n,d,r+lo),arc(n+1,d,r+lo),arc(n+1,d,R),arc(n,d,R),tint);
+          quad(arc(n,d,R),arc(n+1,d,R),arc(n+1,to,R),arc(n,to,R),'#af8057');
+        }
         // The lower crown projects into the balustrade.
         const lift=upper?raise:([x,,z])=>[x,base+9.9,z];
-        quad(A,B,lift(B),lift(A),upper?brick:stone);
+        if(!upper)quad(A,B,lift(B),lift(A),stone);
+        else{
+          // Patterned brick and terracotta on the south loggia. Use
+          // the actual chord as the lower clip, including the taller
+          // central arch. No backing face across the opening.
+          const left=a+r*Math.cos((n+1)*Math.PI/20),right=a+r*Math.cos(n*Math.PI/20);
+          const footAt=x=>B[1]+(A[1]-B[1])*(x-left)/(right-left);
+          const tones=[brick,'#a05445','#b56950','#924e45','#b3634c','#804441'];
+          for(let row=0;high-row*.19>Math.min(A[1],B[1]);row++){
+            const y=high-row*.19,lo=y-.19;
+            const bond=(row%2)*.23;
+            for(let k=Math.floor((left-bond)/.46);k*.46+bond<right;k++){
+              const start=Math.max(left,k*.46+bond),end=Math.min(right,(k+1)*.46+bond);
+              if(end-start<1e-6)continue;
+              const split=[start,end];
+              for(const h of [y,lo]){
+                if(Math.abs(A[1]-B[1])<1e-8)break;
+                const at=left+(right-left)*(h-B[1])/(A[1]-B[1]);
+                if(at>start&&at<end)split.push(at);
+              }
+              split.sort((x,z)=>x-z);
+              for(let q=1;q<split.length;q++){
+                const u=split[q],v=split[q-1];
+                if(footAt((u+v)/2)>=y)continue;
+                const bottom=x=>p(x,Math.min(y,Math.max(lo,footAt(x))),depth);
+                const U=bottom(u),V=bottom(v),tint=tones[(k+row*5+6)%tones.length];
+                if(y-U[1]<1e-6)kit.tri(U,V,p(v,y,depth),tint);
+                else if(y-V[1]<1e-6)kit.tri(U,V,p(u,y,depth),tint);
+                else quad(U,V,p(v,y,depth),p(u,y,depth),tint);
+              }
+            }
+          }
+        }
         quad(C,D,lift(D),lift(C),edge);
-        for(const [lo,hi,tint] of [[0,.1,edge],[.1,.34,n%4?stone:edge],[.34,.4,'#fff0ca']])
-          quad(arc(n,depth+.07,r+lo),arc(n+1,depth+.07,r+lo),arc(n+1,depth+.07,r+hi),arc(n,depth+.07,r+hi),tint);
+
       }
       for(const s of [-1,1]){
         const pos=a+s*(r+.2875);
@@ -181,11 +264,34 @@ export function royceFront(b,kit){
       const curve=n=>p(a+side*1.42*Math.sin(n*Math.PI/18),base+4.11+1.42*Math.cos(n*Math.PI/18),.26);
       for(let n=0;n<9;n++){
         const top=i=>roof(Math.sin(i*Math.PI/18),.26);
-        quad(curve(n),curve(n+1),top(n+1),top(n),stone);
+        const tint=['#e4bc91','#efcea2','#dfb58a','#f2d6af'][(n+1+j)%4];
+        quad(curve(n),curve(n+1),top(n+1),top(n),tint);
       }
       quad(roof(0,.26),roof(1,.26),roof(1,.26,.095),roof(0,.26,.095),edge);
       quad(roof(0,.26,.095),roof(1,.26,.095),roof(1,0,.095),roof(0,0,.095),stone);
       quad(curve(9),roof(1,.26,.095),roof(1,0,.095),p(a+side*1.42,base+4.11,0),edge);
+    }
+    // Vary the brick setting around each triplet. Keep the stone hood
+    // and the glazed openings intact. Boss relief is interpretive.
+    const facets=8+j*2;
+    const boss=(i,r,d)=>p(a+r*Math.sin(i*2*Math.PI/facets),
+      base+5.73+r*Math.cos(i*2*Math.PI/facets),d);
+    for(let k=0;k<facets;k++){
+      quad(boss(k,.157,.26),boss(k+1,.157,.26),boss(k+1,.123,.304),boss(k,.123,.304),edge);
+      kit.tri(boss(k,.123,.304),boss(k+1,.123,.304),p(a,base+5.73,.363),k%2?stone:'#cda073');
+    }
+    for(const n of [-1,0,1]){
+      const center=a+n*.83,sill=base+(n?7.46:7.64);
+      const arc=(k,r,d)=>p(center+r*Math.cos(k*Math.PI/9),sill+r*Math.sin(k*Math.PI/9),d);
+      for(const k of [2,7])quad(arc(k,.428,0),arc(k,.428+.103*Math.sin(k*Math.PI/9),0),arc(k,.428+.103*Math.sin(k*Math.PI/9),.035),arc(k,.428,.035),brick);
+      for(let k=2;k<7;k++){
+        const tint=(k+1)%(3+j)===0?'#d49970':'#944738';
+        // Clip the haunches where the adjacent lights nearly meet.
+        const rad=q=>.428+.103*Math.sin(q*Math.PI/9);
+        quad(arc(k,.428,.035),arc(k,rad(k),.035),arc(k+1,rad(k+1),.035),arc(k+1,.428,.035),tint);
+        quad(arc(k,rad(k),0),arc(k,rad(k),.035),arc(k+1,rad(k+1),.035),arc(k+1,rad(k+1),0),brick);
+        quad(arc(k,.428,0),arc(k+1,.428,0),arc(k+1,.428,.035),arc(k,.428,.035),dark);
+      }
     }
     // One recessed sheet per window. The wall cut and curved reveal belong
     // to the same arch, including the higher middle light of each triplet.
@@ -202,10 +308,28 @@ export function royceFront(b,kit){
     if(j||!b.campusArt.interior)for(const y of [bottom+1.45,spring-.15])
       band(a,y,.024,2*radius,.064,.116,bronze,'windowFrame');
     const lamp=p(a,base+5.94,depth/2);
-    band(a,base+7.6,depth/2,.05,2.96,.05,dark);
+    // Four-sided iron cage around the existing dusk emitter. The socket
+    // meets the center of the painted vault through its open rosette.
+    const iron='#302c2a',rim='#77553c',mid=depth/2;
+    const collar=(lo,hi,w,color)=>band(a,base+(lo+hi)/2,mid,w,hi-lo,w,color);
+    collar(8.835,8.91,.205,iron);
+    collar(8.91,8.985,.08,rim);
+    collar(6.555,8.835,.042,iron);
+    for(const h of [6.66,8.72])collar(h,h+.054,.084,rim);
+    collar(6.485,6.555,.152,iron);
+    const corner=(i,h,r)=>p(a+(i===0||i===3?-r:r),base+h,mid+(i<2?-r:r));
+    for(let i=0;i<4;i++){
+      const k=(i+1)%4;
+      quad(corner(i,6.32,.306),corner(k,6.32,.306),corner(k,6.485,.076),corner(i,6.485,.076),i%2?dark:iron);
+      quad(corner(i,5.56,.273),corner(k,5.56,.273),corner(k,5.43,.062),corner(i,5.43,.062),iron);
+      band(a+(i===0||i===3?-.221:.221),base+5.94,mid+(i<2?-.221:.221),.043,.62,.043,iron);
+    }
+    collar(6.25,6.32,.612,iron);
     lamps.box('#ffebbf',...lamp,.43,.62,.43);
-    for(const y of [5.61,6.27])band(a,base+y,depth/2,.58,.09,.58,dark);
-    for(const side of [-1,1])band(a+side*.21,base+5.94,depth/2,.05,.62,.49,dark);
+    for(const h of [5.71,6.14])collar(h,h+.03,.46,rim);
+    collar(5.56,5.63,.546,iron);
+    collar(5.355,5.43,.124,rim);
+    collar(5.28,5.355,.068,iron);
     emitters.push({id:'ucla-royce-south/porch/'+j,revision,glass:null,lightSource:true,estimated:true,
       light:{kind:'lantern',position:lamp,floor:'outdoor',color:'#ffebbf',control:'dusk',group:'royce-porch'}});
   }
@@ -226,15 +350,120 @@ export function royceFront(b,kit){
   inscription(signs,p,c,base+9.98,depth+.09,Math.min(5,bay-.86),.45,(v-z)/l,(x-u)/l,true);
 }
 
-function towerBase(l,base,delta,{band,arch}){
-  const c=l/2;
-  for(const y of [1,6.2,8.4,9.1,10.1,16.5,18.1])band(c,base+y,.08,l,.16,.23,stone);
-  for(const j of [-1,1])arch(c+j*.88,base+1.22,base+4.5,.81,.14,.14,dark);
-  for(const y of [5.7,9.55,17.65])for(let k=0;k<17;k++)band((k+.5)*l/17,base+y,.14,.18,.23,.15,edge);
-  for(const y of [11.2,14.2])arch(c-1.48,base+y,base+y+1.59,.28,.13,.19,dark);
-  for(let j=0;j<=(delta>0?3:2);j++){
-    const a=.58+(l-1.16)*j/(delta>0?3:2);
-    band(a,base+13.9,.11,.24,8.4,.22,stone);
+function towerBase(l,base,delta,{p,band,arch},quad,tri){
+  // South edge traverses east to west. The paired lights are below
+  // the belfries drawn separately by losAngeles.js. Keep the wall
+  // behind these deep grilles and the name course beside the east pair.
+  const c=l/2,west=delta>0;
+  // Asymmetry key 5–10, 20–21. The west stonework climbs higher.
+  // https://dailybruin.com/2001/09/27/hall-of-fame
+  const courses=west?[1,6.2,8.4,9.1,10.1,16.5,18.1]:[1,6.2,8.23,9,9.94,16.5,18.1];
+  for(const y of courses){
+    if(y===16.5){
+      const gaps=west?[.4,.4+(l-.8)/3,.4+2*(l-.8)/3,l-.4]:[.4,c,l-.4];
+      let start=0;
+      for(const axis of gaps){
+        const half=axis===c?.17:axis===.4||axis===l-.4?.12:.123;
+        const end=axis-half;
+        band((start+end)/2,base+y,.093,end-start,.16,.186,stone);
+        start=axis+half;
+      }
+      band((start+l)/2,base+y,.093,l-start,.16,.186,stone);
+      continue;
+    }
+    const n=west?9:11,step=l/n;
+    for(let k=0;k<n;k++){
+      const a=step*(k+.5);
+      band(a,base+y,.093,step,.16,.186,(k%4===1)?'#dfb78e':stone);
+    }
+  }
+  // A recessed field rather than one flat stripe. The staggered
+  // headers terminate inside their tower, short of the return face.
+  const colors=['#9d5242','#b6664b','#83473d','#b45c47','#a45646'];
+  for(const [lo,hi] of [[6.28,courses[2]-.08],[courses[2]+.08,courses[3]-.08]]){
+    const rows=Math.round((hi-lo)/.173),h=(hi-lo)/rows;
+    const n=west?14:16,pitch=l/n;
+    for(let i=0;i<rows;i++){
+      const shift=i%2*.5;
+      for(let k=0;k<n+shift;k++){
+        const x0=Math.max(0,k-shift)*pitch,x1=Math.min(n,k+1-shift)*pitch;
+        const d=!west&&(k+2*i)%5===0?.038:.079;
+        band((x0+x1)/2,base+lo+(i+.5)*h,d/2,x1-x0,h,d,colors[(3*i+k)%5]);
+      }
+    }
+  }
+  const spring=base+4.5,r=.76;
+  for(const s of [-1,1]){
+    const a=c+s*.90;
+    // Shared central pier below. Two independent arch helpers here
+    // used to put both jambs and both abaci through each other.
+    band(a,base+2.86,.095,2*r,3.28,.07,dark);
+    const arc=(i,radius,out)=>p(a+radius*Math.cos(i*Math.PI/16),
+      spring+radius*Math.sin(i*Math.PI/16),out);
+    for(let i=0;i<16;i++){
+      tri(arc(i,r,.13),arc(i+1,r,.13),p(a,spring,.13),dark);
+      quad(arc(i,r,.13),arc(i,r,.255),arc(i+1,r,.255),arc(i+1,r,.13),'#926749');
+      quad(arc(i,r,.255),arc(i+1,r,.255),arc(i+1,.90,.255),arc(i,.90,.255),
+        (i+(west?1:0))%4?stone:edge);
+      quad(arc(i,.90,.255),arc(i+1,.90,.255),arc(i+1,.90,0),arc(i,.90,0),edge);
+    }
+    const iron='#473f39';
+    for(let k=-2;k<=2;k++){
+      const off=k*.26,top=spring+Math.sqrt(r*r-off*off)-.035;
+      band(a+off,(base+1.33+top)/2,.158,.034,top-base-1.33,.056,iron);
+    }
+    for(let k=0;k<7;k++)band(a,base+1.66+.42*k,.202,1.52,.036,.032,'#79624b');
+    band(a,base+1.275,.135,1.52,.11,.27,stone);
+  }
+  for(const a of [c-1.73,c,c+1.73]){
+    const w=a===c?.28:.14;
+    band(a,base+2.86,.12,w,2.92,.24,stone);
+    for(const h of [1.31,4.41])band(a,base+h,.145,w,.18,.29,edge);
+  }
+  for(const y of [5.7,west?9.55:9.43,17.65]){
+    const n=west?17:19;
+    for(let k=0;k<n;k++){
+      const a=(k+.5)*l/n;
+      band(a,base+y,.112,west?.20:.16,.23,.224,edge);
+      band(a,base+y+.147,.127,west?.29:.23,.064,.254,stone);
+    }
+  }
+  // Lower the two narrow-light surrounds into the panel between
+  // pilasters rather than running a shaft through a reveal.
+  const x=c-l/(west?3:4);
+  for(const y of [11.2,14.2])arch(x,base+y,base+y+1.59,.28,.13,.19,dark);
+  const bottom=base+courses[4]+.08,top=base+17.42;
+  for(const side of [-1,1]){
+    const a=c+side*(c-.4);
+    band(a,(bottom+top)/2,.092,.24,top-bottom,.184,stone);
+  }
+  // Blind arcade. The two west shafts meet the joints at one-third
+  // and two-thirds. To the east the flat pier cuts the middle bay.
+  const span=l-.8,step=span/9,radius=step*.39,springY=base+16.89;
+  for(let k=0;k<9;k++){
+    if(!west&&k===4)continue;
+    const a=.4+step*(k+.5);
+    const arc=(i,R,d)=>p(a+R*Math.cos(i*Math.PI/8),springY+R*Math.sin(i*Math.PI/8),d);
+    for(let i=0;i<8;i++){
+      quad(arc(i,radius,.182),arc(i+1,radius,.182),arc(i+1,radius+.068,.182),arc(i,radius+.068,.182),i%3?stone:edge);
+      quad(arc(i,radius,0),arc(i,radius,.182),arc(i+1,radius,.182),arc(i+1,radius,0),edge);
+      quad(arc(i,radius+.068,.182),arc(i+1,radius+.068,.182),arc(i+1,radius+.068,0),arc(i,radius+.068,0),brick);
+    }
+  }
+  for(let i=1;i<9;i++){
+    if(west&&i%3===0)continue;
+    band(.4+i*step,base+16.735,.084,.135,.31,.168,edge);
+  }
+  for(const a of west?[.4+3*step,.4+6*step]:[c]){
+    const lo=bottom+.22,hi=top-.22;
+    if(west){
+      band(a,(lo+hi)/2,.04,.246,hi-lo,.08,edge);
+      const point=(i,h)=>p(a+.123*Math.cos(i*Math.PI/10),h,.08+.123*Math.sin(i*Math.PI/10));
+      for(let i=0;i<10;i++)
+        quad(point(i,lo),point(i+1,lo),point(i+1,hi),point(i,hi),i<3?edge:stone);
+    }else band(a,(lo+hi)/2,.102,.34,hi-lo,.204,stone);
+    for(const h of [bottom+.11,top-.11])
+      band(a,h,.127,west?.39:.48,.22,.254,edge);
   }
 }
 
@@ -397,9 +626,10 @@ function foyer(h,X,Z){
   add(0,-.1,opening,.2,6.76,H-6.76,brick,'partition')
   for(const z of [-.33,-1.58,-2.83,-4.08,-5.33,-6,-7.5,-9,-10.5,-12]){
     add(center+.2,z,extension,.28,H-.35,.35,dark)
-    add(center+.2,z,extension,.18,H-.377,.027,gold)
+    // Keep the painted field inside the bottom rail on both spans.
+    add(center+.2,z,extension,.258,H-.377,.027,gold)
     add(0,z,opening-.4,.28,H-.35,.35,dark)
-    add(0,z,opening-.4,.18,H-.377,.027,gold)
+    add(0,z,opening-.4,.258,H-.377,.027,gold)
     for(const k of sides){
       if(k<0&&(z===-9||z>-5.5))continue
       add(k*(w-.5),z,.6,.25,H-.69,.313,walnut)
@@ -408,11 +638,27 @@ function foyer(h,X,Z){
   }
   for(const k of sides){
     const x=k*bay/2
-    add(x,-5.465,1.25,.07,.79,1.84,walnut,'furniture')
-    add(x,-5.416,1.11,.028,.86,1.7,cream)
-    for(let j=0;j<18;j++)add(x,-.301,.92,.014,1.1+j*.055,.023,iron)
-    add(x,-.23,1.14,.06,1.05,1.08,walnut,'furniture')
-    for(let j=-7;j<=7;j++)add(x+j*.07,-.277,.033,.034,1.1,.98,gold)
+    // Two framed displays on the inner partition. Keep the backing
+    // unlettered rather than fixing a particular event in the lobby.
+    add(x,-5.438,1.25,.124,.79,1.84,null,'furniture')
+    add(x,-5.472,1.25,.056,.79,1.84,walnut)
+    add(x,-5.441,1.11,.006,.86,1.7,cream)
+    for(const side of sides){
+      add(x+side*.59,-5.415,.07,.058,.79,1.84,dark)
+      add(x+side*.566,-5.381,.022,.01,.86,1.7,gold)
+      add(x,-5.415,1.11,.058,1.71+side*.885-.035,.07,dark)
+      add(x,-5.381,1.11,.01,1.71+side*.861-.011,.022,gold)
+    }
+    // Dark backing behind the open grille. Seat the ends of every
+    // slat in the frame and include the entire depth in the wall hit.
+    add(x,-.256,1.14,.112,1.05,1.08,null,'furniture')
+    add(x,-.218,1.14,.036,1.05,1.08,iron)
+    for(const side of sides){
+      add(x+side*.53,-.274,.08,.076,1.05,1.08,walnut)
+      add(x,-.274,.98,.076,1.55+side*.5,.08,walnut)
+    }
+    for(let j=0;j<18;j++)add(x,-.298,.98,.016,1.13+j*.051,.023,dark)
+    for(let j=-7;j<=7;j++)add(x+j*.065,-.263,.026,.054,1.13,.92,gold)
   }
   const seats=[[-2.24,-11.72],[2.24,-11.72],[center,-4.88]]
   for(const [x,z] of seats){
@@ -1137,6 +1383,9 @@ function foyer(h,X,Z){
           level+2.89+r*Math.sin(i*Math.PI/24),Z+(side===1?z:-5.7-z)]
         for(let i=0;i<24;i++){
           const a=(r,z)=>arc(i,r,z),b=(r,z)=>arc(i+1,r,z)
+          // Opaque plaster above the flat transom, on the lobby side
+          // of both door rows. Set back from the projecting lintel.
+          kit.tri(arc(0,0,-.245),a(1.02,-.245),b(1.02,-.245),plaster)
           quad(a(1.02,-.28),b(1.02,-.28),b(1.21,-.28),a(1.21,-.28),stone)
           quad(a(1.21,-.28),b(1.21,-.28),b(1.21,-.2),a(1.21,-.2),edge)
           quad(a(1.02,-.28),a(1.02,-.2),b(1.02,-.2),b(1.02,-.28),edge)
@@ -1145,15 +1394,29 @@ function foyer(h,X,Z){
       // Flush dark mats replace the tile portions at the thresholds.
       // Split every intersected square, never stack another floor face.
       const cuts=axes.flatMap(x=>[x-1.02,x+1.02])
+      const finish=(a,b,start,end,color)=>{
+        if(b<=a||end<=start)return
+        quad([X+a,level,Z-start],[X+b,level,Z-start],[X+b,level,Z-end],[X+a,level,Z-end],color)
+      }
       for(let i=-9;i<26;i++)for(let j=0;j<8;j++){
         const l=-w+opening*i/26,u=-w+opening*(i+1)/26
         const xs=j<2?[l,...cuts.filter(x=>x>l&&x<u),u]:[l,u]
         for(let n=1;n<xs.length;n++){
-          const a=xs[n-1],b=xs[n],z=Z-j*.7,v=Z-(j+1)*.7
-          const mat=j<2&&axes.some(x=>Math.abs((a+b)/2-x)<1.02)
-          quad([X+a,level,z],[X+b,level,z],[X+b,level,v],[X+a,level,v],
-            mat?'#211d21':(i+j)%2?'#342f30':cream)
+          const a=xs[n-1],b=xs[n],z=j*.7,v=(j+1)*.7
+          if(j<2&&axes.some(x=>Math.abs((a+b)/2-x)<1.02))continue
+          // Keep the joint on the tile grid, never on a mat cut.
+          const joint='#736352',right=Math.max(a,Math.min(b,u-.008))
+          finish(a,right,z,v-.008,(i+j)%2?'#342f30':cream)
+          finish(right,b,z,v-.008,joint)
+          finish(a,b,v-.008,v,joint)
         }
+      }
+      for(const x of axes){
+        const binding='#171619'
+        for(const k of sides)finish(x+k*.99-.03,x+k*.99+.03,0,1.4,binding)
+        finish(x-.96,x+.96,0,.25,binding)
+        finish(x-.96,x+.96,1.34,1.4,binding)
+        for(let i=0;i<24;i++)finish(x-.96+i*.08,x-.96+(i+1)*.08,.25,1.34,i%2?'#302c2e':'#252226')
       }
       const root=new T.Group()
       root.position.set(X,level,Z);parent.add(root)
@@ -1183,8 +1446,13 @@ function foyer(h,X,Z){
           quad(polar(i,.72),polar(i,.76),polar(i+1,.76),polar(i+1,.72),leaf)
         }
       }
-      for(const z of [-1.58,-4.08,-7.5,-10.5])for(let i=-4;i<=4;i++){
-        const x=X+i*opening/10,y=level+H-.381
+      // Carry the painted beam rhythm through the open west bay.
+      // Fit whole panels within the clear span, short of both returns.
+      const fields=Array.from({length:9},(_,i)=>(i-4)*opening/10)
+      const count=Math.floor((extension-.4)/(opening/10))
+      for(let i=0;i<count;i++)fields.push(center+(i-(count-1)/2)*opening/10)
+      for(const z of [-1.58,-4.08,-7.5,-10.5])for(const along of fields){
+        const x=X+along,y=level+H-.381
         const p=(a,c)=>[x+a,y,Z+z+c]
         quad(p(-.48,-.126),p(.48,-.126),p(.48,.126),p(-.48,.126),vermilion)
         for(const k of [-1,0,1]){
@@ -1205,6 +1473,10 @@ function foyer(h,X,Z){
       }
       const clear=new T.MeshStandardMaterial({color:0xc4ddd9,opacity:.23,
         transparent:true,depthWrite:false,roughness:.18})
+      for(const k of sides){
+        const cover=form(root,k*bay/2,1.71,-5.408,1.11,1.7,.008,clear)
+        cover.userData.glass=true
+      }
       for(const x of lights)for(const k of sides){
         for(const [a,b] of [[1.1,2.65],[2.71,3.24]]){
           const pane=form(root,x+k*.25125,(a+b)/2,-5.6,.4575,b-a,.026,clear)

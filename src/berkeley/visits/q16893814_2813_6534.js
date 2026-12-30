@@ -215,7 +215,7 @@ export function apply(data,frame,key,i,j){
     const rim=[...curve,[half,back],[-half,back]]
     reserved.push([cx,cz,half,13])
     const boxes=[],contacts=[],windows=[],seats=[],entries=[],plans=[0,1].map(n=>({
-      id:String(n+1),building:uid,revision:2,y:n*level,floorLabel:'F'+(n+1),
+      id:String(n+1),building:uid,revision:3,y:n*level,floorLabel:'F'+(n+1),
       estimated:true,trainingEligible:false,rooms:[],doors:[],doorIds:[],features:[],
       footprints:[],furniture:[],glazingLines:[],windows:[],obstacles:[]
     }))
@@ -324,10 +324,16 @@ export function apply(data,frame,key,i,j){
     wall(0,-13,0,-13,6,3)
     wall(0,-half,0,-13,0,-18)
     wall(0,-half,6,-13,6,-18)
-    room(1,'Computer lab',-half,0,16,12)
+    room(1,'Computer lab',-half,0,16,12,'classroom')
     room(1,'Upper gallery',-10.5,0,21,12,'hall')
     room(1,'Upstairs IRC classroom',10.5,0,16,12)
+    // Keep the two existing clear openings, IDs and head heights. Return the
+    // west jambs around the wall and leave the 2 m aisle completely clear.
     for(const s of [-1,1])wall(1,s*10.5,0,s*10.5,12,7.6)
+    for(const z of [6.54,8.66])part(-10.5,z,.29,.105,level,level+2.54,frameColor)
+    part(-10.5,7.6,.29,2.2,level+2.54,level+2.65,frameColor)
+    // The threshold strip shares the floor datum.
+    part(-10.52,7.6,.37,1.98,level+.002,level+.008,stone)
     function desk(n,x,z,width,computer=false,reading=false){
       const y=n*level
       part(x,z,width,.86,y+.71,y+.8,wood)
@@ -348,12 +354,22 @@ export function apply(data,frame,key,i,j){
           for(const side of [-1,1])part(a+side*.104,z,.198,.294,y+.824,y+.836,'#f3ead4')
         }
         part(a,z-.92,.64,.48,y+.44,y+.52,'#865632')
-        if(reading||n===1&&x>10.5){
+        if(reading||n===1){
           part(a,z-1.145,.57,.042,y+.72,y+.94,wood)
           for(const t of [-1,1])part(a+t*.235,z-1.145,.04,.04,y+.47,y+.86,steel)
         }
         for(const t of [-1,1])part(a+t*.23,z-.92,.052,.41,y,y+.44,steel)
+        const lab=n===1&&x< -10.5
+        if(lab){
+          // Screens face the chairs. The non-emissive back and inset bezel
+          // stay separate from the shared room lighting.
+          part(a,z+.108,.609,.017,y+1.025,y+1.35,'#435968')
+          part(a,z+.093,.51,.013,y+1.26,y+1.29,'#9db9bc')
+          part(a+.37,z-.15,.087,.135,y+.8,y+.835,steel)
+          part(a,z-.92,.59,.43,y+.52,y+.533,'#3d5761')
+        }
         contacts.push([a,z-.92,.64,.48,y,y+.52,0])
+        if(lab)contacts.push([a,z-1.145,.57,.042,y+.52,y+.94,0])
         seats.push([a,z-.92,y])
         plans[n].furniture.push([a,z-.92,.64,.48])
       }
@@ -363,7 +379,45 @@ export function apply(data,frame,key,i,j){
       desk(0,-12,z,7.9,z!==-8.8,z===-8.8)
       desk(0,-1,z,7.9,true)
     }
+    // The six seats in each row keep their original addBench anchors.
     for(const z of [3.1,6.4,9.7])desk(1,-19,z,9.5,true)
+    // Instructor table on the east end, out of the return aisle.
+    desk(1,-12.46,10.84,2.12,true)
+    // South teaching wall, leaving a continuous front cross aisle.
+    part(-19,11.82,7.42,.13,level+.84,level+2.88,frameColor)
+    part(-19,11.74,7.24,.06,level+.94,level+2.78,'#e2e8de')
+    part(-19,11.65,7.31,.19,level+.89,level+.94,steel)
+    for(const [i,tint] of [red,steel,glass].entries())
+      part(-21.9+i*.21,11.62,.155,.038,level+.94,level+.98,tint)
+    // Charging cabinet with recessed door faces and paired pulls.
+    solid(-25.88,4.88,.87,5.4,level,level+1.07,wood)
+    plans[1].furniture.push([-25.88,4.88,.87,5.4])
+    part(-25.88,4.88,.93,5.46,level+1.07,level+1.11,edge)
+    for(let k=0;k<6;k++){
+      const z=2.64+.896*k
+      part(-25.43,z,.047,.85,level+.11,level+.99,'#8a6950')
+      part(-25.38,z+(k%2?-.31:.31),.04,.041,level+.56,level+.76,steel)
+    }
+    // Short carpet bands mark the gallery turn without spanning the stair void.
+    for(let k=0;k<4;k++)part(-9.8+k*.38,7.6,.24,1.72,level+.002,level+.006,'#81918f')
+    const fixtures=[],components=[]
+    function panel(group,floor,x,z,y){
+      const key=uid+'-'+group+'-'+fixtures.length
+      const position=[x,y,z]
+      const housing=key+'-housing'
+      part(x,z,2.22,.63,y+.034,y+.125,edge)
+      fixtures.push({position,id:key})
+      components.push({id:housing,lightSource:false,glass:false},
+        {id:key,glass:false,lightSource:true,light:{kind:'panel',position,
+          floorId:String(floor),color:'#fff1d9',control:'dusk',groupId:uid+'-'+group}})
+    }
+    for(const x of [-22.1,-16.3,-12.55])for(const z of [2.8,6.1,9.4])
+      panel('lab',2,x,z,top-.42)
+    for(const x of [-8,0,6])panel('gallery',2,x,6.8,top-.42)
+    for(const x of [-13,-6.5,0])for(const z of [-8.8,-3.5]){
+      for(const side of [-.82,.82])part(x+side,z,.026,.026,5.93,top-.24,steel)
+      panel('reading',1,x,z,5.82)
+    }
     // Upper landing turns east through the existing passage at (10.5,7.6).
     // Open side aisles extend to the presentation wall beyond the front row.
     for(const z of [3.2,6.5,9.25])desk(1,19,z,7.8)
@@ -431,7 +485,7 @@ export function apply(data,frame,key,i,j){
           [x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
       }
     }
-    const art={id:uid,name:title,plans,door,entryId:door.id,wall(){},splitContact:()=>true,
+    const art={id:uid,name:title,plans,door,components,entryId:door.id,wall(){},splitContact:()=>true,
       blockedAt(px,pz){
         return contacts.some(([a,b,w,d,lo,hi,t])=>{
           if(lo>=2||hi<.1||hi-lo<.19)return false
@@ -463,7 +517,7 @@ export function apply(data,frame,key,i,j){
         for(const [x,z,w,d,lo,hi,t] of contacts)
           kit.store.add(kit.solid(offset.x+cx+x,offset.z+cz+z,w/2,d/2,t,y+lo,y+hi,'wall'))
       },
-      drawElevation(h,{i,T,box,tri,parent,base}){
+      drawElevation(h,{i,T,box,tri,parent,base,night}){
         if(i)return true
         for(const [x,z,w,d,lo,hi,c,t] of boxes)box(cx+x,base+(hi+lo)/2,cz+z,w,hi-lo,d,t,c)
         if(offset)for(const [x,z,y] of seats){
@@ -480,6 +534,30 @@ export function apply(data,frame,key,i,j){
         glassWall.userData.lightSource=false
         glassWall.addEventListener('dispose',()=>{mat.dispose();glassWall.geometry.dispose()})
         parent.add(glassWall)
+        // One batch, two short non-shadowing pools. Nothing attached to the
+        // global scene or individual bulbs survives a block unload.
+        const emitter=new T.MeshBasicMaterial({color:'#fff1d9'})
+        const panels=new T.InstancedMesh(new T.BoxGeometry(2.09,.066,.51),emitter,fixtures.length)
+        fixtures.forEach(({position:[x,y,z]},k)=>{
+          panels.setMatrixAt(k,new T.Matrix4().makeTranslation(cx+x,base+y,cz+z))
+        })
+        panels.userData.lightSource=true
+        panels.userData.componentIds=fixtures.map(f=>f.id)
+        const pools=[[-16.3,top-.58,6.1,5.8],[-6.5,5.65,-3.5,6.6]].map(([x,y,z,r])=>{
+          const light=new T.PointLight(0xfff1d9,0,r,2)
+          light.position.set(cx+x,base+y,cz+z)
+          parent.add(light)
+          return light
+        })
+        const updateLights=()=>{
+          const dusk=night?.value??0
+          emitter.color.set('#fff1d9').multiplyScalar(.72+.95*dusk)
+          for(const light of pools)light.intensity=3+24*dusk
+        }
+        panels.onBeforeRender=updateLights
+        updateLights()
+        panels.addEventListener('dispose',()=>{panels.geometry.dispose();emitter.dispose()})
+        parent.add(panels)
         if(ground){
           function strip(length,vertex){
             for(let k=0;k<length;k++){
@@ -528,8 +606,16 @@ export function apply(data,frame,key,i,j){
       beds.push([dx+x,dz-14.12+1.8*(x/half)**2,.68+.09*(k%3)])
     }
   }
-  const planted=[]
-  for(const [u,v,h] of canopy.concat(beds,[[38,8,1],[39,8,1],[40,8,1],[38,-8,1],[39,-8,1]])){
+  // Two distinct bed heights on the administration lawn. The northern
+  // planting turns back toward the courtyard, leaving the through path open.
+  for(let k=0;k<8;k++){
+    beds.push([37.29,5.54+k*.69,.97+.15*Math.sin(k*1.6)])
+    beds.push([38.04,5.89+k*.58,.43+.08*Math.cos(k)])
+  }
+  for(let k=0;k<12;k++)beds.push([37.64,-5.93-k*.72,.45+.065*Math.cos(k*1.6)])
+  for(let k=0;k<6;k++)beds.push([38.8+k*.94,-15.48,.82+.21*Math.cos(k)])
+  const planted=[],border=[]
+  for(const [u,v,h] of canopy.concat(beds)){
     const x=X+u,z=Z+v
     if(!clear(x,z,.5,.5)||surveyed.some(([a,b])=>Math.hypot(x-a,z-b)<(h>2?3:.8)))continue
     if(reserved.some(([a,b,l,w])=>{
@@ -539,6 +625,10 @@ export function apply(data,frame,key,i,j){
       }
       return Math.abs(x-a)<l&&Math.abs(z-b)<w
     }))continue
+    if(h<2&&u>36&&u<44&&(v>4||v< -5)){
+      border.push([u,v,h])
+      continue
+    }
     planted.push([x,z])
     at(x,z).trees.push([x,z,'mapped',{kind:h>2?(v>17&&u<24?'coastOak':'tree_round_a'):'shrub',height:h}])
   }
@@ -729,7 +819,54 @@ export function apply(data,frame,key,i,j){
           }else furnish(label,a,width,sub[k]?division:4.2,depth)
         })
         const e=s*span
-        for(const t of [-1,1])solid(e,y+1.8,t*(depth+gap)/2,.21,3.6,depth-gap,sand)
+        const officeFace=main&&s===1&&n===0
+        if(officeFace){
+          // The administration frontage sits behind the east colonnade.
+          // Keep the centre clear. Separate the glass cuts from the returns.
+          function pier(a,b){
+            solid(e,1.8,(a+b)/2,.21,3.6,b-a,sand)
+            part(e+.12,.17,(a+b)/2,.045,.34,b-a,'#a2947c')
+          }
+          function lights(a,b,sill,head,count){
+            const mid=(a+b)/2,width=b-a
+            solid(e,sill/2,mid,.21,sill,width,sand)
+            solid(e,(3.6+head)/2,mid,.21,3.6-head,width,sand)
+            contacts.push([X+e,Z+mid,.088,width/2,sill,head])
+            plansWindows.push([e,a,e,b])
+            part(e+.04,sill,mid,.29,.092,width+.06,stone)
+            part(e+.03,head,mid,.24,.11,width+.04,steel)
+            for(let k=0;k<=count;k++){
+              const z=a+k*width/count
+              part(e+.045,(head+sill)/2,z,.145,head-sill,.078,'#707878')
+              if(k<count)panes.push([e,(head+sill)/2,z+width/(2*count),width/count-.055,head-sill,Math.PI/2])
+            }
+          }
+          // The shaded run behind the courtyard fence returns along the
+          // north room. Keep the existing partition at z=-4.2 in a pier.
+          pier(-depth,-10.35)
+          lights(-10.35,-4.74,.79,2.7,5)
+          pier(-4.74,-2.18)
+          for(let k=0;k<5;k++){
+            const z=-10.35+(k+.5)*1.122
+            part(e+.045,2.26,z,.125,.068,1.06,steel)
+          }
+          part(e+.19,2.82,-7.545,.48,.14,5.86,stone)
+          part(e+.155,.39,-7.545,.12,.65,5.59,'#b2a68d')
+          lights(-2.18,-gap,.39,2.39,1)
+          lights(gap,2.18,.39,2.39,1)
+          pier(2.18,4.86)
+          lights(4.86,9.42,.66,2.62,4)
+          pier(9.42,depth)
+          // Broad kick panels beneath the two sidelights, with a clear hall
+          // between the jambs through the original 2.4 metre opening.
+          for(const t of [-1,1]){
+            part(e+.115,.21,t*1.69,.035,.31,.84,red)
+            part(e+.108,1.18,t*1.69,.04,.105,.95,steel)
+            part(e+.12,1.83,t*1.69,.036,.63,.71,'#8e3d3d')
+          }
+          part(e+.04,2.42,0,.29,.085,2*gap,steel)
+          part(e+.13,2.77,0,.095,.53,4.45,'#8f8879')
+        }else for(const t of [-1,1])solid(e,y+1.8,t*(depth+gap)/2,.21,3.6,depth-gap,sand)
         if(!n){
           const label=s>0?'East entrance':'West entrance'
           entries.push({id:uid+(s>0?'-east':'-west'),x:X+e,z:Z,normal:s*Math.PI/2,length:2*gap,primary:s>0})
@@ -737,15 +874,26 @@ export function apply(data,frame,key,i,j){
           feature(label,e,0,'exit')
           features[features.length-1].id=entries[entries.length-1].id
           solid(e,y+3,0,.21,1.2,2*gap,sand)
-          for(const t of [-1,1])part(e+s*.13,1.2,t*1.8,.055,2.4,1.15,red)
+          if(!officeFace)for(const t of [-1,1])part(e+s*.13,1.2,t*1.8,.055,2.4,1.15,red)
         }else solid(e,y+1.8,0,.21,3.6,2*gap,glass)
         for(const b of [-10.8,-3.6,3.6,10.8])solid(s*(l-1.26),y+1.8,b,.55,3.6,.46,chalk)
         if(n){
-          solid(s*(l-.8),y+.5,0,.16,1,22,stone)
+          if(main&&s>0){
+            // Split the backing guard at the cast piers. Keep a full guard
+            // behind the screens and move the exposed cheeks into the slot.
+            for(const b of [-7.2,0,7.2])solid(l-.8,y+.5,b,.16,1,7.2,stone)
+            for(const t of [-1,1]){
+              solid(l-.8,y+.5,t*10.9,.16,1,.2,stone)
+              contacts.push([X+l-.8,Z+t*13.12,.055,2.12,y,y+1.08])
+              for(const z of [2.96,4.24,10.16]){
+                part(l-.41,y+.51,t*z,.88,1.02,.092,'#dbd8cf')
+              }
+            }
+          }else solid(s*(l-.8),y+.5,0,.16,1,22,stone)
           for(const t of [-1,1]){
             const d=w-11,b=t*(11+d/2)
             part(s*(l-.8),y+1.04,b,.08,.07,d,chalk)
-            for(let m=0;m<20;m++)part(s*(l-.8),y+.52,b+(m-9.5)*d/20,.05,1.04,.04,stone)
+            if(!main||s<0)for(let m=0;m<20;m++)part(s*(l-.8),y+.52,b+(m-9.5)*d/20,.05,1.04,.04,stone)
           }
         }
       }
@@ -763,7 +911,7 @@ export function apply(data,frame,key,i,j){
           doors.push([-3.2,w,2.5,0])
         }
       }
-      plans.push({building:uid,id:String(n+1),floorLabel:'F'+(n+1),revision:3,estimated:true,trainingEligible:false,y,rooms,doors,features,furniture,windows:[],glazingLines:plansWindows,footprints:[]})
+      plans.push({building:uid,id:String(n+1),floorLabel:'F'+(n+1),revision:main&&!n?5:3,estimated:true,trainingEligible:false,y,rooms,doors,features,furniture,windows:[],glazingLines:plansWindows,footprints:[]})
     }
     solid(0,3*H-.14,0,2*l,.28,2*w,stone)
     // Flat membrane with seams, edge coping and raised equipment curbs.
@@ -773,7 +921,60 @@ export function apply(data,frame,key,i,j){
     }
     for(let k=-10;k<=10;k++)part(k*3.2,3*H+.012,0,.022,.023,2*w-.6,'#bdbbb2')
     if(!main){
-      for(let n=1;n<=3;n++)solid(-3.5,n*H-.14,w+1.5,2*l-21,.28,3,stone)
+      // B's stepped south frontage. Use the existing slab limits including
+      // the recess at the east end. The A link lands at B-local x=6.
+      const left=-l+7,right=l-14,face=w+3
+      const bays=8,step=(right-left)/bays
+      // The east end of the courtyard has deeper white punched bays.
+      // Follow both slab edges, with one narrow bay turning the corner.
+      function screenRun(start,end,z,count,turn=false){
+        const pitch=(end-start)/count
+        function cast(a,y,b,width,height,depth){
+          if(turn)solid(z-b,y,a,depth,height,width,chalk)
+          else solid(a,y,z+b,width,height,depth,chalk)
+        }
+        for(let n=1;n<3;n++){
+          const y=n*H,mid=(start+end)/2
+          cast(mid,y+.386,0,end-start,1.292,.22)
+          cast(mid,y+H-.41,.045,end-start,.31,.31)
+          for(let k=0;k<=count;k++){
+            const a=start+k*pitch+(k===0?.115:k===count?-.115:0)
+            cast(a,y+H/2+.22,.015,.23,H-1.61,.42)
+          }
+        }
+      }
+      screenRun(right-2*step,right,face+.055,4)
+      screenRun(w+.14,face-.08,right+.12,1,true)
+      screenRun(right,l,w+.025,4)
+      for(let k=0;k<=bays;k++){
+        const a=left+.24+(right-left-.48)*k/bays
+        solid(a,1.5*H,face-.43,.47,3*H,.51,chalk)
+      }
+      for(let n=1;n<=3;n++){
+        const y=n*H
+        solid(-3.5,y-.14,w+1.5,2*l-21,.28,3,stone)
+        part(-3.5,y-.28,face-.1,right-left,.56,.21,chalk)
+        for(let k=0;k<bays;k++){
+          const a=left+(k+.5)*step
+          part(a,y-.34,w+1.46,.28,.27,2.9,stone)
+        }
+        if(n===3){
+          part(-3.5,y+.13,face-.15,right-left+.13,.26,.32,chalk)
+          continue
+        }
+        // Outer rail returns stop at the same two 2.6 m bridge openings.
+        for(const [start,end] of twin?[[left,4.7],[7.3,right]]:[[left,right]]){
+          const length=end-start,mid=(end+start)/2
+          solid(mid,y+.99,face-.18,length,.086,.096,steel)
+          part(mid,y+.11,face-.18,length,.07,.08,steel)
+          const posts=Math.ceil(length/.31)
+          for(let k=0;k<=posts;k++)
+            part(start+k*length/posts,y+.54,face-.18,.039,.9,.04,steel)
+        }
+        for(const a of [left+.08,right-.08]){
+          solid(a,y+.51,w+1.45,.16,1.02,2.9,chalk)
+        }
+      }
     }
     for(const [a,b,width,d,h] of main?[[-11,5,10,9,1.6],[16,1,5,4,.85],[24,-4,3,3,1]]:[[10,0,6,5,1.3],[-13,1,7,4,1]]){
       part(a,3*H+h/2,b,width,h,d,shadow)
@@ -782,8 +983,37 @@ export function apply(data,frame,key,i,j){
     if(main){
   for(const s of [-1,1]){
     for(const b of [-7.2,0,7.2]){
-      part(s*35.21,7.27,b,.34,7.15,5.88,chalk)
-      part(s*35.4,4.55,b,.06,1.63,5.84,'#e8e5dc')
+      if(s<0){
+        part(-35.21,7.27,b,.34,7.15,5.88,chalk)
+        part(-35.4,4.55,b,.06,1.63,5.84,'#e8e5dc')
+      }else{
+        // Three projecting concrete screens. Leave the slot between each
+        // pair open through both levels to the original circulation deck.
+        part(l+.17,7.27,b,.34,7.15,5.88,chalk)
+        part(l+.36,4.55,b,.06,1.63,5.84,'#e8e5dc')
+        for(const side of [-1,1]){
+          part(l-.38,7.27,b+side*2.855,.78,7.15,.17,'#deddd4')
+        }
+        part(l-.38,10.74,b,.78,.21,5.86,stone)
+        part(l-.38,3.78,b,.78,.17,5.86,stone)
+      }
+    }
+    if(s>0){
+      // The gallery setbacks expose the entire soffit on the street side.
+      // Continue the roof slab beyond the deep screens and form a perimeter beam.
+      const roof=3*H
+      part(l+.63,roof-.14,0,1.26,.28,2*w,chalk)
+      part(l+1.16,roof-.28,0,.2,.56,2*w,chalk)
+      for(const side of [-1,1])part(l-1.3,roof-.31,side*(w-.13),4.92,.46,.24,chalk)
+      for(let k=-15;k<=15;k++){
+        part(l-.97,roof-.418,k,4.06,.27,.115,stone)
+      }
+      for(let k=0;k<4;k++)part(l+.75-k,roof-.425,0,.115,.28,2*w,stone)
+      // Return the four piers to the cap beam across the shadow slots.
+      for(const z of [-10.8,-3.6,3.6,10.8]){
+        solid(l-.545,roof/2-.26,z,.89,roof-.52,.43,chalk)
+        for(const n of [1,2])part(l-.47,n*H-.21,z,1.15,.42,1.62,stone)
+      }
     }
     // Exposed ribs under the projecting slab.
     for(let a=-14;a<=14;a++)part(s*34.3,3.5,a,2.97,.18,.09,stone)
@@ -794,14 +1024,6 @@ export function apply(data,frame,key,i,j){
     part(L+6,9.14,b,.17,.17,.17,'#b89957')
   }
 
-      // Shallow cast bands and radial motif in the east spandrels.
-      for(const t of [-1,1]){
-        for(let m=0;m<12;m++){
-          const angle=m*Math.PI/6
-          for(let k=1;k<=6;k++)part(35.46,4.55+k*.11*Math.sin(angle),t*7.2+k*.14*Math.cos(angle),.06,.12,.15,stone)
-        }
-        for(const h of [3.87,5.22])part(35.46,h,t*7.2,.06,.066,5.72,stone)
-      }
 
     }
     for(const [n,p] of plans.entries()){
@@ -817,6 +1039,46 @@ export function apply(data,frame,key,i,j){
     }
     if(main&&quad){
       for(const t of [-1,1])for(const b of [18.2,24.9])solid(-3+t*1.52,1.66,b,.33,3.98,.33,chalk)
+    }
+    // Grounded steel courtyard screen, set back from the existing centre walk.
+    // One set of post intervals supplies both visible bays and contacts.
+    const screen=main&&clear(X+37,Z-10,.6,4.42)
+    const fenceX=36.95,firstPost=-5.67,bayLength=2.16
+    // Stone marker beside the southern flagstaff. The paving and contact
+    // use the same station, clear of the main ramp and both sockets.
+    const mx=l+6,mz=3.56,marker=main&&clear(X+mx,Z+mz,1.35,1.04)
+    function forecourt(emit){
+      if(main&&ground&&border.some(([x])=>Math.abs(x-39.74)<.01)){
+        const y=ground(X+39.74,Z-15.48)
+        emit(39.74,-15.48,.55,.55,y-.05,y+1.87,null,true)
+      }
+      if(marker&&ground){
+        const y=height(mx,mz)
+        emit(mx,mz,.71,1.44,y-.13,y+1.14,null,true)
+        emit(mx,mz,.83,1.56,y-.15,y+.14,'#68635b',false)
+        emit(mx,mz,.66,1.39,y+.14,y+1.09,'#625d55',false)
+        emit(mx,mz,.71,1.44,y+1.09,y+1.14,'#827969',false)
+        emit(mx+.339,mz,.024,1.18,y+.24,y+.99,'#383631',false)
+        for(const t of [-1,1])for(const h of [.29,.94])
+          emit(mx+.356,mz+t*.53,.017,.026,y+h,y+h+.026,'#b19b6f',false)
+      }
+      if(!screen||!ground)return
+      const foot=z=>ground(X+fenceX,Z+z)
+      for(let k=0;k<=4;k++){
+        const z=firstPost-k*bayLength,y=foot(z)
+        emit(fenceX,z,.1,.1,y-.13,y+2.07,'#797d79',false)
+        if(k===4)continue
+        const middle=z-bayLength/2,b=foot(middle)
+        emit(fenceX,middle,.085,bayLength,b-.1,b+2.01,null,true)
+        for(const h of [.12,1.97])emit(fenceX,middle,.064,bayLength,b+h,b+h+.058,steel,false)
+        for(let j=1;j<14;j++){
+          const at=z-j*bayLength/14
+          emit(fenceX,at,.03,.03,Math.min(foot(at)+.09,b+.12),b+1.98,'#898c87',false)
+        }
+      }
+      const z=firstPost-1.03,y=foot(z)
+      emit(fenceX+.066,z,.035,1.36,y+.81,y+1.86,stone,false)
+      emit(fenceX+.088,z,.015,1.22,y+1.68,y+1.76,'#57727a',false)
     }
     let base,ground,origin
     function bridge(emit){
@@ -851,7 +1113,12 @@ export function apply(data,frame,key,i,j){
     }
     return {id:uid,name:title,door,plans,entryId:door.id,
       wall(){},splitContact:()=>true,
-      blockedAt(x,z){return contacts.some(([a,b,w,d,lo,hi])=>lo<2&&hi>.28&&hi-lo>.2&&Math.abs(x-a)<w&&Math.abs(z-b)<d)},
+      blockedAt(x,z){
+        if(main&&Math.abs(x-X-39.74)<.275&&Math.abs(z-Z+15.48)<.275&&
+           border.some(([u])=>Math.abs(u-39.74)<.01))return true
+        if(marker&&Math.abs(x-X-mx)<.355&&Math.abs(z-Z-mz)<.72)return true
+        if(screen&&Math.abs(x-X-fenceX)<.055&&z-Z<=firstPost&&z-Z>=firstPost-4*bayLength)return true
+        return contacts.some(([a,b,w,d,lo,hi])=>lo<2&&hi>.28&&hi-lo>.2&&Math.abs(x-a)<w&&Math.abs(z-b)<d)},
       walkAt(px,pz){
         if(base==null)return
         const x=px-X,z=pz-Z
@@ -873,6 +1140,9 @@ export function apply(data,frame,key,i,j){
         for(const e of entries)host.doors.push({...e,y:base})
         if(!kit.store)return
         const o=kit.offset,y=o.y+base
+        forecourt((x,z,w,d,lo,hi,c,contact)=>{
+          if(contact)kit.store.add(kit.solid(o.x+X+x,o.z+Z+z,w/2,d/2,0,o.y+lo,o.y+hi,'wall'))
+        })
         bridge((x,z,w,d,lo,hi)=>kit.store.add(kit.solid(o.x+x,o.z+z,w/2,d/2,0,y+lo,y+hi,'wall')))
         for(const [x,z,w,d,lo,hi] of contacts)
           kit.store.add(kit.solid(o.x+x,o.z+z,w,d,0,y+lo,y+hi,'wall'))
@@ -880,6 +1150,9 @@ export function apply(data,frame,key,i,j){
       drawElevation(h,{i,T,box,tri,parent,base:datum}){
         if(i)return true
         for(const [x,y,z,w,height,d,t,color] of boxes)box(x,datum+y,z,w,height,d,t,color)
+        forecourt((x,z,w,d,lo,hi,c,contact)=>{
+          if(!contact)box(X+x,(lo+hi)/2,Z+z,w,hi-lo,d,0,c)
+        })
         bridge((x,z,w,d,lo,hi,c)=>box(x,datum+(lo+hi)/2,z,w,hi-lo,d,0,c))
         if(origin)for(const [x,y,z,width,s] of seats){
           const matrix=new T.Matrix4().makeRotationY(s>0?0:Math.PI)
@@ -889,7 +1162,10 @@ export function apply(data,frame,key,i,j){
         }
         const material=new T.MeshPhongMaterial({color:0x82a6af,transparent:true,opacity:.32,depthWrite:false})
         const windows=new T.InstancedMesh(new T.BoxGeometry(1,1,.05),material,panes.length)
-        panes.forEach(([x,y,z,w,h],m)=>windows.setMatrixAt(m,new T.Matrix4().makeScale(w,h,1).setPosition(X+x,datum+y,Z+z)))
+        panes.forEach(([x,y,z,w,h,yaw=0],m)=>{
+          const matrix=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w,h,1))
+          windows.setMatrixAt(m,matrix.setPosition(X+x,datum+y,Z+z))
+        })
         windows.userData.glass=true
         windows.userData.lightSource=false
         windows.addEventListener('dispose',()=>{material.dispose();windows.geometry.dispose()})
@@ -907,10 +1183,204 @@ export function apply(data,frame,key,i,j){
               tri(p,q,r,color);tri(r,q,t,color)
             }
           }
-          for(const s of [-1,1])if(!main||!irc||s>0)path(s*l,0,s*(l+5),0,3.2,stone,.022)
+          for(const s of [-1,1])if(!main||(!irc&&s<0))path(s*l,0,s*(l+5),0,3.2,stone,.022)
           if(main){
-            for(const s of [-1,1])path(l,s*7.7,50,s*7.7,11.9,'#839454',.014)
-            path(l+5,0,48,0,3.2,stone,.036)
+            // One site mesh for the photographed beds. No survey IDs.
+            if(border.length){
+              const verts=[],tones=[],colours=new Map()
+              function face(a,b,c,t){
+                if(!colours.has(t))colours.set(t,new T.Color(t))
+                const {r,g,b:blue}=colours.get(t)
+                verts.push(...a,...b,...c)
+                for(let k=0;k<3;k++)tones.push(r,g,blue)
+              }
+              function taper(a,b,r,s,c){
+                const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)||1
+                const u=dz/d||(!dx?1:0),v=-dx/d
+                const at=(p,w)=>[p[0]+u*w,p[1],p[2]+v*w]
+                if(r)face(at(a,r),at(a,-r),at(b,s),c)
+                if(s)face(at(a,-r),at(b,-s),at(b,s),c)
+              }
+              for(const [x,z,h] of border){
+                const y=ground(X+x,Z+z)+.048
+                const p=(a,b,c)=>[X+x+a,y+b,Z+z+c]
+                const ray=(angle,rise,r)=>p(Math.cos(angle)*r,rise,Math.sin(angle)*r)
+                const phase=3*x+7*z
+                if(z>0&&x<37.8){
+                  // Clipped waxleaf privet. Flatter top and close-packed
+                  // opposite leaves on the terminal shoots.
+                  const ring=(k,j)=>{
+                    const a=k*Math.PI/4+.39
+                    const f=v=>Math.sign(v)*Math.sqrt(Math.abs(v))
+                    return p(.45*f(Math.cos(a))*[.69,1,.89][j],[-.04,h*.69,h*.96][j],.44*f(Math.sin(a)))
+                  }
+                  for(let k=0;k<8;k++){
+                    for(let j=0;j<2;j++){
+                      const c=j?'#46642c':'#304925'
+                      face(ring(k,j),ring(k+1,j),ring(k,j+1),c)
+                      face(ring(k+1,j),ring(k+1,j+1),ring(k,j+1),c)
+                    }
+                    face(ring(k,2),ring(k+1,2),p(0,h,0),'#557333')
+                  }
+                  for(let k=0;k<24;k++){
+                    const a=phase+k*2.4,b=h*(.55+.43*Math.sin(k*5)**2)
+                    const start=ray(a,b,.37),tip=ray(a,b+.105,.51)
+                    taper(start,tip,.012,.005,'#486125')
+                    for(const t of [-1,1]){
+                      const mid=ray(a+t*.09,b+.075,.491),end=ray(a+t*.17,b+.113,.54)
+                      taper(start,mid,0,.032,'#54712a')
+                      taper(mid,end,.032,0,k%3?'#668539':'#78943f')
+                    }
+                  }
+                }else if(z>0){
+                  // Arching strap leaves emerge from basal fans.
+                  for(let k=0;k<29;k++){
+                    const a=phase+k*2.4,r=.27+.135*Math.sin(k*9),rise=h*(1.18-r)
+                    const base=ray(a,-.055,.04),mid=ray(a,rise*.8,r*.4)
+                    const bend=ray(a,rise,r*.76),tip=ray(a,rise*(1.24-r*1.52),r*1.16)
+                    const c=['#677b2c','#809237','#586f22'][k%3]
+                    taper(base,mid,.021,.036,c)
+                    taper(mid,bend,.036,.026,c)
+                    taper(bend,tip,.026,0,c)
+                  }
+                }
+                else if(x<38){
+                  // Lavender mounds and long, fine spikes along the fence.
+                  for(let k=0;k<32;k++){
+                    const a=phase+k*2.4,r=.11+.24*Math.abs(Math.sin(k*13))
+                    const c=k%2?'#838c72':'#737f64',b=h*(1-r)
+                    const m=ray(a,b*.65,r*.76),end=ray(a,b,r)
+                    taper(ray(a,-.055,.043),m,.023,.046,c)
+                    taper(m,end,.046,.002,c)
+                    if(k%3===0){
+                      const top=ray(a,b+.17,r+.041)
+                      taper(m,top,.009,.004,'#929873')
+                      taper(top,ray(a,b+.248,r+.054),.015,.008,k%2?'#94839f':'#807393')
+                    }
+                  }
+                }else{
+                  // Low Japanese mock orange with leaves whorled at shoot tips.
+                  for(let k=0;k<26;k++){
+                    const a=phase+k*2.4,r=.57*Math.sqrt((k+.5)/26),b=h*(1.02-r*.86)
+                    const start=ray(a,-.06,r*.34),mid=ray(a,b*.73,r*.9),tip=ray(a,b,r)
+                    taper(start,mid,.064,.137,'#374925')
+                    taper(mid,tip,.137,.042,'#48612f')
+                    for(let j=0;j<6;j++){
+                      const t=a+j*1.047,leaf=rise=>[tip[0]+Math.cos(t)*rise,tip[1]+rise*.54,tip[2]+Math.sin(t)*rise]
+                      const c=['#6c803a','#546f2e','#839544'][j%3]
+                      taper(tip,leaf(.093),.008,.039,c)
+                      taper(leaf(.093),leaf(.126),.039,.017,c)
+                    }
+                  }
+                  // A small flowering multi-stem crown above the return.
+                  if(Math.abs(x-39.74)<.01){
+                    function limb(a,b,r,s){
+                      const ring=(v,d,k)=>[v[0]+d*Math.cos(k*Math.PI/3),v[1],v[2]+d*Math.sin(k*Math.PI/3)]
+                      for(let k=0;k<6;k++){
+                        const c=k%2?'#a68b73':'#87705d'
+                        face(ring(a,r,k),ring(a,r,k+1),ring(b,s,k),c)
+                        face(ring(b,s,k),ring(b,s,k+1),ring(a,r,k+1),c)
+                      }
+                    }
+                    for(let i=0;i<4;i++){
+                      const a=i*1.571+.24,fork=ray(a,1.58+.17*i,.36)
+                      limb(ray(a,-.09,.08),fork,.082,.046)
+                      for(let j=0;j<5;j++){
+                        const t=a+(j-2)*.39,r=.66+.245*j
+                        const elbow=ray(t,2.42+.15*i,r*.7)
+                        const end=ray(t,3.68+.38*Math.sin(i*3+j)-.41*r,r)
+                        limb(fork,elbow,.037,.023)
+                        limb(elbow,end,.023,.011)
+                        for(let k=0;k<19;k++){
+                          const ang=k*2.4+t,reach=.14+.39*Math.sin(k*7)**2
+                          const shoot=v=>[end[0]+v*Math.cos(ang),end[1]+v*(.73+.45*Math.cos(k)),end[2]+v*Math.sin(ang)]
+                          const tip=shoot(reach)
+                          taper(end,shoot(reach*.64),.024,.112,'#3c5729')
+                          taper(shoot(reach*.64),tip,.112,.013,'#647d39')
+                          if(k%4===0){
+                            taper(tip,shoot(reach+.096),.027,.068,'#a24564')
+                            taper(shoot(reach+.096),shoot(reach+.22),.068,.008,'#ce6a82')
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+              const geo=new T.BufferGeometry()
+              geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+              geo.setAttribute('color',new T.Float32BufferAttribute(tones,3))
+              geo.computeVertexNormals()
+              const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+              const planting=new T.Mesh(geo,mat)
+              planting.userData.glass=false
+              planting.userData.lightSource=false
+              planting.addEventListener('dispose',()=>{geo.dispose();mat.dispose()})
+              parent.add(planting)
+            }
+            // East forecourt. Open up the apron under both mast bases and
+            // follow the rounded lawn returns visible from Oak Grove Drive.
+            const sections=[[l,5.1],[l+1.15,5.1],[l+2,4.3],[l+3,3.13],
+              [l+4,2.73],[l+5,2.71],[l+6,2.71],[l+7,2.71],[l+8,2.35],
+              [l+9,1.78],[45.55,1.62],[46,1.83],[46.55,2.12],[47,2.14],[47.55,1.88],[48,1.6]]
+            function verge(x,z){
+              // Match the existing centre ramp and fade back to the lawn.
+              const blend=Math.min(1,Math.max(0,(Math.abs(z)-1.6)/2))
+              return height(x,z)*(1-blend)+ground(X+x,Z+z)*blend
+            }
+            function strip(a,b,c,d,tint,lift){
+              const point=([x,z])=>[X+x,verge(x,z)+lift,Z+z]
+              const p=point(a),q=point(b),r=point(c),s=point(d)
+              tri(p,q,r,tint);tri(r,q,s,tint)
+            }
+            for(let k=1;k<sections.length;k++){
+              const [a,u]=sections[k-1],[b,v]=sections[k]
+              for(const t of [-1,1]){
+                const bands=[[[0,0],[1.57,1.57],k%2?'#d3c5af':'#d6c9b4'],
+                  [[1.57,1.57],[1.6,1.6],'#a89980'],[[1.6,1.6],[u,v],'#cfc1ab'],
+                  [[u,v],[u+.09,v+.09],'#b5ab98'],[[u+.09,v+.09],[7,7],'#84904f'],
+                  [[7,7],[13.65,13.65],'#82904e']]
+                for(const [[p,q],[r,s],color] of bands){
+                  const near=t>0?[a,p]:[a,-r],far=t>0?[b,q]:[b,-s]
+                  strip(near,t>0?[a,r]:[a,-p],far,t>0?[b,s]:[b,-q],color,.028)
+                }
+              }
+              if(k%2===0)for(const side of [-1,1]){
+                const left=side<0?-u:0,right=side<0?0:u
+                strip([a,left],[a,right],[a+.024,left],[a+.024,right],'#9e927e',.037)
+              }
+            }
+            if(marker){
+              const edge=[[mx-1.38,2.74],[mx-.94,4.22],[mx-.69,4.59],
+                [mx+.69,4.59],[mx+.94,4.22],[mx+1.38,2.74]]
+              for(let j=1;j<edge.length;j++){
+                const [a,b]=edge[j-1],[c,d]=edge[j]
+                strip([a,2.61],[a,b],[c,2.61],[c,d],'#c5b8a4',.043)
+                strip([a,b],[a,b+.07],[c,d],[c,d+.07],'#ab9e8c',.044)
+              }
+            }
+            // Mulch and low concrete edges follow the outer side of the walk.
+            for(const [x,z,d,width] of [[37.59,5.08,5.94,1.73],[37.68,-14.58,9.05,1.12]]){
+              const count=Math.ceil(d/.64)
+              for(let j=0;j<count;j++){
+                const a=z+j*d/count,b=z+(j+1)*d/count,left=x-width/2,right=x+width/2
+                strip([left,a],[left,b],[right,a],[right,b],'#6f5a43',.052)
+                strip([right,a],[right,b],[right+.105,a],[right+.105,b],stone,.059)
+              }
+            }
+            // Cast sockets, base collars and the exposed return line on each pole.
+            for(const side of [-1,1]){
+              const x=l+6,z=side*2.1,y=verge(x,z)
+              box(X+x,y+.075,Z+z,.46,.15,.46,0,stone)
+              box(X+x,y+.18,Z+z,.23,.09,.23,0,steel)
+              box(X+x+.077,(datum+9+y+.6)/2,Z+z,.013,Math.max(.01,datum+9-y-.6),.013,0,'#cec8ba')
+              box(X+x+.075,y+.63,Z+z,.09,.185,.035,0,steel)
+            }
+            for(const side of [-1,1]){
+              const north=side<0
+              strip([48,north?-13.65:1.6],[48,north?-1.6:13.65],
+                [50,north?-13.65:4.15],[50,north?-1.6:13.65],'#82904e',.012)
+            }
             path(48,0,53.6,7.9,3.2,stone,.036)
             path(48,0,52,-19,2.8,stone,.031)
             path(52,-19,53.6,-44,2.8,stone,.031)
@@ -922,6 +1392,138 @@ export function apply(data,frame,key,i,j){
           }
         }
         if(!main)return true
+      // The two mast centres and bases belong to the original forecourt.
+      // Cut a folded cloth grid from each hoist. The free edge hangs in light air.
+      for(const us of [true,false]){
+        const tex=document.createElement('canvas')
+        tex.width=760;tex.height=400
+        const g=tex.getContext('2d')
+        g.fillStyle='#f8f6ef';g.fillRect(0,0,760,400)
+        function star(x,y,r){
+          g.beginPath()
+          for(let k=0;k<10;k++){
+            const angle=k*Math.PI/5-Math.PI/2,d=k%2?r*.382:r
+            g.lineTo(x+Math.cos(angle)*d,y+Math.sin(angle)*d)
+          }
+          g.closePath();g.fill()
+        }
+        if(us){
+          g.fillStyle='#b31942'
+          for(let k=0;k<13;k+=2)g.fillRect(0,k*400/13,760,400/13+.3)
+          g.fillStyle='#223660';g.fillRect(0,0,304,2800/13)
+          g.fillStyle='#fff'
+          for(let k=0;k<9;k++)for(let j=0;j<6-k%2;j++)
+            star((j+.5+.5*(k%2))*304/6,(k+1)*280/13,12.3)
+        }else{
+          g.fillStyle='#b71234';star(88,68,38);g.fillRect(0,333,760,67)
+          g.fillStyle='#526344';g.beginPath();g.ellipse(391,257,235,10,0,0,2*Math.PI);g.fill()
+          g.fillStyle='#633b27'
+          g.fill(new Path2D('M167 191 L184 177 195 156 211 146 Q204 128 223 139 L252 130 Q296 67 353 103 Q408 126 465 115 Q563 97 577 160 L575 207 599 246 544 247 523 207 489 245 441 247 461 229 476 191 Q395 212 349 193 L316 243 263 248 281 230 298 182 266 199 233 187 197 202 173 198 Z'))
+          g.fillStyle='#34261d';g.font='bold 43px serif';g.textAlign='center'
+          g.fillText('CALIFORNIA REPUBLIC',380,314,686)
+        }
+        const texture=new T.CanvasTexture(tex)
+        texture.colorSpace=T.SRGBColorSpace
+        const cloth=new T.PlaneGeometry(1,1,24,8)
+        const vertices=cloth.attributes.position
+        const mastZ=us?-2.1:2.1,drop=us?2.32:1.72
+        for(let k=0;k<vertices.count;k++){
+          const u=vertices.getX(k)+.5,v=.5-vertices.getY(k)
+          const fold=Math.sin(10*v+3.3*u)*.13+Math.sin(16*v-2*u)*.048
+          vertices.setXYZ(k,.065+u*(.45+.38*v)+fold*u,
+            -.02-1.2*v-drop*u*(.67+.09*v)+.055*u*Math.sin(8*u+3*v),
+            -u*(1.02-.72*v)+u*.14*Math.sin(u*6+4*v))
+        }
+        cloth.computeVertexNormals()
+        const fabric=new T.MeshPhongMaterial({map:texture,side:T.DoubleSide,shininess:3})
+        const flag=new T.Mesh(cloth,fabric)
+        flag.position.set(X+l+6,datum+(us?9:8.47),Z+mastZ)
+        flag.userData.glass=false
+        flag.userData.lightSource=false
+        flag.addEventListener('dispose',()=>{texture.dispose();fabric.dispose();cloth.dispose()})
+        parent.add(flag)
+      }
+      // On the east face, screen-right points north (decreasing local z).
+      // Shallow relief ribs and cut-through corner screens share one box batch.
+      const ribs=[]
+      function rib(x,z,y,u,v,width,projection,color){
+        const length=Math.hypot(u-z,v-y)
+        if(length<.001)return
+        const m=new T.Matrix4().makeRotationX(-Math.atan2(v-y,u-z))
+        m.scale(new T.Vector3(projection,width,length+.003))
+        m.setPosition(X+x,datum+(y+v)/2,Z+(z+u)/2)
+        ribs.push([m,color])
+      }
+      function line(side,points,width=.044){
+        for(let k=1;k<points.length;k++){
+          const [a,b]=points[k-1],[c,d]=points[k]
+          rib(l+.414,side*7.2-a,4.55+b,side*7.2-c,4.55+d,width,.06,'#d2cfc1')
+        }
+      }
+      function oval(side,x,y,rx,ry){
+        line(side,Array.from({length:33},(_,i)=>{
+          const a=i*Math.PI/16
+          return [x+rx*Math.cos(a),y+ry*Math.sin(a)]
+        }))
+      }
+      // South panel: low sun at the outer edge with tapered radiating channels.
+      for(const r of [.2,.31,.43])oval(1,-2.09,-.04,r,r)
+      for(let n=0;n<16;n++){
+        const a=n*Math.PI/8,c=Math.cos(a),s=Math.sin(a)
+        const end=Math.min(c>0?1.5:.74/Math.max(.01,-c),.68/Math.max(.01,Math.abs(s)))
+        line(1,[[ -2.09+.44*c,-.04+.44*s],[-2.09+end*c,-.04+end*s]],.034)
+      }
+      line(1,[[-1.37,.66],[-.62,.12],[.08,.06],[.46,-.54],[1.1,-.57],[1.54,-.24],[2.32,-.29],[2.71,.53]])
+      line(1,[[-.99,.68],[.22,.66],[.63,.27],[1.03,.17],[1.48,.62],[2.62,.64]])
+      line(1,[[-1.29,-.64],[-.6,-.28],[-.05,-.3],[.18,-.66]])
+      oval(1,1.98,.04,.33,.43)
+      // North panel: large disc at far right with a stepped ribbon.
+      oval(-1,1.9,.02,.83,.66)
+      oval(-1,1.9,.02,.09,.09)
+      oval(-1,.73,-.12,.085,.085)
+      line(-1,[[-2.8,.53],[-2.1,.57],[-1.7,.21],[-1.14,.22],[-.79,.5],[.76,.5],[1.16,.67],[2.41,.67],[2.78,.46]])
+      line(-1,[[-2.77,-.5],[-2.01,-.56],[-1.61,-.09],[-1.14,-.08],[-.78,-.31],[.18,-.34],[.44,-.06],[1.11,-.06]])
+      line(-1,[[-2.74,.08],[-2.24,-.2],[-1.85,.56],[-1.19,.58],[-.89,.28],[.87,.28],[1.24,.4],[2.39,.4]])
+      for(const t of [-1,1]){
+        for(const h of [-.78,.78])line(t,[[-2.86,h],[2.86,h]],.029)
+        for(const n of [1,2]){
+          const y=n*H+.03,start=t*13.12-2.12,x=l-.8
+          // Four framed, pierced panels across each exposed gallery end.
+          // Two offset sets of diagonal flat bars cross an open centre.
+          for(let j=0;j<=4;j++){
+            const z=start+j*1.06
+            rib(x,z,y-.12,z,y+1,.046,.088,chalk)
+            if(j===4)continue
+            const bar=(a,b,c,d,offset=0)=>rib(x+offset,z+a,y+b,z+c,y+d,.027,.034,chalk)
+            for(const h of [.055,.84,.94])bar(0,h,1.06,h)
+            for(const u of [.09,.97])bar(u,-.08,u,1)
+            for(let k=1;k<=5;k++){
+              const a=k/6
+              bar(0,a,1.06*(1-a),1,.027)
+              bar(1.06*(1-a),0,1.06,a,.027)
+            }
+            for(const a of [.25,.66]){
+              bar(0,a,1.06*a,0,-.022)
+              bar(1.06*a,1,1.06,a,-.022)
+            }
+            bar(.07,.93,.99,.07,-.022)
+            bar(.14,.44,.52,.07)
+            bar(.52,.07,.91,.44)
+            bar(.91,.44,.52,.83)
+            bar(.52,.83,.14,.44)
+          }
+          rib(x,start,y-.09,start+4.24,y-.09,.072,.09,chalk)
+        }
+      }
+      const relief=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshPhongMaterial(),ribs.length)
+      ribs.forEach(([m,tint],index)=>{
+        relief.setMatrixAt(index,m)
+        relief.setColorAt(index,new T.Color(tint))
+      })
+      relief.userData.glass=false
+      relief.userData.lightSource=false
+      relief.addEventListener('dispose',()=>{relief.geometry.dispose();relief.material.dispose()})
+      parent.add(relief)
       const canvas=document.createElement('canvas')
       canvas.width=1536
       canvas.height=432
@@ -938,7 +1540,7 @@ export function apply(data,frame,key,i,j){
       const map=new T.CanvasTexture(canvas)
       map.colorSpace=T.SRGBColorSpace
       const sign=new T.Mesh(new T.PlaneGeometry(5.78,1.6),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
-      sign.position.set(X+35.445,datum+4.55,Z)
+      sign.position.set(X+l+.405,datum+4.55,Z)
       sign.rotation.y=Math.PI/2
       sign.userData.lightSource=false
       sign.addEventListener('dispose',()=>{map.dispose();sign.material.dispose();sign.geometry.dispose()})

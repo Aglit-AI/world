@@ -12,7 +12,7 @@ function play(list, o) {
   const jumps = o.jumps || [];
   for (let n = 0; n < (o.secs || 3) * 60; n++) {
     const T = n * DT, w = o.wish ? o.wish(T, b) : [0, 1], l = Math.hypot(w[0], w[1]), wx = l ? w[0] / l : 0, wz = l ? w[1] / l : 0, press = jumps[jumpNo] !== undefined && (typeof jumps[jumpNo] === 'function' ? jumps[jumpNo](b, T) : T >= jumps[jumpNo]); if (press) jumpNo++;
-    const sp = o.speed || 5.4; t += DT; const i = { wx, wz, wm: l ? 1 : 0, mx: o.mx || 0, mz: o.mz !== undefined ? o.mz : l ? 1 : 0, base, vx: v.x, vz: v.z, vy: v.y, jump: press, drop: !!(o.drop && o.drop(T, M.now)), t, hands: o.hands !== false, breath };
+    const sp = o.speed || 5.4; t += DT; const i = { walkUp: o.walkUp, wx, wz, wm: l ? 1 : 0, mx: o.mx || 0, mz: o.mz !== undefined ? o.mz : l ? 1 : 0, base, vx: v.x, vz: v.z, vy: v.y, jump: press, drop: !!(o.drop && o.drop(T, M.now)), t, hands: o.hands !== false, breath };
     const r = M.step(DT, i, b);
     if (r) { breath -= r.cost || 0; if (!r.done) seen.add(r.anim); if (base !== r.base) { base = r.base; t = 0; } if (r.done) { v.x = r.vx; v.y = r.vy; v.z = r.vz; } }
     else {
@@ -26,6 +26,16 @@ function play(list, o) {
   return { b, base, seen: [...seen].join('+'), maxY, inside, said, breath, jumped };
 }
 const wall = (h, thick = 0.5, z = 0) => [box(0, z, 5, thick / 2, 0, -Infinity, h)];
+
+console.log('\nWalk-up wall crossings');
+for (const height of [1.6, 2.4, 5]) {
+  for (const thickness of [.05, .08, .10, .12, .20, .50]) {
+    const run = play(wall(height, thickness), { walkUp: .4, secs: 5 });
+    ok(`cross ${height} m wall, ${thickness} m thick`,
+      run.seen === 'climb+pull' && !run.said.length && !run.inside &&
+      run.b.z > 1 && run.base === 'ground' && run.b.y === 0);
+  }
+}
 
 console.log('\nLow things');
 let r = play(wall(0.3), {}); ok('a stair height is walked over', r.b.z > 3 && r.seen === '' && !r.inside, r.b.z.toFixed(1));

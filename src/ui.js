@@ -625,6 +625,9 @@ function buildHud() {
     ACT.launch(button.dataset.menu);
   });
   // interaction prompt doubles as a button (mouse without pointer lock, touch)
+  hud.choices = document.createElement('div');
+  hud.choices.className = 'hud-choices scroll';
+  hud.prompt.after(hud.choices);
   bindVirtual(hud.prompt, 'interact');
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
   buildWorldLayer();
@@ -721,6 +724,43 @@ function playerHandle() {
   return name.includes('#') ? name : name+'#TRAV';
 }
 
+function actionLabel(f) {
+  return f.kind === 'artwork' ? artDisplayName(f.ref, f.label) :
+    f.prompt === 'Pick' || f.prompt === 'Record' || f.prompt === 'Examine' ? plantLabel(f.label) : f.label;
+}
+
+function updateChoices(items) {
+  const list = hud.choices;
+  while (list.childElementCount > items.length) list.lastElementChild.remove();
+  const keyboard = (G.intent.device || 'kbm') === 'kbm';
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    let row = list.children[i];
+    if (!row) {
+      row = hud.prompt.cloneNode(true);
+      row.className = 'hud-prompt on';
+      row.addEventListener('pointerdown', () => { row.pressed = row.choice; });
+      row.addEventListener('click', e => {
+        if (G.mode !== 'play' || G.uiHold || (e.detail && row.pressed !== row.choice)) return;
+        G.pendingChoice = row.choice;
+      });
+      list.append(row);
+    }
+    const { prompt, label } = item;
+    const key = keyboard && i < 9 ? String(i + 1) : '';
+    const alias = i === 0 ? (G.intent.device === 'gamepad' ? 'LB' : keyboard ? 'F' : '') :
+      keyboard && item.kind === 'mount' ? 'R' : '';
+    const hint = [key, alias].filter(Boolean).join(' / ');
+    const prev = row.choice;
+    if (prev?.item === item && prev.prompt === prompt && prev.label === label && row.hint === hint) continue;
+    row.choice = { item, prompt, label };
+    row.hint = hint;
+    setTxt(row.querySelector('kbd'), hint);
+    setTxt(row.querySelector('.pr-verb'), promptLabel(prompt || 'Use'));
+    setTxt(row.querySelector('.pr-label'), actionLabel(item) || '');
+  }
+}
+
 function updateHud(dt) {
   const p = G.player;
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
@@ -782,13 +822,14 @@ function updateHud(dt) {
     launchRocket();
   }
   const f = G.mode === 'play' ? G.focus : null;
-  if (f) {
+  const multiple = f && G.focusChoices.length > 1;
+  if (multiple) updateChoices(G.focusChoices);
+  else if (hud.choices.childElementCount) hud.choices.replaceChildren();
+  if (f && !multiple) {
     if (hud.focusRef !== f || hud.focusSig !== f.prompt + f.label) {
       hud.focusRef = f; hud.focusSig = f.prompt + f.label;
       setTxt(hud.prVerb, promptLabel(f.prompt || 'Use'));
-      const label = f.kind === 'artwork' ? artDisplayName(f.ref,f.label) :
-        f.prompt === 'Pick' || f.prompt === 'Record' || f.prompt === 'Examine' ? plantLabel(f.label) : f.label;
-      setTxt(hud.prLabel, label || '');
+      setTxt(hud.prLabel, actionLabel(f) || '');
     }
     setCls(hud.prompt, 'on', true);
   } else setCls(hud.prompt, 'on', false);

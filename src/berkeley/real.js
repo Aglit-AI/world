@@ -686,6 +686,7 @@ async function build(coordinates){
           G.cam.pitch=same?(stop.view?.pitch??-.18):pose?.view.pitch??(.03+(far-.03)*t*t*(3-2*t));
         }
       }
+      armNeedleOverview(stop);
       visits.announce(stop?.name??lookout?.title??front?.name??null,u,v);
       landing={x:u,z:v,street:false,keepBearing:!!stop,focus:stop&&focus,bearing:G.player.yaw,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
       armLanding();
@@ -832,7 +833,22 @@ async function build(coordinates){
       landing.oceanArrival=activity==='reef'?{helmet:true}:activity?false:depth>0?{depth}:true;
     }
   }
+  let overview=null;
+  function armNeedleOverview(stop){
+    overview=stop?.areaId==='recent-space-needle'&&stop.view?.pitch===-.596?
+      {at:toLocal(),yaw:stop.yaw}:null;
+  }
+  function needleOverview(cancel){
+    if(!overview)return false;
+    const [x,z]=toLocal();
+    const here=Math.hypot(x-overview.at[0],z-overview.at[1])<=.5&&
+      Math.abs(wrapAngle(G.cam.yaw-overview.yaw))<.01&&Math.abs(G.cam.pitch+.596)<.001;
+    if(here&&G.player.moving&&!G.intent.lookY&&!G.intent.lookX)G.cam.pitch=-.08;
+    if(cancel||!here)overview=null;
+    return !!overview;
+  }
   function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall,banner,fromMap=false){
+    overview=null;
     leaveSea();
     leaveMall();
     interior.leave();
@@ -859,6 +875,7 @@ async function build(coordinates){
       yaw=arrivalYaw(stop.look,a,b,yaw);
       G.sys.player.teleport(origin.x+a,origin.z+b,yaw);
       G.cam.pitch=view.pitch??-.18;
+      armNeedleOverview(stop);
       G.cam.dist=C.CAM_DIST;
     }else if(view?.tower&&frame.home){
       const d=towerDoor()??{x:-1.41,z:-4.94,normal:Math.PI+.268,approach:4.65};
@@ -2049,7 +2066,7 @@ async function build(coordinates){
       eye.position.copy(G.three.camera.position).sub(origin);
       showGround(eye,true,api.altitude,x,z);
     },
-    waterTemperature,waterLabel,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
+    waterTemperature,waterLabel,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,needleOverview,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
       return reviewed.indoorMap?.()??interior.indoorMap??monumentMap()??
         roads.campusFloor?.(...toLocal(),G.player.pos.y-origin.y)??interior.collisionMap(underground?.corridor);
     },get planPosition(){return frame.home?{site:toLocal()}:null},get fieldPlace(){

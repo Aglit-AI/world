@@ -362,6 +362,17 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
   background: rgba(30, 24, 52, .82) !important; color: var(--paper) !important; border-radius: 3px !important; padding: .32em .95em .32em .5em !important; font-weight: 500 !important;
   box-shadow: 0 0 0 1px rgba(255, 226, 160, .28); opacity: 0; visibility: hidden; transition: opacity .12s ease, visibility 0s .12s; white-space: nowrap;
 }
+.hud-choices {
+  position: absolute; left: calc(50% + 3.5em); top: 61%; transform: translateY(-50%);
+  display: grid; gap: 4px; padding: 2px; max-height: 42vh; max-width: calc(50vw - 4em);
+}
+.hud-choices:empty, #ui-root .hud-choices kbd:empty { display: none; }
+#ui-root .hud-choices .hud-prompt {
+  position: static; transform: none; min-width: 0; width: 100%; max-width: 100%;
+  touch-action: pan-y;
+}
+.hud-choices .pr-label { overflow: hidden; text-overflow: ellipsis; }
+.hud-choices .hud-prompt:is(:hover,:focus-visible) { outline: 1px solid #ffd98a; }
 .hud-prompt.on { opacity: 1; visibility: visible; transition: opacity .12s ease; }
 .hud-prompt.down { transform: translate(3.5em, -50%) scale(.95); }
 .pr-verb { font-weight: 700; color: #ffd98a; }

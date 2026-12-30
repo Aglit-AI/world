@@ -1,3 +1,4 @@
+import {worldDate} from '../calendar.js';
 // Miyamasu Mitake Shrine, Shibuya. Miyamasuzaka entrance and raised court.
 // © OpenStreetMap contributors, ODbL. Way 511272100 and path 511272094.
 // https://nishimagome.link/2022/10/14/miyamasumitake-jinjya/
@@ -567,7 +568,7 @@ function courtGarden(at,yaw,y,{box,quad,tri,put},store,offset){
   // Sparse, individually folded broad leaves on whorls of short twigs.
   // Inferred Japanese ternstroemia. Glossy obovate leaves crowd shoot ends.
   function spray(origin,phase,size){
-    const month=new Date(Date.now()+9*3600000).getUTCMonth()+1;
+    const month=worldDate().getUTCMonth()+1;
     const [u,v,h]=origin;
     for(let k=0;k<6;k++){
       const a=phase+k*2.4,c=Math.cos(a),s=Math.sin(a);
@@ -2098,7 +2099,7 @@ function guardians(part,at,level,hallYaw,miniature=false){
 
 // Inferred satsuki azalea, clipped low with fine terminal leaves and May–June flowers.
 function satsuki(tri,x,y,z,r,h,phase){
-  const date=new Date(Date.now()+9*3600000),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
+  const date=worldDate(),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
   const at=(a,d,t)=>[x+r*d*Math.cos(a),y+h*t,z+r*d*Math.sin(a)];
   const rings=[[.56,0],[1,.34],[.86,.77],[.52,.94],[0,1]];
   for(let k=0;k<13;k++){

@@ -275,7 +275,7 @@ export function createSolids(sources) {
  *   deep   how thick it is up there, at most 1.6 m measured       over  { x, z } just behind it
  */
 export function survey(S, x, z, y, ux, uz, far, step, ground) {
-  let d = 0, q = null; for (d = 0.2; d <= far; d += 0.08) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
+  let d = 0, q = null; for (d = 0.2; d <= far + 1e-9; d += 0.04) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
   // Some barriers are navigational guards. Keep their floor and camera
   // contacts without offering a vault or automatic handhold at a turn.
   if (!q || q.noGrip || q.stair || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
@@ -313,6 +313,13 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   out.over = { x: ex + ux * (out.deep + 0.42), z: ez + uz * (out.deep + 0.42) };
   const lx = ex + ux * Math.min(0.34, out.deep * 0.5), lz = ez + uz * Math.min(0.34, out.deep * 0.5), ly = Math.max(S.floor(lx, lz, top + 0.9, 0.01), ground(lx, lz));
   if (ly >= top - 0.5 && fits(S, lx, lz, ly, ground)) out.land = { x: lx, z: lz, y: ly };
+  else if (ly < top - 0.5 && out.deep <= 0.08) {
+    // A thin wall can end before the first half-stride. Use the known
+    // contact only if it actually supports the feet and has headroom.
+    const fx = x + ux * d, fz = z + uz * d;
+    const fy = S.floor(fx, fz, top + 0.9, 0);
+    if (Math.abs(fy - top) < 0.05 && fits(S, fx, fz, fy, ground)) out.land = { x: fx, z: fz, y: fy };
+  }
   return out;
 }
 /** Part of a roof that ends a little lower than its wall touches it. */

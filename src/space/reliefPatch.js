@@ -86,7 +86,7 @@ export function reliefPatch(body,signal){
   const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new T.ShaderMaterial({transparent:true,depthWrite:false,
       vertexShader:'varying vec2 q;void main(){q=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-      fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.045,.027,.037,.82*(1.-smoothstep(.07,1.,dot(q,q))));}'}),stones.count);
+      fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.045,.027,.037,.82*(1.-smoothstep(.07,1.,dot(q,q))));}'}),stones.count+169);
   shadows.renderOrder=-1;shadows.frustumCulled=false;scene.add(shadows);
   const pebble=new T.Object3D();
   stones.frustumCulled=false;scene.add(stones);
@@ -247,7 +247,79 @@ export function reliefPatch(body,signal){
       placeHardware(land,p,radius*v.dot(a),radius*v.dot(c));
     }
   }
+  // Small illustrative samples, anchored to geographic cells like the
+  // scree. Share two draws across all the clusters in a walking patch.
+  const samples=[],kinds=['strata','crystals','impactGlass'];
+  function batch(geometry,capacity){
+    const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({
+      flatShading:true,roughness:.55}),capacity);
+    mesh.frustumCulled=false;
+    land.add(mesh);
+    return mesh;
+  }
+  const slabs=batch(new T.DodecahedronGeometry(1),13*13*6);
+  const prisms=batch(new T.CylinderGeometry(.36,.73,1,6),13*13*6);
+  function rebuildSamples(){
+    samples.length=slabs.count=prisms.count=0;
+    const north=-lat*rad*radius,cell=12;
+    for(let j=-6;j<=6;j++){
+      const row=Math.floor(north/cell)+j;
+      const parallel=(row+.5)*cell/radius;
+      if(Math.abs(parallel)>=Math.PI/2)continue;
+      const span=2*Math.PI*radius*Math.cos(parallel);
+      const count=Math.max(1,Math.round(span/cell));
+      for(let i=0;i<Math.min(count,13);i++){
+        const col=Math.floor(lon*count/360)+i-Math.min(6,Math.floor(count/2));
+        seed=Math.imul(row,73856093)^Math.imul(wrap(col,count),19349663)^Math.round(radius);
+        const u=(col+.25+.5*rand())/count*2*Math.PI,t=-(row+.25+.5*rand())*cell/radius;
+        if(Math.abs(t)>=Math.PI/2||obstacle(t/rad,u/rad))continue;
+        v.set(Math.cos(t)*Math.cos(u),Math.sin(t),-Math.cos(t)*Math.sin(u));
+        const x=radius*v.dot(a),z=radius*v.dot(c);
+        const kind=kinds[Math.floor(rand()*3)],size=.55+.65*rand();
+        samples.push({x,z,kind,size});
+        const crystal=kind==='crystals',layer=kind==='strata',mesh=crystal?prisms:slabs;
+        const base=heightAt(x,z),tilt=rand()*.35-.175;
+        for(let k=0;k<6;k++){
+          const angle=k*2.4,r=layer?0:k*.115*size;
+          const px=x+r*Math.sin(angle),pz=z+r*Math.cos(angle);
+          const s=size*(1-k*.096);
+          if(layer){
+            pebble.scale.set(s,.21*size,.76*s);
+            pebble.position.set(x+tilt*k*.14,base+size*(k*.176-.05),z);
+            pebble.rotation.set(0,tilt+k*.05,tilt);
+            ink.copy(tint).multiplyScalar(k%2?.68:1.34);
+          }else{
+            const h=s*(crystal?1.65:.62)*(.65+.45*rand());
+            pebble.scale.set(s*.32,h,s*.32);
+            pebble.position.set(px,heightAt(px,pz)+h*(crystal?.34:.18),pz);
+            pebble.rotation.set(Math.cos(angle)*.38,angle,-Math.sin(angle)*.38);
+            ink.set(crystal?(moon?0xbecffa:mars?0xf6d998:0x8fded8):0x424056).multiplyScalar(.65+rand());
+          }
+          pebble.updateMatrix();
+          mesh.setMatrixAt(mesh.count,pebble.matrix);
+          mesh.setColorAt(mesh.count++,ink);
+        }
+      }
+    }
+    for(const mesh of [slabs,prisms]){
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }
+  }
+  function sampleAhead(yaw){
+    let best=30,kind;
+    const sx=-Math.sin(yaw),sz=-Math.cos(yaw);
+    for(const p of samples){
+      const x=p.x+land.position.x,z=p.z+land.position.z;
+      const d=Math.hypot(x,z),forward=x*sx+z*sz;
+      if(d>19||forward<.82*d)continue;
+      const score=d+6*(d-forward);
+      if(score<best){best=score;kind=p.kind;}
+    }
+    return kind;
+  }
   function rebuildStones(){
+    rebuildSamples();
     seed=348577;
     if(source){
       // Seed by geographic cells rather than the camera. A mesh rebase
@@ -288,6 +360,17 @@ export function reliefPatch(body,signal){
       pebble.rotation.set(rand(),rand()*6,rand());pebble.updateMatrix();
       stones.setMatrixAt(i,pebble.matrix);stones.setColorAt(i,ink.copy(tint).multiplyScalar(.34+.68*rand()));
     }
+    if(!source)shadows.count=0;
+    const upAxis=new T.Vector3(0,1,0),normal=new T.Vector3();
+    for(const {x,z,size} of samples){
+      normal.set(heightAt(x-.5,z)-heightAt(x+.5,z),1,heightAt(x,z-.5)-heightAt(x,z+.5)).normalize();
+      pebble.position.set(x,heightAt(x,z)+.025,z);
+      pebble.scale.set(3*size,1,2.8*size);
+      pebble.quaternion.setFromUnitVectors(upAxis,normal);
+      pebble.updateMatrix();
+      shadows.setMatrixAt(shadows.count++,pebble.matrix);
+    }
+    shadows.instanceMatrix.needsUpdate=true;
     stones.instanceMatrix.needsUpdate=stones.instanceColor.needsUpdate=true;
   }
   function locate(y,x,h,mesh){
@@ -320,11 +403,12 @@ export function reliefPatch(body,signal){
     const dx=radius*eastSouth.dot(a),dz=radius*eastSouth.dot(c);
     land.position.set(-dx,-heightAt(dx,dz),-dz);
     finish?.update(h);
+    slabs.visible=prisms.visible=h<.16;
     stones.visible=h<1.4;
-    shadows.visible=!!source&&stones.visible;
+    shadows.visible=source?stones.visible:slabs.visible;
     if(stones.visible&&stoneRevision!==stamp){rebuildStones();stoneRevision=stamp;}
     stones.position.copy(land.position);shadows.position.copy(land.position);
     mat.opacity=1-smooth(h,36,reach);
   }
-  return {locate,elevation,obstacle,update,land,scene,sun,fill,reach,dispose(){closed=true;finish?.dispose();dispose(scene);}};
+  return {locate,elevation,obstacle,update,sampleAhead,land,scene,sun,fill,reach,dispose(){closed=true;finish?.dispose();dispose(scene);}};
 }

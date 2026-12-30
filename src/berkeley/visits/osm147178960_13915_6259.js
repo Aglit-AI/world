@@ -45,6 +45,28 @@ export function southMuseum(T,coarse){
       }
     }
   }
+  // South stair, OFM 147178960 approach. Infer the cut-stone layout
+  // from the museum's pale borders and contrasting floor bands.
+  for(const [a,b,y] of steps){
+    const half=a===-41?6:2.66,landing=b-a>1;
+    const span=half-.18,mid=(a+b)/2;
+    if(landing){
+      for(const side of [-1,1]){
+        add(-82.5+side*(span-.13),y+.005,mid,.16,.01,b-a,stone);
+        add(-82.5,y+.005,mid+side*((b-a)/2-.13),2*span-.42,.01,.16,stone);
+      }
+      if(!coarse)for(let z=a+.75;z<b-.32;z+=.75)
+        add(-82.5,y+.003,z,2*span-.42,.006,.016,grey);
+    }
+    if(!coarse){
+      // Continue each saw cut across the tread and down its exposed face.
+      for(let i=-Math.floor(span/1.18);i<=Math.floor(span/1.18);i++){
+        const x=-82.5+i*1.18;
+        add(x,y+.003,mid,.016,.006,b-a-.04,grey);
+        if(!landing)add(x,y-.105,b+.002,.016,.106,.006,grey);
+      }
+    }
+  }
   // Pruned shrub on the intermediate cross landing. Keep both
   // door axes open. The tree and lawn surfaces share the court mesh.
   stop(-82.5,-24.95,1.44,1.44,-2.26,-.56);
@@ -71,6 +93,31 @@ export function southMuseum(T,coarse){
   for(const x of [-86,-82.5,-79])add(x,3.03,-40.82,.52,2.86,.46,grey);
   add(-82.5,4.65,-40.64,8.1,.54,1.22,grey);
   add(-82.5,5.57,-40.78,7.76,1.36,.62,ivory);
+  // Return the entrance stonework onto the stair landing. The 2025
+  // embassy visit informs the material contrast. Profiles are inferred.
+  for(const x of [-86,-82.5,-79]){
+    add(x,1.735,-40.755,.72,.27,.59,stone);
+    add(x,1.91,-40.74,.63,.08,.56,ivory);
+    add(x,4.12,-40.74,.61,.12,.56,stone);
+    add(x,4.29,-40.715,.74,.18,.63,ivory);
+    if(!coarse){
+      add(x,3.005,-40.574,.36,2.08,.042,0xc7c2ba);
+      for(const side of [-1,1])
+        add(x+side*.213,3.005,-40.566,.034,2.08,.06,ivory);
+    }
+  }
+  // Two separate flush sill inlays, stopping short of the middle pier.
+  for(const x of entry){
+    add(x,1.606,-40.67,2.38,.012,.4,stone);
+    add(x,1.608,-40.49,2.38,.016,.036,ivory);
+  }
+  add(-82.5,4.414,-40.12,8.12,.062,.24,stone);
+  add(-82.5,4.865,-40.09,8.28,.11,.32,ivory);
+  if(!coarse)for(const side of [-1,1]){
+    const x=-82.5+side*3.93;
+    add(x,5.58,-40.66,.12,1.31,.51,stone);
+    add(x-side*.14,5.58,-40.437,.058,1.28,.1,grey);
+  }
   // Raised scrolls in the lintel, with an uninscribed centre.
   add(-82.5,4.96,-40.4,7.88,.09,.26,stone);
   for(const sign of [-1,1])for(let j=0;j<26;j++){
@@ -181,7 +228,7 @@ export function southMuseum(T,coarse){
   }
   // Return wing. Two 4 m floors and the entrance gallery above.
   const levels=[-6.4,-2.4,1.6];
-  const plans=levels.map((y,i)=>({id:String(i+1),building:'osm147178960_13915_6259',revision:1,
+  const plans=levels.map((y,i)=>({id:String(i+1),building:'osm147178960_13915_6259',revision:3,
     y,source,trainingEligible:false,confidence:'inferred',floorLabel:['Lower gallery','Upper gallery','Entrance hall'][i],
     rooms:[],features:[],doors:[],furniture:[]}));
   function room(i,name,x,z,w,d){plans[i].rooms.push({name,x,z,w,d,kind:'room'})}
@@ -193,7 +240,6 @@ export function southMuseum(T,coarse){
   for(const x of entry)plans[2].doors.push([x,-41,2.4,0]);
   courtExit(northPlan,0,'north-court-1','North stairs');
   courtExit(northPlan,1,'north-court-2','North stairs');
-  plans[2].revision=2;
   courtExit(plans[2],1,'court','Museum stairs');
   courtExit(plans[2],2,'court-2','Museum stairs');
   // Rose stone piers and recessed round-headed panels. The relief
@@ -276,7 +322,11 @@ export function southMuseum(T,coarse){
     const key='flight'+i;
     plans[i+1].features.push({id:key+'a',kind:'stairs',name:'Downstairs',x:right,z:-55,to:[String(i+1)]});
     plans[i].features.push({id:key+'b',kind:'stairs',name:'Upstairs',x:right-11,z:-55,to:[String(i+2)]});
-    if(i===1)room(i+1,'Stairway',right-11,-57,11,4);
+    // Each cutout belongs on both maps during the mid-flight floor change.
+    // Keep the gallery continuous around it and leave the two ends open.
+    for(const floor of [i,i+1]){
+      plans[floor].rooms.push({name:'Stairway',kind:'stairs',baseY:y,x:right-11,z:-57,w:11,d:4});
+    }
   }
   // Original landscape studies for the gallery. One shared atlas, no
   // photographic material or claims about the museum's collection.
@@ -357,7 +407,7 @@ export function southMuseum(T,coarse){
       add(x,y+.012,-56,.14,.02,15.78,rose);
     }
     for(const z of [-62.9,-49.2])add(-121.2,y+.012,z,51.8,.02,.19,rose);
-    room(i,'Gallery passage',-147.5,-65,52.5,17);
+    plans[i].rooms.unshift({name:'Gallery passage',kind:'room',x:-147.5,z:-65,w:52.5,d:17});
     room(i,i?'Study room':'Workshop',-147.5,-85.5,15.5,20.5);
     for(const [x,w] of [[-144.35,6.3],[-135.15,6.3]])solid(x,-65,w,.17,y,y+3.72,cream);
     plans[i].doors.push([-139.75,-65,2.9,0]);
@@ -465,7 +515,10 @@ export function southMuseum(T,coarse){
     }
     const i=h>-.4?2:h> -4.4?1:0;
     if(h>7.75||h< -6.8||i===2&&x< -106)return;
-    const plan=plans[i],room=plan.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d);
+    const plan=plans[i],inside=r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d;
+    // At gallery height a visitor can also be underneath the lower flight.
+    const room=plan.rooms.find(r=>r.kind==='stairs'&&inside(r)&&
+      Math.abs(h-r.baseY-(x-r.x)*4/r.w)<.32)??plan.rooms.find(inside);
     if(!room)return;
     return {name:'Korean Revolution Museum · South wing',plans,id:plan.id,x,z,planAngle:-yaw,
       room:room.name,orientation:'Court entrance below',obstacles:[]};

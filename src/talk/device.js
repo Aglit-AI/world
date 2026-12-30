@@ -10,6 +10,15 @@ const native = !!(apple || android);
 export const replyActivity = apple ? 'npc_apple' : android ? 'npc_android' : 'npc_browser';
 const key = 'world.smartConvo.' + (native ? 'native' : 'web');
 let enabled = native;
+export const isEnabled = () => enabled;
+export const browserChat = !native;
+let activeRequest;
+function releaseBrowser() {
+  activeRequest?.abort();
+  activeRequest = null;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseBrowser(); });
+window.addEventListener('pagehide', releaseBrowser);
 try {
   const saved = localStorage.getItem(key);
   if (saved !== null) enabled = saved === 'on';
@@ -17,7 +26,7 @@ try {
 
 export function enable(value) {
   enabled = value;
-  if (!enabled) provider = null;
+  if (!enabled) { provider = null; releaseBrowser(); }
   retryAfter = 0;
   try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch { /* Session only. */ }
 }
@@ -102,11 +111,29 @@ async function detect(signal) {
   if (android) return (prompt, signal) => androidCall(android, prompt, signal);
   const api = window.LanguageModel;
   if (supportsPrompt(api)) {
-    const run = async (prompt, signal) => {
-      if (await api.availability(options) !== 'available') throw Error('Unavailable');
-      const session = await api.create({ ...options, signal });
-      try { return await session.prompt(prompt, { signal }); }
-      finally { session.destroy?.(); }
+    // The caller supplies recent turns. Never hold a browser session between messages.
+    const run = async (prompt, cancel, show) => {
+      if (document.hidden || activeRequest) throw Error('Unavailable');
+      const request = activeRequest = new AbortController();
+      const signal = AbortSignal.any([cancel, request.signal]);
+      let session;
+      try {
+        if (await api.availability(options) !== 'available') throw Error('Unavailable');
+        signal.throwIfAborted();
+        session = await api.create({ ...options, signal });
+        if (!show || typeof session.promptStreaming !== 'function') return await session.prompt(prompt, { signal });
+        let answer = '';
+        for await (const chunk of session.promptStreaming(prompt, { signal })) {
+          signal.throwIfAborted();
+          answer += chunk;
+          if (answer.trim()) show(answer);
+          if (answer.length >= 500) break;
+        }
+        return answer;
+      } finally {
+        if (activeRequest === request) activeRequest = null;
+        session?.destroy?.();
+      }
     };
     run.browser = api;
     return run;
@@ -124,44 +151,10 @@ export function check() {
   });
 }
 
-export async function generate(prompt, signal = AbortSignal.timeout(45000)) {
+export async function generate(prompt, signal = AbortSignal.timeout(45000), show) {
   if (!available() || prompt.length > 4096) throw Error('Unavailable');
   signal.throwIfAborted();
-  const result = await bounded(provider(prompt, signal), signal);
+  const result = await bounded(provider(prompt, signal, show), signal);
   if (!result?.trim()) throw Error('Empty reply');
   return result.trim();
-}
-
-// A browser session belongs to one conversation. Prepare the character while the player reads.
-export function prepareChat(context) {
-  const api = provider?.browser;
-  if (!api || !available()) return null;
-  const lifetime = new AbortController();
-  const { signal } = lifetime;
-  const session = (async () => {
-    if (await api.availability(options) !== 'available') return null;
-    signal.throwIfAborted();
-    return api.create({ ...options, signal, initialPrompts: [{ role: 'system', content: context }] });
-  })().catch(() => null);
-  return {
-    close() {
-      lifetime.abort();
-      session.then(model => model?.destroy?.()).catch(() => {});
-    },
-    async reply(text, cancel, show) {
-      const model = await bounded(session, cancel);
-      cancel.throwIfAborted();
-      if (!model) return null;
-      if (typeof model.promptStreaming !== 'function') return bounded(model.prompt(text, { signal: cancel }), cancel);
-      let answer = '';
-      const stream = model.promptStreaming(text, { signal: cancel });
-      for await (const chunk of stream) {
-        cancel.throwIfAborted();
-        answer += chunk;
-        if (answer.trim()) show(answer);
-        if (answer.length >= 500) break;
-      }
-      return answer;
-    }
-  };
 }

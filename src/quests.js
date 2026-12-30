@@ -1895,6 +1895,8 @@ function rebuildNear() {
 /** G.focus = nearest enabled interactable in reach, preferring what the hero faces. */
 function pickFocus() {
   const p = G.player.pos, yaw = G.player.yaw;
+  const choices = G.focusChoices;
+  choices.length = 0;
   const bench = benchPrompt();
   if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
@@ -1921,11 +1923,21 @@ function pickFocus() {
     // immediately restore the landmark prompt.
     if (it.kind === 'npc' && it.ref?.def.lucasSeat && d < 3 &&
         (d < 0.5 || Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) < 0.95)) score = -1;
+    if (G.sys.real) choices.push(it);
     if (score < bs) { bs = score; best = it; }
   }
   if (best?.kind === 'artwork' && speaker &&
       (speaker.ref.def.routine?.artVisitor || best.ref === 'berkeley-campanile')) best = speaker;
-  G.focus = best || G.sys.mount?.ridePrompt() || null;
+  const ride = G.sys.mount?.ridePrompt();
+  G.focus = best || ride || null;
+  if (G.sys.real && best) {
+    // Default first, then the saddle, then other actions in registration order.
+    if (choices[0] !== best) {
+      choices.splice(choices.indexOf(best), 1);
+      choices.unshift(best);
+    }
+    if (ride) choices.splice(1, 0, ride);
+  }
 }
 function updateArea() {
   const p = G.player.pos, cur = G.env.area;
@@ -2343,6 +2355,8 @@ export function init(ctx) {
 /** Only the people, while a menu is open and the world goes on behind it. */
 export function people(dt) { if (root) updateNpcs(dt); }
 export function update(dt) {
+  const choice = G.pendingChoice;
+  G.pendingChoice = null;
   if (!root) return;
   const mode = G.mode;
   if (mode !== 'play' && mode !== 'dialogue') return;
@@ -2388,6 +2402,15 @@ export function update(dt) {
     updateAutos();
     pickFocus();
     // only a press that began in play mode interacts (the press that closes a dialogue must not reopen it)
-    if (mode === 'play' && G.intent.interact && G.mode === 'play') interact();
+    if (mode === 'play' && G.mode === 'play') {
+      if (choice) {
+        // Ignore a target that left reach or changed its action since the press.
+        const { item, prompt, label } = choice;
+        if (!G.uiHold && G.focusChoices.includes(item) && item.prompt === prompt && item.label === label) {
+          G.focus = item;
+          interact();
+        }
+      } else if (G.intent.interact) interact();
+    }
   } catch (err) { logErr('focus', err); }
 }

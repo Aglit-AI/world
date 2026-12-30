@@ -5,6 +5,7 @@
 // https://500howard.buildingengines.com/geofire/BDPW?conid=2520978593&id_client_site_rel=0&id_site=145755250
 // https://www.theeastcut.org/open-space/
 import * as T from 'three';
+import {installLifts as lifts415,liftMounts as mounts415} from './libraryLifts.js';
 import {G as guest415} from '../core.js';
 import {uberNorth1655} from './uberNorth1655.js';
 import {officePair,diningBay} from './officeLobby.js';
@@ -2586,12 +2587,15 @@ function register415(data,north,south,cx,cz){
     detail(s*1.76,H-.033,D/2,.11,.066,D-.4,'#fff3d2');
     lights.push([s*1.76,H-.14,D/2]);
   }
-  block(0,H/2,D-.08,2*W-.24,H,.16,'#d4c6b6');
-  for(let i=-3;i<=3;i++)detail(i*.77,H/2,D-.17,.025,H,.02,oak);
-  // Reception boundary. No self-service access behind the counter.
-  block(0,.53,D-.92,2*W-.24,1.06,1.5,marble);
-  detail(0,1.09,D-.96,2*W-.24,.06,1.57,cream);
-  detail(0,.11,D-1.68,2*W-.3,.18,.025,ink);
+  // Inferred office bay and passenger bank. The lease includes level 3.
+  const U=10.2,B=-1.20,bank=id+'-west-car',mounts=mounts415();
+  const shaft=(x,d)=>Math.abs(x-B)<=1.5&&d>=D&&d<=D+2.55;
+  block(-2.765,H/2,D-.08,.13,H,.16,cream);
+  block(1.565,H/2,D-.08,2.53,H,.16,'#d4c6b6');
+  for(let i=0;i<5;i++)detail(.57+i*.48,H/2,D-.17,.024,H,.02,oak);
+  block(1.59,.53,D-.92,2.35,1.06,1.5,marble);
+  detail(1.59,1.09,D-.96,2.39,.06,1.57,cream);
+  detail(1.59,.11,D-1.68,2.31,.18,.025,ink);
   block((-W-1.25)/2,1.48,0,W-1.25,2.96,.09,null);
   block((1.05+open)/2,1.48,0,open-1.05,2.96,.09,null);
   block((hinge+W)/2,1.48,0,W-hinge,2.96,.09,null);
@@ -2604,7 +2608,7 @@ function register415(data,north,south,cx,cz){
   for(const [x,y,w,h] of [[-.51,3.39,.025,.27],[-.67,3.41,.025,.23],[-.59,3.33,.18,.025],
       [-.11,3.39,.025,.27],[.29,3.515,.16,.025],[.29,3.39,.16,.025],[.29,3.265,.16,.025],
       [.22,3.45,.025,.125],[.36,3.33,.025,.125]])detail(x,y,-.066,w,h,.04,steel);
-  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,confidence:'inferred',partial:true,
     source:'https://commissions.sfplanning.org/cpcpackets/2012.0257.pdf',
     rooms:[{id:'lobby',kind:'room',name:'Visitor lobby',x:-W,z:-D,w:2*W,d:D}],
     doors:[[(open+hinge)/2,0,width,0]],windows:[[(-W-1.25)/2,0,W-1.25,0]],
@@ -2615,7 +2619,97 @@ function register415(data,north,south,cx,cz){
     const x=p.x-p.w/2,z=-p.d-p.t/2;
     plan.footprints.push({kind:p.h<2?'furniture':'partition',points:[[x,z],[x+p.w,z],[x+p.w,z+p.t],[x,z+p.t]]});
   }
-  const plans=[plan];
+  const upper={building:id,id:'3',floorLabel:'3',revision:1,y:U,confidence:'inferred',partial:true,
+    source:'https://investors.bxp.com/news-releases/news-release-details/boston-properties-signs-714000-square-foot-lease-salesforcecom',
+    rooms:[{id:'studio',kind:'room',name:'Project studio',x:-W,z:-D,w:2*W,d:D}],
+    doors:[],doorIds:[],features:[],windows:[],footprints:[],furniture:[]};
+  plan.doorIds=[entryId];
+  const plans=[plan,upper],office=[],returns=[];
+  function rect(f,x,z,w,d,kind='partition'){
+    f.footprints.push({kind,points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]});
+  }
+  for(const f of plans){
+    f.rooms.push({id:bank+'-'+f.id,kind:'lift',name:'Elevator',x:B-1.5,z:-D-2.55,w:3,d:2.55});
+    f.doors.push([B,-D,1.56,0]);f.doorIds.push(bank+'-'+f.id);
+    f.features.push({id:bank,connectionId:bank,kind:'lift',name:'Elevator',x:B,z:-D,
+      liftDir:1,shaftClear:true,to:[f===plan?'3':'G']});
+  }
+  for(const side of [-1,1]){
+    returns.push([B+side*1.44,0,-D-1.275,.12,3.65,2.55],[B+side*1.11,0,-D+.045,.66,3.65,.23]);
+  }
+  returns.push([B,0,-D-2.49,2.8,3.65,.12]);
+  for(const f of plans)for(const [x,,z,w,,t] of returns)rect(f,x,z,w,t);
+  fixed.push(...returns);
+  function fit(x,y,d,w,h,t,c,kind='partition'){
+    office.push([x,y,-d,w,h,t,c]);
+    rect(upper,x,-d,w,t,kind);
+    if(kind==='furniture')upper.furniture.push([x,-d,w,t]);
+  }
+  for(const sign of [-1,1])fit(sign*(W-.06),0,D/2,.12,3.65,D,cream);
+  fit(0,0,.08,2*W-.24,3.65,.16,'#cbdce1');
+  fit(-2.765,0,D-.08,.13,3.65,.16,cream);
+  fit(1.565,0,D-.08,2.53,3.65,.16,oak);
+  for(const d of [2,4.7]){
+    fit(2.24,0,d,.94,.76,1.94,oak,'furniture');
+    fit(1.27,0,d,.6,.48,.59,'#42667d','furniture');
+    fit(2.35,.76,d,.09,.47,.71,ink,'furniture');
+  }
+  fit(-1.9,0,.62,1.48,.91,.73,steel,'furniture');
+  const upperHits=office.map(q=>q.slice(0,6)).concat(returns);
+  const feet=()=>origin&&guest415.player?.pos?guest415.player.pos.y-origin.y-floor:0;
+  const ride=()=>mounts.current?.unit.lift;
+  function tickEntry(){
+    const m=mounts.current,p=guest415.player?.pos;
+    if(!m||!p)return;
+    const x=p.z-m.offset.z-Z,z=X+m.offset.x-p.x,y=p.y-m.Y;
+    const car=m.unit.lift;
+    car.tick(x,z,y,Math.abs(x)<W&&z<0&&z>=-D-2.55&&y>-.4&&y<U+3.65);
+    m.deck.top=m.Y+car.surface(B,-D-1.275);m.deck.lo=m.deck.top-.17;
+  }
+  function installBank(parent,store,offset,solid,box,Y){
+    const root=new T.Group(),previous=mounts.current;
+    root.position.set(X,Y-offset.y,Z);root.rotation.y=angle;parent.add(root);
+    function hit(x,y,z,w,h,t,kind='smooth'){
+      return store.add(solid(offset.x+X-z,offset.z+Z+x,w/2,t/2,angle,Y+y,Y+y+h,kind,{noGrip:true}));
+    }
+    function paint(x,y,z,w,h,t,c){
+      box(X-z,Y-offset.y+y,Z+x,w,h,t,angle,c);
+    }
+    for(const [x,y,z,w,h,t,c] of office){
+      paint(x,U+y+h/2,z,w,h,t,c);hit(x,U+y,z,w,h,t);
+    }
+    for(const [y,c] of [[U-.18,'#8a969e'],[U+3.65,cream]]){
+      paint(0,y+.09,-D/2,2*W,.18,D,c);hit(0,y,-D/2,2*W,.18,D,y<U?'floor':'roof');
+    }
+    const light=new T.PointLight(0xfff4dc,20,8);light.position.set(0,U+3.2,-3.7);root.add(light);
+    for(const d of [2,4.7])paint(0,U+3.6,-d,3.2,.07,.19,'#fff4de');
+    function create(){
+      const rig=new T.Group(),fixed=[];
+      const record=wall=>(...q)=>fixed.push([wall,q]);
+      const lift=lifts415({T,root:rig,base:Y,plans,fittedJambs:true,zone(){},
+        box:record(false),wall:record(true),liftBanks:[{id:bank,name:'Elevator',dir:1,xs:[B],z:-D,
+          levels:['G','3'],labels:{G:'G · Visitor lobby',3:'3 · Project studio'}}]});
+      return {rig,lift,fixed};
+    }
+    const unit=previous?.unit??create();
+    for(const [wall,[x,y,z,w,h,t,c]] of unit.fixed){
+      paint(x,y+(wall?h/2:0),z,w,h,t,c);
+      if(wall)hit(x,y,z,w,h,t);
+    }
+    const gates=[];
+    const bind=unit.lift.prepareBind((x,z,t)=>{
+      const gate=hit(x,-.2,z,1.56,U+3.85,t);gates.push(gate);return gate;
+    },Y);
+    const deck=hit(B,unit.lift.surface(B,-D-1.275)-.17,-D-1.275,2.78,.17,2.55,'floor');
+    mounts.stage({parent,root,unit,store,offset,Y,deck,gates},()=>{
+      const p=guest415.player?.pos;
+      if(previous&&p&&Y!==previous.Y){
+        const x=p.z-previous.offset.z-Z,z=X+previous.offset.x-p.x;
+        if(shaft(x,-z)&&Math.abs(p.y-previous.deck.top)<.08)p.y+=Y-previous.Y;
+      }
+      bind();
+    },()=>{});
+  }
   let floor,terrain,origin,hit,leaf,turn=0,last=0;
   function level(ground){
     let high=ground(X,door.z);
@@ -2654,26 +2748,41 @@ function register415(data,north,south,cx,cz){
     }
     return list;
   }
-  const visit={id,entryId,approach:6,pitch:-.09,door,
+  const visit={id,entryId,tickEntry,approach:6,pitch:-.09,door,
     outdoorTitleAt(u,v,y){
       if(floor!=null&&u>=X-6&&u<X&&Math.abs(v-Z)<W&&Math.abs(y-floor)<1.3)return name;
     },
     walkAt(u,v){
-      if(!terrain||floor==null||u<X-4||u>X+D||Math.abs(v-Z)>W)return;
+      if(!terrain||floor==null)return;
+      const x=v-Z,d=u-X,h=feet();
+      if(shaft(x,d)){
+        const y=ride()?.surface(x,-d,undefined,h);
+        return y==null?undefined:floor+y;
+      }
+      if(d< -4||d>D||Math.abs(x)>W)return;
+      if(h>U-.45)return d>=0&&h<U+3.65?floor+U:undefined;
+      if(h>H)return;
       update();
-      return u<X?approach(u,v,terrain,floor):floor;
+      return d<0?approach(u,v,terrain,floor):floor;
     },
     mapAt(u,v,y){
-      if(!terrain||floor==null||u<X+.035||u>X+D||Math.abs(v-Z)>W)return;
-      const dy=y+terrain(X,door.z)-floor;
-      if(dy<-.4||dy>H)return;
+      const x=v-Z,d=u-X;
+      if(!terrain||floor==null||d<.035||!shaft(x,d)&&(d>D||Math.abs(x)>W))return;
+      const dy=y+terrain(X,door.z)-floor,from=ride()?.ridingFrom(x,-d);
+      if(!from&&(dy<-.4||dy>U+3.65||dy>H&&dy<U-.4))return;
       update();
-      return {name,id:'G',room:'Visitor lobby',plans,x:v-Z,z:X-u,planAngle:-angle,
-        obstacles:obstacles(turn),reviewObstacles:()=>obstacles(Math.PI/2),outline:true};
+      const f=from??(dy>H?upper:plan),rows=t=>f===plan?obstacles(t):upperHits.slice();
+      const current=rows(turn),m=mounts.current;
+      if(m)for(const g of m.gates){
+        const y=g.lo-m.Y-f.y,t=g.top-g.lo;
+        if(t>0&&y<1.75&&y+t>0)current.push([B,y,X+m.offset.x-g.x,1.56,t,g.hz*2]);
+      }
+      return {building:id,name,id:f.id,room:shaft(x,d)?'Elevator':f.rooms[0].name,plans,x,z:-d,planAngle:-angle,
+        liftStops:()=>ride()?.stops()??[],obstacles:current,reviewObstacles:()=>rows(Math.PI/2),outline:true};
     },
     components:lights.map(([x,y,d],i)=>({id:entryId+'/lamp/'+i,glass:false,lightSource:true,
       light:{kind:'lamp',position:[x,y,-d],floorId:'G',color:'#fff0ce',control:'always',groupId:id}})),
-    interior(b,{ground,store,offset,solid}){
+    interior(b,{ground,store,offset,solid,parent,box}){
       terrain=ground;floor=level(ground);origin=offset;
       // Only the southern host installs the two slabs. They meet the
       // walls at y=0 and H and end flush at the opening, d=0.
@@ -2683,6 +2792,7 @@ function register415(data,north,south,cx,cz){
       if(installed.has(inventory))return;
       installed.add(inventory);
       const datum=offset.y+floor;
+      installBank(parent,store,offset,solid,box,datum);
       for(const [lo,hi,kind] of slabs){
         store.add(solid(offset.x+X+D/2,offset.z+Z,W,D/2,angle,
           datum+lo,datum+hi,kind,{noGrip:true}));
@@ -2707,6 +2817,32 @@ function register415(data,north,south,cx,cz){
       pose();
     }
   };
+  // Architectural Record, July 2018, p.87. Estimated rounded brow,
+  // bright soffit and recessed perimeter reveal on the entry chord.
+  function missionBrow(quad,y){
+    const section=z=>{
+      const t=z-Z,side=t<0?left:right;
+      const reach=Math.abs(side[1]-Z);
+      const f=Math.max(0,(Math.abs(t)-W)/(reach-W));
+      const rear=X+(side[0]-X)*f;
+      const edge=X-4.05+(side[0]-X+3.45)*(t/reach)**2;
+      return (u,h)=>[rear+(edge-rear)*u,y+h,z];
+    };
+    const cuts=[left[1],Z-W,Z,Z+W,right[1]];
+    for(let k=0;k<4;k++){
+      const lo=cuts[k],hi=cuts[k+1],n=Math.ceil((hi-lo)/.86);
+      for(let i=0;i<n;i++){
+        const p=section(lo+(hi-lo)*i/n),q=section(lo+(hi-lo)*(i+1)/n);
+        quad(p(0,.19),p(1,.19),q(1,.19),q(0,.19),'#96a6ab');
+        for(const [a,b,c] of [[0,.86,'#ddd6c8'],[.86,.91,'#fff2d5'],[.91,1,'#b7b6ae']])
+          quad(p(a,-.32),q(a,-.32),q(b,-.32),p(b,-.32),c);
+        for(const [a,b,c] of [[-.32,-.26,steel],[-.26,-.20,ink],[-.20,.19,'#d9dede']])
+          quad(p(1,a),q(1,a),q(1,b),p(1,b),c);
+        if(!k&&!i)quad(p(0,-.32),p(1,-.32),p(1,.19),p(0,.19),steel);
+        if(k===3&&i===n-1)quad(q(1,-.32),q(0,-.32),q(0,.19),q(1,.19),steel);
+      }
+    }
+  }
   function lobby(b,kit,base){
     const {box,parent}=kit;
     b.doors.push({...door,y:base});
@@ -2753,6 +2889,31 @@ function register415(data,north,south,cx,cz){
   for(const {h,r,n,seam,flank} of sides){
     const host=!n,tip=n?left:right,sign=n?-1:1;
     const cut=i=>i===flank||n&&i===center;
+    const neighbor=n?at(r,-26.48,-22.74):at(r,-21.77,10.76);
+    const shoulder=neighbor?edge(r,tip,neighbor):-1;
+    // The west-facing chord and its two street shoulders share the
+    // lower aluminum grid. The neighboring stock wall remains the backing.
+    function podium({x,z,u,v,box,top},y,side){
+      const dx=u-x,dz=v-z,l=Math.hypot(dx,dz),step=(top-y)/60;
+      if(l<.5||step<3)return;
+      const tx=dx/l,tz=dz/l,nx=-Math.abs(tz),nz=tz<0?-tx:tx;
+      const yaw=-Math.atan2(dz,dx),bays=Math.max(1,Math.round(l/1.55));
+      function strip(t,h,offset,w,rise,depth,color){
+        box(x+tx*t+nx*offset,h,z+tz*t+nz*offset,w,rise,depth,yaw,color);
+      }
+      // Pale edge, a shadow line behind it and a shallow projecting blade.
+      for(let i=0;i<4;i++){
+        const h=y+.36+i*step;
+        strip(l/2,h,.23,l-.06,.087,.46,'#aab5b9');
+        strip(l/2,h,.493,l-.06,.134,.066,'#e4e6e2');
+      }
+      for(let i=0;i<bays;i++){
+        const t=(i+.5)*l/bays;
+        strip(t,y+.36+1.5*step,.14,.069,3*step,.28,'#d2dbde');
+        if(side)strip(t,y-.57,.053,.062,1.14,.106,steel);
+      }
+      if(side)strip(l/2,y-.98,.062,l-.07,.064,.124,ink);
+    }
     const art={...(host?visit:{interior(b,{ground}){floor=level(ground);terrain=ground}}),streetEdges:new Set(),
       splitContact(i,wall){
         if(i===seam||n&&i===center)return true;
@@ -2761,6 +2922,14 @@ function register415(data,north,south,cx,cz){
         return true;
       },
       blockedAt(u,v){
+        const xx=v-Z,dd=u-X,h=feet();
+        if(shaft(xx,dd)||Math.abs(xx)<=W&&dd>=0&&dd<=D){
+          const rows=h>U-.45?upperHits:returns;
+          if(rows.some(([x,y,z,w,t,l])=>Math.abs(xx-x)<w/2&&Math.abs(dd+z)<l/2))return true;
+          if(mounts.current?.gates.some(g=>Math.abs(xx-B)<.78&&Math.abs(u+origin.x-g.x)<g.hz&&
+             h+origin.y+floor<g.top&&h+origin.y+floor+1.75>g.lo))return true;
+          if(h>U-.45||shaft(xx,dd))return false;
+        }
         if(Math.abs(v-Z)<=W&&u>=X-1.1&&u<=X+D){
           update();
           const x=v-Z,d=u-X;
@@ -2778,9 +2947,14 @@ function register415(data,north,south,cx,cz){
       },
       drawElevation(b,kit){
         if(kit.i===seam)return true;
-        if(!cut(kit.i))return false;
         const {i,x,z,u,v,base,top,quad,box}=kit;
         const floorY=floor??base+.075,y=floorY+H;
+        if(i===shoulder){
+          podium(kit,y,true);
+          return false;
+        }
+        if(!cut(i))return false;
+        podium(kit,y,false);
         const glass=finishBatch({...kit,indexedPanes:true},entryId+'/return/'+sign+'/'+i);
         const face=(key,a,c,lo,hi,tint)=>{
           const points=[[a[0],lo,a[1]],[a[0],hi,a[1]],[c[0],hi,c[1]],[c[0],lo,c[1]]];
@@ -2790,7 +2964,10 @@ function register415(data,north,south,cx,cz){
           const end=[X,Z+sign*W];
           face('toe',tip,end,base-9,floorY,ink);
           face('side',tip,end,floorY,y);
-          if(host)lobby(b,kit,floorY);
+          if(host){
+            missionBrow(quad,y);
+            lobby(b,kit,floorY);
+          }
         }
         // Close the recessed head to the original outline at ceiling
         // height. The shared internal radial face is never a facade.
@@ -2803,7 +2980,7 @@ function register415(data,north,south,cx,cz){
           kit.tri(ceil(tip),end,anchor,cream);
           kit.tri(ceil(tip),anchor,ceil(n?a:k),cream);
         }else quad(ceil(a),ceil(j),ceil(project(j)),ceil(project(a)),cream);
-        // Facade courses only. No upper floor plates or access inferred.
+        // Facade courses remain independent of the fitted level 3 bay.
         const count=60,step=(top-y)/count;
         for(let t=0;t<count;t++){
           const lo=y+t*step;

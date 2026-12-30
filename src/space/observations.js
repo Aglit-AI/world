@@ -12,6 +12,15 @@ if(new Intl.Locale(locale).language==='es'){
   Object.assign(base.default,notes.default);
 }
 const entries={
+  strata:[t('study.strata.name','Layered rock'),
+    t('study.strata.note','Trace the alternating bands. Layers can build up as dust settles or lava spreads. This simulated outcrop shows how erosion can expose their edges.'),
+    'solar-system/facts'],
+  crystals:[t('study.crystals.name','Mineral crystals'),
+    t('study.crystals.note','Look for flat faces meeting at sharp angles. They reflect the repeating pattern of atoms inside a crystal. This cluster is an illustration.'),
+    'solar-system/facts'],
+  impactGlass:[t('study.impactGlass.name','Impact glass'),
+    t('study.impactGlass.note','A meteorite strike can melt rock in an instant. If the melt cools too quickly for crystals to grow, it forms glass like these simulated dark fragments.'),
+    'solar-system/facts'],
   aStar:[t('study.aStar.name',"Photospheric glow"),
     t('study.aStar.note',"This glow shows light escaping the visible layer of a hot star. The blue streamers are a way to picture that light. They do not trace a measured outflow."),
     'universe/stars/types'],
@@ -113,15 +122,39 @@ export function observations(G,terrain,signal){
     source={title,text:G.dialogue.text,url:path.startsWith('https://')?path:'https://science.nasa.gov/'+path+'/'};
     return true;
   }};
-  G.interactables.push(action);
+  const features=[
+    [t('hole.edge','Event horizon'),t('hole.edgeNote','The blue outline marks the point of no return. Once inside, even light cannot escape. The horizon itself is invisible.')],
+    [t('hole.lens','Photon ring'),t('hole.lensNote','Gravity bends light. Some rays loop almost all the way around the black hole before reaching you. Together they trace a narrow ring.')],
+    [t('hole.flow','Accretion disk'),t('hole.flowNote','Follow the blue streaks. Gas on inner orbits moves faster. As the gas loses energy and spirals inward, it heats up and glows.')]
+  ];
+  let highlight;
+  const targets=features.map(([label,description],i)=>({
+    kind:'observation',prompt:'Examine',label,enabled:false,use(){
+      if(!this.enabled||G.focus!==this||G.uiHold||subject?.type!=='hole')return false;
+      if(!examine({name:label,guide:{scientific:subject.id,description}}))return false;
+      if(highlight)highlight.value=i+1;
+      magnify=1;
+      source={title:'NASA',text:G.dialogue.text,url:'https://science.nasa.gov/universe/black-holes/anatomy/'};
+      return true;
+    }
+  }));
+  G.interactables.push(action,...targets);
   function clear(){
-    if(G.focus===action)G.focus=null;
+    if(G.focus===action||targets.includes(G.focus))G.focus=null;
+    if(G.focusChoices[0]===action){
+      G.focusChoices.length=0;
+      G.pendingChoice=null;
+    }
+    for(const item of targets)item.enabled=false;
+    if(highlight&&!(G.mode==='dialogue'&&G.dialogue.id==='world_species'))highlight.value=0;
     action.enabled=false;key=null;
   }
   signal.addEventListener('abort',()=>{
     clear();
-    const i=G.interactables.indexOf(action);
-    if(i>=0)G.interactables.splice(i,1);
+    for(const item of [action,...targets]){
+      const i=G.interactables.indexOf(item);
+      if(i>=0)G.interactables.splice(i,1);
+    }
   },{once:true});
   function choose(camera,b){
     if(local!==b){
@@ -161,7 +194,7 @@ export function observations(G,terrain,signal){
     for(const s of sites)if(s.center.dot(point)>s.edge||h<10&&s.center.dot(over)>s.edge)return s.key;
     if(Object.hasOwn(entries,b.id))return b.id;
   }
-  function offer(camera,available,object,rate){
+  function offer(camera,available,object,rate,mesh){
     const b=terrain.body;
     clear();
     if(!available||(!b&&!object)||G.uiHold||G.mode!=='play'||G.focus)return;
@@ -170,10 +203,27 @@ export function observations(G,terrain,signal){
     if(!key)return;
     action.label=subject?(subject.star&&subject.type?stellarName(subject):subject.id):entries[key][0];
     action.enabled=true;G.focus=action;
+    if(subject?.type==='hole'){
+      highlight=mesh?.userData.study;
+      G.focusChoices.length=0;
+      G.focusChoices.push(action);
+      for(const item of targets){
+        if(subject.binaryPeriod&&item===targets[2])continue;
+        item.enabled=true;
+        G.focusChoices.push(item);
+      }
+    }
   }
   function input(it){
-    if(!it.interact||G.focus!==action||!action.enabled)return false;
-    return G.sys.quests?.interact?G.sys.quests.interact():action.use();
+    const choice=G.pendingChoice;
+    if(choice){
+      G.pendingChoice=null;
+      const {item,prompt,label}=choice;
+      if(G.focus!==action||!G.focusChoices.includes(item)||item.prompt!==prompt||item.label!==label)return false;
+      G.focus=item;
+    }
+    if(!choice&&(!it.interact||G.focus!==action||!action.enabled))return false;
+    return G.sys.quests?.interact?G.sys.quests.interact():G.focus.use();
   }
   return {offer,input,get zoom(){return G.mode==='dialogue'&&G.dialogue.id==='world_species'?magnify:1;},get source(){return source;}};
 }
