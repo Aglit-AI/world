@@ -659,7 +659,7 @@ const records=[
 ["sight-8785-5708-2441-2825","Salzburg State Theatre",[47.8027279,13.0429655],[47.8029765,13.0428797],"theatre","Salzburger Landestheater",9],
 ["sight-8842-5674-1383-3550","Menschenrechtsbrunnen",[48.2996218,14.2896295],[48.299761,14.2896456],"monument","",9],
 ["sight-8847-5550-2447-2894","Josef Sudek Studio",[50.0825643,14.4052792],[50.0824323,14.4052166],"museum","Ateliér Josefa Sudka",9],
-["sight-8848-5550-1638-2459","Pilsner Urquell: The Original Beer Experience",[50.0838905,14.4230393],[50.0839297,14.4228494],"museum","",9],
+["sight-8848-5550-1638-2459","Pilsner Urquell: The Original Beer Experience",[50.08399546,14.42319939],[50.0839297,14.4228494],"museum","",9],
 ["sight-8848-5551-2009-2840","Mapová sbírka Přírodovědecké fakulty UK",[50.0685359,14.4255474],[50.0685167,14.4248396],"museum","",9],
 ["sight-8851-5824-1724-1033","Photon - Centre for Contemporary Photography",[46.0693713,14.4895906],[46.0693862,14.4892287],"gallery","",9],
 ["sight-8851-5825-1960-1892","Lovšin Villa",[46.0506253,14.4906456],[46.0509418,14.4904947],"monument","Vila Lovšin",9],

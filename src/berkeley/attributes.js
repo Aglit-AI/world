@@ -1,3 +1,4 @@
+import {installed} from './outline.js';
 import {landmarkDetail,streetWindow} from './landmarkDetail.js';
 import {houseDistrict,sameHouse} from './houseDistricts.js';
 import {durantBuildings} from './durantBuildings.js';
@@ -153,6 +154,15 @@ export function attributes(frame,refresh){
     const key='osm-base/'+reach+'/'+Math.round((s+n)*1000)+'/'+Math.round((w+e)*1000);
     async function windowData(){
       const store=visitEvidence();
+      if(store){
+        // Only reuse a complete response for this exact query and bounds.
+        // The rounded evidence key alone can span different street windows.
+        const saved=await (await store)?.restore(key,86400000,endpoint+'?'+new URLSearchParams({data}));
+        if(saved)try{
+          const result=JSON.parse(await saved.text());
+          if(Array.isArray(result.elements)&&!result.remark)return result;
+        }catch{}
+      }
       const r=await fetch(endpoint+'?'+new URLSearchParams({data}),{signal,headers:{Accept:'application/json'},credentials:'omit',referrerPolicy:'no-referrer'});
       if(!r.ok)throw Error();
       if(!store)return r.json();
@@ -305,7 +315,7 @@ export function attributes(frame,refresh){
     if(!shopCells.size||!houses.length)return houses;
     const hits=new Map();
     for(const h of houses){
-      if(h.part||h.lift||h.model||(h.campusArt&&!h.campusArt.site?.retainShops)||h.inferred)continue;
+      if(h.part||h.lift||h.model||(installed(h)&&!h.campusArt?.site?.retainShops)||h.inferred)continue;
       const rim=h.rim[0];
       let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
       for(const [x,z] of rim){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}

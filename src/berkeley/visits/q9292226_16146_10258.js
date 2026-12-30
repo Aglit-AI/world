@@ -115,7 +115,11 @@ function visit(data,rings,edge,world,local,angle,left,right){
   room('bond','The Bond Store',-23,-13.4,17,11.1)
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w+.0001&&z>=r.z&&z<=r.z+r.d+.0001)
   const voidAt=(x,z)=>rings.slice(1).some(r=>inside(r,x,z))
-  const paving=(x,z)=>Math.abs(x)<=2.7&&z>=0&&z<=apron
+  // Queens Wharf east walk, not a wider entrance trigger. Signed local metres.
+  // Yelp mXA5JEZSxHDnBszUtiCyLQ, Expedia 58656, dates unknown.
+  // Leave the mapped bench bay on its own street surface and seat contacts.
+  const pitch=.45,nx=42,nz=14,half=12.6,north=6.3
+  const paving=(x,z)=>x>=-half&&x<=north&&z>=0&&z<=nz*pitch
   if(data?.mask){
     const prior=data.mask.paving
     data.mask.paving=(x,z)=>paving(...local(x,z))||prior?.(x,z)
@@ -502,7 +506,9 @@ function visit(data,rings,edge,world,local,angle,left,right){
   // Rebuild all of it around the red bay so no shell remains across either track.
   for(const [a,b] of [[left,-2.7],[2.7,right]]){
     const x=(a+b)/2,w=b-a
-    add(x,0,1.27,w,.31,5.86,slate)
+    // Cut only occupied gallery frontage. Keep neighbouring staff and WC
+    // panels opaque and keep the original continuous collision at the glass.
+    let groundBays=[[a,-1.66,w,5.86]]
     let bays=[[a,H,w,17.3-H]]
     contact(x,0,w,.31,-1.66,H)
     const count=Math.max(1,Math.round(w/5.4))
@@ -510,6 +516,18 @@ function visit(data,rings,edge,world,local,angle,left,right){
       const u=a+(j+.5)*w/count
       for(const y of [2.04,6.55,10.8,14.75])for(const k of sides){
         const v=u+k*.62
+        if(y===2.04&&v> -22.3&&v< -6.55){
+          groundBays=subtract(groundBays,[v-.39,1,.78,2.08])
+          glazingLines.push([v-.39,0,v+.39,0])
+          add(v,.02,y,.78,.045,2.08,'glass')
+          for(const sign of sides){
+            add(v+sign*.458,.137,y,.136,.27,2.32,trim)
+            add(v,.137,y+sign*1.10,.78,.27,.12,trim)
+          }
+          add(v,.074,1.96,.78,.065,.068,iron)
+          add(v,.275,.85,1.18,.27,.12,trim)
+          continue
+        }
         if(y>H&&v> -22.3&&v<13.3){
           bays=subtract(bays,[v-.44,y-1.04,.88,2.08])
           const f=plans[y<8?1:y<12?2:3]
@@ -529,26 +547,36 @@ function visit(data,rings,edge,world,local,angle,left,right){
       }
       add(a+j*w/count,.21,6.6,.22,.2,13.2,trim)
     }
+    for(const [u,v,l,h] of groundBays)add(u+l/2,0,v+h/2,l,.31,h,slate)
     for(const [u,v,l,h] of bays)add(u+l/2,0,v+h/2,l,.31,h,slate)
   }
-  add(0,0,10.75,5.4,.31,13.1,slate)
-  add(0,.2,6.58,5.4,.14,4.44,red)
+  // Paired windows over the entrance open into the maritime gallery.
+  const fanCuts=[[-.96,5.48,.82,2.14],[.14,5.48,.82,2.14]]
+  for(const [a,b,w,h] of fanCuts.reduce(subtract,[[-2.7,4.2,5.4,13.1]]))
+    add(a+w/2,0,b+h/2,w,.31,h,slate)
+  for(const [a,b,w,h] of fanCuts.reduce(subtract,[[-2.7,4.36,5.4,4.33]]))
+    add(a+w/2,.211,b+h/2,w,.112,h,red)
   for(const k of sides){
     add(k*2.68,.25,4.36,.28,.27,8.72,trim)
-    add(k*.55,.3,6.55,1.1,.11,2.5,trim)
-    add(k*.55,.37,6.55,.82,.09,2.14,iron)
-    add(k*.55,.42,6.91,.9,.06,.09,trim)
+    plans[1].glazingLines.push([k*.55-.41,0,k*.55+.41,0])
+    add(k*.55,.046,6.55,.82,.047,2.14,'glass')
+    add(k*1.03,.23,6.55,.14,.29,2.48,trim)
+    add(k*.55,.11,6.91,.82,.076,.087,trim)
+    add(k*.55,.26,6.55+k*1.155,1.1,.26,.17,trim)
+    add(-k*.55,.26,6.55+k*1.155,1.1,.26,.17,trim)
     for(let j=0;j<15;j++){
       const x=(j+.5)*.18
       const y=2.87+.39*Math.sqrt(1-(x/2.7)**2)
       add(k*x,.18,(y+3.35)/2,.181,.26,3.35-y,red)
       add(k*x,.29,y,.182,.15,.115,trim)
     }
-    for(const x of [3.7,5.4]){
-      add(k*x,3.35,.46,.18,.18,.92,iron)
-      add(k*x,3.35,.92,.22,.22,.09,brass)
-      contact(k*x,3.35,.2,.2,0,.97)
-    }
+
+  }
+  add(0,.214,6.55,.28,.27,2.14,trim)
+  // Shielded threshold lamps keep the recessed glass visible at night.
+  for(const k of sides){
+    add(1.75*k,.41,2.98,.26,.34,.15,iron)
+    light(1.75*k,.45,2.862,.2,.16)
   }
   for(const y of [4.25,8.8,13.28]){
     add((right+left)/2,.19,y,right-left,.54,.22,trim)
@@ -563,6 +591,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   const opened=obstacles.concat(leaves.map(l=>[slide(l.k,1),...l.rect.slice(1)]))
 
   const reviewObstacles=()=>leaves.every(l=>!l.held&&l.group?.parent&&l.hit)?opened:obstacles
+  const street=[]
   let origin,floor,ground,last=0,grid
   function sync(l){
     l.rect[0]=l.x=slide(l.k,l.t)
@@ -638,7 +667,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   const feet=()=>G.player.pos.y-origin.y-floor
   // Same triangle diagonal and heights as the threshold paving below.
   function apronHeight(x,z){
-    const u=(x+2.7)/.45,v=z/.45,i=Math.min(11,Math.floor(u)),j=Math.min(7,Math.floor(v))
+    const u=(x+half)/pitch,v=z/pitch,i=Math.min(nx-1,Math.floor(u)),j=Math.min(nz-1,Math.floor(v))
     const a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i]
     return u-i>v-j?a+(b-a)*(u-i)+(c-b)*(v-j):a+(d-a)*(v-j)+(c-d)*(u-i)
   }
@@ -661,6 +690,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       if(!active)return false
       const y=feet()
       if(y>=2.7)return false
+      if(z>=0&&street.some(([u,v,w,d,a,b])=>y<b&&y+1.85>a&&Math.abs(x-u)<w&&Math.abs(z-v)<d))return true
       if(blocks.some(p=>p.lo<1.85&&p.hi>.13&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
         leaves.some(l=>l.hit&&Math.abs(x-l.x)<clear/4&&Math.abs(z-l.z)<.037))return true
       return !locate(x,z)&&!paving(x,z)&&inside(rings[0],px,pz)
@@ -668,7 +698,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
     walkAt(px,pz){
       if(!active||!owner?.parent||voidAt(px,pz))return
       const [x,z]=local(px,pz)
-      if(paving(x,z))return apronHeight(x,z)
+      if(paving(x,z)&&feet()<2.7)return apronHeight(x,z)
       if(x< -23||x>14||z< -13.4||z>0)return
       const y=feet(),car=lift.surface(x,z,null,y)
       if(car!=null)return floor+car
@@ -690,7 +720,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
         circulation,liftStops:lift.stops,outline:true}
     },
     interior(b,ctx){
-      const {store,offset,solid,tri}=ctx
+      const {store,offset,solid}=ctx
       ground=ctx.ground;origin=offset
       floor=ground(X,Z)+.07
       for(const r of rooms){
@@ -700,17 +730,12 @@ function visit(data,rings,edge,world,local,angle,left,right){
           if(!voidAt(...p))floor=Math.max(floor,ground(...p)+.07)
         }
       }
-      grid=Array.from({length:9},(_,j)=>Array.from({length:13},(_,i)=>{
-        if(!j)return floor
-        const g=ground(...world((i-6)*.45,j*.45))+.015
-        return Math.max(g,floor+(g-floor)*j/8)
+      grid=Array.from({length:nz+1},(_,j)=>Array.from({length:nx+1},(_,i)=>{
+        const x=i*pitch-half,z=j*pitch
+        const h=ground(...world(x,z))+.015
+        const blend=Math.min(1,Math.max(0,(Math.abs(x)-2.7)/3.6,z/apron))
+        return blend===0?floor:Math.max(h,floor+(h-floor)*blend)
       }))
-      const pt=(i,j)=>{const [x,z]=world((i-6)*.45,j*.45);return [x,grid[j][i],z]}
-      for(let j=0;j<8;j++)for(let i=0;i<12;i++){
-        const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1)
-        const color=i>=3&&i<9?(j%2?'#56575a':'#606265'):(i+j)%2?'#a86b52':'#bb785a'
-        tri(a,d,c,color);tri(a,c,b,color)
-      }
       host=b
       if(!store||!offset)return
       function hit(x,z,w,d,lo,hi,type='smooth',extra={noGrip:true}){
@@ -803,6 +828,165 @@ function visit(data,rings,edge,world,local,angle,left,right){
         return obj
       }
       const part=(g,x,h,z,w,t,d,m)=>mesh(g,unit,m,x,h,z).scale.set(w,t,d)
+      // One continuous textured mesh, with exactly the same diagonals as walkAt.
+      function printed(w,h,draw){
+        const canvas=document.createElement('canvas')
+        canvas.width=w;canvas.height=h
+        draw(canvas.getContext('2d'),w,h)
+        const map=keep(new T.CanvasTexture(canvas))
+        map.colorSpace=T.SRGBColorSpace
+        map.anisotropy=4
+        return keep(new T.MeshStandardMaterial({map,roughness:.87}))
+      }
+      const pavingMat=printed(3072,768,(ctx,w,h)=>{
+        let seed=1529
+        const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+        ctx.fillStyle='#856857';ctx.fillRect(0,0,w,h)
+        ctx.save();ctx.translate(w/2,h/2);ctx.rotate(Math.PI/4)
+        const colours=['#bc8463','#ce9573','#b67555','#cb8e68','#ac7056','#d29c76']
+        // Each four-cell diagonal repeats two horizontal and two vertical cells.
+        for(let i=-108;i<=108;i++)for(let j=-108;j<=108;j++){
+          const r=(i+j+400)%4
+          if(r!==0&&r!==2)continue
+          ctx.fillStyle=colours[Math.floor(random()*6)]
+          ctx.fillRect(13*i,13*j,r?12:25,r?25:12)
+        }
+        ctx.restore()
+        ctx.save();ctx.translate(w/2,0);ctx.scale(w/25.2,w/25.2)
+        ctx.fillStyle='#987259';ctx.fillRect(-half,6.11,25.2,.19)
+        for(let j=0;j<120;j++){
+          ctx.fillStyle=colours[j%6];ctx.fillRect(-half+j*.21,6.115,.201,.18)
+        }
+        ctx.fillStyle='#454342';ctx.fillRect(-1.73,0,3.46,3.4)
+        ctx.fillStyle='#565555';ctx.fillRect(-1.61,.22,3.22,3.06)
+        ctx.fillStyle='#969598';ctx.fillRect(-half,0,25.2,.29)
+        for(let j=0;j<504;j++){
+          ctx.fillStyle='#656463';ctx.fillRect(-half+j*.05,.04,.013,.21)
+        }
+        ctx.fillStyle='#ebbd46';ctx.fillRect(2.06,.29,.105,4.58)
+        for(let j=0;j<350;j++){
+          ctx.fillStyle='rgba(94,63,45,.5)';ctx.fillRect(2.06+random()*.09,.29+random()*4.54,.014,.025)
+        }
+        ctx.restore()
+        for(let j=0;j<54000;j++){
+          ctx.fillStyle=j%2?'rgba(37,22,18,.1)':'rgba(241,224,190,.12)'
+          ctx.fillRect(random()*w,random()*h,2,1)
+        }
+      })
+      const walk=keep(new T.BufferGeometry()),vertices=[],uv=[],indices=[]
+      for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+        vertices.push(i*pitch-half,grid[j][i]-y,j*pitch)
+        uv.push(i*pitch/(2*half),1-j/nz)
+        if(i<nx&&j<nz){
+          const a=j*(nx+1)+i,b=a+1,d=a+nx+1,c=d+1
+          indices.push(a,d,c,a,c,b)
+        }
+      }
+      walk.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+      walk.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      walk.setIndex(indices);walk.computeVertexNormals()
+      mesh(root,walk,pavingMat,0,0,0).receiveShadow=true
+      const grade=(x,z)=>apronHeight(x,z)-y
+      const concrete=material('#a39e92'),steel=material('#636b70'),charcoal=material('#272b30')
+      function fixed(x,z,w,d,bottom,top){
+        gateHit(x,z,w,d,bottom,top)
+        street.push([x,z,w/2,d/2,bottom,top])
+      }
+      function lettering(lines,bg='#29272b',fg='#f9f5e7',tall=false){
+        return printed(tall?256:512,tall?512:256,(ctx,w,h)=>{
+          ctx.fillStyle=bg;ctx.fillRect(0,0,w,h)
+          ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle'
+          for(const [line,at,size] of lines){
+            ctx.font='bold '+size+'px sans-serif'
+            ctx.fillText(line,w/2,h*at,w*.9)
+          }
+        })
+      }
+      const faceSheet=keep(new T.PlaneGeometry())
+      function placard(x,h,z,w,t,yaw,mat){
+        const q=mesh(root,faceSheet,mat,x,h,z)
+        q.scale.set(w,t,1);q.rotation.y=yaw
+      }
+      // Low steel welcome barrier south of the bay. Read from the mat.
+      const rx=-3.55
+      const messages=[
+        [['Ngā kura',.4,63],['Wellington Museum',.67,33]],
+        [['Tuwhera ia rā',.36,48],['Open daily',.65,57]],
+        [['Nau mai',.24,50],['Haere mai',.49,49],['Welcome',.76,58]],
+        [['Wellington',.24,62],['Museum',.5,66],['Te Waka Huia o Ngā Taonga Tuku Iho',.81,25]]
+      ]
+      for(let i=0;i<5;i++){
+        const z=.48+i*.96,b=grade(rx,z)
+        part(root,rx,b+.55,z,.082,1.1,.082,steel)
+        part(root,rx,b+.036,z,.29,.072,.19,frame)
+        fixed(rx,z,.29,.19,b-.025,b+.072)
+        if(i===4)break
+        const top=grade(rx,z+.96),m=(b+top)/2
+        for(const t of [.12,1.09]){
+          const beam=mesh(root,unit,steel,rx,m+t,z+.48)
+          beam.scale.set(.1,.055,Math.hypot(.96,top-b))
+          beam.rotation.x=-Math.atan2(top-b,.96)
+        }
+        part(root,rx,m+.59,z+.48,.04,.8,.86,charcoal)
+        placard(rx+.023,m+.59,z+.48,.86,.79,Math.PI/2,lettering(messages[i]))
+        fixed(rx,z+.48,.18,.97,Math.min(b,top)-.03,Math.max(b,top)+1.12)
+      }
+      // Removable street board beside, never across, the sliding pocket.
+      const bx=-2.24,bz=1.03,bh=grade(bx,bz)
+      part(root,bx,bh+.06,bz,.75,.12,.46,charcoal)
+      part(root,bx,bh+.68,bz,.69,1.15,.09,steel)
+      const poster=printed(256,512,(ctx,w,h)=>{
+        ctx.fillStyle='#183c38';ctx.fillRect(0,0,w,h)
+        for(let i=0;i<19;i++){
+          ctx.strokeStyle=i%2?'#94b592':'#578378';ctx.lineWidth=3
+          ctx.beginPath();ctx.arc(120,120,20+i*7,i*.25,i*.25+3.9);ctx.stroke()
+        }
+        ctx.fillStyle='#faf4de';ctx.font='bold 36px sans-serif'
+        ctx.fillText('Wellington',18,325);ctx.fillText('Museum',18,369)
+        ctx.fillRect(0,429,w,85);ctx.fillStyle='#2b3730';ctx.font='bold 25px sans-serif'
+        ctx.fillText('Queens Wharf',25,480)
+      })
+      for(const k of sides)placard(bx,bh+.68,bz+.047*k,.64,1.1,k===1?0:Math.PI,poster)
+      fixed(bx,bz,.75,.46,bh,bh+1.26)
+      // Blue feather flag. Lettering on separate faces reads in both directions.
+      const fx=-4.09,fz=4.1,fh=grade(fx,fz)
+      part(root,fx,fh+.05,fz,.54,.1,.54,frame)
+      part(root,fx,fh+1.66,fz,.047,3.32,.047,steel)
+      fixed(fx,fz,.54,.54,fh,fh+3.32)
+      const clothFace=lettering([['O',.15,118],['p',.36,118],['e',.59,118],['n',.82,118]],'#307cac','#fada5b',true)
+      for(const k of sides){
+        const flag=keep(new T.PlaneGeometry(.59,2.05,6,14))
+        const p=flag.attributes.position
+        for(let j=0;j<p.count;j++){
+          const a=p.getX(j)+.295,t=(p.getY(j)+1.025)/2.05
+          const u=k>0?a:.59-a
+          p.setXYZ(j,p.getX(j),p.getY(j)-.59*u*t**7,k*(.004+.115*u*Math.sin(8*t+u*2)))
+        }
+        flag.computeVertexNormals()
+        mesh(root,flag,clothFace,fx-.295,fh+2.285,fz).rotation.y=k>0?0:Math.PI
+      }
+      // Heavy wharf posts, leaving a continuous clear cross-aisle at the rail end.
+      for(const x of [-11.7,-9.1,-6.5,-1.95,2.4,5.2]){
+        const z=5.91,b=grade(x,z)
+        part(root,x,b+.43,z,.32,.94,.32,concrete)
+        part(root,x,b+.926,z,.307,.052,.307,steel)
+        fixed(x,z,.32,.32,b-.04,b+.952)
+      }
+      // Low iron stock and flukes beside the seats, from the wide wharf view.
+      const ax=4.72,az=1.62,ah=grade(ax,az)
+      const ringGeo=keep(new T.TorusGeometry(.155,.045,8,24))
+      mesh(root,ringGeo,charcoal,ax-1.21,ah+.19,az).rotation.x=Math.PI/2
+      part(root,ax-.04,ah+.17,az,2.16,.19,.21,charcoal)
+      part(root,ax-.86,ah+.105,az,.135,.15,1.24,steel)
+      for(const k of sides){
+        const arm=mesh(root,unit,charcoal,ax+.77,ah+.29,az+k*.34)
+        arm.scale.set(.19,.19,.98);arm.rotation.y=-k*.61;arm.rotation.x=-k*.34
+        const blade=mesh(root,unit,charcoal,ax+.39,ah+.49,az+k*.72)
+        blade.scale.set(.51,.095,.39);blade.rotation.z=-.58
+      }
+      fixed(ax-.08,az,2.7,.46,ah-.02,ah+.3)
+      fixed(ax-.86,az,.16,1.24,ah-.02,ah+.2)
+      for(const k of sides)fixed(ax+.59,az+k*.53,1.02,.82,ah-.02,ah+.68)
       for(const p of panes)part(root,p.x,p.y,p.z,p.w,p.h,p.d,pane)
       for(const l of leaves){
         const g=l.group=new T.Group()
@@ -876,8 +1060,8 @@ function visit(data,rings,edge,world,local,angle,left,right){
         }
       }
       for(const [x,h,z] of lights){
-        if(!(x===0||x===-21.45||x===-15&&z===-4.37||x===-3&&z===-11||x===-17.5&&z===-10.3||x===-21&&z===-5.4||x===-13.5&&z===-5.4))continue
-        const lamp=new T.PointLight(h===2.957?0xff7643:0xffdcad,h===2.957?4:15,8,2)
+        if(!(z===.45||x===0||x===-21.45||x===-15&&z===-4.37||x===-3&&z===-11||x===-17.5&&z===-10.3||x===-21&&z===-5.4||x===-13.5&&z===-5.4))continue
+        const lamp=new T.PointLight(h===2.957?0xff7643:0xffdcad,h===2.957?4:z===.45?6:15,z===.45?4:8,2)
         lamp.userData.lightSource=true;lamp.position.set(x,h-.12,z);root.add(lamp)
       }
       const halo=new T.PointLight(0x429aff,9,5,2)

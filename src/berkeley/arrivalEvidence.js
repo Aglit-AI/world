@@ -43,14 +43,14 @@ export async function save(key,source,bounds,url,file,life=7*day){
     };
   }catch{} // Storage denied, quota or private mode must never block rendering.
 }
-export async function restore(key,age){
+export async function restore(key,age,url){
   try{
     const db=await database();
     if(!db)return;
     const tx=db.transaction(stores);
     const row=await request(tx.objectStore('index').get(key));
     const now=Date.now();
-    if(!row||now>=row.expires||now-row.saved>age||row.saved>now)return;
+    if(!row||(url&&row.url!==url)||now>=row.expires||now-row.saved>age||row.saved>now)return;
     return await request(tx.objectStore('files').get(key));
   }catch{}
 }

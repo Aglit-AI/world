@@ -78,6 +78,23 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
     }
     // Check the edge of the rendered plant as well as its stem.
     const margin=r+.15;
+    // Space Needle. The south shop apron and adjoining promenade can be
+    // above a green survey cell and outside the indoor plan. Query only
+    // the mounted walk within the authored approach, never erase a parcel.
+    // This runs on spawn, mesh arrival and habitat revision, not per frame.
+    const [cx,cz]=frame.position(47.6205,-122.3493),k=frame.span/1648.9;
+    if(x>=cx-36*k-margin&&x<=cx+26.1*k+margin&&
+       z>=cz-28.5*k-margin&&z<=cz+42*k+margin){
+      const paved=(a,b)=>{
+        const y=roads.campusWalk(a,b);
+        return Number.isFinite(y)&&Math.abs(y-ground(a,b))<.2;
+      };
+      const edge=margin*Math.SQRT1_2;
+      if(paved(x,z)||paved(x-margin,z)||paved(x+margin,z)||
+         paved(x,z-margin)||paved(x,z+margin)||
+         paved(x-edge,z-edge)||paved(x-edge,z+edge)||
+         paved(x+edge,z-edge)||paved(x+edge,z+edge))return false;
+    }
     if(roads.surface(x-margin,z)==='hard'||roads.surface(x+margin,z)==='hard'||
        roads.surface(x,z-margin)==='hard'||roads.surface(x,z+margin)==='hard')return false;
     // Art can load after the street. Honor the same local footprint and

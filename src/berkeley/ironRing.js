@@ -417,9 +417,77 @@ function engineeringCourt(x,z,ground,quad,box,store,offset){
   // tree alignment. 34704569 asphalt runs to the north fork.
   diagonal(4.87,10.2,22.75,24.65,true);
   diagonal(4.15,-8.37,19.22,-20.26,false);
-  // Paired dark court standards outside the central pedestrian corridor.
-  // Position and height inferred from the handbook and Tir courtyard views.
-  for(const [u,v] of [[-12.7,-7.36],[-12.45,8.26]]){
+  // Paired grey cabinets and blue receptacles behind the two seat
+  // rows on the handbook cover. The clear central path stays unchanged.
+  for(const [u,v,side] of [[-5.96,-10.72,-1],[-2.87,11.92,1]]){
+    const tint='#707869',edge='#484f4d',steel='#92998c';
+    function cabinet(cx,w,d,h,blue){
+      const a=x+cx,b=z+v;
+      const grades=[-1,1].flatMap(i=>[-1,1].map(j=>ground(a+i*w/2,b+j*d/2)));
+      const low=Math.min(...grades)-.06,top=Math.max(...grades)+h;
+      const color=blue?'#2e6472':tint;
+      const panel=(y,width,height,depth,tone,dz=0)=>box(a,y,b+dz,width,height,depth,0,tone);
+      panel((top+low)/2,w,top-low,d,color);
+      panel(top-.07,w+.035,.046,d+.034,edge);
+      const lip=blue?.048:.18;
+      const p=(i,j)=>[a+i*(w/2+.028),top+(j>0?lip:0),b+j*side*(d/2+.022)];
+      const A=p(-1,-1),B=p(-1,1),C=p(1,1),D=p(1,-1);
+      const cap=blue?'#417f89':steel;
+      if(side>0)quad(A,B,C,D,cap);
+      else quad(D,C,B,A,cap);
+      panel(top+lip/2,w,lip,d*.055,color,d*.48*side);
+      for(const sign of [-1,1]){
+        const f=p(sign,-1),r=p(sign,1);
+        const q=[r[0],top-.008,r[2]],s=[f[0],top-.008,f[2]];
+        if(sign*side>0)quad(f,r,q,s,color);
+        else quad(s,q,r,f,color);
+      }
+      panel(top-.195,w*.68,.13,.018,'#242e2f',-side*(d/2+.011));
+      panel(top-.105,w*.78,.035,.068,cap,-side*(d/2+.03));
+      if(store)store.add(solid(offset.x+a,offset.z+b,w/2+.03,d/2+.04,0,
+        offset.y+low,offset.y+top+lip,'wall',{noGrip:true}));
+    }
+    cabinet(u,.89,.68,.98,false);
+    cabinet(u+.78,.49,.57,.89,true);
+  }
+  // The west edge of each lawn turns back toward the wing. Stay on
+  // the planted side of OSM 1351319746/7, outside the walking ribbons.
+  // Short runs of rough stone and low foliage, not a continuous fence.
+  function lawnEdge(u,v,du,dv,count,side){
+    const yaw=-Math.atan2(dv,du),length=Math.hypot(du,dv);
+    const nx=-dv/length*side,nz=du/length*side;
+    for(let i=0;i<count;i++){
+      const a=x+u+du*i,b=z+v+dv*i;
+      const at=(p,q)=>[a+du*p+nx*q,b+dv*p+nz*q];
+      const heights=[-.48,.48].flatMap(p=>[-.19,.19].map(q=>ground(...at(p,q))));
+      const low=Math.min(...heights)-.07,high=Math.max(...heights)+.27+(i%3)*.026;
+      const w=length-.028;
+      box(a,(high+low)/2,b,w,high-low,.39,yaw,['#a89b83','#968a75','#b5a78d'][i%3]);
+      box(a,high+.017,b,w-.04,.036,.36,yaw,'#c3b69c');
+      if(store)store.add(solid(offset.x+a,offset.z+b,w/2,.195,yaw,
+        offset.y+low,offset.y+high+.035,'wall',{noGrip:true}));
+      // Each tuft starts at its own soil sample, even on the sloping edge.
+      for(let j=0;j<7;j++){
+        const [px,pz]=at((j-3)/7,.34+.11*((j+i)%3));
+        const foot=ground(px,pz)-.024,h=.34+.055*((i*3+j)%5);
+        for(let k=0;k<3;k++){
+          const t=k*Math.PI/3+j*.53,dx=.12*Math.cos(t),dz=.12*Math.sin(t);
+          const left=[px-dx,foot,pz-dz],right=[px+dx,foot,pz+dz];
+          const tip=[px+dz+dx*.24,foot+h,pz-dx+dz*.24];
+          const end=[px+dz-dx*.24,foot+h,pz-dx-dz*.24];
+          const tint=['#777a47','#676c3e','#969052','#7d803d'][(j+i+k)%4];
+          quad(left,right,tip,end,tint);
+          quad(right,left,end,tip,tint);
+        }
+      }
+    }
+  }
+  lawnEdge(-9.59,-10.41,-.075,-.91,5,1);
+  lawnEdge(-8.13,11.48,.88,-.088,5,1);
+  // McMaster Civil Engineering graduate handbook 2023–24, front cover.
+  // The south standard is a projecting clock, seen left of the main doors.
+  // Keep both bases outside the pedestrian axis. Heights are estimates.
+  for(const [u,v] of [[-12.7,-7.36],[-8.98,12.65]]){
     const px=x+u,pz=z+v,base=ground(px,pz);
     const dark='#303c3d',trim='#526061';
     const block=(y,w,h,d,color)=>box(px,base+y,pz,w,h,d,0,color);
@@ -427,6 +495,41 @@ function engineeringCourt(x,z,ground,quad,box,store,offset){
     block(.215,.38,.11,.38,dark);
     block(.60,.25,.68,.25,trim);
     block(.99,.30,.10,.30,dark);
+    if(v>0){
+      // Face east along the approach. The hands reproduce the photographed
+      // pose. This architectural dial does not represent session time.
+      block(1.91,.145,1.82,.145,dark);
+      block(2.72,.245,.16,.24,trim);
+      block(3.77,.48,.075,.48,dark);
+      block(3.84,.28,.075,.27,trim);
+      block(3.895,.12,.06,.12,dark);
+      const at=(depth,r,t)=>[px+depth,base+3.23+r*Math.cos(t),pz+r*Math.sin(t)];
+      const enamel='#ede2c6',ink='#252d2a';
+      for(let i=0;i<60;i++){
+        const a=i*Math.PI/30,b=(i+1)*Math.PI/30;
+        const side=(d,e,r,s,color)=>quad(at(d,r,a),at(d,r,b),at(e,s,b),at(e,s,a),color);
+        side(-.29,.29,.512,.512,dark);
+        side(.29,.305,.512,.462,trim);
+        side(.305,.288,.462,.421,ink);
+        side(.288,.288,.421,.035,enamel);
+        side(-.29,-.29,.04,.512,dark);
+        const h=i%5===0?.027:.009,lo=i%5===0?.306:.382;
+        quad(at(.293,.409,a-h),at(.293,.409,a+h),at(.293,lo,a+h),at(.293,lo,a-h),ink);
+      }
+      block(3.23,.64,.079,.079,ink);
+      for(const [theta,length,width] of [[-1.87,.235,.024],[1.16,.342,.016]]){
+        const tip=(r,w)=>[px+.313,base+3.23+r*Math.cos(theta)-w*Math.sin(theta),
+          pz+r*Math.sin(theta)+w*Math.cos(theta)];
+        quad(tip(length,-width),tip(length,width),tip(-.065,width),tip(-.065,-width),ink);
+      }
+      if(store){
+        for(const [w,d,lo,hi] of [[.28,.28,-.08,.26],[.15,.15,.26,1.04],
+          [.08,.08,1.04,2.72],[.32,.52,2.72,3.75],[.24,.24,3.75,3.93]])
+          store.add(solid(offset.x+px,offset.z+pz,w,d,0,offset.y+base+lo,
+            offset.y+base+hi,'wall',{noGrip:true}));
+      }
+      continue;
+    }
     block(2.17,.118,2.32,.118,dark);
     block(3.31,.38,.11,.38,trim);
     block(3.60,.385,.5,.385,'#e7dbb2');

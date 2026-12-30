@@ -275,7 +275,7 @@ export const harbourArt={
     hint:"Find a cluster of pastel shells at Waring Taylor Street.",
     fact:"A scallop, a pāua, a mussel, a whelk and a turret mark an old stretch of shoreline now surrounded by city streets. Jeff Thomson worked casts of everyday objects into their surfaces, giving the next generation its own set of fossils to discover.",
     source:"https://www.sculpture.org.nz/the-sculptures/shells",
-    center:[-41.2818697,174.7762286],view:[-41.28189979,174.77620828],pitch:0.035,
+    center:[-41.2818697,174.7762286],view:[-41.28183287,174.77623541],pitch:0.035,
     reference:'https://www.openstreetmap.org/node/9742537006',estimatedHeight:2.96,
     model:'harbour',radius:1.79,clearance:0,pose:[[-1.99,2.37,5.03],[0,1.42,0],43]
   },

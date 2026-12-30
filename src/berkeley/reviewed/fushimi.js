@@ -266,6 +266,31 @@ export function sculpt(plan,coarse){
     // grille at the end. South has continuous plaster above the sill.
     const {end,first,edge,span,mid}=romonReturn;
     const cap=s*end;
+    // Return elevation, IMG_6484 and IMG_6485. Open rafter bays and
+    // stone shoes behind the bamboo rail, clear of the public walk.
+    for(let i=0;i<5;i++){
+      const a=4.49+1.93*i;
+      const center=s*(a+.965);
+      block(.018,F+2.915,center,2.435,.066,1.794,0xe3d5ba);
+      for(let j=0;j<6;j++){
+        const v=s*(a+(j+.5)*1.93/6);
+        const rake=.318*Math.pow(Math.abs((v-z)/5.14),4);
+        block(.023,F+2.836,v,2.448,.092,.065,dark);
+        const point=(x,h,t)=>[x,F+h,v+t];
+        const face=(x,h,l,r)=>[point(x,h,l),point(x,h,r)];
+        const lower=face(1.446,2.818,-.045,.045);
+        const lip=face(2.557,2.969+rake,-.045,.045);
+        const upper=face(1.446,2.984,-.045,.045);
+        const tip=face(2.557,3.095+rake,-.045,.045);
+        quad(lower[0],lower[1],lip[1],lip[0],dark);
+        for(const k of [0,1])quad(lower[k],lip[k],tip[k],upper[k],vermilion);
+        quad(lip[0],lip[1],tip[1],tip[0],0xf2cc7e);
+      }
+      if(i>0){
+        block(1.35,F+.053,s*a,.339,.106,.339,0x847e72);
+        block(1.35,F+.135,s*a,.278,.058,.278,0x999187);
+      }
+    }
     block(.254,(F-1)/2,s*mid,3.436,F+1,span,0x968e80);
     block(0,F+.483,cap,2.47,.966,.161,chalk);
     block(0,F+2.644,cap,2.47,.49,.161,chalk);
@@ -635,14 +660,22 @@ export function sculpt(plan,coarse){
   // Keep this in gate space. Only outer-hall receives the hall datum.
   const pathStart=positions.length;
   const pavers=promenade(X);
-  for(const [i,{a,b,u,v}] of pavers.entries())
-    quad([a,F,u],[a,F,v],[b,F,v],[b,F,u],[0xc4beb2,0xbcb8ae,0xc7c2b8][i%3]);
+  for(const [i,{a,b,u,v,tint}] of pavers.entries())
+    quad([a,F,u],[a,F,v],[b,F,v],[b,F,u],tint??[0xc4beb2,0xbcb8ae,0xc7c2b8][i%3]);
   const skirts=[];
   function skirt(i,k,a,u,b,v){
     skirts.push([i,k,(k+1)%4]);
     quad([a,F,u],[b,F,v],[b,F-.16,v],[a,F-.16,u],stone);
   }
-  pavers.forEach(({a,b,u,v},i)=>{
+  const gravelEdge=courtRows(X)[4];
+  pavers.forEach(({a,b,u,v,tint},i)=>{
+    if(tint!==undefined){
+      if(a===jamb&&Math.max(Math.abs(u),Math.abs(v))===romonReturn.first)skirt(i,0,a,u,a,v);
+      if(v===romonReturn.end||v===-romonReturn.first&&b<=jamb)skirt(i,1,a,v,b,v);
+      if(b===gravelEdge)skirt(i,2,b,v,b,u);
+      if(u===-romonReturn.end||u===romonReturn.first&&b<=jamb)skirt(i,3,b,u,a,u);
+      return;
+    }
     if(a===hallToe(X)&&(v<=-halfFlight||u>=halfFlight))skirt(i,0,a,u,a,v);
     if(v===fenceZ+margin)skirt(i,1,a,v,b,v);
     if(Math.abs(b-X-fenceX)<.001)skirt(i,2,b,v,b,u);
@@ -906,6 +939,22 @@ export function sculpt(plan,coarse){
     return batch(k<0?'romon-middle-north':'romon-middle-south',
       positions.splice(start),colors.splice(start));
   });
+  // West stair toe. The low granite posts stand in front of the
+  // raking cheeks. Keep their shoulders outside the first tread.
+  const toeStones=[-1,1].map(k=>{
+    const first=positions.length;
+    block(0,-.31,0,.408,.62,.406,0x918e87);
+    block(0,.128,0,.344,.256,.347,ash);
+    block(0,.276,0,.382,.04,.391,0x9f9d96);
+    for(const r of [-1,1]){
+      const a=[-.191,.296,r*.1955],b=[.191,.296,r*.1955];
+      const c=[.128,.392,0],d=[-.128,.392,0];
+      quad(a,b,c,d,0xaca9a1);
+      tri([r*.191,.296,-.1955],[r*.191,.296,.1955],[r*.128,.392,0],ash);
+    }
+    return batch(k<0?'romon-north-toe':'romon-south-toe',
+      positions.splice(first),colors.splice(first));
+  });
   const border=new T.MeshLambertMaterial({color:ash});
   const margins=[-1,1].map(side=>{
     const geo=new T.BoxGeometry(bank.east-bank.west,1,bank.width);
@@ -917,6 +966,7 @@ export function sculpt(plan,coarse){
     return {mesh,initial:geo.attributes.position.array.slice()};
   });
   root.userData.fitWest=(side,foot,garden,west,east,middle=F-1.08)=>{
+    toeStones[side<0?0:1].position.set(bank.west-.204,west-.17,side*(halfFlight+.203));
     const b=romonBank;
     middleBeds[side<0?0:1].position.set(b.x,middle,side*b.z);
     (side<0?lamp:south).position.set(lampX,foot,side*lampZ);
@@ -947,6 +997,23 @@ function rails(X){
   return [{x:X-fenceX,z:0,w:.117,d:2*fenceZ+.117},...[-1,1].map(k=>
     ({x:X,z:k*fenceZ,w:2*fenceX-.117,d:.117}))];
 }
+// Court-facing gallery margins. Keep the public gravel strip outside
+// the barrier and break it on precisely the existing court vertices.
+function galleryApron(X){
+  const axis=courtRows(X).slice(0,5),{first,end}=romonReturn;
+  const rows=[halfFlight,first,...Array.from({length:7},(_,i)=>first+(end-first)*(i+1)/8),end];
+  const strip=[1.972,2.127,2.252,2.418,...axis],tiles=[];
+  for(const k of [-1,1])for(let j=0;j<rows.length-1;j++){
+    const u=k<0?-rows[j+1]:rows[j],v=k<0?-rows[j]:rows[j+1];
+    for(let i=j===0?4:0;i<strip.length-1;i++){
+      const a=strip[i],b=strip[i+1];
+      const tint=i===1?0x574d47:i<4?0xbdb7ab:
+        [0x96928a,0x9b978e,0x98948d][(i+j)%3];
+      tiles.push({a,b,u,v,tint});
+    }
+  }
+  return tiles;
+}
 function promenade(X){
   const tiles=[],a=hallToe(X),b=X-fenceX;
   const cuts=[-fenceZ-margin,-fenceZ-margin/2,-fenceZ,-5.58,-halfFlight,-clear,0,
@@ -958,7 +1025,7 @@ function promenade(X){
     if(u>=fenceZ||v<=-fenceZ)for(let i=0;i<14;i++)
       tiles.push({a:b+2*fenceX*i/14,b:b+2*fenceX*(i+1)/14,u,v});
   }
-  return tiles;
+  return tiles.concat(galleryApron(X));
 }
 const hallToe=X=>X-(5.85+.35*9+.175);
 function courtRows(X){
@@ -1026,6 +1093,12 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
   // Triangular interpolation follows the very same diagonal as quad().
   const toe=hallToe(X),join=heights[heights.length-1],corners=[];
   const level=(x,z)=>{
+    if(x<toe){
+      if(x===1.972)return F;
+      if(Math.abs(z)===halfFlight)return heights[xs.indexOf(x)];
+      const blend=Math.min(1,(x-1.972)/(jamb-1.972));
+      return F+blend*(Math.max(F,grade(x,z,F)+.045)-F);
+    }
     const t=Math.max(0,1-(x-toe)/(X-fenceX-toe))*Math.min(1,Math.max(0,(5.58-Math.abs(z))/(5.58-halfFlight)));
     return t*join+(1-t)*(grade(x,z,delta)+.045);
   };
@@ -1082,6 +1155,7 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
       grade(b.x,side*b.z,F-6*rise)+.09);
     node?.userData.fitWest?.(side,foot,garden,west,east,middle);
     add(b.x,side*b.z,b.w,b.d,middle-2,middle+.01,{noGrip:true});
+    add(bank.west-.204,side*(halfFlight+.203),.408,.406,west-.79,west+.222,{noGrip:true});
     add(lampX,side*lampZ,.72,.72,foot-.39,foot+.15,{noGrip:true});
     add(lampX,side*lampZ,.55,.55,foot+.15,foot+.38,{noGrip:true});
     add(lampX,side*lampZ,.225,.225,foot+.38,foot+1.83,{noGrip:true});
@@ -1103,7 +1177,11 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
     add(.254,r*mid,3.436,span,-1,F,{noGrip:true});
     add(0,r*end,2.47,.204,F,F+2.83);
     add(edge,r*mid,.095,span+.095,F,F+.878,{noGrip:true});
-    for(let j=0;j<=5;j++)add(1.35,r*(4.49+1.93*j),.23,.23,-1,F+3.28);
+    for(let j=0;j<=5;j++){
+      const v=r*(4.49+1.93*j);
+      add(1.35,v,.23,.23,-1,F+3.28);
+      if(j>0&&j<5)add(1.35,v,.339,.339,F,F+.164,{noGrip:true});
+    }
     add(0,r*9.36,5.3,10.28,F+2.83,F+3.28,{ridge:'z',rise:1.65});
     for(const [w,d,lo,hi] of plinth)
       add(foxX,r*foxZ,w,d,F+1.57+lo,F+1.57+hi);
@@ -1264,6 +1342,11 @@ function walkMap(ctx,cx,cz){
   ctx.fillStyle='#546035';
   for(const [x,z,w,d] of cycleBeds)ctx.fillRect(x-w/2,z-d/2,w,d);
   ctx.rotate(-gateYaw);
+  ctx.fillStyle='#94928c';
+  for(const k of [-1,1]){
+    ctx.fillRect(bank.west,k*(halfFlight+bank.width/2)-bank.width/2,bank.east-bank.west,bank.width);
+    ctx.fillRect(bank.west-.408,k*(halfFlight+.203)-.203,.408,.406);
+  }
   for(const k of [-1,1]){
     const {edge,mid,span,end}=romonReturn;
     ctx.fillStyle='#968e80';ctx.fillRect(-1.464,k*mid-span/2,3.436,span);
@@ -1289,7 +1372,10 @@ function walkMap(ctx,cx,cz){
   ctx.restore();
   ctx.fillRect(-jamb,-clear,2*jamb,2*clear);
   ctx.fillRect(jamb,-halfFlight,hallToe(hallCenter)-jamb,2*halfFlight);
-  for(const {a,b,u,v} of promenade(hallCenter))ctx.fillRect(a,u,b-a,v-u);
+  for(const {a,b,u,v,tint} of promenade(hallCenter)){
+    ctx.fillStyle=tint===undefined?'#c6bca8':tint===0x574d47?'#574d47':a<jamb?'#bdb7ab':'#99958d';
+    ctx.fillRect(a,u,b-a,v-u);
+  }
   // One public through-opening. The paired side bays, hall stairs and
   // upper gallery are not public doors. Do not stamp an indoor plan.
   entryMark(ctx,0,0,Math.PI/2);

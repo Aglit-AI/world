@@ -298,13 +298,16 @@ function apron(tri,point,columns,start,end,tones){
    }
  }
 }
-const wangRevision='wang-terrace-v27',terraceSlab=.18;
+const wangRevision='wang-terrace-v28',terraceSlab=.18;
 // South lawn, Architectural Record July 2006 p.113, terrace sheet 04.
 // Keep the overhead projection independent of the public room. Its
 // soffit starts at the head of the upper glazing. No upper route.
 const brow={x:-.72,width:8.64,depth:3.08,thickness:1.06,guard:1.02};
 const browBottom=height=>height-.85+.055;
-const lawnSeats=[[2.34,3.54,1.92,.62],[4.36,3.54,1.92,.62]];
+// Architectural Record July 2006 p113, short terminal stone by the
+// planting. Fit inside the graded apron with 1.12 m clear on the east.
+// Same sampled footing, no-grip stop, tree clearance and Sit/Stand gate.
+const lawnSeats=[[2.34,3.54,1.92,.62],[4.36,3.54,1.92,.62],[5.80,3.54,.76,.62]];
 const stoolHeight=.635,stoolWidth=.46;
 let seatCylinder;
 import {davisHandoff,davisFrames,davisBays,davisSide,northLayout,bridgeEntry,southLights,southDepth,windowChairs,bridgeBays,bridgeWindows,davisEntry,davisHalf,davisFlight,davisPlans,plans as wangSource,wangId,sill,entryX,halfDoor,wangSeats as barSeats,wangFurniture as barFurniture} from './wellesleyPlans.js';
@@ -1380,6 +1383,39 @@ function brendaApproach(data,frame){
      if(part)(part.artTreeChecks??=[]).push(fit);
    }
 }
+// Low planting at the east end of the stone seats (Record 113).
+// Sample only on the physical mount. No new terrain or trunk contacts.
+function wangEastBorder(T,parent,cx,cz,roots){
+ if(!roots.length)return;
+ const leaf=new T.IcosahedronGeometry(1,0);
+ const paint=new T.MeshLambertMaterial({flatShading:true});
+ const count=17,bed=new T.InstancedMesh(leaf,paint,roots.length*count);
+ const pose=new T.Object3D(),tint=new T.Color(),ids=[];
+ const colors=['#596139','#626b42','#4d5c39','#6f7547','#4e5433'];
+ for(const [i,[a,c,base,h]] of roots.entries()){
+   for(let j=0;j<count;j++){
+     const angle=j*2.39996+i*.85,spread=j?Math.sqrt(j/count):0;
+     const r=spread*.33,stem=j===0;
+     const y=stem?.31:.48+.29*(1-spread)+.05*Math.sin(angle*4);
+     pose.position.set(cx+a+r*Math.cos(angle),base+y*h,cz+c+.8*r*Math.sin(angle));
+     pose.scale.set(stem?.31:.19,(stem?.58:.35)*h,stem?.27:.15);
+     pose.rotation.set(.12*Math.sin(angle),angle,stem?0:.37*spread);
+     pose.updateMatrix();
+     const slot=i*count+j;
+     bed.setMatrixAt(slot,pose.matrix);
+     bed.setColorAt(slot,tint.set(stem?'#384326':colors[(i+j*3)%colors.length]));
+     ids.push(wangId+'/east-border/'+i+'/'+j);
+   }
+ }
+ bed.name=wangId+'/east-border';bed.castShadow=bed.receiveShadow=true;
+ Object.assign(bed.userData,{componentIds:ids,sourceRevision:wangRevision,estimated:true,
+   glass:false,lightSource:false});
+ parent.add(bed);
+ parent.addEventListener('removed',function releaseBorder(){
+   parent.removeEventListener('removed',releaseBorder);
+   bed.dispose?.();leaf.dispose();paint.dispose();
+ });
+}
 function registerWang(h,art,dataForTerrace){
  const ring=h.rim[0],[ox,oz]=art.origin;
  const edge=ring.findIndex(([x,z],i)=>{
@@ -1446,7 +1482,8 @@ function registerWang(h,art,dataForTerrace){
      wangLawn(b,ctx,!!bridge?.link);
      const mount=lawnMounts.get(b);
      if(!mount)return true;
-     const {T,parent}=ctx,{floor,offset,blocks,underside}=mount;
+     const {T,parent}=ctx,{floor,offset,blocks,underside,roots}=mount;
+     wangEastBorder(T,parent,cx,cz,roots);
      sliders.draw(T,parent,floor,[{x:-6.3-entryX,z:-southDepth,w:12.6,d:southDepth}],terraceClear);
      const cover=new T.Group();
      cover.position.set(cx,floor,cz);parent.add(cover);
@@ -1476,8 +1513,11 @@ function registerWang(h,art,dataForTerrace){
          const u=p.x-offset.x-cx,v=c+dz;
          if(Math.abs(u-a)>w/2)return false;
          if(G.player.seat?.bench)return Math.abs(dz)<.18;
-         const r=Math.max(.4,G.player.shape?.r||0);
-         return dz>=d/2+r+.01&&v<=5&&dz<1.46&&
+         // A grounded guest can rest tangent to the smooth front.
+         // Match its half-depth plus body radius, allowing only roundoff
+         // when subtracting the streamed origin. Stand restores this point.
+         const r=G.player.shape?.r||.4;
+         return dz+1e-6>=d/2+r&&v<=5&&dz<1.46&&
            Math.abs(p.y-offset.y-apronHeight(grades,cols,u,v))<.12;
        }};
        addBench(parent,new T.Matrix4().makeScale(w/2.78,.45/.52,1)
@@ -1609,7 +1649,18 @@ function registerWang(h,art,dataForTerrace){
          'smooth',{noGrip:true}));
        return [a,c,w,d,lo,seat];
      });
-     lawnMounts.set(b,{offset,floor,blocks,underside});
+     // Beyond the +/-7.30 m paved apron. End inside the registered
+     // return and leave the existing barrier-free walk and seat apron.
+     const roots=[],limit=Math.abs(u-x)/2-.75;
+     for(const [a,c,h] of [[7.96,1.42,.65],[8.55,1.29,.81],[9.09,1.56,.68],
+         [9.64,1.36,.75],[10.18,1.12,.63],[10.72,1.02,.56]]){
+       if(a>limit)continue;
+       const p=cx+a,q=cz+c,y=ground(p,q);
+       if(!Number.isFinite(y)||![-.32,.32].every(t=>
+         Math.abs(ground(p+t,q)-y)<.14&&Math.abs(ground(p,q+t)-y)<.14))continue;
+       roots.push([a,c,y-.035,h]);
+     }
+     lawnMounts.set(b,{offset,floor,blocks,underside,roots});
      sliders.mount(offset,floor,store,solid);
      for(const [a,c,w,d] of windowChairs)
        store.add(solid(offset.x+cx+a,offset.z+cz+c,w/2,d/2,0,offset.y+floor,
@@ -1843,7 +1894,22 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
  for(const s of [left/2,l-left/2]){
    if(s>l/2){
      const block=(a,end,lo,hi)=>part((a+end)/2,(lo+hi)/2,.18,end-a,hi-lo,.36,b.colour,'east-wall','brick');
-     block(right,l,.64,eastLow);
+     // The east glazing spans a solid pier and a darker setback
+     // in the lawn photograph. Keep this a continuous closed edge.
+     const step=eastBays[1],nose=eastLow-.17,underside=nose-.27;
+     block(right,step,.64,nose);
+     block(eastB,l,.64,nose);
+     block(right,l,nose,eastLow);
+     const width=eastB-step,m=(step+eastB)/2;
+     part(m,underside+.135,.18,width,.27,.36,'#744337','east-header','brick');
+     part(m,underside-.055,.16,width,.11,.4,'#4b382f','east-soffit','wood');
+     const low=.64,returnHead=underside-.11;
+     part(m,(returnHead+low)/2,.31,width,returnHead-low,.1,'#63443a','east-recess','wood');
+     for(const edge of [step+.046,eastB-.046])
+       part(edge,(returnHead+low)/2,.13,.092,returnHead-low,.26,'#865342','east-reveal','brick');
+     // Side jambs and the lower sill terminate on the existing base.
+     part(m,low+.06,.13,width-.184,.12,.26,'#826c5c','east-skirt','concrete');
+     part((step+right)/2,nose-.056,-.035,step-right,.112,.07,stone,'east-bearing','course');
      block(right,l,eastHigh,H-.2);
      block(right,eastA,eastLow,eastHigh);
      block(eastB,l,eastLow,eastHigh);
@@ -1866,7 +1932,19 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
    }
    else{
      const masonry=(a,end,lo,hi)=>part((a+end)/2,(lo+hi)/2,.18,end-a,hi-lo,.36,b.colour,'west-wall','brick');
-     masonry(0,left,.64,westLo);
+     // Record p113: the low west return is pale and vertically
+     // jointed below the dark edge of the projecting window.
+     const reveal=.024,panelTop=westLo-.135,panelBase=.64;
+     const slabW=left/5;
+     for(let j=0;j<5;j++){
+       const a=j*slabW+(j?reveal/2:0),end=(j+1)*slabW-(j===4?0:reveal/2);
+       part((a+end)/2,(panelBase+panelTop)/2,.15,end-a,panelTop-panelBase,.42,
+         j%2?'#c4aaa0':'#cdb5a9','west-plinth-'+j,'concrete');
+       if(j)part(j*slabW,(panelBase+panelTop)/2,.177,reveal,panelTop-panelBase,.366,
+         '#806b63','west-joint-'+j);
+     }
+     part(left/2,panelTop+.035,.18,left,.07,.36,'#625249','west-shadow');
+     part(left/2,westLo-.0325,.135,left,.065,.45,stone,'west-bearing','course');
      masonry(0,left,westHi,H-.2);
      masonry(0,westA,westLo,westHi);
      masonry(westB,left,westLo,westHi);

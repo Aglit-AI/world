@@ -85,7 +85,13 @@ async function records(d,ids,signal){
   signal?.throwIfAborted();
   const rows=await translatedRows(ids.map(id=>pages.get(Math.floor(id/d.chunk))[id%d.chunk]),signal);
   signal?.throwIfAborted();
-  return rows;
+  // Keep cached regional pages on the same footway until the art index
+  // has been rebuilt. Never change the sculpture center or another revision.
+  return rows.map(row=>{
+    const [id,w]=row;
+    return id==='harbour-9742537006'&&w.view?.[0]===-41.28189979&&w.view[1]===174.77620828
+      ?[id,{...w,view:[-41.28183287,174.77623541]}]:row;
+  });
 }
 export async function browseArt(offset,size,signal){
   const d=await artDirectory();

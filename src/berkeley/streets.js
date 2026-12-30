@@ -1,3 +1,4 @@
+import {popularTile} from './popularGeography.js';
 import {requestPaint,attachPaint} from './roofArchive.js';
 import {campusGrounds} from './campusGrounds.js';
 import {puma,pumaTrees} from './tiputini.js';
@@ -33,9 +34,9 @@ import {furnish,roadPoint} from './roadside.js';
 import {busSigns} from './busSigns.js';
 import {indexStreetNames} from './streetNames.js';
 import {minFootprint,structuralParts,towerParts,pedestrianDeck} from './parts.js';
-import {supplement,coverage} from './coverage.js';
+import {supplement,coverage,bindFootprint,captureCoverage} from './coverage.js';
 import {tradition,palaceFrame,taiheWings} from './timberHall.js';
-import {fillOutlines} from './outline.js';
+import {fillOutlines,authoredParts,installed,blocksHouse} from './outline.js';
 import {muniStops} from './muniStops.js';
 import {lineService} from './lineService.js';
 import {trains} from './railway.js';
@@ -144,7 +145,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
   }
   const network=streetNetwork(roadFrame);
   const column=(Math.round(roadFrame.ox+x0/span)%N+N)%N,row=Math.round(roadFrame.oz+z0/span);
-  const cover=coverBuilder(x0,z0,span,row<packEnd);
+  const cover=coverBuilder(x0,z0,span,row<packEnd,column+N*row);
   // Optional regional data. Keep the vector tile playable on load failure.
   let fallback,restoreBuilding,inDprk;
   if(column>=13844&&column<=14140&&row>=6019&&row<=6338){
@@ -1354,8 +1355,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // Several complete neighbourhood tiles can arrive together near a corner.
   // Download in parallel, but allow only one full decoder's temporary paths,
   // road graph and vegetation masks at a time on compact devices.
-  const localTiles=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')
-    ?import('./localTileCache.js').catch(()=>null):null;
+  const localTiles='indexedDB' in globalThis?import('./localTileCache.js').catch(()=>null):null;
   // Both cold loads and preview replacements must visit the same tiles.
   // Missing regional exports leave their ordinary map buildings intact.
   const storefrontTiles=[
@@ -1403,6 +1403,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(!t.distant)requestArt();
     try{
       let buffer=t.raw,cache,url,response,streetError;
+      if(!buffer)buffer=await popularTile(i,j,0,t.controller.signal);
+      if(t.controller.signal.aborted)return;
       if(!buffer)try{
         template??=fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(d=>{
           const url=d.tiles[0];
@@ -1791,6 +1793,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           // Refresh by part identity. Only affected blocks enter the ordinary
           // frame budget, retaining the old mesh until its replacement is ready.
           for(const k of changed)result.cells.set(k,{...result.cells.get(k)});
+          if(changed.size||changed.length)artRevision++;
           // A removed tree or new sculpture already replaces that cell above.
           // Only cross-block surface and building masks need wider invalidation.
           const paving=courtCount!==(result.mask.artCourts?.keys.size||0);
@@ -1841,6 +1844,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     disposeGroup(b.group);
   }
   let extra=new Map(),outlinesVersion=-1;
+  let resolved=new Map(),resolvedKey='',artRevision=0;
   // The skyline already represents every incoming block. At cruising
   // height keep completed blocks, but only construct new street geometry
   // where a tower could meet the rider. Check again during a descent even
@@ -2306,6 +2310,22 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
       extra=fresh;outlinesVersion=sourceKey;
     }
+    const ownerKey=sourceKey+','+outlinesVersion+','+artRevision;
+    if(ownerKey!==resolvedKey){
+      const nearby=[];
+      // Include neighboring owners even when the duplicate belongs to a
+      // different block. Keep the tile and art registries untouched.
+      for(let u=a-4;u<=a+4;u++)for(let v=b-4;v<=b+4;v++){
+        const id=u+','+v;
+        for(const tile of tiles.values()){
+          const p=tile.data?.cells.get(id);
+          if(p)nearby.push(p);
+        }
+        if(extra.has(id))nearby.push(extra.get(id));
+      }
+      resolved=authoredParts(nearby,inside,resolved);
+      resolvedKey=ownerKey;
+    }
     roadEnd?.(5);
     version=rev;
     let pending=null,more=false;
@@ -2327,9 +2347,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const parts=[];
       for(const tile of tiles.values()){
         const part=tile.data?.cells.get(k);
-        if(part)parts.push(part);
+        if(part)parts.push(resolved.get(part)??part);
       }
-      if(extra.has(k))parts.push(extra.get(k));
+      if(extra.has(k))parts.push(resolved.get(extra.get(k))??extra.get(k));
       const failed=failedBlocks.get(k);
       if(failed){
         // A later survey, shop response or terrain edit may repair this
@@ -2403,13 +2423,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const block=wanted.get(k);
       const courtFrame=reuse?null:palaceFrame(frame,(block.i+.5)*cell,(block.j+.5)*cell);
       const added=extra.get(k)?.houses,checks=[];
-      const offTrack=h=>preserved(h)||!traffic.onTrack(h,inside);
+      const offTrack=h=>installed(h)||!traffic.onTrack(h,inside);
       const paths=parts.flatMap(p=>p.roads),rails=parts.flatMap(p=>p.rails);
       let group=new T.Group(),houses,baseCandidates,candidates,trees,sites,treeEdge;
       try{
-        houses=reuse?(pending.houses||previous.houses):details.withShops(parts.flatMap(p=>p.houses).filter(h=>!added||!h.inferred||
+        houses=reuse?(pending.houses||previous.houses):details.withShops(parts.flatMap(p=>p.houses).filter(h=>installed(h)||!added||!h.inferred||
           !added.some(q=>inside(h.x,h.z,q.rim[0])||inside(q.x,q.z,h.rim[0]))).map(h=>{
-          if(preserved(h)||h.part||h.campusArt)return h;
+          if(installed(h)||h.part)return h;
           // Giza's cemetery outlines otherwise receive windows and pitched
           // roofs. Keep their mapped polygons, measured heights and named
           // facilities. Estimate low courses only on unclassified outlines.
@@ -2433,7 +2453,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           return model?{...h,model,height:model.height,levels:model.levels||h.levels}:details.match(h,inside);
         }).map(h=>{
           const seed=seedFor(h);
-          if(preserved(h))return {...h,seed};
+          if(installed(h))return {...h,seed};
           return tradition({...h,seed},details.names,courtFrame);
         }).flatMap(h=>preserved(h)||h.part||h.tiered||h.campusArt||h.authored||h.east?.imperial?[h]:photo.split(h)).map(h=>preserved(h)||h.authored||h.part||h.campusArt||h.styleInfo?.spec?h:photo.roof(h.stepped?h:other.enrich(h))),inside).filter(offTrack);
         roadEnd?.(7);
@@ -2516,7 +2536,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
         group=new T.Group();checks.length=0;
         baseCandidates=candidates=[];trees=[];sites=[];treeEdge=undefined;
         try{
-          houses=parts.flatMap(p=>p.houses).filter(offTrack).map(({x,z,rim,size,height,lift,levels,colour,tile,name,shape,anchor})=>{
+          houses=parts.flatMap(p=>p.houses).filter(offTrack).map(h=>{
+            if(installed(h))return {...h,seed:seedFor(h)};
+            const {x,z,rim,size,height,lift,levels,colour,tile,name,shape,anchor}=h;
             const [lat,lon]=frame.coords(x,z);
             return {x,z,rim,size,height,lift,levels,colour,tile,name,shape,anchor,seed:buildingSeed(lat,lon)};
           });
@@ -2570,13 +2592,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(campus(x,z))return false;
     if(memorial(x,z))return true;
     for(const b of blocks.values())for(const h of b.houses){
-      if(h.campusArt?.blockedAt){
-        if(h.campusArt.blockedAt(x,z))return true;
-        continue;
-      }
-      if(h.lift>2||Math.abs(x-h.x)>h.radius||Math.abs(z-h.z)>h.radius||frame.surveyCovers?.(h))continue;
-      if(inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r))&&
-         !frame.reviewCourse?.(h,x,z))return true;
+      if(blocksHouse(h,x,z,frame,inside))return true;
     }
     return false;
   }
@@ -2715,6 +2731,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         for(const b of block.houses){
           if(b.hidden||b.planOnly||!b.rim?.[0]?.length||seen.has(b.rim[0])||frame.surveyCovers?.(b))continue;
           seen.add(b.rim[0]);
+          if(captureCoverage)bindFootprint(block.group,b);
           include(b);
         }
         // Black Star Square. The Arch has its own art contour. The eight
@@ -2789,6 +2806,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const t of tiles.values())t.controller.abort();
     for(const [k,b] of blocks)remove(k,b);
     deckKey='';
+    resolved.clear();resolvedKey='';
     coverVersion++;maskVersion++;waterVersion++;tiles.clear();dirty=true;last='';retry=0;
   }
   function nearestRoad(x,z,limit=50,approach=false){

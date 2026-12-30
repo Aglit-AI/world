@@ -1,3 +1,7 @@
+import {finishGrades} from './finishGrades.js';
+import {popularTile,terrainLayer} from './popularGeography.js';
+import * as tileCache from './localTileCache.js';
+import {waterPatch,lowerWater} from './waterRelief.js';
 import {machuPicchu,overlookGround,mountainGround} from './machuPicchu.js';
 import {floorCutout} from './campusFloorMask.js';
 import {outdoorArt} from './outdoorArt.js';
@@ -1658,8 +1662,12 @@ export function terrain(world,survey,invalidate,frame,lighting){
   let nextGround=0,groundBatch=0,groundCount=0;
   async function bareEarth(i,j,signal){
     i=(i%N+N)%N;
+    if(i<8281||i>8317||j<5618||j>5654||signal.aborted)return;
+    const packed=await terrainLayer(i,j,'surveys',signal);
+    if(signal.aborted)return;
+    if(packed)return parisGrid(packed);
     const now=performance.now();
-    if(i<8281||i>8317||j<5618||j>5654||now<nextGround||signal.aborted)return;
+    if(now<nextGround)return;
     if(now-groundBatch>=1000){groundBatch=now;groundCount=0}
     if(groundCount>=12)return;
     groundCount++;
@@ -1673,32 +1681,48 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(res.status===429)nextGround=performance.now()+Math.max(60000,(Number(res.headers.get('Retry-After'))||0)*1000);
       if(!res.ok||!res.headers.get('content-type')?.startsWith('image/x-bil')||Number(res.headers.get('content-length'))>67600)throw Error('Elevation unavailable '+res.status+' '+res.headers.get('content-type'));
       const buf=await res.arrayBuffer();
-      if(signal.aborted)return;
-      if(buf.byteLength!==67600)throw Error('Invalid elevation length');
-      const view=new DataView(buf),grid=new Float32Array(130*130);
-      for(let k=0;k<grid.length;k++){
-        const v=view.getFloat32(4*k,true);
-        if(!(v>0&&v<500))throw Error('Missing elevation values');
-        grid[k]=v-96;
-      }
-      const out=new Float32Array(65536);
-      for(let z=0;z<256;z++){
-        const row=((z+1)>>1)*130,fz=z%2 ? .25 : .75;
-        for(let x=0;x<256;x++){
-          const k=row+((x+1)>>1),fx=x%2 ? .25 : .75;
-          out[z*256+x]=(1-fz)*((1-fx)*grid[k]+fx*grid[k+1])+fz*((1-fx)*grid[k+130]+fx*grid[k+131]);
-        }
-      }
-      return out;
+      if(!signal.aborted)return parisGrid(buf);
     }catch(err){
       if(!signal.aborted&&window.worldPreview?.guestQA)console.warn("IGN ground fallback",err.name,err.message);
       if(!signal.aborted)nextGround=Math.max(nextGround,performance.now()+15000);
     }finally{clearTimeout(timer);signal.removeEventListener('abort',stop);stop()}
   }
-  async function elevationPixels(url,signal){
+  function parisGrid(buf){
+    if(buf.byteLength!==67600)return;
+    const view=new DataView(buf),grid=new Float32Array(130*130);
+    for(let k=0;k<grid.length;k++){
+      const v=view.getFloat32(4*k,true);
+      if(!(v>0&&v<500))return;
+      grid[k]=v-96;
+    }
+    const out=new Float32Array(65536);
+    for(let z=0;z<256;z++){
+      const row=((z+1)>>1)*130,fz=z%2 ? .25 : .75;
+      for(let x=0;x<256;x++){
+        const k=row+((x+1)>>1),fx=x%2 ? .25 : .75;
+        out[z*256+x]=(1-fz)*((1-fx)*grid[k]+fx*grid[k+1])+fz*((1-fx)*grid[k+130]+fx*grid[k+131]);
+      }
+    }
+    return out;
+  }
+  async function elevationPixels(url,signal,packed){
+    if(packed){
+      try{return await pixelsFromBlob(new Blob([packed],{type:'image/png'}),signal)}
+      catch(error){if(signal.aborted)throw error}
+    }
+    const cached=await tileCache.read(url,signal);
+    if(cached){
+      try{return await pixelsFromBlob(new Blob([cached],{type:'image/png'}),signal)}
+      catch(error){if(signal.aborted)throw error;tileCache.forget(url,signal)}
+    }
     const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!res.ok)throw Error('Terrain '+res.status);
-    const bitmap=await createImageBitmap(await res.blob(),{colorSpaceConversion:'none'});
+    const blob=await res.blob(),pixels=await pixelsFromBlob(blob,signal);
+    if(pixels)tileCache.remember(url,res,await blob.arrayBuffer(),signal);
+    return pixels;
+  }
+  async function pixelsFromBlob(blob,signal){
+    const bitmap=await createImageBitmap(blob,{colorSpaceConversion:'none'});
     const c=document.createElement('canvas');
     try{
       if(signal.aborted)return;
@@ -1716,13 +1740,17 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const lon=(i+.5)*360/N-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*(j+.5)/N)))*180/Math.PI;
     let survey;
     if(lat>24&&lat<46&&lon>123&&lon<146){
-      const ctrl=new AbortController(),stop=()=>ctrl.abort(),timer=setTimeout(stop,4000);
-      signal.addEventListener('abort',stop,{once:true});
-      try{
-        survey=await elevationPixels('https://cyberjapandata.gsi.go.jp/xyz/dem_png/'+path,ctrl.signal);
-      }catch{
-        // Outside survey coverage or offline. Use the global tile below.
-      }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+      const packed=await terrainLayer(i,j,'surveys',signal);
+      if(signal.aborted)return;
+      if(packed!==null){
+        const ctrl=new AbortController(),stop=()=>ctrl.abort(),timer=setTimeout(stop,4000);
+        signal.addEventListener('abort',stop,{once:true});
+        try{
+          survey=await elevationPixels('https://cyberjapandata.gsi.go.jp/xyz/dem_png/'+path,ctrl.signal,packed);
+        }catch{
+          // Outside survey coverage or offline. Use the global tile below.
+        }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+      }
     }
     if(signal.aborted)return;
     const raw=new Float32Array(65536);
@@ -1737,14 +1765,35 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     // Preserve surveyed land on mixed coastal tiles.
     const protectedPixels=survey&&new Uint8Array(65536);
-    const pixels=await elevationPixels('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+path,signal);
+    const globalTile=await popularTile(i,j,2,signal)??await terrainLayer(i,j,'extra',signal);
+    if(signal.aborted)return;
+    const pixels=await elevationPixels('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+path,signal,globalTile);
     if(signal.aborted)return;
     for(let k=0;k<65536;k++){
       if(survey&&Number.isFinite(raw[k])){protectedPixels[k]=1;continue}
       const meters=pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768;
       raw[k]=(pixels[k*4+3]?meters:0)-96;
     }
-    return urbanTile(raw,i,j,signal,protectedPixels);
+    // Parque de la Memoria, Buenos Aires. Terrarium puts a 41 m ridge
+    // in the Rio de la Plata at -34.54131, -58.43503. Copernicus GLO-30
+    // shows water here. Cap only the high returns between the intact
+    // bank and river samples before the mesh and collision share the tile.
+    if(i===5532&&j===9868&&raw[235*256+142]>30-96){
+      for(let row=229;row<=246;row++){
+        const start=row*256+136,river=raw[start+11];
+        const bank=Math.max(raw[start],river);
+        for(let dx=1;dx<11;dx++){
+          const grade=T.MathUtils.lerp(bank,river,dx/11);
+          raw[start+dx]=Math.min(raw[start+dx],grade);
+        }
+      }
+    }
+    // Match against the original DEM, but correct water after the urban
+    // filter so its neighbourhood estimates for dry land remain unchanged.
+    const patch=waterPatch(i,j,raw);
+    const heights=await urbanTile(raw,i,j,signal,protectedPixels);
+    if(patch&&!signal.aborted)lowerWater(heights,patch);
+    return heights;
   }
   // Only a stationary Atlas arrival nominates a tile. Never infer it
   // from the rounded grid centre, which can fall in a neighbouring tile.
@@ -1770,37 +1819,43 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(!raw||t.abort.signal.aborted)return;
       // Perth's coarse DEM includes CBD roofs. Apply ground data once per
       // local tile. Keep the ordinary DEM if the local survey is unavailable.
+      let original;
+      function editable(){
+        original??=raw.slice();
+        return raw;
+      }
       const column=(i%N+N)%N;
       if(column===12918&&j===8133){
         const patch=await import('./singaporeGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
-        patch?.applySingaporeGround(raw);
+        patch?.applySingaporeGround(editable());
       }
       if(column===13724&&j===7014){
         const patch=await import('./taipeiGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
-        patch?.applyTaipeiGround(raw);
+        patch?.applyTaipeiGround(editable());
       }
       if(column===12767&&j===7560){
         const patch=await import('./bangkokGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
-        patch?.applyBangkokGround(raw,column,j);
+        patch?.applyBangkokGround(editable(),column,j);
       }
       if((column===13970||column===13971)&&j===6344){
         const patch=await import('./seoulPlazaGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
-        patch?.applySeoulPlazaGround(raw,column);
+        patch?.applySeoulPlazaGround(editable(),column);
       }
       if(column===4890&&j===8796){
         const site=await import('./machuPicchuTerraces.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
         t.terraces=site?.terraces;
       }
-      if((column===14553&&(j===6450||j===6451))||(column===14371&&j===6490))surveyJapan(raw,column,j);
+      if((column===14553&&(j===6450||j===6451))||(column===14371&&j===6490))surveyJapan(editable(),column,j);
       // Kokyo Gaien plaza and Nijubashi moat. Adapted GSI Japan DEM5A,
       // https://cyberjapandata.gsi.go.jp/xyz/dem5a/15/29104/12903.txt
       // Median 2x2 in cm per z14 pixel. Feather only the outer 4 cells.
       if(column===14552&&j===6451){
+        editable();
         const cm=[
           2150,1966,1894,1895,1909,1881,1816,1820,1857,1851,1847,1845,1826,1781,1417,805,418,385,385,385,385,385,581,675,656,639,631,629,625,632,647,653,636,591,525,504,523,543,553,552,537,
           2279,2029,1891,1930,2013,2003,1960,1858,1855,1853,1851,1850,1847,1758,1211,646,399,385,385,385,385,418,668,702,680,661,648,641,636,641,647,646,616,565,506,514,534,552,556,551,533,
@@ -1837,12 +1892,12 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if((column===13464||column===13465)&&(j===9727||j===9728)){
         const patch=await import('./perthGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
-        patch?.applyPerthGround(raw,column,j);
+        patch?.applyPerthGround(editable(),column,j);
       }
       if(column>=13912&&column<=13917&&j>=6257&&j<=6262){
         const river=await import('./pyongyangRivers.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
-        river?.levelRivers(raw,column,j);
+        river?.levelRivers(editable(),column,j);
       }
       // Paektu and Kanggye: isolated kilometre-deep Terrarium pits,
       // sometimes in pairs or at tile edges. Inspect only anomalously low
@@ -1860,17 +1915,9 @@ export function terrain(world,survey,invalidate,frame,lighting){
           const median=near[near.length>>1];
           if(median>=floor-96&&median-raw[k]>130)(fixed??=raw.slice())[k]=median;
         }
-        if(fixed)raw=fixed;
+        if(fixed){original??=raw;raw=fixed}
       }
-      // Reject small isolated peaks and pits in nearly level terrain once,
-      // before roads and collisions sample it. Leave shores and grades alone.
-      t.pending=raw.slice();
-      for(let y=1;y<255;y++)for(let k=y*256+1,end=k+254;k<end;k++){
-        const h=raw[k],a=raw[k-1],b=raw[k+1],c=raw[k-256],d=raw[k+256];
-        const lo=Math.min(a,b,c,d),hi=Math.max(a,b,c,d);
-        if(lo<=-96||h<=-96||hi-lo>2||h>=lo&&h<=hi)continue;
-        t.pending[k]+=Math.max(-.9,Math.min(.9,((a+b+c+d)*.25-h)*.65));
-      }
+      t.pending=finishGrades(raw,original);
     }catch(e){
       if(t.abort.signal.aborted)return;
       t.failed=true;retry=performance.now()+30000;

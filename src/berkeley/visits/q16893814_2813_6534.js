@@ -18,7 +18,69 @@ export function apply(data,frame,key,i,j){
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]})
     return data.cells.get(k)
   }
-  const existing=[...data.cells.values()].flatMap(c=>c.houses)
+  // OFM 14/2813/6534, extent 4096. The provider includes the union
+  // in addition to the individual school buildings. Require every ring,
+  // including voids, in provider order. No geographic deletion radius.
+  const mapped=[...data.cells.values()].flatMap(c=>c.houses)
+  const change=new Map()
+  let existing=mapped
+  if(Number.isFinite(frame.span)&&frame.span>0){
+    const footprints=[
+      [[2216,1183,2158,1183,2158,1177,2154,1177,2154,1125,2158,1125,2158,1119,2296,1120,2296,1126,2299,1126,2299,1178,2295,1178,2295,1184]], // A
+      [[2224,1218,2254,1249,2219,1283,2185,1248,2220,1214]], // library
+      [[2215,1218,2216,1210,2213,1207,2216,1203,2216,1195,2212,1191,2216,1188,2216,1183,2224,1183,2224,1188,2227,1191,2224,1195,2224,1203,2228,1206,2224,1210,2224,1218,2220,1214]], // library link
+      [[2171,1105,2171,1120,2165,1119,2166,1102]], // north link W
+      [[2200,1102,2207,1102,2207,1120,2200,1120]], // north link W centre
+      [[2243,1102,2250,1102,2250,1120,2243,1120]], // north link E centre
+      [[2278,1102,2284,1102,2284,1120,2279,1120]], // north link E
+      [[2166,1102,2136,1103,2135,1089,2053,1089,2052,1059,2059,1059,2059,1054,2131,1055,2146,1053,2147,1067,2166,1066,2166,1071,2173,1071,2174,1087,2172,1087,2173,1105]], // retained west wing
+      [[2200,1102,2197,1102,2197,1096,2190,1096,2190,1067,2198,1067,2198,1048,2190,1048,2190,1024,2216,1023,2216,1015,2214,1015,2214,1005,2224,1005,2224,1014,2225,1014,2225,1005,2245,1005,2245,1024,2261,1024,2261,1005,2344,1006,2344,1008,2346,1008,2346,1016,2343,1016,2343,1040,2345,1040,2345,1048,2328,1048,2328,1102],
+      [2253,1067,2260,1067,2260,1048,2253,1048]], // retained north wing
+      [[2344,1006,2344,1008,2346,1008,2346,1016,2343,1016,2343,1040,2345,1040,2345,1048,2328,1048,2328,1102,2284,1102,2284,1120,2296,1120,2296,1126,2299,1126,2299,1178,2295,1178,2295,1184,2224,1183,2224,1188,2227,1191,2224,1195,2224,1203,2228,1206,2224,1210,2224,1218,2254,1249,2219,1283,2185,1248,2215,1218,2216,1210,2213,1207,2216,1203,2216,1195,2212,1191,2216,1188,2216,1183,2158,1183,2158,1177,2154,1177,2154,1125,2158,1125,2158,1119,2165,1119,2166,1102,2136,1103,2135,1089,2053,1089,2052,1059,2059,1059,2059,1054,2131,1055,2146,1053,2147,1067,2166,1066,2166,1071,2173,1071,2171,1120,2200,1120,2200,1102,2197,1102,2197,1096,2190,1096,2190,1067,2198,1067,2198,1048,2190,1048,2190,1024,2216,1023,2216,1015,2214,1015,2214,1005,2224,1005,2224,1014,2225,1014,2225,1005,2245,1005,2245,1024,2261,1024,2261,1005],
+      [2206,1119,2243,1119,2243,1102,2206,1102],
+      [2249,1119,2278,1120,2278,1102,2249,1102],
+      [2253,1067,2260,1067,2260,1048,2253,1048]], // combined outline with three voids
+    ]
+    const scale=4096/frame.span
+    const matches=(h,rings)=>h.rim?.length===rings.length&&rings.every((coords,n)=>{
+      const ring=h.rim[n]
+      return ring.length*2===coords.length&&ring.every(([x,z],k)=>
+        Math.abs((x-east)*scale+2297.00009984-coords[2*k])<.015&&
+        Math.abs((z-Z)*scale+1149.00037434-coords[2*k+1])<.015)
+    })
+    const groups=footprints.map(rings=>mapped.filter(h=>matches(h,rings)))
+    if(groups.some(g=>g.length)){
+      if(!groups.every(g=>g.length===1))return
+      const found=groups.map(g=>g[0])
+      const [admin,library,passage,...rest]=found
+      const links=rest.slice(0,4),outline=found[9]
+      const guarded=h=>h.campusArt||h.authored||h.protected||h.detailTier!=null||
+        h.coverageTier!=null||h.inferred||h.anchor||h.part||h.entrances?.length||
+        h.doors?.length||h.entrance||h.interior||h.entryId||h.reviewedShell||
+        h.lift!==0||h.tiered||h.mappedCanopy||h.mappedPost
+      if([admin,library,passage,outline,...links].some(guarded))return
+      for(const h of [admin,library,passage,outline])change.set(h,null)
+      // Keep each independent north passage up to the new north wall.
+      // Clip both crossing edges at the actual wall, not at the old tips.
+      for(const h of links){
+        const edge=Z-W-.001,old=h.rim[0],ring=[]
+        for(let k=0;k<old.length;k++){
+          const [x,z]=old[k],[a,b]=old[(k+1)%old.length]
+          if(z<=edge)ring.push([x,z])
+          if((z<=edge)!==(b<=edge))ring.push([x+(a-x)*(edge-z)/(b-z),edge])
+        }
+        if(ring.length!==4)return
+        const size=ring.reduce((s,[x,z],k)=>{
+          const [a,b]=ring[(k+1)%ring.length]
+          return s+(x-X)*(b-Z)-(z-Z)*(a-X)
+        },0)/2
+        if(!(size>0&&size<h.size&&size>.83*h.size))return
+        const x=ring.reduce((s,p)=>s+p[0]/4,0),z=ring.reduce((s,p)=>s+p[1]/4,0)
+        change.set(h,{...h,x,z,size,rim:[ring]})
+      }
+      existing=mapped.filter(h=>!change.has(h)).concat(links.map(h=>change.get(h)))
+    }
+  }
   const clear=(x,z,l,w)=>!existing.some(h=>{
     if(Math.abs(h.x-x)<l&&Math.abs(h.z-z)<w)return true
     return h.rim?.some(r=>{
@@ -35,8 +97,11 @@ export function apply(data,frame,key,i,j){
       return inside
     })
   })
-  if(!clear(X,Z,L,W))return
+  // Treat the mapped A and library as one transaction. Unmatched
+  // geometry still passes through the unchanged collision predicate.
+  if(!clear(X,Z,L,W)||change.size&&!clear(X-3,Z+47,20,19))return
   const reserved=[]
+  let northBase,libraryBase
   function wing(x,z,l,w,tag){
     const a=X+x,b=Z+z
     if(tag==='B'&&!clear(a,b,l,w+3))return
@@ -166,7 +231,7 @@ export function apply(data,frame,key,i,j){
       },
       blockedAt(x,z){return blocks.some(([cx,cz,w,d,lo,hi])=>lo<2-rise&&hi>.1-rise&&hi-lo>.3&&Math.abs(x-cx-z+cz)*r<w/2&&Math.abs(x-cx+z-cz)*r<d/2)},
       interior(host,kit){
-        base=host.base;offset=kit.offset;ground=kit.ground
+        base=host.base;libraryBase=base;offset=kit.offset;ground=kit.ground
         entries.forEach(e=>host.doors.push({...e,y:base+rise}))
         if(kit.store)for(const [x,z,w,d,lo,hi] of blocks)
           kit.store.add(kit.solid(offset.x+x,offset.z+z,w/2,d/2,Math.PI/4,offset.y+base+rise+lo,offset.y+base+rise+hi,'wall'))
@@ -631,6 +696,14 @@ export function apply(data,frame,key,i,j){
     }
     planted.push([x,z])
     at(x,z).trees.push([x,z,'mapped',{kind:h>2?(v>17&&u<24?'coastOak':'tree_round_a'):'shrub',height:h}])
+  }
+  // Both new hosts have now been built. Keep unrelated house identities
+  // and re-index trimmed passages if a centre changed 128 m cell.
+  if(change.size){
+    for(const cell of data.cells.values()){
+      if(cell.houses.some(h=>change.has(h)))cell.houses=cell.houses.filter(h=>!change.has(h))
+    }
+    for(const h of change.values())if(h)at(h.x,h.z).houses.push(h)
   }
   const prior=data.treeFits
   data.treeFits=(x,z,...args)=>(!inScope(x,z)||planted.some(([u,v])=>Math.hypot(x-u,z-v)<.2)||
@@ -1111,6 +1184,22 @@ export function apply(data,frame,key,i,j){
       const outside=Math.max(0,Math.abs(x)-l,Math.abs(z)-w)
       return base+(ground(X+x,Z+z)-base)*Math.min(1,outside/5)
     }
+    // Continuous edge grades shared by the paved surface and foot query.
+    function surface(x,z){
+      const g=ground(X+x,Z+z)
+      if(z< -19&&twin){
+        const eastGap=Math.max(0,x-52.6428)
+        const southGap=Math.max(0,z+24.6828)
+        const weight=Math.max(0,1-Math.max(eastGap,southGap)/5)
+        return g+((northBase??ground(X+15,Z-45))-g)*weight
+      }
+      if(z>21&&quad){
+        const outside=Math.max(0,(Math.abs(x+3)+Math.abs(z-47))*Math.SQRT1_2-13.8872)
+        return g+((libraryBase??ground(X-3,Z+47))-g)*Math.max(0,1-outside/4)
+      }
+      if(z>=w&&z<=w+5&&Math.abs(x)<=l)return height(x,z)
+      return g
+    }
     return {id:uid,name:title,door,plans,entryId:door.id,
       wall(){},splitContact:()=>true,
       blockedAt(x,z){
@@ -1123,6 +1212,9 @@ export function apply(data,frame,key,i,j){
         if(base==null)return
         const x=px-X,z=pz-Z
         if(Math.abs(x)<=l&&Math.abs(z)<=w)return base
+        if(main&&((twin&&x>38.65&&x<58&&z>=-46.6&&z< -19&&
+           (z>=-24.6828||x>=52.6428))||(quad&&x>=-25&&x<=l&&z>=w&&z<48&&
+           Math.abs(x+3)+Math.abs(z-47)>19.64)))return surface(x,z)
         if(main&&irc&&x< -l&&px>=tx&&Math.abs(z)<1.6)return linkHeight(px,pz,ground)
         if(Math.abs(x)<=l+5&&Math.abs(z)<1.6)return height(x,z)
       },
@@ -1136,6 +1228,7 @@ export function apply(data,frame,key,i,j){
       interior(host,kit){
         base=host.base
         if(main)aDatum=base
+        else northBase=base
         ground=kit.ground;origin=kit.offset
         for(const e of entries)host.doors.push({...e,y:base})
         if(!kit.store)return
@@ -1183,7 +1276,7 @@ export function apply(data,frame,key,i,j){
               tri(p,q,r,color);tri(r,q,t,color)
             }
           }
-          for(const s of [-1,1])if(!main||(!irc&&s<0))path(s*l,0,s*(l+5),0,3.2,stone,.022)
+          for(const s of [-1,1])if(s<0&&(!main||!irc))path(s*l,0,s*(l+5),0,3.2,stone,.022)
           if(main){
             // One site mesh for the photographed beds. No survey IDs.
             if(border.length){
@@ -1376,19 +1469,104 @@ export function apply(data,frame,key,i,j){
               box(X+x+.077,(datum+9+y+.6)/2,Z+z,.013,Math.max(.01,datum+9-y-.6),.013,0,'#cec8ba')
               box(X+x+.075,y+.63,Z+z,.09,.185,.035,0,steel)
             }
-            for(const side of [-1,1]){
-              const north=side<0
-              strip([48,north?-13.65:1.6],[48,north?-1.6:13.65],
-                [50,north?-13.65:4.15],[50,north?-1.6:13.65],'#82904e',.012)
+            // Oak Grove. Transverse stations on the west side of the
+            // carriageway. Subdivide both axes so long strips follow grade.
+            function ribbon(rows,colors,lifts){
+              for(let n=1;n<rows.length;n++){
+                const a=rows[n-1],b=rows[n]
+                const rowsN=Math.ceil(Math.max(...a.map((v,j)=>Math.abs(b[j]-v)))/.72)
+                for(let j=0;j<colors.length;j++){
+                  const m=Math.max(1,Math.ceil(Math.max(a[j+2]-a[j+1],b[j+2]-b[j+1])/.82))
+                  const point=(k,i)=>{
+                    const t=k/rowsN,u=i/m
+                    const mix=q=>a[q]+(b[q]-a[q])*t
+                    const x=mix(j+1)*(1-u)+mix(j+2)*u,z=mix(0)
+                    return [X+x,surface(x,z)+lifts[j],Z+z]
+                  }
+                  for(let k=0;k<rowsN;k++)for(let i=0;i<m;i++){
+                    const p=point(k,i),q=point(k+1,i),r=point(k,i+1),s=point(k+1,i+1)
+                    tri(p,q,r,colors[j]);tri(r,q,s,colors[j])
+                  }
+                }
+              }
             }
-            path(48,0,53.6,7.9,3.2,stone,.036)
-            path(48,0,52,-19,2.8,stone,.031)
-            path(52,-19,53.6,-44,2.8,stone,.031)
-            path(20,16,20,48,4,stone,.027)
-            path(2,16,20,34,2.4,stone,.032)
-            path(20,18,2,36,2.4,stone,.035)
-            path(-3,16,-3,36,3.6,stone,.032)
-            path(-25,33,6,33,3.5,'#b57b65',.038)
+            const vergeLine=[[-22.6,58.2],[-17,56.9],[-11,55.36],[-5,54.09],
+              [-1.45,53.43],[1.42,53.02],[7.9,52.03],[12.85,51.64]]
+            ribbon(vergeLine.map(([z,x])=>[z,x-1.52,x-.16,x]),
+              ['#cbbfa8','#acaa9d'],[.039,.043])
+            for(const [[a,u],[b,v]] of [[vergeLine[2],vergeLine[3]],[vergeLine[3],vergeLine[4]],
+              [vergeLine[5],vergeLine[6]],[vergeLine[6],vergeLine[7]]]){
+              ribbon([[a,48,u-1.64,u-1.52],[b,48,v-1.64,v-1.52]],
+                ['#788348','#9f996c'],[.028,.032])
+            }
+            // Rounded throat of the flag apron opposite the sidewalk.
+            ribbon([[-1.61,48,49.38,51.12,52.05],[-1.39,48,49.38,51.12,52.03],
+              [1.39,48,49.38,51.12,51.62],[1.61,48,49.38,51.12,51.59]],
+              ['#d4c7af','#d6cab2','#cec0a7'],[.047,.047,.047])
+            // Continue toward the north return.
+            if(twin){
+              // North lawn. Inner promenade bends around the retained
+              // planting and threads the gap west of the large tree.
+              const arc=[[-22.6,52.16,58.2],[-21.4,50.54,57.92],[-19,47.6,57.36],
+                [-17,45.74,56.9],[-15.48,44.76,56.51],[-14.5,44.25,56.26],
+                [-11,42.26,55.36],[-8,40.64,54.73],[-5.2,39.62,54.13],
+                [-3.4,39.4,53.79],[-2.54,39.45,53.63]]
+              ribbon(arc.map(([z,x])=>[z,x-.98,x-.87,x+.87,x+.98]),
+                ['#a49480','#dbceb7','#a89981'],[.061,.063,.061])
+              ribbon(arc.slice(0,7).map(([z,x,e])=>[z,48,e-1.65,e-1.52]),
+                ['#728043','#939058'],[.026,.031])
+              // Setback paving in front of the recessed B bay, leaving
+              // the projection at x=38.64 and the arcade doors clear.
+              ribbon([[-24.68,38.7,50.6,53.72],[-23.8,38.7,50.8,53.86],
+                [-22.6,38.7,51.1,54.1],[-21.64,38.7,50.62,52.08]],
+                ['#c4b8a0','#cabfab'],[.04,.04])
+              // Follow the B frontage to the existing east vestibule.
+              const returnWalk=[[-46.6,52.643,56.4,59.03],[-44,52.643,56.26,58.85],[-43.4,52.643,56.25,58.8],
+                [-42,53.7,56.2,58.63],[-39,54.06,56,58.27],
+                [-35,53.98,55.72,57.7],[-31,53.8,55.33,56.87],
+                [-27.2,53.54,54.94,56.32],[-24.68,52.48,54.37,55.68],
+                [-22.6,51.18,53.67,55.07]]
+              ribbon(returnWalk,['#d3c6ad','#baac93'],[.055,.051])
+              ribbon([[-43.4,52.65,52.66],[-42,52.65,53.7],[-39,52.65,54.06],
+                [-35,52.65,53.98],[-31,52.65,53.8],[-27.2,52.65,53.54],
+                [-24.69,52.65,52.66]],['#716447'],[.029])
+            }else{
+              path(48,0,52,-19,2.8,stone,.031)
+              path(52,-19,53.6,-44,2.8,stone,.031)
+            }
+            if(quad){
+              // South lawn and library forecourt, fitted to the oblique
+              // paths and walk junctions instead of crossing both diagonals.
+              const concrete='#d3c7af',warm='#c9b99f'
+              ribbon([[w,-5.4,23.4,l],[17.6,-5.4,23.4,32.9],
+                [19.26,-5.4,23.4,29.8]],[concrete,warm],[.034,.034])
+              ribbon([[19.26,-1.37,17.35],[30,-1.37,17.35],[34,1.82,17.35],
+                [39.65,9.18,17.35],[43.8,15.5,17.35]],['#697944'],[.018])
+              ribbon([[19.26,17.35,22.92,23.24],[32,17.35,22.92,23.24],
+                [42,17.35,22.92,23.24],[47.85,17.35,22.92,23.24]],
+                [concrete,'#a8997f'],[.037,.042])
+              ribbon([[19.26,-5.05,-1.37],[30.8,-5.05,-1.37]],
+                ['#bdb39f'],[.039])
+              // Broad diagonal fan running beside the rotated library.
+              ribbon([[30.8,-5.05,-1.37],[32,-3.84,.3],[35,-.8,4.29],
+                [39,3.2,10.59],[43,7.2,17.36],[47.85,12.05,17.36]],
+                [warm],[.044])
+              // The junction is offset, with a short western branch
+              // ending at the middle of the descending walk.
+              ribbon([[19.26,.1,3.68],[25.55,5.92,9.72],[31.12,11.47,15.33]],
+                [concrete],[.048])
+              ribbon([[23.71,7.08,7.19],[25.76,4.93,9.57],[31.45,-1.36,3.43],
+                [33.62,.52,.63]],[warm],[.053])
+              ribbon([[26.95,17.21,17.36],[29.85,14.04,17.36],[38.18,5.22,9.57],
+                [39.74,7.59,7.73]],[concrete],[.057])
+              ribbon([[31.25,-25,-2],[34.75,-25,0]],['#b57b65'],[.038])
+            }else{
+              path(20,16,20,48,4,stone,.027)
+              path(2,16,20,34,2.4,stone,.032)
+              path(20,18,2,36,2.4,stone,.035)
+              path(-3,16,-3,36,3.6,stone,.032)
+              path(-25,33,6,33,3.5,'#b57b65',.038)
+            }
           }
         }
         if(!main)return true

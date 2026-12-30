@@ -10,13 +10,20 @@ const outline=[[102,702],[123,679],[133,694],[144,718],[152,752],[151,781],
  [146,805],[145,809],[139,808],[132,831],[114,861],[100,831],[95,816],
  [93,803],[71,803],[71,824],[57,828],[37,830],[38,824],[14,820],[15,689],[91,690],[91,718]]
 
+// Packed 2814/6541 includes this negative ring in the northeast wing.
+const courtyard=[[133,715],[129,706],[123,694],[110,715],[136,722]]
+
 export function apply(data,frame,key,i,j){
   if(i!==2814||j!==6541)return
   const scale=frame.span/4096,cx=(i-frame.ox)*frame.span+82*scale,cz=(j-frame.oz)*frame.span+803*scale
   const matches=[]
   for(const cell of data.cells.values())for(const h of cell.houses){
-    if(h.rim?.length!==1||h.rim[0].length!==outline.length)continue
-    if(outline.every(([u,v],k)=>Math.hypot(h.rim[0][k][0]-cx-(u-82)*scale,h.rim[0][k][1]-cz-(v-803)*scale)<.08))matches.push(h)
+    if(h.rim?.length!==1&&h.rim?.length!==2)continue
+    const [outer,hole]=h.rim
+    if(outer?.length!==outline.length)continue
+    if(h.rim.length===2&&(hole?.length!==courtyard.length||
+      !courtyard.every(([u,v],k)=>Math.hypot(hole[k][0]-cx-(u-82)*scale,hole[k][1]-cz-(v-803)*scale)<1e-5)))continue
+    if(outline.every(([u,v],k)=>Math.hypot(outer[k][0]-cx-(u-82)*scale,outer[k][1]-cz-(v-803)*scale)<.08))matches.push(h)
   }
   if(matches.length!==1)return
   const h=matches[0]
@@ -38,14 +45,29 @@ export function apply(data,frame,key,i,j){
   const sales='University Bookstore · Supplies',aisle=12.25,clear=1.15
   const islands=[8.7,15.9].flatMap(x=>[-21.1,-26.2].map(z=>[x,z,1.54,2.66,.91]))
   const racks=[8.1,12.25,16.4].map(x=>[x,far+.52,3.18,.72,2.04])
-  const fittings=[...islands,...racks,...tables,...counters,...displays,...stacks,...seats,[7.28,-4.42,.82,2.82,1.04]]
-  const plan={id:'1',floorLabel:'F1',building:id,revision:4,y:0,partial:true,estimated:true,trainingEligible:false,
+  // The south return follows tile vertices 13, 12, 11. Continue the
+  // existing bookstore aisle through the partition, not through the glass.
+  const south=ring[11][1],bend=ring[12][1],corner=ring[11][0]
+  const bayName='University Bookstore · South gallery'
+  const bayEdge=z=>{
+    if(z<=0)return east
+    const [[x,a],[u,b]]=z<=bend?[ring[13],ring[12]]:[ring[12],ring[11]]
+    return x+(u-x)*(z-a)/(b-a)
+  }
+  const bay=(x,z)=>z>front&&z<=south&&x>=bayEdge(z)&&x<=right
+  const lowCases=[1.35,5.65,9.95].map(z=>[bayEdge(z+1.45)+.7,z,1.02,2.7,1.14])
+  const southRacks=[1.6,6.25,10.9].map(z=>[16.4,z,1.24,3.1,1.48])
+  const fittings=[...lowCases,...southRacks,...islands,...racks,...tables,...counters,...displays,...stacks,...seats,[7.28,-4.42,.82,2.82,1.04]]
+  const plan={id:'1',floorLabel:'F1',building:id,revision:5,y:0,partial:true,estimated:true,trainingEligible:false,
     rooms:[{name,kind:'room',x:east,z:end,w:right-east,d:front-end},
+      {name:bayName,kind:'room',x:east,z:front,w:right-east,d:south-front,
+        visitRings:[[[east,front],[right,front],[right,south],ring[11],ring[12],ring[13]]]},
       {name:sales,kind:'room',x:east,z:far,w:right-east,d:end-far},
       {name:commons,kind:'room',x:back,z:far,w:west-back,d:end-far},
       {name:dining,kind:'room',x:back,z:end,w:west-back,d:front-end}],
-    doors:[[east,d,0,2*half],[west,d,0,2*half],[pass,end,2*opening,0],[aisle,end,2*clear,0]],doorIds:[entry,foodKey,id+'-north-seating',id+'-supplies'],windows:[],
-    glazingLines:[west,east].flatMap(x=>Array.from({length:10},(_,i)=>[x,far+1.5*i,x,far+1.5*(i+1)])),links:[],
+    doors:[[east,d,0,2*half],[west,d,0,2*half],[pass,end,2*opening,0],[aisle,end,2*clear,0],[aisle,front,2*clear,0]],doorIds:[entry,foodKey,id+'-north-seating',id+'-supplies',id+'-south-gallery'],windows:[],
+    glazingLines:[west,east].flatMap(x=>Array.from({length:10},(_,i)=>[x,far+1.5*i,x,far+1.5*(i+1)]))
+      .concat([[...ring[13],...ring[12]],[...ring[12],...ring[11]]]),links:[],
     features:[{id:entry,name:'Golden Eagle promenade',kind:'exit',x:east,z:d,publicEntry:true,outdoors:true,to:[]},
       {id:foodKey,name:'Golden Eagle promenade',kind:'exit',x:west,z:d,publicEntry:true,outdoors:true,to:[]},
       {id:id+'-dining',name:'Food counters',kind:'service',x:-13.7,z:-4.38},
@@ -55,7 +77,8 @@ export function apply(data,frame,key,i,j){
     footprints:fittings.map(([x,z,w,t])=>({kind:'furniture',points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+a*w/2,z+b*t/2])}))}
   const plans=[plan]
   let live
-  function inside(x,z){
+  const voidRing=h.rim[1]?.map(([x,z])=>[x-cx,z-cz])
+  function contains(ring,x,z){
     let yes=false
     for(let k=0,n=ring.length-1;k<ring.length;n=k++){
       const [a,b]=ring[k],[u,v]=ring[n]
@@ -63,6 +86,7 @@ export function apply(data,frame,key,i,j){
     }
     return yes
   }
+  const inside=(x,z)=>contains(ring,x,z)&&!(voidRing&&contains(voidRing,x,z))
   const north=-34
   // The open north walk falls between the union return (tile x 77)
   // and the east pier (91). Keep the exact edge slope at both jambs.
@@ -72,13 +96,166 @@ export function apply(data,frame,key,i,j){
   const rim=h.rim[0].slice()
   rim.splice(21,0,...[left,rail].map(x=>[cx+x,cz+lip(x)]))
   const mouth=(left+rail)/2,width=rail-left
+  // South bend of footway 1279770362. Leave existing tree positions
+  // untouched and omit both bands together if a trunk occupies the walk.
+  const strideBend=width/5
+  const bendBands=[[11,5,32,4],[14,6,37,5]]
+  let clearBend=true
+  for(const cell of data.cells.values()){
+    for(const [tx,tz] of cell.trees||[]){
+      const x=tx-cx,z=tz-cz
+      if(z<27.4||z>37.6||x<8||x>20)continue
+      if(bendBands.some(([start,cols,v,rows])=>
+        x>=left+start*strideBend-.6&&x<=left+(start+cols)*strideBend+.6&&z>=v-rows-.6&&z<=v+.6)){
+        clearBend=false
+        break
+      }
+    }
+    if(!clearBend)break
+  }
   const hall=(x,z)=>x>=west&&x<=east&&z>=north&&z<=0
   const shop=(x,z)=>x>=east&&x<=right&&z>=far&&z<=front
   const court=(x,z)=>x>=back&&x<=west&&z>=far&&z<=front
   const ramp=(x,z)=>x>=west&&x<=east&&z>=0&&z<=4
-  const art={id,door,entryId:entry,approach:4.5,pitch:-.06,plans,streetEdges:new Set([13,21]),wall(){},
+  const art={id,door,entryId:entry,approach:4.5,pitch:-.06,plans,streetEdges:new Set([11,12,13,21]),wall(){},
     splitContact:k=>k===13||k===21,
-    drawElevation(b,{i,x,z,u,v,top,box}){
+    drawElevation(b,{i,x,z,u,v,top,box,T,parent}){
+      // Closed display bays. The rear skin remains solid. Neither these
+      // shallow cavities nor the upper galleries create another entry.
+      if(i===9||i===10||(i>=14&&i<=16)){
+        const y=b.doors?.find(p=>p.id===entry)?.y??b.base
+        const L=Math.hypot(u-x,v-z),a=(u-x)/L,c=(v-z)/L,r=-Math.atan2(c,a)
+        const n=Math.max(1,Math.round(L/3)),pitch=L/n
+        const part=(t,h,w,H,D,d,color)=>box(x+t*a+c*d,y+h,z+t*c-a*d,w,H,D,r,color)
+        const metal='#96a5a5',cream='#d9cbae',dark='#415256'
+        part(L/2,(top-y+3.74)/2,L,top-y-3.74,.25,0,'#9c5141')
+        part(L/2,-4.23,L,9.54,.25,0,'#9c5141')
+        part(L/2,2.14,L,3.22,.12,-.18,'#9c5141')
+        for(let k=0;k<=n;k++){
+          const end=k===0||k===n
+          part(k===0?.115:k===n?L-.115:k*pitch,2.14,end ? .23 : .46,3.2,.34,-.045,'#9c5141')
+        }
+        for(const h of [.595,3.68])part(L/2,h,L,.12,.34,-.045,cream)
+        part(L/2,.27,L,.54,.32,0,'#af9782')
+        const glass=new T.PlaneGeometry(pitch-.46,2.94)
+        const mat=new T.MeshStandardMaterial({color:'#8bb8c1',roughness:.19,
+          transparent:true,opacity:.44,depthWrite:false,side:T.DoubleSide})
+        const windows=new T.InstancedMesh(glass,mat,n),pose=new T.Object3D()
+        windows.userData.components=[]
+        for(let k=0;k<n;k++){
+          const t=(k+.5)*pitch,w=pitch-.46
+          part(t,2.14,w,2.94,.045,-.087,dark)
+          for(const side of [-1,1]){
+            part(t+side*w/2,2.14,.09,3,.21,-.01,metal)
+            part(t,2.14+side*1.47,w+.1,.1,.24,-.01,cream)
+          }
+          part(t,2.14,.065,2.94,.075,.085,metal)
+          part(t,2.93,w,.074,.075,.085,metal)
+          pose.rotation.y=r
+          pose.position.set(x+t*a+c*.045,y+2.14,z+t*c-a*.045)
+          pose.updateMatrix();windows.setMatrixAt(k,pose.matrix)
+          windows.userData.components.push({id:id+'/return/'+i+'/'+k,glass:true,lightSource:false})
+        }
+        windows.name='Golden Eagle · Fixed south bays'
+        parent.add(windows)
+        parent.addEventListener('dispose',()=>{windows.dispose();glass.dispose();mat.dispose()})
+        if(i>=14){
+          // Continue the bridge levels around the dining wing. Recess
+          // each end behind the corner so adjacent decks cannot cross.
+          const span=L-.52
+          for(const h of [4.4,8.8]){
+            if(h+3.7>top-y)continue
+            part(L/2,h+1.94,span,3.48,.09,.16,'#394e56')
+            part(L/2,h,span,.31,1.49,.82,cream)
+            part(L/2,h+3.63,span,.17,1.54,.85,metal)
+            for(let k=0;k<=2*n;k++){
+              const t=.33+(span-.14)*k/(2*n)
+              part(t,h+1.86,.092,3.45,.12,.27,metal)
+              part(t,h+.75,.06,1.2,.06,1.46,dark)
+              if(k%2===0)part(t,h+1.86,.12,3.45,.14,1.24,metal)
+            }
+            for(let k=1;k<=6;k++){
+              const Y=h+.15+k*.2
+              part(L/2,Y,span-.14,k===6?.075:.035,.055,1.46,dark)
+              for(const t of [.33,L-.33])part(t,Y,.055,.04,1.18,.87,dark)
+            }
+          }
+          return true
+        }
+      }
+      // South point. Carry the silver solar screen up the return above
+      // the existing shop windows. All offsets follow the surveyed chords.
+      if(i>=9&&i<=12){
+        const y=b.doors?.find(p=>p.id===entry)?.y??b.base
+        const L=Math.hypot(u-x,v-z),a=(u-x)/L,c=(v-z)/L,r=-Math.atan2(c,a)
+        const part=(t,h,w,H,D,d,color)=>box(x+t*a+c*d,y+h,z+t*c-a*d,w,H,D,r,color)
+        const steel='#4b595e',silver='#bac4c4'
+        const n=Math.max(1,Math.round(L/2.92)),pitch=L/n
+        // A ventilated gap between a dark spandrel and two banks of
+        // blades. The lower head stays above the shop lintel and its ribs.
+        const high=Math.min(top-y-.62,13.1)
+        if(high>7){
+          for(const h of [4.64,8.86]){
+            const H=Math.min(3.96,high-h)
+            if(H<2)continue
+            part(L/2,h+H/2,L-.08,H,.09,.16,'#364950')
+            part(L/2,h,L,.18,.8,.45,'#d6c8ad')
+            for(let k=0;k<n;k++){
+              const t=(k+.5)*pitch
+              part(t,h+H/2,pitch-.09,H-.26,.055,.23,k%2?'#536e76':'#607e85')
+              part(t,h+H/2,.054,H,.08,.29,silver)
+            }
+            for(let k=0;k<=n;k++){
+              const t=.08+(L-.16)*k/n
+              part(t,h+H/2,.115,H,.14,.68,steel)
+              part(t,h+H-.12,.11,.14,.61,.45,steel)
+            }
+            for(let k=1;k<=9;k++)part(L/2,h+(H-.16)*k/9,L-.08,.088,.28,.8,silver)
+          }
+        }
+        if(i<11)return true
+      }
+      if(i===11||i===12){
+        // Two real boundary chords, continuous fixed glazing. Keep the
+        // perimeter contact: this is the display return, never a second exit.
+        const base=b.doors?.find(p=>p.id===entry)?.y??b.base
+        const length=Math.hypot(u-x,v-z),ux=(u-x)/length,uz=(v-z)/length
+        const angle=-Math.atan2(uz,ux),count=Math.round(length/1.39),pitch=length/count
+        const band=(t,y,w,h,depth,color,shift=0)=>box(x+ux*t+uz*shift,base+y,
+          z+uz*t-ux*shift,w,h,depth,angle,color)
+        const metal='#818e90',trim='#bdc4bd',brick='#9c5141'
+        band(length/2,-4.32,length,9.36,.27,brick)
+        band(length/2,.40,length,.08,.35,trim)
+        band(length/2,(top-base+3.47)/2,length,top-base-3.47,.25,brick)
+        const glass=new T.PlaneGeometry(pitch-.07,3.04)
+        const tint=new T.MeshStandardMaterial({color:'#82aaad',transparent:true,
+          opacity:.37,roughness:.24,depthWrite:false,side:T.DoubleSide})
+        const panes=new T.InstancedMesh(glass,tint,count)
+        const pose=new T.Object3D()
+        panes.userData.components=[]
+        for(let k=0;k<=count;k++){
+          const t=k*pitch
+          band(t,1.96,.085,3.13,.19,metal)
+          band(t,1.96,.04,3.13,.026,trim,.104)
+          if(k===count)break
+          pose.rotation.y=angle
+          pose.position.set(x+ux*(t+pitch/2),base+1.955,z+uz*(t+pitch/2))
+          pose.updateMatrix();panes.setMatrixAt(k,pose.matrix)
+          panes.userData.components.push({id:entry+'/south-window/'+i+'/'+k,glass:true,lightSource:false})
+        }
+        for(const h of [1.07,2.64,3.45])band(length/2,h,length,.07,.14,metal)
+        // Projecting lintel, narrow recessed ribs and vertical return fins.
+        band(length/2,3.57,length,.16,.54,trim,.12)
+        for(let k=0;k<4;k++)band(length/2,4.16+k*.094,length,.055,.12,metal,.16)
+        for(let k=0;k<count;k++){
+          const w=(k+.5)*pitch
+          band(w,3.91,.084,.54,.39,metal,.17)
+        }
+        panes.name='University Bookstore · South windows'
+        parent.add(panes)
+        parent.addEventListener('dispose',()=>{panes.dispose();glass.dispose();tint.dispose()})
+        return true
+      }
       if(i===21){
         const base=b.doors?.find(p=>p.id===entry)?.y??b.base
         const surface=b.campusArt.northHead?.get(b)??base+4.4
@@ -130,7 +307,8 @@ export function apply(data,frame,key,i,j){
       if(throat(x,z))return live.northGrade(x,z)
       if(z<landing)return live.apronHeight(x,z)
       if(ramp(x,z))return live.grade(x,z)
-      if(hall(x,z)||shop(x,z)||court(x,z))return live.level
+      if(hall(x,z)||shop(x,z)||court(x,z)||bay(x,z))return live.level
+      if(z>4&&z<=37)return live.apronHeight(x,z)
     },
     blockedAt(X,Z){
       const x=X-cx,z=Z-cz
@@ -138,6 +316,11 @@ export function apply(data,frame,key,i,j){
       if(x< -36||x>37||z>30)return false
       if(z<north+.5&&z>=lip(mouth)-.28&&x>left+.48&&x<rail-.48)return false
       if(throat(x,z)&&z>=lip(mouth))return true
+      if(bay(x,z)||(shop(x,z)&&z>=front-.5)){
+        if(x<bayEdge(z)+.52||x>right-.5||z>south-.5)return true
+        if(Math.abs(z-front)<.5&&Math.abs(x-aisle)>clear-.4)return true
+        return fittings.some(([a,b,w,t])=>Math.hypot(Math.max(0,Math.abs(x-a)-w/2),Math.max(0,Math.abs(z-b)-t/2))<.4)
+      }
       if(!hall(x,z)&&!shop(x,z)&&!court(x,z))return inside(x,z)
       if(z<end+.5&&shop(x,z)){
         if(x<east+.5||x>right-.5||z<far+.5)return true
@@ -158,8 +341,8 @@ export function apply(data,frame,key,i,j){
     mapAt(X,Z,height){
       const x=X-cx,z=Z-cz
       const food=court(x,z)
-      if(!live||(!food&&!shop(x,z))||Math.abs(height+live.ground(door.x,door.z)-live.level)>1.7)return
-      return {building:id,name,id:'1',room:food?(z<end?commons:dining):(z<end?sales:name),x,z,plans,planAngle:0,obstacles:plan.obstacles,outline:true}
+      if(!live||(!food&&!shop(x,z)&&!bay(x,z))||Math.abs(height+live.ground(door.x,door.z)-live.level)>1.7)return
+      return {building:id,name,id:'1',room:bay(x,z)?bayName:food?(z<end?commons:dining):(z<end?sales:name),x,z,plans,planAngle:0,obstacles:plan.obstacles,outline:true}
     },
     interior(b,{T,parent,offset,store,solid,box,tri,ground:surface}){
       const level=surface(cx,cz+.3)+.06
@@ -343,7 +526,8 @@ export function apply(data,frame,key,i,j){
           // Keep the long paving joints aligned across adjacent survey bands.
           const panel=(start+i+72)%3===0||(-z0+j)%4===0
           const red=start===7||start===10||start===11
-          const color=red&&x0+(i+.5)*step>8.65+.23*(z0-j+84)?
+          const color=z0>0?(border?'#ae826f':j===rows-1?'#bd917d':(i+j)%2?'#d4b398':'#cfaa90'):
+            red&&x0+(i+.5)*step>8.65+.23*(z0-j+84)?
             (panel?'#ac8070':['#bd9280','#c49a88','#bb8e80'][(i+2*j)%3]):z0<=-77?(panel?'#bcb4a5':['#d1c8b8','#ccc5ba','#cdc1b4'][(start+i+j+72)%3]):
             border?'#ab907d':z0-j<=-71?warm:
             ['#c6bba9','#c9beac','#cfc3b1'][(i+2*j)%3]
@@ -371,6 +555,11 @@ export function apply(data,frame,key,i,j){
       apronStrip(11,8,-82,5)
       apronStrip(10,8,-87,6)
       apronStrip(10,7,-93,5)
+      // South approach along OSM 1279770362. Follow the change of bearing
+      // near (8.8,21.1), staying outside the sloping bookstore return.
+      // Each new strip shares its whole landing row with the terrain sampler.
+      for(const [start,z] of [[3,10],[5,16],[7,22],[9,28]])apronStrip(start,4,z,6)
+      if(clearBend)for(const band of bendBands)apronStrip(...band)
       function apronHeight(x,z){
         for(const {bounds:[a,b,c,d],sample} of apronBands)
           if(x>=a&&x<=b&&z>=c&&z<=d)return sample(x,z)
@@ -541,7 +730,37 @@ export function apply(data,frame,key,i,j){
         piece(0,4.29,z+1.25,4.52,.2,.12,ivory)
       }
       fixed(right,-9.5,.2,15,4.4,ivory)
-      fixed((right+east)/2,front,right-east,.2,4.4,ivory)
+      for(const [a,b] of [[east,aisle-clear],[aisle+clear,right]])
+        fixed((a+b)/2,front,b-a,.2,4.4,ivory)
+      piece(aisle,3.7,front,2*clear,1.4,.2,ivory)
+      store?.add(solid(X+aisle,Z+front,clear,.10,0,H+3,H+4.4,'wall',{crossbar:true}))
+      fixed(right,(south+front)/2,.20,south-front,4.4,ivory)
+      fixed((right+corner)/2,south,right-corner,.20,4.4,wood)
+      for(const [a,b] of [[front,0],[0,bend],[bend,south]]){
+        const strip=y=>[[bayEdge(a),a],[bayEdge(b),b],[right,b],[right,a]].map(([x,z])=>[cx+x,level+y,cz+z])
+        const [A,B,C,D]=strip(0),[E,F,J,K]=strip(4.4)
+        tri(A,B,C,'#dfceb0');tri(A,C,D,'#dfceb0')
+        tri(E,J,F,ivory);tri(E,K,J,ivory)
+        const min=bayEdge(a)
+        store?.add(solid(X+(right+min)/2,Z+(a+b)/2,(right-min)/2,(b-a)/2,0,H-.15,H,'roof',
+          {footprint:(x,z)=>x-X>=bayEdge(z-Z)}))
+      }
+      for(const [x,z,w,t,h] of southRacks){
+        fixed(x,z,w-.12,t,h,wood)
+        for(let k=0;k<4;k++){
+          piece(x,.1+.35*k,z,w,.06,t,ivory)
+          for(let j=0;j<12;j++)piece(x,.27+.35*k,z+(j-5.5)*.244,w-.03,.26,.215,
+            ['#9d583e','#245159','#bd9643','#4f637a','#ded2aa'][(j+k*2)%5])
+        }
+      }
+      for(const [x,z,w,t,h] of lowCases){
+        fixed(x,z,w,t,h,wood)
+        piece(x,h+.025,z,w+.035,.05,t+.03,ivory)
+        for(let j=-2;j<=2;j++){
+          piece(x,h+.095,z+j*.48,.55,.09,.39,'#d5caac')
+          piece(x,h+.151,z+j*.48,.575,.022,.40,j%2?'#29525b':'#b06839')
+        }
+      }
       fixed(east,-1,.2,2,4.4,brick)
       const glass=new T.MeshStandardMaterial({color:'#98c6cb',transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide})
       const pane=new T.BoxGeometry(.025,1,1)
@@ -722,14 +941,23 @@ export function apply(data,frame,key,i,j){
         move(x,z){for(const p of pair)p.move(x,z)},
         blocked:(x,z)=>pair.some(p=>p.blocked(x,z))}
       // A candidate can be baked and discarded while the visible pair moves.
-      let releaseSlab,releaseNorth,releaseDining
+      let releaseSlab,releaseNorth,releaseDining,releaseSouth
       const apronCuts=[]
+      const returnCuts=[]
       function mount(){
         if(!parent.parent||!store||parent.userData.climb!==store||live===state)return
         for(const p of pair)p.resume()
         releaseSlab=bindVisitSlab(surface,parent,[cx,cz,1,0],[[west,east,north,3.98],[back,right,end,front]])
         releaseDining=bindVisitSlab(surface,parent,[cx,cz,1,0],[[back,west,far,end],[east,right,far,end]])
-        releaseNorth=bindVisitSlab(surface,parent,[cx,cz,1,0],[[left,rail,landing+.015,north]])
+        releaseSouth=bindVisitSlab(surface,parent,[cx,cz,1,0],[[east,right,front,0],[corner,right,0,south]])
+        // Narrow rotated bands follow the two angled window sills. Stop
+        // the lower corners at the facade so the outside walk keeps its grade.
+        for(const [a,b] of [[0,bend],[bend,south]]){
+          const x=bayEdge(a),dx=bayEdge(b)-x,dz=b-a,len=Math.hypot(dx,dz)
+          const c=dz/len,s=dx/len
+          returnCuts.push(bindVisitSlab(surface,parent,[cx+x,cz+a,c,s],[[0,c*dx+.06,0,len]]))
+        }
+        releaseNorth=bindVisitSlab(surface,parent,[cx,cz,1,0],[[left,rail,landing+.015,north],[bayEdge(bend),corner,0,bend]])
         for(let k=0;k<apronBands.length;k+=2)
           apronCuts.push(bindVisitSlab(surface,parent,[cx,cz,1,0],apronBands.slice(k,k+2).map(p=>p.bounds)))
         live=state
@@ -738,6 +966,8 @@ export function apply(data,frame,key,i,j){
         if(live===state)live=undefined
         for(const release of apronCuts.splice(0))release?.()
         releaseDining?.();releaseDining=undefined
+        for(const release of returnCuts.splice(0))release?.()
+        releaseSouth?.();releaseSouth=undefined
         releaseNorth?.();releaseNorth=undefined
         releaseSlab?.()
         releaseSlab=undefined
@@ -752,5 +982,5 @@ export function apply(data,frame,key,i,j){
         for(const p of pair)for(const l of p.leaves){l.trim.geometry.dispose();l.trim.material.dispose()}
       })
     }}
-  Object.assign(h,handmade,{rim:[rim],name:'The Golden Eagle',anchor:door,campusArt:art,shape:'flat',pitched:false,unknown:false,colour:'#9f5344'})
+  Object.assign(h,handmade,{rim:[rim,...h.rim.slice(1)],name:'The Golden Eagle',anchor:door,campusArt:art,shape:'flat',pitched:false,unknown:false,colour:'#9f5344'})
 }

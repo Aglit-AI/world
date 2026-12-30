@@ -173,6 +173,14 @@ export function registry(original,groups){
     ['omote-kumanosha','Kumanosha',[34.9672352,135.77177993],[34.96728551,135.77177993],-.05],
   ])add({areaId,parentId:'kyoto-fushimi',name:'Fushimi Inari · '+title,loc,look,
     view:{pitch},outdoor:true,placeFirst:true},'entrances');
+  if(visitTiles["3677,7296"]?.includes("perisurmx_3677_7296.js")&&!ids.has(canonical("perisurmx")))
+    add({"areaId":"visit-perisurmx","buildingId":"perisurmx","name":"Mexico City · Perisur","loc":[19.30424289,-99.18732226],"look":[19.3041467,-99.18783188],"view":{"pitch":-0.07},"outdoor":true,"placeFirst":true},'entrances');
+  if(visitTiles["3412,6217"]?.includes("cirrusdenver_3412_6217.js")&&!ids.has(canonical("cirrusdenver")))
+    add({"areaId":"visit-cirrusdenver","buildingId":"cirrusdenver","name":"Denver · Cirrus Apartments","loc":[39.742091828,-105.025611520],"look":[39.742163,-105.025794],"view":{"pitch":-0.07},"outdoor":true,"placeFirst":true},'entrances');
+  if(visitTiles["14979,9909"]?.includes("canberracentre_14979_9909.js")&&!ids.has(canonical("canberracentre")))
+    add({"areaId":"visit-canberracentre","buildingId":"canberracentre","name":"Canberra Centre","loc":[-35.280626,149.132335],"look":[-35.280448,149.132857],"view":{"pitch":-0.07},"outdoor":true,"placeFirst":true},'entrances');
+  if(visitTiles["9333,4738"]?.includes("itishelsinki_9333_4738.js")&&!ids.has(canonical("itishelsinki")))
+    add({"areaId":"visit-itishelsinki","buildingId":"itishelsinki","name":"Helsinki · Itis","loc":[60.210846,25.080062],"look":[60.2109437,25.0807098],"view":{"pitch":-0.07},"outdoor":true,"placeFirst":true},'entrances');
   // The bookstore entry and the Golden Eagle statue have independent arrivals.
   // Start on the public promenade at local (0,-8), facing the west doors.
   if(visitTiles['2814,6541']?.includes('csulage_2814_6541.js')&&!ids.has(canonical('csulage')))

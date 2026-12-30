@@ -2,8 +2,8 @@
 // UC Berkeley McCone BEP, generated 2023-04-27. Pages 18,20,22,24,26,28.
 // https://geography.berkeley.edu/sites/default/files/mccone_bep_2023.pdf
 // Earth Sciences and Map Library, undated. https://www.lib.berkeley.edu/sites/default/files/eartfloorplan.pdf
-// Reviewed 2026-12-28. Public routes only. Preserve the documented G,1–5
-// numbering. Research lab, office and freight areas are excluded rather than guessed.
+// Reviewed 2026-12-28. Preserve the documented G,1–5 numbering.
+// Partial floor coverage. F4 includes the east labs and shops.
 // Left on the landscape sheet is south. Register the south exit at (109,520)
 // in the 1000px rendering. 787px to the north wall, 75m on OSM/model rim.
 // F5 uses the F1 frame after rescaling its longer 841px wall and shifting
@@ -15,7 +15,7 @@ export const ids=['G','1','2','3','4','5'],rise=3.32;
 export function mcconePlans(){
  return ids.map((id,n)=>{
   const rooms=[],features=[],doors=[],furniture=[],stairs=[],lifts=[];
-  const plan={id,building:'campus-slot-56-south',revision:7,floorLabel:n?'F'+n:'G',
+  const plan={id,building:'campus-slot-56-south',revision:8,floorLabel:n?'F'+n:'G',
    y:n*rise,source:source+'#page='+(18+n*2),estimated:true,excerpt:true,trainingEligible:false,
    rooms,features,doors,furniture,stairs,lifts};
   function rect(a,b,c,d,name='',key='',kind='hall'){
@@ -167,6 +167,46 @@ export function mcconePlans(){
     rect(344,389,571.5,580);
     plan.singleDoor=publicRoom('464',344,368.5,545,571.5,352.75,
       'Single-user restroom',true,false,1.04);
+
+    // BEP p26, east gallery. Fit the jambs to the existing hall (603)
+    // and the window contact line (694). Shared cuts open both faces.
+    function bay(key,a,b,c,d,at,label='Lab',width=1.04){
+      publicRoom(key,a,b,c,d,at,label,false,false,width);
+    }
+    // 455 gives access to both branches. Square off the small step
+    // beside 453, retaining both openings onto the shared room 451A.
+    bay('455',408.5,434,603,642,418.25,'Room');
+    const branch=rect(382.5,408.5,603,642,'Lab 455A','455A','room');
+    branch.enclosed=true;
+    portal(408.5,628,true,1);
+    bay('455B',382.5,434,642,694,421.75);
+    bay('453',434,469.25,603,672,446.25);
+    bay('451',469.25,502.75,603,672,489.25);
+    bay('451A',434,502.75,672,694,453,'Room');
+    portal(486.5,672,false,1);
+    bay('449',502.75,536.75,603,694,520,'Room');
+    bay('447',536.75,571.5,603,694,556.5,'Room');
+
+    // 445A takes only the north part of the window wall. Follow the
+    // 369 full-span join convention for the remainder of the shop.
+    bay('445',571.5,642.75,603,680.5,583,'Shop',1.18);
+    rect(571.5,604.25,680.5,694,'','445-bay','room');
+    portal((571.5+604.25)/2,680.5,false,(604.25-571.5)*.095);
+    bay('445A',604.25,642.75,680.5,694,624,'Room',.98);
+    bay('439',642.75,690.75,603,658,666,'Shop',1.08);
+    bay('439A',642.75,690.75,658,694,672.75,'Shop',1.06);
+    portal(642.75,671.25,true,1.04);
+
+    // Retain both 435 shop entries and the route across the window
+    // bays into 425. Flatten the short offset under 427 to one line.
+    bay('435',690.75,767.75,603,669,708.75,'Shop',1);
+    portal(750,603,false,1.02);
+    bay('435B',690.75,758.5,669,694,701.25,'Shop');
+    bay('435A',758.5,836,669,694,819.75,'Shop',1);
+    portal(758.5,680.75,true,1.02);
+    bay('427',767.75,801,603,669,785.25);
+    bay('425',801,836,603,669,818);
+    plan.eastWingFit={sheet:26,rooms:'documented',jambs:'fitted',returns:'simplified'};
    }
   }
   return plan;

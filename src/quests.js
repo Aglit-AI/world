@@ -1897,6 +1897,7 @@ function pickFocus() {
   const p = G.player.pos, yaw = G.player.yaw;
   const choices = G.focusChoices;
   choices.length = 0;
+  G.numberedChoices.length = 0;
   const bench = benchPrompt();
   if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
@@ -1936,6 +1937,8 @@ function pickFocus() {
       choices.splice(choices.indexOf(best), 1);
       choices.unshift(best);
     }
+    // The first action keeps F. Number only later F actions before inserting the R saddle.
+    for (let i = 1; i < choices.length && i <= 9; i++) G.numberedChoices.push(choices[i]);
     if (ride) choices.splice(1, 0, ride);
   }
 }

@@ -206,6 +206,27 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
     }
     eastRow=row;
   }
+  // The east walk opens northwards at the end of the paving.
+  // Carry the actual nine joints through the turn on the existing grade.
+  const northEdge=eastRow[0][2],southEdge=eastRow.at(-1)[2];
+  const fractions=eastRow.map(p=>(p[2]-northEdge)/(southEdge-northEdge));
+  const eastEnd=eastRow[0][0];
+  for(const [run,north,south] of [
+    [1.5,-6.9,5.1],[3,-8.2,4.8],[4.5,-9.5,4.5],
+    [6,-10.1,4.2],[7.5,-9.7,3.6],[9,-8.5,2.5],[10.5,-6.8,1.2]
+  ]){
+    const px=eastEnd+run;
+    const next=fractions.map(f=>{
+      const pz=z+north+f*(south-north);
+      return [px,ground(px,pz)+.045,pz];
+    });
+    for(let j=1;j<next.length;j++){
+      const tint=j===1||j===next.length-1?'#b7a393':
+        j===4||j===5?'#e2d7c6':granite[(31+run/1.5+2*j)%4];
+      quad(eastRow[j-1],eastRow[j],next[j],next[j-1],tint);
+    }
+    eastRow=next;
+  }
   // Planted islands in the east promenade. Keep the central break
   // and the full length of both pedestrian lanes clear.
   for(const a of [46.3,51.1,60.4,65.2,70]){
@@ -304,6 +325,31 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
     }
     prior=next;
   }
+  // Return along the south edge of each parterre. The first strip
+  // follows the diagonal until it meets the south face of the octagon.
+  const pavingPoint=(a,b)=>point(a,ground(x+a,z+b)-base+.045,b);
+  for(const side of [-1,1]){
+    const end=side<0?-66:67;
+    const row=(start,b,n)=>Array.from({length:n+1},(_,i)=>
+      pavingPoint(start+(end-start)*i/n,b));
+    function course(p,q,tint){
+      for(let j=1;j<p.length;j++){
+        const panel=[p[j-1],q[j-1],q[j],p[j]];
+        if(side<0)panel.reverse();
+        quad(...panel,tint||granite[(j+2)%4]);
+      }
+    }
+    const corner=b=>side*(38.4*Math.SQRT2-b);
+    course(row(corner(37),37,24),row(corner(38.4),38.4,24),'#cbbca8');
+    const mouth=axis+side*15.8;
+    const count=Math.ceil(Math.abs(end-mouth)/1.65);
+    let previous=row(mouth,38.4,count);
+    for(const b of [38.72,40.25,41.78,42.1]){
+      const next=row(mouth,b,count);
+      course(previous,next,b===38.72||b===42.1?'#ad9c8d':null);
+      previous=next;
+    }
+  }
   // Low clipped planting on either margin keeps the central sightline.
   for(const side of [-1,1]){
     for(let j=0;j<22;j++){
@@ -357,6 +403,134 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
   gardenTree(35,52,10.8,6.9,1.51);
   gardenTree(41,59,13.6,8.8,.73);
   gardenTree(33,62,9.7,6.1,2.74);
+  // West diagonal through the grove. Track both sides to the bend
+  // and stop at the verge rather than laying stone across the lane.
+  const bend=[[-64.4,42.1],[-63.4,48],[-59,54.7],[-51.8,61.9],[-56.2,66.8]];
+  const walkRow=(a,b)=>[-1.55,-1.3,0,1.3,1.55].map(dx=>pavingPoint(a+dx,b));
+  let lastRow=walkRow(...bend[0]);
+  for(let i=1;i<bend.length;i++){
+    const [ax,az]=bend[i-1],[bx,bz]=bend[i];
+    const n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.4);
+    for(let j=1;j<=n;j++){
+      const t=j/n,next=walkRow(ax+(bx-ax)*t,az+(bz-az)*t);
+      for(let k=0;k<4;k++){
+        quad(lastRow[k],next[k],next[k+1],lastRow[k+1],
+          k===0||k===3?'#ab9986':granite[(j+k)%4]);
+      }
+      lastRow=next;
+    }
+  }
+  // Outer crowns flank the approach, with clear trunks at walking height.
+  for(const tree of [
+    [-55.8,47.3,12.2,7.3,.22],[-46.5,51.6,13.6,8.5,2.15],
+    [-66,59,11.9,6.5,1.86],[48.7,48.8,12.5,7.8,1.2],
+    [57,54,13.2,8.4,.46],[67,48.6,11.6,6.2,2.51]
+  ])gardenTree(...tree);
+  // Paved shoulders of the northern court follow the existing grade.
+  function fieldRows(width,count,from,to,rows,side,colorAt){
+    const row=k=>{
+      const b=from+(to-from)*k/rows;
+      const [inner,outer]=width(b);
+      return Array.from({length:count+1},(_,i)=>pavingPoint(side*(inner+(outer-inner)*i/count),b));
+    };
+    let start=row(0);
+    for(let k=1;k<=rows;k++){
+      const end=row(k);
+      for(let j=0;j<count;j++){
+        const shape=[start[j],end[j],end[j+1],start[j+1]];
+        if(side<0)shape.reverse();
+        quad(...shape,colorAt(j,k));
+      }
+      start=end;
+    }
+  }
+  // North court: red paving with pale bands turning around the mast.
+  // Each row spans half the court. Continue the existing tile joints
+  // out to the footway without covering the road beyond the court.
+  const redStone=['#bc7263','#bc7467','#c07868','#b87063'];
+  const neck=38.4*(Math.SQRT2-1);
+  const northRuns=[[38.4,neck,8.8,14],[44,neck,8.8,14],
+    [49,34,8.8,14],[58,34,8.8,19],[68,34,16,27],
+    [90,34,16,27],[100,34,8.8,19],[116,34,8.8,19]];
+  for(const side of [-1,1]){
+    const course=([d,w,m,n])=>{
+      const seams=[0,1,m-1,m+1,n-.95,n+.95,w];
+      const xs=[0];
+      for(let j=1;j<seams.length;j++){
+        const divisions=[0,1,6,1,5,1,6][j];
+        for(let k=1;k<=divisions;k++)
+          xs.push(seams[j-1]+(seams[j]-seams[j-1])*k/divisions);
+      }
+      return xs.map(u=>pavingPoint(side*u,-d));
+    };
+    let last=course(northRuns[0]);
+    for(let j=1;j<northRuns.length;j++){
+      const start=northRuns[j-1],end=northRuns[j];
+      const count=Math.ceil(Math.max(end[0]-start[0],end[1]-start[1])/2);
+      for(let k=1;k<=count;k++){
+        const next=course(start.map((v,i)=>v+(end[i]-v)*k/count));
+        for(let i=1;i<next.length;i++){
+          const corners=[last[i-1],last[i],next[i],next[i-1]];
+          if(side<0)corners.reverse();
+          quad(...corners,i===1||i===8||i===14?'#e0cdb1':redStone[(i+j+k)%4]);
+        }
+        last=next;
+      }
+    }
+    fieldRows(b=>[neck+(34-neck)*(-b-44)/5,104],36,-49,-44,3,side,
+      (j,k)=>k===2?'#ddc5ab':'#c5ab95');
+    fieldRows(()=>[0,104],42,-122,-116,3,side,(j,k)=>granite[(j+k)%4]);
+  }
+
+  // Two white stone stages share a single flagstaff and datum.
+  const flagZ=-80,flagGrade=ground(x,z+flagZ)-base+.045;
+  for(let tier=0;tier<2;tier++){
+    const w=tier?9.8:15.6,y=flagGrade+.16*(tier+1);
+    block(0,y-.29,flagZ,w,.58,w,tier?'#e6e2d8':'#cecbbb');
+    contact(0,flagZ,w,w,y-.58,y);
+  }
+  const poleBase=flagGrade+.32;
+  const hoop=(h,r)=>Array.from({length:16},(_,i)=>
+    point(r*Math.cos(tau*i/16),poleBase+h,flagZ+r*Math.sin(tau*i/16)));
+  join(hoop(0,.25),hoop(30,.12),['#b0bdc0','#cdd3d2','#acb8bb']);
+  contact(0,flagZ,.45,.45,poleBase,poleBase+30);
+  for(let j=0;j<8;j++){
+    const ball=i=>hoop(30.26-.31*Math.cos(i*Math.PI/8),.31*Math.sin(i*Math.PI/8));
+    join(ball(j),ball(j+1),['#cb9a48','#dbaf5c']);
+  }
+  if(parent&&typeof document!=='undefined'){
+    const cloth=document.createElement('canvas');
+    cloth.width=600;cloth.height=400;
+    const ctx=cloth.getContext('2d');
+    if(ctx){
+      ctx.scale(20,20);
+      ctx.fillStyle='#de2910';ctx.fillRect(0,0,30,20);
+      ctx.fillStyle='#ffde00';
+      for(const [a,b,r] of [[5,5,3],[10,2,1],[12,4,1],[12,7,1],[10,9,1]]){
+        const start=r===3?-Math.PI/2:Math.atan2(5-b,5-a);
+        ctx.beginPath();
+        for(let j=0;j<10;j++){
+          const t=start+j*Math.PI/5,d=j%2?r*.381966:r;
+          ctx.lineTo(a+d*Math.cos(t),b+d*Math.sin(t));
+        }
+        ctx.closePath();ctx.fill();
+      }
+      const map=new CanvasTexture(cloth);
+      map.colorSpace='srgb';
+      const geo=new PlaneGeometry(4.8,3.2,32,8),pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const u=(pos.getX(i)+2.4)/4.8,v=pos.getY(i);
+        pos.setXYZ(i,.12+4.8*u,v-.55*u*u,u*.46*Math.sin(8*u+v*.28));
+      }
+      geo.computeVertexNormals();
+      const fabric=new MeshPhongMaterial({map,side:DoubleSide,shininess:3});
+      const flag=new Mesh(geo,fabric);
+      flag.position.set(...point(0,poleBase+28.1,flagZ));
+      parent.add(flag);
+      geo.addEventListener('dispose',()=>{map.dispose();fabric.dispose()});
+    }
+  }
+
   const rise=4.62,deck=datum+rise,steel='#556570',rimMetal='#bac3c2';
   const graniteSteps=['#cbbba9','#c6b6a6','#d3c3b2'];
   function mass(a,b,w,d,low,high,tint,yaw=0){
@@ -387,6 +561,29 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
 
   for(const side of [-1,1]){
     mass(side*30,108.5,4,15,datum-1,deck,'#ada394');
+  }
+
+  // Join the forecourt to each lateral walk below the main flight.
+  // Stop at the foot of the stone stair cheeks, clear of the rails.
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const u=28+1.75*i;
+      for(let j=0;j<3;j++){
+        const b=80+j*1.8;
+        const at=(r,t)=>pavingPoint(axis+side*r,t);
+        const q=[at(u,b),at(u,b+1.8),at(u+1.75,b+1.8),at(u+1.75,b)];
+        if(side<0)q.reverse();
+        quad(...q,graniteSteps[(i+j)%3]);
+      }
+    }
+    // Four six-riser terraces, each based on its actual adjacent tread.
+    for(let i=0;i<4;i++){
+      const b=85.6+2.1*i+1.05,top=mid+(deck-mid)*(i+1)/4;
+      const a=side*29.6;
+      const floor=Math.min(datum,ground(x+axis+a,z+b)-base)-.55;
+      mass(a,b,3.1,2.1,floor,top,'#95867a');
+      mass(a,b,3.16,2.1,top,top+.15,'#d1bda2');
+    }
   }
 
   // The central stone name wall sits on the landing in front of the
@@ -486,6 +683,50 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
     strip(18.85,.94,.36,'#3d474f');
     strip(19.6,.59,3.45,rimMetal,.22,true);
     strip(19.23,.12,.24,steel,-1.48);
+  }
+  // Structural members on the public face. Section corners share
+  // a perpendicular frame so even the diagonal struts have real depth.
+  function strut(a,b,r,tint){
+    const d=new Vector3(...b).sub(new Vector3(...a)).normalize();
+    const u=new Vector3(-d.z,0,d.x).normalize();
+    const v=new Vector3().crossVectors(d,u);
+    const section=p=>[[1,1],[-1,1],[-1,-1],[1,-1]].map(([h,k])=>
+      new Vector3(...p).addScaledVector(u,r*h).addScaledVector(v,r*k).toArray());
+    const start=section(a),end=section(b);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      quad(start[i],start[j],end[j],end[i],tint);
+    }
+  }
+  // Clear the doors beneath the canopy. On the upper glass, transfer
+  // each suspension point to the two adjacent projecting roof ribs.
+  for(const i of [2,6,10,14]){
+    const [a,b]=arc(i),high=edge(a,b,deck+6.1);
+    for(const j of [i-1,i+1]){
+      const [u,v]=arc(j);
+      strut(high,edge(1.16*u,127+(v-127)*1.16,deck+4.51),.068,rimMetal);
+    }
+  }
+  for(let i=0;i<16;i++){
+    const {strip}=spanBetween(arc(i),arc(i+1));
+    // Transom at the ticket level, only on the fixed lights.
+    if(i!==2&&i!==3&&i!==12&&i!==13){
+      strip(1.18,.09,.15,steel);
+      strip(2.36,.09,.15,steel);
+    }
+    // Recessed ventilation band below the curved roof.
+    for(let j=0;j<5;j++)strip(18.49+j*.17,.06,.28,'#282f34',-.19);
+  }
+  // Open triangular braces above the horizontal wing screens.
+  for(const side of [-1,1]){
+    const heel=edge(side*32,101,deck+17.54);
+    const peak=edge(side*32,101,deck+24.72);
+    const knee=edge(side*28,102.82,deck+20.62);
+    const seat=edge(side*25.2,104.08,deck+17.54);
+    strut(heel,knee,.093,rimMetal);
+    strut(knee,peak,.104,steel);
+    strut(seat,knee,.085,steel);
+    strut(knee,edge(side*29.6,102.1,deck+17.54),.068,rimMetal);
   }
   // Curved roof plate behind the projecting lip. Leave the back of
   // this frontage open for the eventual auditorium and fly tower.
@@ -791,6 +1032,14 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
         strip(h,.34,.48,'#4d626a');
         strip(h+.2,.08,.59,rimMetal);
         strip(h-.18,.29,1.24,'#657176',.83,true);
+      }
+      // The lower glazed approach bays step back from the pale drum.
+      // Continue the wing's horizontal shades around the curved return.
+      if(i===18||i===19||i===31||i===32){
+        for(let k=1;k<=12;k++){
+          const h=sill+k*clear/13;
+          if(k%3!==0)strip(h,.105,.41,steel,-.14);
+        }
       }
       if(entrance){
         strip(sill+3.49,.28,2.55,rimMetal,-1.02,true);

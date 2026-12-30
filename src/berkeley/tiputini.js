@@ -151,7 +151,7 @@ export function pumaTrees(frame,key,cell,rows){
   if(x0>half||z0>half||x0+cell< -half||z0+cell< -half)return rows;
   const result=rows.filter(([x,z,type,data])=>type==='mapped'||data||
     Math.abs(x-cx)>=half||Math.abs(z-cz)>=half);
-  if(x0<179&&x0+cell> -111&&z0<125&&z0+cell> -47){
+  if(x0<179&&x0+cell> -111&&z0<247&&z0+cell> -47){
     for(const [id,[x,z,height,spread]] of trailStand.entries()){
       if(x<x0||x>=x0+cell||z<z0||z>=z0+cell)continue;
       result.push([cx+x,cz+z,'wood',{...profile(height,spread),evergreen:true,
@@ -160,7 +160,7 @@ export function pumaTrees(frame,key,cell,rows){
   }
   // Taller rear cohorts behind both edges of the walk. Keep every
   // candidate in a single streamed block. Check across block seams too.
-  if(x0<121&&x0+cell> -113&&z0<123&&z0+cell>24){
+  if(x0<121&&x0+cell> -113&&z0<250&&z0+cell>24){
     for(const [x,z,data] of rearStand){
       if(x<x0||x>=x0+cell||z<z0||z>=z0+cell)continue;
       result.push([cx+x,cz+z,'wood',data]);
@@ -180,10 +180,12 @@ export function pumaTrees(frame,key,cell,rows){
       const east=x>107&&x<182&&Math.abs(z-50)<11;
       const west=x> -111&&x<=95&&Math.abs(z-50)<12;
       if((east||west)&&Math.abs(z-50)<4)continue;
+      if(Math.abs(x-100)<20&&(Math.abs(z-150)<4.1||Math.abs(z-250)<4.1))continue;
+      if(z>123&&z<252&&Math.abs(x-100)<4)continue;
       if(Math.abs(x+100)<4&&Math.abs(z-50)<29)continue;
-      if((east||west||Math.abs(x-100)<14&&z> -49&&z<128)&&
+      if((east||west||Math.abs(x-100)<14&&z> -49&&z<250)&&
         trailStand.some(([u,v])=>(u-x)**2+(v-z)**2<10))continue;
-      if(x> -117&&x<125&&(Math.abs(z-50)<30||x>77&&z>=80&&z<126)&&
+      if(x> -117&&x<125&&(Math.abs(z-50)<30||x>77&&z>=80&&z<253)&&
         rearStand.some(([u,v])=>(x-u)**2+(z-v)**2<8))continue;
       const r=rand(3),s=rand(4);
       const gap=hash2(Math.floor(a/3),Math.floor(b/3),8)<.085;
@@ -308,7 +310,25 @@ const trailStand=[
   // Across the 100 m marker, retaining the measured transect axis.
   [95.9,97.3,12,1.02],[105.3,100.4,32,1.79],[94.7,104.8,38,1.11],
   [103.8,106.9,16,1.09],[95.9,110.6,10,.91],[106.4,116.1,27,1.62],
-  [94.9,119.3,21,1.31],[103.8,122.6,12,.93]
+  [94.9,119.3,21,1.31],[103.8,122.6,12,.93],
+  // Last interval before the south crossing. Keep all earlier host indices.
+  [96.2,125.7,27,1.62],[105.6,128.8,35,1.08],[95.7,132.3,11,.99],
+  [103.8,135.9,17,1.22],[94.8,139.4,30,1.55],[104.9,142.1,12,.94],
+  [96.1,145.5,16,1.17],
+  // Resume beyond the east-west line, leaving the marker in the open.
+  [105.4,155.1,39,1.16],[96.3,156.8,12,.93],[104.1,160.3,18,1.04],
+  [94.8,163.7,31,1.57],[103.9,167.5,10,.89],[96.2,170.1,15,1.19],
+  [105.6,174.4,26,1.61],
+  // South to the next pole. A lower break between taller evergreen
+  // crowns leaves a sightline back along the original survey axis.
+  [95.3,178.2,30,1.54],[104.2,182.6,16,1.11],[96.2,186.7,11,.92],
+  [104.9,190.3,10,.88],[94.5,194.8,36,1.09],[105.3,197.2,28,1.56],
+  // A small treefall opening beyond the intermediate pole.
+  [95.4,202.1,33,1.58],[104.8,205.4,17,1.14],[106.4,212.7,10,.83],
+  [95.8,215.3,12,.98],[104.5,218.1,16,1.21],[94.6,222.2,28,1.63],
+  // Closed forest on the approach to the transverse line at z=250.
+  [105.4,225.9,38,1.17],[96.3,229.4,15,1.13],[104.2,233.1,29,1.66],
+  [94.9,237.8,32,1.73],[103.9,241.2,11,.87],[95.7,245.4,26,1.49]
 ];
 
 // Unpruned terra firme, with small canopy breaks. The foreground
@@ -337,11 +357,15 @@ for(let k=-14;k<=14;k++)for(const side of [-1,1]){
 
 // Feather palms below broken Clarisia crowns beyond the south corridor.
 // Keep both shoulders irregular and let existing mapped stems win.
-for(const side of [-1,1])for(let i=0;i<8;i++){
+for(const side of [-1,1])for(let i=0;i<30;i++){
   const rnd=k=>hash2(i,side,1860+k);
   for(let j=0;j<2;j++){
     if(rnd(j)<.22)continue;
     const x=100+side*(8.4+6*j+3.1*rnd(2+j)),z=75.4+5.86*i+3.2*rnd(4+j);
+    // Keep the new cross-line clear behind the first rank too.
+    if(Math.abs(z-150)<4.8||Math.abs(z-250)<4.8)continue;
+    // Let light through behind the fallen tree, retaining the rear canopy.
+    if(!j&&side>0&&z>206&&z<217)continue;
     if(trailStand.some(([u,v])=>(x-u)**2+(z-v)**2<16)||
       rearStand.some(([u,v])=>(x-u)**2+(z-v)**2<19))continue;
     const plant=!j&&rnd(6)<.67?{kind:'featherPalm',height:11+10*rnd(7)}:
@@ -359,7 +383,9 @@ function trailEdge(x,y,z,id,tri,ground){
   const radius=fit.spread*(height>34?.91:height>13?.41:.38);
   const sample=(dx,dz)=>ground(x+dx,z+dz);
   const valid=h=>Number.isFinite(h)&&h> -96;
-  const width=(dx,dz)=>Math.min(Math.abs(Math.abs(px+dx)-100),Math.abs(Math.abs(pz+dz)-50))-1.55;
+  // At the next cross-line measure the nearest 100 m survey interval.
+  const width=(dx,dz)=>Math.min(Math.abs(Math.abs(px+dx)-100),
+    pz>200?Math.abs(pz+dz-250):pz>123?Math.abs(pz+dz-150):Math.abs(Math.abs(pz+dz)-50))-1.55;
   // Tapered, fluted buttresses. Sample each toe independently on slopes.
   if(height>23)for(let i=0;i<6;i++){
     const a=phase+i*1.047+.38*rand(i+1),u=Math.cos(a),v=Math.sin(a);
@@ -536,7 +562,7 @@ function trailEdge(x,y,z,id,tri,ground){
   }
   // High branch forks with banded tank rosettes, inspired by the station's
   // canopy Aechmea. Illustrative only, never a ground-level collection target.
-  if(east&&height>=26){
+  if((east&&height>=26)||id===134||id===137){
     const fork=y+height*(.47+.08*rand(610));
     const dz=side*(radius+.86),dx=.39*(rand(611)-.5);
     const joint=[x+dx,fork+.68,z+dz];
@@ -609,6 +635,33 @@ function trailEdge(x,y,z,id,tri,ground){
       tri(point(.9,-.012),point(.9,.012),point(1.06),'#71984c');
     }
   }
+  // Follow large buttress toes over the local relief. Each ridge
+  // narrows into the soil, without raising or flattening the surface.
+  if(id>=108&&id<=139&&height>23){
+    for(let i=0;i<6;i++){
+      const a=phase+i*1.047+.38*rand(i+1),u=Math.cos(a),v=Math.sin(a);
+      const L=Math.min(width(0,0),radius+1+rand(10+i));
+      let prior;
+      for(let k=0;k<=5;k++){
+        const t=k/5,r=L-.51+t*(1.52+.85*rand(2010+i));
+        const w=.03+.17*Math.sin(t*5+i),dx=u*r-v*w,dz=v*r+u*w;
+        const h=sample(dx,dz),b=.21-.175*t;
+        if(!valid(h)||width(dx,dz)<b+.04||Math.abs(h-y)>1.32||
+          prior&&Math.abs(h-prior.h)>.33){
+          if(prior)tri(prior.C,prior.A,prior.B,'#56402a');
+          break;
+        }
+        const A=[x+dx-v*b,h-.09,z+dz+u*b],B=[x+dx+v*b,h-.09,z+dz-u*b];
+        const C=[x+dx,h+.31-.35*t,z+dz];
+        if(prior){
+          tri(prior.C,prior.A,C,'#5f4a30');tri(C,prior.A,A,'#56402a');
+          tri(prior.B,prior.C,B,'#725939');tri(B,prior.C,C,'#685337');
+        }
+        prior={A,B,C,h};
+        if(k===4&&i%2===0)fern(dx-v*.43,dz+u*.43,.83,2040+6*i);
+      }
+    }
+  }
   if(bed){
     fern(1.5,-side*.94,.84,710);
     fern(-1.05,-side*1.22,.63,720);
@@ -632,9 +685,10 @@ function trailEdge(x,y,z,id,tri,ground){
   }
   // Costus scaber in small breaks in the canopy. One spiral of leaves
   // around each gently bowed cane. No fixed annual flower calendar.
-  if(bed===2&&height<=17){
+  if((bed===2&&height<=17)||id===110||id===113||id===131){
     for(let j=0;j<3;j++){
-      const dx=-2.15+.38*j,dz=-side*(.76+.27*rand(761+j));
+      const [dx,dz]=east?[-2.15+.38*j,-side*(.76+.27*rand(761+j))]:
+        [-side*(1.12+.39*rand(761+j)),-1.71+.54*j];
       const h=sample(dx,dz);
       if(!valid(h)||Math.abs(h-y)>1.1||width(dx,dz)<.78)continue;
       const H=.91+.74*rand(768+j),angle=phase+j*2.13;
@@ -759,9 +813,9 @@ function trailEdge(x,y,z,id,tri,ground){
   }
   // North opening. Low spreading Brownea scaffold, paired leaflets
   // and occasional pendant young flush at the distal forks.
-  if(id===6||id===9||id===17){
+  if(id===6||id===9||id===17||id===125){
     const base=y+(id===17?3.81:3.18)+rand(1331)*.74;
-    for(let j=0;j<(id===17?3:4);j++){
+    for(let j=0;j<(id===17||id===125?3:4);j++){
       const a=(side>0?Math.PI:0)+(j-1.5)*.74+rand(1332+j)*.26;
       const L=2.47+rand(1340+j)*.92;
       const start=[x,base+j*.34,z];
@@ -792,7 +846,7 @@ function trailEdge(x,y,z,id,tri,ground){
   // Return toward the south. A fan of climbing aroids against the
   // shaded sides of the two Clarisia hosts. Juvenile silver sectors
   // give way to larger green blades as the shoots ascend.
-  if(id===16||id===1){
+  if(id===16||id===1||id===133||id===136){
     for(let j=0;j<2;j++){
       const count=12+Math.floor(rand(1420+j)*8);
       let prev;
@@ -852,13 +906,14 @@ function trailEdge(x,y,z,id,tri,ground){
       }
     }
   }
-  // Treefall in the north opening. Fit a single decaying bole to
+  // Treefalls in the north and south openings. Fit a single decaying bole to
   // the local grade, keeping a ragged exposed end toward the approach.
-  if(id===7){
+  if(id===7||id===130){
     let prev;
     for(let j=0;j<=7;j++){
-      const dx=105.18-.34*j-px,dz=31.78+.84*j-pz;
-      const h=sample(dx,dz),r=.28+.026*j;
+      const dx=(id===7?105.18-.34*j:104.32-.22*j)-px;
+      const dz=(id===7?31.78+.84*j:207.82+.96*j)-pz;
+      const h=sample(dx,dz),r=id===7?.28+.026*j:.43-.024*j;
       if(!valid(h)||width(dx,dz)<r+.16||Math.abs(h-y)>1.36||
         prev&&Math.abs(h-prev.h)>.37){
         if(prev)for(let k=0;k<9;k++)tri(prev.mid,prev.rim[k],prev.rim[(k+1)%9],'#634628');
@@ -890,7 +945,7 @@ function trailEdge(x,y,z,id,tri,ground){
   }
   // Juvenile Cecropia sciadophylla in light breaks. Single slender
   // shoot with a terminal spiral of long petioles and radiating blades.
-  if(id===0||id===3||id===92||id===95){
+  if(id===0||id===3||id===92||id===95||id===128||id===131){
     const dx=100+side*(3.35+.41*rand(1800))-px,dz=pz<50?-2.89:2.52;
     const h=sample(dx,dz),H=2.05+1.17*rand(1801);
     if(valid(h)&&width(dx,dz)>1.54&&Math.abs(h-y)<1.25){
@@ -949,7 +1004,7 @@ function trailEdge(x,y,z,id,tri,ground){
   }
   // Geonoma macrostachys. One ground-level crown with folded blades
   // and deeply split ends. Vary spread with clearance, not ground slope.
-  const southPocket=id===16||id===19||id===94||id===97;
+  const southPocket=id===16||id===19||id===94||id===97||id===122||id===126||id===134||id===139;
   for(let clump=0;clump<(southPocket?4:west&&height>20?1:0);clump++){
     const dx=southPocket?side*(2.87+.77*rand(1830+clump))-lateral:1.63+rand(605)*.56;
     const dz=southPocket?clump*1.19-2.28:-side*.85;
@@ -987,7 +1042,7 @@ function trailEdge(x,y,z,id,tri,ground){
   }
   // Slender understory palms in the light well. Lean away from the
   // transect and fit the basal roots to the sampled terrain.
-  if(id===24||id===26||id===27||id===30||east&&height<12){
+  if(id===24||id===26||id===27||id===30||id===124||id===135||id===138||east&&height<12){
     const [dx,dz]=offset(side*.37,2.23),h=sample(dx,dz),H=2.2+rand(460)*1.75;
     if(valid(h)){
       const [leanX,leanZ]=offset(side*.51,-.29);

@@ -1,12 +1,12 @@
-// Local Dev only. The resolved provider URL includes the dataset version
-// and z/x/y. Never share tiles across templates or issue requests here.
+// Bounded fallback for tiles beyond the public geography packs. Keep the
+// exact provider URL (or archive URL and tile) and respect shorter lifetimes.
 const limit=32*1024*1024,ttl=86400000;
 const stores=['bytes','entries'];
 let connection;
 
 function database(){
   return connection??=new Promise(resolve=>{
-    const request=indexedDB.open('world.dev.openfreemap',1);
+    const request=indexedDB.open('world.geography.v1',1);
     let unavailable=false;
     const timer=setTimeout(fail,1500);
     function fail(){
@@ -95,9 +95,9 @@ async function commit(url,bytes,expires,signal){
 }
 
 export function remember(url,res,bytes,signal){
-  if(res.status!==200||!bytes.byteLength||bytes.byteLength>limit||signal.aborted)return;
+  if((res.status!==200&&res.status!==206)||!bytes.byteLength||bytes.byteLength>limit||signal.aborted)return;
   const control=res.headers.get('cache-control')||'';
-  if(/\b(no-store|no-cache)\b/i.test(control))return;
+  if(/\b(no-store|no-cache|private)\b/i.test(control))return;
   const max=control.match(/\bmax-age\s*=\s*"?(\d+)/i);
   const now=Date.now(),date=Date.parse(res.headers.get('date'));
   const age=Math.max(Number(res.headers.get('age')||0)*1000,Number.isFinite(date)?now-date:0);

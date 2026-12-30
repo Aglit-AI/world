@@ -126,7 +126,7 @@ function draw(T,root,index,w,count){
   const parts=[],p=new T.Object3D()
   let seed=4070
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-  const lime=[0xb88155,0xb1784f,0xc38b60,0x9e6947,0xb89072,0xc89068]
+  const lime=[0xb88d68,0xb38864,0xb59170,0xa48160,0xb89072,0xbfa07d]
   const brick=[0xb17652,0xbb8666,0x9a6047,0xb67958]
   const woodRail=0x98552f,dark=0x5e3929
   function pick(colors){return colors[Math.floor(rnd()*colors.length)]}
@@ -151,12 +151,12 @@ function draw(T,root,index,w,count){
       function band(l,b,y,h,tints){
         if(b<=l+.012)return
         const x=(l+b)/2
-        box(c*x+s*(z-.112),y,c*(z-.112)-s*x,b-l,h+.003,.16,0x806f59,a)
+        box(c*x+s*(z-.112),y,c*(z-.112)-s*x,b-l,h+.003,.16,0x897864,a)
         while(l<b-.012){
           let d=.29+rnd()*.4
           if(l+d+.18>b)d=b-l
           const m=l+d/2
-          box(c*m+s*z,y,c*z-s*m,d-.011,h-.013,.09+rnd()*.03,pick(tints),a)
+          box(c*m+s*z,y,c*z-s*m,d-.015,h-.021,.09+rnd()*.03,pick(tints),a)
           l+=d
         }
       }

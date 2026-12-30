@@ -1,3 +1,5 @@
+import {popularTile} from './popularGeography.js';
+import * as tileCache from './localTileCache.js';
 import {minFootprint} from './parts.js';
 // Overture Maps Foundation's public buildings PMTiles (v3). Discover the
 // published release and fetch just the index and matching z14 MVT ranges.
@@ -26,7 +28,7 @@ async function read(stream,limit){
   return data;
 }
 
-async function range(url,offset,length,signal){
+async function range(url,offset,length,signal,received){
   const end=offset+length-1;
   if(!Number.isSafeInteger(end)||offset<0||length<1||length>1024*KB)throw Error('Unsupported range');
   const res=await fetch(url,{...options,signal,headers:{Range:'bytes='+offset+'-'+end}});
@@ -36,6 +38,7 @@ async function range(url,offset,length,signal){
   }
   const bytes=await read(res.body,length);
   if(bytes.length!==length)throw Error('Incomplete map range');
+  received?.(res);
   return bytes;
 }
 
@@ -120,6 +123,9 @@ async function discover(){
 export async function footprints(tx,tz,signal){
   if(!Number.isInteger(tx)||!Number.isInteger(tz)||tz<0||tz>=N||signal?.aborted||
       typeof DecompressionStream==='undefined')return null;
+  const local=await popularTile(tx,tz,1,signal);
+  if(signal?.aborted)return null;
+  if(local)return local;
   const controller=new AbortController(),cancel=()=>controller.abort();
   const timer=setTimeout(cancel,7800);
   signal?.addEventListener('abort',cancel,{once:true});
@@ -135,6 +141,9 @@ export async function footprints(tx,tz,signal){
     const evidence=globalThis.location&&['localhost','127.0.0.1','[::1]','world.dev.aglit.ai'].includes(location.hostname)&&('indexedDB' in globalThis)
       ?import('./arrivalEvidence.js').catch(()=>null):null;
     const key='overture/'+db.url+'/14/'+column+'/'+tz;
+    const cached=await tileCache.read(key,controller.signal);
+    if(controller.signal.aborted)return null;
+    if(cached)return cached;
     let find=db.root;
     for(let depth=0;depth<4;depth++){
       const entry=find(id);
@@ -142,8 +151,10 @@ export async function footprints(tx,tz,signal){
       const {offset,length,tile}=entry;
       if(offset+length>(tile?db.tilesSize:db.leafSize))return null;
       if(tile){
-        const data=await range(db.url,db.tilesAt+offset,length,controller.signal);
+        let response;
+        const data=await range(db.url,db.tilesAt+offset,length,controller.signal,r=>{response=r});
         const buffer=(await expand(data,db.compression,5*1024*KB)).buffer;
+        tileCache.remember(key,response,buffer,controller.signal);
         if(!controller.signal.aborted)evidence?.then(m=>m?.save(key,'Overture Maps / buildings',m.tileBounds(column,tz),
           db.url+'#14/'+column+'/'+tz,new Blob([buffer],{type:'application/vnd.mapbox-vector-tile'})));
         return buffer;
@@ -201,6 +212,11 @@ export async function buildingWays(tx,tz,frame,signal){
   try{
     const batches=tileBatches(data,x0,z0,span,(layer,type,tags,paths)=>{
       if(layer!=='building'||type!==3||tags.is_underground||!tags.id||+tags.min_height>=2)return;
+      // This unmeasured Microsoft outline encloses the surveyed Barbaros
+      // Monument (OSM 269479694). Keep adjacent buildings and future surveys.
+      if(tx===9512&&tz===6140&&tags.id==='a94748c8-51d6-4052-a54c-1c78fad4f3a5'&&
+         tags['@geometry_source']==='Microsoft ML Buildings'&&!tags.name&&
+         !(tags.height>0)&&!(tags.num_floors>0))return;
       if(tx===8183&&tz===7939&&tags['@geometry_source']==='Google Open Buildings'&&
          accraParadeDetections.has(tags.id))return;
       let owner;

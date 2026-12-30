@@ -915,6 +915,7 @@ function completePlan(source,press){
     }
    }else{
     bay('Men’s restroom',23,-27,4,4,'restroom');
+    bay('Staff Meeting Room 251',34.9,-8.8,8.8,5.6,'room',-1);
     bay('Women’s restroom',28,-9,4,4,'restroom',-1);
    }
   }else mark('class-entry','service','To classrooms 101–106',25,-9);
@@ -941,6 +942,12 @@ function completePlan(source,press){
    rooms.push({...room('Main (Gardner) Stacks',eastWall,survey.stacksZ-1.4,1,2.8,'hall'),estimated:true});
    doors.push([eastWall,survey.stacksZ,0,2.8]);
    mark('main-south','exit','Main Entrance',9.32,0);
+   rooms.push({...room('Copy Center',-15.2,-3.2,5.7,3.2),estimated:true});
+   doors.push([-9.5,-1.6,0,1.8]);
+   mark('copy-center','service','Copy Center',-12.1,-1.6);
+   mark('refill-3','water','Water refill',18,-36.45);
+   for(const [i,key] of ['C','B','A'].entries())
+    bay('Study booth '+key,-14.4+i*2.8,-13.95,2.65,3,'room',-1);
    mark('welcome-counter','service','Welcome Desk',10.55,-8.15);
    mark('west-counter','service','Service Desk',7.87,-14);
    furniture.push([10.55,-9.2,2.25,1.12],[6.65,-14,1.15,6.3]);
@@ -956,6 +963,7 @@ function completePlan(source,press){
     rooms.push(room('Study and collaborate',21.5,-34,15,23));
     rooms.push(room('Study booths',1,-5,9,4));
     mark('east-terrace','exit','Sonsini Family Terrace',eastWall,terraceDoor);
+    mark('refill-4','water','Water refill',26,-35.45);
     rooms.push(room('Sonsini Family Terrace',eastWall,terraceZ-15,8,30,'hall'));
     doors.push([eastWall,terraceDoor,0,3],[eastWall+8,terraceDoor,0,3]);
     if(press){
@@ -972,6 +980,7 @@ function completePlan(source,press){
     for(const [i,name] of ['Quail 431','Tern 433','Warbler 435'].entries())bay(name,37,-34+i*5,5,3.3);
     for(const [i,name] of ['Kestrel 419','Hummingbird 421','Goldeneye 411','Egret 409','Condor 407'].entries())bay(name,-1+i*5,-35,4.6,3.2);
     bay('Library Instruction Room 405',-14,-3.2,8,3,'room',-1);
+    bay('Staff Room 401',31.65,-6.5,10.7,5.4,'room',-1);
    }else{
     // Berkeley News, 2016-11-03, Brody carrel photograph. Location and
     // spacing are estimated within the 08.2026 quiet gallery, not a survey.
@@ -992,8 +1001,16 @@ function completePlan(source,press){
  }
  rooms.push({...room('',l,t,r-l,b-t,'hall'),envelope:true,estimated:true});
  const fitted=rooms.filter(q=>q.fit);
- const plan={...source,revision:n===5||n===3?10:8,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
+ const plan={...source,revision:n===5||n===3?11:9,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
  if(n===5){
+   // Same footprints as the rendered one-sided commons and study chairs.
+   for(const [x,z,,d] of plan.tables)furniture.push([x,z-d/2-.34,.5,.48]);
+   for(const q of fitted){
+     if(q.w!==4.5||q.d<3.3||q.kind==='restroom')continue;
+     const z=(q.side>0?q.z:q.z+q.d)+q.side*1.32;
+     for(const dx of [-1.19,1.19])for(const dz of [-.38,.38])
+       furniture.push([q.x+q.w/2+dx,z+dz,.48,.49]);
+   }
    plan.carrels=[];
    for(const start of [-32.55,-22.25,-11.95])for(let i=0;i<4;i++){
      const x=-11.65,z=start+2.3*i;
@@ -1151,7 +1168,7 @@ export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floor
  }
  // One local station per quarter of the worktop. Fixtures and baked
  // pools share the same centres, including the return next to the case.
- const ledgeX=-.56,ledgeW=5.84,spots=4;
+ const ledgeX=-.575,ledgeW=5.81,spots=4;
  const station=j=>ledgeX+ledgeW*((j+.5)/spots-.5);
  for(let j=0;j<spots;j++){
   const a=station(j);
@@ -1182,10 +1199,10 @@ export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floor
  ledge.position.set(x+ledgeX,y+1.017,z-.4);
  ledge.userData={id:'press/ledge',revision,floorId,glass:false,bakedLighting:true};
  ledge.receiveShadow=true;group.add(ledge);
- part('counter',-.56,.5,-.4,5.78,1,.8,chalk,'solid');
+ part('counter',-.56,.4935,-.4,5.78,.987,.8,chalk,'solid');
  // Recessed plinth and payment ledge return. The adjacent route stays
  // clear between this edge and the east guard. No public staff entrance.
- part('ledge/contact',ledgeX,1.0235,-.4,ledgeW,.047,.89,chalk,'limit');
+ part('ledge/contact',ledgeX,1.017,-.4,ledgeW,.06,.89,chalk,'limit');
  part('riser/contact',.67,1.151,-.38,1.04,.208,.84,chalk,'limit');
  part('plinth',-.56,.038,.013,5.73,.076,.026,steel);
  part('riser',.67,1.145,-.38,1.04,.22,.84,0xb4cfcb);
@@ -1225,15 +1242,15 @@ export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floor
   part('cover/end',1.76+side*.36,1.157,-.1825,.01,.134,.355,0xd0e5e8,'solid',true);
  part('cover',1.76,1.23,-.18,.73,.012,.37,0xd0e5e8,'solid',true);
  part('cover',1.76,1.157,0,.73,.134,.01,0xd0e5e8,'solid',true);
- part('case/base',2.89,.136,-.42,1.12,.272,.84,steel,'solid');
+ part('case/base',2.875,.136,-.42,1.09,.272,.84,steel,'solid');
  const caseBottom=.272,caseTop=1.08,caseH=caseTop-caseBottom;
- part('case/lid',2.89,caseTop+.03,-.42,1.12,.06,.84,chalk,'solid');
- part('case/pane',2.89,caseBottom+caseH/2,-.0125,1.01,caseH,.025,0xb7d3de,'solid',true);
- for(const a of [2.36,3.42])
+ part('case/lid',2.875,caseTop+.03,-.42,1.09,.06,.84,chalk,'solid');
+ part('case/pane',2.8775,caseBottom+caseH/2,-.0125,.985,caseH,.025,0xb7d3de,'solid',true);
+ for(const a of [2.36,3.395])
   part('case/frame',a,caseBottom+caseH/2,-.42,.05,caseH,.84,steel,'solid');
  for(let i=0;i<2;i++){
   const h=caseBottom+.015+i*.39;
-  part('case/shelf',2.89,h,-.42,1.01,.03,.73,chalk);
+  part('case/shelf',2.8775,h,-.42,.985,.03,.73,chalk);
   for(let j=0;j<7;j++){
    const a=2.48+j*.135;
    drum('bottle',a,h+.135,-.22,.11,.24,[0xd88537,0x749267,0xeed475][(i+j)%3]);
@@ -1255,8 +1272,9 @@ export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floor
  // would leave ~19 cm of invisible tabletop at the corners.
  function disk(id,u,h,diameter,b,tint){
   drum(id,u,h,line,diameter,b,tint);
-  for(let j=1;j<=5;j++){
-   const angle=j*Math.PI/12;
+  // Add the two narrow axial strips without an invisible square at corners.
+  for(const j of [1,3,6,9,12,15,17]){
+   const angle=j*Math.PI/36;
    part(id+'/contact',u,h,line,diameter*Math.cos(angle),b,diameter*Math.sin(angle),tint,'limit');
   }
  }
@@ -1609,13 +1627,15 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
   put('header',x,y+rise-.27,z,w,.54,d,stone);
  }
  // Room partitions are not exterior windows.
- function pane(x,y,z,w,d,height=rise){
+ function pane(x,y,z,w,d,height=rise,sharedLeft=false){
   const along=w>d;
   wall(x,y,z,w,.42,d,stone);
   put('glass',x,y+height/2,z,w,height-.84,d,0x95b9c0,'solid',true);
   wall(x,y+height-.42,z,w,.42,d,stone);
   const span=Math.max(w,d),count=Math.ceil(span/1.65);
   for(let i=0;i<=count;i++){
+   // The preceding room supplies the common upright.
+   if(sharedLeft&&i===0)continue;
    const u=span*(i/count-.5);
    put('mullion',x+(along?u:0),y+height/2,z+(along?0:u),along?.065:.17,height-.8,along?.17:.065,ink);
   }
@@ -1654,10 +1674,22 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
    for(const side of [-1,1]){
     const v=z+side*1.1;
     put('wingGlass',37,y+rise/2,v,8,rise,.08,0x93afb7,'solid',true);
-    wall(37,y+rise,v,8,1.1,.1,ink);
+    if(n===2){
+     put('turnStop',37,y+rise+.55,v,8,1.1,.1,ink,'limit');
+     put('turnSide',36.9775,y+rise+.51,v,7.955,1.02,.1,ink);
+     put('turnCap',36.9775,y+rise+1.06,v,7.955,.08,.1,oak);
+    }else wall(37,y+rise,v,8,1.1,.1,ink);
     for(let i=0;i<=4;i++)put('frame',33+i*2,y+rise/2,v,.07,rise,.12,ink);
    }
-   wall(start,y+rise,z,.09,1.1,2.2,ink);
+   if(n===2){
+    // On F3 the westbound approach meets this dark end-on guard.
+    // Keep its contact exactly. Turn the oak coping round the north
+    // corner to show the open lane, without extending into the ramp.
+    const top=y+rise;
+    put('turnStop',start,top+.55,z,.09,1.1,2.2,ink,'limit');
+    put('turnEnd',start,top+.51,z,.09,1.02,2.30,ink);
+    put('turnCap',start,top+1.06,z,.09,.08,2.30,oak);
+   }else wall(start,y+rise,z,.09,1.1,2.2,ink);
    wall(end,y,z,.09,rise-.42,2.2,stone);
   }
   if(n===3)holes.push([seam.west,seam.north,seam.east,seam.south]);
@@ -1672,6 +1704,28 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
   const southStop=(a,h,z,d)=>put('southStop',(a+h)/2,y+rise/2,z,h-a,rise,d,stone,'limit');
   if(n===3){
    welcomeHall(T,group,put);
+   // Keep the café seating return. Enter from the passage to the east.
+   for(const z of [-2.85,-.35])wall(-9.5,y,z,.15,2.55,.7);
+   wall(-9.5,y+2.55,-1.6,.15,rise-2.55,3.2);
+   sign('Copy Center',-9.412,y+2.95,-1.6,Math.PI/2,1.64);
+   // Two freestanding copier bodies, recessed paper exits and scanner beds.
+   for(const x of [-13.85,-12.46]){
+    wall(x,y,-2.62,.86,.69,.78,0xb0b6b5);
+    for(const h of [.23,.46])put('drawerPull',x,y+h,-2.213,.42,.034,.034,ink);
+    put('output',x,y+.705,-2.62,.84,.03,.76,ink);
+    put('feed',x,y+.815,-2.83,.84,.19,.34,stone);
+    put('scanBed',x,y+.945,-2.62,.88,.07,.8,ink);
+    put('lid',x,y+1.02,-2.62,.82,.08,.74,0xeceae6);
+    put('controls',x+.22,y+.938,-2.205,.32,.054,.03,0x466378);
+    put('scanStop',x,y+.875,-2.62,.88,.37,.8,ink,'limit');
+    f.furniture.push([x,-2.62,.88,.8]);
+   }
+   wall(-14.67,y,-1.23,.68,.78,1.74,0x657170);
+   put('sortingTop',-14.67,y+.815,-1.23,.72,.07,1.78,oak);
+   put('paper',-14.7,y+.885,-.89,.3,.07,.41,0xfbf7e9);
+   f.furniture.push([-14.67,-1.23,.72,1.78]);
+   put('copyTray',-12.2,y+3.8,-1.45,3.22,.12,.31,ink);
+   put('copyLamp',-12.2,y+3.72,-1.45,3,.04,.25,0xffeed5,'emitter');
    perimeter(l,y,(t-10)/2,.09,-10-t);
    perimeter(-15.21,y,-6.6,.16,6.8);
    wall(l,y,-1.6,.13,rise,3.2);
@@ -1705,13 +1759,17 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
    wall(r+.5,y+2.85,z,1,rise-2.85,3.12);
    for(const side of [-1,1])wall(r+.5,y,z+side*1.48,1,2.85,.16);
    put('stacksLanding',r+.5,y-.09,z,1,.18,2.8,stone,'walk');
+   // Surface strip under the connector head, 2.83 m clear.
+   put('linkLight',r+.5,y+2.84,z,.16,.02,2.36,0xffeed5,'emitter');
    sign('Main (Gardner) Stacks',r-.06,y+3.16,z,-Math.PI/2,2.55);
   }else if(n===5)perimeter(r,y,cz,.09,b-t);
   else wall(r,y,cz,.14,rise,b-t);
   for(let x=-10;x<r;x+=8)for(let z=-5;z>t;z-=8){
    if(n===3&&x===6&&(z===-5||z===-13)||x===14&&z===-21||x===6&&z===-13||n===3&&x<0&&z===-5||n<=3&&x===22&&z===-13)continue;
-   put('lightTray',x,y+3.64,z,3.12,.14,.34,ink);
-   put('lineLight',x,y+3.55,z,3,.04,.26,0xffeed5,'emitter');
+   // Shift the existing strip into the aisle outside the three new booths.
+   const stripZ=n===3&&x===-10&&z===-13?-15:z;
+   put('lightTray',x,y+3.64,stripZ,3.12,.14,.34,ink);
+   put('lineLight',x,y+3.55,stripZ,3,.04,.26,0xffeed5,'emitter');
   }
   for(const q of f.rooms.filter(p=>p.fit))fit(f,q);
   if(n===5)quietFloor(f);
@@ -1819,6 +1877,7 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
    for(const dx of w>2.5?[-.75,.75]:[0]){
     const u=x+dx,v=z+side*.82;
     wall(u,y,v,.46,.45,.45,0x507378);
+    if(f.id==='5')f.furniture.push([u,v,.46,.45]);
     put('seatBack',u,y+.69,v+side*.2,.46,.48,.055,0x436469);
     seats.push({x:u,y,z:v,width:.46,height:.45,yaw:side>0?Math.PI:0});
    }
@@ -1835,13 +1894,21 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
    if(!shared)
     wall(u+s*w/2,y,v,.08,rise,d);
    const a=u+s*(w-edge)/2;
-   if(!wc&&edge>1)pane(a,y,face,edge,.07);
+   if(!wc&&edge>1)pane(a,y,face,edge,.07,rise,shared);
    else wall(a,y,face,edge,rise,.09);
   }
   wall(u,y+2.48,face,gap,rise-2.48,.11,ink);
   // Use only posted room names from the August sheet on entrance headers.
   if(!name.startsWith('Study booth'))sign(name,u,y+2.75,face+side*.065,side>0?0:Math.PI,Math.min(2.8,w-.12));
   if(wc){
+   if(name==='Gender inclusive restroom'&&(f.id==='3'||f.id==='4')){
+    // On the study side of the solid WC return, clear of its entry.
+    const X=x+1,Z=face+.28;
+    wall(X,y,Z,.69,.92,.47,0x8c9a9b);
+    put('refill',X,y+1.23,Z-.15,.69,.62,.16,ink);
+    put('spout',X,y+1.43,Z,.08,.08,.16,0xcbd1c8);
+    f.furniture.push([X,Z,.69,.47]);
+   }
    const k=back+side*.52;
    wall(x+.65,y,k,.5,.43,.7,0xf1eee6);
    wall(x+.65,y+.43,back+side*.16,.52,.48,.23,0xf1eee6);
@@ -1849,6 +1916,17 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
    wall(x+w-.48,y+.75,k,.76,.14,.55,0xf5f1ea);
    put('tap',x+w-.48,y+.95,back+side*.34,.06,.27,.07,ink);
    put('mirror',x+w-.48,y+1.56,back+side*.07,.78,.87,.04,0x92aeb4);
+  }else if(name==='Staff Meeting Room 251'||name==='Staff Room 401'){
+   // The north door leads to a clear aisle between the table pairs.
+   for(const dx of [-2.05,2.05]){
+    table(f,u+dx,v,2.8);
+    for(const i of [-.75,.75])for(const j of [-.82,.82])
+     f.furniture.push([u+dx+i,v+j,.46,.45]);
+   }
+   put('board',u,y+1.55,back-.08,4.6,1.3,.07,0xeaece6);
+   put('boardLedge',u,y+.862,back-.128,4.65,.076,.16,oak);
+   put('meetingTray',u,y+3.76,v,3.5,.2,.35,ink);
+   put('meetingLamp',u,y+3.64,v,3.32,.04,.29,0xffeed5,'emitter');
   }else if(name==='Reflection Room 151'||name==='Wellness Room 501'){
    for(const edge of [x+1.25,x+w-1.25]){
     wall(edge,y,back+side*1.25,1.5,.44,1,0x436a70);
@@ -1876,6 +1954,33 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
      seats.push({x:a,y,z:c,width:.49,height:.46,yaw:-dir*Math.PI/2});
     }
    }
+  }else if(f.id==='4'&&w>=4.5&&w<=5&&d>=3.2&&d<=3.3){
+   // Retain the corner chair and rear desk. Leave the front metre clear
+   // for a turn through the 1.65 m open bay between the two sidelights.
+   wall(x+.41,y,back+.55,.65,.45,.85,0xb96044);
+   seats.push({x:x+.41,y,z:back+.55,width:.65,height:.45,yaw:0});
+   wall(u,y+.72,back+.36,2,.075,.64,oak);
+   f.furniture.push([x+.41,back+.55,.65,.85],[u,back+.36,2,.64]);
+   put('board',u,y+1.65,back+.078,2.72,1.34,.045,0xf1e7db);
+   put('boardLedge',u,y+.946,back+.118,2.78,.068,.14,ink);
+   const z0=back+1.47;
+   wall(u,y+.71,z0,1.44,.065,1.36,0xe7dfca);
+   f.furniture.push([u,z0,1.44,1.36]);
+   for(const dir of [-1,1]){
+    put('endFrame',u+dir*.6,y+.33875,z0,.06,.6775,1.2,ink);
+    const a=u+dir*1.16;
+    for(const dz of [-.33,.33]){
+     const c=z0+dz;
+     put('chairPost',a,y+.2,c,.23,.4,.23,ink);
+     put('pad',a,y+.43,c,.48,.06,.49,0x436469);
+     put('padGuard',a,y+.23,c,.48,.46,.49,ink,'limit');
+     put('back',a+dir*.21,y+.67,c,.055,.42,.47,0x284549);
+     seats.push({x:a,y,z:c,width:.49,height:.46,yaw:-dir*Math.PI/2});
+     f.furniture.push([a,c,.48,.49]);
+    }
+   }
+   put('studyTray',u,y+3.8,z0,2.32,.12,.26,ink);
+   put('studyLight',u,y+3.72,z0,2.17,.04,.2,0xffeed5,'emitter');
   }else if(w>=3.8&&d>=3){
    const cols=Math.max(1,Math.floor(w/4.5)),rows=Math.max(1,Math.floor(d/4.4));
    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
@@ -1885,12 +1990,30 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
      continue;
     }
     table(f,a,c,Math.min(2.6,w/cols-.9));
+    if(f.id==='1'&&name==='Computer-Based Testing Facility 175'){
+     for(const dx of [-.75,.75])for(const dir of [-1,1]){
+      const p=a+dx;
+      put('examBase',p,y+.75,c+dir*.109,.32,.025,.18,ink);
+      put('examStand',p,y+.84,c+dir*.08,.074,.155,.046,ink);
+      put('monitor',p,y+1.1,c+dir*.08,.59,.365,.055,ink);
+      put('screen',p,y+1.1,c+dir*.112,.535,.31,.009,0x465863);
+      put('keyboard',p,y+.75,c+dir*.31,.42,.025,.15,0x526069);
+      f.furniture.push([p,c+dir*.82,.46,.45]);
+     }
+     put('examTray',a,y+3.8,c,2.32,.12,.26,ink);
+     put('examLamp',a,y+3.72,c,2.16,.04,.2,0xffeed5,'emitter');
+    }
    }
    wall(x+.41,y,back+side*.55,.65,.45,.85,0xb96044);
    seats.push({x:x+.41,y,z:back+side*.55,width:.65,height:.45,yaw:side>0?0:Math.PI});
   }else{
    wall(u,y+.7,back+side*.29,w-.16,.08,.5,oak);
    wall(u,y,back+side*.92,.48,.45,.46,0x567278);
+   if(f.id==='3'&&name.startsWith('Study booth')){
+    f.furniture.push([u,back+side*.29,w-.16,.5],[u,back+side*.92,.48,.46]);
+    put('boothTray',u,y+3.8,v,1.25,.12,.28,ink);
+    put('boothLight',u,y+3.72,v,1.14,.04,.22,0xffeed5,'emitter');
+   }
    seats.push({x:u,y,z:back+side*.92,width:.48,height:.45,yaw:side>0?Math.PI:0});
   }
  }
@@ -2080,7 +2203,7 @@ export function moffittCafe(rows){
  const west=-15.21,shift=west+9.5;
  for(const raw of rows){
   const a=raw.slice(),id=a[0];
-  if(id==='approach/east limit'||/^approach\/room\.(daylight|sill|shade|post)/.test(id))continue;
+  if(id==='approach/room.west'||id==='approach/east limit'||/^approach\/room\.(daylight|sill|shade|post)/.test(id))continue;
   if(/^approach\/room\.(slate|end|ceiling)$/.test(id)){
    a[1]+=shift/2;a[4]-=shift;
   }else if(/^approach\/room\.(window|rear)/.test(id))a[1]+=shift;

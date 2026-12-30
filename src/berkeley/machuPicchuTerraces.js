@@ -228,6 +228,27 @@ export function terraces(T,world,X,Z,base,cavern=false){
     const det=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
     if(Math.abs(det)>1e-9)batches[i].push(a,...(det<0?[b,c]:[c,b]));
   }
+  // Grass at the receiving foot of each internal wall. Follow the
+  // original turf planes, including their diagonal. No open channel.
+  function footGrass(left,right){
+    const [a,b,c,d]=[left[0],right[0],right[1],left[1]];
+    triangle(a,b,c,null);triangle(a,c,d,null);
+    const band=(p,q,f)=>{
+      const r=mix(p,q,f);
+      const green=(.5+.26*Math.cos(.63*r[0]+r[2])+.24*Math.sin(3*r[0]-r[2]));
+      const damp=(1-f)*(.55+.45*green);
+      r[5]*=1-.31*damp;
+      r[6]=(r[6]??0)+.21*damp;
+      return r;
+    };
+    let l=band(a,d,0),m=l,r=band(b,c,0);
+    for(const f of [.24,.53,1]){
+      const u=band(a,d,f),v=band(a,c,f),w=band(b,c,f);
+      skin(0,l,m,v);skin(0,l,v,u);
+      skin(0,m,r,w);skin(0,m,w,v);
+      l=u;m=v;r=w;
+    }
+  }
   function lip(left,right){
     const [a,b,c,d]=[left[2],right[2],right[3],left[3]];
     triangle(a,b,c,null);triangle(a,c,d,null);
@@ -461,6 +482,56 @@ export function terraces(T,world,X,Z,base,cavern=false){
     }
     if(row===2)eastReturn(previous.strip.slice(7,14));
   }
+  // East andenes meet the long stair. Return the granite around the
+  // short ends onto the sloping verge instead of rolling turf downhill.
+  // Follow the open strip between each return and the existing 1.58 m
+  // stair. The lower contact line is shared with the return triangles.
+  function verge(p,q){
+    const [x,z]=stairLine[8],[a,b]=stairLine[9],len=Math.hypot(a-x,b-z);
+    const nx=(z-b)/len,nz=(a-x)/len;
+    const count=Math.ceil(Math.hypot(q[0]-p[0],q[2]-p[2])/.42);
+    let last;
+    for(let i=0;i<=count;i++){
+      const [u,y,v]=mix(p,q,i/count);
+      const span=(u-x)*nx+(v-z)*nz-.79;
+      const row=[0,.48,1].map(f=>{
+        const r=u-f*span*nx,s=v-f*span*nz;
+        const h=f===0?y:ground(r,s)+.035;
+        return [r,h,s,r/4,s/2,.68+.36*f,.14*(1-f)];
+      });
+      if(last)for(let j=0;j<2;j++){
+        triangle(last[j],row[j],row[j+1],0);
+        triangle(last[j],row[j+1],last[j+1],0);
+      }
+      last=row;
+    }
+  }
+  // Close the thin exposed turf edge against the hillside. The drop
+  // stays directly under the last strip and never becomes a foot surface.
+  function eastSod(strip){
+    let last;
+    for(const k of [0,1,2,3,5]){
+      const [x,y,z]=strip[k],u=(x-z)/5.6;
+      const top=[x,y,z,u,y/2,.63,.09];
+      const h=Math.min(y,ground(x,z))-.16;
+      const bottom=[x,h,z,u,h/2,.36,.04];
+      if(last)batches[0].push(last.top,top,bottom,last.top,bottom,last.bottom);
+      last={top,bottom};
+    }
+  }
+  function stairReturn(strip){
+    let prev,u=0;
+    for(const k of [0,1,2,3,5]){
+      const [x,y,z]=strip[k];
+      const batter=k===0||k===5?0:.19;
+      const a=x-.8801*batter,b=z-.4747*batter;
+      const h=k===0||k===5?y:ground(a,b)+.035;
+      if(prev)u+=Math.hypot(x-prev[4][0],z-prev[4][2])/4;
+      const pair=[,,,,[x,y,z,u,(y-h)/2,1],[a,h,b,u,0,.74]];
+      if(prev){revetment(prev,pair);verge(prev[5],pair[5])}
+      prev=pair;
+    }
+  }
   for(const flight of flights){
     const edges=flight.map(path);
     const n=Math.ceil(Math.max(...edges.map(e=>e.length))/1.1);
@@ -472,7 +543,7 @@ export function terraces(T,world,X,Z,base,cavern=false){
         const [a,b]=back.at(t),[x,z]=front.at(t);
         const width=Math.hypot(x-a,z-b);
         const toe=ground(x,z),rear=ground(a,b);
-        const fade=Math.min(1,Math.min(t,1-t)*front.length/2.4);
+        const fade=Math.min(1,Math.min(flight===flights[0]?1:t,1-t)*front.length/2.4);
         const rise=Math.min(3.1,Math.max(.12,rear-toe-.045))*fade;
         const inset=Math.min(.22*width,.09+.12*rise);
         const strip=[];
@@ -483,7 +554,22 @@ export function terraces(T,world,X,Z,base,cavern=false){
         }
         const [lx,ly,lz]=strip[3],v=front.length*t/4+row*.37;
         strip.push([lx,ly,lz,v,(ly-toe)/2,1],[x,toe+.035,z,v,0,.74]);
+        if(flight===flights[0]){
+          if(!previous)stairReturn(strip);
+          // Carry the darker grass of the bank around the tapered ends.
+          const bank=1-fade;
+          for(let j=0;j<4;j++){
+            const p=strip[j];
+            p[5]*=1-bank*(.29+.065*Math.sin(p[0]*1.8+p[2]));
+            p[6]=bank*.09;
+          }
+        }
+        if(t===1)eastSod(strip);
+        if(t===0&&flight!==flights[0]){
+          eastSod(strip);
+        }
         if(previous)for(const k of [0,1,2,4]){
+          if(k===0&&row>1){footGrass(previous,strip);continue}
           if(k===2){lip(previous,strip);continue}
           if(k===4){revetment(previous,strip);continue}
           triangle(previous[k],strip[k],strip[k+1],0);
@@ -493,7 +579,98 @@ export function terraces(T,world,X,Z,base,cavern=false){
       }
     }
   }
-  stoneStairs(ground,triangle,batches[1],stairLine,[0,8,9]);
+  // Agricultural circulation. OSM 844863652, 844863660. Share the
+  // cross sections at every junction between the stair and soil shelf.
+  const A=stairLine[9],B=[25.56,-120.65],fork=[33.28,-127.39],D=[51.25,-143.76];
+  // OSM 186934868 and 377383739, connected by rock stair 844863654.
+  const elbow=[104.05,-96.73],crossing=[119.11,-114.8];
+  // OSM rock flights 844863658, 657 and 655. Exit path 844863656.
+  const bend=[131.93,-81.67],lower=[144.42,-95.78],exitStep=[152.98,-104.65];
+  const links=[
+    [0,[144.48,-62.21],[138.18,-73.39],bend],[0,bend,elbow],
+    [0,crossing,lower],[1,bend,lower],[1,lower,exitStep],
+    [1,exitStep,[157.44,-110.17]],[0,exitStep,[169.97,-92.57]],
+    [0,elbow,[97.69,-100.15],[96.46,-102.03],[96.17,-103.92],[63.61,-114.68],fork],
+    [0,D,crossing],[1,elbow,crossing],
+    [0,A,[47.32,-107.7],[41.66,-111.63],[31.18,-117.3],B],
+    [1,B,fork],[1,fork,D],
+  ];
+  const mouths=new Map(),armOf=new Map();
+  function trim(node,next,half,lift){
+    const dx=next[0]-node[0],dz=next[1]-node[1],len=Math.hypot(dx,dz);
+    const x=node[0]+1.17*dx/len,z=node[1]+1.17*dz/len;
+    if(!mouths.has(node))mouths.set(node,[]);
+    for(const w of [-half,0,half]){
+      const a=x-w*dz/len,b=z+w*dx/len;
+      const point=[a,ground(a,b)+lift,b,a/4,b/2,.93];
+      armOf.set(point,next);
+      mouths.get(node).push(point);
+    }
+    return [x,z];
+  }
+  const head=[...stairLine.slice(0,-1),trim(A,stairLine[8],.79,.105)];
+  stoneStairs(ground,triangle,batches[1],head,[0,8,9]);
+  function bedEdge(p,q){
+    const rim=([x,y,z])=>[x,y,z,(x-z)/5,y/2,.85];
+    const foot=([x,,z])=>rim([x,ground(x,z)-.12,z]);
+    const a=rim(p),b=rim(q),c=foot(q),e=foot(p);
+    batches[1].push(a,b,c,a,c,e);
+  }
+  function shelf(line,openStart,openEnd){
+    let last;
+    const lengths=line.slice(1).map(([x,z],i)=>Math.hypot(x-line[i][0],z-line[i][1]));
+    const normals=lengths.map((l,i)=>[(line[i][1]-line[i+1][1])/l,(line[i+1][0]-line[i][0])/l]);
+    const cross=line.map(([x,z],i)=>{
+      const a=normals[i-1]||normals[i],b=normals[i]||a;
+      const k=.55/(1+a[0]*b[0]+a[1]*b[1]);
+      return [-1,0,1].map(w=>[x+w*k*(a[0]+b[0]),z+w*k*(a[1]+b[1])]);
+    });
+    const total=lengths.reduce((a,b)=>a+b,0);
+    let along=0;
+    for(let i=0;i<lengths.length;i++){
+      const len=lengths[i],n=Math.ceil(len/.44);
+      for(let j=i?1:0;j<=n;j++){
+        const d=along+len*j/n,fade=Math.min(1,d/2,(total-d)/2);
+        const row=cross[i].map((p,k)=>{
+          const [x,z]=mix(p,cross[i+1][k],j/n);
+          return [x,ground(x,z)+.065,z,x/4,z/2,k===1?1:.78];
+        });
+        const crest=Math.max(...row.map(p=>p[1]));
+        for(let k=0;k<3;k++)row[k][1]+=fade*(crest-row[k][1]+(k===1 ? .015 : 0));
+        if(last){
+          for(let k=0;k<2;k++){
+            triangle(last[k],row[k],row[k+1],2);
+            triangle(last[k],row[k+1],last[k+1],2);
+          }
+          for(const k of [0,2])bedEdge(last[k],row[k]);
+        }
+        if((!last&&openStart)||(i===lengths.length-1&&j===n&&openEnd)){
+          bedEdge(row[0],row[1]);bedEdge(row[1],row[2]);
+        }
+        last=row;
+      }
+      along+=len;
+    }
+  }
+  const joined=p=>p===A||links.filter(l=>l[1]===p||l.at(-1)===p).length>1;
+  for(const [rock,...line] of links){
+    const a=line[0],b=line.at(-1),first=line[1],last=line.at(-2);
+    const half=rock ? .61 : .55;
+    if(joined(a))line[0]=trim(a,first,half,.065);
+    if(joined(b))line[line.length-1]=trim(b,last,half,.065);
+    if(rock)stoneStairs((x,z)=>ground(x,z)+.065,triangle,batches[1],line,[0,line.length-1],ground,true);
+    else shelf(line,!joined(a),!joined(b));
+  }
+  for(const [[x,z],ring] of mouths){
+    const center=[x,ground(x,z)+.065,z,x/4,z/2,1];
+    const angle=p=>Math.atan2(p[2]-z,p[0]-x);
+    ring.sort((a,b)=>angle(a)-angle(b));
+    for(let j=0;j<ring.length;j++){
+      const a=ring[j],b=ring[(j+1)%ring.length];
+      triangle(center,a,b,1);
+      if(armOf.get(a)!==armOf.get(b))bedEdge(a,b);
+    }
+  }
   stoneStairs(ground,triangle,batches[1],cityFlight,[0,3]);
   stoneStairs(ground,triangle,batches[1],eastDescent,[0,4,5]);
   stoneStairs(ground,triangle,batches[1],guardReturn,[0,1]);
@@ -665,7 +842,8 @@ export function terraces(T,world,X,Z,base,cavern=false){
     const gate=right>=X-11&&left<=X-6&&bottom>=Z-108&&top<=Z-90;
     const north=right>=X-386&&left<=X-29&&bottom>=Z-1590&&top<=Z-449;
     const palace=right>=X-10&&left<=X+50&&bottom>=Z-190&&top<=Z-172;
-    if(!upper&&!hill&&!gate&&!north&&!palace)return;
+    const fields=right>=X+24&&left<=X+172&&bottom>=Z-146&&top<=Z-60;
+    if(!upper&&!hill&&!gate&&!north&&!palace&&!fields)return;
     ctx.save();
     ctx.globalCompositeOperation='destination-out';
     ctx.lineWidth=3.2;ctx.lineJoin='round';ctx.lineCap='butt';
@@ -695,6 +873,15 @@ export function terraces(T,world,X,Z,base,cavern=false){
       ctx.moveTo(X+cityFlight[0][0],Z+cityFlight[0][1]);
       for(const [x,z] of cityFlight.slice(1))ctx.lineTo(X+x,Z+z);
       for(const [x,z] of cityWalk.slice(1))ctx.lineTo(X+x,Z+z);
+      ctx.stroke();
+    }
+    if(fields){
+      ctx.lineWidth=1.1;
+      ctx.beginPath();
+      for(const [,a,...tail] of links){
+        ctx.moveTo(X+a[0],Z+a[1]);
+        for(const [x,z] of tail)ctx.lineTo(X+x,Z+z);
+      }
       ctx.stroke();
     }
     if(palace){
@@ -734,12 +921,12 @@ const stairLine=[
   [28.11,-36.89],[29.34,-47.50],[35.62,-53.19],[37.15,-61.04],
   [43.43,-67.18],[62.15,-101.89]
 ];
-function stoneStairs(ground,triangle,stone,stairLine,joins,bed=ground){
+function stoneStairs(ground,triangle,stone,stairLine,joins,bed=ground,field=false){
   const wild=stairLine===northSpur||stairLine===westTrail||stairLine===cavePath;
   const upper=wild||mountainWays.includes(stairLine);
   const palace=stairLine===royalSteps||stairLine===gardenSteps;
   const east=stairLine===eastDescent;
-  const approach=stairLine===guardReturn||stairLine===southArm||stairLine===outerArm;
+  const approach=field||stairLine===guardReturn||stairLine===southArm||stairLine===outerArm;
   const north=approach||east||stairLine===cityFlight||palace||upper||stairLine===huayna||stairLine===huchuy||stairLine===boothFront||stairLine===returnLane;
 
   const spans=stairLine.slice(1).map(([x,z],i)=>{

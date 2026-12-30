@@ -1,5 +1,7 @@
 # World building coverage
 
+**Detail and evidence are separate.** Follow [Living streets and floor plans](SKILL.md#living-streets-and-floor-plans-at-every-tier). Even Tier 3 includes ambient NPCs, contextual artwork, plausible local vegetation and fauna, and floor plans inferred from windows, floor elevations, stairs, landings and entries. At Tiers 2, 1 and 0 aim for full detail inside and outside. A roof image cannot verify a floor plan. Mark inferred and mixed layouts per floor, keep unresolved details open and retain higher-quality evidence. Verify the integrated result in play.
+
 **Precedence is 0 → 1 → 2 → 3 → 4.** Resolve overlaps at the exact covered footprint, level and component. Retain higher-priority work through loading and refresh. A lower tier may fill a gap without downgrading the owner.
 
 Use the strongest evidence actually used for the named feature and revision. Record coverageTier separately from engine detailTier, review status, source permissions and training eligibility. These numbers are internal. Never label a whole city from a single building or a whole building from a roof.

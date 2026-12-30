@@ -573,7 +573,7 @@ export const routes=[
 ["nordic-wave","Vooki / The Wave",[60.1622165,24.9008583],[60.162292,24.900826],-0.43,"Salmisaari, Ruoholahti, Helsinki, Finland",10],
 ["gre-274","Couple",[45.19605499,5.73360883],[45.196092,5.733566],-0.002,"Parc Albert-Michallon, Grenoble, France",9],
 ["slovakia-razus","Pomník Martina Rázusa",[48.1395921,17.1072784],[48.1396641,17.1071465],-0.035,"Rázusovo nábrežie, Bratislava, Slovakia",9],
-["harbour-9742537006","Shells",[-41.28189979,174.77620828],[-41.2818697,174.7762286],0.035,"Waring Taylor Street and Lambton Quay, Wellington, New Zealand",17],
+["harbour-9742537006","Shells",[-41.28183287,174.77623541],[-41.2818697,174.7762286],0.035,"Waring Taylor Street and Lambton Quay, Wellington, New Zealand",17],
 ["donau-566224106","Donnerbrunnen",[48.2060899,16.3707828],[48.20614210370371,16.370712666666666],-0.065,"Neuer Markt, Vienna",9],
 ["lusitania-cauteleiro","Homenagem aos Cauteleiros",[38.713056,-9.143126],[38.713169,-9.143151],0.055882,"Largo Trindade Coelho, Lisboa",8],
 ["baltica-961412974","Rainis",[56.95411556,24.11311686],[56.9542032,24.1130037],-0.075,"Esplanāde, Riga",10],

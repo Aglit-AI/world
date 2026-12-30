@@ -110,10 +110,10 @@ function onKeyDown(e) {
   lastDevice = 'kbm';
   if (e.repeat) return;
   if (code === 'KeyF' && G.focus?.kind === 'mount') return;
-  if (G.sys.real && G.mode === 'play' && G.focus && G.focusChoices.length > 1 &&
+  if (G.sys.real && G.mode === 'play' && G.focus && G.numberedChoices.length &&
       !G.uiHold && !e.shiftKey && !e.defaultPrevented && !e.isComposing &&
       !G.sys.home?.tending && !G.sys.build?.isOpen?.() && /^(Digit|Numpad)[1-9]$/.test(code)) {
-    const item = G.focusChoices[Number(code.at(-1)) - 1];
+    const item = G.numberedChoices[Number(code.at(-1)) - 1];
     if (item) {
       e.preventDefault();
       G.pendingChoice = { item, prompt: item.prompt, label: item.label };

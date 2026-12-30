@@ -747,7 +747,8 @@ function updateChoices(items) {
       list.append(row);
     }
     const { prompt, label } = item;
-    const key = keyboard && i < 9 ? String(i + 1) : '';
+    const slot = keyboard ? G.numberedChoices.indexOf(item) : -1;
+    const key = slot >= 0 ? String(slot + 1) : '';
     const alias = i === 0 ? (G.intent.device === 'gamepad' ? 'LB' : keyboard ? 'F' : '') :
       keyboard && item.kind === 'mount' ? 'R' : '';
     const hint = [key, alias].filter(Boolean).join(' / ');
