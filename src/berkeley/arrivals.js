@@ -5,7 +5,7 @@ import {indoorTitle,placeLabel} from '../submaps/circulation.js';
 import { region,shortPlace,siteLabel,arrivalText } from '../locality.js';
 import { visit as recordCityVisit } from '../session.js';
 import { berkeleyMusicArea, placeSoundtrackAt } from '../musicRegions.js';
-import {undergroundName} from './campusMap.js';
+import {undergroundName} from '../worlds/earth/regions/us/berkeley/campusMap.js';
 import {ridgePlace} from './mutianyuPath.js';
 import {inSurvey,roomAt,surveyGround,surveyPlaces} from './surveyPlaces.js';
 export function arrivals(frame,roads,list,points,show,feet){

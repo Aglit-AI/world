@@ -5,7 +5,7 @@ import {fieldEntries} from './fieldJournal.js';
 import {journalId} from './animalIdentity.js';
 import {guideLabel,plantLabel} from './fieldLabels.js';
 import {plantGuide} from './plantNotes.js';
-import {plantId} from './berkeley/plantIdentity.js';
+import {plantId} from './worlds/earth/ecology/plantIdentity.js';
 import {readPage} from './speciesReader.js';
 import {nearbySpecies} from './localSpecies.js';
 import {gardenArea} from './wildlife/distribution.js';
@@ -48,7 +48,7 @@ function unseen(){
 // first eligible species. Back from Maps can seek there without retaining
 // the preceding rows or replaying their requests.
 async function marinePage(query,mark,isUnseen,signal){
-  const {seaSearch,seaSpec}=await import('./wildlife/seaCatalog.js');
+  const {seaSearch,seaSpec}=await import('./worlds/ocean/life/seaCatalog.js');
   signal.throwIfAborted();
   const stream=await seaSearch(query,signal,null,mark?.position);
   const part=[];

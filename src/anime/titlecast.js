@@ -1,7 +1,7 @@
 // The selected hero and slime share the overlook. The opening uses the
 // same models in their village line-up, without loading another scene.
 import { G, on as subscribe, heightAt, heroStats } from '../core.js';
-import { WORLD, HEROES, HERO_IDS } from '../data.js';
+import { WORLD, HEROES, HERO_IDS } from '../worlds/dwamptopia/content/data.js';
 import { tick as dressParty } from '../wardrobe/state.js';
 import { cleanName } from '../wardrobe/name.js';
 import * as titlepick from './titlepick.js';

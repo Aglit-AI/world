@@ -82,7 +82,7 @@ async function localRows(p,key,signal){
   return [...unique.values()].filter(r=>key==='all'||groupOf(r[2])===(key==='common'?'bird':key));
 }
 async function marineRows(p,offset,signal){
-  const {seaSearch}=await import('./wildlife/seaCatalog.js');
+  const {seaSearch}=await import('./worlds/ocean/life/seaCatalog.js');
   signal.throwIfAborted();
   const stream=await seaSearch('',signal,p,offset),rows=[];
   while(!stream.done&&rows.length<pageSize){

@@ -1,6 +1,6 @@
 // Home survey metres, same frame and clipping limits as streets.js.
 // Only a mounted floor owns a room. Outdoor points never imply a floor.
-import {undergroundName} from './campusMap.js';
+import {undergroundName} from '../worlds/earth/regions/us/berkeley/campusMap.js';
 import {isGenericHall,placeLabel} from '../submaps/circulation.js';
 
 export function inSurvey(frame,x,z){

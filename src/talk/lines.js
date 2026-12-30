@@ -1,4 +1,4 @@
-import { RACHEL_LINE } from '../rachel/who.js';
+import { RACHEL_LINE } from '../worlds/dwamptopia/settlements/rachel/who.js';
 // Written lines for the open conversations (src/talk/index.js). ask: things a player can say without typing (gamepad, touch).
 // off: the character lets a remark pass · busy: somebody else is being answered · lost: no reply came. These are never shown as live replies.
 export const LINES = {

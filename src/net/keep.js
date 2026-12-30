@@ -6,7 +6,7 @@
 // The Settings screen gets a short note on what is stored, a recovery code and "Delete my stored data".
 // =============================================================================
 import { G, on, isUsableSave } from '../core.js';
-import { GAME } from '../data.js';
+import { GAME } from '../worlds/dwamptopia/content/data.js';
 import { account, agreed, check, localGuest } from '../account.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 

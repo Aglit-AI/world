@@ -1,7 +1,7 @@
 import {handmade} from './handmade.js';
 import {glazing} from './glazing.js';
-import {campusGalleryPlans} from './campusGalleryPlans.js';
-import {towerFit} from './campusVisitFit.js';
+import {campusGalleryPlans} from '../worlds/earth/regions/us/berkeley/campusGalleryPlans.js';
+import {towerFit} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 // Visitor lobby, car and both landings use the fitted north door frame.
 // The platform carries the same X/Z throughout its trip. No room transitions.
 import * as T from 'three';

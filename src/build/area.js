@@ -1,10 +1,10 @@
 // The land that everyone may shape (BUILD.md): the start area round Dwampville and the open land of the island, cut into the same
 // home-lot tiles, and which ground stays as it is.
 // Pure: no three.js, no DOM. The server imports this too.
-import { VILLAGE, WORLD } from '../data.js';
+import { VILLAGE, WORLD } from '../worlds/dwamptopia/content/data.js';
 import { TERRAIN, HOME_LOT, heightAt, reservedZones, gatherNodes } from '../core.js';
-import { WORLD_BOX, PLACES } from '../earth/lands.js';
-import { W, D } from '../home/plot.js';
+import { WORLD_BOX, PLACES } from '../worlds/dwamptopia/geography/lands/lands.js';
+import { W, D } from '../worlds/dwamptopia/housing/home/plot.js';
 
 /** Dwampville and the land around it, in world metres. It meets the homestead lot along z = 381. */
 export const AREA = Object.freeze({ x0: -108, z0: 237, x1: 72, z1: 381 });

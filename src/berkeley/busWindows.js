@@ -1,6 +1,6 @@
 import {busSignsInside} from './busSignsInside.js';
 import * as T from 'three';
-import {vehicles} from './roadVehicles.js';
+import {vehicles} from '../worlds/earth/streets/roadVehicles.js';
 
 // One transparent draw for the ridden bus. No environment map, second
 // camera, street capture or render target: the real scene shows through.

@@ -1,6 +1,6 @@
 // Heliocentric EQJ states in AU and AU/day, grouped by the SBDB epoch.
 // The game can show two-body predictions while the worker integrates.
-import {AstroTime,GravitySimulator,StateVector} from './astronomy.js';
+import {AstroTime,GravitySimulator,StateVector} from '../worlds/space/astronomy/astronomy.js';
 const time=jd=>AstroTime.FromTerrestrialTime(jd-2451545);
 export function refine(states,jd,step){
   const epochs=new Map(),result=[];

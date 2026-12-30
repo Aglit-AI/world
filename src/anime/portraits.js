@@ -10,7 +10,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G } from '../core.js';
-import { HERO_IDS, HEROES } from '../data.js';
+import { HERO_IDS, HEROES } from '../worlds/dwamptopia/content/data.js';
 import { registerCostume } from './vrmhero.js';
 
 const VERSION = 4, KEY = 'lumenreach.faces', SIZE = 168, SS = 2;

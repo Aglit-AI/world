@@ -1,7 +1,7 @@
 // One reader travels between the A and B landings. Keep the route attached to
 // the permanent stair so the student can be seen before the Doe visit loads.
 import {G,C} from '../core.js';
-import {NPCS,DIALOGUES} from '../data.js';
+import {NPCS,DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 import {t} from '../i18n.js';
 import {dressStudent} from './studentLooks.js';
 import {shaft,rise} from './libraryPlans.js';

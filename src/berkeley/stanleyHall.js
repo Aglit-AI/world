@@ -4,13 +4,13 @@
 import * as T from 'three';
 import {addBench} from '../benches.js';
 import {G} from '../core.js';
-import {NPCS,DIALOGUES} from '../data.js';
+import {NPCS,DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 import {dressStudent} from './studentLooks.js';
 import {retireVisitor} from './residents.js';
 import {LANTERN} from '../anime/look/palette.js';
 import {box as solid} from '../climb/solids.js';
 
-import {glazedBlocks} from './glassOpenings.js';
+import {glazedBlocks} from '../worlds/earth/architecture/glassOpenings.js';
 
 // QB3 west and atrium photographs, ODAC entrance close-up. Original
 // repeating samples in physical units. No photo pixels or overlaid decals.

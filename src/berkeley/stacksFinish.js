@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 
 // Shared campus grain in the red channel. Real dimensions determine UVs,
 // including the thin opposing faces of a return and the top of a tread.

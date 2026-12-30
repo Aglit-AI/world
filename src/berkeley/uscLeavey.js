@@ -4,8 +4,8 @@ import {parkedEntry} from './uscDoor.js';
 import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {surface} from './campusMasonry.js';
-import {wallDetail} from './wallDetail.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 
 const brick='#b9745b',stone='#ecd7b6',frameColor='#9d947f';
 export function leavey(h,frame){

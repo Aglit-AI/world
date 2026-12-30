@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {wallDetail} from './wallDetail.js';
-import {windowRows} from './facades.js';
-import {strips} from './glassOpenings.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {windowRows} from '../worlds/earth/architecture/facades.js';
+import {strips} from '../worlds/earth/architecture/glassOpenings.js';
 // One texture per tile, shared across block meshes. Let the surveyed wall
 // imagery drive the glazing pattern, with a small palette of lit/shaded tones.
 const sheets=new WeakMap();

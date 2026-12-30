@@ -7,8 +7,8 @@
 import { G, on, emit } from '../core.js';
 import { check } from './check.js';
 import { NAME, NAMES, EXTRAS, isTool, schemaOf, info } from './tools.js';
-import { HOMES, itemByType } from '../home/catalog.js';
-import { PAINTS, W, D, STEP } from '../home/plot.js';
+import { HOMES, itemByType } from '../worlds/dwamptopia/housing/home/catalog.js';
+import { PAINTS, W, D, STEP } from '../worlds/dwamptopia/housing/home/plot.js';
 import { CALM, SPAR } from '../creator/doc.js';
 import { DEFAULT_LOOK } from '../pet/look.js';
 import * as panel from './panel.js';

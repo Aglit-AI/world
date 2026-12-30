@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 import {handmade} from './handmade.js';
 
 const X=-291.41,Z=189.3,revision='creekside-east-4';

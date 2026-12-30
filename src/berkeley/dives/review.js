@@ -1,14 +1,14 @@
 // Non-playable art contact sheet. No game boot, storage, accounts or input.
 const T=await import(new URL('/assets/vendor/three/build/three.module.js',location.origin));
 import {ocean} from './ocean.js';
-import {bottomGrid,schoolsHere,roamingSchools} from './ranges.js';
+import {bottomGrid,schoolsHere,roamingSchools} from '../../worlds/ocean/seafloor/ranges.js';
 import {soundings} from './bathymetry.js';
-import {chart} from './chart.js';
+import {chart} from '../../worlds/ocean/navigation/chart.js';
 const renderer=new T.WebGLRenderer({antialias:true});
 const mobile=innerWidth<600;
 const width=mobile?390:1000,height=mobile?844:560;
 renderer.setSize(width,height);
-import {diveSites} from './sites.js';
+import {diveSites} from '../../worlds/ocean/navigation/sites.js';
 // Offshore mode samples uncurated ocean away from the named dive tiles.
 const offshore=new URLSearchParams(location.search).has('offshore');
 const sites=offshore?[[null,'North Pacific',25,-150],[null,'North Atlantic',32,-40]]:diveSites;

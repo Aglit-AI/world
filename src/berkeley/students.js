@@ -1,5 +1,5 @@
 import {t as studentText} from '../i18n.js';
-import {campusSpirit} from './campusSpirit.js';
+import {campusSpirit} from '../worlds/earth/regions/us/berkeley/campusSpirit.js';
 import {kashGuide} from './kashGuide.js';
 import * as T from 'three';
 const smallTalk=[
@@ -55,19 +55,19 @@ const smallTalk=[
   "The squirrels have the right idea."
 ];
 import {C,G} from '../core.js';
-import {aliasFolk} from '../anime/villagers.js';
+import {aliasFolk} from '../worlds/dwamptopia/settlements/villagers.js';
 import {pairedWalk} from './classmates.js';
 import {retireVisitor} from './residents.js';
 import {overlapsColumn} from '../climb/solids.js';
-import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from './campusRoster.js';
+import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from '../worlds/earth/regions/us/berkeley/campusRoster.js';
 import {gladeGame} from './gladeGames.js';
 import {sproulFair} from './sproulFair.js';
 import {installSproulSigns} from './sproulSigns.js';
-import {NPCS,DIALOGUES} from '../data.js';
+import {NPCS,DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 import {dressStudent} from './studentLooks.js';
 import {prepareActivity} from './studentMotion.js';
 import {carryUmbrella} from './studentProps.js';
-import {campusCyclist} from './campusCyclist.js';
+import {campusCyclist} from '../worlds/earth/regions/us/berkeley/campusCyclist.js';
 
 function raining(){
   // Local drizzle and showers share the sky's rain state, even at low density.

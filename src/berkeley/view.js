@@ -1,4 +1,4 @@
-import {climate} from './climate.js';
+import {climate} from '../worlds/earth/geography/climate.js';
 import {neighborhood} from './neighborhood.js';
 import {arrivals} from './arrivals.js';
 import '../song.js';

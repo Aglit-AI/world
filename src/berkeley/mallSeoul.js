@@ -2,7 +2,7 @@ import {t} from '../i18n.js';
 // © OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright
 // OSM nodes 5614711178 (mall/B1), 3146857129 (station exit).
 // Exit access https://english.visitseoul.net/attractions/Goto-Mall/ENP029546
-import {projection} from './projection.js';
+import {projection} from '../worlds/earth/geography/projection.js';
 
 // Seoul Facilities Corporation, terminal plans 1–3, repeated B/C numbers
 // at sheet joins are counted once. Each pair is [last bay, gap in pitches].

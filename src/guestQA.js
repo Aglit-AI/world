@@ -23,7 +23,7 @@ async function streetReview(q){
   let point;
   if(local){
     const x=decimal(q.get('x'),-5000,5000),z=decimal(q.get('y'),-5000,5000);
-    const {projection}=await import('./berkeley/projection.js');
+    const {projection}=await import('./worlds/earth/geography/projection.js');
     point=projection().coords(x,z);
   }else point=coordinates(q.get(direct?'street':'start'));
   const url=new URL('https://www.google.com/maps/@?api=1&map_action=pano');

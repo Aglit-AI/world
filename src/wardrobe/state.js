@@ -4,7 +4,7 @@
 // .looks = looks paid for. Keeps every body on screen dressed: the player's own heroes and the other players'.
 // =============================================================================
 import { G, on, emit } from '../core.js';
-import { HERO_IDS } from '../data.js';
+import { HERO_IDS } from '../worlds/dwamptopia/content/data.js';
 import { getSkin, whenSkinned } from '../anime/vrmhero.js';
 import { cleanLook, lookKey, features } from './look.js';
 import { wearLook, unwear } from './paint.js';

@@ -1,13 +1,13 @@
 import {departureDelay} from './calendar.js';
-import {densityWindow,densityPeriod} from './streetDensity.js';
-import {roadPeople} from './roadPeople.js';
+import {densityWindow,densityPeriod} from '../worlds/earth/streets/streetDensity.js';
+import {roadPeople} from '../worlds/earth/streets/roadPeople.js';
 import {busWindows} from './busWindows.js';
 import {busBody} from './busBody.js';
 import {drawBus,busStyle} from './busModel.js';
 import * as T from 'three';
 import {trafficFlow} from './trafficCounts.js';
-import {vehicles,drawVehicle,narrow,carrier} from './roadVehicles.js';
-import {vehicleType,permitted} from './trafficRegions.js';
+import {vehicles,drawVehicle,narrow,carrier} from '../worlds/earth/streets/roadVehicles.js';
+import {vehicleType,permitted} from '../worlds/earth/streets/traffic/trafficRegions.js';
 import {signals} from './signals.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 

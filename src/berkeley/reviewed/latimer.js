@@ -1,4 +1,4 @@
-import {strips} from '../glassOpenings.js';
+import {strips} from '../../worlds/earth/architecture/glassOpenings.js';
 export function expand(plan,coarse=false) {
  const {x0:a,x1:c,z0:l,z1:r,eave:H,wall:stone,glass,storeys,floorSpacing,first,faces}=plan;
  const boxes=[];

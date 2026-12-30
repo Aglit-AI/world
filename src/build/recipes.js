@@ -1,6 +1,6 @@
 // Pattern ownership follows the player's journey. Placed instances belong to the land.
 import { G, emit, hasItems, itemCount, removeItem, spend } from '../core.js';
-import { ITEMS, GATHER, BIOMES } from '../data.js';
+import { ITEMS, GATHER, BIOMES } from '../worlds/dwamptopia/content/data.js';
 
 const flag = e => 'pattern_' + e.id;
 export function learned(e) { return !e.cost || !!G.quests.flags[flag(e)]; }

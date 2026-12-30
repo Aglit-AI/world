@@ -7,7 +7,7 @@
 // https://epmap.zjol.com.cn/jsb0523/201901/t20190107_9182405.shtml
 import {lots} from './qiusongLots.js';
 import {G,C} from '../../core.js';
-import {NPCS,DIALOGUES} from '../../data.js';
+import {NPCS,DIALOGUES} from '../../worlds/dwamptopia/content/data.js';
 import {retireVisitor} from '../residents.js';
 import {dressStudent} from '../studentLooks.js';
 // School history https://www.sohu.com/a/251133327_726577

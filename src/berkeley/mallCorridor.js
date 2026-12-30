@@ -1,4 +1,4 @@
-import {projection} from './projection.js';
+import {projection} from '../worlds/earth/geography/projection.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 // Keep intersection work and decorative geometry bounded on mobile.

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {handmade} from './handmade.js';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 
 // Adapted from Chemistry, chem-walk-1.
 // Only the public arrival bay fits the pilot's single streamed aperture.

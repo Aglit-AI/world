@@ -2,19 +2,19 @@
 // Who the characters are when a player talks to them in their own words. Everything here comes from the game's story (data.js); the
 // page never sends any of it. It sends ids (who, the step of the main story, the hero in front, the time of day) and they are looked up here.
 import { visitorGroups } from '../../src/berkeley/visitors.js';
-import { campusRoster, studentId } from '../../src/berkeley/campusRoster.js';
-import { locals } from '../../src/earth/trades.js';
-import { MARKETS, residents, FOUNDERS } from '../../src/earth/residents.js';
-import { PLACE } from '../../src/earth/lands.js';
-import { MIKELEX } from '../../src/mikelex/who.js';
-import { CARSHIV } from '../../src/carshiv/who.js';
+import { campusRoster, studentId } from '../../src/worlds/earth/regions/us/berkeley/campusRoster.js';
+import { locals } from '../../src/worlds/dwamptopia/geography/lands/trades.js';
+import { MARKETS, residents, FOUNDERS } from '../../src/worlds/dwamptopia/geography/lands/residents.js';
+import { PLACE } from '../../src/worlds/dwamptopia/geography/lands/lands.js';
+import { MIKELEX } from '../../src/worlds/dwamptopia/settlements/mikelex/who.js';
+import { CARSHIV } from '../../src/worlds/dwamptopia/settlements/carshiv/who.js';
 import { ageOf } from './children.mjs';
 import { FACTS } from './facts.mjs';
-import { BIOMES, BOSSES, CAMPS, DIALOGUES, HEROES, NPCS, QUESTS, RECIPES, SHRINES, WAYPOINTS, WEATHER, ITEMS } from '../../src/data.js';
+import { BIOMES, BOSSES, CAMPS, DIALOGUES, HEROES, NPCS, QUESTS, RECIPES, SHRINES, WAYPOINTS, WEATHER, ITEMS } from '../../src/worlds/dwamptopia/content/data.js';
 
 // Townsfolk who are not in data.js: CAST_FOLK of src/folk/cast.js, plain data by id: { name, title, place, lines, persona, ask, off, busy, lost }.
 // Everything but the name is optional; without a persona the part is made from their name, job, place and lines (built, below).
-const PEOPLE = await import('../../src/folk/cast.js').then((m) => m.CAST_FOLK || {}, (err) => { console.log('voice: the new townsfolk cannot be read: ' + err.message); return {}; });
+const PEOPLE = await import('../../src/worlds/dwamptopia/settlements/folk/cast.js').then((m) => m.CAST_FOLK || {}, (err) => { console.log('voice: the new townsfolk cannot be read: ' + err.message); return {}; });
 const FOLK = Object.fromEntries(Object.entries(PEOPLE).filter(([, p]) => p && p.name));
 
 // Use the same stories and directions as the characters in the world.

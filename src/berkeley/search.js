@@ -3,7 +3,7 @@ import {summits} from './summitSites.js';
 import {mountainViews} from './mountainViews.js';
 import {t} from '../i18n.js';
 import {patterns} from './metroRoutes.js';
-import {koreaTowns} from './koreaTowns.js';
+import {koreaTowns} from '../worlds/earth/regions/korea/koreaTowns.js';
 import {davisRoutes} from './davisRoutes.js';
 import {artRoutes,unlistedArtRoutes} from './outdoorArt.js';
 import {listeningAreas} from '../musicPlaces.js';

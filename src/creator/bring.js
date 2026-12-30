@@ -5,9 +5,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt, on } from '../core.js';
-import { WEATHER } from '../data.js';
-import { WHY as LAND } from '../home/plot.js';
-import * as tend from '../home/tend.js';
+import { WEATHER } from '../worlds/dwamptopia/content/data.js';
+import { WHY as LAND } from '../worlds/dwamptopia/housing/home/plot.js';
+import * as tend from '../worlds/dwamptopia/housing/home/tend.js';
 import { WHY, THEMES } from './doc.js';
 import { kindOf } from './kinds.js';
 import { dress, el, button, icon, shield } from './look.js';

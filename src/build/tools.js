@@ -4,9 +4,9 @@
 // bar (home/tend.js) and are shown only on shared land; at home the Furnish list does the same with everything a player owns.
 // =============================================================================
 import { hasMaterials, craft, learned, requirements, matches, finder } from './recipes.js';
-import { itemByType } from '../home/catalog.js';
-import { figure } from '../home/pieces.js';
-import * as tend from '../home/tend.js';
+import { itemByType } from '../worlds/dwamptopia/housing/home/catalog.js';
+import { figure } from '../worlds/dwamptopia/housing/home/pieces.js';
+import * as tend from '../worlds/dwamptopia/housing/home/tend.js';
 import { PLANTS, THINGS } from './map.js';
 import { footOf } from './things.js';
 

@@ -1,7 +1,7 @@
 // Sign in with the Aglit account (Google or Apple). The game server owns the whole flow: it answers GET /auth/status, sends
 // the browser to Aglit's own login from /auth/login, and keeps the session in an http-only cookie. No token ever reaches
 // this page. Guest play needs none of this: it opens the journey kept in this browser.
-import { GAME } from './data.js';
+import { GAME } from './worlds/dwamptopia/content/data.js';
 import { menuIcon } from './worldMenu.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from './creator/doc.js';
 import { G, emit, isUsableSave } from './core.js';

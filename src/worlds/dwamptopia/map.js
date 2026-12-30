@@ -3,13 +3,13 @@
 // Drawn as a piece of sewn cloth: all playable lands are filled in from the start. The Mend is a row of stitches. Everything is painted here from earth/shape.js.
 //   mount(body, close)  from ui.js when the map screen is built       mini(ctx, S, ppm, yaw)  from updateMinimap
 // =============================================================================
-import { WAYPOINTS } from '../../data.js';
+import { WAYPOINTS } from './content/data.js';
 import { G, C, emit, heightAt } from '../../core.js';
-import { LANDS, PLACES, WORLD_BOX as W, MEND } from '../../earth/lands.js';
-import { landAt, stitch, isOpen, landId } from '../../earth/shape.js';
-import { lookOf } from '../../earth/looks.js';
-import { PLOTS } from '../../earth/plots.js';
-import { GATES, travel } from '../../earth/gates.js';
+import { LANDS, PLACES, WORLD_BOX as W, MEND } from './geography/lands/lands.js';
+import { landAt, stitch, isOpen, landId } from './geography/lands/shape.js';
+import { lookOf } from './geography/lands/looks.js';
+import { PLOTS } from './geography/lands/plots.js';
+import { GATES, travel } from './geography/lands/gates.js';
 
 const INK = '#2a2440', SEA = [126, 200, 214], DEEP = [120, 194, 211], LINEN = [226, 216, 226], CHALK = [250, 246, 250];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

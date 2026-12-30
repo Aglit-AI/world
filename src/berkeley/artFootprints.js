@@ -1,7 +1,7 @@
 // Metric contours for Tier 1 artwork. Same data for M and the rotating HUD.
 // Only the visible spatial branches are read. Geometry stays out of gameplay
 // modules and the search index, even on a map with millions of installations.
-import {N} from './projection.js';
+import {N} from '../worlds/earth/geography/projection.js';
 import {outdoorArt} from './outdoorArt.js';
 const pyramids=Object.entries(outdoorArt).filter(([,w])=>w.model==='pyramid'&&w.center&&w.width);
 const unit=2**31,cache=new Map(),waiting=new Map(),queue=[];

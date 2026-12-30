@@ -13,8 +13,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, on, emit, clamp01, damp, heightAt, slopeAt } from '../core.js';
-import { WEATHER } from '../data.js';
-import { resolveCircle, updateRainCovers, rainCoverLimit, roofWeatherShader, roofWeatherUniforms } from '../world.js';
+import { WEATHER } from '../worlds/dwamptopia/content/data.js';
+import { resolveCircle, updateRainCovers, rainCoverLimit, roofWeatherShader, roofWeatherUniforms } from '../worlds/dwamptopia/geography/world.js';
 import { weatherAt, snowlineAt, seasonOf, SLOT_HOURS } from './forecast.js';
 import { nameAt } from '../daylight/blend.js';
 

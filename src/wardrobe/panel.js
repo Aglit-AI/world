@@ -10,7 +10,7 @@ import { brandHeader, worldClose } from '../worldMenu.js';
 // G.sys.wardrobe = { open, close, lookOf, setReader, isOpen }.
 // =============================================================================
 import { G, on, emit, spend, activeHeroId } from '../core.js';
-import { HEROES, HERO_IDS } from '../data.js';
+import { HEROES, HERO_IDS } from '../worlds/dwamptopia/content/data.js';
 import { PALETTE } from '../creator/objects.js';
 import { dress, el, button, shield } from '../creator/look.js';
 import { LOOK_PRICE } from './meet.js';

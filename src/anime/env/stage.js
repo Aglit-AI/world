@@ -11,7 +11,7 @@ import { REGIONS, REGION_IDS, QUALITY, GRASS, lin } from '../look/palette.js';
 import { createGround } from './ground.js';
 import { createSky } from './sky.js';
 import { preloadKit, KITDATA, texture } from './kit.js';
-import { openVillage, villagePiece, closeVillage, lightVillage, chimneys } from './village.js';
+import { openVillage, villagePiece, closeVillage, lightVillage, chimneys } from '../../worlds/dwamptopia/geography/village.js';
 import { pavingMesh } from './paving.js';
 import { makeSmoke, updateSmoke } from './smoke.js';
 import { plantFlora, updateFlora, setFloraDensity, setFloraActive } from './flora.js';

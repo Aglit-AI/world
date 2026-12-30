@@ -4,7 +4,7 @@ import * as T from 'three';
 import {G,on,emit} from '../core.js';
 import {box,createStore} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
-import {tagsDone} from '../kevins/tags.js';
+import {tagsDone} from '../worlds/dwamptopia/settlements/kevins/tags.js';
 
 const clamp=T.MathUtils.clamp;
 const MAX_LABELS=64;

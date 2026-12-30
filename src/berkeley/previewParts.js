@@ -50,6 +50,18 @@ const callers={
   eastAsian:['campusFronts'],surveyRoof:['westCampus','northGateHall','anthonyArt','havilandArt','minorPilot','philosophyArt','durantArt'],
   athletics:['amenities'],displays:['amenities'],shops:['amenities']
 };
+const movedDrawings={
+  "architecture": "worlds/earth/architecture/architecture.js",
+  "facades": "worlds/earth/architecture/facades.js",
+  "wallDetail": "worlds/earth/architecture/wallDetail.js",
+  "surveyRoof": "worlds/earth/architecture/roofs/surveyRoof.js",
+  "railway": "worlds/earth/streets/railway.js",
+  "roadSigns": "worlds/earth/streets/roadSigns.js",
+  "streetFurniture": "worlds/earth/streets/streetFurniture.js",
+  "streetfront": "worlds/earth/streets/streetfront.js",
+  "campusFronts": "worlds/earth/regions/us/berkeley/campusFronts.js"
+};
+const drawingPath=key=>movedDrawings[key]??('berkeley/'+key+'.js');
 export function drawingEntries(files){
   const entries=new Set();
   function include(key){
@@ -58,7 +70,7 @@ export function drawingEntries(files){
     for(const caller of callers[key]||[])include(caller);
   }
   for(const key of new Set([...Object.keys(draws),...Object.keys(callers)])){
-    const path='src/berkeley/'+key+'.js';
+    const path='src/'+drawingPath(key);
     if(files.delete(path))include(key);
   }
   return entries;
@@ -67,7 +79,7 @@ export function drawingEntries(files){
 export async function installDrawings(entries,base,preview,imports){
   const next=new Map();
   for(const key of entries){
-    const file='berkeley/'+key+'.js',count=imports.get(file)||0;
+    const file=drawingPath(key),count=imports.get(file)||0;
     if(count>=24)throw Error('Preview import limit for '+key);
     imports.set(file,count+1);
     const mod=await import(base+'src/'+file);

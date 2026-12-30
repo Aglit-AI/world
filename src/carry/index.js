@@ -18,8 +18,8 @@
 import * as THREE from 'three';
 import { G, on, emit, heightAt, waterDepthAt, inWorld, HOME_LOT } from '../core.js';
 import { KINDS, SPOTS, figure } from './things.js';
-import { all as wildSlimes } from '../anime/slimes.js';
-import { itemByType } from '../home/catalog.js';
+import { all as wildSlimes } from '../worlds/dwamptopia/creatures/slimes.js';
+import { itemByType } from '../worlds/dwamptopia/housing/home/catalog.js';
 import { buildSlime, SCALE } from '../pet/model.js';
 import { cleanLook } from '../pet/look.js';
 import { waysFor, bodyOf, paceOf, WAYS, WAY_NAMES } from './ways.js';

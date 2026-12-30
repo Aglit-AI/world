@@ -1,4 +1,2 @@
-// folk/hours.js - real seconds from one hour of the game's day to another. The long day has uneven hours (daylight/clock.js); a plain one is even.
-import { C } from '../core.js';
-import { DAY_SECONDS, secondsBetween } from '../daylight/clock.js';
-export const seconds = (from, to) => (C.DAY_LENGTH === DAY_SECONDS ? secondsBetween(from, to) : ((to - from + 24) % 24) * C.DAY_LENGTH / 24);
+// Compatibility entry. Edit the implementation below.
+export * from '../worlds/dwamptopia/settlements/folk/hours.js';

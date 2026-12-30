@@ -2,7 +2,7 @@ import * as T from 'three';
 import {LANTERN} from '../anime/look/palette.js';
 import {box,createSolids,createStore} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
-import {floorBatch} from './floorFinish.js';
+import {floorBatch} from '../worlds/earth/architecture/floorFinish.js';
 import {t} from '../i18n.js';
 
 // https://studentunion.berkeley.edu/retail/ — staffed pickup, exterior only.

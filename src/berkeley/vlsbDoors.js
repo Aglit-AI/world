@@ -1,7 +1,7 @@
 // VLSB survey 24024678. Same ODAC/BDS references and estimated sliding
 // travel as vlsbCourt. Only openings connected to the fitted route.
 import {movingEntries} from './vlsbCourt.js';
-import {atrium} from './campusVisitFit.js';
+import {atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {box} from '../climb/solids.js';

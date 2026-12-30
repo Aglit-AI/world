@@ -1,13 +1,13 @@
 // Travel to the approach, never into a sealed room or through a story gate.
 import { G, emit, checkCond, heightAt, inWorld, slopeAt } from '../../core.js';
-import { BOSSES } from '../../data.js';
-import { FOES } from '../../worldboss/foes.js';
-import { preparation } from '../../monsters/requirements.js';
-import { MONSTERS } from '../../monsters/kinds.js';
-import { KINDS, KIND_IDS } from '../../monsters/heights/kinds.js';
-import { BEASTS, HUNT_AREAS } from '../../huntdata.js';
-import { LANDS, WOLF_COURT } from '../../earth/lands.js';
-import { landAt } from '../../earth/shape.js';
+import { BOSSES } from './content/data.js';
+import { FOES } from './battles/worldboss/foes.js';
+import { preparation } from './creatures/monsters/requirements.js';
+import { MONSTERS } from './creatures/monsters/kinds.js';
+import { KINDS, KIND_IDS } from './creatures/monsters/heights/kinds.js';
+import { BEASTS, HUNT_AREAS } from './creatures/huntdata.js';
+import { LANDS, WOLF_COURT } from './geography/lands/lands.js';
+import { landAt } from './geography/lands/shape.js';
 
 function destinations() {
   const rows = [];

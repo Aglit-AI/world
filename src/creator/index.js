@@ -5,9 +5,9 @@
 // Every other file here is loaded on its own: a broken one costs one feature and never the game.
 // =============================================================================
 import { G, on, emit } from '../core.js';
-import { WORLD } from '../data.js';
-import { createPlot, OWN, W, D } from '../home/plot.js';
-import * as catalog from '../home/catalog.js';
+import { WORLD } from '../worlds/dwamptopia/content/data.js';
+import { createPlot, OWN, W, D } from '../worlds/dwamptopia/housing/home/plot.js';
+import * as catalog from '../worlds/dwamptopia/housing/home/catalog.js';
 import * as doc_ from './doc.js';
 import { KINDS, kindOf } from './kinds.js';
 import { STARTERS, SCENES, starter } from './starters.js';

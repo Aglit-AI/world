@@ -98,7 +98,7 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     if(signal?.aborted)return;
   }
   if(works.some(([,w])=>w.model==='ironRing'))models.ironRing=(await import('./ironRing.js')).ironRing;
-  if(works.some(([,w])=>w.model==='fuzhou'))models.fuzhou=(await import('./fuzhouModels.js')).fuzhou;
+  if(works.some(([,w])=>w.model==='fuzhou'))models.fuzhou=(await import('../worlds/earth/regions/china/fuzhou/fuzhouModels.js')).fuzhou;
   if(works.some(([,w])=>w.model==='fleming'))models.fleming=(await import('./flemingCannon.js')).flemingCannon;
   if(works.some(([,w])=>w.model==='bean'))models.bean=(await import('./cloudGate.js')).cloudGate;
   if(works.some(([,w])=>w.model==='pyramid'))models.pyramid=(await import('./giza.js')).giza;

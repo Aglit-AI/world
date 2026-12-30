@@ -10,7 +10,7 @@
 // The Bell Mother's layer keeps to her song's bar lines. For everybody else it has no beat and no key, so it fits any song.
 // =============================================================================
 import { G, on, clamp } from '../core.js';
-import { bossClock } from '../bossong.js';
+import { bossClock } from '../worlds/dwamptopia/battles/bossong.js';
 
 const QUIET = 3, AHEAD = 0.35, FADE = 0.5;
 let getOut = () => null, buf = null;

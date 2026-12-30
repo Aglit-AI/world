@@ -3,10 +3,10 @@ import {mammalDetail} from './mammalDetail.js';
 import {birdColors,wingChord} from './birdTraits.js';
 import {meadowDetail} from './meadowDetail.js';
 import {birdDetail} from './birdDetail.js';
-import {diveProfiles} from './diveProfiles.js';
-import {shoalSculpt} from './shoalSculpt.js';
-import {greenTurtle} from './greenTurtle.js';
-import {marineSculpt} from './marineSculpt.js';
+import {diveProfiles} from '../worlds/ocean/life/diveProfiles.js';
+import {shoalSculpt} from '../worlds/ocean/life/shoalSculpt.js';
+import {greenTurtle} from '../worlds/ocean/life/greenTurtle.js';
+import {marineSculpt} from '../worlds/ocean/life/marineSculpt.js';
 // Original metre-scale illustrations. Scientific identity is independent of labels.
 // Lengths derived from wing, culmen, tail or mass are approximations.
 import {invertebrateSculpt} from './invertebrateSculpt.js';

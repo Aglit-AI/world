@@ -11,7 +11,7 @@
 // Centre pair represents a public route, not a claim about the exact
 // push-plate bay, ADA routing or the outdoor stair profile.
 import * as T from 'three'
-import {wheelerPortal} from './campusMap.js'
+import {wheelerPortal} from '../worlds/earth/regions/us/berkeley/campusMap.js'
 const {half,head,edge,jamb}=wheelerPortal,hingeX=half-jamb
 // entranceSteps sets the landing 1.02 m above the underlying DEM.
 function sill(ring,landing){

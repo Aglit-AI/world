@@ -144,7 +144,7 @@ function make(building,source,reference){
     frame:{origin:'public threshold',unit:'m'},source,sources:[source,reference],
     estimated:true,partial:true,trainingEligible:false,excerpt:true};
 }
-import {campusGalleryPlans} from './campusGalleryPlans.js';
+import {campusGalleryPlans} from '../worlds/earth/regions/us/berkeley/campusGalleryPlans.js';
 export const galleryPlans=[
   ...campusGalleryPlans,
   make('denon',louvre,'https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana'),

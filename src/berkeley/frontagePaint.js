@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 
 // Surveyed halls use real box windows and pilasters. Shade their existing
 // instanced faces without duplicating the panes or adding a reflection pass.

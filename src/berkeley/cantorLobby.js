@@ -3,7 +3,7 @@ import {addBench} from '../benches.js';
 import {installLifts} from './libraryLifts.js';
 import {t} from '../i18n.js';
 import {box as contact,supportGrid} from '../climb/solids.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 const cos=Math.cos(.259),sin=Math.sin(.259);
 // OpenFreeMap 14/2631/6352 footway 89637170, steps 3073827080;

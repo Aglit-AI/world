@@ -3,7 +3,7 @@
 // Corridor widths and the grade adjustment between model datums are fitted.
 // https://bds.berkeley.edu/sites/bds.berkeley.edu/files/pdf/VLSB_BEP-2019.pdf#page=33
 // https://bds.berkeley.edu/node/64
-import {atrium} from './campusVisitFit.js';
+import {atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 
 const outline=[[7.28,26.25],[6.77,41.67],[19.53,42],[19.19,53.08],
   [32.04,53.43],[33.08,13.93],[21.15,13.64],[20.83,26.72]];

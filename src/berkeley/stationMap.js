@@ -1,6 +1,6 @@
-import {downtownBerkeley as layout} from './downtownBerkeley.js';
-import {indoorLevels} from './indoorLevels.js';
-import {projection} from './projection.js';
+import {downtownBerkeley as layout} from '../worlds/earth/regions/us/berkeley/downtownBerkeley.js';
+import {indoorLevels} from '../worlds/earth/architecture/indoorLevels.js';
+import {projection} from '../worlds/earth/geography/projection.js';
 
 export const station={name:layout.name,key:'downtown berkeley bart station transit train subway floor map',
   loc:layout.nodes.gate.slice(0,2),category:'Transit'};

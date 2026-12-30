@@ -2,10 +2,10 @@
 // Paired arched upper windows above the two arcade runs and at the tower front. Recess,
 // section and vertical dimensions are visual estimates, not room plans.
 import {parkedEntry} from './uscDoor.js';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 const revision='usc-bovard-windows-4',segments=12;
 const reveal='#925344',stone='#d7ac7e',pane='#8bb2c9';

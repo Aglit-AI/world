@@ -1,7 +1,7 @@
 import {mallCorridor} from './mallCorridor.js';
 // Public arrival points only. Preserve private evidence in the shared review folder.
 import {directories} from './mallDirectories.js';
-import {walk,appleDirectory} from './stanfordWalkMap.js';
+import {walk,appleDirectory} from '../worlds/earth/regions/us/stanford/stanfordWalkMap.js';
 import {mallTokyo} from './mallTokyo.js';
 import {mallTaipei} from './mallTaipei.js';
 import {mallSeoul} from './mallSeoul.js';

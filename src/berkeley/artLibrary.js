@@ -1,6 +1,6 @@
 // Only the first directory and the most recent index/record pages live in memory.
 // One pending fetch can serve adjacent tiles, the atlas and Collections.
-import {N} from './projection.js';
+import {N} from '../worlds/earth/geography/projection.js';
 import {translatedRows} from './artText.js';
 
 const cache=new Map();

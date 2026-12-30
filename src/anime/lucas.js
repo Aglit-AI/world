@@ -13,7 +13,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { registerCostume } from './vrmhero.js';
-import { registerVillager, figure, marks, headMarks, skinTone, bake } from './villagers.js';
+import { registerVillager, figure, marks, headMarks, skinTone, bake } from '../worlds/dwamptopia/settlements/villagers.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace } from './garments.js';
 import { softBrows } from './look/faces.js';
 import { celLook, hairLine, drawEyes, lashes, face, blush, lock, torsoMap, colliders, normal } from './costumes.js';

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {COURTS} from './campusRoster.js';
+import {COURTS} from '../worlds/earth/regions/us/berkeley/campusRoster.js';
 import {miniature} from './miniatures.js';
 
 const navy='#1c2d45',gold='#ffbe20',cream='#fff6df';

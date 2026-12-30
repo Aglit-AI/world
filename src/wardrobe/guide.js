@@ -2,7 +2,7 @@ import { t } from '../i18n.js';
 // Shared by Berkeley and the optional village. Loading a guide must not
 // start the village quest chain or require its opening cinematic.
 import {G, on, emit} from '../core.js';
-import {NPCS, DIALOGUES} from '../data.js';
+import {NPCS, DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 import {playerName} from './name.js';
 import {LUCAS} from '../anime/lucas.js';
 

@@ -4,9 +4,9 @@
 // (to list and check calls) and by the tab (to check again and carry them out). Pure data: no DOM, no node, no G.
 // Places are lot metres: x 0..60 from left to right, z 0..72 from the gate (front) to the back. Turns are 0..15 sixteenths.
 // =============================================================================
-import { HERO_IDS, WEATHER } from '../data.js';
-import { HOMES } from '../home/catalog.js';
-import { PAINTS } from '../home/plot.js';
+import { HERO_IDS, WEATHER } from '../worlds/dwamptopia/content/data.js';
+import { HOMES } from '../worlds/dwamptopia/housing/home/catalog.js';
+import { PAINTS } from '../worlds/dwamptopia/housing/home/plot.js';
 import { KINDS } from '../creator/kinds.js';
 import { PALETTE } from '../creator/objects.js';
 import { LOOK_COLOURS, CUTS, PLACES } from '../creator/doc.js';

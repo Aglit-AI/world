@@ -4,8 +4,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G } from '../core.js';
-import * as enemies from '../enemies.js';
-import * as slimes from '../anime/slimes.js';
+import * as enemies from '../worlds/dwamptopia/creatures/enemies.js';
+import * as slimes from '../worlds/dwamptopia/creatures/slimes.js';
 import { build } from './draw.js';
 import { check } from './objects.js';
 

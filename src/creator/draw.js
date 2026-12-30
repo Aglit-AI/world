@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { toonMat, outlineMat, outlineGeometry, mergeGeometries, bakeColor, softDotTexture } from '../toon.js';
 import { G, heightAt, emit } from '../core.js';
-import { OWN } from '../home/plot.js';
+import { OWN } from '../worlds/dwamptopia/housing/home/plot.js';
 import { PALETTE, expand, facts } from './objects.js';
 
 const PI = Math.PI, LOT = new THREE.Sphere(new THREE.Vector3(-18, 14, 417), 62), INK = 0.02;

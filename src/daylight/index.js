@@ -10,7 +10,7 @@
 // Every region has its own weather. The sky is their mix by distance and time, so walking from one into the next is a slow change too.
 // =============================================================================
 import { G, biomeWeights, clamp01 } from '../core.js';
-import { BIOME_IDS, WEATHER } from '../data.js';
+import { BIOME_IDS, WEATHER } from '../worlds/dwamptopia/content/data.js';
 import { weatherAt, snowlineAt } from '../weather/forecast.js';
 import { gap } from './clock.js';
 import { KEYS, PURE, TURN, blank, nameAt, stage } from './blend.js';

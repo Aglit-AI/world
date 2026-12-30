@@ -4,10 +4,10 @@
 // repaired once a second. Calm ones never fight. Sparring ones fight only when struck, get up again after six seconds, and never fell anyone.
 // =============================================================================
 import { G, on, emit, heightAt } from '../core.js';
-import * as world from '../world.js';
-import * as enemies from '../enemies.js';
-import * as slimes from '../anime/slimes.js';
-import * as veyrhowl from '../anime/veyrhowl.js';
+import * as world from '../worlds/dwamptopia/geography/world.js';
+import * as enemies from '../worlds/dwamptopia/creatures/enemies.js';
+import * as slimes from '../worlds/dwamptopia/creatures/slimes.js';
+import * as veyrhowl from '../worlds/dwamptopia/creatures/veyrhowl.js';
 import { creature, CALM, SPAR } from './doc.js';
 import { kindOf } from './kinds.js';
 

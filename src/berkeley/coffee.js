@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { cafeCounter, COLOURS } from '../cafe/counter.js';
+import { cafeCounter, COLOURS } from '../worlds/dwamptopia/settlements/cafe/counter.js';
 
 // Bake the village counter once. Only the visible outer faces need colour.
 // Keep the brass fittings and cake shapes without one draw call per part.

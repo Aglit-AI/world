@@ -3,10 +3,10 @@
 // Berkeley ODAC Minor-Addition-Entrance.jpg, 2018. Recess, double doors,
 // bronze grid and concrete head observed. Door swing, dimensions, lobby
 // fittings and waiting area inferred. No surveyed passage to Minor Hall.
-import {clinicSlab} from './campusFloorMask.js';
+import {clinicSlab} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
 import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 
 export function clinicFront(city,b,ground,offset,gladeDoor){
   const rim=b.rim[0], [x,z]=rim[5];

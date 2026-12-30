@@ -2,7 +2,7 @@
 // v14 (2026-11-19). Kanda Myojin-dori, west arm of signal 103-17.
 // Use the rendered carriageway width, not the full kerb approach path.
 import {box as contact} from '../climb/solids.js';
-import {roadPoint} from './roadside.js';
+import {roadPoint} from '../worlds/earth/streets/roadside.js';
 
 export function akihabaraCrossing({cells},frame){
   const [x,z]=frame.position(35.6996792,139.7711801);

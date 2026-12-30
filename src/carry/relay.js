@@ -15,7 +15,7 @@
 // Nothing here gives an item or money. A throw is limited by the weight the server knows (throw.js); a blow at a player goes to server/duel.mjs.
 // =============================================================================
 import { heightAt } from '../core.js';
-import { KIND } from '../wildlife/kinds.js';
+import { KIND } from '../worlds/dwamptopia/creatures/wildlife/kinds.js';
 import { KINDS, SPOTS } from './kinds.js';
 import { WAY_IDS } from './ways.js';
 import { cleanLook } from '../pet/look.js';

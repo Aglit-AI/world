@@ -3,10 +3,10 @@
 // who may build there may change them, and there they are kept with the village (village.mjs) and are the same in every shared world.
 import { canBuild, canDestroy } from './edits.mjs';
 import { heightAt } from '../src/core.js';
-import { isRanged } from '../src/arms.js';
-import { atLot, centre, rowOf, safeRow } from '../src/raise/rules.js';
-import { Referee } from '../src/raise/referee.js';
-import { PROJECTS, VIL } from '../src/village/rules.js';
+import { isRanged } from '../src/worlds/dwamptopia/equipment/arms.js';
+import { atLot, centre, rowOf, safeRow } from '../src/worlds/dwamptopia/housing/raise/rules.js';
+import { Referee } from '../src/worlds/dwamptopia/housing/raise/referee.js';
+import { PROJECTS, VIL } from '../src/worlds/dwamptopia/settlements/village/rules.js';
 import { RAISED, mayBuildIn, villageAt, villageRaised } from './village.mjs';
 
 const WRITE = 4000;
