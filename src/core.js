@@ -720,6 +720,7 @@ export const G = {
   npcs: [],                     // live NPC entities (quests.js)
   interactables: [],            // live interactables (quests.js)
   focusChoices: [],             // in-range World actions in HUD order
+  numberedChoices: [],          // only actions competing for F, in shortcut order
   pendingChoice: null,          // displayed action requested before the next frame
   focus: null,                  // interactable currently offered to the player (quests.js) or null
   strikeTargets: [],            // things hero attacks can hit besides enemies (quests.js owns; combat.js tests) - see CONTRACT

@@ -1897,6 +1897,7 @@ function pickFocus() {
   const p = G.player.pos, yaw = G.player.yaw;
   const choices = G.focusChoices;
   choices.length = 0;
+  G.numberedChoices.length = 0;
   const bench = benchPrompt();
   if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
@@ -1935,6 +1936,10 @@ function pickFocus() {
     if (choices[0] !== best) {
       choices.splice(choices.indexOf(best), 1);
       choices.unshift(best);
+    }
+    // Only the actions collected so far share F. The saddle has its own R key.
+    if (choices.length > 1) {
+      for (let i = 0; i < choices.length && i < 9; i++) G.numberedChoices.push(choices[i]);
     }
     if (ride) choices.splice(1, 0, ride);
   }
