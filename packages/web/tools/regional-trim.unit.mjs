@@ -8,10 +8,10 @@ const {streetfront}=await import('../src/worlds/earth/streets/streetfront.js');
 const {districtLook}=await import('../src/buildings/architecture/buildingRegions.js');
 const {palette}=await import('../src/buildings/architecture/architecture.js');
 hooks.deregister();
-function draw(name,facade,extra={}){
+function draw(name,facade,extra={},length=12){
   const boxes=[],glass=[],sheet={v:[],uv:[],c:[]};
   streetfront({height:10,size:120,seed:123,edgeIndex:1,entryEdge:0,streetscape:{},...extra},
-    {x:0,z:0,u:12,v:0,l:12,sign:1,wall:10,base:0,levels:3,ground:()=>0,yaw:0,
+    {x:0,z:0,u:length,v:0,l:length,sign:1,wall:10,base:0,levels:3,ground:()=>0,yaw:0,
      box:(...row)=>boxes.push(row),glazedBay:(...row)=>glass.push(row),
      coat:'#cccccc',sheet,signs:[],localPaint:{name,facade,trim:'#554433'}});
   return {boxes,glass,sheet};
@@ -94,3 +94,25 @@ assert.equal(families.size,5);
 assert.equal(shapes.size,3);
 assert.ok(used.size>300);
 for(const [name] of groups)assert.ok(stockForm({},{name}),name);
+
+// Compare the same wall before and after enabling the long-edge treatment.
+for(const [name,form] of cityForms){
+  if(!form.wideFrom)continue;
+  const base={...form};
+  delete base.wideFrom;
+  delete base.wideFrontage;
+  for(const length of [form.wideFrom-.1,form.wideFrom,form.wideFrom+6]){
+    for(const flags of [{},{protected:true},{name:'Museum'},{claimed:true},{coverageTier:2}]){
+      const edge={front:{i:1},outerEdge:true,...flags};
+      const after=draw(name,'plain',edge,length);
+      cityForms.set(name,base);
+      const before=draw(name,'plain',edge,length);
+      cityForms.set(name,form);
+      if(length<form.wideFrom||Object.keys(flags).length)assert.deepEqual(after,before,name);
+      else assert.notDeepEqual(after.boxes,before.boxes,name);
+      assert.deepEqual(after.sheet,before.sheet,name);
+      assert.deepEqual(after.glass,before.glass,name);
+      assert.ok(after.boxes.length<=before.boxes.length+4,name);
+    }
+  }
+}

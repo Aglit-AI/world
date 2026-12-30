@@ -3,5 +3,7 @@
   "hip": 20,
   "gable": 55,
   "midrisePitch": 10,
-  "frontage": "pilasters"
+  "frontage": "pilasters",
+  "wideFrom": 12,
+  "wideFrontage": "bays"
 }
