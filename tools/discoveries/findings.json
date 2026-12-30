@@ -118,5 +118,25 @@
     ],
     "observation": "Chambers, rise, stair arrangement and axis are inferred. Preserve the two side passages independently of the main approach.",
     "next": "Survey both landings and walk the turn through each side door in both directions."
+  },
+  {
+    "id": "q48596158",
+    "name": "Amazon Spheres",
+    "scope": "Living wall reverse",
+    "path": "src/berkeley/visits/q48596158_2624_5721.js",
+    "blob": "2086071e2a3c10357f628151cc1cda83fdc7e98d",
+    "date": "2026-12-30",
+    "method": "Solo approach and source inspection",
+    "lines": [
+      292,
+      313,
+      390,
+      395,
+      544,
+      1023
+    ],
+    "observation": "The Amazon Campus arrival faces the north side of the panel. A flat green rectangle is visible through the shell from the arrival and on approach. The 380 modeled fern clusters sit on the south side. The horticulture reference confirms the living wall but does not establish north-face planting.",
+    "next": "Compare the same approach and interior reverse. Preserve the existing planted side and confirm rear construction from side views before claiming surveyed detail.",
+    "reference": "https://www.aboutamazon.com/news/sustainability/bringing-the-spheres-green-walls-to-life"
   }
 ]
