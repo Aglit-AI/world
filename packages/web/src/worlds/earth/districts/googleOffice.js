@@ -10,7 +10,7 @@ import {bindVisitSlab} from './terrain.js';
 import {locale,t} from '../../../i18n.js';
 import {addBench} from '../benches.js';
 import {LANTERN} from '../../../characters/look/palette.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 
 const silver='#e5eef0',wood='#e1ad76',ink='#273e51';
 const scales=['#7596ad','#92adbd','#afc6ce','#65859e'];

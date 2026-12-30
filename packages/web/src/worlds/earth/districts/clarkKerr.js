@@ -10,7 +10,7 @@
 // canopy extents and lamp intervals are estimates along mapped paths.
 import {box as solid,round} from '../../../mechanics/climb/solids.js';
 import {LANTERN} from '../../../characters/look/palette.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 
 const lime='#f1dfc3', ivory='#f7ead4', timber='#704933', coal='#43382f';
 const terracotta='#ac553c', glaze='#485967', sand='#d2b392';

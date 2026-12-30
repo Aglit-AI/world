@@ -2,6 +2,13 @@
 
 Start with the [package map](README.md) and [source map](packages/web/src/README.md). In feature guides and skills, paths beginning with `src/`, `assets/` and `tools/` are relative to `packages/web/`. Run their commands from that directory unless a repository path is shown.
 
+## Where code belongs
+
+- Start with the [source map](packages/web/src/README.md). Search for the feature, building ID or a similar working example and follow its imports before adding a file.
+- Keep shared models in `src/characters/` or `src/pets/`, building parts in `src/buildings/architecture/` and player actions in `src/mechanics/`. Keep world rules under `src/worlds/<world>/`.
+- On Earth, put place-specific details in `regions/<country>/<place>/` under `src/worlds/earth/`. Keep tile visits in `districts/visits/` and shared district loading in `districts/`. See the [UC Berkeley walkthrough](packages/web/src/worlds/earth/regions/us/berkeley/README.md).
+- When two places need the same behavior, extract the common part into the closest shared folder. Pass in local data, update callers and import directly. For example, Berkeley and Stanford share [masonry](packages/web/src/buildings/architecture/masonry.js) while each campus defines its own facade dimensions.
+
 ## Standing World Dev rollout rule
 
 Integrate each supported, authorized fix immediately in the registered World Dev checkout. The designated sole writer for each path checks ownership and current source, saves dependencies first and connects the active caller last. Route shared changes to the named integrator and follow through on integration in the same task. A private patch, proposal or receipt never counts as delivery. Keep evidence and credentials private. Do not wait for separate release paperwork or a pull request to make a Dev fix. This rule grants no production deployment authority.

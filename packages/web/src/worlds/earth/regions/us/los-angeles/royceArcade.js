@@ -6,7 +6,7 @@ import {G} from '../../../../../core.js';
 import {installLifts,liftMounts} from '../../../districts/libraryLifts.js';
 import {addBench} from '../../../benches.js';
 import {bindVisitSlab} from '../../../districts/terrain.js';
-import {surface} from '../berkeley/campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 import {miniature} from '../../../districts/miniatures.js';
 
 const depth=4.2,stone='#ebcca1',edge='#c49669',walnut='#66402d',brick='#af614c',dark='#432d2a';

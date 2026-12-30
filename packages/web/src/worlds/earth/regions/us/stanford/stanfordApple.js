@@ -5,7 +5,7 @@ import {miniature} from '../../../districts/miniatures.js';
 import {sheet} from '../../../districts/glazing.js';
 import {box as solid} from '../../../../../mechanics/climb/solids.js';
 import {LANTERN} from '../../../../../characters/look/palette.js';
-import {surface} from '../berkeley/campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 
 const oak='#deb076',silver='#c8ced1',stone='#dfd5c3',metal='#8b9094';
 export function pavilion(h,cell,art,frame){

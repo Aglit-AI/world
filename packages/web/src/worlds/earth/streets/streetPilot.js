@@ -3,7 +3,7 @@
 // https://commons.wikimedia.org/?curid=46559257
 // https://www.dospara.co.jp/shop/galleria-lounge.html
 // https://flash-agt.com/shoplist/shop-akihabara/ (approach frames 6 and 7)
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {box as fasciaContact} from '../../../mechanics/climb/solids.js';
 import {bindVisitSlab} from '../districts/terrain.js';
 import {G} from '../../../core.js';

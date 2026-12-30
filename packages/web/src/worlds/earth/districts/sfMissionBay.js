@@ -11,7 +11,7 @@
 // https://www.archpaper.com/2021/03/iwamotoscott-cellular-origami-3rd-street-garage-facade/
 // https://www.hohbach-lewin.com/ucsf-third-st-parking-garage-facade/
 // Folds, colours, mullion spacing and movable furniture positions are estimates.
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {winding} from './shops.js';
 import {box as solid} from '../../../mechanics/climb/solids.js';
 

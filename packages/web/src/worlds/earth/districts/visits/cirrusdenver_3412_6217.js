@@ -3,7 +3,7 @@
 // Lord Aeck Sargent Cirrus TheGrove section. Fitted proportions only.
 // Preserve the continuous base ring until the upper courts are surveyed.
 import {preserved} from '../handmade.js'
-import {surface} from '../../regions/us/berkeley/campusMasonry.js'
+import {surface} from '../../../../buildings/architecture/masonry.js'
 
 const outline=[[491,3705],[698,3704],[698,3748],[669,3748],[669,3791],[543,3943],[491,3943]]
 const pale='#e1dfd9',iron='#363940',aluminium='#b9c4c9',shadow='#212c36'

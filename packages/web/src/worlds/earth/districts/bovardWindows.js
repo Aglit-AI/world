@@ -5,7 +5,7 @@ import {parkedEntry} from './uscDoor.js';
 import {wallDetail} from '../../../buildings/architecture/wallDetail.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 
 const revision='usc-bovard-windows-4',segments=12;
 const reveal='#925344',stone='#d7ac7e',pane='#8bb2c9';

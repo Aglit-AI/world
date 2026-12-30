@@ -6,7 +6,7 @@ import {cantor} from '../../../districts/cantorLobby.js';
 export {cantorFront} from '../../../districts/cantorLobby.js';
 import {box as contact,round as circleContact} from '../../../../../mechanics/climb/solids.js';
 import {t} from '../../../../../i18n.js';
-import {surface} from '../berkeley/campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 import {G} from '../../../../../core.js';
 import {installLifts,liftMounts} from '../../../districts/libraryLifts.js';
 import {handmade} from '../../../districts/handmade.js';

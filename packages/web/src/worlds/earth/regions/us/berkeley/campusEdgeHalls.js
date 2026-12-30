@@ -4,7 +4,7 @@
 // construction updates, NPS 83001172 p2 and Bancroft Way historic survey.
 // Keep the survey order here, including the short party-wall segments.
 import {campusArrival} from '../../../districts/foyerVenues.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 
 const grimes=[[-64.8,-249.1],[-54.6,-213.3],[-36.3,-218.5],[-38.9,-227.7],[-33.8,-229.1],[-23.2,-232.1],[-22.1,-228.3],[-1.1,-234.2],[1.4,-234.9],[1.8,-235],[-2.5,-250.3],[-4.6,-257.8],[-2.4,-258.4],[-4.6,-266.1]];
 // survey slot, name, levels, parapet, entry, wall, roof, roof rise

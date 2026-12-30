@@ -12,7 +12,7 @@ import {hall9,hallFrame} from './caltechHallPlan.js';
 import {mountLights} from './beckmanLights.js';
 import {beckman} from './beckmanInterior.js';
 import {entrance as south,southBank,radius as drumRadius} from './beckmanPlan.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 
 const ivory='#f5ecd8',stone='#d5be99',bronze='#786047',shadow='#34404b';
 // Total heights for west, east and parsons from Overture 2026-12-16
