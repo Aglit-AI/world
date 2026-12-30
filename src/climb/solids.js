@@ -255,7 +255,7 @@ export function createSolids(sources) {
   /** The lowest underside above y over (x, z), or Infinity. */
   function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if (!foliage(q) && (q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }, y); return h; }
   /** What fills the point (x, z) at height y, or null. */
-  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && !foliage(q) && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }, y); return f; }
+  function at(x, z, y, gripHeight = y) { let f = null; each(x, z, 0.01, (q) => { if (!f && !foliage(q) && near(q, x, z) <= 0.01 && under(q) <= (q.crossbar ? gripHeight : y) && surface(q) > y) f = q; }, y); return f; }
   /** Going up from height y at (x, z) through everything that is stacked there: where it ends. what.q = the solid on top. */
   function column(x, z, y, what = {}) {
     let t = y, go = true; what.q = null;
@@ -275,7 +275,7 @@ export function createSolids(sources) {
  *   deep   how thick it is up there, at most 1.6 m measured       over  { x, z } just behind it
  */
 export function survey(S, x, z, y, ux, uz, far, step, ground) {
-  let d = 0, q = null; for (d = 0.2; d <= far + 1e-9; d += 0.04) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
+  let d = 0, q = null; for (d = 0.2; d <= far + 1e-9; d += 0.04) { q = S.at(x + ux * d, z + uz * d, y + step, y + 1.45); if (q) break; }
   // Some barriers are navigational guards. Keep their floor and camera
   // contacts without offering a vault or automatic handhold at a turn.
   if (!q || q.noGrip || q.stair || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
@@ -301,14 +301,16 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   // A hand can touch a narrow face while a point 6 cm deeper is
   // already behind it. Trace the stack and lip from the same solid.
   const depth = covers(q, x + ux * (d + .06), z + uz * (d + .06), .01) ? d + .06 : d;
-  const w = {}, top = S.column(x + ux * depth, z + uz * depth, y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
+  // An open rail can stop the torso while the foot probe passes underneath.
+  const probe = q.crossbar ? Math.max(y + step, q.lo) : y + step;
+  const w = {}, top = S.column(x + ux * depth, z + uz * depth, probe, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
   // The highest part of the sampled stack may be a guard above a
   // climbable base. It cannot supply an invisible lip or a handhold.
   if (!w.q || w.q.noGrip || w.q.stair) return null;
   if (!Number.isFinite(top)) return out;
   // outwards to the edge: over the hero's head a roof may stick out
   let e = depth; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
-  const ex = x + ux * e, ez = z + uz * e; let ey = S.column(ex, ez, y + step); if (S.at(ex, ez, y + step) === null) ey = edgeTop(S, ex, ez, top); out.lip = { x: ex, z: ez, y: ey, e };
+  const ex = x + ux * e, ez = z + uz * e; let ey = S.column(ex, ez, probe); if (S.at(ex, ez, probe) === null) ey = edgeTop(S, ex, ez, top); out.lip = { x: ex, z: ez, y: ey, e };
   for (; out.deep < 1.6; out.deep += 0.08) if (S.floor(ex + ux * out.deep, ez + uz * out.deep, top + 0.7, 0.01) < top - 0.5) break;
   out.over = { x: ex + ux * (out.deep + 0.42), z: ez + uz * (out.deep + 0.42) };
   const lx = ex + ux * Math.min(0.34, out.deep * 0.5), lz = ez + uz * Math.min(0.34, out.deep * 0.5), ly = Math.max(S.floor(lx, lz, top + 0.9, 0.01), ground(lx, lz));

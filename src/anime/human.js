@@ -179,7 +179,7 @@ function material(lucas){
       .replace('#include <opaque_fragment>', `
         vec3 n=normalize(inkN);
         vec3 albedo=diffuseColor.rgb;
-        ${lucas?lucasInk:''}
+        { ${lucas?lucasInk:''} }
         vec3 light=normalize(vec3(-.43,.62,.79));
         #ifdef USE_FOG
           light=normalize(mat3(viewMatrix)*uLK[4].xyz);

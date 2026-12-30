@@ -1879,7 +1879,7 @@ function listen() {
       pAdd(GLOW, 3, pp.x + fx * on + fz * side, pp.y + rr(0.25, 1.5), pp.z + fz * on - fx * side, fx * v, 0, fz * v, rr(0.16, 0.34), 0.045, 0.01, pl.b, pl.a, 1.5, 0, 0.2, 0);
     }
   });
-  on('player:splash', (p) => { if (okPos(p)) splashFx(p.x, 0, p.z, 1.2); });
+  on('player:splash', (p) => { if (okPos(p)) splashFx(p.x, p.y ?? 0, p.z, 1.2); });
   on('player:footstep', (p) => {
     if (!okPos(p)) return;
     const y = yOf(p);

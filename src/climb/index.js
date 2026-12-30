@@ -62,7 +62,7 @@ function step(dt, act, s, wx, wz, wm) {
   if (!was) { P.sprinting = false; s.jumpBufT = 0; s.hop = 0; s.stowT = 0.001; P.action = null; }
   v.x = (body.x - p.x) / dt; v.y = (body.y - p.y) / dt; v.z = (body.z - p.z) / dt; p.x = body.x; p.y = body.y; p.z = body.z; P.yaw = body.yaw; P.fallStart = p.y;
   if (r.cost) { P.stamina = Math.max(0, P.stamina - r.cost * (s.costMul || 1)); }
-  if (s.base !== r.base) { s.base = r.base; s.baseT = 0; }
+  if (s.base !== r.base) { s.base = r.base; s.baseT = 0; s.waterFrom = s.waterY; s.shoreLift = 0; }
   s.jumped = false; s.coyoteT = 0; s.climbSpeed = r.speed || 0; name = r.done ? null : r.anim; P.grounded = false;
   if (r.done && r.jumped) s.climbCdT = 0.45;
   if (r.done) { v.x = r.vx; v.y = r.vy; v.z = r.vz; s.graceT = Math.max(s.graceT, 0.2); s.holdLatch = true; s.jumped = !!r.jumped; s.jumpBufT = 0; if (r.base === 'ground') P.grounded = true; else P.airTime = 0; if (r.vy === 0 && r.base === 'air') s.climbCdT = 0.4; }
@@ -86,7 +86,7 @@ export function init() {
     return solids.floor(x, z, y + (turn ? Math.min(.23, P.stepUp) : P.stepUp), turn ? .001 : .3,
       G.sys.real && !P.ride && !i.drop && (P.grounded || P.vel.y <= 0) ? y : -Infinity);
   });
-  P.climb = { step, late, strike: giant.strike, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
+  P.climb = { step, late, strike: giant.strike, get poseTime() { return mover.poseTime; }, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
   import('./hands.js').then((m) => { hands = m; }).catch((err) => console.warn('[climb] hands', err));
   on('enemy:attack', ({ enemy, phase }) => { if (phase === 'strike') giant.strike(enemy); });
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'dead') giant.stop(); });

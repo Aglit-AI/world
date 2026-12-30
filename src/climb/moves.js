@@ -17,22 +17,36 @@ export const CLIMB = Object.freeze({
   hang: 1.85,        // feet below the edge while hanging
   body: 0.42, speed: 2.5, leap: 2.6, leapTime: 0.3, cost: 6.5, leapCost: 18, hangCost: 2,
 });
-const AUTO = { wall: 1, rock: 1, roof: 1, smooth: 1 }, sin = Math.sin, PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
+const AUTO = { wall: 1, rock: 1, roof: 1, smooth: 1 }, sin = Math.sin, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
 
 export function createMover(S, ground, say = () => {}) {
   let m = null, pressed = null, push = 0, wait = 0; const _o = { x: 0, z: 0, hit: false };
   // World-space origin and normal of a continuous grounded press.
   let pressX = 0, pressZ = 0, pressNX = 0, pressNZ = 0;
   const end = (base, vx = 0, vy = 0, vz = 0) => { m = null; push = 0; return { done: true, base, vx, vy, vz }; };
-  const face = (b, ux, uz, dt) => { let d = Math.atan2(ux, uz) - b.yaw; d = Math.atan2(sin(d), Math.cos(d)); b.yaw += d * (1 - Math.exp(-16 * dt)); };
+  const face = (b, ux, uz, dt) => { let d = Math.atan2(ux, uz) - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * (1 - Math.exp(-16 * dt)); };
   /** A way through points [x, y, z, at]; at = 0..1 of the time. */
   const go = (k, pts, dur, exit, u) => { m = { k, pts, dur, exit, t: 0, ux: u[0], uz: u[1] }; };
 
   function over(b, v, u, pace) {                      // both feet pass over a thin wall without stopping
-    const need = v.lip.e + v.deep + 0.5, y = v.lip.y + 0.08, dur = Math.max(0.3, need / pace), k0 = clamp((v.lip.e - 0.3) / need, 0.25, 0.6);
-    go('vault', [[b.x, b.y, b.z, 0], [b.x + u[0] * need * k0, y, b.z + u[1] * need * k0, k0], [b.x + u[0] * need, y - 0.05, b.z + u[1] * need, 1]], dur, ['air', u[0] * pace, -1.5, u[1] * pace], u);
+    const L = v.lip, need = L.e + v.deep + .5;
+    // Give the knees time to fold even when starting against a thin rail.
+    // Ease forward under the hands, then carry through at the exit speed.
+    const dur = Math.max(.31 + .11 * (L.y - b.y), need / pace);
+    const exit = Math.min(pace, 1.6 * need / dur);
+    // Invert the horizontal curve at the near edge so thicker obstacles
+    // cannot meet the feet before the rise finishes.
+    const crest = Math.min(.56, (Math.sqrt(.16 + 2.4 * Math.max(0, L.e) / need) - .4) / 1.2);
+    go('vault', [[b.x, b.y, b.z, 0], [L.x, L.y + .08, L.z, Math.max(.32, crest)],
+      [b.x + u[0] * need, L.y + .03, b.z + u[1] * need, 1]],
+      dur, ['air', u[0] * exit, -1.5, u[1] * exit], u);
   }
-  function onto(b, v, u, dur, pace) { const L = v.lip; go('vault', [[b.x, b.y, b.z, 0], [L.x - u[0] * 0.3, L.y + 0.05, L.z - u[1] * 0.3, 0.6], [v.land.x, v.land.y, v.land.z, 1]], dur, ['ground', u[0] * pace, 0, u[1] * pace], u); }
+  function onto(b, v, u, dur, pace) {
+    const L = v.lip;
+    go('vault', [[b.x, b.y, b.z, 0], [L.x - u[0] * .15, L.y + .05, L.z - u[1] * .15, .6],
+      [v.land.x, v.land.y, v.land.z, 1]], Math.max(dur, .29 + .1 * (L.y - b.y)),
+      ['ground', u[0] * pace, 0, u[1] * pace], u);
+  }
   function pull(b, v, u) {
     const L = v.lip, out = Math.max(0, Math.hypot(L.x - u[0] * CLIMB.body - b.x, L.z - u[1] * CLIMB.body - b.z) - 0.1), a = out > 0.15 ? 0.45 : 0.4;
     go('pull', [[b.x, b.y, b.z, 0], [L.x - u[0] * CLIMB.body, Math.max(b.y, L.y - 0.7), L.z - u[1] * CLIMB.body, a], [L.x - u[0] * 0.15, L.y + 0.06, L.z - u[1] * 0.15, 0.78], [v.land.x, v.land.y, v.land.z, 1]], 0.55 + out * 0.4, ['ground', 0, 0, 0], u); m.lip = L;
@@ -141,8 +155,14 @@ export function createMover(S, ground, say = () => {}) {
 
   function along(dt) {                                 // a move with a fixed way: vault, pull-up
     m.t += dt / m.dur; const t = Math.min(1, m.t), P = m.pts; let n = 0; while (n < P.length - 2 && t > P[n + 1][3]) n++;
-    const p = P[n], q = P[n + 1], k = clamp((t - p[3]) / (q[3] - p[3]), 0, 1), e = m.k === 'vault' ? k : ease(k), h = m.k === 'vault' && n === 0 ? sin(k * PI / 2) : e;
-    return [lerp(p[0], q[0], e), lerp(p[1], q[1], h), lerp(p[2], q[2], e), t >= 1];
+    const p = P[n], q = P[n + 1], k = clamp((t - p[3]) / (q[3] - p[3]), 0, 1), e = ease(k);
+    if (m.k === 'vault') {
+      const a = P[0], end = P[2], through = m.exit[0] === 'air';
+      const f = through ? t * (.4 + .6 * t) : e;
+      const from = through ? a : p, to = through ? end : q;
+      return [lerp(from[0], to[0], f), lerp(p[1], q[1], e), lerp(from[2], to[2], f), t >= 1];
+    }
+    return [lerp(p[0], q[0], e), lerp(p[1], q[1], e), lerp(p[2], q[2], e), t >= 1];
   }
   function step(dt, i, b) {
     wait -= dt;
@@ -199,6 +219,7 @@ export function createMover(S, ground, say = () => {}) {
     return { base: 'climb', anim: 'climb', speed: Math.min(1, Math.hypot(mx, mz)) * sp, cost };
   }
   return { step, stop() { m = pressed = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; },
+    get poseTime() { return m?.k === 'vault' ? .38 * m.t : m?.k === 'pull' ? .6 * m.t : null; },
     /** The edge under the hands: { x, y, z, ux, uz }, or null. */
     get edge() { const L = !m ? null : m.k === 'hang' ? m.v.lip : m.k === 'pull' && m.t < 0.62 ? m.lip : null; return L && { x: L.x, y: L.y, z: L.z, ux: m.ux, uz: m.uz }; } };
 }

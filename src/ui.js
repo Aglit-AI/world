@@ -877,7 +877,7 @@ function refreshSlow(heroId) {
   setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (!!G.sys.real?.underwater || G.player.state === 'climb' || G.player.state === 'glide'));
   const wet=G.sys.real&&(G.player.state==='swim'||G.sys.real.underwater);
   const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
-  const elevation=G.sys.space?.elevation??(land&&G.player.ride?.space?flightElevation(G):undefined);
+  const elevation=G.sys.space?.elevation??(land ? (G.player.ride?.space ? flightElevation(G) : land.playerElevation()) : undefined);
   landReadings(hud,land,elevation);
   setCls(hud.skyTime.parentElement,'sky-water',wet&&!G.sys.space);
   if (G.sys.space && !G.sys.space.earthMap) {

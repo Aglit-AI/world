@@ -2002,8 +2002,15 @@ async function build(coordinates){
     const [x,z]=toLocal();
     return outer.elevation(x,z);
   }
+  // Preserve the signed survey reading in low basins. The controller
+  // includes structures and indoor floors that the terrain grid omits.
+  function playerElevation(){
+    const [x,z]=toLocal(), terrain=outer.elevation(x,z);
+    if(!Number.isFinite(terrain))return;
+    return terrain + (G.player.pos.y-origin.y-outer.height(x,z));
+  }
   const api={
-    ski,tours,
+    ski,tours,playerElevation,
     tripImage(lat,lon){
       if(locationKey()===saveKey)return snapshots.find(q=>distance(q.loc,[lat,lon])<.00001)?.image;
     },
