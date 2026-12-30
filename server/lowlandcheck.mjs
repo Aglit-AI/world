@@ -6,7 +6,7 @@ import { attach } from './index.mjs';
 import { hitCap, enemySpeed, summonOf } from './rules.mjs';
 import { ENEMIES, ITEMS, HEROES, HERO_IDS } from '../src/data.js';
 import { PROTOCOL, NET, HIT_KINDS } from '../src/net/protocol.js';
-import { ANSWER } from '../src/timing/rules.js';
+import { ANSWER } from '../src/worlds/dwamptopia/battles/timing/rules.js';
 import { LOWLAND_FOES, LOWLAND_CAMPS } from '../src/monsters/lowlands/data.js';
 
 const PORT = Number(process.argv[2] || 8788), ORIGIN = 'http://127.0.0.1:' + PORT, T0 = performance.now();

@@ -1,5 +1,5 @@
 // World server - wood.mjs
-// Felling trees in a shared world: one referee (src/wood/referee.js, where the messages are described) for each room. Loaded by rooms.mjs.
+// Felling trees in a shared world: one referee (src/worlds/dwamptopia/settlements/wood/referee.js, where the messages are described) for each room. Loaded by rooms.mjs.
 import { randomInt } from 'node:crypto';
 import { biomeAt, heightAt, isReserved, slopeAt } from '../src/core.js';
 import { ENEMY_STATES, HIT, HIT_KINDS } from '../src/net/protocol.js';

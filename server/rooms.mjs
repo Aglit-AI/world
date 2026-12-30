@@ -589,11 +589,11 @@ class Room {
     hoursTick(this, now);                                  // time powers: server/hours.mjs
     woodTick(this, now);                                   // felled trees: server/wood.mjs
     seaTick(this, now);
-    townTick(this, now);                                   // villagers' health: src/townlife/referee.js
+    townTick(this, now);                                   // villagers' health: src/worlds/dwamptopia/settlements/townlife/referee.js
     kevinTick(this, now);                                  // the slime factory: server/kevins.mjs
     strayTick(this, now);                                  // Kaya and Toro: server/strays.mjs
     raiseTick(this, now);                                  // walls and ramps that snap: server/raise.mjs
-    trapTick(this, now);                                   // traps: src/trapping/referee.js
+    trapTick(this, now);                                   // traps: src/worlds/dwamptopia/creatures/trapping/referee.js
     // monsters walking home mend; the rows go out a few times a second
     const heal = this.ticks % 5 === 0;
     for (const g of this.groups.values()) {
@@ -983,19 +983,19 @@ addCarry(SAY);                                      // who carries what: src/car
 addShape(SAY);                                      // being a creature: src/shapes/relay.js
 addRide(SAY);                                       // everybody's own Cat Horse: src/mount/relay.js
 addGest(SAY);                                       // gestures, alone and for two: src/gestures/relay.js
-addCarshiv(SAY);                                    // who holds up Carshiv on the run: src/carshiv/relay.js
-addBikes(SAY);                                      // who holds up Ash or Cindy on their bikes: src/riders/relay.js
+addCarshiv(SAY);                                    // who holds up Carshiv on the run: src/worlds/dwamptopia/settlements/carshiv/relay.js
+addBikes(SAY);                                      // who holds up Ash or Cindy on their bikes: src/worlds/dwamptopia/settlements/riders/relay.js
 addFit(SAY);                                        // looks, forged weapons and fishing, as others see them: src/wardrobe/relay.js
 addParry(SAY);                                      // parries and the counter they open: server/parry.mjs
 addCraft(SAY);                                      // making, mending and breaking: src/craft/referee.js
 addHealer(SAY, (x, z) => heightAt(x, z));             // Jichen heals a whole party: server/healer.mjs
 addHeals(SAY);                                      // potions and healing skills: server/heals.mjs
 addDuel(SAY);                                       // friendly fire between players: server/duel.mjs
-addTown(SAY, { hitCap, HIT_RATE });                 // villagers' health: src/townlife/referee.js
+addTown(SAY, { hitCap, HIT_RATE });                 // villagers' health: src/worlds/dwamptopia/settlements/townlife/referee.js
 addRaise(SAY);                                      // walls, floors, ramps and roofs that snap: server/raise.mjs
 addKevins(SAY);                                     // the slime factory and its Kevins: server/kevins.mjs
 addStrays(SAY);                                     // Kaya and Toro: server/strays.mjs
-addTraps(SAY);                                      // snares, pits and nets: src/trapping/referee.js
+addTraps(SAY);                                      // snares, pits and nets: src/worlds/dwamptopia/creatures/trapping/referee.js
 addSea(SAY);                                        // skiffs and frozen water: src/sea/referee.js
 addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER, yard: true });   // inventions that move: src/invent/referee.js
 addHours(SAY, inside);                              // time powers and bell yards: server/hours.mjs

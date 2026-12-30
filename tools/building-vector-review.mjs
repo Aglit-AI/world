@@ -13,7 +13,7 @@ const {neighborhoodGrid,gridPosition}=await import('../src/berkeley/neighborhood
 const {inflateSync}=await import('node:zlib');
 const readPack=id=>inflateSync(readFileSync(new URL('../src/berkeley/heightGrid/'+id+'.bin',import.meta.url)));
 const {estimateHeights}=await import('../src/berkeley/heightEstimates.js');
-const {reviewedShells}=await import('../src/berkeley/houseDistricts.js');
+const {reviewedShells}=await import('../src/worlds/earth/architecture/houseDistricts.js');
 const src=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const dest=new URL('../vector-review-v1/',src);
 mkdirSync(dest,{recursive:true});

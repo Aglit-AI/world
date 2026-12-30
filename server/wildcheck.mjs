@@ -2,7 +2,7 @@
 // Run: node server/wildcheck.mjs
 import { HIT_KINDS } from '../src/net/protocol.js';
 import { HERO_IDS, ITEMS } from '../src/data.js';
-import { FORGE_SLOTS } from '../src/gearparts.js';
+import { FORGE_SLOTS } from '../src/worlds/dwamptopia/equipment/gearparts.js';
 import { WILD_PARTS } from '../src/wildlife/materials.js';
 import { placeAt } from '../src/wildlife/herds.js';
 import { BACK_BEATEN, BACK_TAMED, DEFS, HUNGRY_AGAIN, MEND, WARY, Wilds, leftBy, statsOf } from '../src/wildlife/rules.js';

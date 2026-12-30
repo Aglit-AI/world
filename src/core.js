@@ -17,8 +17,8 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, QUEST_OBJECTS, STRUCTURES,
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
 } from './data.js';
-import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
-import { registerForged } from './gearparts.js';   // pure, data.js only: forged weapons exist again before the bag is read
+import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './worlds/dwamptopia/equipment/gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
+import { registerForged } from './worlds/dwamptopia/equipment/gearparts.js';   // pure, data.js only: forged weapons exist again before the bag is read
 import { saveProblem } from './savecheck.js';      // pure, data.js only: strict types, limits and ids (server uses the same)
 
 // -----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // World server — heals.mjs
 // Healing in a shared world. A client only says which potion it opens (and where it throws one); healing skills follow from the
 // `act` it already sends. How much, who is close enough, how often and never above full health are decided here, from
-// src/potions/list.js. Loaded by rooms.mjs.
+// src/worlds/dwamptopia/equipment/potions/list.js. Loaded by rooms.mjs.
 //
 // Client says:  heal {id, x?, z?}        I use potion `id`; a flask lands at x, z. Any other field is ignored.
 // Server says:  heal {p, id, x?, z?, on?, n?, l}  p used it; l: [[slot, share, benched?]] = that player's hero gets this share of full health (0..1).

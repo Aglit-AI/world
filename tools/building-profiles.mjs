@@ -15,7 +15,7 @@ const dest=new URL('../profiles-v1/',src);
 mkdirSync(dest,{recursive:true});
 const load=name=>JSON.parse(readFileSync(new URL(name+'.json',src)));
 const save=(k,data)=>writeFileSync(new URL(k+'.json',dest),JSON.stringify(data),{mode:0o600});
-const {skylineAxis,outlines}=await import('../src/berkeley/towerOutline.js');
+const {skylineAxis,outlines}=await import('../src/worlds/earth/architecture/towerOutline.js');
 const sites=Object.entries(outlines).map(([id,t])=>({
  id,lat:t.lat,lon:t.lon,count:t.sections,curve:t.widths,height:t.widths.at(-1)[0],
  ...(id==='Q14684154'?{key:'2621-6331',name:'Salesforce Tower',architect:'https://pcparch.com/work/salesforce-tower'}:

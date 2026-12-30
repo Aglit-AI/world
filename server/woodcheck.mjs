@@ -1,11 +1,11 @@
-// World server - woodcheck.mjs. Pretend players fell the island's real trees; no socket and no browser. The bare rules: node src/wood/check.mjs
+// World server - woodcheck.mjs. Pretend players fell the island's real trees; no socket and no browser. The bare rules: node src/worlds/dwamptopia/settlements/wood/check.mjs
 // Run: node server/woodcheck.mjs
 import { buildTerrain, heightAt } from '../src/core.js';
 import { TREES as TOWN } from '../src/lanternrest.js';
 import { VILLAGE } from '../src/data.js';
 import { ENEMY_STATES } from '../src/net/protocol.js';
-import { WOOD, KINDS, lengthOf, hpOf } from '../src/wood/rules.js';
-import { TREES } from '../src/wood/trees.js';
+import { WOOD, KINDS, lengthOf, hpOf } from '../src/worlds/dwamptopia/settlements/wood/rules.js';
+import { TREES } from '../src/worlds/dwamptopia/settlements/wood/trees.js';
 import { PROJECTS, FOUND } from '../src/village/rules.js';
 import { addWood, woodOf, woodTick, woodWelcome } from './wood.mjs';
 

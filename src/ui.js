@@ -39,8 +39,8 @@ import { navigate } from './menu-keys.js';
 //   5  HUD per-frame update     10  touch controls, events, init/update
 // =============================================================================
 import * as core from './core.js';
-import { goHome, atHome, whyNot } from './home/travel.js';
-import { dangerWord, dangerFor } from './gear.js';
+import { goHome, atHome, whyNot } from './worlds/dwamptopia/housing/home/travel.js';
+import { dangerWord, dangerFor } from './worlds/dwamptopia/equipment/gear.js';
 import { G, C, on, emit, setMode, clamp, clamp01, fmtInt } from './core.js';
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
@@ -48,8 +48,8 @@ import {
   TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
   QUEST_OBJECT_MAP,
 } from './data.js';
-import { trapIcon } from './trapping/icons.js';
-import { TRAPS, HUSH } from './trapping/rules.js';
+import { trapIcon } from './worlds/dwamptopia/creatures/trapping/icons.js';
+import { TRAPS, HUSH } from './worlds/dwamptopia/creatures/trapping/rules.js';
 import { faceOf, onFace } from './anime/portraits.js';
 import * as login from './account.js';
 import { buildQuestList } from './trybox.js';

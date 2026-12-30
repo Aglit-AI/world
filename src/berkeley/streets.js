@@ -20,7 +20,7 @@ import {puma,pumaTrees} from './tiputini.js';
 import {snowClimate} from './snowClimate.js';
 import {mountainCover,mountainFeatures} from './mountainViews.js';
 import {kaesongArea} from './kpKaesong.js';
-import {reviewedShells} from './houseDistricts.js';
+import {reviewedShells} from '../worlds/earth/architecture/houseDistricts.js';
 import {memorialClearance} from './koreaMemorials.js';
 import {handmade,preserved} from './handmade.js';
 import {coversJacobs,jacobsClear} from './jacobsPlan.js';

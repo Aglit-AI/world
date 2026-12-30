@@ -1,7 +1,7 @@
 # Quick building (src/raise)
 
 Walls, floors, ramps and roofs that stand the moment one places them. They snap to a grid and are solid; nothing here rolls or falls over
-by itself. For loose machines see `src/invent/`, for the homestead's houses `src/home/`, for village projects `src/village/`.
+by itself. For loose machines see `src/invent/`, for the homestead's houses `src/worlds/dwamptopia/housing/home/`, for village projects `src/village/`.
 
 ## Playing
 

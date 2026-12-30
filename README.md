@@ -103,7 +103,7 @@ No tool here sends to multiplayer chat.
 | [Character guide](CHARACTERS.md) | Clothing, body controls, saved looks, campus outfits, rigging and manual checks |
 | `assets/anime/` | Models, movement clips and textures, with their credits |
 | `CONTRACT.md` | How the modules fit together. Read it before changing code |
-| `HUNT.md`, `SYSTEMS.md` | Designs for beast hunts, building, parrying and music (in progress) |
+| `docs/HUNT.md`, `docs/SYSTEMS.md` | Designs for beast hunts, building, parrying and music (in progress) |
 | `tools/` | Local server and data checks (`node tools/validate.mjs`) |
 
 ## Credits

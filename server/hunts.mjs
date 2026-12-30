@@ -8,7 +8,7 @@ import { canParry } from '../src/worlds/dwamptopia/equipment/arms.js';
 // Client says:  hopen {b, hp, x, z}   I took a writ for beast b with this much health, here. hard: 1 for a hard writ (more health),
 //                                     f: the share of its health it has left (at least HUNT.FRESH counts).
 //               hjoin {o}             let me into hunt o.                    hleave {}   I am out.
-//               hpos {x, z, ...}      (the leader only) where the beast is and what it does: src/hunts/wire.js.
+//               hpos {x, z, ...}      (the leader only) where the beast is and what it does: src/worlds/dwamptopia/creatures/hunts/wire.js.
 //               hhit {o, d, i, w, tl} I hurt the beast of hunt o by d, on part i, with this much wear and these tolls.
 //               hdo {o, k, ...}       k 'use': a tool, seen by all; 'ask': my trap or rock caught it; 'parry': I turned its last blow;
 //                                     'sprung': (the leader only) this trap is used up.

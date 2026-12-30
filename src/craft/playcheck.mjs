@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as core from '../core.js';
 import { WEAPONS, HEROES } from '../data.js';
 import * as H from '../huntdata.js';
-import { useHuntTables } from '../gearparts.js';
+import { useHuntTables } from '../worlds/dwamptopia/equipment/gearparts.js';
 import { HUNT_CAMPS } from '../huntdata.js';
 import * as wear from './wear.js';
 import { rows, doMake, putOn } from './make.js';

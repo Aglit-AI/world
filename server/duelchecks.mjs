@@ -2,7 +2,7 @@
 // not agree, in places that are safe, from too far, too often, without a move, and with amounts of its own.
 import { AREAS, HERO_IDS } from '../src/data.js';
 import { PF, PLAYER_STATES } from '../src/net/protocol.js';
-import { BOUT, DUEL } from '../src/duel/rules.js';
+import { BOUT, DUEL } from '../src/worlds/dwamptopia/battles/duel/rules.js';
 import { MOVES } from './duel.mjs';
 
 export async function duelling({ Bot, hero, hub, check, wait, until }) {

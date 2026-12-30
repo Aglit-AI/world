@@ -1,6 +1,6 @@
 import {installed} from './outline.js';
 import {landmarkDetail,streetWindow} from './landmarkDetail.js';
-import {houseDistrict,sameHouse} from './houseDistricts.js';
+import {houseDistrict,sameHouse} from '../worlds/earth/architecture/houseDistricts.js';
 import {durantBuildings} from './durantBuildings.js';
 import {outline} from './outline.js';
 import {berkeleySignals} from '../worlds/earth/regions/us/berkeley/berkeleySignals.js';

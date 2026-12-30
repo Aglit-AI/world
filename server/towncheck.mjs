@@ -1,14 +1,14 @@
-// World server - towncheck.mjs:  node server/towncheck.mjs. Villagers' health (src/townlife/): pretend players hit them; no socket, no browser.
+// World server - towncheck.mjs:  node server/towncheck.mjs. Villagers' health (src/worlds/dwamptopia/settlements/townlife/): pretend players hit them; no socket, no browser.
 import { NPCS } from '../src/data.js';
 import { HIT_KINDS } from '../src/net/protocol.js';
 import { HERO_IDS, HEROES } from '../src/data.js';
-import { LIFE, Town, isYoung } from '../src/townlife/rules.js';
-import { SEEN, Justice, hidden, isBrave, sees } from '../src/townlife/witness.js';
-import { PEOPLE } from '../src/folk/cast.js';
-import { planOf } from '../src/folk/day.js';
-import { rideAt } from '../src/riders/loop.js';
-import { RIDERS } from '../src/riders/relay.js';
-import { addTown, townTick, townUnseat, townWelcome } from '../src/townlife/referee.js';
+import { LIFE, Town, isYoung } from '../src/worlds/dwamptopia/settlements/townlife/rules.js';
+import { SEEN, Justice, hidden, isBrave, sees } from '../src/worlds/dwamptopia/settlements/townlife/witness.js';
+import { PEOPLE } from '../src/worlds/dwamptopia/settlements/folk/cast.js';
+import { planOf } from '../src/worlds/dwamptopia/settlements/folk/day.js';
+import { rideAt } from '../src/worlds/dwamptopia/settlements/riders/loop.js';
+import { RIDERS } from '../src/worlds/dwamptopia/settlements/riders/relay.js';
+import { addTown, townTick, townUnseat, townWelcome } from '../src/worlds/dwamptopia/settlements/townlife/referee.js';
 import { HIT_RATE, hitCap, prepare, readProfile } from './rules.mjs';
 
 let failed = 0, passed = 0;

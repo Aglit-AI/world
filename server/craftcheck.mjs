@@ -4,7 +4,7 @@ import http from 'node:http';
 import { attach } from './index.mjs';
 import { HEROES, HERO_IDS } from '../src/data.js';
 import { HUNT_CAMPS } from '../src/huntdata.js';
-import { designWeapon, designCost } from '../src/gearparts.js';
+import { designWeapon, designCost } from '../src/worlds/dwamptopia/equipment/gearparts.js';
 import { FOUND, FIRST } from '../src/craft/recipes.js';
 import { repairOf, refundOf } from '../src/craft/table.js';
 import { OVER } from '../src/craft/referee.js';

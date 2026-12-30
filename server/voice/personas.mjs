@@ -12,7 +12,7 @@ import { ageOf } from './children.mjs';
 import { FACTS } from './facts.mjs';
 import { BIOMES, BOSSES, CAMPS, DIALOGUES, HEROES, NPCS, QUESTS, RECIPES, SHRINES, WAYPOINTS, WEATHER, ITEMS } from '../../src/worlds/dwamptopia/content/data.js';
 
-// Townsfolk who are not in data.js: CAST_FOLK of src/folk/cast.js, plain data by id: { name, title, place, lines, persona, ask, off, busy, lost }.
+// Townsfolk who are not in data.js: CAST_FOLK of src/worlds/dwamptopia/settlements/folk/cast.js, plain data by id: { name, title, place, lines, persona, ask, off, busy, lost }.
 // Everything but the name is optional; without a persona the part is made from their name, job, place and lines (built, below).
 const PEOPLE = await import('../../src/worlds/dwamptopia/settlements/folk/cast.js').then((m) => m.CAST_FOLK || {}, (err) => { console.log('voice: the new townsfolk cannot be read: ' + err.message); return {}; });
 const FOLK = Object.fromEntries(Object.entries(PEOPLE).filter(([, p]) => p && p.name));
@@ -135,14 +135,14 @@ CAST.lucas_npc = { age: 'child',
   know: 'You can show somebody a new look before anything is spent; a look costs 16 Starseeds and going back to one they own is free. They ask for it with "Change my look". You like shapes, colours and drawing. Elder Wick is up the lane at the Warden Hall.',
   not: 'grown-up things, fights, or how the sky broke', off: 'by saying you do not know that one, and asking what colour they like',
 };
-CAST.mikelex = MIKELEX;       // the walking lantern: me, know, not and off stand in src/mikelex/who.js
+CAST.mikelex = MIKELEX;       // the walking lantern: me, know, not and off stand in src/worlds/dwamptopia/settlements/mikelex/who.js
 CAST.jichen = {
   me: 'Jichen, the healer of World, in your forties, with calm hands and very dry humour. You take the pulse of everything, kettles and benches too, and report it. You never fuss.',
   know: 'You sit on the grass just outside the west gate, with a bench, a kettle and drying herbs. You carry your round drying tray on your back. You mend hurt, fallen and poisoned people for nothing, once they ask you to with "Heal us". You can cure everybody except your houseplant.',
   not: 'weapons, stars, and what your patients told you in private', off: 'by taking their pulse, finding it interesting and offering tea',
 };
 /** People with a name and a job but no part written above: from data.js, the wardrobe's quest and the new townsfolk. */
-CAST.carshiv = CARSHIV;       // who runs through the village: me, know, not and off stand in src/carshiv/who.js
+CAST.carshiv = CARSHIV;       // who runs through the village: me, know, not and off stand in src/worlds/dwamptopia/settlements/carshiv/who.js
 const EXTRA = { carshiv: CARSHIV, jichen: { name: 'Jichen', title: 'Healer of World' }, lucas_npc: { name: 'Lucas', title: 'The Creator' }, mikelex: MIKELEX };
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 const card = (id) => (own(HEROES, id) ? HEROES[id] : own(NPCS, id) ? NPCS[id] : own(FOLK, id) ? FOLK[id] : own(EXTRA, id) ? EXTRA[id] : null);

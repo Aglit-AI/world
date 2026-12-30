@@ -5,7 +5,7 @@ import http from 'node:http';
 import { attach } from './index.mjs';
 import { HEROES, HERO_IDS, WEAPONS, ITEMS } from '../src/data.js';
 import { kitOf, isRanged } from '../src/arms.js';
-import { SPEAR, SPEARS, SPEAR_COST, ALT, FLIGHT, LOOKS } from '../src/spears/rules.js';
+import { SPEAR, SPEARS, SPEAR_COST, ALT, FLIGHT, LOOKS } from '../src/worlds/dwamptopia/equipment/spears/rules.js';
 import { PROTOCOL, NET, HIT_KINDS } from '../src/net/protocol.js';
 import { hitCap, readProfile } from './rules.mjs';
 

@@ -3,7 +3,7 @@
 // give and no more, and looks, weapon pictures and floats are cleaned. No sockets: takes about a second.
 import { prepare, readProfile } from './rules.mjs';
 import { WEAPONS } from '../src/data.js';
-import { designWeapon } from '../src/gearparts.js';
+import { designWeapon } from '../src/worlds/dwamptopia/equipment/gearparts.js';
 import { addFit, cleanArms, cleanCast, cleanLooks } from '../src/wardrobe/relay.js';
 
 let failed = 0, passed = 0;

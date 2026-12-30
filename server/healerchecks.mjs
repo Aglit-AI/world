@@ -1,7 +1,7 @@
 // World server — healerchecks.mjs: the part of check.mjs that is about "Heal us" (server/healer.mjs). It asks from too far away, too
 // often, in a fight, while lying down and with made-up fields, and reads who is told that they are healed.
 import { PF, PLAYER_STATES } from '../src/net/protocol.js';
-import { HEAL_US, JICHEN } from '../src/healer/who.js';
+import { HEAL_US, JICHEN } from '../src/worlds/dwamptopia/settlements/healer/who.js';
 
 export async function healerChecks({ Bot, hero, hub, check, wait, until }) {
   const all = [hero('sorrel'), hero('niv')], a = new Bot('Ada', { prof: all, hp: 0.2 }), b = new Bot('Bo', { prof: all, hp: 0.3 }), c = new Bot('Cy', { prof: all, hp: 0.3 });

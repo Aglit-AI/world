@@ -1,10 +1,10 @@
 // World server — trapcheck.mjs:  node server/trapcheck.mjs [port]
-// Snares, pits and nets in a shared world (src/trapping/referee.js), against a real server with two players. A few seconds.
+// Snares, pits and nets in a shared world (src/worlds/dwamptopia/creatures/trapping/referee.js), against a real server with two players. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { TRAPS, LIMIT, holdTime } from '../src/trapping/rules.js';
-import { LOOT } from '../src/loot/table.js';
-import { gift } from '../src/trapping/referee.js';
+import { TRAPS, LIMIT, holdTime } from '../src/worlds/dwamptopia/creatures/trapping/rules.js';
+import { LOOT } from '../src/worlds/dwamptopia/equipment/loot/table.js';
+import { gift } from '../src/worlds/dwamptopia/creatures/trapping/referee.js';
 import { PROTOCOL, NET, PF, STATUSES_NET, encodeState } from '../src/net/protocol.js';
 
 const PORT = Number(process.argv[2] || 8788), ORIGIN = 'http://127.0.0.1:' + PORT, STAGGER = STATUSES_NET.indexOf('stagger');
@@ -61,21 +61,21 @@ try {
   check('it leaves a second round with the rare piece in it', mine && mine[1].some(([id]) => id === row.rare) && mine[1].some(([id]) => id === row.common), mine && JSON.stringify(mine[1]));
 
   // a wild animal: the player says it stands there, the server knows whether it can
-  const { layout, placeAt } = await import('../src/wildlife/herds.js'), O = { x: 0, z: 0 }, dry = await import('../src/trapping/referee.js');
+  const { layout, placeAt } = await import('../src/wildlife/herds.js'), O = { x: 0, z: 0 }, dry = await import('../src/worlds/dwamptopia/creatures/trapping/referee.js');
   const pet = layout().flatMap((h) => h.members).find((q) => !q.baby && (placeAt(q, Date.now() / 1000, false, O), dry.openGround(O.x, O.z))); placeAt(pet, Date.now() / 1000, false, O);
   P.x = O.x; P.z = O.z; const two = await lay('snare', O.x, O.z); await wait(TRAPS.snare.arm + 100); a.send({ t: 'tr', a: 'step', i: two.i, w: pet.i });
   check('an animal is caught where it can be', await until(() => b.traps('snap').some((m) => m.i === two.i && m.l[0][0] === 'w' && m.l[0][1] === pet.i)));
   const pets = await bait('w', pet.i); await until(() => b.traps('hush').some((m) => m.k === 'w'), 3000);
   check('a bun is all it wants, and it goes home with who gave it', pets.a === 'calm' && b.log.some((m) => m.t === 'wild' && m.a === 'mine' && m.i === pet.i && m.p === P.slot) && room.wild.w.gone(pet.i));
   // one with its own time to come back (Angus) is not gone for longer because of a trap, and nobody can take the same animal twice
-  const own = layout().flatMap((h) => h.members).find((q) => q.k.back && !q.baby), { parts } = await import('../src/trapping/referee.js'), left = parts.take(room, own.i, P), again = parts.take(room, own.i, P), n = () => b.log.filter((m) => m.t === 'wild' && m.a === 'mine' && m.i === own.i).length;
+  const own = layout().flatMap((h) => h.members).find((q) => q.k.back && !q.baby), { parts } = await import('../src/worlds/dwamptopia/creatures/trapping/referee.js'), left = parts.take(room, own.i, P), again = parts.take(room, own.i, P), n = () => b.log.filter((m) => m.t === 'wild' && m.a === 'mine' && m.i === own.i).length;
   left.after(); again.after(); await until(() => n(), 2000); await wait(150);
   check('it comes back when its kind says', Math.abs(room.wild.w.state(own.i).back - room.now - own.k.back) < 2000, own.k.id); check('and goes home with one player only', n() === 1);
   P.x = -18; P.z = 312; const three = await lay('snare', -18, 316); await wait(TRAPS.snare.arm + 100); const far = layout().flatMap((h) => h.members).find((q) => !q.baby && (placeAt(q, Date.now() / 1000, false, O), Math.hypot(O.x + 18, O.z - 316) > 150)); a.send({ t: 'tr', a: 'step', i: three.i, w: far.i }); await wait(200);
   check('and not where it cannot', !b.traps('snap').some((m) => m.i === three.i));
 
   // the rest of the rules on a clock of our own
-  const { Traps } = await import('../src/trapping/referee.js'), said = [], me = { slot: 0, x: 0, z: 0, here: true }, you = { slot: 1, x: 0, z: 0, here: true };
+  const { Traps } = await import('../src/worlds/dwamptopia/creatures/trapping/referee.js'), said = [], me = { slot: 0, x: 0, z: 0, here: true }, you = { slot: 1, x: 0, z: 0, here: true };
   let prey = []; const J = new Traps({ tell: (_p, m) => said.push(m), cast: (m) => said.push(m) }, { ground: (x) => x < 50, prey: () => prey, animal: () => null, hold() {} });
   let now = 1e6; const set = (p, k, x, z) => { now += 2000; p.x = x; p.z = z; J.hear(p, { t: 'tr', a: 'set', k, x, z }, now); return said.at(-1); };
   check('water and slopes are refused', set(me, 'pit', 60, 0).why === 'ground');

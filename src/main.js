@@ -71,14 +71,14 @@ import * as veyrhowl from './anime/veyrhowl.js';
 import * as slimes from './anime/slimes.js';
 import * as pet from './pet/index.js';           // the player's own slime
 import * as mount from './mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
-import * as gear from './gear.js';               // strength from built gear instead of levels (GEAR.md)
+import * as gear from './worlds/dwamptopia/equipment/gear.js';               // strength from built gear instead of levels (GEAR.md)
 import * as appearance from './appearance.js';
 import * as titlepick from './anime/titlepick.js';
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
 import * as climb from './climb/index.js';
-import './rachel/look.js';                       // Professor Rachel's body and table
+import './worlds/dwamptopia/settlements/rachel/look.js';                       // Professor Rachel's body and table
 import * as player from './player.js';
 import * as input from './input.js';
 import * as combat from './combat.js';
@@ -800,9 +800,9 @@ async function boot(hot) {
   let editorJob, lastStart;
   function prepareEditors() {
     if (editorJob) return editorJob;
-    const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
+    const homeReady = import('./worlds/dwamptopia/housing/home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
     homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
-    homeReady.then(() => G.sys.home && import('./visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
+    homeReady.then(() => G.sys.home && import('./worlds/dwamptopia/housing/visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
     const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(lastStart); } }).catch((err) => console.error('[own world] not available:', err));
     if(!guestQA) ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
     ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)

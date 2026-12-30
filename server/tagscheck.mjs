@@ -29,7 +29,7 @@ const html = (readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8').mat
 ok('the villagers\' tag is found in ui.js', parts.length >= 3, parts.join(' '));
 const layer = new El(); root.append(layer); for (let n = 0; n < 8; n++) { const t = new El(); t.className = 'ntag'; for (const c of parts) { const e = new El(); e.className = c; t.append(e); } layer.append(t); }
 
-const { G } = await import('../src/core.js'), slimes = await import('../src/kevins/tags.js'), strays = await import('../src/strays/tag.js'), wild = await import('../src/wildlife/sign.js');
+const { G } = await import('../src/core.js'), slimes = await import('../src/worlds/dwamptopia/settlements/kevins/tags.js'), strays = await import('../src/strays/tag.js'), wild = await import('../src/wildlife/sign.js');
 const V = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; }, clone() { return V(this.x, this.y, this.z); }, project() { this.x /= 20; this.y /= 20; this.z = 0.5; return this; } });
 G.mode = 'play'; G.player = { pos: V() }; G.three = { ...G.three, camera: { position: V() } };
 const seen = () => body.querySelectorAll('.ntag-name').filter((e) => e.names.has('on') && Number(e.parentNode.style.opacity) > 0).map((e) => e.textContent).sort().join(', ');

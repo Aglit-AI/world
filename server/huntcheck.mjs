@@ -8,7 +8,7 @@ import { HEROES } from '../src/data.js';
 import { BEASTS } from '../src/huntdata.js';
 import { PROTOCOL, NET } from '../src/net/protocol.js';
 import { HUNT, astray } from './hunts.mjs';
-import { ASK_LIST, BIT, SHOWN, STATES, breaksOf } from '../src/hunts/wire.js';
+import { ASK_LIST, BIT, SHOWN, STATES, breaksOf } from '../src/worlds/dwamptopia/creatures/hunts/wire.js';
 
 const PORT = Number(process.argv[2] || 8784), ORIGIN = 'http://127.0.0.1:' + PORT, T0 = performance.now();
 let failed = 0, passed = 0;

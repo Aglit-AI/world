@@ -1,5 +1,5 @@
 import {recordFootprint,captureCoverage} from './coverage.js';
-import {fallbackRoof} from './houseDistricts.js';
+import {fallbackRoof} from '../worlds/earth/architecture/houseDistricts.js';
 import {wheelerShell,wheelerContact,wheelerFront} from './wheelerSouth.js';
 import {clinicFront} from './minorClinic.js';
 import {southHall} from './southHall.js';

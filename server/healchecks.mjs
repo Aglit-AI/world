@@ -1,6 +1,6 @@
 // World server — healchecks.mjs: the part of check.mjs that is about healing (server/heals.mjs). It asks the running server for too much,
 // from too far, too often, and for things that do not exist, and reads what the other players are told.
-import { POTIONS, SKILL_HEALS } from '../src/potions/list.js';
+import { POTIONS, SKILL_HEALS } from '../src/worlds/dwamptopia/equipment/potions/list.js';
 import { PLAYER_STATES } from '../src/net/protocol.js';
 
 export async function healing({ Bot, hero, hub, check, wait, until }) {

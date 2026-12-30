@@ -5,7 +5,7 @@
 // forwarded = the proxy in front adds the player's own address as the last entry of X-Forwarded-For, so limits count per player and not per proxy.
 // public = this is the Production server that may be reached from the internet through Tailscale Funnel. Without it (Dev, Staging)
 // every request that arrives through Funnel is refused: those stay inside the tailnet.
-// edgeKeyHash = the SHA-256 (64 hex digits) of a key that only our own proxy at the public address knows (cloudflare/world-address). A request that
+// edgeKeyHash = the SHA-256 (64 hex digits) of a key that only our own proxy at the public address knows (infra/cloudflare/world-address). A request that
 // carries that key in X-Aglitica-Edge is believed about its visitor: X-Aglitica-Visitor is then the player's address, since the proxy before this
 // server writes only the public proxy's address into X-Forwarded-For. The key itself is in no file here, and neither header is ever logged or sent back.
 // login = the exact https origin of the Aglit login service: turns Production sign-in on (server/auth.mjs). It has no default, and a

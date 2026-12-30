@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mixedRoof,campusAt,districtLook,finishFor,inferredFinish,roofTone,shadeTone} from './buildingRegions.js';
 import {preserved} from '../../../berkeley/handmade.js';
-import {towerSections} from '../../../berkeley/towerSections.js';
+import {towerSections} from './towerSections.js';
 import {kpFinish} from '../../../berkeley/kpFinish.js';
 
 // Popular deck study v1. Both passes use the same occupied 128 m cell.

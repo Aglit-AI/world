@@ -6,7 +6,7 @@
 // Client says:  ff {on}                 switch it on (counts after DUEL.ARM seconds) or off (refused for DUEL.HOLD seconds after a blow)
 //               blow {p, k, h, i, n}    my move k (hero h, step i) met player p with its blow n; n -1: its lasting area
 //               guard {k}               I press parry (0) or dash (1) now
-//               took {n, r}             blow n reached me and ended so (TOOK in src/duel/rules.js)
+//               took {n, r}             blow n reached me and ended so (TOOK in src/worlds/dwamptopia/battles/duel/rules.js)
 // Server says:  ff {p, on, in?, left?}  player p has it on or off. in: seconds until it counts. left: it stays on for so long (only to them)
 //               blow {n, p, k, h, f, w, x, z}   to the one who is hit: f = share of full health, w 1 = heavy, x z = push in m/s
 //               struck {p, q, r, f, h?, l?}     how p's blow against q ended. To q also: hero h has the share l left in this bout

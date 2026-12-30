@@ -1,5 +1,5 @@
 import {savedPaint} from './roofArchive.js';
-import {skylineAxis,towerWalls} from './towerOutline.js';
+import {skylineAxis,towerWalls} from '../worlds/earth/architecture/towerOutline.js';
 import * as T from 'three';
 import {compactGraphics} from '../quality/index.js';
 import {windowRows} from '../worlds/earth/architecture/facades.js';

@@ -48,7 +48,7 @@ For the existing Starr adapter use `node tools/door-alignment.mjs campus-slot-11
 
 - Read the decisions at the top of `CONTRACT.md`; they override older text. The rest of that file says how modules fit together.
 - `src/data.js` holds all content. `src/main.js` starts the game and runs the frame. `src/anime/` holds the heroes, world art, slimes and Veyrhowl.
-- `HUNT.md` and `SYSTEMS.md` describe work in progress (beast hunts, building, parrying, music). `server/` is the multiplayer server, also in progress.
+- `docs/HUNT.md` and `docs/SYSTEMS.md` describe work in progress (beast hunts, building, parrying, music). `server/` is the multiplayer server, also in progress.
 - Everything must be original. Other games are references for mechanics only: never copy their names, characters, art, music or interface.
 - The title screen offers only Google and Apple sign-in (`src/account.js`). Do not add another login.
 

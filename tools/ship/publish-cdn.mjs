@@ -10,7 +10,7 @@ import { appLinks } from '../app-links.mjs';
 
 const [mode, dir, prefix] = process.argv.slice(2);
 const worker = 'aglitica-world-address';
-const cwd = fileURLToPath(new URL('../../cloudflare/world-address/', import.meta.url));
+const cwd = fileURLToPath(new URL('../../infra/cloudflare/world-address/', import.meta.url));
 const config = path.join(cwd, 'wrangler.toml');
 const version = /^\/r\/[a-f0-9]{24}$/;
 const entry = prefix + '/src/main.js';

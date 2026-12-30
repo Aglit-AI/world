@@ -1,5 +1,5 @@
 // World server — healer.mjs
-// "Heal us" at Jichen's place in a shared world (src/healer/). A client only asks; whether anybody is healed is decided here, from
+// "Heal us" at Jichen's place in a shared world (src/worlds/dwamptopia/settlements/healer/). A client only asks; whether anybody is healed is decided here, from
 // where the server saw them, how long ago they asked, and whether they are in a fight. Loaded by rooms.mjs.
 //
 // Client says:  jichen {}                 please. Any field is ignored: there is nothing to name.

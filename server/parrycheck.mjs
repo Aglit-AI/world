@@ -5,7 +5,7 @@ import { attach } from './index.mjs';
 import { HEROES, HERO_IDS } from '../src/data.js';
 import { PROTOCOL, NET, HIT_KINDS, PF, encodeState } from '../src/net/protocol.js';
 import { hitCap } from './rules.mjs';
-import { counterSwing } from '../src/timing/rules.js';
+import { counterSwing } from '../src/worlds/dwamptopia/battles/timing/rules.js';
 
 const PORT = Number(process.argv[2] || 8786), ORIGIN = 'http://127.0.0.1:' + PORT;
 let failed = 0, passed = 0;

@@ -27,7 +27,7 @@
 > * THE CREATOR (user decision): every player has their OWN custom world where they can spawn whatever they want, free of cost and unlocks.
 >   "The Creator" is the in-world face of the MCP connector: the player asks their AI agent (connected through MCP) to make things in
 >   their world or to style their character, and the game shows The Creator doing it live, with undo. It is one system: the build menu,
->   the spawn menu and the MCP tools all call the same validated world operations and the same data model (HOME.md, MCP.md). No second
+>   the spawn menu and the MCP tools all call the same validated world operations and the same data model (docs/HOME.md, docs/MCP.md). No second
 >   format, no code from agents or players, only the player's own world and character. The Creator is LUCAS (user decision, replaces any other figure): Aglit's own young-boy avatar.
 >   Look at the pictures in ../dev/lucas/lucas.png (face) and ../dev/lucas/sheet.png (whole body, poses) and match them in 3D in the heroes' style:
 >   messy navy hair with violet light in it, big bright blue eyes, small calm smile, white zip hoodie with sky-blue lining and trim and a small
@@ -50,12 +50,12 @@
 >   through src/net/: one beast shared by the room, the server owns its health, parts, targets and stage; everyone near gets their own
 >   rewards. A hunt must also work alone. Dodging is tap Shift; the timed parry (paused build in tools/_parrywip) belongs to the same fights.
 > * HOSTING IS TAILSCALE ONLY for now: nothing on Cloudflare, no world.aglit.ai, no public address. Never write the Tailscale name into the repo.
-> * HUNTS ARE WIRED IN (main.js, ui.js, index.html; HUNT.md section 13). Single player for now; sharing them through src/net/ is next.
+> * HUNTS ARE WIRED IN (main.js, ui.js, index.html; docs/HUNT.md section 13). Single player for now; sharing them through src/net/ is next.
 > * THE GAME IS CALLED "WORLD" (user decision): in everything a player reads. Save keys, file names and event
 >   names that start with `lumenreach` stay, or players lose their saves. The company and its login are still "Aglit".
 > * A PET SLIME FOR EVERYONE (user decision): every player has their own slime from the first minute, old saves too, and can change how it
 >   looks and is called. It is free, never hurt, and is not a fighter. `src/anime/slimes.js` owns slimes.
-> * YOUR HOUSE: a button at the top right and the map take the player to their house and back (`src/home/travel.js`, which uses
+> * YOUR HOUSE: a button at the top right and the map take the player to their house and back (`src/worlds/dwamptopia/housing/home/travel.js`, which uses
 >   `G.sys.homemade.enter/leave` when present). A new player must find a small finished house on their lot, not an empty field.
 > * THE STARTING VILLAGE must look like a place people live (user: "a little weird looking"): see the village brief in ../dev/briefs/village.md.
 > * THE OPENING (user decision): after signing in for the first time, a short opening, then the player chooses which hero to start with.
@@ -65,7 +65,7 @@
 >   ask first, never replace a journey the account already has, and keep the browser's copy until the move is confirmed. For a test,
 >   click `.btn.local`; Google and Apple no longer open the local save.
 > * THE CREATOR WITHOUT AN ACCOUNT (user, 2026-12-22): a local player can also connect their own AI app over MCP and let it edit the
->   world open in their tab. LINK.md describes it.
+>   world open in their tab. docs/LINK.md describes it.
 > * ONE PROJECT, ONE OWNER PER FILE (user, 2026-12-22): all work happens in the shared World project, branch dev-swarm. No copies, no
 >   second source. A team edits only what it owns; for anything else it asks the owner in TEAMS.md. `src/main.js`, `src/ui.js`,
 >   `src/ui.css`, `src/data.js`, `src/core.js`, `index.html`, `server/index.mjs` and `server/hosted.mjs` are shared: at most a few lines at a
@@ -74,7 +74,7 @@
 >   after the user approves that release. Dev and Staging stay inside the team's network, never Funnel. No Cloudflare. No route may ever
 >   let a visitor run code: the packed server contains nothing that starts a program.
 > * NO LEVELS (user, 2026-12-22): hero levels, XP and skill levels are removed. Strength comes from weapons and armour the player builds
->   and upgrades with materials. GEAR.md is the design; older text about levels no longer counts. New work must not use level or XP.
+>   and upgrades with materials. docs/GEAR.md is the design; older text about levels no longer counts. New work must not use level or XP.
 > * MULTIPLAYER BY DEFAULT (user, 2026-12-22): everyone starts in a shared world without a room code; private and alone are choices. The game
 >   still starts alone when the server is away. Quests, saves and homes stay each player's own. Every new feature must work with others around.
 > * NO WISHES (user, 2026-12-22): players forge and design weapons from materials; bosses drop materials for every weapon type; weapons wear and

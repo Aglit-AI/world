@@ -28,8 +28,8 @@ import {
 import { HEROES, WORLD, WEAPONS, RARITY } from './data.js';
 import { weaponTypeOf } from './arms.js';
 import { addBorrowed, poseName } from './armposes.js';
-import { addSpear } from './spears/poses.js';
-import { buildSpear } from './spears/look.js';
+import { addSpear } from './worlds/dwamptopia/equipment/spears/poses.js';
+import { buildSpear } from './worlds/dwamptopia/equipment/spears/look.js';
 import { createVrmHero, gripFor } from './anime/vrmhero.js';
 import { buildVillager, useBuilder } from './anime/villagers.js';
 import './anime/costumes.js';   // dresses each anime body before it is shown

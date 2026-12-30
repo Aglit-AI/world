@@ -56,7 +56,7 @@ export function addParry(SAY) {
 }
 
 /** How many times the ordinary cap this blow may reach: more than 1 only for the last blow of the one combo a checked parry has opened.
- *  The hits before it are ordinary swings and keep to the ordinary cap (src/timing/combo.js). */
+ *  The hits before it are ordinary swings and keep to the ordinary cap (src/worlds/dwamptopia/battles/timing/combo.js). */
 export function counterRoom(p, hero, kind, amount, cap, now) {
   const s = p.par;
   if (kind !== 'normal' || !s || now > s.open || amount <= cap) return 1;

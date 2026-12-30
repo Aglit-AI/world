@@ -10,7 +10,7 @@ import { FACTS } from './voice/facts.mjs';
 import { remote } from './voice/remote.mjs';
 import { voiceOn } from './hosted.mjs';
 import { NPCS } from '../src/data.js';
-import { CAST_FOLK as FOLK } from '../src/folk/cast.js';
+import { CAST_FOLK as FOLK } from '../src/worlds/dwamptopia/settlements/folk/cast.js';
 import { answerTo, linesOf } from '../src/talk/written.js';
 import { CARE, CARE_LINE, needsCare } from '../src/talk/care.js';
 import { CARE_EXTRA, CARE_NO, CARE_YES } from './voice/care.examples.mjs';
