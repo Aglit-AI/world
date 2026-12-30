@@ -7,7 +7,7 @@ import { cleanMessage } from '../cleanMessage.js';
 import { needsCare } from './care.js';
 import * as careview from './careview.js';
 import { stability } from '../session.js';
-import { replyActivity, available, check, generate, prepareChat, suspend, modelStatus, enable, downloadModel } from './device.js';
+import { replyActivity, available, check, generate, isEnabled, browserChat, suspend, modelStatus, enable, downloadModel } from './device.js';
 import * as wish from './wish.js';
 export { available };
 export { roster } from './roster.js';
@@ -69,7 +69,6 @@ export function open(npc) {
     display(view, name, d.text);
     speak(npc, d.text);
   } else syncLine(view);
-  view.session = prepareChat(promptFor(view, ''));
   root.onkeydown = e => {
     e.stopPropagation();
     if (e.target !== input && view.choices?.classList.contains('on') && !e.isComposing && /^[1-9]$/.test(e.key)) {
@@ -90,8 +89,6 @@ export function open(npc) {
 function interrupt(view) {
   view.pending?.abort();
   view.pending = null;
-  view.session?.close();
-  view.session = null;
   view.box.removeAttribute('aria-busy');
 }
 
@@ -241,12 +238,11 @@ async function say(view) {
       display(view, name, reply);
     };
     const prompt = promptFor(view, text);
-    view.session ??= prepareChat(promptFor(view, ''));
     const turn = { player: text };
     history.push(turn);
     if (history.length > 6) history.shift();
     stability.replyStage?.(controller.signal, replyActivity);
-    const result = await view.session?.reply(text, signal, show) ?? await generate(prompt, signal);
+    const result = await generate(prompt, signal, show);
     if (!result?.trim()) throw Error('Empty reply');
     if (chat !== view || controller.signal.aborted) return;
     show(result);
@@ -257,8 +253,6 @@ async function say(view) {
     if (chat !== view || controller.signal.aborted) return;
     stability.endReply?.(controller.signal, error);
     if (document.getElementById('dev-version')) console.warn('[NPC] Reply failed', error.name);
-    view.session?.close();
-    view.session = null;
     if (view.failed || !available()) {
       suspend();
       await refresh();
@@ -308,16 +302,21 @@ export async function settings() {
   const state = downloading ? 'downloading' : await modelStatus();
   if (!host.isConnected || revision !== settingsRevision) return;
   host.replaceChildren();
-  if (!['available', 'downloadable', 'downloading'].includes(state)) return;
+
   const row = element('div', 'set-row');
   const controls = element('div', 'set-ctl');
-  const label = t('talk.smart', 'Smart Convo');
+  const label = t('talk.smart', 'Chat model');
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', label);
   row.append(element('label', '', label), controls);
   const note = element('p', 'fine', t('talk.hint', 'Chat with NPCs using a model on this device. Messages stay on this device.'));
   note.setAttribute('role', 'status');
   host.append(row, note);
+  if (!['available', 'downloadable', 'downloading'].includes(state)) {
+    note.textContent = t('talk.noModel', 'Local chat is unavailable on this device. You can still use dialogue choices.');
+    return;
+  }
+  if (browserChat) note.textContent = t('talk.onDemand', 'Chat runs locally only when you send a message. The first reply may take a few seconds.');
   if (state === 'downloading') {
     const status = element('span', '', t('talk.downloading', 'Downloading…'));
     status.dataset.modelProgress = '';
@@ -327,10 +326,10 @@ export async function settings() {
       if (host.isConnected && revision === settingsRevision) { refresh(); settings(); }
     }, 5000);
   } else if (state === 'downloadable') {
-    const button = element('button', 'seg', t('talk.download', 'Download Smart Convo'));
+    const button = element('button', 'seg', t('talk.download', 'Download & enable'));
     button.type = 'button';
     controls.append(button);
-    note.textContent = t('talk.downloadHint', 'Download a local model to chat with NPCs. This may use several GB of data and storage.');
+    note.textContent = t('talk.downloadHint', 'Enable local character chat. The download may use several GB of data and storage.');
     button.onclick = async () => {
       if (downloading) return;
       downloading = true;
@@ -354,7 +353,7 @@ export async function settings() {
     };
   } else {
     for (const value of [true, false]) {
-      const selected = available() === value;
+      const selected = isEnabled() === value;
       const button = element('button', selected ? 'seg on' : 'seg', value ? t('option.on', 'On') : t('option.off', 'Off'));
       button.type = 'button';
       button.setAttribute('aria-pressed', String(selected));
