@@ -45,6 +45,8 @@ function step(dt, act, s, wx, wz, wm) {
   // A thick pedestal can sit immediately behind a gallery wall. Walking
   // into that wall must not start an automatic exterior climb.
   i.walkUp = G.sys.real && !G.sys.real.inMonument ? Math.max(0.4, P.shape?.r || 0) : 0;
+  i.terrain = i.walkUp && s.base === 'ground' && !P.shape && s.landLockT <= 0 &&
+    !G.sys.real.stairFooting?.(p.x,p.z) && !G.sys.real.supportedWalk?.(p.x,p.z,p.y);
   i.wx = wx; i.wz = wz; i.wm = wm; i.mx = act.moveX || 0; i.mz = act.moveZ || 0; i.base = s.base; i.vx = v.x; i.vz = v.z; i.vy = v.y; i.jump = !!act.jump; i.drop = !!act.drop; i.t = s.baseT; i.breath = s.exhausted ? 0 : P.stamina;
   if (s.base === 'glide') {
     if (!s.flyHit || !i.hands || i.drop || act.attack || i.breath <= 0) return false;
@@ -86,7 +88,7 @@ export function init() {
     return solids.floor(x, z, y + (turn ? Math.min(.23, P.stepUp) : P.stepUp), turn ? .001 : .3,
       G.sys.real && !P.ride && !i.drop && (P.grounded || P.vel.y <= 0) ? y : -Infinity);
   });
-  P.climb = { step, late, strike: giant.strike, get poseTime() { return mover.poseTime; }, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
+  P.climb = { step, late, strike: giant.strike, get rise() { return mover.rise; }, get poseTime() { return mover.poseTime; }, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
   import('./hands.js').then((m) => { hands = m; }).catch((err) => console.warn('[climb] hands', err));
   on('enemy:attack', ({ enemy, phase }) => { if (phase === 'strike') giant.strike(enemy); });
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'dead') giant.stop(); });

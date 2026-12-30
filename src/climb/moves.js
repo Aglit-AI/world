@@ -5,7 +5,7 @@
 //   { base, anim, speed }   the frame is taken; or   { done: true, base, vx, vy, vz }   the move has just ended there.
 // i = { wx, wz, wm: the wish; mx, mz: the stick; base, vx, vz, vy, jump, drop, t: seconds in this base, hands: free to grip, breath: stamina left }
 // =============================================================================
-import { survey, fits } from './solids.js';
+import { survey, fits, overlapsColumn } from './solids.js';
 
 export const CLIMB = Object.freeze({
   step: 0.45,        // feet simply step onto this
@@ -48,8 +48,67 @@ export function createMover(S, ground, say = () => {}) {
       ['ground', u[0] * pace, 0, u[1] * pace], u);
   }
   function pull(b, v, u) {
-    const L = v.lip, out = Math.max(0, Math.hypot(L.x - u[0] * CLIMB.body - b.x, L.z - u[1] * CLIMB.body - b.z) - 0.1), a = out > 0.15 ? 0.45 : 0.4;
-    go('pull', [[b.x, b.y, b.z, 0], [L.x - u[0] * CLIMB.body, Math.max(b.y, L.y - 0.7), L.z - u[1] * CLIMB.body, a], [L.x - u[0] * 0.15, L.y + 0.06, L.z - u[1] * 0.15, 0.78], [v.land.x, v.land.y, v.land.z, 1]], 0.55 + out * 0.4, ['ground', 0, 0, 0], u); m.lip = L;
+    const L = v.lip, rise = L.y - b.y;
+    const point = (gap, y, t) => [L.x - u[0]*gap, y, L.z - u[1]*gap, t];
+    // Reach before loading the arms. Keep hips outside the stone until
+    // the leading knee has cleared it, then bring the trailing foot up.
+    const gap = Math.hypot(L.x-b.x,L.z-b.z);
+    const dur = .48 + .21 * rise + .22 * Math.max(0,gap-.45);
+    go('pull', [[b.x,b.y,b.z,0],
+      point(Math.min(.42,gap), Math.max(b.y,L.y-1.82), .18),
+      point(.35, L.y-Math.min(.86,rise*.66), .48),
+      point(.16, L.y-.25, .68),
+      point(-.09, L.y+.035, .82),
+      [v.land.x,v.land.y,v.land.z,1]], dur, ['ground',0,0,0], u);
+    m.lip = L;
+    m.rise = rise;
+  }
+
+  // A retaining face may be a steep strip in the terrain mesh. Sample
+  // across it at boot scale, before the wider slope filter averages it
+  // together with the flat ground on either side.
+  let pressTime = 0, lastX = 0, lastZ = 0;
+  function terrace(dt, i, b, u) {
+    const [ux,uz] = u;
+    if (ux*lastX + uz*lastZ < .92) pressTime = 0;
+    lastX = ux; lastZ = uz;
+    const at = d => ground(b.x+ux*d,b.z+uz*d);
+    if (at(.62)-b.y < .48 || Math.abs(at(0)-b.y) > .15) {
+      pressTime = 0; return false;
+    }
+    pressTime += dt;
+    if (!i.jump && pressTime < .12) return false;
+    let prev = b.y, edge = 0, steep = false;
+    for (let n=1; n<=10; n++) {
+      const d = n*.08, y = at(d);
+      if (y-prev > .19) steep = true;
+      if (steep && Math.abs(y-prev) < .045) { edge = d-.08; break; }
+      prev = y;
+    }
+    const rise = prev-b.y;
+    if (!edge || edge > .62 || rise < .53 || rise > CLIMB.reach+.48) return false;
+    const x=b.x+ux*edge, z=b.z+uz*edge, lx=x+ux*.4, lz=z+uz*.4;
+    const y=ground(lx,lz);
+    // Both hands need a rim and both boots need a stable landing.
+    for (const side of [-.19,.19]) {
+      if (Math.abs(ground(x+ux*.08-uz*side,z+uz*.08+ux*side)-prev)>.18 ||
+          Math.abs(ground(lx-uz*side,lz+ux*side)-y)>.15) return false;
+    }
+    if (Math.abs(y-prev)>.16 || Math.abs(at(edge+.62)-y)>.18 ||
+        !fits(S,lx,lz,y,ground)) return false;
+    // Don't use terrain to bypass a guard, window, or low ceiling.
+    let blocked = false;
+    S.each(x,z,1.2,q=>{
+      for (let d=0; !blocked && d<edge+.55; d+=.14) {
+        blocked = overlapsColumn(q,b.x+ux*d,b.z+uz*d,.32,b.y+.12,Math.max(y,prev)+1.7);
+      }
+    },b.y);
+    if (blocked) return false;
+    const v = {lip:{x,y:prev,z},land:{x:lx,y,z:lz}};
+    if (rise < .94) onto(b,v,u,.44,0);
+    else pull(b,v,u);
+    pressTime = push = 0;
+    return true;
   }
   const clearOver = (v) => { const g = Math.max(ground(v.over.x, v.over.z), S.floor(v.over.x, v.over.z, v.top - 0.3)); if (g > v.top + 0.2) return false; const o = S.resolve(v.over.x, v.over.z, 0.36, Math.max(g, v.top - 1.2) + 0.5, _o); return Math.hypot(o.x - v.over.x, o.z - v.over.z) < 0.08 && S.ceiling(v.over.x, v.over.z, v.top) > v.top + 1.5; };
 
@@ -79,6 +138,8 @@ export function createMover(S, ground, say = () => {}) {
   }
 
   function start(dt, i, b) {
+    if (!i.terrain || i.wm < .55 || i.drop || !i.hands || i.breath <= 0) pressTime = 0;
+    else if (terrace(dt,i,b,[i.wx,i.wz])) return;
     if (i.wm < 0.4) { push = 0; return; }
     const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
     if (!onFeet || i.jump || !i.walkUp) pressNX = pressNZ = 0; // start a fresh grounded press on return
@@ -218,8 +279,15 @@ export function createMover(S, ground, say = () => {}) {
     if (m.k === 'wall') { m.shut = low && b.y - y0 < 0.002 ? (m.shut || 0) + dt : 0; if (m.shut > 0.6) { say('The roof is in the way.'); wait = 0.6; return end('air', -m.ux * 1.4, 0, -m.uz * 1.4); } }      // a wide roof overhead, no edge in reach
     return { base: 'climb', anim: 'climb', speed: Math.min(1, Math.hypot(mx, mz)) * sp, cost };
   }
-  return { step, stop() { m = pressed = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; },
+  return { step, stop() { m = pressed = null; pressTime = push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; },
+    get rise() { return m?.rise ?? 1.85; },
     get poseTime() { return m?.k === 'vault' ? .38 * m.t : m?.k === 'pull' ? .6 * m.t : null; },
     /** The edge under the hands: { x, y, z, ux, uz }, or null. */
-    get edge() { const L = !m ? null : m.k === 'hang' ? m.v.lip : m.k === 'pull' && m.t < 0.62 ? m.lip : null; return L && { x: L.x, y: L.y, z: L.z, ux: m.ux, uz: m.uz }; } };
+    get edge() {
+      const L = m?.k === 'hang' ? m.v.lip : m?.k === 'pull' && m.t < .64 ? m.lip : null;
+      if (!L) return null;
+      // Ease out of the wrist targets as the shoulders pass over the lip.
+      const weight = m.k === 'hang' ? 1 : 1 - ease(clamp((m.t-.43)/.21,0,1));
+      return { x:L.x, y:L.y, z:L.z, ux:m.ux, uz:m.uz, weight };
+    } };
 }

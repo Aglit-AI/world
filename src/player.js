@@ -1533,7 +1533,7 @@ const ANIMS = {
   poke: { attack: true }, throw: { attack: true }, pull: { attack: true },      // a spear's own (spears/)
 };
 
-for (const k in POSES) ANIMS[k] = { loop: true, blend: 0.09, fn: (h, t, p) => POSES[k](h === P.hum ? (P.climb?.poseTime ?? t) : t, p, CHN, h.moveAmt) };   // vault, hang, pull (climb/)
+for (const k in POSES) ANIMS[k] = { loop: true, blend: 0.09, fn: (h, t, p) => POSES[k](h === P.hum ? (P.climb?.poseTime ?? t) : t, p, CHN, h.moveAmt, h === P.hum ? P.climb?.rise : undefined) };   // vault, hang, pull (climb/)
 
 function attackDef(h, name) {
   const set = ATTACKS[h.wtype] || ATTACKS.sword;
@@ -2414,7 +2414,7 @@ function stepGround(dt, act) {
   const skiing=G.sys.real?.ski?.glide(dt,wishX*wishMag,wishZ*wishMag);
   const sprint = !skiing && act.sprint && wishMag > 0.2 && !S.exhausted && P.stamina > 0;
   P.sprinting = sprint;
-  if (sprint) spend(C.COST_SPRINT * dt);
+  if (sprint && (!G.sys.real || P.speed > .25)) spend(C.COST_SPRINT * dt);
   let maxSp = (sprint ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul;
   // The Cat Horse beats unboosted flight on open ground, without speeding
   // up swimming or jumping. Stay within the shared movement budget.
@@ -2957,7 +2957,7 @@ export function update(dt) {
   if (S.base !== 'ground' && S.base !== 'swim') P.sprinting = false;
 
   // --- stamina
-  const busy = S.base === 'climb' || S.base === 'glide' || S.base === 'swim' || S.base === 'dash' || P.sprinting;
+  const busy = S.base === 'climb' || S.base === 'glide' || S.base === 'swim' || S.base === 'dash' || (P.sprinting && (!G.sys.real || P.speed > .25));
   if (!busy && P.staminaLockT <= 0 && P.stamina < P.maxStamina) {
     P.stamina = Math.min(P.maxStamina, P.stamina + C.STAMINA_REGEN * (hasStatus('soaked') ? 0.5 : 1) * dt);
   }
