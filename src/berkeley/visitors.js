@@ -136,6 +136,25 @@ function thirdWalk(id,name,offset,color,message,phase=1){
     '#39302e',color,[phase%2?'satchel':'backpack'],message),walk:[8,.53,1.06,phase]};
 }
 export const visitorGroups=[
+  // Fictional docent by the nave, clear of the east oratory and west doors.
+  // Municipal museum: https://sangimignanomusei.it/luogo/chiesa-di-san-lorenzo-in-ponte/
+  {place:'San Lorenzo in Ponte',lat:43.467608689292135,lon:11.04513460021045,building:'w182516432',people:[
+    {...guide('ponte_ines','Ines',t('ponte.docent','Museum docent'),-3.286,4.213,'F',1.63,
+      '#cb9571','bun','#48332b','#396064',['glasses'],
+      t('ponte.panels','Follow the three colors toward the altar. They recall Hell, Purgatory and Paradise in Cenni’s frescoes.'),
+      t('ponte.portico','That little chapel on the left began as a shelter for a painting of the Madonna and Child.')),
+      floorBuilding:'w182516432',floorId:'PT',facing:2.03,trim:'#d2b48e',
+      replies:[{key:'portico',text:t('ponte.ask','Why is there a second chapel?'),answer:1},{text:t('ponte.leave','Thank you, Ines.')}]}
+  ]},
+  {place:'Dulcisinfundo',lat:43.46702893,lon:11.04442091,building:'w182516425',people:[
+      // Fictional server. Restaurant describes its saffron and secluded table at https://dulcisinfundo.net/
+      {...guide('dulcis_nera','Nera',t('dulcis.server','Restaurant server'),-2.069,-1.85,'F',1.67,
+        '#ae734e','bun','#342922','#872d39',[],
+        t('dulcis.harvest','That golden sauce gets its color from saffron we grow here in San Gimignano.'),
+        t('dulcis.niche','Through the room on your left, look for the table tucked into the stone niche.')),
+        floorBuilding:'w182516425',floorId:'PT',facing:1.15,trim:'#f5dfbb',
+        replies:[{key:'niche',text:t('dulcis.ask','Where can we sit for two?'),answer:1},{text:t('dulcis.leave','Grazie, Nera!')}]},
+  ]},
   // Fictional shift and sketch walk in Piazza della Cisterna. Offsets in the
   // same survey frame as w182503880. Gelato counter post at local (-1.04,-4.96).
   {place:'Piazza della Cisterna',lat:43.4678131,lon:11.04293975,
