@@ -1,0 +1,23 @@
+version: 1
+name: World Android
+watch:
+  - /packages/native/release.mjs
+  - /packages/native/version.json
+  - /packages/web/tools/ship/android.sh
+  - /packages/web/tools/ship/play-internal.mjs
+  - /packages/mobile/android
+stages:
+  - id: check
+    name: Verify release inputs
+    workingDirectory: .
+    command: node packages/native/release.mjs android check
+  - id: sign
+    name: Sign app bundle and APK
+    manualApproval: true
+    workingDirectory: .
+    command: node packages/native/release.mjs android sign
+  - id: upload
+    name: Save Play internal draft
+    manualApproval: true
+    workingDirectory: .
+    command: node packages/native/release.mjs android upload
