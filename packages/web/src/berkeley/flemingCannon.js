@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // Static study, metres east/up/south. The outdoor art registry owns the pin.
 export function flemingCannon({id,x,z,work},ground,{parent},store,offset){

@@ -22,7 +22,7 @@
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q2424003',name='Ussher Fort',yaw=-3*Math.PI/4,c=Math.cos(yaw),s=Math.sin(yaw)
 const lime='#e4deca',chalk='#f6f2e6',weather='#c1b69f',iron='#313330',oak='#392d23',slate='#847d71'

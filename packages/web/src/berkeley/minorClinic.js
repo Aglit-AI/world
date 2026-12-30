@@ -5,8 +5,8 @@
 // fittings and waiting area inferred. No surveyed passage to Minor Hall.
 import {clinicSlab} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 
 export function clinicFront(city,b,ground,offset,gladeDoor){
   const rim=b.rim[0], [x,z]=rim[5];

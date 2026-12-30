@@ -1,5 +1,5 @@
 // World: village/solids.js
-// The heights of what stands in a village, for climbing and standing on it (src/climb/CLIMB.md). Pure data, so the server can ask the same.
+// The heights of what stands in a village, for climbing and standing on it (src/mechanics/climb/CLIMB.md). Pure data, so the server can ask the same.
 import { heightAt } from '../../../../core.js';
 import { PROJECTS, wallRuns } from './rules.js';
 

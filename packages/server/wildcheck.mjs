@@ -1,12 +1,12 @@
 // World server — wildcheck.mjs. Pretend players fight, feed and tame wild animals; no socket and no browser.
 // Run: node server/wildcheck.mjs
 import { HIT_KINDS } from '#game/net/protocol.js';
-import { HERO_IDS, ITEMS } from '#game/data.js';
+import { HERO_IDS, ITEMS } from '#game/worlds/dwamptopia/content/data.js';
 import { FORGE_SLOTS } from '#game/worlds/dwamptopia/equipment/gearparts.js';
 import { WILD_PARTS } from '#game/wildlife/materials.js';
-import { placeAt } from '#game/wildlife/herds.js';
-import { BACK_BEATEN, BACK_TAMED, DEFS, HUNGRY_AGAIN, MEND, WARY, Wilds, leftBy, statsOf } from '#game/wildlife/rules.js';
-import { KINDS } from '#game/wildlife/kinds.js';
+import { placeAt } from '#game/worlds/dwamptopia/creatures/wildlife/herds.js';
+import { BACK_BEATEN, BACK_TAMED, DEFS, HUNGRY_AGAIN, MEND, WARY, Wilds, leftBy, statsOf } from '#game/worlds/dwamptopia/creatures/wildlife/rules.js';
+import { KINDS } from '#game/worlds/dwamptopia/creatures/wildlife/kinds.js';
 import { KIT, prepare } from './rules.mjs';
 import { addWilds, petCard, wildTick, wildUnseat, wildWelcome } from './wilds.mjs';
 import { G } from '#game/core.js';

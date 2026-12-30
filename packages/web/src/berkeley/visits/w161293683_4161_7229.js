@@ -1,3 +1,4 @@
+import {PlaneGeometry,MeshStandardMaterial,Mesh,DoubleSide} from 'three'
 // © OpenStreetMap contributors way 161293683. Hotel gallery egm refs 2/6/16/20.
 // Name, assignment, two-storey arrangement and private spaces inferred.
 const id='w161293683',name='El Gran Maya · Casa de la Lagunita',owner=4161,lat=20.6789103,lon=-88.566026875,angle=1.14
@@ -18,7 +19,7 @@ const stone=['#b6977a','#d09a69','#986943','#d0ac85']
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -199,6 +200,17 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     block(x-.997,y+.94,z,.11,.85,1.36,wood)
     for(let j=-3;j<=3;j++)block(x-.929,y+1.08,z+j*.176,.052,.39,.133,'#97532e')
   }
+  // Recess fixed glazing behind the existing timber bars.
+  let pane,glass
+  if(parent){
+    pane=new PlaneGeometry(1,1)
+    glass=new MeshStandardMaterial({color:0xc4dedc,roughness:.15,transparent:true,opacity:.21,depthWrite:false,side:DoubleSide})
+    parent.addEventListener('removed',function releaseGlass(){
+      parent.removeEventListener('removed',releaseGlass)
+      pane.dispose()
+      glass.dispose()
+    })
+  }
   const ochre='#dc9d37',jade='#227c76',accent='#643e71'
   for(let f=0;f<2;f++){
     const y=H+rise*f,twin=false
@@ -240,6 +252,13 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       solidBox(u,F,w,.16,y,.79,milk)
       solidBox(u,F,w,.16,y+2.49,.79,milk)
       hit(u,F,w,.16,y,y+2.6)
+      if(parent){
+        const sheet=new Mesh(pane,glass)
+        sheet.position.set(...P(u,y+1.64,F-.07))
+        sheet.rotation.y=-angle
+        sheet.scale.set(w*k,1.7,1)
+        parent.add(sheet)
+      }
       for(let j=-3;j<=3;j++)block(u+j*w/7,y+1.61,F,.059,1.72,.121,wood)
       for(let j=0;j<12;j++)block(u+t*(w/2-.23),y+.82+j*.146,F+.115,.46,.114,.129,wood)
       for(let i=0;i<7;i++)block(u+t*(w/2-.28),y+2.37-i*.214,F-.16,.32-.13*sin(i*PI/6),.234,.121,i===4?sand:white)

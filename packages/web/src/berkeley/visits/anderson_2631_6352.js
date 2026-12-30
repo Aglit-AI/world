@@ -20,7 +20,7 @@ import {andersonHang as hang,andersonAngle} from '../andersonWorks.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {installLifts,liftMounts} from '../libraryLifts.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='stanford-07-110',name='Anderson Collection at Stanford University'
 const angle=andersonAngle,c=Math.cos(angle),s=Math.sin(angle)
@@ -317,6 +317,7 @@ function museum(world,local,ring){
     paths.length=0
     const height=(x,z)=>{
       const g=ground(...world(x,z))+.089
+      if(z>=7&&x>=-4.5&&x<0)return g-.077*Math.max(0,1-(z-7)/3.12)
       if(z>0||x> -8.5)return g
       const t=Math.min(1,Math.max(0,(-x-8.5)/5),Math.max(0,1-Math.abs(z+sideD)/6))
       const weight=Math.max(0,1-Math.abs(z+sideD)/6)*(1-t)

@@ -64,7 +64,8 @@ export function buildModel(T,root){
         row(.19,hw,y,.39)
       }else row(-hw,hw,y,.39)
     }
-    for(let i=0;i<9;i++)stonework((i-4)*hw/4.5,39.1,r-.32,hw/4.5-.01,.2,.73,0xd3cdbb)
+    const run=side%2?hw-.685:hw+.045
+    for(let i=0;i<9;i++)stonework((i-4)*run/4.5,39.1,r-.32,run/4.5-.01,.2,.73,0xd3cdbb)
     for(let j=0;j<23;j++){
       const x=(rand()-.5)*(hw*2-.8)
       stonework(x,38.9-rand()*1.42,r+.036,.08+.32*rand(),.06+rand()*.2,.014,0x807d65)

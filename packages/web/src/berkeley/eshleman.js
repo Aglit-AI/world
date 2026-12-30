@@ -5,9 +5,9 @@ import * as T from 'three';
 import {unionX,unionZ,unionSite,unionYaw,eshlemanRim,within} from './sproulFootprints.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {installLifts} from './libraryLifts.js';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 
 const c=Math.cos(unionYaw),s=Math.sin(unionYaw),id='cal-eshleman';
 const heights=[0,4.51,8.41,12.31,16.21,20.11];

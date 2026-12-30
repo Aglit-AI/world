@@ -91,7 +91,7 @@ export function readProfile(raw) {
     if (w === false || c === false || s === false) return null;
     if (w && !w.def && isForgedId(w.id)) { w.def = forgedDef(r.w[2]); if (w.def) { w.level = w.def.make; w.forged = true; } }
     heroes[i] = sheet(i, r.lv, w, c, s, r.sk, r.ul);
-    if (w && w.def) heroes[i].made = [w.def.id, w.def.rarity];             // which weapon wears: src/craft/referee.js
+    if (w && w.def) heroes[i].made = [w.def.id, w.def.rarity];             // which weapon wears: src/worlds/dwamptopia/equipment/craft/referee.js
   }
   return { heroes, level: Math.max(...heroes.map((h) => (h ? h.level : 0))) };
 }
@@ -105,7 +105,7 @@ function forgedDef(d) {
 function sheet(i, level, w, c, s, sk, ul) {
   const id = HERO_IDS[i];
   // An id this copy of data.js does not know (gear of a feature still being built) counts as the best weapon there is.
-  // Any hero carries any weapon; its type decides what their attacks may do (src/arms.js).
+  // Any hero carries any weapon; its type decides what their attacks may do (src/worlds/dwamptopia/equipment/arms.js).
   const equippedType = w?.def && knownType(w.def.type) ? w.def.type : null;
   const wd = equippedType ? w.def : bestWeapon[HEROES[id].weaponType];
   const lent = !own(WEAPONS, wd.id); if (lent) WEAPONS[wd.id] = wd;             // a player's own weapon is only here while it is read

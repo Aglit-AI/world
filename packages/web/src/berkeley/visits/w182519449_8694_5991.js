@@ -17,6 +17,8 @@ outline.forEach(([x,z],i)=>{
   }
 })
 
+// Ground-floor timber returns at the existing gate.
+const returns=[-1,1].map(side=>[side*1.08,-.62,.185,1.14])
 const furniture=[[-3.68,-2.31,1.04,3],[3.28,-2.31,1.04,3],[-9,-2.1,1.5,2],[7.46,-5,2,2.5],[18,-5,2,2.5],[12,-18,2,2],[-8,-22,1,2],[-1,-29,1,1]]
 function layout({room,entry,block}){
   entry(0,0,2.16)
@@ -67,6 +69,7 @@ function adapt(art,frame){
   art.blockedAt=(u,v)=>{
     const [x,z]=local(u,v)
     if(feet()>2&&z>-.17&&z<.3&&Math.abs(x)<1.46)return true
+    if(feet()<2.7&&returns.some(([a,b,w,d])=>Math.abs(x-a)<=w/2&&Math.abs(z-b)<=d/2))return true
     return blocked(u,v)
   }
   art.interior=(h,kit)=>{
@@ -80,6 +83,7 @@ function adapt(art,frame){
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,11.3,14,'smooth')
+    for(const f of returns)hit(...f,2.7,2.7,'smooth')
     hit(0,-.1,2.4,.26,11.3,7.9,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1,1,'smooth')

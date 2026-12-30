@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {preserved} from '../../../berkeley/handmade.js';
-import {strips} from '../architecture/glassOpenings.js';
-import {windowRows} from '../architecture/facades.js';
+import {strips} from '../../../buildings/architecture/glassOpenings.js';
+import {windowRows} from '../../../buildings/architecture/facades.js';
 
 // Tints repeat across many panes. Cache linear colours, never meshes
 // or per-building data. Bound the cache for long flights.

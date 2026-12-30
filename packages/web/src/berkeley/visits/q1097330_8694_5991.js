@@ -28,6 +28,8 @@ function layout({room,block,slab,entry}){
   }
   block(-7.335,-.32,3.09,.64)
   block(2.315,-.32,13.13,.64)
+  // Left open walnut leaf extends into the nave beyond the facade.
+  block(-5.85,-.7,.11,.91,3.22)
   block(-6.9,-26.73,2.42,2.74,5)
   block(3.51,-29.54,2.24,2.24,3)
   slab(0,-37,7.2,.36,.18)

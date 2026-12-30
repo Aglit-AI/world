@@ -5,7 +5,7 @@
 // Outline is a fitting envelope, not an as-built shop survey. Keep the
 // ticketed spiral and exterior queue separate from the three elevator stops.
 import {installLifts,liftMounts} from '../libraryLifts.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
 const id='space-needle-base',name='Space Needle'

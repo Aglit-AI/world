@@ -4,7 +4,7 @@
 import * as T from 'three';
 import {G} from '../core.js';
 import {bindVisitSlab} from './terrain.js';
-import {box as solid,createSolids,createStore} from '../climb/solids.js';
+import {box as solid,createSolids,createStore} from '../mechanics/climb/solids.js';
 import {publicRooms,reception320,meeting217,seminar210} from './mclaughlin.js';
 
 export function mclaughlinLobby(origin,floor,site,yaw,pair){

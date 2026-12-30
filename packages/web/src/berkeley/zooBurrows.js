@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // OpenFreeMap 3827980322 and 3827980312. Captive groups only.
 // https://www.sfzoo.org/animals-exhibits/a-to-z/black-tailed-prairie-dog/

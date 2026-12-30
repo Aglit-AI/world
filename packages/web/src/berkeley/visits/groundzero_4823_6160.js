@@ -3,7 +3,7 @@
 // Pool centres and bearing estimated from Esri World Imagery, north up.
 import * as T from 'three'
 import {t} from '../../i18n.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 
@@ -137,8 +137,8 @@ function draw({x,z,id},ground,{box,parent,quad},store,offset){
       block(0,r-.28,bottom+.012,2*r-.1,.025,.48,r===edge?'#8eaca9':dark)
     }
     const width=2*edge+1.6
-    block(0,edge+.4,.03,width,.34,.83,granite)
-    block(0,edge+.4,.49,width,.68,.52,dark)
+    block(0,edge+.4,.03,n%2?2*(edge+.4-.83/2):width,.34,.83,granite)
+    block(0,edge+.4,.49,n%2?2*(edge+.4-.52/2):width,.68,.52,dark)
     const panels=19, step=(width-.8)/panels
     for(let j=0;j<panels;j++){
       const u=(j+.5-panels/2)*step

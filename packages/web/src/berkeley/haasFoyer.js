@@ -18,7 +18,7 @@ import {G,on} from '../core.js';
 const haasCars=new WeakMap();
 import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 
 export function haasEntry(district){
   const entry=district.roads?.campusEntries?.find(([name,,,d])=>

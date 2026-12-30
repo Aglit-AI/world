@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // OpenFreeMap / OpenStreetMap POIs at Gilman Street, December 2026.
 // Individual fixtures, finishes and orientation are approximations.

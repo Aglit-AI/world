@@ -13,18 +13,18 @@ import { PUBLIC_CHANNELS, readChannel, atWorldLimit, safeName, reportsEnough, fo
 import { netKey } from './addr.mjs';
 import { PHRASES } from '#game/net/protocol.js';
 import { mention } from '#game/net/mention.js';
-import { advance } from '#game/daylight/clock.js';
-import { STRETCH, TURN } from '#game/daylight/blend.js';
+import { advance } from '#game/rendering/daylight/clock.js';
+import { STRETCH, TURN } from '#game/rendering/daylight/blend.js';
 import { addHunts, huntTick, huntUnseat, huntWelcome } from './hunts.mjs';
-import { addPlay, playTick, playUnseat, playWelcome } from '#game/play/referee.js';
+import { addPlay, playTick, playUnseat, playWelcome } from '#game/mechanics/play/referee.js';
 import { addCarshiv, carshivWelcome } from '#game/worlds/dwamptopia/settlements/carshiv/relay.js';
-import { addRide, rideCard } from '#game/mount/relay.js';
+import { addRide, rideCard } from '#game/mechanics/mount/relay.js';
 import { isOpen } from '#game/worlds/dwamptopia/geography/lands/shape.js';
 import { addShape, shapeCard } from '#game/worlds/dwamptopia/creatures/shapes/relay.js';
-import { addCarry, carryTick, carryWelcome } from '#game/carry/relay.js';
+import { addCarry, carryTick, carryWelcome } from '#game/mechanics/carry/relay.js';
 import { addWilds, petCard, wildTick, wildUnseat, wildWelcome } from './wilds.mjs';
-import { addFit, fitCard } from '#game/wardrobe/relay.js';
-import { addGest, gestCard } from '#game/gestures/relay.js';
+import { addFit, fitCard } from '#game/characters/wardrobe/relay.js';
+import { addGest, gestCard } from '#game/mechanics/gestures/relay.js';
 import { addBikes, bikesWelcome } from '#game/worlds/dwamptopia/settlements/riders/relay.js';
 import { addFoes, crownTaken, foesTick, foesUnseat } from '#game/worlds/dwamptopia/battles/worldboss/referee.js';
 import { addHeals, healAct, healTick } from './heals.mjs';
@@ -42,7 +42,7 @@ import { addWood, woodTick, woodWelcome } from './wood.mjs';
 import { addKevins, kevinTick, kevinUnseat, kevinWelcome } from './kevins.mjs';
 import { addStrays, strayTick, strayUnseat, strayWelcome } from './strays.mjs';
 import { addSea, seaStep, seaTick, seaUnseat, seaWelcome } from '#game/worlds/dwamptopia/geography/sailing/referee.js';
-import { wallStep } from '#game/climb/referee.js';                      // over walls, never through them
+import { wallStep } from '#game/mechanics/climb/referee.js';                      // over walls, never through them
 import { villageStep } from './walls.mjs';
 import { pushFor } from './push.mjs';
 import { addVillages, villageTick, villageWelcome } from './village.mjs';
@@ -974,20 +974,20 @@ SAY.emote = (link, p, room, m, now) => {
   return undefined;
 };
 // ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
-addFoes(SAY);                                       // great foes together: src/worldboss/referee.js
+addFoes(SAY);                                       // great foes together: src/worlds/dwamptopia/battles/worldboss/referee.js
 addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
-addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
+addPlay(SAY);                                       // silly games at the Merry Mead: src/mechanics/play/referee.js
 addVillages(SAY);                                   // villages on unclaimed land: server/village.mjs
 addWilds(SAY);                                      // fighting, feeding and pets: server/wilds.mjs
-addCarry(SAY);                                      // who carries what: src/carry/relay.js
+addCarry(SAY);                                      // who carries what: src/mechanics/carry/relay.js
 addShape(SAY);                                      // being a creature: src/shapes/relay.js
-addRide(SAY);                                       // everybody's own Cat Horse: src/mount/relay.js
-addGest(SAY);                                       // gestures, alone and for two: src/gestures/relay.js
+addRide(SAY);                                       // everybody's own Cat Horse: src/mechanics/mount/relay.js
+addGest(SAY);                                       // gestures, alone and for two: src/mechanics/gestures/relay.js
 addCarshiv(SAY);                                    // who holds up Carshiv on the run: src/worlds/dwamptopia/settlements/carshiv/relay.js
 addBikes(SAY);                                      // who holds up Ash or Cindy on their bikes: src/worlds/dwamptopia/settlements/riders/relay.js
-addFit(SAY);                                        // looks, forged weapons and fishing, as others see them: src/wardrobe/relay.js
+addFit(SAY);                                        // looks, forged weapons and fishing, as others see them: src/characters/wardrobe/relay.js
 addParry(SAY);                                      // parries and the counter they open: server/parry.mjs
-addCraft(SAY);                                      // making, mending and breaking: src/craft/referee.js
+addCraft(SAY);                                      // making, mending and breaking: src/worlds/dwamptopia/equipment/craft/referee.js
 addHealer(SAY, (x, z) => heightAt(x, z));             // Jichen heals a whole party: server/healer.mjs
 addHeals(SAY);                                      // potions and healing skills: server/heals.mjs
 addDuel(SAY);                                       // friendly fire between players: server/duel.mjs
@@ -996,8 +996,8 @@ addRaise(SAY);                                      // walls, floors, ramps and 
 addKevins(SAY);                                     // the slime factory and its Kevins: server/kevins.mjs
 addStrays(SAY);                                     // Kaya and Toro: server/strays.mjs
 addTraps(SAY);                                      // snares, pits and nets: src/worlds/dwamptopia/creatures/trapping/referee.js
-addSea(SAY);                                        // skiffs and frozen water: src/sea/referee.js
-addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER, yard: true });   // inventions that move: src/invent/referee.js
+addSea(SAY);                                        // skiffs and frozen water: src/worlds/dwamptopia/geography/sailing/referee.js
+addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER, yard: true });   // inventions that move: src/worlds/dwamptopia/equipment/invent/referee.js
 addHours(SAY, inside);                              // time powers and bell yards: server/hours.mjs
 addWood(SAY);                                       // felling trees for wood: server/wood.mjs
 addVisits(SAY);                                     // guests at home: server/visits.mjs
@@ -1099,7 +1099,7 @@ function strike(p, room, e, kind, hero, el, amount, flags, aura, poise, rx, now)
   let n = Math.round(Math.min(amount, cap));
   if (n < 1) return 'late';
   h.at = now; e.hurtAt = now;
-  n = gearBlow(p, hero, n, now, readProfile);             // weapons wear with the blows that count: src/craft/referee.js
+  n = gearBlow(p, hero, n, now, readProfile);             // weapons wear with the blows that count: src/worlds/dwamptopia/equipment/craft/referee.js
   const shielded = e.shield > 0;
   if (shielded) { n = Math.min(n, e.shield); e.shield -= n; } else { n = Math.min(n, e.hp); e.hp -= n; }
   h.dmg += n;
@@ -1302,7 +1302,7 @@ function onState(link, p, room, u8, now) {
     else p.geo = s;
     return;
   }
-  const afloat = seaStep(room, p, s, now);                 // skiffs, ice, and nobody walks on water: src/sea/referee.js
+  const afloat = seaStep(room, p, s, now);                 // skiffs, ice, and nobody walks on water: src/worlds/dwamptopia/geography/sailing/referee.js
   const d = flat(p.x, p.z, s.x, s.z), dy = s.y - p.y, v = dy > 0 ? p.up : p.down;
   p.run.fill(now); v.fill(now);
   const legal = afloat && wallStep(room, p, s) && villageStep(link.hub, p, s, room) && inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;

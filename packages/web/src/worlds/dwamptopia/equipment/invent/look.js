@@ -3,7 +3,7 @@
 //   figureOf(kind)              one loose part, for the hero's arms · Figure(scene, machine)   a whole invention
 //   Chalk(scene)                the carpenter's chalk marks: where a peg would go, and how the part would sit
 import * as THREE from 'three';
-import { toonMat, part, mergeGeometries, addOutline, softDotTexture } from '../../../../toon.js';
+import { toonMat, part, mergeGeometries, addOutline, softDotTexture } from '../../../../rendering/toon.js';
 import { PARTS, PART } from './parts.js';
 
 const ASH = '#d3a266', ASH2 = '#b98249', BARK = '#8d5b36', BRASS = '#e0ae4a', BRONZE = '#b9793a', PAPER = '#ffe3ae', RED = '#cf5544', CLOTH = '#f3ead2', TEAL = '#3f9c97', INKY = '#3a2a3d', PINK = '#ff97bf', MINT = '#8fe0b8', LEATHER = '#9a5440', GLASS = '#c9f2e6';

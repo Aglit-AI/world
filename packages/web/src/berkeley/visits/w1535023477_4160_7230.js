@@ -3,14 +3,16 @@
 // Restored volume. Roof circulation, doorway headroom, fragment details and room functions interpreted.
 const id='w1535023477',name='Casa de los Monos',owner=4160,lat=20.670978075,lon=-88.572584975,angle=-1.263
 const W=18.65,D=3.37,H=.14,toe=4.32,round=false,high=4.69,entry=1.82,axis=5.25
+// Clear corridor shared by the approach stair and the outer capitals.
+const leftEdge=-4.94+4*2.35+.33,rightEdge=axis+entry/2,opening=(leftEdge+rightEdge)/2,clearWidth=rightEdge-leftEdge
 const grove=[[-18.8,5.73],[-14.5,-6],[-4.77,5.18],[10.13,6.3],[15.76,6.28],[19.88,2.73],[17,-6.3]]
-const layout=[["G","Galería de los Monos",0.14,[["Cuarto 1 · Vestíbulo sur",-18,-2.72,3.4,5.44],["Cuarto 2 · Aposento",-14.6,-2.72,3,5.44],["Cuarto 3 · Fogón",-11.6,-2.72,3.2,5.44],["Galería anterior",-8.4,0.05,26.4,2.68],["Galería interior",-8.4,-2.72,26.4,2.77],["Chultún",-16.25,4.4,3.9,3.9],["Zócalo",-18.65,-3.37,37.3,6.74]],[[5.25,2.45,1.82,0],[-8.4,0,0,1.3],[-11.6,1.18,0,1.3],[-14.6,0,0,1.3],[-17.7,0,0,1.43],[-17.7,1.65,0,1.12],[-17.7,-1.65,0,1.12],[-5,-4.31,0,1.7]]],["R","Cubierta",4.69,[["Descanso",4.7,-5.14,2,2.45],["Azotea",-18,-2.73,36,5.46]],[[4.7,-4.31,0,1.7]]]]
+const layout=[["G","Galería de los Monos",0.14,[["Cuarto 1 · Vestíbulo sur",-18,-2.72,3.4,5.44],["Cuarto 2 · Aposento",-14.6,-2.72,3,5.44],["Cuarto 3 · Fogón",-11.6,-2.72,3.2,5.44],["Galería anterior",-8.4,0.05,26.4,2.68],["Galería interior",-8.4,-2.72,26.4,2.77],["Chultún",-16.25,4.4,3.9,3.9],["Zócalo",-18.65,-3.37,37.3,6.74]],[[opening,2.43,clearWidth,0],[-8.4,0,0,1.3],[-11.6,1.18,0,1.3],[-14.6,0,0,1.3],[-17.7,0,0,1.43],[-17.7,1.65,0,1.12],[-17.7,-1.65,0,1.12],[-5,-4.31,0,1.7]]],["R","Cubierta",4.69,[["Descanso",4.7,-5.14,2,2.45],["Azotea",-18,-2.73,36,5.46]],[[4.7,-4.31,0,1.7]]]]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -30,8 +32,8 @@ export function apply(data,frame,key,i,j){
   part.houses.push(item)
   const host={cell:part,h:item}
   const {h,cell}=host,state={}
-  const [dx,dz]=world(axis,toe)
-  const door={id:id+'-main',x:dx,z:dz,normal:-angle,width:entry,length:Math.min(2*W,7),primary:true}
+  const [dx,dz]=world(opening,toe)
+  const door={id:id+'-main',x:dx,z:dz,normal:-angle,width:clearWidth,length:Math.min(2*W,7),primary:true}
   const plans=layout.map(([code,floorLabel,y,rooms,doors],idx)=>({
     id:code,y,floorLabel,revision:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
     rooms:rooms.map(([name,x,z,w,d],n)=>({name,x,z,w,d,kind:'hall',id:code+n,
@@ -44,7 +46,7 @@ export function apply(data,frame,key,i,j){
   }
   function mapAt(a,b,y){
     if(!state.ground)return
-    const [x,z]=local(a,b),dy=y+state.ground(dx,dz)-state.Y
+    const [x,z]=local(a,b),dy=y+state.ground(...world(axis,toe))-state.Y
     if(round&&hypot(x,z)>4.41)return
     for(let q=plans.length-1;q>=0;q--){
       const p=plans[q]

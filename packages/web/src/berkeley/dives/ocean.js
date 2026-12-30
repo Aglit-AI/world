@@ -1,14 +1,14 @@
 import {diveMinimum} from '../inlandWater.js';
 import {G} from '../../core.js';
 import {seabedWindow} from './seabed.js';
-import {outcrops} from './outcrops.js';
-import {swell,waveGLSL} from './swell.js';
-import {scatterGLSL} from './sunlight.js';
-import {bubbleTrail} from './bubbles.js';
-import {habitats} from './habitats.js';
-import {shoalSculpt} from '../../wildlife/shoalSculpt.js';
-import {surfaceView,swimmer} from './surface.js';
-import {submarine,companion} from './craft.js';
+import {outcrops} from '../../worlds/ocean/seafloor/outcrops.js';
+import {swell,waveGLSL} from '../../worlds/ocean/water/swell.js';
+import {scatterGLSL} from '../../worlds/ocean/water/sunlight.js';
+import {bubbleTrail} from '../../worlds/ocean/water/bubbles.js';
+import {habitats} from '../../worlds/ocean/life/habitats.js';
+import {shoalSculpt} from '../../worlds/ocean/life/shoalSculpt.js';
+import {surfaceView,swimmer} from '../../worlds/ocean/water/surface.js';
+import {submarine,companion} from '../../worlds/ocean/navigation/craft.js';
 
 
 // One coloured mesh per species. Ring sections run from the tail to the nose.

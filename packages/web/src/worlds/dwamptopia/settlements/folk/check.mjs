@@ -2,14 +2,14 @@
 // Everyone has a body, a full day on dry, walkable, free ground, all their lines, and requests and goods that exist.
 import { readFileSync } from 'node:fs';
 import * as core from '../../../../core.js';
-import { NPCS, ITEMS, RECIPES, CAMPS, VILLAGE } from '../../../../data.js';
+import { NPCS, ITEMS, RECIPES, CAMPS, VILLAGE } from '../../content/data.js';
 import { EVERYBODY as PEOPLE, CAST_FOLK } from './cast.js';
 import { planOf, whereAt, seconds } from './day.js';
 import { blocked } from './paths.js';
 
 const bad = [], say = (id, t) => bad.push(id + ': ' + t), ids = new Set([...Object.keys(NPCS), 'lucas_npc', ...PEOPLE.map((p) => p.id)]);
 const read = (f) => { try { return readFileSync(new URL(f, import.meta.url), 'utf8'); } catch { return ''; } };
-const bodies = ['looks', 'looks-water', 'looks-high', 'looks-road', 'looks-chapel', 'looks-riders'].map((f) => read('../../../../anime/folk/' + f + '.js')).join('\n') + read('../vik/look.js');
+const bodies = ['looks', 'looks-water', 'looks-high', 'looks-road', 'looks-chapel', 'looks-riders'].map((f) => read('../../../../characters/folk/' + f + '.js')).join('\n') + read('../vik/look.js');
 core.buildTerrain();
 const seen = new Set(), names = new Set(Object.values(NPCS).map((n) => n.name)), ground = (id, what, x, z) => {
   const h = core.heightAt(x, z), s = core.slopeAt(x, z); if (h < 0.25) say(id, what + ' is in the water (' + [x, z] + ', ' + h.toFixed(1) + ')'); if (s > 0.62) say(id, what + ' is too steep (' + [x, z] + ', ' + s.toFixed(2) + ')');

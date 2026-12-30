@@ -2,14 +2,14 @@
 
 Heroes lift, hold, share, throw and catch things. How something is held is worked out from its size, shape and weight, never from its name, so a new thing or animal needs no work here.
 
-| File in `src/carry/` | What it does |
+| File in `src/mechanics/carry/` | What it does |
 | --- | --- |
 | `kinds.js` | The loose things of Dwampville: measures, weight, where they belong. Append only. |
 | `things.js` | Their figures. |
 | `ways.js` | The 18 ways of carrying, which ones suit a shape, where the thing sits and how much it slows the hero. |
 | `grip.js` | Finds the real surface under each palm. |
 | `carrier.js` | One hero with one thing: lifting, swaying, wind-up, setting down. The same code shows a friend's. |
-| `hands.js` | Palms on the thing, a bent back and knees. Fingers and arms come from `src/anime/hold/`. |
+| `hands.js` | Palms on the thing, a bent back and knees. Fingers and arms come from `src/characters/hold/`. |
 | `living.js` | How slimes and animals behave in the arms. |
 | `index.js` | The buttons, throwing, catching and handing over on this screen. |
 | `throw.js` | How far things fly, how they bounce and how hard they hit. The server uses the same numbers. |
@@ -42,4 +42,4 @@ Everything that can be carried can be thrown. A light thing flies far, a quarry 
 
 The server keeps one holder for each thing (two for a heavy one). A player who loses the connection sets the thing down where they stood. A throw nobody ends comes down after six seconds. The server limits how fast, how often and from where something is thrown, and what it does to other players. A loose thing goes home after four minutes. Homestead furniture and what the Creator placed stay on the screen of whoever carries them.
 
-Check the rules with `node src/carry/check.mjs`.
+Check the rules with `node src/mechanics/carry/check.mjs`.

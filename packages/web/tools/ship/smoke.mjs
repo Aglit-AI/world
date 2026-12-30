@@ -17,7 +17,7 @@ const [outArg, portArg] = process.argv.slice(2);
 if (!outArg) { console.error('Say which packed release to play.'); process.exit(1); }
 const out = path.resolve(outArg), PORT = Number(portArg || 8797);
 const cfg = JSON.parse(await readFile(path.join(out, 'server', 'hosted.json'), 'utf8')), ORIGIN = cfg.origin, HOST = new URL(ORIGIN).host;
-const { HEROES, GAME } = await import(pathToFileURL(path.join(out, 'src', 'data.js')).href);
+const { HEROES, GAME } = await import(pathToFileURL(path.join(out, 'src', 'worlds/dwamptopia/content/data.js')).href);
 const { PROTOCOL, NET } = await import(pathToFileURL(path.join(out, 'src', 'net', 'protocol.js')).href);
 let failed = 0;
 const check = (name, ok, more = '') => { if (!ok) failed++; console.log((ok ? '  ok    ' : '  FAIL  ') + name + (more !== '' ? '  [' + more + ']' : '')); return !!ok; };

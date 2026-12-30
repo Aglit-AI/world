@@ -17,8 +17,8 @@
 // 1712251320. The separate narrow upper footprint stops 8 m west of S1.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {addBench} from '../../benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='maach-east',name='mAAch ecute 神田万世橋'
 const brick='#974e39',stone='#bbb2a5',wood='#93603b',iron='#34343a',tile='#815035'
@@ -271,7 +271,7 @@ function arcade(at,local,yaw,ring,south,east,back,end,river){
   function leafAt(x,z){
     for(const p of pairs)for(const l of p.leaves){
       const a=x-l.x,b=z-l.z
-      if(Math.abs(a*l.c-b*l.s)<span/2&&Math.abs(a*l.s+b*l.c)<thickness/2)return true
+      if(Math.abs(a*l.c-b*l.s)<=span/2+1e-8&&Math.abs(a*l.s+b*l.c)<thickness/2)return true
     }
     return false
   }
@@ -300,7 +300,7 @@ function arcade(at,local,yaw,ring,south,east,back,end,river){
     blockedAt(u,v){
       const [x,z]=local(u,v)
       if(blocked(x,z))return true
-      if(locate(x,z)||outside(x,z))return false
+      if(locate(x,z)||outside(x,z)||Math.abs(x)<clear/2&&Math.abs(z)<1e-8)return false
       let yes=false
       for(let i=0,j=ring.length-1;i<ring.length;j=i++){
         const [a,b]=ring[i],[c,d]=ring[j]

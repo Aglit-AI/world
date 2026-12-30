@@ -1,6 +1,6 @@
 // =============================================================================
 // World: vik/menu.js
-// What Vik cooks himself, and what The Open Secret sells. Plain data: src/data.js puts the dishes among the items, so that saves, trades
+// What Vik cooks himself, and what The Open Secret sells. Plain data: src/worlds/dwamptopia/content/data.js puts the dishes among the items, so that saves, trades
 // and the server know them; who.js gives the stock to his shop. Pella's shelf in the village stays hers.
 // =============================================================================
 const it = (id, name, rarity, icon, desc, price, use) => [id, { id, name, type: 'food', rarity, icon, desc, price, use }];

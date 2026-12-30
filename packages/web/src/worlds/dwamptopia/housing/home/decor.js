@@ -1,12 +1,12 @@
-import { learned, craft, finder, matches } from '../../../../build/recipes.js';
+import { learned, craft, finder, matches } from '../../../../buildings/construction/recipes.js';
 // =============================================================================
 // World — home/decor.js
 // Furnishings on Lamplea: draws what the plot records, blocks what is solid, lights lamps at dusk, lets the hero sit and lie down,
 // and offers the Furnish tool. Designs of the player's own (numbers from OWN up) are drawn by src/creator/draw.js.
 // =============================================================================
 import * as THREE from 'three';
-import { mergeStatic } from '../../../../anime/look/cohesion.js';
-import { PACK, PACK_SIZE, writePack, timeAt, lin } from '../../../../anime/look/palette.js';
+import { mergeStatic } from '../../../../characters/look/cohesion.js';
+import { PACK, PACK_SIZE, writePack, timeAt, lin } from '../../../../characters/look/palette.js';
 import { G, heightAt, itemCount, hasItems, checkCond, emit } from '../../../../core.js';
 import { ITEMS } from '../../content/data.js';
 import { ITEMS_HOME, GROUPS_HOME, GLOWS, itemByType } from './catalog.js';
@@ -80,7 +80,7 @@ let lampList = [];
 function halos(l) { if (l) lampList = l; const hs = H(), all = lampList.concat(hs && hs.lampSpots ? hs.lampSpots() : []), P = [], C = []; for (const q of all) { P.push(q.x, q.y, q.z); C.push(...lin(GLOWS[q.glow] || GLOWS.gold), q.s); } halo.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 4)); halo.geometry = g; halo.userData.n = all.length; }
 
 // ---------- module calls ----------
-export function init(api, ctx) { home = api; stage = ctx.stage; root = new THREE.Group(); root.name = 'homestead things'; api.land.group.add(root); makeHalos(); G.interactables && 0; tool(); import('../../../../creator/photo.js').then((m) => { photo = m; }).catch(() => { photo = null; }); }
+export function init(api, ctx) { home = api; stage = ctx.stage; root = new THREE.Group(); root.name = 'homestead things'; api.land.group.add(root); makeHalos(); G.interactables && 0; tool(); import('../../../../buildings/creator/photo.js').then((m) => { photo = m; }).catch(() => { photo = null; }); }
 export function rebuild(change) { if (change.all || change.items || change.land || (change.houses && change.houses.length)) { dirty = true; draw(); if (change.all) makeSeat(); } }
 export function colliders(add) { home.plot.items.forEach((q, n) => { const e = entry(q); if (!e || e.onTop || e.wall || e.flat) return; const t = topOf(e, q, spot(q, e, n)[1]); for (const p of solidsOf(e, q)) if (p.r !== undefined) add.circle(home.X0 + p.x, home.Z0 + p.z, p.r, 'thing', t); else add.box(home.X0 + p.x, home.Z0 + p.z, p.hx, p.hz, p.a, 'thing', t); }); }
 export function setLive(v) { if (!v) stand(false); }

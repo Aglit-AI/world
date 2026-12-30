@@ -10,8 +10,8 @@
 // https://cdn.choosechicago.com/uploads/2019/06/2024-11-19-023-Chicago-Cultural-Center-Initerior_PP38835-1536x1024.jpg
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q2398614',name='Chicago Cultural Center'
 const source='https://static1.squarespace.com/static/58e2f18320099efd033cb97b/t/5cf2b56dd328900001e624d1/1559410037229/Summit%2BProgram-7-small.pdf#page=3'

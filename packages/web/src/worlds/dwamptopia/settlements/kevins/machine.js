@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { toonMat, part, mergeGeometries, addOutline, canvasTexture } from '../../../../toon.js';
+import { toonMat, part, mergeGeometries, addOutline, canvasTexture } from '../../../../rendering/toon.js';
 import { SITE } from './rules.js';
 
 const TEAL = '#38aaa6', DEEP = '#26807f', CREAM = '#fff0d2', BRASS = '#e9b04a', COPPER = '#d57b4e', WOOD = '#a86f43', DARK = '#6b4430', STONE = '#b9b3c4', INK = '#30283f', ROSE = '#ff8db8';

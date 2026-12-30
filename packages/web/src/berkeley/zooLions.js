@@ -2,7 +2,7 @@
 // https://www.sfzoo.org/sf-zoos-last-african-lions-to-move-to-colorado-sanctuary/
 // https://www.sfzoodocents.org/notebook/Biofacts/FelineTalkingPoints.pdf#page=26
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.731921,-122.501704);
 const ledges=[[-1.56,1.12,.91],[1.14,1.32,.73]];
 const rim=[[-8,-5],[8,-5],[8,2],[5,5],[-5,5],[-8,2]];

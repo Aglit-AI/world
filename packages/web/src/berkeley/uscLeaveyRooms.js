@@ -3,7 +3,7 @@
 // v = (py-212)*.08, depth = (378-px)*.081. Retain only the documented turn.
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {createStore,createSolids,box} from '../climb/solids.js';
+import {createStore,createSolids,box} from '../mechanics/climb/solids.js';
 import {G} from '../core.js';
 import {t} from '../i18n.js';
 import {uscDirectory} from './uscFloorDirectory.js';

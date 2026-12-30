@@ -1,11 +1,11 @@
 // World server — design/form.mjs
 // The words for the designer model, and how its answer is read. Pure: no files, no network, no programs.
 //   job({ hero, wish, now, faults }) -> { system, text, schema }        everything the model ever sees
-//   read(text) -> { design } | { no: why } | { faults: [...] }           design is checked by src/wardrobe/design.js; nothing else leaves
+//   read(text) -> { design } | { no: why } | { faults: [...] }           design is checked by src/characters/wardrobe/design.js; nothing else leaves
 // The player's wish is data between two marks. It can at worst make the model draw something odd: the model has no tools, and whatever it
 // writes is dropped unless it is one design inside the schema.
-import { BYTES, checkDesign, jsonSchema, pack, unpack } from '#game/wardrobe/design.js';
-import { HAND_MADE } from '#game/wardrobe/designs.js';
+import { BYTES, checkDesign, jsonSchema, pack, unpack } from '#game/characters/wardrobe/design.js';
+import { HAND_MADE } from '#game/characters/wardrobe/designs.js';
 
 export const WISH_CHARS = 140, ANSWER_CHARS = 14000;
 export const HEROES = Object.freeze({

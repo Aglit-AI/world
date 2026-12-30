@@ -1,7 +1,7 @@
 import {glazing} from '../../../../../berkeley/monumentGlazing.js';
 import {Matrix4,Vector3,BufferGeometry,Float32BufferAttribute,Mesh,MeshPhongMaterial,
   DoubleSide,PlaneGeometry,CanvasTexture} from 'three';
-import {box as solid} from '../../../../../climb/solids.js';
+import {box as solid} from '../../../../../mechanics/climb/solids.js';
 
 // Wuyi Square. North is -Z. The 23.8 m overall height is documented.
 // Profiles, fence spacing and folded sections are photo estimates.
@@ -734,7 +734,8 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
     const [a,b]=arc(i),[u,v]=arc(i+1);
     const h=deck+19.84;
     quad(edge(a,b,h),edge(a,116,h),edge(u,116,h),edge(u,v,h),'#d3d0c4');
-    contact(axis+(a+u)/2,((b+v)/2+116)/2,u-a,116-(b+v)/2,h-.32,h);
+    quad(edge(a,b,h-.32),edge(u,v,h-.32),edge(u,116,h-.32),edge(a,116,h-.32),'#939a9b');
+    if(store)slabShape([[a,b],[u,v],[u,116],[a,116]])(h-.32,h);
   }
   for(const side of [-1,1]){
     const [u,v]=arc(side<0?0:16);
@@ -887,6 +888,7 @@ export function fuzhou({x,z},ground,{box,quad,tri,parent,addBench},store,offset)
     const patch=[edge(u,v,crown),edge(u,116,crown),edge(side*32,116,crown),edge(side*32,101,crown)];
     if(side<0)patch.reverse();
     quad(...patch,'#d3d0c4');
+    quad(...patch.slice().reverse().map(([a,h,b])=>[a,h-.32,b]),'#939a9b');
     if(store){
       const shoulder=[[u,v],[side*32,101],[side*32,116],[u,116]];
       if(side<0)shoulder.reverse();

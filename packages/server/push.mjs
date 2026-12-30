@@ -1,5 +1,5 @@
 // World server — push.mjs
-// Knock-back in a shared world. Every accepted hit gets its push here, once, from src/push/rules.js; the `h` row carries it and only
+// Knock-back in a shared world. Every accepted hit gets its push here, once, from src/worlds/dwamptopia/battles/push/rules.js; the `h` row carries it and only
 // the player who moves that monster applies it. How much one monster or one hero can be pushed in a while is counted here,
 // for all players together, so nobody can push without end.
 import { STATUSES_NET } from '#game/net/protocol.js';

@@ -9,7 +9,7 @@ const stone=["#bab09a","#c1b8a5","#aa9c80","#cebea5","#aea088"]
 const layout=[["C","Cueva",-3.6,[["Cueva funeraria",-3.1,-2.7,6.2,5.4]],[[0,0,1.6,0]]],["T","Templo",10.1,[["Santuario",-4.1,-3.5,8.2,5.4],["Pórtico",-4.1,1.9,8.2,2.1]],[[0,4,4.8,0]]]]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -209,6 +209,8 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
       }
       const u=side*2.49
       place(u,.172,toe+.247,.92,.352,1.54,pick())
+      for(const [v,w,d,lo,hi] of [[.247,.92,1.54,-.004,.348],[.28,.81,1.17,.35,.59],[.25,.94,1.33,.54,.9],[.055,.8,.681,.852,1.018]])
+        hit(c*u-s*(toe+v),s*u+c*(toe+v),w,d,lo,hi,t)
       place(u,.47,toe+.28,.81,.24,1.17,shadow)
       place(u,.72,toe+.25,.94,.36,1.33,stone[3])
       place(u,.935,toe+.055,.8,.166,.681,pick())

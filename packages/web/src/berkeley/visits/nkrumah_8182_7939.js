@@ -8,8 +8,8 @@
 // The separate tomb (316143864) and visitor reception retain their own owners.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='osm206834937',name='Kwame Nkrumah Memorial Park Museum'
 const yaw=-2.479,c=Math.cos(yaw),s=Math.sin(yaw)

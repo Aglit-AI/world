@@ -3,9 +3,9 @@
 // Draft lobby fit, not a survey or a statement of current public access.
 import * as T from 'three';
 import {basementPassage,lineBasement} from './dohenyBasement.js';
-import {box} from '../climb/solids.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
-import {defaultLiftBanks} from '../submaps/liftReview.js';
+import {box} from '../mechanics/climb/solids.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
+import {defaultLiftBanks} from '../maps/submaps/liftReview.js';
 import {installLifts} from './libraryLifts.js';
 
 // F1 p4 places the two marks at (20.48,5.12) and (10.752,8.704).

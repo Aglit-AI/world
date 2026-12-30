@@ -371,8 +371,18 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'formosa-grove': {
-      for(const [x,z,w,h,d] of [[-2.9,0,2.1,1.1,.9],[-.9,-.5,1.75,2.2,.75],[1.05,-.6,1.9,1.2,.6],[2.6,.5,2.5,.7,.7],[-.21,.81,.8,.4,.5]]){grid(21,16,(u,v)=>[x+w*.5*C(u*tau)*C(v*P/2)+.17*S(4*v),h*S(v*P/2),z+d*.5*S(tau*u)*C(v*P/2)],white);
-      contact(x,z,w,d,h)};
+      for(const [x,z,w,h,d] of [[-2.9,0,2.1,1.1,.9],[-.9,-.5,1.75,2.2,.75],[1.05,-.6,1.9,1.2,.6],[2.6,.5,2.5,.7,.7],[-.21,.81,.8,.4,.5]]){
+        const start=vertices.length/3, first=indices.length;
+        grid(21,16,(u,v)=>[x+w*.5*C(u*tau)*C(v*P/2)+.17*S(4*v),h*S(v*P/2),z+d*.5*S(tau*u)*C(v*P/2)],white);
+        // Share the meridian and apex so each stone has continuous normals.
+        const weld=i=>start+((i-start)%17===16?16:(i-start)%(21*17));
+        const shell=indices.splice(first);
+        for(let i=0;i<shell.length;i+=3){
+          const a=weld(shell[i]),b=weld(shell[i+1]),c=weld(shell[i+2]);
+          if(a!==b&&b!==c&&a!==c)indices.push(a,c,b);
+        }
+        contact(x,z,w,d,h);
+      }
       break;
     }
     case 'formosa-wave': {

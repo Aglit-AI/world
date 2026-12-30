@@ -15,11 +15,11 @@
 // https://saltertonartsreview.com/wp-content/uploads/2025/12/IMG-20241220-WA0288-1024x768.jpg
 // 2026-12-29 museum guide and visitor story. Upper bay positions inferred.
 import {installLifts,liftMounts} from '../libraryLifts.js'
-import {buildCirculation} from '../../submaps/buildCirculation.js'
+import {buildCirculation} from '../../maps/submaps/buildCirculation.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q9292226',name='Wellington Museum',H=4.2,clear=2.36,apron=3.6
 const red='#b53e28',slate='#607188',trim='#e4e4dd',oak='#875131',dark='#422e24'
@@ -953,6 +953,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       part(root,fx,fh+.05,fz,.54,.1,.54,frame)
       part(root,fx,fh+1.66,fz,.047,3.32,.047,steel)
       fixed(fx,fz,.54,.54,fh,fh+3.32)
+      fixed(fx-.295,fz,.59,.144,fh+1.26,fh+3.31)
       const clothFace=lettering([['O',.15,118],['p',.36,118],['e',.59,118],['n',.82,118]],'#307cac','#fada5b',true)
       for(const k of sides){
         const flag=keep(new T.PlaneGeometry(.59,2.05,6,14))

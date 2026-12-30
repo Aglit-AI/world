@@ -1326,7 +1326,7 @@ export function concourse({id,x,z,work},ground,{parent},store,offset) {
       const v=i*.621-16.146,r=v+.621;
       const u=dx(i),w=dx(i+1);
       const a=grade(u,v)+.043,b=grade(w,r)+.043;
-      face([[u-.04,a,v],[u+.04,a,v],[w+.04,b,r],[w-.04,b,r]],deep);
+      face([[u-.04,a,v],[w-.04,b,r],[w+.04,b,r],[u+.04,a,v]],deep);
     }
     for(let j=0;j<8;j++){
       const k=[3,9,15,21,27,32,38,47][j],b=k*.621-16.146;
@@ -1338,9 +1338,12 @@ export function concourse({id,x,z,work},ground,{parent},store,offset) {
         const bottom=top.map(([x,,z])=>[x,y-.184,z]);
         for(let i=0;i<6;i++){
           const n=(i+1)%6;
-          face([bottom[i],bottom[n],top[n],top[i]],i<2?0x826954:0xc8ad8d);
+          const side=[bottom[i],bottom[n],top[n],top[i]];
+          face(s<0?side.reverse():side,i<2?0x826954:0xc8ad8d);
         }
-        face(top,0xe1c8a5);contact(u+w*.483*s,b,w*.928,.878,h);
+        // Fan from the recessed fracture vertex so the cap stays inside its rim.
+        const cap=[...top.slice(1),top[0]];
+        face(s<0?[cap[0],...cap.slice(1).reverse()]:cap,0xe1c8a5);contact(u+w*.483*s,b,w*.928,.878,h);
       }
     }
     break;
@@ -1368,6 +1371,7 @@ export function concourse({id,x,z,work},ground,{parent},store,offset) {
       const t=.306+j*((tau-.612)/21);
       contact(4.512*sin(t),4.512*cos(t),1.29,2.38,2.69,t);
       block(2.946*sin(t),.21,2.946*cos(t),.799,.424,.594,limestone,t);
+      contact(2.946*sin(t),2.946*cos(t),.799,.594,.422,t,-.002);
     }
     disk(0,0,-.116,.136,3.326,0xd3cbbc);
     break;

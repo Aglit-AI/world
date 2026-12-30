@@ -13,7 +13,7 @@ import {
   makeRng, TAU, easeInOut, easeOutBack, easeOutCubic,
 } from '../../../core.js';
 import { VILLAGE, ELEMENTS } from '../content/data.js';
-import { toonMat, glowMat, addOutline, canvasTexture } from '../../../toon.js';
+import { toonMat, glowMat, addOutline, canvasTexture } from '../../../rendering/toon.js';
 import { last as resort } from '../battles/worldboss/drama.js';
 import { BEASTS, BEAST_IDS, HUNT_TUNE, HUNT_AREAS, HUNT_ROUTES, HUNT_TOOLS, TOLLS, routeBetween, placeOf } from './huntdata.js';
 

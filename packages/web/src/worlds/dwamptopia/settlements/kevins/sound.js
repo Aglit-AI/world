@@ -1,6 +1,6 @@
 // kevins/sound.js: the slime factory, made in code (WebAudio). A gulp of water, a round belly at work, the pop, and a small fanfare for a Tong.
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 
 let hiss = null;
 function noise(ac) { if (hiss && hiss.sampleRate === ac.sampleRate) return hiss; const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (hiss = b); }

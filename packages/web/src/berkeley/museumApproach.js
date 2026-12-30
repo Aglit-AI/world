@@ -4,7 +4,7 @@ import {handmade} from './handmade.js';
 // where the streamed neighborhood has only a coarse or missing footprint.
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {box,round,createStore} from '../climb/solids.js';
+import {box,round,createStore} from '../mechanics/climb/solids.js';
 export function museumApproach(venue,origin,ground){
   const paris=venue.gallery.gallery==='denon',group=new T.Group(),store=createStore();
   const [x,z]=venue.site(0),datum=ground(x,z,true),normal=venue.outward;

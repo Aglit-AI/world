@@ -5,9 +5,9 @@
 //   Crowd    draws them: one buffer per model and detail step, filled again when the view moves
 // =============================================================================
 import * as THREE from 'three';
-import { unifyModel, pairMat, addInk, ShadowInstances } from '../../../../anime/look/cohesion.js';
-import { lin, mix3 } from '../../../../anime/look/palette.js';
-import { model, info, KITDATA } from '../../../../anime/env/kit.js';
+import { unifyModel, pairMat, addInk, ShadowInstances } from '../../../../characters/look/cohesion.js';
+import { lin, mix3 } from '../../../../characters/look/palette.js';
+import { model, info, KITDATA } from '../../../../rendering/environment/kit.js';
 import { heightAt, slopeAt, hash2, valueNoise2 } from '../../../../core.js';
 import { CHUNK, chunkAt, hexSteps, pathDist, isOpen } from './shape.js';
 import { PADS, LAND_IDS } from './lands.js';

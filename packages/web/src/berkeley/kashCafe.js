@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {box as solid,doorLeaf} from '../climb/solids.js';
-import {addBench} from '../benches.js';
+import {box as solid,doorLeaf} from '../mechanics/climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {miniature} from './miniatures.js';
 import {yaw,world,local,width,length,retail,back,sill,center,name,id,base,parcel} from './kashPlan.js';
 import {furnish} from './kashInterior.js';

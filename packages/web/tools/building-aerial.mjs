@@ -6,9 +6,9 @@ const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.u
 registerHooks({resolve(spec,context,next){return spec==='three'?{url:three,shortCircuit:true}:next(spec,context)}});
 const {Group}=await import('three');
 const {skyline}=await import('../src/berkeley/skyline.js');
-const {previewFinishes}=await import('../src/berkeley/architecture.js');
-const {projection}=await import('../src/berkeley/projection.js');
-const {roofColours}=await import('../src/berkeley/roofPatch.js');
+const {previewFinishes}=await import('../src/buildings/architecture/architecture.js');
+const {projection}=await import('../src/worlds/earth/geography/projection.js');
+const {roofColours}=await import('../src/buildings/architecture/roofs/roofPatch.js');
 const src=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const dest=new URL('../aerial-review-v1/',src);
 mkdirSync(dest,{recursive:true});

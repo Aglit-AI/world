@@ -1,4 +1,4 @@
-import { navigate } from '../../../menu-keys.js';
+import { navigate } from '../../../mechanics/controls/menu-keys.js';
 // =============================================================================
 // gearforgeui.js - the forge screen: design a weapon and see it before it is made
 // =============================================================================
@@ -20,7 +20,7 @@ import { WEAPONS, HEROES, DIALOGUES } from '../content/data.js';
 import { FORGE_TYPES, FORGE_SLOTS, SLOT_REQUIRED, SLOT_COST, ELEMENT_TINT, forgeMaterials, materialsForSlot, normDesign, cleanName, matName } from './gearparts.js';
 import { preview, forge, keptDesigns, heroForType } from './gearforge.js';
 import { buildModel } from './gearmodel.js';
-import { outlineTree } from '../../../toon.js';
+import { outlineTree } from '../../../rendering/toon.js';
 import { sourceOf } from './gearsource.js';
 import * as wear from './craft/wear.js';
 import { wearBar } from './craft/panel.js';

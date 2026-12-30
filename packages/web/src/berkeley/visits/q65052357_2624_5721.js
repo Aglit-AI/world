@@ -5,8 +5,8 @@
 import {installLifts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {install} from '../seattleFronts.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {install} from '../../worlds/earth/regions/us/seattle/seattleFronts.js'
 
 export function apply(data,frame,key,i,j){
   if(i!==2624||j!==5721)return

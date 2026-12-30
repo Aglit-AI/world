@@ -1,5 +1,5 @@
 import {G,emit} from '../../core.js';
-import {storefront} from '../../business.js';
+import {storefront} from '../../worlds/earth/food/business.js';
 // 옥류관, west entrance and Taedong river frontage.
 // OpenFreeMap 14/13915/6259 OSM 425997885, local X to the river, Z downstream.
 // Koryo Tours exterior photo 2471, Kounosu (2007), Uwe Brodrecht (2015),

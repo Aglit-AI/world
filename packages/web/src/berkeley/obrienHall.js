@@ -13,8 +13,8 @@
 // Entry path from model.json. No claim of current access past the waiting area,
 // elevator rides, stairs, or the McLaughlin boundary. Street View unverified.
 import * as T from 'three'
-import {box as solid} from '../climb/solids.js'
-import {LANTERN} from '../anime/look/palette.js'
+import {box as solid} from '../mechanics/climb/solids.js'
+import {LANTERN} from '../characters/look/palette.js'
 
 const hall="O'Brien Hall",link="O'Brien Breezeway",id='cal-obrien-east'
 const east=-99.4,north=-233.3,yaw=Math.atan2(9.6,-2.8),c=Math.cos(yaw),s=Math.sin(yaw)

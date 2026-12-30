@@ -2,42 +2,42 @@ import {tourActivities} from './tourActivities.js';
 import {tobihino,meadow} from './visits/tobihino_14374_6507.js';
 import {palmTour,palm} from './visits/palmdropzone_10701_7011.js';
 import {pumaMap} from './tiputini.js';
-import {entryMark} from '../submaps/entryMark.js';
+import {entryMark} from '../maps/submaps/entryMark.js';
 import {shopDoorOffset} from './shops.js';
-import '../wardrobe/guide.js';
+import '../characters/wardrobe/guide.js';
 import {outdoorArt} from './outdoorArt.js';
 const mapPyramids=Object.values(outdoorArt).filter(a=>a.model==='pyramid'&&a.center&&a.width);
-import {faceLink,sharedView} from '../worldLinks.js';
+import {faceLink,sharedView} from '../ui/worldLinks.js';
 import {t} from '../i18n.js';
 import {cityStats} from '../session.js';
-import {recordTeleport} from '../teleportHistory.js';
-import {traveled,travelWait} from '../move/cooldown.js';
+import {recordTeleport} from '../maps/teleportHistory.js';
+import {traveled,travelWait} from '../mechanics/move/cooldown.js';
 import {Water} from './inlandWater.js';
-import {waterContacts} from './dives/contacts.js';
-import {swell} from './dives/swell.js';
+import {waterContacts} from '../worlds/ocean/life/contacts.js';
+import {swell} from '../worlds/ocean/water/swell.js';
 import { slacklineSurface } from './slackline.js';
-import {developerMap,recordCost} from '../quality/index.js';
+import {developerMap,recordCost} from '../rendering/quality/index.js';
 import {reviewedSites} from './reviewed/sites.js';
 import {eastBearing as bridgeEastBearing} from './reviewed/bridgePlan.js';
 import {detailHistory} from './coverage.js';
 import {asset,preload} from './surveyAssets.js';
 export {preload};
 import {bigC} from './charterHill.js';
-import {campusPets} from './campusPets.js';
+import {campusPets} from '../worlds/earth/regions/us/berkeley/campusPets.js';
 import {stamp} from '../passport.js';
 import {parks} from './parks.js';
-import {getLook} from '../anime/env/stage.js';
-import {realWildlife} from './wildContacts.js';
-import {towerPeregrines} from './wildlifeModels.js';
+import {getLook} from '../rendering/environment/stage.js';
+import {realWildlife} from '../worlds/earth/ecology/wildContacts.js';
+import {towerPeregrines} from '../worlds/earth/ecology/wildlifeModels.js';
 import {students} from './students.js';
 import {residents} from './residents.js';
 import {starlight} from './starlight.js';
-import {landforms} from './landforms.js';
+import {landforms} from '../worlds/earth/geography/landforms.js';
 import {everest} from './everest.js';
 import {skiArea} from './skiArea.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
-import {campusAnchor,campusEntry,undergroundName} from './campusMap.js';
+import {campusAnchor,campusEntry,undergroundName} from '../worlds/earth/regions/us/berkeley/campusMap.js';
 import {eshlemanDoors} from './eshleman.js';
 import {unionSite,unionRim,eshlemanRim} from './sproulFootprints.js';
 import {churchFootprint} from './livingWater.js';
@@ -48,22 +48,22 @@ baseOutlines.push(churchFootprint);
 import {atlas,locationKey,savedPosition,galleries,popularViewAt} from './atlas.js';
 import {authored} from './search.js';
 import {sampleSites} from './samples.js';
-import {gladeStart} from './projection.js';
+import {gladeStart} from '../worlds/earth/geography/projection.js';
 import {horizon} from './skyline.js';
 // A separate region on the existing World scene. Reuse the current character,
 // camera, combat, NPCs and input. The campaign keeps its own coordinates.
-import {transit} from './transit.js';
-import {recordPlant} from '../fieldJournal.js';
+import {transit} from '../worlds/earth/streets/transit.js';
+import {recordPlant} from '../journal/fieldJournal.js';
 import {pedestrianBumps} from './bumps.js';
 import { aircraft } from './aircraft.js';
-import { climate } from './climate.js';
-import { confirmed } from '../entry.js';
+import { climate } from '../worlds/earth/geography/climate.js';
+import { confirmed } from '../ui/entry.js';
 import * as T from 'three';
 import {rubyHill} from './rubyHill.js';
 import { C, G, TERRAIN, emit, on, wrapAngle, getBootSave } from '../core.js';
 import {artGuide} from './publicArt.js';
 import {interiorPilot} from './interiorPilot.js';
-import {covers,overlapsColumn} from '../climb/solids.js';
+import {covers,overlapsColumn} from '../mechanics/climb/solids.js';
 import { createDistrict } from './district.js';
 
 const origin=new T.Vector3(30000,96,30000);
@@ -227,7 +227,7 @@ async function build(coordinates){
   let temperatures;
   function waterTemperature(depth){
     if(lake)return;
-    temperatures??=import('./dives/temperature.js').then(m=>{temperatures=m;return m;}).catch(()=>null);
+    temperatures??=import('../worlds/ocean/water/temperature.js').then(m=>{temperatures=m;return m;}).catch(()=>null);
     return temperatures.oceanTemperature?.(surveyPoint(),depth);
   }
   function waterLabel(){
@@ -245,7 +245,7 @@ async function build(coordinates){
       waterTitle=localName||'';
       const [lat,lon]=frame.coords(x,z),fresh=lake;
       const {signal}=lookup=new AbortController();
-      import('./dives/waterNames.js').then(m=>m.waterName(lat,lon,fresh,localName,signal)).then(name=>{
+      import('../worlds/ocean/navigation/waterNames.js').then(m=>m.waterName(lat,lon,fresh,localName,signal)).then(name=>{
         if(!signal.aborted)waterTitle=name;
       }).catch(()=>{});
     }
@@ -515,7 +515,7 @@ async function build(coordinates){
     }
     if(!globalThis.DecompressionStream||G.time.now<birdRetry)return;
     if(!birdImport){
-      birdImport=import('./dives/seabirds.js').then(m=>{birdImport=m}).catch(error=>{
+      birdImport=import('../worlds/ocean/life/seabirds.js').then(m=>{birdImport=m}).catch(error=>{
         birdImport=null;birdRetry=G.time.now+30;console.warn('Seabirds unavailable',error);
       });
     }

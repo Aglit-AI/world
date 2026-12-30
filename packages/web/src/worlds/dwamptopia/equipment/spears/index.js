@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { G, on, heightAt, weaponByUid } from '../../../../core.js';
 import { weaponTypeOf } from '../arms.js';
-import { act as takeBody } from '../../../../player.js';
-import { outlineTree } from '../../../../toon.js';
+import { act as takeBody } from '../../../../characters/player.js';
+import { outlineTree } from '../../../../rendering/toon.js';
 import { ALT, FLIGHT, LOOKS } from './rules.js';
 import { spearModel, dress } from './look.js';
 

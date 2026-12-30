@@ -80,11 +80,12 @@ function adapt(a,frame,g){
     const r=deck(...local(u,v),feet())
     if(r)return floor+r[1]
   }
+  const routeWalls=site.id==='w784609432'?walls.map(([x,z,w,d,b,h])=>[x,b,z,w,h,d]):null
   a.mapAt=(u,v,y)=>{
     const [x,z]=local(u,v),r=deck(x,z,y-.05)
     if(!r)return
     const p=plans[r[0]],room=p.rooms.find(o=>x>=o.x&&x<=o.x+o.w&&z>=o.z&&z<=o.z+o.d)
-    return {name:site.name,id:p.id,plans,x,z,room:room?.name??'Stairs',planAngle:Math.atan2(s,c),obstacles:[]}
+    return {name:site.name,id:p.id,plans,x,z,room:room?.name??'Stairs',planAngle:Math.atan2(s,c),obstacles:routeWalls??[]}
   }
   a.blockedAt=(u,v)=>{
     const [x,z]=local(u,v),y=feet()
@@ -149,8 +150,9 @@ function draw(T,root,g){
     for(const q of sides)box(x+.801*q,h/2+.89,(z+v)/2,.071,.069,Math.hypot(h,v-z),gold,0,0,Math.atan2(h,z-v))
   }
   if(!k){
-    box(.07,H,-d/2,R-L+.3,.21,d+.26,plaster)
-    for(let j=0;j<36;j++)box(L+.1+j*(R-L)/36,H+.18,-d/2,(R-L)/36-.006,.155,d+.33,j%3?0xb15c38:0x964f39)
+    if(site.id==="w784609431")box(0,H,.04-d/2,R-L,.21,d+.18,plaster)
+    else box(.07,H,-d/2,R-L+.3,.21,d+.26,plaster)
+    for(let j=0;j<36;j++)box(L+.1+j*(R-L)/36,H+.18,(site.id==="w784609431"?.06:0)-d/2,(R-L)/36-.006,.155,site.id==="w784609431"?d+.21:d+.33,j%3?0xb15c38:0x964f39)
     for(const y of [H-.21,Y-.08,Y+.11])box(.08,y,.075,R-L+.32,.165,.49,ivory)
     for(const q of sides){
       const x=q*(e?2.58:2.24)
@@ -207,7 +209,7 @@ function draw(T,root,g){
     }
     for(let j=0;j<4;j++)box(.09,.922+j*.37,P+.247,1.21,.061,.312,wood)
   }else{
-    box(.97,H,-10.9,10.72,.207,4.3,ivory)
+    box(1.11,H,-10.9,10.44,.207,4.3,ivory)
     for(const y of [1.07,2.95])box(.21,y,-8.694,8.51,.109,.16,wood)
     for(const x of [-2.83,2.79]){
       box(x,2.04,-8.68,1.44,1.59,.092,blue)

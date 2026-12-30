@@ -6,7 +6,7 @@
 //   f.happy(n) · f.mouth(sec) · f.head (world place of its head)
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, outlineMat } from '../../../../toon.js';
+import { toonMat, outlineMat } from '../../../../rendering/toon.js';
 import { COATS } from './coat.js';
 import { bodyOf } from './bodies.js';
 

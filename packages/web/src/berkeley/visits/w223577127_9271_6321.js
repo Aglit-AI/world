@@ -15,6 +15,10 @@ const decks=[[0,-5.3,10,10.6,0],[-9,-8.8,8,3.6,0],[1.65,-14.55,6.7,7.9,0],
 const walls=[]
 function wall(x,z,w,d,b=0,h=6.48,t=0xe6d2aa){walls.push([x,z,w,d,b,h,t])}
 for(const q of sides)wall(q*3.07,-.1,3.86,.2)
+for(const q of sides){
+  wall(1.16*q,.04,.15,.22,0,2.64,0xc6b093)
+  for(let j=0;j<6;j++)wall(1.15*q,.12,.21,.18,.02+j*.43,.4,0xf2dfbb)
+}
 wall(0,-.1,2.28,.2,2.62,3.86)
 wall(-4.9,-3.5,.2,7)
 wall(4.9,-9.25,.2,18.5)
@@ -144,8 +148,6 @@ function draw(T,root,g){
   }
   for(const q of sides){
     for(const y of [1.63,4.96])windowAt(3*q,y,.04,1.29,1.95)
-    box(1.16*q,1.32,.04,.15,2.64,.22,stone)
-    for(let j=0;j<6;j++)box(1.15*q,.22+j*.43,.12,.21,.4,.18,cream)
   }
   for(const z of [-2,-5,-8.7,-17.1])for(const y of [1.67,4.94])windowAt(5.05,y,z,1.27,1.96,PI/2)
   box(0,2.68,.15,2.68,.22,.36,stone)

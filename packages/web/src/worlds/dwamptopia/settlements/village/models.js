@@ -6,9 +6,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { unifyModel, mergeStatic, slotMat, pairMat } from '../../../../anime/look/cohesion.js';
-import { lin } from '../../../../anime/look/palette.js';
-import { model, KITDATA } from '../../../../anime/env/kit.js';
+import { unifyModel, mergeStatic, slotMat, pairMat } from '../../../../characters/look/cohesion.js';
+import { lin } from '../../../../characters/look/palette.js';
+import { model, KITDATA } from '../../../../rendering/environment/kit.js';
 import { ground as stageGround } from './ground.js';
 import { DECK, PROJECTS, share, lanternSpots, wallRuns, VIL } from './rules.js';
 

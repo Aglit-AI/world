@@ -1,10 +1,10 @@
 import {trackMlkSlab} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
-import {floorBatch} from '../worlds/earth/architecture/floorFinish.js';
+import {floorBatch} from '../buildings/architecture/floorFinish.js';
 import {buildDining} from './mlkDining.js';
 import {dining,games} from './mlkPlan.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {LANTERN} from '../characters/look/palette.js';
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {unionYaw} from './sproulFootprints.js';

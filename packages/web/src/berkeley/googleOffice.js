@@ -8,8 +8,8 @@
 import {G,C} from '../core.js';
 import {bindVisitSlab} from './terrain.js';
 import {locale,t} from '../i18n.js';
-import {addBench} from '../benches.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {LANTERN} from '../characters/look/palette.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 const silver='#e5eef0',wood='#e1ad76',ink='#273e51';

@@ -277,7 +277,7 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(let j=-4;j<=4;j++)for(let k=-1;k<=1;k++){
        const h=3.31+.53*cos(j*3.7+k*5),a=j*.34,b=k*.48+.11*sin(j);
        B(a,.23+h/2,b,.29,h,.42,k?0x754c3d:iron);
-       B(a,.22+h,b,.29,.18,.41,rust,0,j*.22);
+       B(a,.22+h,b,j===0?.286:.29,.18,.41,rust,0,j*.22);
        B(a,.31+h,b,.04,.53,.25,iron);
       }
       C(0,0,3.1,1.63,3.6);

@@ -3,7 +3,7 @@
 // https://commons.wikimedia.org/wiki/File:Perisur_CDMX.jpg
 // https://www.openstreetmap.org/node/1859286719
 import {handmade,preserved} from '../handmade.js'
-import {surface} from '../campusMasonry.js'
+import {surface} from '../../worlds/earth/regions/us/berkeley/campusMasonry.js'
 
 const ring=[[2931,1430],[2929,1496],[2849,1488],[2855,1476],[2827,1445],[2823,1448],[2812,1449],[2796,1447],[2766,1447],[2741,1445],[2732,1442],[2732,1438],[2722,1439],[2711,1444],[2696,1445],[2667,1438],[2670,1424],[2669,1388],[2676,1351],[2676,1344],[2679,1330],[2674,1315],[2674,1298],[2678,1254],[2717,1255],[2728,1258],[2741,1261],[2768,1258],[2785,1261],[2790,1263],[2837,1266],[2835,1232],[3100,1255],[3301,1262],[3323,1266],[3320,1287],[3328,1301],[3355,1285],[3360,1278],[3363,1278],[3371,1288],[3433,1291],[3469,1291],[3477,1284],[3502,1311],[3501,1315],[3492,1321],[3485,1444],[3492,1452],[3471,1472],[3457,1465],[3424,1471],[3361,1463],[3352,1475],[3342,1461],[3326,1448],[3335,1441],[3338,1409],[3308,1407],[3308,1412],[3306,1411],[3305,1417],[3299,1416],[3299,1411],[3291,1411],[3288,1479],[3274,1497],[3187,1492],[3187,1470],[3141,1468],[3138,1576],[2989,1566],[2996,1434]]
 const id='perisurmx'
@@ -34,14 +34,14 @@ function screen(b,k){
   const n=Math.ceil(l/.78),step=l/n
   for(let j=0;j<n;j++){
     const left=j*step,right=left+step,at=(left+right)/2
-    const fold=(bottom,upper)=>{
-      const a=p(left,upper,.29),c=p(at,upper,.46),e=p(right,upper,.29)
-      const f=p(left,bottom,.29),g=p(at,bottom,.46),h=p(right,bottom,.29)
+    const fold=(bottom,upper,depth=.29)=>{
+      const a=p(left,upper,depth),c=p(at,upper,.46),e=p(right,upper,depth)
+      const f=p(left,bottom,depth),g=p(at,bottom,.46),h=p(right,bottom,depth)
       k.quad(a,c,g,f,face)
       k.quad(c,e,h,g,j%3===0?'#bd8598':'#c692a4')
     }
     if(front&&j>=n*.865&&j<n-1){
-      for(const [a,b] of [[0,.35],[.54,.61],[.75,1]])fold(sill+a*rise,sill+b*rise)
+      for(const [a,b] of [[0,.35],[.54,.61],[.75,1]])fold(sill+a*rise,sill+b*rise,a===.54 ? .276 : .29)
     }else fold(sill,top)
   }
   if(!front)return

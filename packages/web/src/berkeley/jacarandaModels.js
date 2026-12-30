@@ -487,7 +487,8 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
           grid(7,1,(u,v)=>flap(u,j,-v*.062),corten);
         }
         plate([flap(0,0),flap(1,0),[k*.041,2.531,.004],[k*.029,-.157,.041]],[0,0,.074],k===1?lightRust:corten,rust);
-        contact(k*.979,k*.763,1.976,.15,3.471,-.62);
+        contact(k*.979,k*.706-.031,1.87,.41,3.48,-.62);
+        contact(k*.165,.049+k*.098,.37,.24,2.531,-.5);
       }
       break;
     }
@@ -1129,6 +1130,7 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,-2.055);
       const alloy='#46594d',lapel='#608173',hair='#2d392f';
       slab(0,0,1.599,1.376,.187,slate);
+      contact(0,0,.994,.911,2.2);
       pedestal([[.187,1.355,1.154,.135,grey],[.322,1.21,1.017,.129,slate],[.451,.994,.911,1.642,grey],[2.093,1.041,.943,.071,slate],[2.164,.853,.782,.036,shade]]);
       marks(0,1.56,.46,.689,.125,1,iron);
       marks(0,1.29,.46,.633,.229,3,iron);
@@ -1154,6 +1156,7 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       // The original pointed ears are missing on the São Paulo marble.
       frame(0,0,.115);
       slab(0,0,1.8,.93,.23,'#a5a096');
+      contact(-.03,.015,1.44,.55,.997);
       profiles([[.227,.739,.301],[.286,.762,.32],[.324,.654,.262]],shade,22);
       oval(.041,.476,-.064,.534,.186,.173,alabaster,.017,0,16);
       oval(.391,.443,-.074,.207,.145,.172,alabaster,.211,0,12);
@@ -1179,6 +1182,11 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-5057375121':{
       frame(0,0,1.316);
       slab(0,0,1.94,1.2,1.27,'#afa8a1');
+      contact(0,0,1.49,.77,1.377,0,1.265);
+      contact(-.31,-.04,.81,.36,1.81,0,1.357);
+      post(.041,.042,.129,2.09,1.72);
+      post(.436,0,.17,1.95,1.357);
+      post(.267,.023,.115,2.265,1.90);
       profiles([[1.265,.791,.409],[1.332,.787,.423],[1.377,.708,.371]],alabaster,21);
       oval(-.309,1.602,-.066,.422,.218,.199,alabaster,.057,0,15);
       oval(-.554,1.52,.043,.176,.15,.163,white,.179,0,10);

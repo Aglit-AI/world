@@ -2,7 +2,7 @@
 // https://www.openstreetmap.org/way/227726120
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='w227726120',name='Colégio Pedro II · Centro'
 const {abs,cos,sin,hypot,atan2,PI}=Math
 const H=5.4, stone='#918374', butter='#f0d698', lime='#fff0cd', oak='#57322a',

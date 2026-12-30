@@ -9,7 +9,7 @@
 // No measured floor sheet or panorama. East span from tile. Open bay width,
 // seat positions, fixtures, section and finishes are estimates. Cafe shell only.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='osm-way-305214613',name='啼鳥菴',wood='#804f32',beam='#553521'
 const ash='#c59769',plaster='#e3d4b5',tile='#4c5053',stone='#aea697'

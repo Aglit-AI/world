@@ -10,7 +10,7 @@ import { addrKey, netKey } from '../addr.mjs';
 import { NET } from '#game/net/protocol.js';
 import { check } from '#game/link/check.js';
 import { NAME, VERSION, list, isTool, schemaOf } from '#game/link/tools.js';
-import { check as checkDesign } from '#game/creator/objects.js';
+import { check as checkDesign } from '#game/buildings/creator/objects.js';
 
 export const TAB = '/link/tab';
 export const MCP = '/link/mcp';

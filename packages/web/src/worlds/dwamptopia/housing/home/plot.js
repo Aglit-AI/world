@@ -258,7 +258,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
   }
   function limits() { return water.cells > LIMIT.waterCells ? 'cells' : water.levels.length > LIMIT.levels ? 'levels' : water.falls.length > LIMIT.falls ? 'falls' : null; }
   function exec(op) { why = null; const f = op && typeof op === 'object' && Object.prototype.hasOwnProperty.call(OPS, op.t) ? OPS[op.t] : null; if (!f) return 'unknown'; if (op.x !== undefined && !(fin(op.x) && fin(op.z))) return 'off'; return f(op) || null; }
-  /** Asked before every change: a code of WHY when something outside this plot stands in the way (src/raise/), else null. */
+  /** Asked before every change: a code of WHY when something outside this plot stands in the way (src/worlds/dwamptopia/housing/raise/), else null. */
   let guard = null; const held = (op) => (guard && op && typeof op === 'object' ? guard(op) || null : null);
   function apply(op) {
     if (readOnly) return { ok: false, reason: WHY.closed }; const no = held(op); if (no) return { ok: false, code: no, reason: WHY[no] }; const s = snap(), stop = exec(op), dry = op && (op.t === 'item' || op.t === 'items'); if (stop) { back(s); if (!dry) solve(); return { ok: false, code: stop, reason: WHY[stop] }; } const partly = why; if (!dry) solve(); /* things never move water */ const full = limits(); if (full) { back(s); solve(); return { ok: false, code: full, reason: WHY[full] }; }

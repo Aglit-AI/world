@@ -9,7 +9,7 @@ import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
-import {buildCirculation} from '../../submaps/buildCirculation.js'
+import {buildCirculation} from '../../maps/submaps/buildCirculation.js'
 
 const id='q4405931',name='Cecil H. Green Library'
 const angle=.262,c=Math.cos(angle),s=Math.sin(angle)

@@ -43,7 +43,7 @@ export function apply(data,frame,key,i,j){
     art.walkAt=(u,v)=>{
       if(!street)return
       const [x,z]=local(u,v)
-      if(high()&&Math.abs(x)<2.22&&Math.abs(z)<1.5)return street(0,half)+10.44
+      if(high()&&Math.abs(x)<=2.17&&Math.abs(z)<1.5)return street(0,half)+10.44
       if(Math.abs(x)<=r&&Math.abs(z)<=half)return street(x,z)
     }
     art.mapAt=(u,v,y)=>{const [x,z]=local(u,v);if(y>9&&y<13&&Math.abs(x)<1.97&&Math.abs(z)<1.53)return {name:site.name,plans:art.plans,obstacles:[],id:"1",room:gallery.rooms[0].name,x,z,planAngle:0,outline:true};return street&&plan(u,v,y-(art.walkAt(u,v)??street(0,half))+street(0,half))}

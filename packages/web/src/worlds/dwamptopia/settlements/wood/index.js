@@ -6,11 +6,11 @@ import { mayDestroy } from '../../../../net/editors.js';
 // =============================================================================
 import { G, on, emit, grant, itemCount, removeItem, heightAt, slopeAt, isReserved, biomeAt } from '../../../../core.js';
 import * as world from '../../geography/world.js';
-import * as flora from '../../../../anime/env/flora.js';
+import * as flora from '../../../../rendering/environment/flora.js';
 import { atHome } from '../../housing/home/travel.js';
 import { damageEnemy } from '../../battles/combat.js';
 import { startQuest } from '../../adventure/quests.js';
-import { wood as sound } from '../../../../sounds/wood.js';
+import { wood as sound } from '../../../../audio/sounds/wood.js';
 import { toolOf, used } from '../../equipment/craft/wear.js';
 import { WOOD, TREE, KINDS, lengthOf, hpOf } from './rules.js';
 import { Trees, PLANTED, kindFor } from './referee.js';

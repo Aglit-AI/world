@@ -9,7 +9,7 @@ import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='ucla-broad-art',name='Eli and Edythe Broad Art Center'
 const white='#eeeae2',chalk='#f8f6f0',clay='#a26c52',steel='#62686a',ink='#293339'

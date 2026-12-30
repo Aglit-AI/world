@@ -151,8 +151,8 @@ function sculpture(T,face){
       const t=(j+(j&&j<count?.68*(rng()-.5):0))/count,y=h*t;
       const bend=Math.max(0,1-Math.abs(x+2)*.58)*(1-t)*.56;
       const depth=.5-.29*t*t+.08*Math.sin(2*x+t*3)+.014*rng()+.024*Math.sin(6*x+4*t)*Math.cos(y*8-x);
-      front.push([x+bend,.515+y,depth]);
-      back.push([x+.6*bend,.515+y,-.59+.44*t+.057*rng()]);
+      front.push([x+bend,.502+.013*t+y,depth]);
+      back.push([x+.6*bend,.502+.013*t+y,-.59+.44*t+.057*rng()]);
     }
     if(prior){
       const [f,b]=prior;

@@ -1,8 +1,8 @@
 // temples/shade.js: how the Umbral Warden moves. index.js decides what it does; this file only poses the body (worldboss/figures.js).
 // It has no feet: it hangs over the floor, leans into its way and swings after it. Its two loose hands do the striking.
 import * as THREE from 'three';
-import { spawn, shake } from '../../../../fx.js';
-import { toonMat, glowMat } from '../../../../toon.js';
+import { spawn, shake } from '../../../../rendering/fx.js';
+import { toonMat, glowMat } from '../../../../rendering/toon.js';
 import { mover, spring, wrap, clamp01, smooth } from '../../battles/worldboss/motion.js';
 
 const { min, max, sin, cos, abs, hypot, PI } = Math;

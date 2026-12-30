@@ -1,5 +1,5 @@
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade,preserved} from '../handmade.js'
 
 // 3 Omar Ibn El-Khattab Square, Jaffa Gate. © OpenStreetMap contributors.

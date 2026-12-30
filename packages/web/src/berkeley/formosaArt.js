@@ -800,7 +800,7 @@ export const formosaArt={
     hint:"Look for white petals above the pool.",
     fact:"陳麗杏 chose white marble from Heping for a flower that seems light enough to float.",
     center:[25.04114,121.5205],
-    view:[25.04121,121.5205],
+    view:[25.041155,121.520455],
     yaw:3.141593,
     pitch:0.031122,
     radius:2.73,

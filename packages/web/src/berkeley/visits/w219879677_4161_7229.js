@@ -18,7 +18,7 @@ const stone=['#b6977a','#d09a69','#986943','#d0ac85']
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math

@@ -7,9 +7,9 @@ import {towerFit} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import * as T from 'three';
 import {G,emit} from '../core.js';
 import {t} from '../i18n.js';
-import {box,createStore} from '../climb/solids.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
-import {compileRoom} from '../anime/look/streamLighting.js';
+import {compileRoom} from '../characters/look/streamLighting.js';
 
 export function satherLobby(origin,floor,site,yaw,name,door){
   const group=new T.Group(),store=createStore(),shell=miniature();

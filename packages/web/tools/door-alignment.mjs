@@ -14,8 +14,8 @@ async function load(path){
   read(path);
   return import(pathToFileURL(resolve(path)));
 }
-const {checkAccess,roomContains}=await load('src/submaps/access.js');
-const {buildCirculation}=await load('src/submaps/buildCirculation.js');
+const {checkAccess,roomContains}=await load('src/maps/submaps/access.js');
+const {buildCirculation}=await load('src/maps/submaps/buildCirculation.js');
 
 // Use the indoor map's flood and its own radius and height envelope. A
 // nearby flood hit alone cannot establish support through a threshold.

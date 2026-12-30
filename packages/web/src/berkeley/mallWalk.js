@@ -2,7 +2,7 @@ import {openThreshold} from './openThreshold.js';
 import {mallCorridor} from './mallCorridor.js';
 import * as T from 'three';
 import {G,on,emit} from '../core.js';
-import {box,createStore} from '../climb/solids.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {tagsDone} from '../worlds/dwamptopia/settlements/kevins/tags.js';
 

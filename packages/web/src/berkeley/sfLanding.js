@@ -1,6 +1,6 @@
 import {industrialNorth} from './dogpatchNorth.js';
 import * as T from 'three';
-import {box as contact} from '../climb/solids.js';
+import {box as contact} from '../mechanics/climb/solids.js';
 import {thirdStops} from './muniStops.js';
 import {officePair} from './officeLobby.js';
 import {finishBatch} from './sfOfficePanes.js';
@@ -19,7 +19,7 @@ export function apply(data,frame,key,i,j){
   // Informational signs on the sidewalk side of Third, off the tracks.
   for(const [i,lat,lon] of [[1,37.768182,-122.3890658],[2,37.7642384,-122.3886908],[3,37.7603846,-122.3884068]]){
     const [x,z]=frame.position(lat,lon);
-    data.cells.get(key(x,z))?.sites.push({kind:'monument',x:x-1.05,z,i,draw:thirdMarker});
+    data.cells.get(key(x,z))?.sites.push({kind:'monument',x:x-1.05,z:z+(i===1?.65:0),i,draw:thirdMarker});
   }
   bakehouse(data,frame);
   industrialNorth(data,frame);

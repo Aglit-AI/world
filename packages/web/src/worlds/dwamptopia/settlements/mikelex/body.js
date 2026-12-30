@@ -4,7 +4,7 @@
 // edge, long brass arms, wooden clogs. mikelex/figure.js moves the pieces. Metres; it looks along +z; about 1.55 high.
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, glowMat, addOutline, part, mergeGeometries, softDotTexture } from '../../../../toon.js';
+import { toonMat, glowMat, addOutline, part, mergeGeometries, softDotTexture } from '../../../../rendering/toon.js';
 
 const BRASS = '#d9a441', BRASS_D = '#a8742f', WOOD = '#657da0', WOOD_D = '#24314a', TEAL = '#3aa7a3', TEAL_D = '#237f82', CREAM = '#fff0cf', CORAL = '#f0705a', DARK = '#80ffef', APRICOT = '#4c8eae', FOLD = '#1a314a';
 const TAU = Math.PI * 2, V = (x, y) => new THREE.Vector2(x, y), clamp = (v) => Math.max(0, Math.min(1, v));

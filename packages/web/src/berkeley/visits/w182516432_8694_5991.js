@@ -103,7 +103,7 @@ function adapt(art,frame,g){
   }
   art.blockedAt=(u,v)=>{
     const [x,z]=local(u,v)
-    if(feet()>2&&doors.some(([a,b])=>Math.abs(x-a)<1.48&&Math.abs(z-b)<.4))return true
+    if(doors.some(([a,b])=>feet()-grade(a,b,g)>2&&Math.abs(x-a)<1.48&&Math.abs(z-b)<.4))return true
     if(feet()>2&&Math.abs(x-3.35)<.16)return true
     return blocked(u,v)
   }

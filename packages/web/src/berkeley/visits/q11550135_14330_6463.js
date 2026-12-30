@@ -7,9 +7,9 @@
 // Metres from the north sill, looking south. Room fit, lights, pit, stairs,
 // entrance and WC positions estimated. The stage equipment is display-only.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {buildCirculation} from '../../submaps/buildCirculation.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {buildCirculation} from '../../maps/submaps/buildCirculation.js'
 
 const id='Q11550135',name='出石永楽館',revision='izushi-1'
 const cedar='#71452e',sumi='#362524',cream='#dfc29b',roof='#46505d',blue='#8eafb8'
@@ -546,9 +546,9 @@ function mount(k,parts,leaves,origin,floor,yaw,at){
     }
   }
   add(-2.9,9.89,12.4,.36,.31,28.95,roof)
-  add(6.54,6.99,19.65,3.4,.2,11.84,roof)
-  add(-4.85,6.97,29.06,7.81,.2,7.68,roof)
-  add(-8.74,6.93,33.59,2.18,.2,2.88,roof)
+  add(6.54,6.93,19.65,3.4,.32,11.84,roof)
+  add(-4.85,6.92,29.06,7.81,.3,7.68,roof)
+  add(-8.74,6.9,33.59,2.18,.26,2.88,roof)
   const batch=mark(new T.InstancedMesh(new T.BoxGeometry(),paint,painted.length),'woodwork')
   const pose=new T.Object3D(),color=new T.Color()
   painted.forEach(([x,y,z,w,h,d,c,ry=0,rx=0,rz=0],i)=>{
@@ -564,4 +564,3 @@ function mount(k,parts,leaves,origin,floor,yaw,at){
     wood.dispose()
   })
 }
-

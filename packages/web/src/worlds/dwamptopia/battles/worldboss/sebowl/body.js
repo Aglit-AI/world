@@ -1,7 +1,7 @@
 // Sebowl rolls with his entire ramen order. The ceramic foot and toppings share
 // the same pivot as the playable miniature, so the broth stays in the bowl.
 // Under the glaze he is molten. Every stage breaks more of the shell, and another gold ring comes loose and flies round him.
-import { spawn } from '../../../../../fx.js';
+import { spawn } from '../../../../../rendering/fx.js';
 import * as epic from '../../epic/index.js';
 import { shell, sap, along, plenty, calm } from '../grown.js';
 import { THREE, part, oval, turned, paint, group, solid, eyes, shade } from '../clay.js';

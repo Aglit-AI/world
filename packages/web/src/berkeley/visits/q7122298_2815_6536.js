@@ -6,7 +6,7 @@
 // garden layout, grade, lighting, display cases and finishes estimated.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='Q7122298',name='USC Pacific Asia Museum',sides=[-1,1]
 const sand='#d9c2a4',lime='#f3e7cf',jade='#286953',iron='#214539',gold='#c19855',oak='#643b30'
 export function apply(data,frame,key,i,j){

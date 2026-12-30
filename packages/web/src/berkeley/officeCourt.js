@@ -3,8 +3,8 @@
 import {handmade} from './handmade.js'
 import {bindVisitSlab} from './terrain.js'
 import {G} from '../core.js'
-import {addBench,benchPrompt} from '../benches.js'
-import {roomContains} from '../submaps/access.js'
+import {addBench,benchPrompt} from '../worlds/earth/benches.js'
+import {roomContains} from '../maps/submaps/access.js'
 
 // Original decorative wood inlays for the game. No real installation or
 // artist attribution implied. All strips use the owner's existing box batch.

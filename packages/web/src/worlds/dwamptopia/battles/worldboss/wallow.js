@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
 import { BOSSES } from '../../content/data.js';
-import { toonMat, addOutline, instancedOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, instancedOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import * as epic from '../epic/index.js';
 import { clamp01, smooth } from './motion.js';
 const { sin, cos, max, min, abs, hypot, PI } = Math, TAU = PI * 2;

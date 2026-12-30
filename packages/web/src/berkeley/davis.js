@@ -2,7 +2,7 @@
 // https://www.openstreetmap.org/node/378657301 (omitted by the vector tile)
 // https://facilities.ucdavis.edu/news/protecting-landmark-uc-davis-water-tower-restoration-underway
 // https://neuroscience.ucdavis.edu/history%20of%20cns
-import {box as boxSolid,round} from '../climb/solids.js';
+import {box as boxSolid,round} from '../mechanics/climb/solids.js';
 
 export function davis(data,frame,key){
   const [x,z]=frame.position(38.5350885,-121.750919),k=key(x,z);
@@ -72,7 +72,8 @@ function tower({x,z},ground,{quad,box,tri},store,offset){
     }
   }
   box(x,base+17,z,.78,36,.78,0,steel);
-  solid(p(0,0,0),.4,-1,35);
+  if(store)store.add(boxSolid(offset.x+x,offset.z+z,.39,.39,0,
+    offset.y+base-1,offset.y+base+35,'wall'));
   // Climbing ladder on the south face and a rimmed maintenance catwalk.
   for(const s of [-1,1])box(x+s*.32,base+19,z+5.56,.075,38,.075,0,steel);
   for(let i=1;i<96;i++)box(x,base+i*.39,z+5.56,.68,.047,.07,0,white);

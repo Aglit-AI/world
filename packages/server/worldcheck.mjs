@@ -4,7 +4,7 @@
 // through X-Forwarded-For, the way the hosting gateway reports it. Prints one line per check and exits 1 if anything failed.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES } from '#game/data.js';
+import { HEROES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, PHRASES, encodeState } from '#game/net/protocol.js';
 import { addrKey, netKey } from './addr.mjs';
 

@@ -1,7 +1,7 @@
 // worldboss/bellows.js: how Wyndlass moves. index.js decides what it does; this file only poses the body (figures.js) for it.
 // Its feet stay where they were put, for walking and for turning (motion.js), and its legs reach from the hips to those feet.
 import { heightAt } from '../../../../core.js';
-import { spawn } from '../../../../fx.js';
+import { spawn } from '../../../../rendering/fx.js';
 import { mover, walker, spring, wrap, clamp01, smooth } from './motion.js';
 
 const { min, max, sin, cos, abs, hypot, asin, atan2, PI } = Math, HIP = 2.4;

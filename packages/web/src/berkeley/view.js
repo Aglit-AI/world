@@ -1,14 +1,14 @@
 import {climate} from '../worlds/earth/geography/climate.js';
 import {neighborhood} from './neighborhood.js';
 import {arrivals} from './arrivals.js';
-import '../song.js';
+import '../audio/song.js';
 import { createDistrict } from './district.js';
-import { loadHero } from '../player.js';
+import { loadHero } from '../characters/player.js';
 import { G } from '../core.js';
 import * as T from 'three';
-import { createLook } from '../anime/look/render.js';
-import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
-import { createSky } from '../anime/env/sky.js';
+import { createLook } from '../characters/look/render.js';
+import { VILLAGE, PAPER, LANTERN } from '../characters/look/palette.js';
+import { createSky } from '../rendering/environment/sky.js';
 const $=id=>document.getElementById(id), V=T.Vector3, clamp=T.MathUtils.clamp;
 const fetchAsset=async name=>{
   const res=await fetch('./'+name);
@@ -355,7 +355,7 @@ if(query.has('lat')&&query.has('lon')&&Math.abs(lat)<=85&&Math.abs(lon)<=180&&Ma
         ['stair',[6.42,-2.94,8.25,-2.65,.33,8.2]]
       ]).get(query.get('starr'));
       if(study){
-        const [{libraryWing},solids]=await Promise.all([import('./libraryWing.js'),import('../climb/solids.js')]);
+        const [{libraryWing},solids]=await Promise.all([import('./libraryWing.js'),import('../mechanics/climb/solids.js')]);
         const nx=Math.sin(door.normal),nz=Math.cos(door.normal);
         const site=(u,v=0)=>[door.x+nx*u-nz*v,door.z+nz*u+nx*v];
         const room=libraryWing(11,new V(),door.y,site,door.normal-Math.PI/2,{T,...solids});

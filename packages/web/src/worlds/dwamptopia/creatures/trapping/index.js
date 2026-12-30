@@ -1,5 +1,5 @@
 import { RECRUITMENT_ENABLED } from '../wildlife/rules.js';
-import { direction } from '../../../../menu-keys.js';
+import { direction } from '../../../../mechanics/controls/menu-keys.js';
 // =============================================================================
 // trapping/index.js - laying traps and showing what they hold (TRAPPING.md). Tab uses what is chosen in the belt, a trap or a potion;
 // holding Tab opens the row to choose, 5 takes the next. Potions stay in potions/: this file only calls quick() and choose().

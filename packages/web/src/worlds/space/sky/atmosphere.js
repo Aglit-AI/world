@@ -1,9 +1,9 @@
-import {getLook,updateVisible} from '../../../anime/env/stage.js';
+import {getLook,updateVisible} from '../../../rendering/environment/stage.js';
 import {regions,terrainShader} from '../maps/regions.js';
 import * as T from 'three';
 import {position,sightline,solar,orient} from '../objects/models.js';
 import {horizon} from './sky.js';
-import {airRetention,flightClearance,rocketLift,flightPitch,descentSpeed} from '../../../pet/travel.js';
+import {airRetention,flightClearance,rocketLift,flightPitch,descentSpeed} from '../../../pets/travel.js';
 
 const smooth=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp;
 // Finish blending before paying for another full city pass. Distances in km.

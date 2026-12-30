@@ -4,9 +4,9 @@
 // (the island's own flora in anime/env/flora.js is built once and never changes). Shared by land.js (wild growth, bank rocks) and decor.js.
 // =============================================================================
 import * as THREE from 'three';
-import { unifyModel, ShadowInstances, addInk, pairMat } from '../../../../anime/look/cohesion.js';
-import { slotPair, lin, mix3 } from '../../../../anime/look/palette.js';
-import { model, info, KITDATA } from '../../../../anime/env/kit.js';
+import { unifyModel, ShadowInstances, addInk, pairMat } from '../../../../characters/look/cohesion.js';
+import { slotPair, lin, mix3 } from '../../../../characters/look/palette.js';
+import { model, info, KITDATA } from '../../../../rendering/environment/kit.js';
 
 /** Every set culls against this sphere (the whole lot), so looking away costs nothing. */
 export const LOT_SPHERE = new THREE.Sphere(new THREE.Vector3(-18, 14, 417), 62);

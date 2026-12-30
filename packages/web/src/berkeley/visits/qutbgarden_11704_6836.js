@@ -6,7 +6,7 @@
 // https://commons.wikimedia.org/wiki/File:Qutub_minar_and_a_tomb.JPG
 // Stone joints, path widths, shrub intervals and broadleaf crowns estimated.
 import {pave} from '../pavement.js'
-import {round} from '../../climb/solids.js'
+import {round} from '../../mechanics/climb/solids.js'
 const id='qutbgarden'
 // Northern grass 1327847439. Paths 475673659, 475673665,
 // 1267633677 and boardwalk 1267633673. Native tree nodes below.

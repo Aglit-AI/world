@@ -4,7 +4,7 @@ Anyone in a world can shape the start area together, straight from the game. Lat
 and groups grow villages on free land. Everything here is our own design: the genre is the reference, never names, characters,
 items, screens, art or sounds of other games.
 
-Code: `src/build/` (client), `server/build.mjs` (checks and saving), `tools/map-default.mjs` (the default map). Other teams' files
+Code: `src/buildings/construction/` (client), `server/build.mjs` (checks and saving), `tools/map-default.mjs` (the default map). Other teams' files
 get only small hooks, agreed in TEAMS.md.
 
 ## 0. What works now (2026-12-22; replaces what older parts say)
@@ -16,13 +16,13 @@ home tools. A hint tells a new player once.
 
 **Keys.** `=` activates House. Esc closes the tools. Number keys (and the letters shown on the tools) choose a tool, Shift with a number one of its kinds, `[` and `]` the size, `Z` undoes. Nothing happens while somebody types.
 
-**On a phone** (upright up to 760 px wide, sideways up to 480 px high; the conditions of `src/touch.css`): Done, Undo and Redo at the
+**On a phone** (upright up to 760 px wide, sideways up to 480 px high; the conditions of `src/mechanics/controls/touch.css`): Done, Undo and Redo at the
 top, four tools and More by the thumb, the size and the kinds of the tool in hand above or beside them. More opens a drawer with every
 tool in groups; a tool with a list (Plant, Place, Furnish, Refit) shows it there too. One finger uses the tool, two move, turn and zoom.
 The view moves so that the shaped spot stays in the free part of the screen, and a touch on the land closes the drawer. A tool describes
 itself for this with `short`, `turns`, `asks`, `shut` and `choice` (`registerTool` in `src/worlds/dwamptopia/housing/home/tend.js`).
 
-**Where.** The six tiles of the start area and all open land of the first island: `src/build/area.js` lays a grid of 297 further
+**Where.** The six tiles of the start area and all open land of the first island: `src/buildings/construction/area.js` lays a grid of 297 further
 60 × 72 m tiles over it (numbers from 100). A tile is only made when somebody shapes it, at most 24 in one world. Houses, lanes,
 shores, quest places, temples and gather spots are kept as they are (`keepFor`). The tool bar follows the pointer over the edge of
 a tile, and the shared edge of two tiles always moves together, so there are no cracks. The wide world beyond the first island is
@@ -38,7 +38,7 @@ folder (if it has one), so it is there after a restart. A private room's land go
 **Your own default map.** More > **Export as a file** saves `world-land.json`. Then:
 
 - `node tools/map-default.mjs world-land.json` checks it and says what is in it;
-- add `--write` to make it the default (`src/build/default-map.json`; the old one is kept as `default-map.prev.json`);
+- add `--write` to make it the default (`src/buildings/construction/default-map.json`; the old one is kept as `default-map.prev.json`);
 - `node tools/map-default.mjs --restore` brings the old one back.
 
 New worlds start from the default. A shared world that already has kept land goes on with its own. Files are read as data only: size,

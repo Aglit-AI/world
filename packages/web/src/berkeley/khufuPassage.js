@@ -1,6 +1,6 @@
 // A continuous cut through the lowest north courses. There is no interior
 // scene, replacement terrain, interaction trigger or separate light rig.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {t} from '../i18n.js';
 import {bindVisitSlab} from './terrain.js';
 import {khufuEntry,khufuSurvey} from './khufuPlan.js';

@@ -1,5 +1,5 @@
 import { loadoutLock } from './loadout.js';
-import { direction } from '../../../menu-keys.js';
+import { direction } from '../../../mechanics/controls/menu-keys.js';
 // =============================================================================
 // World - weaponswap.js
 // Change weapons with the quick bar (input.js), Shift + wheel, or the weapon button (tap to cycle, hold to choose).

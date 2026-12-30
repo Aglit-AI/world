@@ -96,7 +96,7 @@ export function apply(data,frame,key,i,j){
   }
   // Jharna. North pavilion looks toward the pool and the freestanding baradari.
   deck(1,-5.6,33.7,34.5,0,'#b99b71')
-  deck(24.79,-7.9,13.85,29,0,'#94975d')
+  deck(24.775,-7.9,13.85,29,0,'#94975d')
   wall(7,-22.18,48,.86,3.76)
   wall(-15.78,-6,32,.84,3.03,stone,PI/2)
   wall(31.33,-8,28.2,.8,2.16,ochre,PI/2)

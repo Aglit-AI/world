@@ -2,12 +2,12 @@
 // however one arrives, the fog holds, and both ways across the sea work: a skiff to Waxwick, a walk on ice to Drumleaf.
 //   node server/earthcheck.mjs          (no port, no connections, a clock of its own)
 import * as core from '#game/core.js';
-import { CAMPS, WAYPOINTS } from '#game/data.js';
+import { CAMPS, WAYPOINTS } from '#game/worlds/dwamptopia/content/data.js';
 import { PF, PLAYER_STATES, encodeState, decodeState } from '#game/net/protocol.js';
-import { BOAT, ICE, SEATS, spot, floats, landing, mooring } from '#game/sea/rules.js';
-import { addSea, seaStep, seaTick } from '#game/sea/referee.js';
-import { chunkAt, farHeight, isOpen, landId, far } from '#game/earth/shape.js';
-import { PLACES, PADS, OPEN } from '#game/earth/lands.js';
+import { BOAT, ICE, SEATS, spot, floats, landing, mooring } from '#game/worlds/dwamptopia/geography/sailing/rules.js';
+import { addSea, seaStep, seaTick } from '#game/worlds/dwamptopia/geography/sailing/referee.js';
+import { chunkAt, farHeight, isOpen, landId, far } from '#game/worlds/dwamptopia/geography/lands/shape.js';
+import { PLACES, PADS, OPEN } from '#game/worlds/dwamptopia/geography/lands/lands.js';
 
 let passed = 0, failed = 0; const { heightAt, inWorld, slopeAt } = core;
 const ok = (name, c, more = '') => { c ? passed++ : failed++; console.log((c ? '  ok    ' : '  FAIL  ') + name + (more !== '' ? '  [' + more + ']' : '')); };

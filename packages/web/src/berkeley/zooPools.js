@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // OpenFreeMap 14/2616/6335. Simplified outer rims of 56959983 and
 // 56959103 with a small setback on the land side. Rail style inferred.

@@ -21,7 +21,7 @@
 // Bay spacing, slate extent, seating layout and path edging estimated.
 // No surveyed interior plan, current street panorama or exact door location.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='companys-garden-restaurant-terrace',name='Company’s Garden Restaurant'
 const angle=Math.atan2(10.9,9.41),c=Math.cos(angle),s=Math.sin(angle)

@@ -1,7 +1,7 @@
 // invent/sound.js — the noises of a workshop, made in code (WebAudio): a mallet on a peg, bellows that breathe, a slime running in its
 // wheel, warm air under paper, a bronze bell. Plays into the shared effects bus; silent until the player has touched the page.
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 
 let hiss = null;
 function noise(ac) { if (hiss && hiss.sampleRate === ac.sampleRate) return hiss; const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (hiss = b); }

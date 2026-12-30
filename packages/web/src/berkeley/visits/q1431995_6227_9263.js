@@ -15,8 +15,8 @@
 // Only public foyer and first exhibition level. No claims for lift, offices or mezzanine.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q1431995',name='Museu de Arte Moderna do Rio de Janeiro'
 const source='https://arquitecturayempresa.es/sites/default/files/content/arquitectura_reidy_museo_01.jpg'

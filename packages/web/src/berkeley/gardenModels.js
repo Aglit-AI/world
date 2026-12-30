@@ -311,6 +311,7 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       oval(1.748,9.198,1.28,.545,.794,.165,yellow,.306);
       oval(1.78,9.282,1.414,.143,.296,.076,black,.128);
       for(const [x,z,r] of [[-2.742,0,1.582],[3.237,0,1.885]])post(x,z,r,3.471);
+      post(3.67,0,1.617,1.65);post(2.765,0,1.645,2.35);
       post(2.062,0,1.488,11.97,3.471);post(-2.788,0,1.647,12,3.471);break;
     }
     case 'pld-fontaine-boire':{
@@ -534,9 +535,9 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       const yaw=axis+PI/2;
       frame(0,0,yaw);
       const w=57,d=26;
-      block(0,-.458,0,w,1.264,d,'#708688');
+      block(0,-.447,0,w,1.286,d,'#708688');
       for(const e of sides){
-        block(e*28.512,-.116,0,.556,1.316,26.91,shadow);
+        block(e*28.512,-.116,0,.556,1.316,26.600,shadow);
         block(0,-.116,e*13.023,57.556,1.316,.558,shadow);
         for(let i=0;i<38;i++)block(-27.714+i*1.498,.556,e*13.021,1.469,.148,.652,stone);
         for(let i=0;i<17;i++)block(e*28.521,.556,-12.073+i*1.509,.669,.148,1.486,stone);
@@ -582,7 +583,7 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         for(let j=0;j<6;j++)spray(a+.281*sin(j*3),top*(.63+.358*random()),b+.254*cos(j*3),.076,.197,.06,'#d8edf0');
         water.push([start,vertices.length/3,i*.422+k*.956]);
       }
-      contact(0,0,w+.603,d+.631,.632);break;
+      contact(0,0,w+.711,d+.694,.632);break;
     }
     case 'pld-doubles-lignes-indeterminees':{
       frame(0,0,.15);

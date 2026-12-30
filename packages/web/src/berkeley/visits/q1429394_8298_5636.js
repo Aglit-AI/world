@@ -7,10 +7,10 @@
 // Ground excerpt including the ambulatory. Scale, hinges, chair groups and roof
 // section fitted to mapped frontage. No public route through the sanctuary.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 const id='Q1429394',name='Saint-Germain-l’Auxerrois'
 const angle=Math.atan2(-.9796,-.201),c=Math.cos(angle),s=Math.sin(angle)
 const chalk='#e7dcc4',cream='#f0e6ce',stone='#c6b99d',iron='#403d38',gold='#b59456'

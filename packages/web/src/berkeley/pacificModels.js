@@ -107,7 +107,16 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const s of sides){
         frame(1.096*s,1.096*s,-.785+s*.36);
         const h=s>0?1:1.64;
+        const start=vertices.length;
         B(0,.09,0,1.06,.18,1.01,bronze);
+        // Fit the underside in the baked figure frame, keeping the top level.
+        const corners=new Map();
+        for(let i=start;i<vertices.length;i+=3){
+          if(vertices[i+1]>.09)continue;
+          const u=vertices[i],v=vertices[i+2],key=u+","+v;
+          if(!corners.has(key))corners.set(key,Math.min(.14,ground(x+u,z+v)-base-.002));
+          vertices[i+1]=corners.get(key);
+        }
         for(const t of sides)L([.19*t,.17,.32],[.12*t,h-.1,s>0?.34:0],.16,bronze,.107,6);
         if(s>0)B(0,.63,-.17,.68,.98,.62,0x685345);
         O(0,h,0,.34,.21,s>0?.57:.25,bronze);
@@ -385,6 +394,8 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       radial(8,t=>O(.64+.21*cos(t),2.5,.21*sin(t),.16,.23,.134,0xe45189,t));
       contact(0,0,2.44,.93,2.74);
+      contact(0,0,1.28,1.116,.26);
+      contact(.82,.51,.82,.094,1.72,0,.23);
       break;
     }
     case 'pacific-drawn-to-luna':{

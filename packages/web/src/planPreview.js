@@ -6,7 +6,7 @@ async function review(){
   if(!['https://world.dev.aglit.ai','http://localhost:8801'].includes(location.origin))return;
   if(['lobby-plan','balcony-plan'].includes(view)&&new URLSearchParams(location.search).get('hall')==='cantor'){
     const {lobbyStudy}=await import('./berkeley/cantorLobby.js');
-    const {indoorMap}=await import('./indoorMap.js');
+    const {indoorMap}=await import('./maps/indoorMap.js');
     const study=lobbyStudy((a,d)=>[a,-d],1,0);
     const upper=view==='balcony-plan';
     status.textContent=upper?'Cantor · Balcony 208 · F2 study':'Cantor · Lobby 111 · F1 study';
@@ -15,9 +15,9 @@ async function review(){
   }
   if(view==='plan'){
     const style=document.createElement('link');
-    style.rel='stylesheet';style.href=new URL('./worldMenu.css',import.meta.url);document.head.append(style);
+    style.rel='stylesheet';style.href=new URL('./ui/worldMenu.css',import.meta.url);document.head.append(style);
     const building=new URLSearchParams(location.search).get('building');
-    const {showPlans}=['stanford','hoover','cantor1','cantor2'].includes(building)?await import('./submaps/stanford.js'):await import('./submaps/view.js');
+    const {showPlans}=['stanford','hoover','cantor1','cantor2'].includes(building)?await import('./maps/submaps/stanford.js'):await import('./maps/submaps/view.js');
     return showPlans(host,{building},new AbortController().signal);
   }
   const T=await import(new URL('/assets/vendor/three/build/three.module.js',location.origin).href);

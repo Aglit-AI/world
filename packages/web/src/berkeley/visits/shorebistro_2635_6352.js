@@ -24,8 +24,8 @@
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const wood='#a4704e',cream='#e8e0c8',metal='#344d50',gold='#f4b833'
 const id='shoreline-lake-promenade',width=1.16,deckEdge=-13.5,west=-19

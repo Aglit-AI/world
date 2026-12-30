@@ -3,9 +3,9 @@
 import * as T from 'three';
 import {inPuma,tiputiniRecords} from './tiputini.js';
 import {G,hash2} from '../core.js';
-import {guideLabel} from '../fieldLabels.js';
+import {guideLabel} from '../journal/fieldLabels.js';
 import {locale} from '../i18n.js';
-import {compactGraphics} from '../quality/index.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 import {animalRow,distribution,inArea} from '../wildlife/distribution.js';
 import {activity,chance,conditions,rhythm,season} from '../wildlife/activity.js';
 import {terrain,niche,snowSite} from '../wildlife/habitat.js';

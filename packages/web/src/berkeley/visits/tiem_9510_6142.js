@@ -24,9 +24,9 @@
 // Dates https://islamansiklopedisi.org.tr/emeviler
 // No access claim for 3 onward, cafe, WCs, lifts or offices.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {roomContains} from '../../maps/submaps/access.js'
 
 const id='tiem-ibrahim-pasa',name='Türk ve İslam Eserleri Müzesi'
 const source='https://www.archnet.org/sites/300'

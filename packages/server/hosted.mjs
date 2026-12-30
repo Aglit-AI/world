@@ -104,12 +104,12 @@ export function visitors(nameOf, L = ROOM) {
   } };
 }
 
-export async function start(root, attach) {
+export async function start(root, attach, serverDir = path.join(root, 'server')) {
   let text;
-  try { text = await readFile(new URL('./hosted.json', import.meta.url), 'utf8'); } catch (err) {
+  try { text = await readFile(path.join(serverDir, 'hosted.json'), 'utf8'); } catch (err) {
     if (err.code !== 'ENOENT') throw err;
     // the packer leaves out server/check.mjs: a packed build without its settings must not quietly become an open local server
-    if (await access(new URL('./check.mjs', import.meta.url)).then(() => false, () => true)) throw new Error('This is a packed release but server/hosted.json is missing. Not starting.');
+    if (await access(path.join(serverDir, 'check.mjs')).then(() => false, () => true)) throw new Error('This is a packed release but server/hosted.json is missing. Not starting.');
     return false;
   }
   const cfg = JSON.parse(text), origin = exactOrigin(cfg.origin), frame = (cfg.frame || []).map(exactOrigin), preview = cfg.preview === true, open = cfg.public === true;

@@ -2,7 +2,7 @@
 import {glazing} from './glazing.js';
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {handmade} from './handmade.js';
 
 export function playhouse(host){

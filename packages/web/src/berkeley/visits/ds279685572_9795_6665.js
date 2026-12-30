@@ -1,5 +1,5 @@
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 
 // South of David Street, along OSM way 279685572 (layer -1).

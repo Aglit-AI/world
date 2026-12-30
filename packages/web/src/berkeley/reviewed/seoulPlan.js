@@ -275,6 +275,7 @@ for(const [x,z,w,d] of [[59.53,43.24,10.16,8.75],[-60.23,40.29,9.16,10.22]]){
     const lo=z-d/2,hi=z+d/2;
     rear(x,(lo+41.62)/2,w,41.62-lo);
     rear(x,(hi+44.38)/2,w,hi-44.38);
+    flankBox(x,43,w,2.76,0,floorY,"#bda886",true);
     flankBox(x,43,w,2.76,3.5,3.98,'#426e5d');
   }else rear(x,z,w,d);
   flankBox(x,z,w,d,3.98,7.28,'#944738');
@@ -320,6 +321,8 @@ function royalBlock(x,z,w,d,lo,hi,tint){
   // Bind measured bearings before splicing the solid hall volumes.
   const skirt=hall.parts[0],upperWall=hall.parts[13];
   skirt.seat={core:upperWall.b,bearing:courses[0].b,top:upperWall.y[0]};
+  // Return the upper eaves to the existing head beam.
+  hall.parts[1].seat={bearing:hall.parts[9].b,top:hall.parts[1].y[1]};
   hall.parts.splice(12,1);
   hall.parts.splice(4,5);
   for(const {b:[,,w,d],y:[lo,hi],w:t} of courses){

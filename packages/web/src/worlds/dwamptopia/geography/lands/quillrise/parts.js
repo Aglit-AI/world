@@ -3,8 +3,8 @@
 // that hold it, and paper lamps. kit(group) gives the builders; all lengths in metres, y = 0 is the level ground of the place.
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat, addInk } from '../../../../../anime/look/cohesion.js';
-import { lin } from '../../../../../anime/look/palette.js';
+import { pairMat, addInk } from '../../../../../characters/look/cohesion.js';
+import { lin } from '../../../../../characters/look/palette.js';
 import { limb } from '../plants.js';
 
 export const TAU = Math.PI * 2;

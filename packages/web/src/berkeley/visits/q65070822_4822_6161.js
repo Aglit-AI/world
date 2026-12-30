@@ -18,8 +18,8 @@
 // runs, display positions and hinge travel estimated. Theater and staff
 // rooms excluded. The viewing terrace does not represent a second gallery.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {handmade} from '../handmade.js'
 
 const id='Q65070822',name='Statue of Liberty Museum',yaw=Math.PI/4,c=Math.SQRT1_2

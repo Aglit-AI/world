@@ -3,7 +3,7 @@
 // reference the lobby floor. Exterior heights reference the south sill datum.
 // One slot per modeled lamp, in the same order as the instanced fixture mesh.
 import {mountSurfaces} from './beckmanSurfaces.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {LANTERN} from '../characters/look/palette.js';
 import {house,portalAngle} from './beckmanPlan.js';
 const fixtures=[];
 function add(group,index,kind,position,size,yaw,documented=true){

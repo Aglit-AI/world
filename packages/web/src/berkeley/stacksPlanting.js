@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {round,box as plantBox} from '../climb/solids.js';
+import {round,box as plantBox} from '../mechanics/climb/solids.js';
 
 // Patio lawn, perimeter hedge and the broadleaf grove below the north parapet.
 export function terracePlanting({block,ground,X,Z,deck,brass,city,angle,store,offset}){

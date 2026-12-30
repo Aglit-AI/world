@@ -1,6 +1,6 @@
 // © OpenStreetMap contributors way 219879656. Linen service inferred from proximity to buffet. See laguna receipt.
 const id='w219879656',name='El Gran Maya · Casa de los Manteles',owner=4161,lat=20.68003415,lon=-88.566784575,angle=1.5283
-const W=7.055,D=3.89,H=.44,entry=2.32,axis=0,round=false,high=5.14
+const W=7.055,D=3.89,H=.44,entry=2.32,axis=0,round=false,high=H+3.5995+.102*13+.135/2
 const anchors=[[-W,-D],[W,-D],[W,D],[-W,D]]
 const stone=['#c9ab91','#d8b68b','#dfbf96','#e1c49c']
 const layout=[['G','Ropería',H,[
@@ -10,7 +10,7 @@ const layout=[['G','Ropería',H,[
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -263,7 +263,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(let i=0;i<13;i++)block(6.42,H+1.07,.1+.154*i,.153,.31,.126,accents[i%5])
   for(let i=0;i<6;i++)block(0,H+3.15,-3.4+i*1.38,2*W,.21,.19,wood)
   solidBox(0,0,2*W+.87,D*2+.94,H+3.28,.252,walnut)
-  for(let j=0;j<14;j++)block(0,H+3.6+.102*j,0,2*W+1.04-j*.32,.135,2*D+1.15-j*.62,j%2?clay:rose)
+  for(let j=0;j<14;j++)block(0,H+3.5995+.102*j,0,2*W+1.04-j*.32,.135,2*D+1.15-j*.62,j%2?clay:rose)
   stairs(0,0,0,D+1.31,D,2.34,ground(...world(0,D+1.31))-Y,H,3)
   path([[-1.19,D+1.3],[1.19,D+1.3],[1.19,D+2.09],[-1.19,D+2.09]])
 

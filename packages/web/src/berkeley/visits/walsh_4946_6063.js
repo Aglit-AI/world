@@ -6,7 +6,7 @@
 // lower ballroom route. Bay spacing, seats, door operation and depth fitted.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='wellesley-walsh-alumnae-hall',name='Diana Chapman Walsh Alumnae Hall'
 const stone='#d9c5a7',brick='#8b4937',wood='#824930',brass='#9f743d',green='#394b47'
 const H=5.1,B=15.5,D=7,track=-.63,gap=1.12,sides=[-1,1]

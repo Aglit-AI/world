@@ -1,6 +1,6 @@
 // =============================================================================
 // World: cafe/menu.js
-// What one can order at Seb's Cafe. Plain data: src/data.js puts it among the items and shops, so that saves and the server know it.
+// What one can order at Seb's Cafe. Plain data: src/worlds/dwamptopia/content/data.js puts it among the items and shops, so that saves and the server know it.
 // Small change for small comforts: each is a weaker cousin of a dish that exists, under the same bonus, so nothing adds up.
 // =============================================================================
 const it = (id, name, icon, desc, price, use) => [id, { id, name, type: 'food', rarity: 1, icon, desc, price, use }];

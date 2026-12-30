@@ -7,8 +7,8 @@
 // A place is built when the player comes near and given back when far (one merged mesh per material). Colliders stand only while it does.
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat, mergeStatic } from '../../../../anime/look/cohesion.js';
-import { lin } from '../../../../anime/look/palette.js';
+import { pairMat, mergeStatic } from '../../../../characters/look/cohesion.js';
+import { lin } from '../../../../characters/look/palette.js';
 import { G, heightAt, hash2 } from '../../../../core.js';
 import { PLACE, PORTS, SHORES, TRAILS } from './lands.js';
 import { PLOTS } from './plots.js';

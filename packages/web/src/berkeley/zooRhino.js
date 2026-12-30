@@ -1,7 +1,7 @@
 // OpenFreeMap Asian Rhino 56959973. Estimated yard within the rendered sand.
 // https://www.sfzoo.org/animals-exhibits/a-to-z/greater-one-horned-rhinoceros/
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.732704,-122.502097);
 // OpenFreeMap 3828184302. North viewing side faces the Lion House yards.
 // https://www.sfzoo.org/animals-exhibits/a-to-z/eastern-black-rhinoceros/

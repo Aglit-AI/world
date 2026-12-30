@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
 import {installLifts} from './libraryLifts.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 
 // map-ref: lawrence-hall-of-science-ac
 // UC Berkeley, The Lawrence, https://lawrencehallofscience.org/map/ A and C,

@@ -6,7 +6,7 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='stanford-03-130',name='David and Joan Traitel Building'
 const stone='#ccac83',wood='#674434',ivory='#eeeae2',dark='#413934'
 export function apply(data,frame,key,i,j){
@@ -234,7 +234,7 @@ function pavilion(world,local,yaw,edge,rear,half){
     blockedAt(px,pz){
       const [a,b]=local(px,pz)
       if(!paved(a,b))return false
-      return leaves.some(p=>Math.abs(p.rect[0]-a)<.6&&Math.abs(b-sill)<.07)||
+      return leaves.some(p=>Math.abs(p.rect[0]-a)<=.6&&Math.abs(b-sill)<.07)||
         solids.some(p=>p.y+p.h/2>.08&&p.y-p.h/2<2&&Math.abs(a-p.x)<p.w/2&&Math.abs(b-p.z)<p.t/2)
     },
     mapAt(px,pz,y){

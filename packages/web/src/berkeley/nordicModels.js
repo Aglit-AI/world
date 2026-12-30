@@ -620,7 +620,7 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       O(.34+j*.11,2.27,0,.077,.157,.093,bronze,.23);
     }
     post(0,0,.52,1.71);
-    contact(0,0,2.24,.81,2.42,0,1.37);
+    contact(.019,0,2.266,.81,2.423,0,1.37);
     break;
   }
   case 'nordic-yesterday-today-tomorrow':{ // Eilen Tänään Huomenna/ Yesterday Today Tomorrow

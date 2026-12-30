@@ -2,8 +2,8 @@
 // https://odac.berkeley.edu/navigating-cal/buildings/north-gate-hall
 // https://berkeleyjournalism.shorthandstories.com/uc-berkeley-journalism-impact-report-2025/
 // Bay counts, roof returns and frame dimensions are estimates from these views.
-import {box as solid} from '../climb/solids.js';
-import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
+import {box as solid} from '../mechanics/climb/solids.js';
+import {surveyRoof} from '../buildings/architecture/roofs/surveyRoof.js';
 
 const cedar=0x885036,beam=0x51392e,sash=0xab7854,glass=0x394449,roof=0x684538;
 

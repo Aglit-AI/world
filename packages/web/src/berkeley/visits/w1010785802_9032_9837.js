@@ -2,7 +2,7 @@
 import {bindVisitSlab} from '../terrain.js'
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='w1010785802',name='South African College High School'
 const angle=-Math.atan2(56.68,124.91),C=Math.cos(angle),S=Math.sin(angle)

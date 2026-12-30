@@ -6,7 +6,7 @@ const anchors=[],entry=[0,31,8,0]
 export const atlasPlans=[{"id":"P","floorLabel":"Mirador","y":0.12,"rooms":[{"id":"r0","name":"Mirador del cenote","x":-5,"z":23,"w":10,"d":8,"kind":"hall"}],"doors":[[0,31,8,0]]}]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const {abs,hypot,cos,sin,PI}=Math,C=cos(angle),S=sin(angle)
 export function apply(data,frame,key,i,j){
   if(i!==4161||j!==7229)return

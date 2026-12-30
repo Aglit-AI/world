@@ -1,6 +1,6 @@
 // =============================================================================
 // potions/list.js — every potion and healing skill, as plain numbers. Pure: no three.js, no DOM.
-// src/data.js puts the items, recipes and Gen's stock on sale; server/heals.mjs reads the same numbers, so what a potion
+// src/worlds/dwamptopia/content/data.js puts the items, recipes and Gen's stock on sale; server/heals.mjs reads the same numbers, so what a potion
 // restores is never taken from a message. Healing is a share of the drinker's full health.
 //   kind 'heal'  frac at once                 'over'  frac a second, for `ticks` seconds
 //   kind 'wind'  stamina back, plus a buff    'buff'  a short buff

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {buildHumanoid} from '../player.js';
-import {disposeTree} from '../toon.js';
+import {buildHumanoid} from '../characters/player.js';
+import {disposeTree} from '../rendering/toon.js';
 
 const steel=0x445365,ink=0x202c3b,white=0xe5eff1,red=0xb53532;
 const up=new T.Vector3(0,1,0),temp=new T.Object3D(),color=new T.Color();

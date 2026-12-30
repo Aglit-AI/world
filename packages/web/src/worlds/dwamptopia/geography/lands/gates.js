@@ -5,8 +5,8 @@
 //   GATES  where they stand (also for map.js)     init(ctx, openWorld)     update(dt, p, night)
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat, mergeStatic } from '../../../../anime/look/cohesion.js';
-import { lin } from '../../../../anime/look/palette.js';
+import { pairMat, mergeStatic } from '../../../../characters/look/cohesion.js';
+import { lin } from '../../../../characters/look/palette.js';
 import { G, emit, heightAt } from '../../../../core.js';
 import { limb } from './plants.js';
 import { GATES } from '../../equipment/loadout.js';

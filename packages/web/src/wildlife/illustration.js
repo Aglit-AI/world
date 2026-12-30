@@ -126,7 +126,7 @@ async function build(row,signal,compact){
       const {marineCells}=await import('./grid.js');
       spec.cells=await marineCells(row[1],signal);
       if(!spec.cells.length){
-        const {readPage}=await import('../speciesReader.js');
+        const {readPage}=await import('../journal/speciesReader.js');
         spec.cells=(await readPage('sea-aliases.bin',signal))[row.life.aphia]||[];
       }
     }

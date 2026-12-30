@@ -21,8 +21,8 @@
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {t} from '../../i18n.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q1419469',name='Iziko South African National Gallery'
 const s=-.751,c=-Math.sqrt(1-s*s),angle=Math.atan2(s,c)

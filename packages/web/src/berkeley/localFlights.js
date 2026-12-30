@@ -2,9 +2,9 @@
 // never follow a player's heading, and don't consume a ground encounter.
 import * as T from 'three';
 import {G,hash2} from '../core.js';
-import {compactGraphics} from '../quality/index.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 import {locale} from '../i18n.js';
-import {guideLabel} from '../fieldLabels.js';
+import {guideLabel} from '../journal/fieldLabels.js';
 import {activity,chance,season} from '../wildlife/activity.js';
 import {inArea,animalRow} from '../wildlife/distribution.js';
 import {terrain,niche} from '../wildlife/habitat.js';

@@ -1098,7 +1098,11 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'chileno-lastarria':{
       const c=0x426462,l=0x60807a;
-      pad(2.163,1.419,1.877,0x989f94);
+      // Extend only the buried edge of the plinth on the garden slope.
+      const w=2.163,d=1.877,h=1.419;
+      const bottom=Math.min(-.18,...pair.flatMap(a=>pair.map(b=>grade(a*w/2,b*d/2)-.08)));
+      block(0,(h+bottom)/2,0,w,h-bottom,d,0x989f94);
+      contact(0,0,w,d,h);
       block(0,1.883,-.266,1.33,.972,.914,c);
       block(0,2.378,-.627,1.347,1.414,.187,c);
       for(const j of pair){

@@ -4,7 +4,7 @@ import { G, itemCount, on } from '../../../../core.js';
 import { mayBuild, mayDestroy } from '../../../../net/editors.js';
 import { ITEMS } from '../../content/data.js';
 import { sourceOf } from '../../equipment/gearsource.js';
-import { dress, el, button, shield } from '../../../../creator/look.js';
+import { dress, el, button, shield } from '../../../../buildings/creator/look.js';
 import { FOUND, KINDS, PROJECTS, TOTAL, VIL, done, mendCost, missing, share } from './rules.js';
 import * as place from './place.js';
 

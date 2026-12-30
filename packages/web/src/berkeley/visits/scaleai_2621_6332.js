@@ -4,10 +4,10 @@
 // stairs, furniture, heights and checkpoint are interpretive.
 import {parcel,inlay} from '../officeCourt.js'
 import {handmade} from '../handmade.js'
-import {roomContains} from '../../submaps/access.js'
+import {roomContains} from '../../maps/submaps/access.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {t} from '../../i18n.js'
 
 const id='scaleai',name='Scale AI',source='https://s205.q4cdn.com/296879096/files/doc_financials/2018/18-ar.pdf#page=176'

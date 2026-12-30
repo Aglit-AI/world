@@ -1,6 +1,6 @@
 // monsters/lowlands/sound.js — their voices, made in code (WebAudio) into the shared effects bus; silent until audio runs.
 import { G } from '../../../../../core.js';
-import * as audio from '../../../../../audio.js';
+import * as audio from '../../../../../audio/audio.js';
 
 let buf = null;
 function noise(ac) {

@@ -3,7 +3,7 @@ import {golfParty} from './palmGolf.js';
 // Envelope and bay spacing estimated from aerial and club views. Private rooms
 // stay closed. The lawn, gallery and vegetation share the live terrain datum.
 import * as T from 'three';
-import {box,round} from '../../climb/solids.js';
+import {box,round} from '../../mechanics/climb/solids.js';
 import {palmPaint,palmShape} from '../palms.js';
 
 const wings=[
@@ -114,7 +114,7 @@ export function ordinary(){
         const u=L*(i/n-.5),k=Math.max(.198,2*Math.abs(u)/L);
         if(k<1)rod([0xce6541,0xd4734d,0xb95938][i%3],p(u,side*D/2,0),p(u,side*D*k/2,rise*(1-k)/.802),.105);
       }
-      rod(0xdc8051,p(L/2,side*D/2,0),p(L*.099,side*D*.099,rise),.26);
+      rod(0xdc8051,p((axis?-side:side)*L/2,side*D/2,0),p((axis?-side:side)*L*.099,side*D*.099,rise),.26);
     }
   }
   for(const [x,z,w,d,h,a] of wings){
@@ -374,7 +374,7 @@ export function ordinary(){
       const a=j*2.4,h=j/17,r=.53*Math.sqrt(1-h*h);
       add('oval',j%3?0xec5773:0xffada1,x+r*Math.cos(a),1.14+h*.43,z+r*Math.sin(a),.17,.14,.18);
     }
-    piers.push([x,z,1.46]);
+    piers.push([x,z,1.46,.46]);
   }
   finish();
   const palm=palmShape(false,0),paint=palmPaint();
@@ -433,8 +433,11 @@ export function contacts(p,store,o,cx,cz,y,node,district){
   const X=cx+o.x,Z=cz+o.z,Y=y+o.y;
   node.userData.party.place(X,Z,(u,v)=>o.y+district.ground(cx+u,cz+v),Y,store);
   for(const [x,z,w,d,h,a] of wings)store.add(box(X+x,Z+z,w/2,d/2,a,Y-4,Y+h));
+  // East great light sill projects to x=8.385 across the lawn approach.
+  store.add(box(X+8.17,Z, .215,3.57,0,Y-4,Y+.92));
+  store.add(box(X+8.17,Z+5.32,.215,1.08,0,Y-4,Y+1.12));
   store.add(box(X-5,Z+11,3.9,3.9,0,Y+9,Y+20.85));
-  for(const [x,z,h=9.6] of node.userData.piers)store.add(round(X+x,Z+z,.39,Y-2,Y+h));
+  for(const [x,z,h=9.6,r=.39] of node.userData.piers)store.add(round(X+x,Z+z,r,Y-2,Y+h));
   for(const [x,h,z,w,d,a] of node.userData.decks)
     store.add(box(X+x,Z+z,w/2,d/2,a,Y+h-.17,Y+h+.17));
   const turf=node.userData.green.geometry,pos=turf.attributes.position;

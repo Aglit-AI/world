@@ -1,5 +1,5 @@
 import {preserved} from './handmade.js';
-import {minFootprint} from './parts.js';
+import {minFootprint} from '../buildings/architecture/parts.js';
 const bounds=new WeakMap(),tileIndexes=new WeakMap();
 function box(h){
   let b=bounds.get(h);

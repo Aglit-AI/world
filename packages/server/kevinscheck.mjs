@@ -1,7 +1,7 @@
 // World server: kevinscheck.mjs. The rules of the slime factory with a made-up clock. Real connections: kevinsnet.mjs.
 //   node server/kevinscheck.mjs
 import { Kevins, placeAt, open, spot, LEVER, HOPPER, MAKE, ARC, AUTO, YARD_MOST, MOST, FEEDS, CHEW, FOODS, ROAM, FOLLOW, HELD, STACK, LEAVE } from '#game/worlds/dwamptopia/settlements/kevins/rules.js';
-import { NPCS, VILLAGE } from '#game/data.js';
+import { NPCS, VILLAGE } from '#game/worlds/dwamptopia/content/data.js';
 import { PATCHES, AGAIN, YARD_START } from '#game/worlds/dwamptopia/settlements/kevins/town.js';
 import { STATS, HOPS, MEND, MEADOW_BACK } from '#game/worlds/dwamptopia/settlements/kevins/fight.js';
 

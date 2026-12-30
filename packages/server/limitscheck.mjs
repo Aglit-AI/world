@@ -13,7 +13,7 @@ import { attach } from './index.mjs';
 import { attach as attachLink } from './link/index.mjs';
 import { open as openStore, attach as attachStore, meter, LIMITS } from './store.mjs';
 import { DatabaseSync } from 'node:sqlite';
-import { GAME } from '#game/data.js';
+import { GAME } from '#game/worlds/dwamptopia/content/data.js';
 import { addBuild, buildReset, BUILD } from './build.mjs';
 import { staticHandler } from './static.mjs';
 import { start, ROOM, storeLimits, visitorOf } from './hosted.mjs';

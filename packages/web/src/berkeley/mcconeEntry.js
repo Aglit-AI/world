@@ -6,7 +6,7 @@
 // Model 56 rim 6 is the origin. +u goes right facing the doors, +d to plaza.
 // Width follows the existing eastArrival entry map. Other dimensions inferred
 // from the door pair and photo proportions. No claims about rooms beyond it.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 export function mcconeEntry(b,{a,point,grade,block,light,quad,yaw,store,offset,planter}){
   const concrete=0xd7ceba,rail=0xa7a599,bronze=0x363634;

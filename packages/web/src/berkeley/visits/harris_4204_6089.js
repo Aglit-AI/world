@@ -23,8 +23,8 @@ import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 // West approach from the NW Exelon north apron to the box office.
 // 2022 Welcome Guide pp3–4. Harris / Kyle Flubacker 2016, and
@@ -406,7 +406,7 @@ function concourse(world,local,rings,edge){
     const pitch=(half-1.32)/9
     for(let i=0;i<9;i++){
       const u=1.32+i*pitch
-      wall(k*(u+pitch/2),0,pitch-.09,.06,0,4.6,'glass')
+      wall(k*(u+(pitch-.09)/2),0,pitch-.09,.06,0,4.6,'glass')
       wall(k*(u+pitch-.045),0,.09,.18,0,4.6,iron)
     }
     for(const x of [6,12]){
@@ -1113,6 +1113,7 @@ function concourse(world,local,rings,edge){
       const [x,z]=local(px,pz)
       update()
       if(caseHit(x,z))return true
+      if(Math.abs(z)<.14&&contacts.some(p=>p.z===0&&p.y-p.h/2===0&&matches(p,x,z)))return true
       const y=at(x,z)
       if(y!=null)return leaves.some(p=>matches(p,x,z))||contacts.some(p=>!p.stair&&
         p.y-p.h/2<y+1.85&&p.y+p.h/2>y+.16&&matches(p,x,z))

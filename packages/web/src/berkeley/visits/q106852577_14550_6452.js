@@ -9,7 +9,7 @@ import {worldDate} from '../calendar.js';
 import {ShapeUtils,Vector2,CanvasTexture,Mesh,MeshLambertMaterial,PlaneGeometry,SRGBColorSpace} from 'three';
 import {streetCrown} from '../shibuyaCrossings.js';
 import {handmade,preserved} from '../handmade.js';
-import {box as solid,round} from '../../climb/solids.js';
+import {box as solid,round} from '../../mechanics/climb/solids.js';
 
 const id='Q106852577';
 const granite=['#a9a69a','#aca99e','#a6a396','#a8a499','#b0ac9f','#a4a296'];
@@ -690,7 +690,10 @@ function chozuya(h,axis){
           }
         }
         box(h.x,cap+.412,h.z,width,.066,.117,yaw,'#677d71');
-        return {clipped:true,height:(x,z)=>height((x-h.x)*s+(z-h.z)*c),
+        return {clipped:true,height:(x,z)=>{
+          const v=(x-h.x)*s+(z-h.z)*c;
+          return Math.abs(v)<=.117/2&&Math.abs((x-h.x)*c-(z-h.z)*s)<=half?cap+.445:height(v);
+        },
           contactBounds:{underside:cap-.159,top:cap+.445}};
       }
     }

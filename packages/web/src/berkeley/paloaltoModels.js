@@ -1,4 +1,4 @@
-import {box as solid} from '../climb/solids.js'
+import {box as solid} from '../mechanics/climb/solids.js'
 
 // Sequence, Fisher Terrace. SFMOMA FC.795 and MoMA 2007, p.3. Original
 // study of the two interleaving spirals. Esri World Imagery z20, column

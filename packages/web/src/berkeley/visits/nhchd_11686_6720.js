@@ -22,8 +22,8 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='nhchd-129784716',name='Natural History Museum'
 const source='https://shop.museumsofindia.org/index.php/node/512'
@@ -347,7 +347,7 @@ function museum(world,local,angle,c,s,front,left,right){
       const [x,z]=local(X,Z),y=feet()
       if(x<left-.2||x>right+.2||z>1||z< -depth-.3)return false
       if(Math.hypot(x-cx,z-cz)<r)return true
-      return blocks.some(p=>intersects(p,y)&&contains(p,x,z))||y<2.7&&leaves.some(p=>contains(p,x,z))
+      return blocks.some(p=>intersects(p,y)&&contains(p,x,z))||y<2.7&&leaves.some(p=>Math.abs(x-p.x)<=p.w/2+1e-8&&Math.abs(z-p.z)<p.d/2)
     },
     walkAt(X,Z){
       if(floor==null)return

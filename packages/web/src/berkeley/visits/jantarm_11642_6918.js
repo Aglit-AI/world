@@ -21,7 +21,7 @@
 import * as T from 'three'
 import {handmade} from '../handmade.js'
 import {sculpture} from '../artGeometry.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 
 const id='osm102879535',sand='#e7bd78',pink='#a55a43',rim='#ebd4b2',white='#faf3dc',iron='#383633'
 const sides=[-1,1]

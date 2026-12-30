@@ -43,7 +43,10 @@ function layout({room,entry,block,slab}){
    slab((left(q)+right(q))/2,-q,right(q)-left(q),.3,0)
  }
  for(const b of walls)block(...b)
- for(const [,x,z] of panes)block(x,z,1.677,.12,4.16)
+ for(const [,x,z] of panes){
+   block(x,z,1.677,.12,4.16)
+   block(x,-.471,1.57,.419,1.5675,oak)
+ }
 }
 export function apply(data,frame,key,i,j){
  if(i!==9271||j!==6321)return

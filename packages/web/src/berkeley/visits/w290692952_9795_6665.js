@@ -1,5 +1,5 @@
 import {handmade,preserved} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 
 // Southern market return, © OpenStreetMap contributors.

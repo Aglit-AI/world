@@ -1,5 +1,6 @@
+import {apply as registerPlayfield} from './zzregrade_2624_5721.js'
 import {installLifts} from '../libraryLifts.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 // Amazon Spheres, 2111 Seventh Avenue. Local X east, Z south, metres.
 // OSM via OpenFreeMap 20261220, ways/relations 490586222,398816077,491817111.
 // https://www.mka.com/projects/amazon-in-the-regrade-the-spheres/
@@ -101,6 +102,8 @@ export function apply(data,frame,key,i,j){
         return true
       }
     }})
+  // Legacy visits run before numbered ones. Retry after installing the plaza.
+  if(typeof key==='function')registerPlayfield(data,frame,key,i,j)
 }
 
 // The 60 directed edges of an icosahedron give a chiral orbit. Intersect
@@ -263,7 +266,21 @@ function garden(T,parent,x,y,z,scale,outline,grade){
   })
   for(let i=0;i<footing.length;i++){
     const [a,b,c]=footing[i],[d,e,f]=footing[(i+1)%footing.length]
-    if(b.x< -20&&e.x< -20&&Math.abs((b.z+e.z)/2-5.9)<.6)continue
+    if(b.x< -20&&e.x< -20&&Math.abs((b.z+e.z)/2-5.9)<.6){
+      // Retain the curb outside the four-metre plaza ramp.
+      for(const [lo,hi,lip,end,other,inner] of [[a,b,c,d,e,f],[d,e,f,a,b,c]]){
+        const limit=hi.z<5.9?3.9:7.9
+        const t=(limit-hi.z)/(other.z-hi.z)
+        if(!(t>0&&t<1))continue
+        const foot=lo.clone().lerp(end,t),top=hi.clone().lerp(other,t)
+        // Clip the inset edge independently so its slope is preserved.
+        const fraction=(limit-lip.z)/(inner.z-lip.z)
+        const toe=lip.clone().lerp(inner,Math.max(0,Math.min(1,fraction)))
+        face(lo,hi,top,0x516269);face(lo,top,foot,0x516269)
+        face(hi,lip,toe,0x98a6a7);face(hi,toe,top,0x98a6a7)
+      }
+      continue
+    }
     face(a,b,e,0x516269);face(a,e,d,0x516269)
     face(b,c,f,0x98a6a7);face(b,f,e,0x98a6a7)
     face(V(-1,1,4),c.clone().setY(1),f.clone().setY(1),0x514431)
@@ -511,7 +528,7 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
   const pieces=[],obstacles=[],flights=[-10,-7,-4]
   const plans=levels.map((y,i)=>({building:id,id:'F'+(i+1),floorLabel:'F'+(i+1),stopName:names[i],y:y-1.1,
     rooms:[],footprints:[],doors:i?[]:[[-20.8,5.9,0,3.3]],estimated:true,partial:true,trainingEligible:false,
-    revision:5,mapOrigin:'generated-collision',links:[],windows:[],furniture:[],
+    revision:6,mapOrigin:'generated-collision',links:[],windows:[],furniture:[],
     source:'https://www.seattle.gov/dpd/AppDocs/GroupMeetings/DRProposal3015022AgendaID4369.pdf#page=15',
     features:i?[]:[{id:door.id,kind:'exit',name:'Amazon Spheres',x:-20.8,z:5.9,outdoors:true,publicEntry:true,to:[]}]}))
   function piece(x,z,w,d,y,h,color,hit='wall'){
@@ -611,6 +628,8 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     piece(u,v,.126,.126,4.957,.012,'#fff5ce',false)
   }
   const stops=()=>car?.stops()||[]
+  // Map the sloped approach separately from the horizontal deck.
+  plans[0].rooms.push({id:'plaza-ramp',name:'',kind:'hall',x:-26,z:3.9,w:5.2,d:4})
   const landing=-3.3,bank={id:id+'-core',xs:[-8],z:landing,dir:1,levels:plans.map(p=>p.id)}
   // Estimated finish and display treatment. Use the original selector,
   // physical car and gate timing. Only list the four mounted public stops.
@@ -840,11 +859,12 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     mapAt(u,v,y){
       if(base==null)return
       const [x,z]=local(u,v),feet=y+ground(dx,dz)-base
-      if(!inside(x,z)||feet<.6||feet>19||x< -20.8)return
+      const approach=x>=-26&&x< -20.8&&Math.abs(z-5.9)<2&&Math.abs(feet-ramp(x,z))<.25
+      if(!approach&&(!inside(x,z)||feet<.6||feet>19||x< -20.8))return
       const ride=car?.ridingFrom(x,z)
       const inCar=well(x,z)
       if(inCar&&!ride&&car?.surface(x,z,undefined,feet-1.1)==null)return
-      const i=ride?Number(ride.id.slice(1))-1:levels.findLastIndex(h=>feet>=h-.5)
+      const i=approach?0:ride?Number(ride.id.slice(1))-1:levels.findLastIndex(h=>feet>=h-.5)
       if(i<0)return
       const inWC=i===0&&x> -6.5&&x< -3.1&&z> -6&&z<landing
       let space=names[i]

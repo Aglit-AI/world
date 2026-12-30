@@ -9,7 +9,7 @@ import {trafficFlow} from './trafficCounts.js';
 import {vehicles,drawVehicle,narrow,carrier} from '../worlds/earth/streets/roadVehicles.js';
 import {vehicleType,permitted} from '../worlds/earth/streets/traffic/trafficRegions.js';
 import {signals} from './signals.js';
-import {busyFrames,compactGraphics} from '../quality/index.js';
+import {busyFrames,compactGraphics} from '../rendering/quality/index.js';
 
 // Local +Z is the nose. The models share one toon shader and carry a paint
 // mask so glass, rubber and chrome keep their own colours in every livery.

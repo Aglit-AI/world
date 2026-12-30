@@ -7,8 +7,8 @@ import {finishes} from './qiusongFabric.js';
 import {G} from '../../core.js';
 import {t} from '../../i18n.js';
 import {lots,setbacks} from './qiusongLots.js';
-import {addBench} from '../../benches.js';
-import {box,round} from '../../climb/solids.js';
+import {addBench} from '../../worlds/earth/benches.js';
+import {box,round} from '../../mechanics/climb/solids.js';
 const step=3.24,wood=0x80472a,oak=0xba8152,ink=0x332a26,cream=0xf6e7ca,slate=0x434747;
 const names={silk:'绸布庄',zhao:'赵孟頫故居旧址纪念馆',tea:'茶室',books:'书屋',bakery:'糕点铺',pottery:'陶艺坊',noodles:'面馆',home:'民居',school:'教学楼',museum:'中国湖笔博物馆',garden:'双亭'};
 const display={silk:t('huzhou.silk','Cloth shop'),zhao:t('huzhou.zhao','Zhao Mengfu Memorial'),tea:t('huzhou.tea','Tea house'),books:t('huzhou.books','Bookshop'),bakery:t('huzhou.bakery','Bakery'),
@@ -414,7 +414,8 @@ export function neighborhood(S,yaw,world,art){
    // All doors keep their own leaves and brass pulls. Sliding travel and
    // collision use exactly the same offset. The transom stays fixed.
    for(const face of rear?[1,-1]:[1]){
-    const z=brush?sill:face*(D+.024);
+    // Keep the corner tea shop sliders clear of the fixed sill and jambs.
+    const z=brush?sill:face*(D+(q===blocks[14] ? .17 : .024));
     const parts=[];
     if(paired)track={id:'hz-'+i+'-'+face,face,z,parts,slide:0,batches:[]};
     for(const sign of [-1,1]){
@@ -431,13 +432,13 @@ export function neighborhood(S,yaw,world,art){
      move.push(moving(x-sign*.34,1.14,z,.039,.32,.2,0xc79852));
      parts.push({sign,move});
      const leafTrack=track;track=null;
-     draw(sign*1.2,1.28,z,.119,2.57,.33,frame);
+     draw(sign*1.2,1.28,q===blocks[14]?D-.105:z,.119,2.57,.33,frame);
      track=leafTrack;
     }
     if(paired){leaves.push(track);track=null}
     draw(0,2.57,z,2.54,.13,.35,frame);
     draw(0,2.47,z+face*.16,.85,.048,.12,0xffd594,light);
-    if(!brush&&!paired)draw(0,.015,z+face*.58,1.94,.035,.76,0x89735a);
+    if(!brush&&!paired)draw(0,.015,q===blocks[14]?D+.614:z+face*.58,1.94,.035,.76,0x89735a);
     if(!paired)leaves.push({id:'hz-'+i+'-'+face,face,z,parts,slide:0});
    }
    // Match the sill to the modeled street rise. The apron runs down
@@ -1198,7 +1199,7 @@ export function neighborhood(S,yaw,world,art){
      metadata:{confidence:'inferred',source:'Qiusong lots '+i+', street context https://www.sohu.com/a/984158625_121106832'},
      furniture:bounds.slice(first).filter(p=>p[6]==='thing'&&p[4]>=y-.001&&p[5]>y+.08).map(p=>p.slice(0,4))});
    }
-   if(!l)features.push({id:'street',kind:'exit',name:t('floor.exit','Exit'),x:0,z:small?cottageSill:court?courtSill:wide?longSill:homeWest?houseSill:tea?westSill:brush?sill:D,publicEntry:true,outdoors:true,to:[]});
+   if(!l)features.push({id:'street',kind:'exit',name:t('floor.exit','Exit'),x:0,z:small?cottageSill:court?courtSill:wide?longSill:homeWest?houseSill:tea?westSill:brush?sill:q===blocks[14]?leaves[0].z:D,publicEntry:true,outdoors:true,to:[]});
    if(!l&&rear)features.push({id:'lane',kind:'exit',name:t('floor.exit','Exit'),x:0,z:court?-courtSill:wide?-longSill:homeWest?-houseSill:-D,publicEntry:true,outdoors:true,to:[]});
    if(!top)features.push({kind:'stairs',id:'up',name:t('floor.stairs','Stairs'),x:stairX,z:2.64,to:[String(l+2)]});
    if(l)features.push({kind:'stairs',id:'down',name:t('floor.stairs','Stairs'),x:stairX,z:-2.64,to:[String(l)]});

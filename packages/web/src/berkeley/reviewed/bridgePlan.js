@@ -12,7 +12,7 @@ const point=(s,u)=>[(s*x-u*z)/length,(s*z+u*x)/length];
 // East sidewalk only. OFM 20261227 transportation, z14 2617/6330
 // and 2617/6329. Fit turns to the wider modeled tower legs. Keep
 // the same sections for both map edges, the slab and its support.
-import {box as railBox} from '../../climb/solids.js';
+import {box as railBox} from '../../mechanics/climb/solids.js';
 // Retain the authored distance and pitch. On this one registered
 // approach project the sight line onto the walk, not the traffic lane.
 // The original marker, other bearings and explicit headings stay intact.
@@ -516,7 +516,7 @@ plan.mountEast=(T,node,store,origin,district,cx,cz,dx,dz)=>{
   face(at(-.115,-.24,end),at(.115,-.24,end),at(.115,-.03,end),at(-.115,-.03,end),'#9e3522');
   }
  }
- // North turn, raised floor beams tied into the existing truss.
+ // Tower turns, raised floor beams tied into the existing truss.
  // Cross sections and bracket positions are an interpretive fit.
  const metal924=(a,b,r,R,color,ends=0,n=8)=>{
   const v=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize();
@@ -537,7 +537,8 @@ plan.mountEast=(T,node,store,origin,district,cx,cz,dx,dz)=>{
   }
  };
  for(const [s,u,w,y] of rows){
-  if(Math.abs(s-half)>13)continue;
+  // Mirror the bracket only where the main truss reaches the south turn.
+  if(s< -half-.001||Math.abs(Math.abs(s)-half)>13)continue;
   const toe=u+w-.20,heel=W*.47-.22;
   const corner=(k,d,l)=>[s+k*.155,y+d,l];
   for(const k of [-1,1]){

@@ -1,7 +1,7 @@
-import { distantWalkers } from '../../../anime/distantWalkers.js';
-import { buildHumanoid } from '../../../player.js';
+import { distantWalkers } from '../../../characters/distantWalkers.js';
+import { buildHumanoid } from '../../../characters/player.js';
 import { loadoutLock } from '../equipment/loadout.js';
-import { nearbyBench, benchPrompt } from '../../../benches.js';
+import { nearbyBench, benchPrompt } from '../../earth/benches.js';
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky — quests.js
 // Quest state machine, NPC entities, dialogue runner, landmark interactions
@@ -26,8 +26,8 @@ import {
   CHEST_TIERS, GATHER, LEVELS, WEAPON_UPGRADE, RELIC_UPGRADE, SKILL_UPGRADE, LOOM,
   VILLAGE, TEMPLE, AREAS, WAYPOINTS, SHRINES, CHESTS, SHARDS, QUEST_OBJECTS, WAYPOINT_MAP, RARITY,
 } from '../content/data.js';
-import { toonMat, addOutline, disposeTree } from '../../../toon.js';
-import { offerPlant } from '../../../fieldJournal.js';
+import { toonMat, addOutline, disposeTree } from '../../../rendering/toon.js';
+import { offerPlant } from '../../../journal/fieldJournal.js';
 import { t as translate } from '../../../i18n.js';
 
 // -----------------------------------------------------------------------------
@@ -549,7 +549,7 @@ function turnNpc(npc, want, looks, dt) {
 let comments,loadingComments,checkAfter=0;
 function prepareComments() {
   if(!comments&&G.time.playSec>=checkAfter){
-    if(!loadingComments)loadingComments=import('../../../nearbyRemarks.js').then(m=>{
+    if(!loadingComments)loadingComments=import('../../../talk/nearbyRemarks.js').then(m=>{
       comments=m.nearbyRemark;
     }).catch(error=>{
       loadingComments=null;checkAfter=G.time.playSec+60;
@@ -2125,7 +2125,7 @@ function clampHp(heroId) {
   const max = heroStats(heroId).maxHp;
   if (h.hp > max) h.hp = max;       // max HP may shrink when gear with HP% comes off
 }
-/** Equip a weapon: any hero, any type (src/arms.js). A weapon held by someone else is swapped. Not in the middle of a swing. */
+/** Equip a weapon: any hero, any type (src/worlds/dwamptopia/equipment/arms.js). A weapon held by someone else is swapped. Not in the middle of a swing. */
 export function equipWeapon(heroId, uid) {
   const h = G.party.heroes[heroId], inst = weaponByUid(uid);
   if (!h || !HEROES[heroId]) return fail('Unknown hero.');

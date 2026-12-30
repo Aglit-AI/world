@@ -21,7 +21,7 @@ Three builders: **WORLD** (sections 2, 3), **CREATOR** (4, 5), **TUTORIAL** (6).
 | 7 | Time, weather, light and music are a **shown mood** on the lot; the real clock and weather run on | Quests, shops and combat read the real ones |
 | 8 | The Creator is a window on real connector events with fixed lines. There is no chat box | MCP cannot pass a wish to an assistant. A box would be a false promise |
 | 9 | Hero styling rebuilds the costume on the **real VRM hero** with new colours, one of six other cuts, and up to three worn things | *Measured* to work, see section 5 |
-| 10 | Browser files live in `src/creator/` instead of the `src/homemade/` of MCP.md 11.1. The name `G.sys.homemade` stays | The brief for the builders |
+| 10 | Browser files live in `src/buildings/creator/` instead of the `src/homemade/` of MCP.md 11.1. The name `G.sys.homemade` stays | The brief for the builders |
 
 "Edit the VM" in the user's request is read as: styling must work on the VRM heroes. It does.
 
@@ -72,7 +72,7 @@ Copy puts a copy in the hand. *Remove* needs no question, because undo is one pr
 
 ### 2.4 Creatures
 
-`src/creator/kinds.js` (pure): `{ id, name, words, group, draws, tris, pick, boss:false }`. Foes come from `ENEMIES`; names from there too.
+`src/buildings/creator/kinds.js` (pure): `{ id, name, words, group, draws, tris, pick, boss:false }`. Foes come from `ENEMIES`; names from there too.
 
 | Kind | Draws, triangles (*measured*, traversal of the built figure) |
 |---|---|
@@ -155,7 +155,7 @@ A small meter in Bring shows things, company and lights as used / limit.
 The format, palette and limits are MCP.md 9.1 and nothing else. CREATOR writes `objects.js` (pure: check, count, expand) and `draw.js`. Players place, tint nothing, resize, copy and remove designs like other things, and rename or delete them in *Mine*. Making one is The Creator's work; there is no design editor in this version, and the panel says "New shapes come from The Creator."
 Four starters, ours, written in the same format in `starters.js`, so the format is proven without an assistant: *Moon Lantern* (the example in MCP.md), *Whirligig Post* (spins), *Hum Bowl* (chimes when touched), *Stacked Teapots*. Placing one first adds it to the player's designs, in the same bundle.
 
-### 3.5 API of `src/creator/index.js` (= `G.sys.homemade`)
+### 3.5 API of `src/buildings/creator/index.js` (= `G.sys.homemade`)
 
 ```js
 init(ctx) -> bool      update(dt)      status() -> plain object for tests
@@ -353,7 +353,7 @@ Returning: "Welcome back. We were at: {title}." Passed over: "We will leave that
 ### 6.4 Module
 
 ```js
-// src/tutorial/index.js, G.sys.tutorial       steps.js = data and text       card.js = the card       later.js = trade
+// src/mechanics/tutorial/index.js, G.sys.tutorial       steps.js = data and text       card.js = the card       later.js = trade
 init(ctx) -> bool   update(dt)   start({ fresh })   end()   skipStep()   resume()   status() -> { state, at, steps, waited }
 step = { id, title, text(d), hint(d), good(d), when(env) -> bool, enter(s), test(s, dt) -> bool, leave(s), place: [x, z] | null }
 ```
@@ -362,9 +362,9 @@ It only listens and reads. Its actions are: put up and remove a guest, a map mar
 ## 7. Files, hooks, order
 
 ```
-src/creator/  WORLD:   index.js  doc.js*  kinds.js*  bring.js  hand.js  creatures.js  mood.js
+src/buildings/creator/  WORLD:   index.js  doc.js*  kinds.js*  bring.js  hand.js  creatures.js  mood.js
               CREATOR: objects.js*  starters.js*  tools.js*  draw.js  link.js  testdriver.js  figure.js  show.js  panel.js  looks.js  cuts.js*
-src/tutorial/ TUTORIAL: index.js  steps.js  card.js  later.js                        * pure: no three.js, no DOM, no G
+src/mechanics/tutorial/ TUTORIAL: index.js  steps.js  card.js  later.js                        * pure: no three.js, no DOM, no G
 ```
 
 Each hook is a few lines, made by the named builder right after re-reading the spot, and works unchanged when `G.sys.homemade` is missing. If the owner already added it, use theirs.

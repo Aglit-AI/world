@@ -55,7 +55,7 @@ export function hintStartup(kept, prefix) {
     links += '<link rel="modulepreload" href="' + prefix + '/' + name + '">\n';
     for (const [,ref] of mod.body.toString().matchAll(/(?:^|;)\s*(?:import|export)\b\s*(?:[^;'"]*?\bfrom\s*)?['"]([.][a-zA-Z0-9_./-]+\.js)['"]/gm)) {
       const child = path.posix.join(path.posix.dirname(name),ref);
-      if (kept.has(child)) pending.add(child);
+      if (kept.has(child) && !child.startsWith('src/worlds/dwamptopia/')) pending.add(child);
     }
   }
   page.body = Buffer.from(page.body.toString().replace('</head>', links + '</head>'));

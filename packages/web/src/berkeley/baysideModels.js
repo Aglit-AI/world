@@ -460,7 +460,7 @@ export function bayside({id,x,z,work},ground,{parent},store,offset){
             oval(x+dx,y-.181,.065*e,.274,.126,.014,rails,0,0,11);
             for(const s of sides)block(x+dx+s*.058,y+.09,.078*e,.045,.013,.005,shade);
           }else{
-            marks(x,y,.066*e,.577,.496,7,bronze);
+            marks(x,y,.064*e,.577,.496,7,bronze);
           }
         }
       }

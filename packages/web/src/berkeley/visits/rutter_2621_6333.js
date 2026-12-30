@@ -33,8 +33,8 @@
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench,benchPrompt} from '../../benches.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench,benchPrompt} from '../../worlds/earth/benches.js'
+import {roomContains} from '../../maps/submaps/access.js'
 
 const id='rutter',name='William J. Rutter Center',red='#bc472e',blue='#263e89',
   ochre='#eb802b',paper='#e9e3d3',ink='#333436',wood='#a96942'
@@ -414,7 +414,7 @@ export function apply(data,frame,key,i,j){
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
         const along=X*C-Z*S,across=Math.abs(X*S+Z*C)
-        if(Math.abs(along)<.55&&across<.032||Math.abs(along+q.k*.4)<.0175&&across<.0765)return true
+        if(Math.abs(along)<=.55+1e-9&&across<.032||Math.abs(along+q.k*.4)<.0175&&across<.0765)return true
       }
       if(apron(x,z)||gates.some(g=>Math.abs(x-g.x)<1.06&&Math.abs(z-g.z)<.02))return false
       return !inRoom(x,z)&&inShell(px,pz)

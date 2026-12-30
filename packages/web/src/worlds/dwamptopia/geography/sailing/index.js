@@ -1,5 +1,5 @@
 // =============================================================================
-// sea/index.js — crossing water (src/sea/SEA.md): the Petalskiff, a boat anyone can call and share, and the Glasstide, water held still.
+// sea/index.js — crossing water (src/worlds/dwamptopia/geography/sailing/SEA.md): the Petalskiff, a boat anyone can call and share, and the Glasstide, water held still.
 //   9 (or the boat button)   at a shore: call a skiff; beside one: step aboard; aboard: step off
 //   - (or the ice button)    freeze the water in front of the hero
 // Who sails, who is aboard and where ice may be is decided by referee.js: on the server in a shared world, and by the same code here

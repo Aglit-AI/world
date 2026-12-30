@@ -16,7 +16,7 @@ function build({block,pick,rand,rubble}){
   // Broad worn treads. Retain a clear through-route along the gravel walk.
   for(const end of [-1,1]){
     for(let j=0;j<3;j++){
-      const z=end*(4.01-.38*j),h=.105+j*.101
+      const z=end*(4.01-.38*j),h=.111+j*.098
       const edges=[-2.8,-1.56+rand()*.44,-.53+rand()*.27,.72+rand()*.29,1.79+rand()*.28,2.8]
       for(let i=1;i<edges.length;i++){
         const x=(edges[i-1]+edges[i])/2,w=edges[i]-edges[i-1]

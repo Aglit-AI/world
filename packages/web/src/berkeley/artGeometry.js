@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as solid,round} from '../climb/solids.js';
+import {box as solid,round} from '../mechanics/climb/solids.js';
 
 // Metric sculpture builder. Bake every surface into a single indexed batch
 // for the resident cell. All shape and collider offsets use the same yaw.

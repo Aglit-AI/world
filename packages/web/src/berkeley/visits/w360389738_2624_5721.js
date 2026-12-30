@@ -7,7 +7,7 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='siff-downtown',name='SIFF Cinema Downtown',entryId=id+'-fourth'
 const pi=Math.PI,blue='#193348',steel='#a2adb1',red='#a12437',ink='#151925',trim='#d59e68'
@@ -101,6 +101,8 @@ function cinema(X,Z,at,inv,yaw,c,s,W,D){
   wall(null,.08,D/2,.16,D,3.1,11.25)
   wall(null,W-.08,D/2,.16,D,-3,17.35)
   wall(null,W/2,D-.08,W-.32,.16,-3,17.35)
+  // Close the rectangular interior below the skewed mapped roof.
+  box(W/2,14.15,D/2,W-.28,.12,D-.26,blue)
   wall(null,4.63,.07,8.94,.14,-3,6.1)
   wall(null,(23.6+W-.16)/2,.07,W-.16-23.6,.14,-3,6.1)
   wall(null,W/2,.07,W-.32,.14,3.1,11.25)

@@ -157,7 +157,8 @@ function draw(T,root){
         span(a-.17,t+.17,y+2.81,.17,.58,stone)
         if(gothic){
           const X=13.94-mid
-          span(left,right,y+.09,.16,.67,stone)
+          if(gate){span(left,a,y+.09,.16,.67,stone);span(t,right,y+.09,.16,.67,stone)}
+          else span(left,right,y+.09,.16,.67,stone)
           arch(X,y+2.39,.23,w/2,.14)
           if(k===1){
             for(const side of [-1,1]){

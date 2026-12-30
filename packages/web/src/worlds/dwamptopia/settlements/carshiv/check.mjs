@@ -1,7 +1,7 @@
 // Checks Carshiv's ways without a browser:  node src/carshiv/check.mjs
 // Free of houses, walls, trees and things on every way; no jumps on any day; over the low wall only in the air; home at night.
 import * as core from '../../../../core.js';
-import { WALLS, FENCES, TREES, HEDGES, POSTS, THINGS } from '../../../../lanternrest.js';
+import { WALLS, FENCES, TREES, HEDGES, POSTS, THINGS } from '../../geography/lanternrest.js';
 import { blocked } from '../folk/paths.js';
 import { seconds } from '../folk/day.js';
 import { every, dayOf, runAt, FROM, TO, HOP } from './run.js';
@@ -28,7 +28,7 @@ if (orders.size < 12) say('two days are alike'); if (runAt(1, 2).on || runAt(1, 
   SAY.carshiv(link, p, room, { l: 500, h: 1 }, 1000); if (sent.l !== 12) say('the server believes too much'); SAY.carshiv(link, p, room, { l: 14, h: 0 }, 4000); if (sent.l !== 14) say('the server forgets'); if (Math.abs(lateNow(14, 0, 10000) - 12) > 0.01) say('catching up');
   SAY.carshiv(link, p, room, { l: 'x', h: 0 }, 4100); SAY.carshiv(link, p, room, { l: 1, h: 3 }, 4100); if (pain !== 10) say('nonsense passes'); }
 { // a hit counts beside them on the run, and not from the other end of the village (src/townlife/referee.js)
-  const { HERO_IDS, HEROES } = await import('../../../../data.js'), { HIT_KINDS } = await import('../../../../net/protocol.js'), { addTown } = await import('../townlife/referee.js'), { HIT_RATE, hitCap, prepare, readProfile } = await import('../../../../../../server/rules.mjs'); prepare();
+  const { HERO_IDS, HEROES } = await import('../../content/data.js'), { HIT_KINDS } = await import('../../../../net/protocol.js'), { addTown } = await import('../townlife/referee.js'), { HIT_RATE, hitCap, prepare, readProfile } = await import('../../../../../../server/rules.mjs'); prepare();
   const SAY = {}; addTown(SAY, { hitCap, HIT_RATE }); const k = HIT_KINDS.indexOf('normal'), h = HERO_IDS.indexOf('sorrel'), log = []; let pain = 0;
   const p = { slot: 0, here: true, prof: readProfile([{ id: 'sorrel', lv: 1, w: [HEROES.sorrel.startWeapon, 1], c: null, s: null, sk: 1, ul: 1 }]), used: HERO_IDS.map(() => ({ normal: 1e6 })), lastAct: 1e6 }, room = { day: 1, hours: 12, present: () => [p], cast: (m) => log.push(m), tell() {} }, link = { trouble: (n) => { pain += n; } };
   const hit = () => SAY.vh(link, p, room, { i: 'carshiv', k, h, el: 0, n: 40, f: 0, y: 0 }, 1e6), w = runAt(1, 12); p.x = w.x + 1; p.z = w.z; hit(); if (!log.length || log[0].a !== 'hit') say('a hit does not count'); p.x = w.x + 60; hit(); if (log.length !== 1 || !pain) say('a hit from far away counts');

@@ -15,7 +15,7 @@
 import {handmade} from '../handmade.js'
 import {t} from '../../i18n.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q20981944',name='Iziko Slave Lodge'
 const source='https://www.iziko.org.za/wp-content/uploads/2024/05/4.1-Architectural-Specification-and-drawings-for-Iziko-Slave-Lodge-ISL.pdf#page=21'

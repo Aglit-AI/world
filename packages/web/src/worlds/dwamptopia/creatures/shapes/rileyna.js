@@ -1,7 +1,7 @@
 // Rileyna wears a starlit coat and carries the Lumen affinity into the fighter kit.
 import { C } from '../../../../core.js';
-import { buildHumanoid, rearm, stowWeapon } from '../../../../player.js';
-import { disposeTree } from '../../../../toon.js';
+import { buildHumanoid, rearm, stowWeapon } from '../../../../characters/player.js';
+import { disposeTree } from '../../../../rendering/toon.js';
 
 const model = {
   height: 1.71, headScale: 1.06, build: 'slim', skin: '#cd916c',

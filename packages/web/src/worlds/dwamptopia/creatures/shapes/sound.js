@@ -3,7 +3,7 @@
 // say(name, x, z, { pitch, vol }): name is one of VOICES. pitch 1 is a middling animal, lower is bigger.
 // =============================================================================
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 
 let buf = null;
 function noise(ac) {

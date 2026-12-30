@@ -250,6 +250,10 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     for(let i=0;i<8;i++)
       detail(-.328+i*.057,1.316-.016*i,.019+.027*i,.014,.014,.014,c);
     contact(0,0,1.89,1.47,1.66);
+    // Low edges of the three splayed feet beyond the central contact.
+    contact(-.99,.791,.14,.126,.65);
+    contact(.053,-.794,.13,.122,.65);
+    contact(1,.558,.112,.066,.65);
     break;
   }
   case 'fairmount-porthcurno':{
@@ -783,7 +787,7 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       egg(a,1.4,0,.135,.305,.119,bronze,-s*.29);
       portrait(a*1.46,1.793,-.014,.142,bronze,bronze);
       for(const j of S){
-        line([[a,1.29,j*.058],[a-.087*s,1.109,j*.092],[a+.049*s,.949,j*.096]],[.081,.061,.035],bronze);
+        line([[a,1.29,j*.058],[a-.087*s,1.109,j*.092],[a+.049*s,.89,j*.096]],[.081,.061,.035],bronze);
         line([[a*1.23,1.564,j*.097],[a*.84,1.788,j*.133],[.036*s,2.014,j*.065]],[.059,.044,.026],bronze);
         hand([.036*s,2.014,j*.065],[.027*s,2.064,j*.049],bronze,.026);
         for(let k=0;k<5;k++)egg(a*1.46+.093*cos(k),1.899+.039*sin(k),j*.06,.049,.045,.051);

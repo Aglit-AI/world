@@ -9,7 +9,7 @@
 // https://img.melhoresdestinos.com.br/image/upload/v1732752081/guia/cache/d1ccee34195bdfb0c08982602645dfa2.jpg
 // Visitor-time pose only. Barrier, risers, colours, fixtures and clearances
 // estimated. No visitor access inferred for prayer rows or upper galleries.
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const building='sultanahmet-visitor',name='Sultan Ahmed Mosque'
 const stone='#d4c7af',ash='#a89983',blue='#244d70',wood='#693625',brass='#af8541'

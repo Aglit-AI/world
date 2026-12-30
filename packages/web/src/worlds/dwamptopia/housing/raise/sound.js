@@ -1,6 +1,6 @@
 // raise/sound.js: the noises of quick building, made in code (WebAudio): a timber frame knocked home, its brass pin, a flap of cloth, and a crash.
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 let hiss = null;
 const noise = (ac) => { if (hiss && hiss.sampleRate === ac.sampleRate) return hiss; const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (hiss = b); };
 function tone(s, f, len, v, at = 0, to = f, type = 'triangle') { const a = s.ac.createOscillator(), e = s.ac.createGain(), t = s.t + at; a.type = type; a.frequency.setValueAtTime(f, t); a.frequency.exponentialRampToValueAtTime(to, t + len); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(v, t + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, t + len); a.connect(e); e.connect(s.g); a.start(t); a.stop(t + len + 0.03); }

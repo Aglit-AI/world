@@ -6,7 +6,7 @@
 // =============================================================================
 import { cafeCounter, COLOURS, MACHINE } from './counter.js';
 import * as THREE from 'three';
-import { pairMat } from '../../../../anime/look/cohesion.js';
+import { pairMat } from '../../../../characters/look/cohesion.js';
 import { HOUSE, COUNTER, SHELF, TABLES, CHAIRS, SEAT } from './plan.js';
 
 const PI = Math.PI, T = COUNTER.h;

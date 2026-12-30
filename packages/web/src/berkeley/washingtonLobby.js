@@ -2,7 +2,7 @@
 // figs. 4.30–4.33. Ornament and the 1992–93 bronze remain studies.
 import {miniature} from './miniatures.js';
 import {Mesh,PlaneGeometry,BoxGeometry,MeshLambertMaterial} from 'three';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {Matrix4,Vector3,CanvasTexture,Float32BufferAttribute,SRGBColorSpace} from 'three';
 import {east,lobby,posts,seat,plinth,liftFaces,ramp,screeningFloor} from './washingtonPlan.js';
 

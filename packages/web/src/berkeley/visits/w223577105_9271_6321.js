@@ -12,6 +12,7 @@ const {PI,abs,sin,cos}=Math,sides=[-1,1],steps=[[.46,0,-1.2,3.39,-5.89,1.42]]
 const decks=[[-6.665,-3.675,10.53,7.35,0],[0,-3.675,2.8,7.35,0],[-6.665,-3.675,10.53,7.35,3.39],[0,-6.62,2.8,1.46,3.39]]
 const walls=[]
 function wall(x,z,w,d,b=0,h=7.04,t=0xefe6d2){walls.push([x,z,w,d,b,h,t])}
+wall(-2.45,1.23,.22,.23,-.05,4,0x67462f) // Street tree trunk shares the wall contact path.
 wall(-11.82,-3.67,.22,7.35)
 for(const z of [-.105,-7.245])wall(-6.66,z,10.54,.21)
 wall(1.29,-3.67,.22,7.35,0,3.32)
@@ -170,7 +171,6 @@ function draw(T,root,g){
   }
   box(-10.59,.46,-.57,2.03,.92,.64,wood);box(-10.59,.95,-.57,2.13,.09,.69,stone)
   box(-10.28,1.004,-.56,.72,.025,.44,grey)
-  box(-2.45,1.95,1.23,.22,4,.23,wood)
   for(let j=0;j<68;j++)box(-2.45+3*rnd()-1.5,4.12+1.64*rnd(),1.42+1.48*rnd(),.69,.81,.62,j%3?0x47682c:0x738636,rnd(),j)
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.93}),parts.length)
   parts.forEach(([m,t],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(t))})

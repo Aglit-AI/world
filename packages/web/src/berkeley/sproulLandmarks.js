@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {registerCampusArt} from './publicArt.js';
-import {box,round} from '../climb/solids.js';
+import {box,round} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {goldenBear} from './goldenBear.js';
 

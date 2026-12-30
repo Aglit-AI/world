@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {TIMES} from '../../../anime/look/palette.js';
+import {TIMES} from '../../../characters/look/palette.js';
 import {referenceStar} from '../astronomy/stellarCatalog.js';
 
 // A soft painted band around the IAU galactic plane. Only catalog points

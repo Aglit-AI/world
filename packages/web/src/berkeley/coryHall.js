@@ -4,7 +4,7 @@ import * as T from 'three';
 import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
 import {aggregateFinish,site,yaw,westOf} from './coryWest.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 
 const id='campus-slot-1',revision='cory-sw-5',D=21,H=5.6,S=2.4,A=4,B=10.6,C=12,E=18.6;
 export function coryEntry(district){

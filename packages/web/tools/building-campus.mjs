@@ -2,7 +2,7 @@
 // Use the same map revision as each draft. Leave geometry and tiers intact.
 import {readFileSync,existsSync,writeFileSync,renameSync} from 'node:fs';
 import {decodeTile} from '../src/berkeley/vector.js';
-import {campusGrounds} from '../src/berkeley/campusGrounds.js';
+import {campusGrounds} from '../src/worlds/earth/regions/us/berkeley/campusGrounds.js';
 const root=new URL('./_local/workspace/generated/',import.meta.url);
 const drafts=new URL('coverage-v1/',root);
 const load=name=>JSON.parse(readFileSync(new URL(name+'.json',drafts)));

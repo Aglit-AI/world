@@ -41,6 +41,9 @@ export function apply(data,frame,key,i,j){
     wall(10.05,1.249*a,.94,.94)
     wall(-12.4,1.249*a,.94,.94)
     wall(-1.1395,3.425*a,22.379,.62)
+    // Folded ironwork projects into the porches beyond the jambs.
+    wall(5.64,1.13*a,1.09,.046)
+    wall(-9.12,1.13*a,1.09,.046)
     wall(4.711,2.1175*a,.808,1.995)
     wall(-8.2185,2.1175*a,.761,1.995)
   }
@@ -180,7 +183,7 @@ function marble(T,root,stairs){
       place(ring,x,y,z,r*.977,.012,r*.977,smoke)
       y+=h
     }
-    for(let k=0;k<4;k++)place(ring,x,6.145+.03*k,z,.38+.009*k,.026,.38+.009*k,tone)
+    for(let k=0;k<4;k++)place(ring,x,6.145+.03*k,z,.38+.009*k,.031,.38+.009*k,tone)
     place(echinus,x,6.23,z,1,1,1,tone)
     box(x,6.54,z,1.16,.205,1.16,tone)
   }
@@ -285,6 +288,9 @@ function marble(T,root,stairs){
       box((k-8.5)*1.358-1.14,5.84+3.79*cos(t),3.79*sin(t),1.354,.26,.357,k<2?honey:'#b99a79',t)
     }
   }
+  // Estimated bearing blocks between inner abaci and existing porch ribs.
+  for(const x of [-12.4,10.05])for(const z of [-1.249,1.249])
+    box(x,6.744,z,.94,.208,.94,smoke)
   for(const [g,items] of batches){
     const mesh=new T.InstancedMesh(g,mat,items.length)
     items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})

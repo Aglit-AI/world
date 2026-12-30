@@ -15,7 +15,7 @@ import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='stanford-04-080',name='Huang Engineering Center',H=4.55
 const sand='#d8c6a9',wood='#a56337',iron='#383d44',red='#923834',wall='#efe9dc'

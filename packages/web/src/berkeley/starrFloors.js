@@ -1,4 +1,4 @@
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {starrDeck,starrPerimeter,reveals,wc,groupEntry,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
 

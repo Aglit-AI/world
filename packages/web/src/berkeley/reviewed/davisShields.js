@@ -3,8 +3,8 @@
 import * as T from 'three';
 import {G,on} from '../../core.js';
 import {bindVisitSlab} from '../terrain.js';
-import {addBench} from '../../benches.js';
-import {box} from '../../climb/solids.js';
+import {addBench} from '../../worlds/earth/benches.js';
+import {box} from '../../mechanics/climb/solids.js';
 import {westHall,upper,mid,split,onGrandStair} from './davisGrandStair.js';
 import {furnishings} from './davisFurnishings.js';
 import {bank,westPlans} from './davisPlans.js';

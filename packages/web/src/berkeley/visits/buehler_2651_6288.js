@@ -8,7 +8,7 @@
 // is original landscape geometry, not a reproduction of an exhibition.
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 const id='uc-davis-buehler',name='Walter A. Buehler Alumni Center'
 const sides=[-1,1],gap=2.2,H=4.4,pale='#d4c4af',white='#f4efe4'
@@ -399,7 +399,7 @@ function visit(world,local,shell,holes,yaw,c,s){
           {kind:'clear',collision:'moving',transmission:.8}
         for(const k of sides){
           mesh(group,k*(leaf.w/2-.022),1.42,0,.044,2.84,.082,frame,'stile-'+leaf.k+'-'+k)
-          mesh(group,0,1.42+k*1.37,0,leaf.w,.1,.082,frame,'rail-'+leaf.k+'-'+k)
+          mesh(group,0,1.42+k*1.37,0,leaf.w-.088,.1,.082,frame,'rail-'+leaf.k+'-'+k)
         }
       }
       for(const [n,[x,h,z]] of lights.entries()){

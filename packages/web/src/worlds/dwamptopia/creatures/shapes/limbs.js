@@ -4,7 +4,7 @@
 // root and body may be missing. Feet at y 0, facing +z. Every pivot's resting place is remembered; a pose is only ever added to it.
 // Motions: chomp, butt, stamp, spin, charge, kick, peck, flap, tail, call. gait: heavy | trot | strut | hop | flit | slide.
 // =============================================================================
-import { pawContacts } from '../../../../move/contacts.js';
+import { pawContacts } from '../../../../mechanics/move/contacts.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, damp = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
 const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const KEYS = ['y', 'fwd', 'pit', 'roll', 'sq', 'head', 'look', 'tilt', 'reach', 'jaw', 'front', 'back', 'paw', 'tail', 'wag', 'wing', 'ear', 'crouch', 'twist', 'plant'];

@@ -1,9 +1,9 @@
 // World server: raisecheck.mjs. Pretend players build, break and fall; no socket and no browser.
 // Run: node server/raisecheck.mjs
 import { buildTerrain, heightAt } from '#game/core.js';
-import { Referee, BLOW } from '#game/raise/referee.js';
-import { DIR, FLOOR, H, LIMIT, RAMP, ROOF, S, UP, WALL, atLot, keptAt, keptFor, safeRow, rowOf, standing, strength } from '#game/raise/rules.js';
-import { through } from '#game/climb/solids.js';
+import { Referee, BLOW } from '#game/worlds/dwamptopia/housing/raise/referee.js';
+import { DIR, FLOOR, H, LIMIT, RAMP, ROOF, S, UP, WALL, atLot, keptAt, keptFor, safeRow, rowOf, standing, strength } from '#game/worlds/dwamptopia/housing/raise/rules.js';
+import { through } from '#game/mechanics/climb/solids.js';
 
 buildTerrain(); let fails = 0, count = 0;
 const ok = (c, what, more = '') => { count++; if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', what, more); };

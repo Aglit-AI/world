@@ -1,5 +1,5 @@
 // The island's painted ground, for village/models.js: stone feet take its colour, and no lawn grows through floors.
-import * as stage from '../../../../anime/env/stage.js';
+import * as stage from '../../../../rendering/environment/stage.js';
 let given = null;
 /** ctx.stage when the page has one of its own. */
 export function useGround(g) { given = g; }

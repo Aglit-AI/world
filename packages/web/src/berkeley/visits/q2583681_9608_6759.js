@@ -13,7 +13,7 @@
 // gallery boundaries and lighting. No onward gallery or stair access here.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q2583681',name='Grand Egyptian Museum',signs=[-1,1]
 export function apply(data,frame,key,i,j){

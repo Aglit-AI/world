@@ -2,7 +2,7 @@
 // A creature is a few pivoting parts (body, head, legs, tail, wings), each ONE merged vertex-coloured mesh with an ink hull.
 // A kind's parts are built once and shared by every animal of that kind, so an animal costs only its meshes.
 import * as THREE from 'three';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import { build as folk } from './folk.js';
 
 const SH = {

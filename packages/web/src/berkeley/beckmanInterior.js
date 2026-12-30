@@ -1,6 +1,6 @@
 import {C,G} from '../core.js';
-import {addBench} from '../benches.js';
-import {box as solid,round,covers} from '../climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {box as solid,round,covers} from '../mechanics/climb/solids.js';
 import {deck,balconyRows,flights,suites,radial,strip,beckmanPlans,southBank,entrance,portalAngle,portalHead,portalWidth,portalX,portalZ,stage,stageHeight,rows,house,radius} from './beckmanPlan.js';
 import {t} from '../i18n.js';
 const pi=Math.PI,cream='#f0e6d0',gold='#bc944d',walnut='#643c2b',wine='#81293f',floor='#aa7958';

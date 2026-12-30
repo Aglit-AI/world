@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { G, heightAt, raycastTerrain } from '../../../../core.js';
 import { HERO_IDS } from '../../content/data.js';
 import { kitOf, isRanged, weaponTypeOf } from '../../equipment/arms.js';
-import { boomClear } from '../../../../move/camera.js';
+import { boomClear } from '../../../../mechanics/move/camera.js';
 import * as epic from '../epic/index.js';
 import { COMBO, TUNE, comboEnd, counterSwing } from './rules.js';
 import * as look from './look.js';

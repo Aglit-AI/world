@@ -5,7 +5,7 @@ import {makeMachine} from '../worlds/dwamptopia/settlements/kevins/machine.js';
 import {ARC,MAKE,STAY,TONG,NAMES} from '../worlds/dwamptopia/settlements/kevins/rules.js';
 import {makeCrowd} from '../worlds/dwamptopia/settlements/kevins/crowd.js';
 import {tag,tagsDone} from '../worlds/dwamptopia/settlements/kevins/tags.js';
-import {createStore,round} from '../climb/solids.js';
+import {createStore,round} from '../mechanics/climb/solids.js';
 
 import {factorySite as site} from './gladeSite.js';
 const duration=MAKE/1000, flight=ARC/1000;

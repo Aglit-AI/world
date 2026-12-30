@@ -3,7 +3,7 @@
 // USC Libraries self-guided tour p4, ARG DML 121 study p2 (2017).
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {createStore,createSolids,box} from '../climb/solids.js';
+import {createStore,createSolids,box} from '../mechanics/climb/solids.js';
 import {t} from '../i18n.js';
 import {referenceRoom} from './dohenyReferenceRoom.js';
 import {bovardDirectory,bovardFoot} from './uscBovardPlans.js';

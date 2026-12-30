@@ -445,7 +445,7 @@ export function renderDeck(s,ground,quad,box,solid){
       for(const [lo,hi] of [[-.56,0],[.12,.2],[.53,.6],[.94,1.04]]){
         quad(shift(start,lo),shift(end,lo),shift(end,hi),shift(start,hi),'#5b3c29');
       }
-      for(const t of [0,.5]){
+      for(const t of s[6]?[0,.5,1]:[0,.5]){
         const [px,y,pz]=point(t,k);
         box(px,y+.5,pz,.13,1.08,.13,yaw,'#69482f');
       }

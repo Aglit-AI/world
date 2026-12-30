@@ -10,8 +10,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { registerFolk, registerVillager, figure } from '../villagers.js';
-import { kit, V, shade, light, lerp, smooth, tube, PI, TAU } from '../../../../anime/folk/parts.js';
-import { LANKY, pos } from '../../../../anime/folk/builds.js';
+import { kit, V, shade, light, lerp, smooth, tube, PI, TAU } from '../../../../characters/folk/parts.js';
+import { LANKY, pos } from '../../../../characters/folk/builds.js';
 
 const BLUE = '#5b7fd6', CREAM = '#fbf1dc', NAVY = '#333f6e', PINK = '#f0628c', HAIR = ['#3b2c3a', '#231a2a'];
 export const MODEL = {

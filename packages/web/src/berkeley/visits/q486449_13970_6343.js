@@ -18,8 +18,8 @@
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q486449',name='National Folk Museum of Korea',gallery='World Cultures'
 const angle=-Math.atan2(1,25.1),c=Math.cos(angle),s=Math.sin(angle),signs=[-1,1]
@@ -369,7 +369,7 @@ function visit(world,local,rim,front){
       const [x,z]=local(px,pz)
       if(x< -20||x>110||z>75||z< -100)return false
       update()
-      if(groundBlocks.some(p=>contains(p,x,z))||moving.some(p=>contains(p,x,z)))return true
+      if(groundBlocks.some(p=>contains(p,x,z))||moving.some(p=>Math.abs(x-p.x)<=p.w/2+1e-8&&Math.abs(z-p.z)<=p.t/2))return true
       if(locate(x,z)||z>=0&&Math.abs(x)<half)return false
       return inside(x,z)
     },

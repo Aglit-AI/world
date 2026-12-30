@@ -5,7 +5,7 @@
 // Back and west openings, trim, planting sizes and paving pattern estimated.
 // © OpenStreetMap contributors, ODbL 1.0. Building 158023214, stair
 // 183322967 and bench ways 1214867686–88. No images or training input.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const brick='#9c5036',darkBrick='#733e30',sand='#d4b890',light='#e6d1ab';
 const stone='#baa17d',slate='#474d52',wood='#49362d',iron='#343334';

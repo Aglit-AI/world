@@ -5,7 +5,7 @@
 //   st.act: null or { name, t, dur, hit, u: 0..1 up to the blow, v: 0..1 after it, p: 0..1 over all }; the blow falls when the hero's does
 // =============================================================================
 import { G, heightAt } from '../../../../core.js';
-import { closeEnough, surface, contact } from '../../../../move/contacts.js';
+import { closeEnough, surface, contact } from '../../../../mechanics/move/contacts.js';
 import { kitOf } from '../../equipment/arms.js';
 import { KIND } from './kinds.js';
 import { wings } from './flight.js';

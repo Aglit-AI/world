@@ -22,7 +22,7 @@
 // No routes to meeting rooms, second floor, toilets, lift, garage or street steps.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='wellesley-free-library-main',name='Wellesley Free Library'
 const source='https://www.westsuburbanveterans.com/AgendaCenter/ViewFile/Agenda/_09082026-9593#page=26'
 const sides=[-1,1],oak='#af7446',wood='#805237',ivory='#ede3d0',blue='#32647a',brick='#994a38'

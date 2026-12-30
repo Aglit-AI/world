@@ -1,8 +1,8 @@
-// monsters/lowlands/impact.js — what a blow of theirs does to the ground and the air, drawn with the shared kit of great fights (src/epic/EPIC.md),
+// monsters/lowlands/impact.js — what a blow of theirs does to the ground and the air, drawn with the shared kit of great fights (src/worlds/dwamptopia/battles/epic/EPIC.md),
 // which follows the quality, flash and shake settings. The bodies say when (kit.js: heard). The danger circles and the damage are the
 // game's own (enemies.js); nothing here changes a fight. Small foes raise dust and sparks; only the two great ones shake the ground.
 import { G, heightAt } from '../../../../../core.js';
-import * as fx from '../../../../../fx.js';
+import * as fx from '../../../../../rendering/fx.js';
 import * as epic from '../../../battles/epic/index.js';
 
 const DRY = { quernling: 1, ashkite: 1, flintpeck: 1, whorlbore: 1, lintelgrim: 1 }, soil = (e) => (DRY[e.def.model.kind] ? '#ecca9e' : '#d8d6cf');      // the ground they live on

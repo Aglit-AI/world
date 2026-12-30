@@ -5,8 +5,8 @@
 // the ~9 m gate frontage and central hall bay are artistic estimates.
 import * as T from 'three';
 import {pave} from '../pavement.js';
-import {entryMark} from '../../submaps/entryMark.js';
-import {box} from '../../climb/solids.js';
+import {entryMark} from '../../maps/submaps/entryMark.js';
+import {box} from '../../mechanics/climb/solids.js';
 
 export function sculpt(plan,coarse){
   const positions=[],colors=[],col=new T.Color(),root=new T.Group();
@@ -37,6 +37,9 @@ export function sculpt(plan,coarse){
   // Two intersecting slopes end in a gable above the hipped skirt.
   function roof(x,z,y,d,w,h,hip=true,tower=false){
     const N=coarse?8:14,M=coarse?5:9;
+    // Split the slope at the gable and reuse those rows on the hips.
+    const rows=Array.from({length:M+1},(_,i)=>i/M);
+    if(hip)rows.splice(Math.ceil(.56*M),0,.56);
     const end=t=>w-(hip?Math.min(1,t/.56)*d*.53:0);
     const lift=(t,u)=>.12*d*Math.pow(Math.abs(u),4)*(1-t);
     const high=t=>y+h*(.65*t+.35*t*t);
@@ -46,9 +49,9 @@ export function sculpt(plan,coarse){
       }
       for(let j=0;j<N;j++){
         const a=2*j/N-1,b=2*(j+1)/N-1;
-        for(let i=0;i<M;i++){
-          const t=i/M,v=(i+1)/M;
-          quad(point(t,a),point(t,b),point(v,b),point(v,a),tower?(i%2?0x89583c:0x905f42):(i%2?bark:0x614d49));
+        for(let i=0;i<rows.length-1;i++){
+          const t=rows[i],v=rows[i+1],band=Math.floor((t+v)*M/2);
+          quad(point(t,a),point(t,b),point(v,b),point(v,a),tower?(band%2?0x89583c:0x905f42):(band%2?bark:0x614d49));
         }
         quad(point(0,a),point(0,b),point(0,b,-.19),point(0,a,-.19),ink);
         if(tower){
@@ -58,9 +61,9 @@ export function sculpt(plan,coarse){
         if(!coarse)quad(point(.01,a,.015),point(.01,b,.015),point(.033,b,.015),point(.033,a,.015),0x917366);
       }
       if(hip){
-        for(let i=0;i<M;i++){
+        for(let i=0;rows[i]<.56;i++){
           const edge=(t,u)=>[x+u*d*(1-t),high(t)+lift(t,u),z+s*end(t)];
-          const t=.56*i/M,v=.56*(i+1)/M;
+          const t=rows[i],v=rows[i+1];
           for(let j=0;j<N;j++){
             const a=2*j/N-1,b=2*(j+1)/N-1;
             quad(edge(t,a),edge(v,a),edge(v,b),edge(t,b),tower?(i%2?0x89583c:0x905f42):(i%2?bark:0x614d49));
@@ -1888,7 +1891,8 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
     for(let j=-12;j<12;j++)beam(w*j/12,w*(j+1)/12,h,H,t,d,color);
     for(const k of [-1,1]){
       const l=h+bow(w),u=H+bow(w),z=k*w;
-      quad([-t,l,z],[t,l,z],[d,u,z],[-d,u,z],color);
+      if(k>0)quad([-t,l,z],[t,l,z],[d,u,z],[-d,u,z],color);
+      else quad([-t,l,z],[-d,u,z],[d,u,z],[t,l,z],color);
     }
   }
   const gate=collect('omote-ichi-no-torii');

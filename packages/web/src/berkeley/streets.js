@@ -15,13 +15,13 @@ import {preserveTreeFits,formerHighway,bikeParking,sunsetSites,sloatStops,duneCo
 import {gilmanShore} from './gilmanShore.js';
 import {popularTile} from './popularGeography.js';
 import {requestPaint,attachPaint} from './roofArchive.js';
-import {campusGrounds} from './campusGrounds.js';
+import {campusGrounds} from '../worlds/earth/regions/us/berkeley/campusGrounds.js';
 import {puma,pumaTrees} from './tiputini.js';
 import {snowClimate} from './snowClimate.js';
 import {mountainCover,mountainFeatures} from './mountainViews.js';
 import {kaesongArea} from './kpKaesong.js';
-import {reviewedShells} from '../worlds/earth/architecture/houseDistricts.js';
-import {memorialClearance} from './koreaMemorials.js';
+import {reviewedShells} from '../buildings/architecture/houseDistricts.js';
+import {memorialClearance} from '../worlds/earth/regions/korea/koreaMemorials.js';
 import {handmade,preserved} from './handmade.js';
 import {coversJacobs,jacobsClear} from './jacobsPlan.js';
 import {coversKash,clearKash,duplicateKash,addressPoint as kashPoint} from './kashPlan.js';
@@ -33,28 +33,28 @@ import {outdoorArt,tileArt,maskedArt} from './outdoorArt.js';
 import {lowerSproulBuilding} from './sproulFootprints.js';
 import {channel,creekSection,sectionDepth} from './creeks.js';
 import {cemeteryAt,cemeteryPlots} from './cemetery.js';
-import {treeClearance} from './treeSpace.js';
-import {inventoryTrees} from './plantIdentity.js';
+import {treeClearance} from '../worlds/earth/ecology/treeSpace.js';
+import {inventoryTrees} from '../worlds/earth/ecology/plantIdentity.js';
 import {downtownPlants} from './downtownPlants.js';
-import {plantRadius} from './plants.js';
+import {plantRadius} from '../worlds/earth/ecology/plants.js';
 import {woodlandBlock} from './visits/pyongyangWoods.js';
 import {hillPlanting} from './visits/moranWoodland.js';
-import {mappedTreeKind,mergePlanting,specimen} from './planting.js';
-import {placeRoadSigns} from './roadSigns.js';
-import {placeFurniture} from './streetFurniture.js';
+import {mappedTreeKind,mergePlanting,specimen} from '../worlds/earth/ecology/planting.js';
+import {placeRoadSigns} from '../worlds/earth/streets/roadSigns.js';
+import {placeFurniture} from '../worlds/earth/streets/streetFurniture.js';
 import {bindings,captureDraws,affected,swapped,validateDraw} from './previewParts.js';
 import {streetNetwork,mappedWalks} from './markings.js';
 import {crossingPlan,shibuyaLandscape,clearShibuyaWalks} from './shibuyaCrossings.js';
-import {furnish,roadPoint} from './roadside.js';
+import {furnish,roadPoint} from '../worlds/earth/streets/roadside.js';
 import {busSigns} from './busSigns.js';
 import {indexStreetNames} from './streetNames.js';
-import {minFootprint,structuralParts,towerParts,pedestrianDeck} from './parts.js';
+import {minFootprint,structuralParts,towerParts,pedestrianDeck} from '../buildings/architecture/parts.js';
 import {supplement,coverage,bindFootprint,captureCoverage} from './coverage.js';
 import {tradition,palaceFrame,taiheWings,seoulRanges} from './timberHall.js';
 import {fillOutlines,authoredParts,installed,blocksHouse} from './outline.js';
 import {muniStops} from './muniStops.js';
 import {lineService} from './lineService.js';
-import {trains} from './railway.js';
+import {trains} from '../worlds/earth/streets/railway.js';
 import {cars} from './cars.js';
 import {fitDecks} from './viaduct.js';
 import {horizon,skyline,railView} from './skyline.js';
@@ -65,15 +65,15 @@ import {plateau} from './plateau.js';
 import {tenant} from './shops.js';
 import {neighborhoodGrid} from './neighborhoodGrid.js';
 import {estimateHeights} from './heightEstimates.js';
-import {characterize,previewFinishes} from './architecture.js';
+import {characterize,previewFinishes} from '../buildings/architecture/architecture.js';
 import {infill} from './infill.js';
 import * as T from 'three';
 import {identity} from './details.js';
 import {mapName,arrivalAlias} from '../locality.js';
 import {tileBatches} from './vector.js';
-import {busyFrames,compactGraphics} from '../quality/index.js';
+import {busyFrames,compactGraphics} from '../rendering/quality/index.js';
 
-import {N,projection,polarRow,packEnd} from './projection.js';
+import {N,projection,polarRow,packEnd} from '../worlds/earth/geography/projection.js';
 const antarcticStart=polarRow(-63);
 // Only Dev requests the known, versioned index. Production never loads
 // experimental visits. Leave discovery off the critical startup path.
@@ -165,8 +165,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
   let fallback,restoreBuilding,inDprk;
   if(column>=13844&&column<=14140&&row>=6019&&row<=6338){
     [fallback,restoreBuilding,inDprk]=await Promise.all([
-      import('./koreaLand.js').then(m=>m.koreaLand(column,row)).catch(missingScenery),
-      import('./koreaBuildings.js').then(m=>m.koreaBuildings(column,row,x0,z0,span)).catch(missingScenery),
+      import('../worlds/earth/regions/korea/koreaLand.js').then(m=>m.koreaLand(column,row)).catch(missingScenery),
+      import('../worlds/earth/regions/korea/koreaBuildings.js').then(m=>m.koreaBuildings(column,row,x0,z0,span)).catch(missingScenery),
       import('./dprkBoundary.js').then(m=>m.inDprk).catch(missingScenery)
     ]);
   }
@@ -557,6 +557,12 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
             const part=at(u,v);
             if(bore){
               seg.push(route,route.points[i-1]+l*t);
+              // Porta delle Fonti w183962312 supplies this short passage's masonry.
+              if(column===8694&&row===5990&&!rail&&roadClass==='minor'&&path.length===2){
+                const atTip=([px,pz],tx,tz)=>Math.abs((px-x0)*4096/span-tx)<.01&&Math.abs((pz-z0)*4096/span-tz)<.01;
+                if(atTip(path[0],2752,4040)&&atTip(path[1],2755,4041)||
+                   atTip(path[1],2752,4040)&&atTip(path[0],2755,4041))seg.fontiArch=true;
+              }
               if(j===0&&start>0)seg.clipStart=true;
               if(j===n-1&&end<1)seg.clipEnd=true;
               if(rail)(part.tunnelRails??=[]).push(seg);
@@ -1531,7 +1537,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Start any art download alongside vector data, before taking the
     // compact device decode lock. Unrelated tiles never request it.
     const fronts=storefrontName==='oldOakland'?import('./oldOakland.js').catch(missingScenery):
-      storefrontName?import('./streetPilot.js').catch(missingScenery):null;
+      storefrontName?import('../worlds/earth/streets/streetPilot.js').catch(missingScenery):null;
     // Fetch only the first batch alongside the tile. Installation continues
     // independently of street loading, stopping as soon as the tile retires.
     let batches,regional;
@@ -1645,7 +1651,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         // Hoover Tower is on the tile east of Main Quad. Resolve its envelope
         // before baking either skyline so the wide plinth never fills the shaft.
         if(i===2632&&j===6352){
-          const art=await import('./stanford.js').catch(missingScenery);
+          const art=await import('../worlds/earth/regions/us/stanford/stanford.js').catch(missingScenery);
           if(t.controller.signal.aborted)return;
           if(art)art.hoover(result,Object.assign(projection(),{ox,oz,span}));
         }
@@ -1703,18 +1709,18 @@ export function streets(scene,ground,inside,build,refresh,frame){
             }):
           i===2621&&j===6331?import('./anthropicOffice.js').then(m=>(data,frame,key)=>m.anthropicOffice(data,frame,false,key)):
           i===2642&&j===6358?import('./valleyFair.js').then(m=>m.valleyFair):
-          i===2631&&j===6351?Promise.all([import('./stanfordShopping.js'),import('./stanfordGarden.js')])
+          i===2631&&j===6351?Promise.all([import('../worlds/earth/regions/us/stanford/stanfordShopping.js'),import('../worlds/earth/regions/us/stanford/stanfordGarden.js')])
             .then(([shops,walk])=>(data,frame,key)=>{
               shops.shoppingCenter(data,frame);
               walk.gardenWalk(data,frame,key);
             }):
-          i===2631&&j===6352?import('./stanford.js').then(m=>m.stanford):
+          i===2631&&j===6352?import('../worlds/earth/regions/us/stanford/stanford.js').then(m=>m.stanford):
           i===3929&&j===6080?import('./ames.js').then(m=>m.ames):
           i===3930&&j===6080?import('./cattHall.js').then(m=>m.cattHall):
           i===2651&&j===6288?import('./davis.js').then(m=>m.davis):
           i===2815&&j===6537?import('./caltech.js').then(m=>m.caltech):
-          i===2808&&j===6543?import('./losAngeles.js').then(m=>m.bovard):
-          i===2801&&j===6540?import('./losAngeles.js').then(m=>m.royce):null;
+          i===2808&&j===6543?import('../worlds/earth/regions/us/los-angeles/losAngeles.js').then(m=>m.bovard):
+          i===2801&&j===6540?import('../worlds/earth/regions/us/los-angeles/losAngeles.js').then(m=>m.royce):null;
         if(detail){
           const apply=await detail.catch(missingScenery);
           if(t.controller.signal.aborted)return;
@@ -2269,8 +2275,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const ridingRoad=autos.service.fleet.some(c=>c.inBore&&(c.occupied||c.rider));
     if(passage&&Math.hypot(x-passage.x,z-passage.z)>4)passage=null;
     const tunnel=traffic.tunnel||ridingRoad||!!passage;
-    bores.update(blocks,x,z,generation,!!passage||ridingRoad||(!traffic.named&&traffic.tunnel));
     surfaceView(tunnel);
+    bores.update(blocks,x,z,generation,!!passage||ridingRoad||(!traffic.named&&traffic.tunnel),!!tunnel);
     // Use the same lower-cost mapped facades on a passenger bus. Keep
     // them during traffic-light stops to avoid rebuilding each intersection.
     const onBus=autos.service.fleet.some(car=>car.passenger&&car.occupied);
@@ -3422,8 +3428,15 @@ export function footprint(h,ground){
 // Keep tunnel geometry independent of surface blocks. The surrounding
 // ground and buildings can be culled without losing the tunnel itself.
 function tunnelView(scene){
-  let mesh,bx,bz,version,mode,used;
+  let mesh,bx,bz,version,mode,hiddenSurface,used;
   const pose=new T.Object3D(),color=new T.Color();
+  let arch,visibleArch=false;
+  function mountedFonti(){
+    let node=arch;
+    while(node&&node.visible&&node!==scene)node=node.parent;
+    if(node!==scene||!scene.visible)return false;
+    return arch.children.some(m=>m.visible&&m.isInstancedMesh&&m.count>0);
+  }
   function draw(s,rail,x,z,inside){
     if(!s.profile)return;
     const [u,v,dx,dz,w,,,route,t]=s;
@@ -3445,6 +3458,16 @@ function tunnelView(scene){
       pose.position.set(u+(dx*along-dz*side)/len,(a+b)/2+y+(b-a)*along/len,v+(dz*along+dx*side)/len);
       pose.scale.set(l,h,width);pose.updateMatrix();
       mesh.setMatrixAt(used,pose.matrix);mesh.setColorAt(used++,color.set(paint));
+    }
+    // Keep the stock lining whenever surfaceView hides the masonry,
+    // including named transit which uses the exterior bore detail level.
+    if(!rail&&s.fontiArch&&!hiddenSurface){
+      arch=scene.getObjectByName('w183962312');
+      visibleArch=mountedFonti();
+    }
+    if(!rail&&s.fontiArch&&visibleArch){
+      panel(0,-.07,half*2,.25,0x474a54);
+      return;
     }
     if(s.mouth){
       const offset=(s.mouth&1?-1:1)*len/2;
@@ -3483,9 +3506,11 @@ function tunnelView(scene){
         panel(w*(j/lanes-.5),.07,.11,.024,s.road.oneway?0xeeeeeb:0xffc249);
     }
   }
-  function update(blocks,x,z,revision,inside){
-    if(version===revision&&mode===inside&&Math.abs(x-bx)<24&&Math.abs(z-bz)<24)return;
-    bx=x;bz=z;version=revision;mode=inside;used=0;
+  function update(blocks,x,z,revision,inside,hidden=inside){
+    if(version===revision&&mode===inside&&hiddenSurface===hidden&&Math.abs(x-bx)<24&&Math.abs(z-bz)<24&&
+      (!arch||visibleArch===mountedFonti()))return;
+    arch=undefined;visibleArch=false;
+    bx=x;bz=z;version=revision;mode=inside;hiddenSurface=hidden;used=0;
     for(const block of blocks.values())for(const p of block.parts){
       if(p.tunnelRoads)for(const s of p.tunnelRoads)draw(s,false,x,z,inside);
       if(p.tunnelRails)for(const s of p.tunnelRails)draw(s,true,x,z,inside);
@@ -3497,7 +3522,7 @@ function tunnelView(scene){
   }
   function reset(){
     if(mesh){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();mesh=null}
-    version=undefined;
+    version=arch=undefined;visibleArch=false;
   }
   return {update,reset};
 }

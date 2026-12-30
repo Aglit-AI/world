@@ -5,7 +5,7 @@
 // The light on the floor needs no lamp: for every point of the floor the shader looks back along the sun and asks which pane it meets.
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat } from '../../../../anime/look/cohesion.js';
+import { pairMat } from '../../../../characters/look/cohesion.js';
 import { NAVE, GLASS } from './plan.js';
 
 const W = 1024, H = 256, CELL = 192, ROSE = 768;                  // one strip: four windows of 192, then the round one of 256

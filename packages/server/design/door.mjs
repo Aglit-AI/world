@@ -5,11 +5,11 @@
 //   POST /design/ask { hero, wish, now }   -> { job }             409: this player's last wish is still being drawn; 429: enough for today
 //   GET  /design/job?id=<job>      { state: 'waiting', place } | { state: 'drawing' } | { state: 'done', design } | { state: 'no', why }
 //   POST /design/stop { job }      the player does not want it any more
-// A finished design is checked here once more (src/wardrobe/design.js) and once again by every page that shows it.
+// A finished design is checked here once more (src/characters/wardrobe/design.js) and once again by every page that shows it.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { cleanAsk, WHYS } from './form.mjs';
-import { unpack } from '#game/wardrobe/design.js';
+import { unpack } from '#game/characters/wardrobe/design.js';
 
 export const LIMITS = Object.freeze({ line: 6, perDay: 8, allPerDay: 60, waitMs: 8 * 60000, drawMs: 230000, keepMs: 20 * 60000, jobs: 200 });
 const LOOPBACK = ['localhost', '127.0.0.1', '::1', '[::1]'], DAY = 86400000;

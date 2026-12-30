@@ -9,7 +9,7 @@
 // Entrance fit and public room dimensions require site verification.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 const id='cut-unam',name='Centro Universitario de Teatro'
 const survey=[[4262,3572],[4264,3546],[4259,3538],[4266,3538],[4272,3532],[4275,3532],[4276,3529],[4280,3525],[4287,3525],[4290,3527],[4291,3531],[4298,3533],[4306,3543],[4313,3546],[4323,3549],[4334,3548],[4327,3586],[4311,3585],[4304,3589],[4295,3584],[4284,3586],[4285,3577],[4282,3572]]

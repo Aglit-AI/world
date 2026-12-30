@@ -7,8 +7,8 @@
 // behind typeof guards) so it can be imported and tested in Node.
 // See CONTRACT.md for the full API description.
 // =============================================================================
-import { titles } from './title-data.js';
-import { activePerk } from './mount/perks.js';
+import { titles } from './ui/title-data.js';
+import { activePerk } from './mechanics/mount/perks.js';
 import {
   GAME, WORLD, BIOMES, BIOME_IDS, TERRAIN_ZONES, VILLAGE, TEMPLE, UPDRAFTS,
   ELEMENTS, ELEMENT_IDS, REACTIONS, REACTION_BY_PAIR, pairKey,
@@ -16,7 +16,7 @@ import {
   ENEMIES, BOSSES, NPCS, SPEAKERS, QUESTS, GATHER, DAY_PHASES,
   WAYPOINTS, SHRINES, CAMPS, CHESTS, QUEST_OBJECTS, STRUCTURES,
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
-} from './data.js';
+} from './worlds/dwamptopia/content/data.js';
 import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './worlds/dwamptopia/equipment/gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
 import { registerForged } from './worlds/dwamptopia/equipment/gearparts.js';   // pure, data.js only: forged weapons exist again before the bag is read
 import { saveProblem } from './savecheck.js';      // pure, data.js only: strict types, limits and ids (server uses the same)
@@ -263,7 +263,7 @@ const BI = {}; BIOME_IDS.forEach((id, i) => { BI[id] = i; });
 
 /** Terrain grid. heights[iz * (GRID+1) + ix] is the height at x = -HALF + ix*CELL, z = -HALF + iz*CELL. */
 export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0, patch: null, patches: [], open: null };
-TERRAIN.far = null;                 // the wide world outside this square (src/earth/shape.js, WORLD.md)
+TERRAIN.far = null;                 // the wide world outside this square (src/worlds/dwamptopia/geography/lands/shape.js, WORLD.md)
 /** The homestead (HOME.md): the one lot whose land players may shape. Nothing is scattered on it. src/home/ sets TERRAIN.patch
  *  = { x0, z0, x1, z1, at(x, z) -> height, waterAt(x, z) -> depth } while shaped land is live; without it the lot is natural ground. */
 export const HOME_LOT = Object.freeze({ x0: -48, z0: 381, x1: 12, z1: 453 });
@@ -273,7 +273,7 @@ export function patchAt(x, z) {
   if (TERRAIN.patch !== null && inPatch(x, z)) return TERRAIN.patch;
   const ps = TERRAIN.patches;
   for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return p; }
-  return TERRAIN.open === null ? null : TERRAIN.open(x, z);     // shaped stretches of open land, found by grid square (src/build/)
+  return TERRAIN.open === null ? null : TERRAIN.open(x, z);     // shaped stretches of open land, found by grid square (src/buildings/construction/)
 }
 
 const _w = new Float64Array(BIOME_COUNT);

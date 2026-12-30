@@ -1,10 +1,10 @@
 // Amazon Meeting Center, SEA45, 2031 Seventh Avenue, OSM way 379950576.
 // https://interaction19.ixda.org/venues/ — 2019 street and end elevations.
 // The planted field and the rear service strip are at different elevations.
-import {install} from '../seattleFronts.js'
+import {install} from '../../worlds/earth/regions/us/seattle/seattleFronts.js'
 
 import {C,G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {installLifts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
 import {t} from '../../i18n.js'

@@ -26,7 +26,7 @@ import {handmade} from '../handmade.js'
 import {installLifts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='stanford-02-010',name='Stanford Bookstore',bank=id+'-lift'
 const H=4.15,X=15,Z=-22,lip=3,iron='#343536',oak='#aa7143',sand='#d4bf9d',cream='#f0e8d9',red='#91232c'

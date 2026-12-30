@@ -12,8 +12,8 @@
 // OpenFreeMap 14/4686/6268, 20261220. Keep the two ascending forks and
 // the open east lawn. No axial road. Cloth size and wind are illustrative.
 import * as T from 'three';
-import {addBench} from '../benches.js';
-import {box,round} from '../climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {box,round} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {east} from './washingtonPlan.js';
 
@@ -84,6 +84,7 @@ export function grounds({x,z,ground,parent,store,offset}){
     kit.rod('#8c8985',[u,y-.17,v],[u,y+.095,v],.185);
     kit.rod('#c1c5c9',[u,y+.095,v],[u,top,v],.082,true);
     kit.bead('#cbb06c',u,top+.083,v,.106);
+    store.add(round(X+u,Z+v,.185,offset.y+y-.17,offset.y+y+.095,'smooth',{noGrip:true}));
     store.add(round(X+u,Z+v,.091,offset.y+y-.17,offset.y+top,'smooth',{noGrip:true}));
     const start=positions.length/3;
     for(let j=0;j<=3;j++)for(let k=0;k<=12;k++){

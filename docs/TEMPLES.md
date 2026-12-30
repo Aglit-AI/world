@@ -1,6 +1,6 @@
 # Temples and world bosses
 
-Team Temples. Code lives in `src/worlds/dwamptopia/adventure/temples/` and `src/worldboss/`. Shared files only get small hooks.
+Team Temples. Code lives in `src/worlds/dwamptopia/adventure/temples/` and `src/worlds/dwamptopia/battles/worldboss/`. Shared files only get small hooks.
 Everything here is our own design; other games are a reference for the genre only.
 
 ## Rules we keep

@@ -1,6 +1,6 @@
 import {installed} from './outline.js';
 import {landmarkDetail,streetWindow} from './landmarkDetail.js';
-import {houseDistrict,sameHouse} from '../worlds/earth/architecture/houseDistricts.js';
+import {houseDistrict,sameHouse} from '../buildings/architecture/houseDistricts.js';
 import {durantBuildings} from './durantBuildings.js';
 import {outline} from './outline.js';
 import {berkeleySignals} from '../worlds/earth/regions/us/berkeley/berkeleySignals.js';
@@ -16,7 +16,7 @@ export function visitEvidence(){
   return archive??=import('./arrivalEvidence.js').catch(()=>null);
 }
 import {Color} from 'three';
-import {nearbyFinish} from '../worlds/earth/architecture/architecture.js';
+import {nearbyFinish} from '../buildings/architecture/architecture.js';
 import {identity} from './details.js';
 import {tenant} from './shops.js';
 

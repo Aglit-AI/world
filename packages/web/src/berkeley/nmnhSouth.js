@@ -4,7 +4,7 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {box} from '../climb/solids.js';
+import {box} from '../mechanics/climb/solids.js';
 
 // Existing portico rhythm. Keep the cross wall at 12 m and end pier solid.
 export const mallBays=[-8.97,-5.51,5.51,8.97,15.89,19.35,22.81,26.27,29.73,33.19];

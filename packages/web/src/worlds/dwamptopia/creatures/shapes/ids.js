@@ -6,7 +6,7 @@
 import { ENEMIES } from '../../content/data.js';
 import { KIND_IDS } from '../monsters/heights/kinds.js';
 import { FOUNDERS, MARKET_NAMES } from '../../geography/lands/residents.js';
-import { cleanLook } from '../../../../pet/look.js';
+import { cleanLook } from '../../../../pets/look.js';
 
 // Story characters and the people registered after terrain creation. The relay must know
 // every permitted id even before the client loads the corresponding costume or dialogue.

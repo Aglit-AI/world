@@ -43,7 +43,7 @@ for(let side of [-1,1]){
   for(let z=-D/2;z<D/2;){let e=Math.min(D/2,z+a.block*(.7+.72*rnd()));box(stone(),side*(W/2+.018),y,(e+z)/2,.07,a.course-.012,e-z-.012);z=e}
  }
  for(let z of [-5.76,-3.2,0,3.2,5.76]){
-  for(let k=0;k<25;k++){let u=PI*(k+.5)/25;box(z>5||z< -5?stone():'#8b7966',2.17*cos(u),H+2.17*sin(u),z,.35,.281,.31,u)}
+  for(let k=0;k<25;k++){let u=PI*(k+.5)/25,color=Math.abs(z)>5?stone():'#8b7966';if(side===-1)box(color,2.17*cos(u),H+2.17*sin(u),z,.35,.281,.31,u)}
   box(a.trim,side*2.17,H/2,z,.35,H,.29)
  }
  for(let [x,y,w,h] of a.windows){

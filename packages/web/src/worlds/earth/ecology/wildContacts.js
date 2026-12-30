@@ -1,8 +1,8 @@
-import {examine} from '../../../speciesExam.js';
+import {examine} from '../../../journal/speciesExam.js';
 import * as T from 'three';
 import {G,C,emit} from '../../../core.js';
-import { observeSpecies, speciesName } from '../../../fieldLabels.js';
-import { journalName } from '../../../animalIdentity.js';
+import { observeSpecies, speciesName } from '../../../journal/fieldLabels.js';
+import { journalName } from '../../../journal/animalIdentity.js';
 
 import {nativeSpecies} from './wildlifeModels.js';
 

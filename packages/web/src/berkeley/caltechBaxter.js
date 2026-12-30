@@ -3,7 +3,7 @@
 // wheelchair transfer into the house. Do not create a ticket office.
 import {panelMount} from './caltechPanel.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {LANTERN} from '../characters/look/palette.js';
 
 export const ramoSouth=[4064,1264],baxterWest=[4034+118/183,1146];
 const grounds=new WeakMap();

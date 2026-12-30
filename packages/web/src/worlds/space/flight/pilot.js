@@ -2,7 +2,7 @@ import {visibleDeep} from '../sky/deepSky.js';
 import {hasSurface} from '../surfaces/surface.js';
 import {envelope,photosphere} from '../sky/cloudDeck.js';
 import {mu,LIGHT_SPEED} from '../astronomy/physical.js';
-import {flightSpeed,descentSpeed} from '../../../pet/travel.js';
+import {flightSpeed,descentSpeed} from '../../../pets/travel.js';
 import * as T from 'three';
 import {LY,position,sightline,projectGlobe,globe,dispose} from '../objects/models.js';
 import {radiusOf} from '../sky/sky.js';

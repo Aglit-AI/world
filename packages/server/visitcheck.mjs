@@ -3,7 +3,7 @@
 // bad records and strangers' tricks. Measures what a full house costs. Prints one line per check and exits 1 if anything failed.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES } from '#game/data.js';
+import { HEROES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, PF, encodeState, decodeSnapshot } from '#game/net/protocol.js';
 import { HOME_LOT } from '#game/core.js';
 

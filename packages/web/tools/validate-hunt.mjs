@@ -1,13 +1,13 @@
 // Hunt data integrity check. Run: node tools/validate-hunt.mjs [-v]   (exit code 1 on any error)
 // Checks huntdata.js against itself, against data.js / core.js, and against the real terrain.
 import { readFileSync } from 'node:fs';
-import * as D from '../src/data.js';
+import * as D from '../src/worlds/dwamptopia/content/data.js';
 import * as core from '../src/core.js';
 const itemsBefore = Object.keys(D.ITEMS).length, weaponsBefore = Object.keys(D.WEAPONS).length;
-const H = await import('../src/huntdata.js');
+const H = await import('../src/worlds/dwamptopia/creatures/huntdata.js');
 const verbose = process.argv.includes('-v');
 // the systems layer (blocks, parry) cuts four quarries into the terrain at boot: check against the world as it will be
-let S = null; try { S = await import('../src/systems/data.js'); } catch { /* not there: plain terrain */ }
+let S = null; try { S = await import('../src/mechanics/systems/data.js'); } catch { /* not there: plain terrain */ }
 const PITS = (S && S.QUARRIES && !process.argv.includes('--plain')) ? S.QUARRIES : [];
 for (const q of PITS) if (!D.TERRAIN_ZONES.some((t) => t.id === q.id)) D.TERRAIN_ZONES.push({ type: 'flat', id: q.id, x: q.x, z: q.z, r: q.r, fall: q.fall, h: q.h });
 const inPit = (x, z, pad) => PITS.some((q) => Math.abs(x - q.x) < 9 + pad && Math.abs(z - q.z) < 9 + pad);
@@ -162,7 +162,7 @@ for (const m of H.MARKS) for (const q of m.need) if (!H.HUNTS[q] || !H.HUNTS[q].
 { let mark = 1; const done = new Set(); for (let g = 0; g < 30; g++) { for (const id of H.HUNT_IDS) { const n = H.HUNTS[id].needs; if ((n.mark || 1) <= mark && (n.done || []).every((q) => done.has(q))) done.add(id); } for (const m of H.MARKS) if (m.mark === mark + 1 && m.need.every((q) => done.has(q))) { mark = m.mark; break; } } if (mark !== 4 || done.size !== H.HUNT_IDS.length) E('progression stalls at mark ' + mark + ' with ' + done.size + ' writs done'); }
 for (const id of H.BEAST_IDS) if (!H.HUNT_IDS.some((w) => H.HUNTS[w].beast === id && !H.HUNTS[w].hard)) E('no writ for ' + id);
 for (const id in H.MODIFIERS) for (const t of H.MODIFIERS[id].set.tools || []) if (!H.HUNT_TOOLS[t]) E('modifier tool ' + id);
-{ const input = src('input.js'); for (const k in H.HUNT_KEYS) { const c = H.HUNT_KEYS[k]; const m = new RegExp("(case|===) *'" + c + "'|" + c + ": *'").exec(input); if (m && c !== 'Tab') W('key ' + c + ' appears in input.js: ' + m[0]); } }
+{ const input = src('mechanics/controls/input.js'); for (const k in H.HUNT_KEYS) { const c = H.HUNT_KEYS[k]; const m = new RegExp("(case|===) *'" + c + "'|" + c + ": *'").exec(input); if (m && c !== 'Tab') W('key ' + c + ' appears in input.js: ' + m[0]); } }
 for (const id in H.HUNT_MUSIC) { const c = H.HUNT_MUSIC[id]; if (D.MUSIC_CUES[id] !== c || !D.SCALES[c.scale]) E('music cue ' + id); }
 // names that must never appear (other games' vocabulary)
 { const t = src('worlds/dwamptopia/creatures/huntdata.js').toLowerCase(); for (const b of ['wyvern', 'palico', 'felyne', 'scoutfl', 'astera', 'elder dragon', 'zenny', 'hunter rank', 'charge blade', 'switch axe', 'insect glaive', 'hunting horn', 'gunlance', 'whetstone', 'mega potion', 'shock trap', 'flash pod', 'dung', 'rathal', 'monster hunter', 'poogie', 'plunderblade']) if (t.includes(b) && b !== 'whetstone') E('forbidden word in huntdata: ' + b); }

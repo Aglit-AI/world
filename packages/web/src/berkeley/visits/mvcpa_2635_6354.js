@@ -18,11 +18,11 @@
 // sizes and rear limit estimated. No surveyed heights or Street View.
 // No ticketed hall, internal balcony stair, lift or backstage access claimed.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
-import {doorLeaf} from '../../climb/solids.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {doorLeaf} from '../../mechanics/climb/solids.js'
+import {roomContains} from '../../maps/submaps/access.js'
 import {t} from '../../i18n.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='mvcpa',name='Mountain View Center for the Performing Arts',entryId='mvcpa-plaza'
 const pale='#f4e4ca',rose='#c37858',green='#2a524a',brass='#c39559',oak='#905536'

@@ -1,13 +1,13 @@
-import {roomContains} from '../submaps/access.js';
+import {roomContains} from '../maps/submaps/access.js';
 // Playable reception spaces in the game. The façades supply the real sill,
 // address and glass dimensions. Third Street shares the exterior frame.
 import * as T from 'three';
 import {t} from '../i18n.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {Group,PointLight} from 'three';
 import {G,emit} from '../core.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 

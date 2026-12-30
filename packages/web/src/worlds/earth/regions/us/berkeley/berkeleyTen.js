@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as leafBox} from '../../../../../climb/solids.js';
+import {box as leafBox} from '../../../../../mechanics/climb/solids.js';
 // Berkeley survey exterior details. Names + centre + rim count bind each
 // drawing to one model.json building. Keep survey geometry, grade and roofs.
 // Campus entrance references: https://dac.berkeley.edu/navigating-cal/buildings
@@ -256,7 +256,8 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
         }
       }
     }
-    const lintel=bottom+h+.36;
+    const lintel=id===47&&primary&&b.arrivalDoor?.id==="campus-slot-47/arrival"&&Number.isFinite(b.arrivalDoor.cut?.hi)
+      ? Math.max(bottom+h+.36,b.arrivalDoor.cut.hi+.255) : bottom+h+.36;
     block(0,lintel,.18,width+.59,.49,.4,classic?cream:frame);
     if(primary){
       const label=id===94?'CHOU HALL':id===120?'CHEIT HALL':b.name.toUpperCase();

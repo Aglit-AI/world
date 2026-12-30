@@ -9,7 +9,7 @@
 // grade and door mechanics interpreted. Partial Second Level escalator bay only.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q1620553',name='Hirshhorn Museum and Sculpture Garden'
 const sides=[-1,1],pi=Math.PI,cos=Math.cos,sin=Math.sin
@@ -38,9 +38,37 @@ export function apply(data,frame,key,i,j){
     if(Math.hypot(x-mx,z-mz)>19||r.some(([u,v])=>Math.abs(Math.hypot(u-x,v-z)-35.2)>1.8))continue
     candidates.push({h,x,z})
   }
+  // Match only the known seven-piece assembly in relative tile units.
+  const replaced=new Set()
+  if(candidates.length===2){
+    const ring=candidates.find(c=>c.h.rim.length===2)
+    if(!ring)return
+    const [a,b]=ring.h.rim[0][0]
+    const signature=r=>r.map(([x,z])=>[Math.round((x-a)*4096/frame.span),Math.round((z-b)*4096/frame.span)].join(',')).join(' ')
+    const expected=new Set([
+      '127,63 123,65 112,78 101,64 103,63 108,63 105,65 112,74 123,63 114,57 111,59 112,55 114,53',
+      '113,-32 115,-28 128,-16 115,-6 113,-8 113,-13 116,-10 124,-17 114,-28 107,-19 109,-16 105,-17 103,-18',
+      '34,76 32,73 19,61 33,51 34,53 34,58 32,55 23,61 34,73 40,64 38,61 42,61 44,63',
+      '21,-18 25,-20 36,-33 46,-20 45,-18 40,-18 42,-20 36,-29 25,-18 34,-12 36,-14 36,-9 34,-8',
+      '44,63 49,57 60,62 72,64 85,62 95,57 112,78 96,86 73,90 51,86 34,76',
+      '0,0 11,-22 28,-39 50,-49 77,-52 89,-50 105,-45 121,-34 134,-20 143,-3 147,16 147,34 143,52 134,68 122,81 107,91 91,97 74,100 57,99 41,93 23,82 8,65 -1,45 -4,24',
+    ])
+    if(!expected.has(signature(ring.h.rim[0]))||ring.h.rim[0].length!==24)return
+    if(signature(ring.h.rim[1])!=='110,30 110,14 107,5 102,-2 94,-9 85,-14 75,-16 64,-16 54,-12 45,-5 39,3 35,13 34,24 35,34 40,43 46,51 54,56 63,60 73,61 83,59 92,56 104,44'||ring.h.height!==26||ring.h.lift!==5)return
+    for(const h of houses){
+      if(h===ring.h||h.rim?.length!==1||!expected.delete(signature(h.rim[0])))continue
+      const n=h.rim[0].length
+      if(h.name||h.metadata||h.campusArt||h.authored||h.protected||h.detailTier<=1||h.coverageTier<=1||
+        h.model||h.part||h.tiered||h.profile||h.residence||h.inferred||h.anchor||
+        h.lift!==(n===24?5:0)||h.height!==(n===24?25:n===11?7.25:5))return
+      replaced.add(h)
+    }
+    if(expected.size||!candidates.some(c=>replaced.has(c.h)))return
+    candidates.splice(0,2,ring)
+  }
   if(candidates.length!==1)return
   const [{h:host,x:cx,z:cz}]=candidates
-  if(host.campusArt||host.authored||host.protected||host.detailTier===1||host.model||
+  if(host.campusArt||host.authored||host.protected||host.detailTier<=1||host.coverageTier<=1||host.model||
     host.part||host.tiered||host.profile||host.residence||host.inferred||host.rim.length>2||
     host.lift>5||!(host.height>=10))return
   const [outer,hole]=host.rim
@@ -51,7 +79,7 @@ export function apply(data,frame,key,i,j){
     if(hole.length<10||!inside(hole,cx,cz)||hole.some(([x,z])=>Math.abs(Math.hypot(x-cx,z-cz)-17.53)>2))return
   }else if(!labelled)return
   // A second ground building or modeled lobby needs its own reconciliation.
-  if(houses.some(h=>h!==host&&h.rim?.[0]&&(inside(h.rim[0],cx,cz+25)||
+  if(houses.some(h=>h!==host&&!replaced.has(h)&&h.rim?.[0]&&(inside(h.rim[0],cx,cz+25)||
     h.rim[0].some(([x,z])=>Math.hypot(x-cx,z-cz)<36&&Math.hypot(x-cx,z-cz)>13))))return
   // Only an explicitly named solid disk can receive the documented void.
   const court=hole||outer.map(([x,z])=>[cx+(x-cx)*115/231,cz+(z-cz)*115/231]).reverse()
@@ -401,11 +429,23 @@ export function apply(data,frame,key,i,j){
       footprint:(x,z)=>apron(x-offset.x-cx,z-offset.z-cz),
       sampleTop:(x,z)=>offset.y+grade(x-offset.x-cx,z-offset.z-cz,surface)
     })
+    // Extend only the four piers below grade, keeping the soffit fixed.
+    const drops=new Map()
     for(const p of pieces){
+      if(p.w===6&&p.d===11&&p.h===H){
+        let drop=0
+        for(let i=-3;i<=3;i+=.5)for(let j=-5.5;j<=5.5;j+=.5){
+          const [x,z]=turn(p.x,p.z,p.a,i,j)
+          drop=Math.max(drop,floor-g(cx+x,cz+z)+.04)
+        }
+        drops.set(p,drop)
+        k.box(cx+p.x,floor+p.y-drop/2,cz+p.z,p.w,p.h+drop,p.d,p.a,p.color)
+        continue
+      }
       if(p.color==='glass')mesh(root,plane,glass,p.x,p.y,p.z,p.w,p.h,1,p.a)
       else k.box(cx+p.x,floor+p.y,cz+p.z,p.w,p.h,p.d,p.a,p.color)
     }
-    for(const p of blocks)hit(p.x,p.z,p.w,p.d,p.a,p.y-p.h/2,p.y+p.h/2)
+    for(const p of blocks)hit(p.x,p.z,p.w,p.d,p.a,p.y-p.h/2-(drops.get(p)||0),p.y+p.h/2)
     for(const m of motors){
       for(const b of m.blades){
         const group=b.group=new T.Group()
@@ -565,6 +605,7 @@ export function apply(data,frame,key,i,j){
       if(feet<-.45||feet>H-.08)return
       return {name,id:'1',room:flight?'Escalator':'Lobby',plans,x,z,obstacles,planAngle:0,outline:true}
     }}
+  if(replaced.size)for(const cell of data.cells.values())cell.houses=cell.houses.filter(h=>!replaced.has(h))
   Object.assign(host,handmade,{name,anchor:door,campusArt:art,rim:[outer,court],
     lift:0,shape:'flat',pitched:false,colour:pink})
 }

@@ -9,7 +9,7 @@ const stone=["#beac92","#a4927e","#a59479","#caba9c","#af9077"]
 const layout=[["P","Terraza",4.22,[["Terraza",-11.25,3.4,22.5,3.9]],[[0,7.3,8,0]]],["T","Chichanchob",5.03,[["Vestíbulo",-7.35,0.1,14.7,2.7],["Cámara poniente",-7.35,-3.3,4.5,2.85],["Cámara central",-2.32,-3.3,4.64,2.85],["Cámara oriente",2.85,-3.3,4.5,2.85]],[[-5,3.1,1.34,0],[-5,-0.175,1.18,0],[0,3.1,1.34,0],[0,-0.175,1.18,0],[5,3.1,1.34,0],[5,-0.175,1.18,0]]]]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -65,7 +65,7 @@ export function apply(data,frame,key,i,j){
     let best
     for(const f of state.walk){
       const t=f(x,z,y)
-      if(t!=null&&abs(y-t)<1.12&&(best==null||abs(y-t)<abs(y-best)))best=t
+      if(t!=null&&abs(y-t)<1.12&&(best==null||t>best))best=t
     }
     if(best!=null)return state.Y+best
   }

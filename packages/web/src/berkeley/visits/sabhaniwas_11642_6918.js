@@ -9,9 +9,9 @@
 // paving, door travel, benches, painted details and display positions.
 import {G} from '../../core.js'
 import {locale,t} from '../../i18n.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {bindVisitSlab} from '../terrain.js'
 const id='sabhaniwas',name='Sabha Niwas · Diwan-e-Aam',ends=[-1,1]
 const cream='#f2dfbf',rose='#ba6852',tile='#deb48a',wine='#842c32',ink='#38292a',

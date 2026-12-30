@@ -1,8 +1,8 @@
 // Rebuild the small settlement exceptions from a GeoNames cities15000 export.
 // https://download.geonames.org/export/dump/ • CC BY 4.0
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
-import {roadLocation} from '../src/berkeley/trafficWorld.js';
-import {buildingRegion} from '../src/berkeley/buildingRegions.js';
+import {roadLocation} from '../src/worlds/earth/streets/traffic/trafficWorld.js';
+import {buildingRegion} from '../src/buildings/architecture/buildingRegions.js';
 const file=new URL('./_local/workspace/generated/',import.meta.url);
 const cities=readFileSync(process.argv[2],'utf8').trimEnd().split('\n').map(s=>{
  const [id,name,,,lat,lon,,type,code,,,,,,pop]=s.split('\t');

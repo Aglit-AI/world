@@ -1,7 +1,7 @@
 // OBIS geohash precision 3. These are coarse presence cells, not individual
 // animals or an abundance estimate. Depth samples are a separate filter.
 import {cellAt} from '../../../wildlife/grid.js';
-import {readPage} from '../../../speciesReader.js';
+import {readPage} from '../../../journal/speciesReader.js';
 // Finer OBIS cells for registered bottom dwellers. Loaded only for
 // a dive or an explicit species distribution lookup.
 export async function bottomGrid(signal,loc){

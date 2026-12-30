@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -270,6 +270,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     wall(s*1.44,3.42,.56,.89,H,H+2.85)
     block(s*1.44,H+2.96,3.42,.81,.212,1.02,light)
     block(s*3.83,H+1.41,2.973,.28,2.82,.35,pick(old))
+    hit(s*3.83,2.973,.28,.35,H,H+2.82)
   }
   // Weathered stone table and decorative blocks. The shallow carved patterns
   // evoke the surviving block reliefs, without assigning a text to this room.

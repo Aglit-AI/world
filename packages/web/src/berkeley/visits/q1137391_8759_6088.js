@@ -21,7 +21,7 @@
 import {ShapeUtils,Vector2} from 'three'
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q1137391',name='Basilica di Santa Maria in Trastevere'
 const ivory='#ead9b9',ash='#aaa197',gold='#d7a34a',iron='#3e403e',stone='#d3bfa2'

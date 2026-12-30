@@ -28,10 +28,10 @@
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {roomContains} from '../../submaps/access.js'
-import {addBench} from '../../benches.js'
-import {doorLeaf} from '../../climb/solids.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {roomContains} from '../../maps/submaps/access.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {doorLeaf} from '../../mechanics/climb/solids.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const name='Mountain View Public Library',id='mvlibrary'
 const half=1.2,head=2.76,H=4.4,split=4,east=13,back=-11

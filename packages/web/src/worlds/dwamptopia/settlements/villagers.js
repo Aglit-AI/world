@@ -9,16 +9,16 @@
 // Everything is measured from the skeleton (marks), so a design fits any of the bases.
 // =============================================================================
 import * as THREE from 'three';
-import { specialBody, roadFigure } from '../../../anime/roadfriends.js';
-import { softBrows } from '../../../anime/look/faces.js';
+import { specialBody, roadFigure } from '../../../characters/roadfriends.js';
+import { softBrows } from '../../../characters/look/faces.js';
 import { G } from '../../../core.js';
-import { compactGraphics, busyFrames } from '../../../quality/index.js';
-import { createVrmHero, registerCostume, takeOff } from '../../../anime/vrmhero.js';
-import { giveStand, releaseStand, useMaker, prepareStands } from '../../../anime/line/stand.js';
-import { drop } from '../../../anime/line/line.js';
-import { lookAround } from '../../../anime/line/check.js';
-import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from '../../../anime/garments.js';
-import { headSize, celLook, hairLine, drawEyes, lashes, face, blush, mood, lock, torsoMap, colliders, hang, belt, boots, block, normal, scarfTail, furRegion, fur, lampMark } from '../../../anime/costumes.js';
+import { compactGraphics, busyFrames } from '../../../rendering/quality/index.js';
+import { createVrmHero, registerCostume, takeOff } from '../../../characters/vrmhero.js';
+import { giveStand, releaseStand, useMaker, prepareStands } from '../../../characters/line/stand.js';
+import { drop } from '../../../characters/line/line.js';
+import { lookAround } from '../../../characters/line/check.js';
+import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from '../../../characters/garments.js';
+import { headSize, celLook, hairLine, drawEyes, lashes, face, blush, mood, lock, torsoMap, colliders, hang, belt, boots, block, normal, scarfTail, furRegion, fur, lampMark } from '../../../characters/costumes.js';
 
 const PI = Math.PI, TAU = PI * 2, CREAM = '#fff3dc', GOLD = '#e0ad48', at = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
 // bases: F grown woman, M grown man, G slight figure (its own cloth is hidden, everything is cut from the body)

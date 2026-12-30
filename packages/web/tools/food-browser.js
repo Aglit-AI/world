@@ -1,6 +1,6 @@
 import {inventory} from './food-inventory.js';
-import {recipe,words,families} from '../src/foodCatalog.js';
-import {foodViewer} from '../src/foodModels.js';
+import {recipe,words,families} from '../src/worlds/earth/food/foodCatalog.js';
+import {foodViewer} from '../src/worlds/earth/food/foodModels.js';
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString('en');

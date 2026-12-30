@@ -1,4 +1,4 @@
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // Section shapes and bearings are original approximations. Local +z faces the viewer.
 export function southern({id,x,z,work},ground,{box,quad,tri,parent},store,offset){

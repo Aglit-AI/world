@@ -2,7 +2,7 @@ import {occupantHeight,driverName} from './traffic/trafficCulture.js';
 import {wardrobeKey,trafficLook} from './traffic/trafficLooks.js';
 import * as T from 'three';
 import {G} from '../../../core.js';
-import {buildVillager,buildHumanoid} from '../../../player.js';
+import {buildVillager,buildHumanoid} from '../../../characters/player.js';
 import {narrow} from './roadVehicles.js';
 
 // Traffic residents share the same wardrobe, rig, face and animation queue

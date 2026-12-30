@@ -1,7 +1,7 @@
 // Derived roof paint only. No imagery, plans or polygon coordinates in
 // the packs. Resolve the source key with tools/building-sources.mjs.
 import {roofTiles} from './roofTiles.js';
-import {acceptsRoofPhoto} from '../worlds/earth/architecture/roofs/roofPatch.js';
+import {acceptsRoofPhoto} from '../buildings/architecture/roofs/roofPatch.js';
 // On-disk codes are stable. Append sources and never renumber them.
 // RPF1 contains USGS only. RPF2 stores a source byte after the count.
 export const providers=Object.freeze(['USGS','IGN','GSI','pdok','pnoa','swissimage']);

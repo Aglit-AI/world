@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as walkSolid} from '../climb/solids.js';
+import {box as walkSolid} from '../mechanics/climb/solids.js';
 import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
 
 // Metres. Local +Z faces the visitor before frame rotation. Profiles, surface
@@ -336,7 +336,7 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(const k of [.11,.82])beam(p(0,k),p(1,k),.026,rail,.026,6);
       for(let j=sharedStart?1:0;j<=n;j++){
         const t=j/n,w=j===0||j===n?.045:.014;
-        beam(p(t,.035),p(t,.93),w,rail,w,5);
+        beam(p(t,-.005),p(t,.93),w,rail,w,5);
       }
     }
     // BGPA State War Memorial west approach, Anzac_Memorial.jpg (2021).
@@ -409,7 +409,7 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       block(s*6.36,1.881,7.683,.119,.119,.08,bronze);
       const u=s*5.53;
       pickets(u,7.84,u,5.68,.13,1.255,14);
-      pickets(u,5.68,u,3.14,1.255,1.255,15);
+      pickets(u,5.68,u,3.14,1.255,1.255,15,true);
       contact(u,4.41,.1,2.54,2.185);
       for(let j=0;j<7;j++)contact(u,toe-(j+.5)*run,.1,run,1.06+(j+.5)*rise);
       disk(s*6.26,4.46,2.218,10.34,.057,rail,.035,8);
@@ -1409,7 +1409,7 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       pebble(-.052+s*.085,2.219,.153+s*.014,.039,.024,.026,wear,s*.21);
       pebble(-.031+s*.142,2.233,.021,.024,.047,.033,bronze);
     }
-    contact(0,0,2.09,2.14,.397);
+    for(let j=0;j<3;j++)contact(0,-.173*j,2.08,2.138-.346*j,.132*(j+1));
     post(0,0,.517,2.43);
   }else if(id==='perth-ore-obelisk'){
     disk(0,0,-.14,.32,1,dark,.95,30);

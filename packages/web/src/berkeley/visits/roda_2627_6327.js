@@ -26,8 +26,8 @@
 // wardrobe use a fitted layout. See the venue guide pp8–9 for the program.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {bindVisitSlab} from '../terrain.js'
 const ref=[[23.17,49.35],[-7,54.07],[-7.94,49.82],[0.54,48.41],[-2.28,29.55],[-3.7,27.67],[-7.94,28.61],[-7,38.98],[-15.01,40.4],[-12.65,55.48],[-43.77,60.67],[-49.89,22.48],[18.93,12.58]]
 const id='roda',name='Berkeley Rep · Roda Theatre',source='https://www.berkeleyrep.org/media/gfkdsuai/facility_use.pdf#page=6'

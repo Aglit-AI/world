@@ -7,7 +7,7 @@ import {bookSpines} from './bookSpines.js';
 // https://www.openstreetmap.org/relation/94099 (2024, building only). All interior dimensions estimated.
 // All positions relative to VLSB's public north entrance. No second shell.
 import * as T from 'three';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {axis,mouth,clear,lift,ids,rise,stairs,publicPCs,carrels,stationZ,groupBays,groupFront,groupClear} from './koshlandPlan.js';

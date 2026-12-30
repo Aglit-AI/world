@@ -3,9 +3,9 @@
 // hundred of them cost the computer nothing per picture. Stones are a second draw call and bounce once.
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { GLSL } from '../../../../anime/look/palette.js';
-import { LOOK } from '../../../../anime/look/hooks.js';
-import { toonMat } from '../../../../toon.js';
+import { GLSL } from '../../../../characters/look/palette.js';
+import { LOOK } from '../../../../characters/look/hooks.js';
+import { toonMat } from '../../../../rendering/toon.js';
 import { rich, calm } from './set.js';
 
 const MOST = 260, STONES = 36, PUFF = 0, SPARK = 1, EMBER = 2;

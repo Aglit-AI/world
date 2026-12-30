@@ -2,10 +2,10 @@
 // Circle wing and the west solar screen are different elevations of the
 // same building. See studios.com/uc-berkeley-campbell-hall.html and UCOP's
 // Campbell Hall Replacement drawings for the section and materials.
-import {box as solid,round} from '../climb/solids.js';
+import {box as solid,round} from '../mechanics/climb/solids.js';
 
 import {scienceDoor,mountArrival} from './foyerVenues.js';
-import {glazedBlocks} from '../worlds/earth/architecture/glassOpenings.js';
+import {glazedBlocks} from '../buildings/architecture/glassOpenings.js';
 
 export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
   const [x0,z0]=b.rim[0][0], [x1,z1]=b.rim[0][8];
@@ -124,7 +124,11 @@ export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offse
   for(let j=0;j<4;j++)windows(south,2.98+j*3.29,0,5,1.7);
   east(23.28,31.07,26.7,.23,.09,.55,cream);
   south(23.4,31.07,11.28,.23,.09,.55,cream);
-  for(let i=0;i<8;i++)north(3.165+i*3.05,20.32,.037,23,.067,.041,ash);
+  for(let i=0;i<8;i++){
+    // Stop the bay strip above the moving leaf and its transom.
+    const bottom=i===5?Math.max(8.82,sill+3.165):8.82;
+    if(bottom<31.82)north(3.165+i*3.05,(bottom+31.82)/2,.037,31.82-bottom,.067,.041,ash);
+  }
   north(14.45,31.37,28.98,.18,.16,.36,cream);
   for(let i=0;i<9;i++)north(1.64+i*3.05,32.38,2.61,.86,.02,.14,seam);
 

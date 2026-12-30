@@ -3,7 +3,7 @@
 // Stage 1: wind-carved stones rise round the ridge. Stage 2: boulders fly. Stage 3: a wall of wind closes the ring.
 import { G, heightAt } from '../../../../core.js';
 import * as epic from '../epic/index.js';
-import { toonMat, addOutline, instancedOutline, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, instancedOutline, mergeGeometries } from '../../../../rendering/toon.js';
 import { THREE, part } from './clay.js';
 import { horn, sap, along, veins, wind, plenty, calm, inTheWay } from './grown.js';
 

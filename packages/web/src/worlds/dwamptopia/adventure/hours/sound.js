@@ -1,7 +1,7 @@
 // hours/sound.js — the voices of the hour bell, made in code (WebAudio): a low bell with a long tail that the wind carries off, paper
 // folding, a small chime when a double unfolds. Plays into the shared effects bus; silent until the player has touched the page.
 import { G } from '../../../../core.js';
-import { sfxOut } from '../../../../audio.js';
+import { sfxOut } from '../../../../audio/audio.js';
 let hiss = null;
 function out(x, z, vol, far = 60) {
   const o = sfxOut(); if (!o) return null;

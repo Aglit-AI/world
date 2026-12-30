@@ -7,7 +7,7 @@ import {credit} from './artCredits.js';
 // https://www.govinfo.gov/content/pkg/GOVPUB-A13-PURL-gpo74039/pdf/GOVPUB-A13-PURL-gpo74039.pdf#page=131
 // The mapped shell, path ends and roof remain authoritative. Secondary bays,
 // ornament, proportions, stair profiles and planting are visual estimates.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const marble='#efe2c9',stucco='#d9c6a9',sand='#c0a787',ochre='#b78859';
 const iron='#373f42',glass='#496372',bronze='#936536',shade='#786652';

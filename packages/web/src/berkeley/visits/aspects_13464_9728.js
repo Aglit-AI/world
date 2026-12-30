@@ -248,7 +248,8 @@ export function apply(data,frame,key,i,j){
       const [x,z]=local(px,pz)
       if(x< -16||x>25||z< -32||z>7)return false
       tickEntry(px,pz)
-      if(z>-.78)return z<6&&Math.abs(Math.abs(x)-1.58)<.055
+      if(z>=-1&&z<6&&Math.abs(Math.abs(x)-1.58)<.055)return true
+      if(z>-.78)return false
       for(const p of contacts){
         const a=Math.cos(p.yaw||0),b=Math.sin(p.yaw||0),u=x-p.x,v=z-p.z
         if(Math.abs(u*a-v*b)<p.w/2&&Math.abs(u*b+v*a)<p.t/2)return true

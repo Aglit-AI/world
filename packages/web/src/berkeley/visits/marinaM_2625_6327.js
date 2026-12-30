@@ -3,9 +3,9 @@
 // after https://thebrcc.org/wp-content/uploads/2021/03/MaxRuby.jpg
 // and https://thebrcc.org/about/ . Floating practice rack and shore approach.
 import * as T from 'three';
-import {swell} from '../dives/swell.js';
+import {swell} from '../../worlds/ocean/water/swell.js';
 import {handmade} from '../handmade.js';
-import {box as solid} from '../../climb/solids.js';
+import {box as solid} from '../../mechanics/climb/solids.js';
 
 export function apply(data,frame,key,i,j){
   if(i!==2625||j!==6327)return;

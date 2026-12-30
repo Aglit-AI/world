@@ -1,7 +1,7 @@
 // =============================================================================
 // monsters/lowlands/data.js — the monsters of the marsh and the badlands, as plain data (no three.js, no DOM, no imports).
-// src/data.js adds these to its own tables, so the server knows every limit (health, blows, summons, speed) from the same numbers.
-// They are ordinary camp foes (src/enemies.js runs them, alone and in the shared world). Bodies: marsh.js, badlands.js.
+// src/worlds/dwamptopia/content/data.js adds these to its own tables, so the server knows every limit (health, blows, summons, speed) from the same numbers.
+// They are ordinary camp foes (src/worlds/dwamptopia/creatures/enemies.js runs them, alone and in the shared world). Bodies: marsh.js, badlands.js.
 //   weight   1 = a Gloomkin; how hard it is to push about        fall   seconds its defeat takes
 //   weak     { when, mul, text }  when: 'behind' (struck from behind), 'spent' (while it recovers from a blow, or reels)
 //   dry      it digs through dust, not water

@@ -3,8 +3,8 @@
 // Basin layout and alignment estimated from overhead geometry. West threshold, upper landing and partial receiving floor.
 import * as T from 'three';
 import {G} from '../../core.js';
-import {addBench} from '../../benches.js';
-import {box} from '../../climb/solids.js';
+import {addBench} from '../../worlds/earth/benches.js';
+import {box} from '../../mechanics/climb/solids.js';
 
 const pyramids=[[0,0,17.6,21.6,18],[0,-46,3.97,4.86,4],[45.8,0,3.97,4.86,4],[0,46,3.97,4.86,4]];
 // Cour Napoléon. OSM ways 53815251–256 and 53815258, © OpenStreetMap
@@ -696,6 +696,15 @@ export function sculpt(p,coarse){
   for(const section of approach){
     const surface=section.map(([u,v])=>[u,paving,v]);
     stoneFace(...surface,0xb6b0a6,([u,,v])=>[u,v]);
+  }
+
+  // Return the exposed west paving edge to grade in the existing stone batch.
+  for(const section of approach){
+    const [a,b]=section.filter(([u])=>u===-40.5);
+    if(!b)continue;
+    const lo=Math.min(a[1],b[1]),hi=Math.max(a[1],b[1]);
+    stoneFace([-40.5,paving,lo],[-40.5,0,lo],[-40.5,0,hi],[-40.5,paving,hi],
+      0xb6b0a6,([,h,v])=>[-40.5+h-paving,v]);
   }
   // Negative U range reserved for the sett field in the stone batch.
   for(const section of court394){

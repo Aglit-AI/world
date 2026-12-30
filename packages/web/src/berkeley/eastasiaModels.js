@@ -1,4 +1,4 @@
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // Original faceted studies. Local metres, +z south. The park axis tilts east of north.
 export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
@@ -425,14 +425,19 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       turn(0,0,0,[[0,1.52],[.19,1.52],[.27,1.44],[.27,0]],'#494c50',32);
       for(let i=0;i<12;i++){
         const a=i*PI/6;
-        block(1.32*sin(a),.283,-1.32*cos(a),.043,.025,.16,metal,-a);
+        block(1.32*sin(a),.28275,-1.32*cos(a),.043,.0255,.16,metal,-a);
       }
       for(const [a,l,c] of [[PI/2,1.19,stone],[8.25*PI/6,.94,'#a79e91']]){
-        block(l*.5*sin(a),.44,-l*.5*cos(a),.22,.33,l,c,-a);
+        block(l*.5*sin(a),.4375,-l*.5*cos(a),.22,.335,l,c,-a);
+        wall(l*.5*sin(a),-l*.5*cos(a),.22,l,.605,-Infinity,-a);
         for(let j=1;j<=4;j++)block(j*l*.17*sin(a),.61,-j*l*.17*cos(a),.18,.018,.024,'#86796b',-a);
       }
       turn(0,.59,0,[[0,.14],[.06,.14],[.06,0]],bronze);
-      wall(0,0,2.88,2.88,.27);wall(0,0,2.34,.42,.65);return;
+      if(store){
+        for(const [r,h] of [[1.52,.27],[.14,.65]])
+          store.add({x:offset.x+x,z:offset.z+z,r,lo:-Infinity,top:offset.y+base+h,kind:"wall"});
+      }
+      return;
     }
   }
 }

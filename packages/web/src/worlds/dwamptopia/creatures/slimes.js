@@ -1,6 +1,6 @@
 // The orchard herd shares Kevin's mesh and paint. Each slime only owns its pose.
 import { G, heightAt, slopeAt, inWorld } from '../../../core.js';
-import { buildSlime } from '../../../pet/model.js';
+import { buildSlime } from '../../../pets/model.js';
 
 const SIZE = 1.25;                       // the orchard's slime was made for a smaller traveler
 const FAR = 95;                          // hidden and at rest beyond this
@@ -48,7 +48,7 @@ function hop(s) {
 export function init(ctx) {
   scene = ctx.scene;
 }
-/** The own world (src/creator/creatures.js): one more slime at (x, z), and send it away again. */
+/** The own world (src/buildings/creator/creatures.js): one more slime at (x, z), and send it away again. */
 export function bring(x, z, { size = 1 } = {}) { if (!scene) return null; kit ||= buildSlime().root; const s = add(x, z); s.made = true; s.size = size; s.root.scale.setScalar(SIZE * size); return s; }
 export function dismiss(s) { const i = list.indexOf(s); if (i < 0) return; list.splice(i, 1); s.root.removeFromParent(); }
 export const all = () => list;

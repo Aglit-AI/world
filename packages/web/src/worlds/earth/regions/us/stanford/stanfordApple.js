@@ -3,8 +3,8 @@ import {half,inDividerStone,front,back,depth,head,entry,returnAt,soffit,roofBase
   sales,service,cabinets,stripWidth,partition,runs,frontBays,frontFins,finDepth,finWidth,gardenDoor,exits,appleStudy,floorColumns as cols,sillOffsets} from './stanfordApplePlan.js';
 import {miniature} from '../../../../../berkeley/miniatures.js';
 import {sheet} from '../../../../../berkeley/glazing.js';
-import {box as solid} from '../../../../../climb/solids.js';
-import {LANTERN} from '../../../../../anime/look/palette.js';
+import {box as solid} from '../../../../../mechanics/climb/solids.js';
+import {LANTERN} from '../../../../../characters/look/palette.js';
 import {surface} from '../berkeley/campusMasonry.js';
 
 const oak='#deb076',silver='#c8ced1',stone='#dfd5c3',metal='#8b9094';

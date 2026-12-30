@@ -83,6 +83,10 @@ export function apply(data,frame,key,i,j){
     for(const cell of data.cells.values())for(const host of cell.houses)if(host.rim?.[0]?.length===anchors.length)hosts.add(host)
     const layout=({room,entry,block})=>{
       entry(0,0,2.28)
+      if(id==="w223578262"||id==="w223578277")for(const q of sides){
+        block(q*1.02,-.67,.093,1.26,2.64)
+        block(q*.967,-.67,.027,.98,2.508)
+      }
       if(h.no===18)entry(-.605,-11.915,2.28,true)
       for(const [x,z,w,d,n] of rooms)room(n,x+w/2,z+d/2,w,d)
       for(const a of [...g.edge,...g.walls])block(...a)
@@ -128,6 +132,7 @@ function draw(T,root,h,g){
   const cream=0xf3dfb9,wood=0x69422d,ink=0x302a2b,red=0x963c34,gold=0xe6b559,blue=0x315766
   let seed=no*485
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  const panes=['w1553268573','w223578262','w1553268571','w223578277'].includes(h.id)?[]:null
   const parts=[],p=new T.Object3D()
   function box(x,y,z,w,H,d,t,rot=0,yaw=0,pitch=0){
     p.position.set(x,y,z);p.rotation.set(pitch,yaw,rot,'YXZ');p.scale.set(w,H,d);p.updateMatrix()
@@ -190,7 +195,13 @@ function draw(T,root,h,g){
       if(gate)continue
       bar(t-half,t+half,lo/2,lo,.32,tone)
       bar(t-half-.12,t+half+.12,lo,.126,.56,cream)
-      bar(t-half,t+half,2.04,1.84,.044,0x58727a)
+      if(panes){
+        p.position.set(x+(u-x)*t/L,2.04,z+(v-z)*t/L)
+        p.rotation.set(0,ang,0,'YXZ')
+        p.scale.set(2*half,1.84,.044)
+        p.updateMatrix()
+        panes.push(p.matrix.clone())
+      }else bar(t-half,t+half,2.04,1.84,.044,0x58727a)
       for(const y of [1.65,2.41])bar(t-half,t+half,y,.05,.14,cream)
       bar(t-.028,t+.028,2.04,1.84,.14,cream)
       for(const q of sides)for(let k=0;k<12;k++)bar(t+q*.804-.201,t+q*.804+.201,1.22+k*.148,.134,.105,blue,.233)
@@ -462,6 +473,12 @@ function draw(T,root,h,g){
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.88}),parts.length)
   parts.forEach(([m,t],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(t))})
   root.add(mesh)
+  if(panes?.length){
+    const glass=new T.InstancedMesh(new T.BoxGeometry(),
+      new T.MeshStandardMaterial({color:0xaccbd2,roughness:.16,transparent:true,opacity:.23,depthWrite:false}),panes.length)
+    panes.forEach((matrix,i)=>glass.setMatrixAt(i,matrix))
+    root.add(glass)
+  }
 }
 
 // Narrow secondary paths in the museum court. Sample all four corners of

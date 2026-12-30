@@ -2,7 +2,7 @@
 // scoped to this browser and account. No coordinates or map search history.
 import {t,htmlText,locale} from './i18n.js';
 import {locationKey} from './berkeley/atlas.js';
-import {visitLabel} from './submaps/circulation.js';
+import {visitLabel} from './maps/submaps/circulation.js';
 
 const limit=500;
 let owner, memory, temporary=false;

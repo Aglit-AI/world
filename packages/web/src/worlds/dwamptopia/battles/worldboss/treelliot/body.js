@@ -2,8 +2,8 @@
 // the grooves of every limb, faster the angrier he is, and gathers in the arm that is about to strike. His crown shows how far he has
 // overgrown: green, then in blossom, then burning autumn. Limbs are drawn between two points, so he can step, reach and grow.
 import { G } from '../../../../../core.js';
-import { spawn } from '../../../../../fx.js';
-import { toonMat } from '../../../../../toon.js';
+import { spawn } from '../../../../../rendering/fx.js';
+import { toonMat } from '../../../../../rendering/toon.js';
 import * as epic from '../../epic/index.js';
 import { THREE, part, oval, turned, grade, paint, group, solid, eyes, mouth, shade } from '../clay.js';
 import { horn, sap, vein, veins, along, leafShape, plenty, calm } from '../grown.js';

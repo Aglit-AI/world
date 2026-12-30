@@ -2,8 +2,8 @@
 // the browser to Aglit's own login from /auth/login, and keeps the session in an http-only cookie. No token ever reaches
 // this page. Guest play needs none of this: it opens the journey kept in this browser.
 import { GAME } from './worlds/dwamptopia/content/data.js';
-import { menuIcon } from './worldMenu.js';
-import { KEY as WORLD, BACKUP as WORLD_BAK } from './creator/doc.js';
+import { menuIcon } from './ui/worldMenu.js';
+import { KEY as WORLD, BACKUP as WORLD_BAK } from './buildings/creator/doc.js';
 import { G, emit, isUsableSave } from './core.js';
 
 // The link can select a known world, never a script or an arbitrary path.

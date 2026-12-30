@@ -1,10 +1,10 @@
 // Spatially index only the active map window. A busy plaza should produce
 // one arrival, not a sequence of names as the player turns in place.
 import {G} from '../core.js';
-import {indoorTitle,placeLabel} from '../submaps/circulation.js';
+import {indoorTitle,placeLabel} from '../maps/submaps/circulation.js';
 import { region,shortPlace,siteLabel,arrivalText } from '../locality.js';
 import { visit as recordCityVisit } from '../session.js';
-import { berkeleyMusicArea, placeSoundtrackAt } from '../musicRegions.js';
+import { berkeleyMusicArea, placeSoundtrackAt } from '../audio/musicRegions.js';
 import {undergroundName} from '../worlds/earth/regions/us/berkeley/campusMap.js';
 import {ridgePlace} from './mutianyuPath.js';
 import {inSurvey,roomAt,surveyGround,surveyPlaces} from './surveyPlaces.js';

@@ -4,7 +4,7 @@
 // https://www.whitehousehistory.org/press-room/press-backgrounders/white-house-dimensions
 // Measured overall mass. Window trim, shaft profiles and colours estimated from photographs.
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 
 const id='Q35525',sides=[-1,1],pi=Math.PI
 const {sin,cos}=Math
@@ -129,7 +129,7 @@ function draw({x:X,z:Z},ground,{box,tri,quad},store,offset){
   }
   put(0,7.35,0,W*2,17.3,D*2,wall)
   for(const [y,h,t,c] of [[2.92,.38,.29,stone],[3.6,.37,.49,sun],[9.69,.2,.22,ivory],
-    [15.92,.22,.32,shade],[16.32,.61,.45,ivory],[16.72,.16,.62,deep],[16.95,.31,.77,sun]]){
+    [15.92,.22,.32,shade],[16.32,.61,.45,ivory],[16.7125,.175,.62,deep],[16.95,.31,.77,sun]]){
     put(0,y,0,2*(W+t),h,2*(D+t),c)
   }
   for(const k of sides){

@@ -6,8 +6,8 @@
 // The body's root has the same place and turn as the bike's, so both speak of the same metres.
 // =============================================================================
 import * as THREE from 'three';
-import { reach, got, PARENT } from '../../../../anime/hold/arm.js';
-import { hold, release } from '../../../../anime/hold/index.js';
+import { reach, got, PARENT } from '../../../../characters/hold/arm.js';
+import { hold, release } from '../../../../characters/hold/index.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), NB = 22, LUL = 14, RUL = 18;
 const _e = new THREE.Euler(), _a = V(), _b = V(), _u = V(), _s = V(), _p = V(), _x = V(), _y = V(), _z = V(), _r = V(), _q = Q(), _g = V(), _d = V(), _m = new THREE.Matrix4(), POLE = [V(0.75, -0.6, -0.45), V(-0.75, -0.6, -0.45)];

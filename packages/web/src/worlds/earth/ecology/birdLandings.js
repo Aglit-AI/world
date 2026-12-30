@@ -1,7 +1,7 @@
 // The bird's clock pauses at a stop. Position and velocity match its
 // original circuit at both joins. All positions here are district-local.
 import {G,hash2} from '../../../core.js';
-import {covers,overlapsColumn,surfaceOf} from '../../../climb/solids.js';
+import {covers,overlapsColumn,surfaceOf} from '../../../mechanics/climb/solids.js';
 import {inArea} from '../../../wildlife/distribution.js';
 import {terrain} from '../../../wildlife/habitat.js';
 

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { G, emit, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
 import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../worlds/dwamptopia/content/data.js';
 import { kitOf, knownType } from '../worlds/dwamptopia/equipment/arms.js';
-import { stowWeapon, rearm } from '../player.js';
+import { stowWeapon, rearm } from '../characters/player.js';
 import { PLAYER_STATES, PF } from './protocol.js';
 import { createTrack, playback } from './play.js';
 import { exception } from '../session.js';
@@ -77,7 +77,7 @@ export function jump(slot, x, y, z) {
   if (!f) return;
   const T = G.sys.travel, ox = f.pos.x, oy = f.pos.y, oz = f.pos.z;
   f.buf.length = 0; f.track.live = false; f.pos.x = x; f.pos.y = y; f.pos.z = z;
-  if (T) { if (f.visible) T.puff(ox, oy, oz, 'out'); T.puff(x, y, z, 'in'); }   // the poof at both ends (src/move/teleport.js)
+  if (T) { if (f.visible) T.puff(ox, oy, oz, 'out'); T.puff(x, y, z, 'in'); }   // the poof at both ends (src/mechanics/move/teleport.js)
   else if (f.visible) show('teleport', { x, y, z });
 }
 /** A friend went to their own house (seat kept, PF.HOME) or came back to it: the poof where the seat waits. */
@@ -234,8 +234,8 @@ function animate(f, h, d, dt) {
     case 'plunge': name = 'plunge'; break;
     default: name = f.actT > 0 ? null : 'idle';
   }
-  if (f.rideH && name && !f.dead) name = 'ride'; h.rideH = f.rideH;   // astride their Cat Horse (src/mount/friends.js)
-  if (f.deck && name && !f.dead) name = 'sit'; h.seatH = f.deck || null;   // aboard a skiff (src/sea/)
+  if (f.rideH && name && !f.dead) name = 'ride'; h.rideH = f.rideH;   // astride their Cat Horse (src/mechanics/mount/friends.js)
+  if (f.deck && name && !f.dead) name = 'sit'; h.seatH = f.deck || null;   // aboard a skiff (src/worlds/dwamptopia/geography/sailing/)
   if (name) h.setAnim(name);
   const run = f.state === 'ground' ? clamp01(f.speed / C.SPRINT_SPEED) : 0;
   f.bank = damp(f.bank, clamp(-f.turn * 0.045 * run, -0.3, 0.3), 8, dt);

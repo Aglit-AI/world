@@ -1,12 +1,12 @@
 // World server - woodcheck.mjs. Pretend players fell the island's real trees; no socket and no browser. The bare rules: node src/worlds/dwamptopia/settlements/wood/check.mjs
 // Run: node server/woodcheck.mjs
 import { buildTerrain, heightAt } from '#game/core.js';
-import { TREES as TOWN } from '#game/lanternrest.js';
-import { VILLAGE } from '#game/data.js';
+import { TREES as TOWN } from '#game/worlds/dwamptopia/geography/lanternrest.js';
+import { VILLAGE } from '#game/worlds/dwamptopia/content/data.js';
 import { ENEMY_STATES } from '#game/net/protocol.js';
 import { WOOD, KINDS, lengthOf, hpOf } from '#game/worlds/dwamptopia/settlements/wood/rules.js';
 import { TREES } from '#game/worlds/dwamptopia/settlements/wood/trees.js';
-import { PROJECTS, FOUND } from '#game/village/rules.js';
+import { PROJECTS, FOUND } from '#game/worlds/dwamptopia/settlements/village/rules.js';
 import { addWood, woodOf, woodTick, woodWelcome } from './wood.mjs';
 
 buildTerrain(); let fails = 0; const ok = (c, what, more = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', what, more); };

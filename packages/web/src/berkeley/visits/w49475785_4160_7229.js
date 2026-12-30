@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math

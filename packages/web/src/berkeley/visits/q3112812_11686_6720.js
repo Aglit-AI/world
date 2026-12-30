@@ -8,8 +8,8 @@
 // No public links inferred to storage, laboratory, mezzanine or lecture hall.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q3112812',name='Government Museum and Art Gallery'
 const source='https://media.getty.edu/Text/cacc841a-f891-5441-a13b-66bd8aa37baf.pdf'

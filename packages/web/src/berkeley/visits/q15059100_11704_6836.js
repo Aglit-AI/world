@@ -30,7 +30,7 @@ export function apply(data,frame,key,i,j){
  function aisle(x,z,n,dx,dz){
   for(let k=0;k<=n;k++){
    const u=x+k*dx,v=z+k*dz
-   hit(u,v,.64,.64,4.6)
+   hit(u,v,.8,.8,4.6)
    put(u,1.89,v,.43,4.42,.43,pick())
    for(const [y,w,h] of [[.12,.8,.25],[.37,.62,.28],[.68,.52,.29],[1.55,.53,.16],[2.36,.54,.22],[2.67,.49,.13],[3.42,.61,.2],[3.68,.78,.31],[3.92,1.06,.19]])
      put(u,y,v,w,h,w,pick(),y===2.67?PI/4:0)

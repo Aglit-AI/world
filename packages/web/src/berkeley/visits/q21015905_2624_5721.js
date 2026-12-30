@@ -4,8 +4,8 @@
 import {installLifts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {foyer} from '../seattleFronts.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {foyer} from '../../worlds/earth/regions/us/seattle/seattleFronts.js'
 import {handmade} from '../handmade.js'
 
 export function apply(data,frame,key,i,j){

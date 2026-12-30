@@ -165,7 +165,8 @@ def groups(keys,cache,packs,rows,save):
 def reuse_neighbors(root,tiles,cache,cells):
     base=root/'src/berkeley'
     def index(name):
-        source=(base/(name+'.js')).read_text()
+        folder=root/'src/worlds/earth/geography' if name=='terrainLayers' else base
+        source=(folder/(name+'.js')).read_text()
         return json.loads(source.split('const '+name+'=')[1].split(';')[0])
     neighbors=index('streetNeighbors')
     heights=index('terrainLayers')

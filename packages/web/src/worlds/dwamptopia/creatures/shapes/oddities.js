@@ -1,7 +1,7 @@
 // A breakfast marching band. Feet, eyes and accessories share the same attack rig.
 import * as THREE from 'three';
 import { limbed } from './limbs.js';
-import { toonMat } from '../../../../toon.js';
+import { toonMat } from '../../../../rendering/toon.js';
 
 export function make(kind, choice, scene) {
   const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();

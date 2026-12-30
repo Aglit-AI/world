@@ -1,7 +1,7 @@
 // map-ref: q1059546 · 123 rue Saint-Jacques. © OpenStreetMap contributors.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 import {installLifts,liftMounts} from '../libraryLifts.js'
 

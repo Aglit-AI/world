@@ -19,7 +19,7 @@
 // asserted to auditorium, right wing, lift, toilets or gallery seating.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 
 const name='The Arts House at the Old Parliament',id='sg-arts-house'

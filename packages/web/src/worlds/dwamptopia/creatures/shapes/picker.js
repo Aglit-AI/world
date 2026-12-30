@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, on, emit, setMode, heightAt } from '../../../../core.js';
-import { PRESETS, cleanLook } from '../../../../pet/look.js';
+import { PRESETS, cleanLook } from '../../../../pets/look.js';
 import { cleanShape, sameShape } from './ids.js';
 import { KINDS, KIND } from './kinds.js';
 

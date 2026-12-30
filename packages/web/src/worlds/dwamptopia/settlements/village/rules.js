@@ -5,7 +5,7 @@
 // =============================================================================
 import { heightAt, slopeAt, inWorld, HOME_LOT } from '../../../../core.js';
 import { VILLAGE, CAMPS, BOSSES, SHRINES, WAYPOINTS } from '../../content/data.js';
-import { AREA } from '../../../../build/area.js';
+import { AREA } from '../../../../buildings/construction/area.js';
 import { FOES } from '../../battles/worldboss/foes.js';
 
 export const VIL = Object.freeze({

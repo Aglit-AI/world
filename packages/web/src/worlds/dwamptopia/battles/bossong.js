@@ -14,7 +14,7 @@
 // The attack warnings ('music:cue' bm_toll_* a bar before a blow) stay with the fight code; this file never plays them.
 // =============================================================================
 import { on, emit, G } from '../../../core.js';
-import { sfxOut } from '../../../audio.js';
+import { sfxOut } from '../../../audio/audio.js';
 
 export const BELL_MOTHER = {
   id: 'bellmother', bpm: 66, beatsPerBar: 3, key: 'D minor',

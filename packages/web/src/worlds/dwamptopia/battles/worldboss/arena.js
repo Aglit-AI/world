@@ -16,11 +16,11 @@ import * as THREE from 'three';
 import { G, on, emit, heightAt, enemyStats } from '../../../../core.js';
 import { burst, anySeed } from '../../equipment/loot/table.js';
 import { ITEMS } from '../../content/data.js';
-import { spawn, shake } from '../../../../fx.js';
-import { glowMat } from '../../../../toon.js';
+import { spawn, shake } from '../../../../rendering/fx.js';
+import { glowMat } from '../../../../rendering/toon.js';
 import { dangerWord } from '../../equipment/gear.js';
 import * as heroes from '../../../../net/heroes.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 import { FOES, PER_FRIEND } from './foes.js';
 import { share, guardHp, inReach, bossBar, POKE } from './share.js';
 

@@ -7,11 +7,11 @@ import { G, on, emit, heightAt, enemyStats } from '../../../../core.js';
 import { burst, anySeed } from '../../equipment/loot/table.js';
 import { weaponTypeOf } from '../../equipment/arms.js';
 import { ITEMS } from '../../content/data.js';
-import { spawn, kill } from '../../../../fx.js';
-import { toonMat, glowMat, addOutline } from '../../../../toon.js';
+import { spawn, kill } from '../../../../rendering/fx.js';
+import { toonMat, glowMat, addOutline } from '../../../../rendering/toon.js';
 import { dangerWord } from '../../equipment/gear.js';
 import * as heroes from '../../../../net/heroes.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 import * as drama from './drama.js';
 import { mover, spring, wrap, clamp01, smooth } from './motion.js';
 import { FOES } from './foes.js';
@@ -168,7 +168,7 @@ function bell(f, vol, dur, bright) {
   }
 }
 function cue(id, extra) { emit('music:cue', { id, bar: B.bar, beat: 1, boss: DEF.id, bpm: BPM, ...(extra || {}) }); }
-// The boss song (src/bossong.js, team Music) follows 'music:boss' { id, phase }: 1-3 the sections, 4 the ending, 0 stop.
+// The boss song (src/worlds/dwamptopia/battles/bossong.js, team Music) follows 'music:boss' { id, phase }: 1-3 the sections, 4 the ending, 0 stop.
 // Its 'music:bar' arrives on every beat one; we snap our clock to it so blows stay on the song's downbeat.
 // Repeated every second while this hero is near her fight: the song stops by itself when nobody asks for it any more.
 let songNow = 0, songAt = 0;            // songAt in real time: a slow computer's game clock falls behind the music

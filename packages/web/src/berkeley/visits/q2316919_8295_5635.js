@@ -4,8 +4,8 @@
 // https://commons.wikimedia.org/wiki/File:Église_catholique_allemande_rue_Spontini.JPG (2016)
 import * as T from 'three';
 import {G} from '../../core.js';
-import {addBench} from '../../benches.js';
-import {box as solid,covers,doorLeaf} from '../../climb/solids.js';
+import {addBench} from '../../worlds/earth/benches.js';
+import {box as solid,covers,doorLeaf} from '../../mechanics/climb/solids.js';
 import {handmade,preserved} from '../handmade.js';
 
 const name='St. Albertus Magnus',id='Q2316919',source='https://kgparis.eu/gemeindepraesentation/';
@@ -233,14 +233,31 @@ function draw(art,world,local,parent,{ground,offset,store,box}){
   for(let n=-2;n<=2;n++)piece(entrance+n*.8,3,.8,.045,.066,1.66,iron);
   for(const z of [.1,.83,1.63])piece(entrance,3,z,3.28,.06,.05,iron);
   for(const d of [-1,1])mesh(root,entrance+d*1.59,2.73,.46,.05,.06,1.04,iron).rotation.x=-.53;
-  piece(-.08,7.02,-.16,12.69,7.03,.33,ivory);
+  // Preserve the original facade bounds, leaving the glazed bays open.
+  const bays=[-5.32,-3.22,-1.12,1.04,3.12,5.2];
+  let bottom=3.505;
+  for(const y of [5.24,8.57]){
+    const low=y-1.04;
+    piece(-.08,(bottom+low)/2,-.16,12.69,low-bottom,.33,ivory);
+    let edge=-6.425;
+    for(const x of bays){
+      piece((edge+x-.55)/2,y,-.16,x-.55-edge,2.08,.33,ivory);
+      edge=x+.55;
+    }
+    piece((edge+6.265)/2,y,-.16,6.265-edge,2.08,.33,ivory);
+    bottom=y+1.04;
+  }
+  piece(-.08,(bottom+10.535)/2,-.16,12.69,10.535-bottom,.33,ivory);
   for(const y of [3.55,6.98,10.35]){
     piece(-.08,y,.06,12.69,.16,.29,'#cabbab');
     if(y>6)for(let i=0;i<51;i++)piece(-6.27+i*.248,y-.13,.095,.13,.18,.16,cream);
   }
   piece(0,6.96,.09,.29,6.8,.24,cream);
-  for(const y of [5.24,8.57])for(const x of [-5.32,-3.22,-1.12,1.04,3.12,5.2]){
-    piece(x,y,.048,1.18,2.21,.11,'#364451');
+  for(const y of [5.24,8.57])for(const x of bays){
+    for(const sign of [-1,1]){
+      piece(x+sign*.57,y,.048,.04,2.21,.11,'#364451');
+      piece(x,y+sign*1.0725,.048,1.1,.065,.11,'#364451');
+    }
     mesh(root,x,y,.114,1.1,2.08,.025,'#aec8d1',.4);
     for(const d of [-.57,0,.57])piece(x+d,y,.15,.067,2.23,.085,cream);
     piece(x,y+.69,.15,1.16,.07,.09,cream);

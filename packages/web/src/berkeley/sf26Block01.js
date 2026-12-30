@@ -7,7 +7,7 @@
 // Street photo: offset door, silver fascia, ochre pier, paired red bells,
 // pavement table and chairs. Bay divisions, setbacks and upper floor pattern
 // are estimates. Keep the rest of the retail strip free of guessed names.
-import {addBench} from '../benches.js'
+import {addBench} from '../worlds/earth/benches.js'
 
 export function apply(data,frame,key,i,j){
   if(i!==2620||j!==6333)return

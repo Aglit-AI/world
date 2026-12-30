@@ -1,12 +1,12 @@
-import {plush} from '../../pet/plush.js';
+import {plush} from '../../pets/plush.js';
 import * as T from 'three';
-import {chart} from './chart.js';
+import {chart} from '../../worlds/ocean/navigation/chart.js';
 import {G,emit} from '../../core.js';
 import {t} from '../../i18n.js';
-import {waterline} from './waterline.js';
+import {waterline} from '../../worlds/ocean/water/waterline.js';
 import {ocean} from './ocean.js';
-import {diveSites} from './sites.js';
-import {schoolsHere,bottomGrid,roamingSchools} from './ranges.js';
+import {diveSites} from '../../worlds/ocean/navigation/sites.js';
+import {schoolsHere,bottomGrid,roamingSchools} from '../../worlds/ocean/seafloor/ranges.js';
 import {soundings,surveyed,refineDepth} from './bathymetry.js';
 
 async function tile(id,signal){

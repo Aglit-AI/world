@@ -1,4 +1,4 @@
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
 // New Imperial Hotel, Jerusalem. © OpenStreetMap contributors.

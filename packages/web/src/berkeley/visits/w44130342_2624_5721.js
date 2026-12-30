@@ -7,7 +7,7 @@
 // slabs show through real apertures, no invented upper or private destinations.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 
 const id='w44130342',name='Nordstrom Downtown Seattle'

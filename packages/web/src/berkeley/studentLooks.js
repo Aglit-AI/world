@@ -1,7 +1,7 @@
 // Campus outfits go through the same tailor, face paint, hair and texture
 // atlas as the rest of the villagers. Props are fitted separately in motion.
 import {registerFolk} from '../worlds/dwamptopia/settlements/villagers.js';
-import {kit,shade,tube,V} from '../anime/folk/parts.js';
+import {kit,shade,tube,V} from '../characters/folk/parts.js';
 import {BoxGeometry} from 'three';
 
 // Poppy's sprinkle frames travel with the facial rig. The bridge and temples

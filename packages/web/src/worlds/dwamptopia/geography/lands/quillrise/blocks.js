@@ -1,10 +1,10 @@
 import { HALLS } from './halls.js';
 // =============================================================================
-// World: earth/quillrise/blocks.js — what is built on Quillrise, as plain solids for browser and server (src/climb/solids.js). Pure.
+// World: earth/quillrise/blocks.js — what is built on Quillrise, as plain solids for browser and server (src/mechanics/climb/solids.js). Pure.
 // Step one: grey blocks that hold every place's room, so the land can be walked. Later files replace the look and keep these footprints.
 //   solids()   [solid] in world metres, each with tag (the place) and base (height of its foot, for drawing)
 // =============================================================================
-import { box, round } from '../../../../../climb/solids.js';
+import { box, round } from '../../../../../mechanics/climb/solids.js';
 import { ORIGIN, SPOT, ROADS, rise, brookAt, unbend } from './land.js';
 
 let made = null;

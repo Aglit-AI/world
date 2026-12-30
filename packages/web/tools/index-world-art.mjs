@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {artTerms} from '../src/berkeley/artCredits.js';
-import {N} from '../src/berkeley/projection.js';
+import {N} from '../src/worlds/earth/geography/projection.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=process.argv[2]||join(root,'assets/art-index');

@@ -4,13 +4,13 @@ const id='w89583599',name='Tomb of Balban',owner=11704,lat=28.519675,lon=77.1887
 const W=14,D=8,H=.26,toe=9.23,round=false,high=8.97,entry=2.86,axis=0
 const anchors=[[-8,-8],[14,-8],[14,8],[-8,8]]
 const grove=[[-16.2,8.3],[17,10.2],[14,-8],[-17.1,-6.8],[9.72,16.2],[-10,19.3]]
-const layout=[["G", "Ruins", 0.26, [["Central chamber", -6.9, -6.9, 13.8, 13.8], ["West chamber", -14, -4, 7.1, 8], ["East chamber", 6.9, -4, 7.1, 8], ["Threshold", -8, -8, 16, 16]], [[0, 7, 2.86, 0], [0, -7, 2.86, 0], [7, 0, 0, 2.86], [-7, 0, 0, 2.86], [11, 4, 2.5, 0], [-11, 4, 2.5, 0]]]]
+const layout=[["G", "Ruins", 0.26, [["Central chamber", -6.9, -6.9, 13.8, 13.8], ["West chamber", -14, -4, 7.1, 8], ["East chamber", 6.9, -4, 7.1, 8], ["Threshold", -8, -8, 16, 16]], [[0, 7, 2.86, 0], [0, -7, 2.86, 0], [7, 0, 0, 2.86], [-7, 0, 0, 2.86], [10.8, 4, 2.1, 0], [-10.8, 4, 2.1, 0]]]]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math

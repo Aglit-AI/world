@@ -13,8 +13,8 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='q2565317',name='Firuz Ağa Camii',entryId=id+'-divanyolu'
 const stone='#d8c5ab',lime='#f1e8d8',red='#9a4036',wood='#623623',gold='#cca260',lead='#647383'

@@ -8,7 +8,7 @@
 // Miller-Kusz's Spirit of the Arts. No collectible or artwork ID implied.
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {winding} from './shops.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const center='Mission Cultural Center for Latino Arts';
 const ink='#192e46',blue='#137f95',aluminum='#b6cbc9';

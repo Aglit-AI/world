@@ -1,20 +1,20 @@
-import {abilities,landHop,inWater,canSummon} from '../pet/travel.js';
-import { ledge } from '../pet/follow.js';
+import {abilities,landHop,inWater,canSummon} from '../pets/travel.js';
+import { ledge } from '../pets/follow.js';
 import { t } from '../i18n.js';
-import { speciesName } from '../fieldLabels.js';
+import { speciesName } from '../journal/fieldLabels.js';
 // Only the lead follower supplies a passive bonus. Each active pet has its own
 // lifetime on the wire, so reordering the journal cannot redirect an old hit.
 import { G, C, on, emit, grant, heightAt, waterDepthAt, activeHeroId } from '../core.js';
-import { cleanName } from '../pet/look.js';
-import { HERO_IDS } from '../data.js';
-import { FARM as pen, nearFarm } from './pasture.js';
-import { animalPerk } from '../mount/perks.js';
-import { buildMount } from '../mount/companion.js';
-import { KIND } from './kinds.js';
+import { cleanName } from '../pets/look.js';
+import { HERO_IDS } from '../worlds/dwamptopia/content/data.js';
+import { FARM as pen, nearFarm } from '../worlds/dwamptopia/creatures/wildlife/pasture.js';
+import { animalPerk } from '../mechanics/mount/perks.js';
+import { buildMount } from '../mechanics/mount/companion.js';
+import { KIND } from '../worlds/dwamptopia/creatures/wildlife/kinds.js';
 import { SEA } from './sea/index.js';
 import { nativeType, nativePets } from './nativePets.js';
 
-import { MAX_FOLLOWERS, RECRUITMENT_ENABLED } from './rules.js';
+import { MAX_FOLLOWERS, RECRUITMENT_ENABLED } from '../worlds/dwamptopia/creatures/wildlife/rules.js';
 export { MAX_FOLLOWERS };
 export const MOST = 48;
 export function limitFollowers(p) {

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {conditions} from '../../../../../wildlife/activity.js';
 import {G,hash2,makeRng} from '../../../../../core.js';
-import {compactGraphics} from '../../../../../quality/index.js';
+import {compactGraphics} from '../../../../../rendering/quality/index.js';
 import {channel} from '../../../../../berkeley/creeks.js';
 import {foxLawns} from './campusResidents.js';
 

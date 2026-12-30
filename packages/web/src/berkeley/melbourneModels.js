@@ -44,6 +44,7 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         contact(0,side*1.07,10,.32,4);
         block(0,.042,side*2.52,17.2,.085,3.25,'#4c8290');
         block(0,.06,side*4.145,17.5,.17,.19,slate);
+        contact(0,side*4.145,17.5,.19,.145);
       }
       for(let j=1;j<39;j++){
         const u=j/39;
@@ -427,7 +428,12 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
           for(const path of strokes)for(let j=1;j<path.length;j++)beam(textPoint(path[j-1]),textPoint(path[j]),.025,gold,.025,6);
         }
       }
-      contact(0,0,5.8,2.2,2.5);
+      // Follow the receding right cornice instead of blocking the empty corner.
+      contact(-1,0,3.8,2.2,2.5);
+      for(let i=0;i<5;i++){
+        const x=.9+.4*i,front=1.17-(x-.57)*2.11/2.93;
+        contact(x+.2,(front-1.1)/2,.4,front+1.1,2.5-(x-.57)*2.72/2.93);
+      }
       break;
     }
     case '1092460':{

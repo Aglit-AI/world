@@ -148,8 +148,21 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       const f=u=>2.5*(1-u)+.31*cos(i*PI)*sin(4*PI*u)*sin(PI*u);
       G(40,1,(u,v)=>[i*.88+(v-.5)*.87,f(u),24*u-12],i%2?pale:0xcbdadb);
       for(const s of pair)G(40,1,(u,v)=>[i*.88+s*.435,f(u)*v,24*u-12],stone);
+      F([[i*.88-.435,0,-12],[i*.88-.435,f(0),-12],[i*.88+.435,f(0),-12],[i*.88+.435,0,-12]],stone);
+      if(store){
+        // Match the forty rendered spans of each wave, including its low toe.
+        const heights=Array.from({length:41},(_,k)=>offset.y+base+f(k/40));
+        const c=cos(work.yaw),s=sin(work.yaw);
+        const cx=x+offset.x+i*.88*c,cz=z+offset.z-i*.88*s;
+        const sampleTop=(a,b)=>{
+          const t=Math.max(0,Math.min(40,((a-cx)*s+(b-cz)*c+12)/.6));
+          const k=Math.min(39,Math.floor(t));
+          return heights[k]+(heights[k+1]-heights[k])*(t-k);
+        };
+        store.add({x:cx,z:cz,hx:.435,hz:12,c,s,lo:-Infinity,top:heights[0],
+          kind:'thing',fixed:true,sampleTop});
+      }
     }
-    C(0,0,8,24,2.5);
     break;
   }
   case 'iberia-alas': {
@@ -494,7 +507,7 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
      B(s*2,2.19+2*t,0,.05,.05,4,steel);
      B(0,2.19+2*t,s*2,4,.05,.05,steel);
     }
-    B(0,1.7,-.68,2.7,2.99,.56,0x674025);
+    B(0,1.6925,-.68,2.7,3.005,.56,0x674025);
     B(0,2,-.38,1.2,1.8,.058,steel);
     B(0,.78,.31,2.6,.68,1.15,0x9c5739);
     for(const s of pair){
@@ -504,7 +517,7 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     for(let j=0;j<9;j++)B(0,1.72,.36,3.64,.061,.064,dark,.28*sin(j),j*.34);
     for(let j=-9;j<=9;j++)L([j*.2,.2,2],[j*.2,4.18,2],.007,0xadcdd1);
-    C(0,0,4,4,4.2);
+    C(0,0,4.05,4.05,4.215);
     break;
   }
   case 'iberia-peix': {

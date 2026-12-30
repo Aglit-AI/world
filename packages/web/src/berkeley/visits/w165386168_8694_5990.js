@@ -146,6 +146,11 @@ function draw(T,root,grade){
       for(const side of [-1,1])box(x+side*1.43,.22,z,.13,.44,.49,wood)
     }
   }
+  // Close the rear wall up to the underside of the nave slopes.
+  for(let i=-24;i<=24;i++){
+    const h=12.17+(3.07-Math.abs(i*.24))*Math.tan(.23)-.17/Math.cos(.23)-11.5+.04
+    if(h>0)box(-5.61+i*.24,11.5+h/2,-24.86,.241,h,.35,0xcab69c)
+  }
   box(-5.6,11.36,-16.35,12.1,.21,17.6,wood)
   for(const d of [-1,1])box(-5.6+d*4.64,11.72,-16.4,3.3,.21,17.6,pick(tile),-d*.12)
   for(let j=0;j<6;j++){

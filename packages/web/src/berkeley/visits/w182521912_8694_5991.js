@@ -138,7 +138,7 @@ function draw(T,root){
     }
     span(0,L,-1.03,2.07,.47,stone)
     span(-.13,L+.13,10.96,.24,.89,wood)
-    for(let j=0;j<L;j+=.37)span(j,j+.33,11.16,.12,1,pick(tile))
+    for(let j=0;j<L;j+=.37)span(j,Math.min(j+.33,L+.13),11.16,.12,1,pick(tile))
     const segments=i===14?[0,1.55,6.33,10.65,14.4,18.17,21.8,25.63,29.34,L]:Array.from({length:Math.ceil(L/4.45)+1},(_,j)=>j*L/Math.ceil(L/4.45))
     for(let b=1;b<segments.length;b++){
       const left=segments[b-1],right=segments[b],mid=(left+right)/2

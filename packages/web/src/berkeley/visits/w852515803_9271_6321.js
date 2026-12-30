@@ -122,9 +122,10 @@ function draw(T,root,g){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++)box(x+w*((i+.5)/n-.5),b-.006,z+d*((j+.5)/m-.5),w/n-.009,.026,d/m-.008,b?(i%2?wood:0x815437):[0xd7c0a2,0xd1b594,0xcbb49a][(j+2*i)%3])
   }
   for(let j=0;j<24;j++)box(2.91,4.43*(j+1)/24-.104,-3.52-(j+.5)*5.91/24,1.84,.21,.25,wood)
-  for(const [x,z,w,d] of [[0,-7.5,8.33,15.33],[2.09,-16.85,4.06,3.87]]){
+  for(const [x,z,w,d] of [[0,-7.5,8.33,15.33],[2.09,-16.975,4.06,3.62]]){
     box(x,8.68,z,w,.21,d,white)
-    for(let i=0;i<w/.24;i++)box(x-w/2+i*.24,8.87,z,.229,.18,d,i%3?terra:0x9d5134)
+    const count=Math.ceil(w/.24)
+    for(let i=0;i<count;i++)box(x-w/2+(i+.5)*w/count,8.87,z,.229,.18,d,i%3?terra:0x9d5134)
   }
   for(const q of sides){
     const x=1.57*q

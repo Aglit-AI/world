@@ -6,7 +6,7 @@
 // Rigid parts are merged into a few meshes, so she costs fewer draws than her first, much smaller body.
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { toonMat, glowMat, addOutline, instancedOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, glowMat, addOutline, instancedOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import * as epic from '../epic/index.js';
 import { clamp01, smooth } from './motion.js';
 

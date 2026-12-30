@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {handmade} from './handmade.js';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 
 // Adapted from Chemistry, chem-walk-1.
 // Only the public arrival bay fits the pilot's single streamed aperture.
@@ -76,7 +76,7 @@ function arrival(origin,floor,site,yaw,name,spec,D,B,H){
     for(let j=0;j<3;j++){
       const a=-D*(j+.5)/3;
       if(slot===18)piece('stem'+s+'/'+j,ink,a,H-.32,s*B*.53,.035,.64,.035);
-      piece('lamp'+s+'/'+j,0xfffbe8,a,H-(slot===18?.65:.055),s*B*.53,slot===18?.48:1.24,.1,.38);
+      piece('lamp'+s+'/'+j,0xfffbe8,a,H-(slot===18?.65:slot===19?.05:.055),s*B*.53,slot===18?.48:1.24,.1,.38);
     }
     if(slot===35||slot===19){
       const a=-D*.28;

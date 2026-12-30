@@ -10,7 +10,7 @@ import {wings} from './libraryWingData.js';
 import {bancroftGalleryShell,galleryLights,inGallery} from './bancroftGalleryShell.js';
 import {bancroftReadingDetail} from './bancroftReadingDetail.js';
 import {bancroftGalleryCases} from './bancroftGalleryCases.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 // The existing entrance owns the sill, moving door and external approach.
 // Register Iris's room in metres behind the streamed survey door.
 export function libraryWing(slot,origin,floor,site,yaw,options){

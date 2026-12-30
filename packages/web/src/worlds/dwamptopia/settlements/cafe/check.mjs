@@ -2,11 +2,11 @@
 // One can walk in to the counter and whoever works there can walk behind it; walls hold, on the server too; lanes, doors, people and the rounds
 // of the riders and of Carshiv stay clear; what it sells is food the server knows.
 import * as core from '../../../../core.js';
-import { VILLAGE, NPCS, ITEMS } from '../../../../data.js';
-import { WALLS, HEDGES, TREES, THINGS } from '../../../../lanternrest.js';
-import { createStore, createSolids, through } from '../../../../climb/solids.js';
-import { readRow, wallStep } from '../../../../climb/referee.js';
-import { ROWS as ISLAND } from '../../../../climb/static.js';
+import { VILLAGE, NPCS, ITEMS } from '../../content/data.js';
+import { WALLS, HEDGES, TREES, THINGS } from '../../geography/lanternrest.js';
+import { createStore, createSolids, through } from '../../../../mechanics/climb/solids.js';
+import { readRow, wallStep } from '../../../../mechanics/climb/referee.js';
+import { ROWS as ISLAND } from '../../../../mechanics/climb/static.js';
 import { CAFE, HOUSE, COUNTER, TABLES, CHAIRS, ROWS, WAY_IN, COUNTER_SPOT, BIKE_SPOT, at, local } from './plan.js';
 import { CAFE_ITEMS, CAFE_SHOP } from './menu.js';
 

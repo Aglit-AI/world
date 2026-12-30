@@ -58,6 +58,9 @@ function build({block,course,rand,rubble,drum,pick}){
   block(.879,-2.062,.288,.187,.204,.969,.08,'#cebea2',0,.196)
   rubble(-9.05,1.89,2.21,.58,32)
   rubble(8.95,3.49,2.19,.77,23)
+  // Continue the existing ground bed across the Standards recess.
+  for(let j=0;j<2;j++)for(let i=0;i<4;i++)
+    block(-.66+(i+.5)*3.83/4,-2.39+(j+.5)*1.25/2,3.83/4,1.25/2,.071,0,0,"#c0a784",-1,0,false)
 }
 export function apply(data,frame,key,i,j){
   excavate(data,frame,i,j,site,build)

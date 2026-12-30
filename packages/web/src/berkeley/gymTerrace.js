@@ -3,7 +3,7 @@
 // Profile, sizes and stations estimated. Keep the west threshold and
 // both leaves clear, and use the surveyed face orientation at each wing.
 import {miniature} from './miniatures.js';
-import {box,round,createStore} from '../climb/solids.js';
+import {box,round,createStore} from '../mechanics/climb/solids.js';
 import {winding} from './shops.js';
 
 export function gymTerrace(city,h,ground,offset){

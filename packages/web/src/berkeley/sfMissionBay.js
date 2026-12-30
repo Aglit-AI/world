@@ -13,7 +13,7 @@
 // Folds, colours, mullion spacing and movable furniture positions are estimates.
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {winding} from './shops.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const silver='#d6e0e3',lip='#f2f4ee',ink='#203644',glass='#366071';
 const arena=[37.76789,-122.38742],west=[37.7679855,-122.388283];

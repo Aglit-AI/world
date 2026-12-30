@@ -1,8 +1,8 @@
 // Explicit links take priority for this visit. Save choices, never invitation codes.
 // Codes stay in the URL fragment so they aren't sent in the initial HTTP request.
 import { t } from '../i18n.js';
-import { isPartyCode, partyFrom, partyId } from '../worldLinks.js';
-export { isPartyCode, partyCode, partyId } from '../worldLinks.js';
+import { isPartyCode, partyFrom, partyId } from '../ui/worldLinks.js';
+export { isPartyCode, partyCode, partyId } from '../ui/worldLinks.js';
 const invite = new URLSearchParams(globalThis.location?.hash?.slice(1));
 export const validCode = v => typeof v === 'string' && /^(?:[a-zA-Z0-9]{1,64}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/i.test(v);
 const preference = 'world.multiplayer';

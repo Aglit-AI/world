@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -163,7 +163,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     }
   }
   function path(points){
-    pave(points.map(p=>{const [x,z]=world(...p);return [x,ground(x,z)+.042,z]}),.042,'#c3b294',ground,tri,0,2.3)
+    pave(points.slice().reverse().map(p=>{const [x,z]=world(...p);return [x,ground(x,z)+.042,z]}),.042,'#c3b294',ground,tri,0,2.3)
   }
   // Faceted limestone drums with independent chipped rims and bedding joints.
   function drum(x,z,y,r,h,n){

@@ -6,7 +6,7 @@
 // https://www.redwoodcity.org/Home/Components/News/News/306/874
 // Estimated stone courses, water heights and joints. Local +z faces Broadway.
 import {pave} from '../pavement.js';
-import {box as solid} from '../../climb/solids.js';
+import {box as solid} from '../../mechanics/climb/solids.js';
 import {handmade} from '../handmade.js';
 
 const yaw=.061,c=Math.cos(yaw),s=Math.sin(yaw);

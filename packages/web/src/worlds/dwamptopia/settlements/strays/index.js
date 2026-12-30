@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { G, on, emit, heightAt, itemCount, removeItem } from '../../../../core.js';
 import { ITEMS, WEATHER } from '../../content/data.js';
-import { glowMat } from '../../../../toon.js';
+import { glowMat } from '../../../../rendering/toon.js';
 import { atHome } from '../../housing/home/travel.js';
 import { Strays, placeAt, topAt, lasts, KAYA, TORO, NAMES, FOODS, PERCHES } from './rules.js';
 import { makeFigure } from './figure.js';

@@ -6,7 +6,7 @@ const anchors=[[5.2,-2.99],[6.87,-0.19],[0.73,6.51],[-6.54,0.37]],entry=[0,6.17,
 export const atlasPlans=[{"id":"P","floorLabel":"Plataforma","y":1.89,"rooms":[{"id":"r0","name":"Terraza","x":-4.35,"z":-4.32,"w":8.7,"d":8.64,"kind":"hall"},{"id":"r1","name":"Sur","x":-2.1,"z":4.32,"w":4.2,"d":1.85,"kind":"hall"},{"id":"r2","name":"Norte","x":-2.1,"z":-6.17,"w":4.2,"d":1.85,"kind":"hall"},{"id":"r3","name":"Este","x":4.35,"z":-2.1,"w":1.85,"d":4.2,"kind":"hall"},{"id":"r4","name":"Oeste","x":-6.199999999999999,"z":-2.1,"w":1.85,"d":4.2,"kind":"hall"}],"doors":[[0,6.17,3.2,0],[0,-6.17,3.2,3.14159],[6.199999999999999,0,3.2,1.5708],[-6.199999999999999,0,3.2,-1.5708]]}]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const {abs,hypot,cos,sin,PI}=Math,C=cos(angle),S=sin(angle)
 export function apply(data,frame,key,i,j){
   if(i!==4161||j!==7229)return
@@ -84,7 +84,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
     function block(x,y,z,w,h,d,t,walk=false){
       const [u,v]=at(x,z)
       slab(u,y,v,w,h,d,t,a)
-      if(walk)hit(u,v,side%2?d:w,side%2?w:d,-1,y+h/2,'roof')
+      if(walk)hit(u,v,side%2?d:w,side%2?w:d,y-h/2,y+h/2,'roof')
     }
     function flight(base,end,width,count){
       const dz=(end-base)/count

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G, on, heightAt } from '../../../../core.js';
 import { BENCH } from './yard.js';
-import { toonMat, part, mergeGeometries, addOutline } from '../../../../toon.js';
+import { toonMat, part, mergeGeometries, addOutline } from '../../../../rendering/toon.js';
 
 const AT = BENCH;
 export function workbench(ctx, open) {

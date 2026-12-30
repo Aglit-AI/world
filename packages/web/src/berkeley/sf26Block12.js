@@ -1,6 +1,6 @@
 import {miniature} from './miniatures.js'
 import {sheet} from './glazing.js'
-import {LANTERN} from '../anime/look/palette.js'
+import {LANTERN} from '../characters/look/palette.js'
 
 // OSM contributors, OpenFreeMap 20261220_080001_pt 14/2620/6333.
 // Building feature 207001030, address 826, writing center node 1609600152,

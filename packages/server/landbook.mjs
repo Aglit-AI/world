@@ -1,7 +1,7 @@
 // Shared land belongs to its channel, independent of join order. In a hosted game
 // the journey store owns the save. Older numbered land files are read as seeds.
 import { readFileSync, statSync, writeFileSync, renameSync } from 'node:fs';
-import { BUILD_LIMIT } from '#game/build/map.js';
+import { BUILD_LIMIT } from '#game/buildings/construction/map.js';
 import { PUBLIC_CHANNELS } from './worlds.mjs';
 
 export const BOOK = Object.freeze({ worlds: PUBLIC_CHANNELS, writeMs: 15000, temporary: 64 });

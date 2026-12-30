@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {buildHumanoid} from '../player.js';
-import {disposeTree} from '../toon.js';
+import {buildHumanoid} from '../characters/player.js';
+import {disposeTree} from '../rendering/toon.js';
 import {artworks,registerCampusArt} from './publicArt.js';
 
 // Fictional, anonymous adults. These are illustrative placements on the

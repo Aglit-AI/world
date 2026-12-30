@@ -1,7 +1,7 @@
 import {coverAt} from './cover.js';
 import {Matrix4,Vector3,InstancedMesh,CircleGeometry,MeshStandardMaterial} from 'three';
-import {box as solid,round} from '../climb/solids.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {box as solid,round} from '../mechanics/climb/solids.js';
+import {LANTERN} from '../characters/look/palette.js';
 import {handmade,preserved} from './handmade.js';
 
 // The Bund, west bank of the Huangpu. OpenFreeMap 20261227, z14

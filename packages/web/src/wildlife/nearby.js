@@ -1,7 +1,7 @@
 // Resolve a bounded sample of the game's existing research-grade local counts.
 // No coordinates, accounts, observation photos or remote API queries are added here.
 import {exactSpecies} from '../worlds/dwamptopia/creatures/wildlife/life.js';
-import {readPage} from '../speciesReader.js';
+import {readPage} from '../journal/speciesReader.js';
 const recent=new Map();
 export const nearbyEvidence=num=>recent.get(num);
 

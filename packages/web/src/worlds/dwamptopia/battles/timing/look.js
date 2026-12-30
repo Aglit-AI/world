@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 import { G } from '../../../../core.js';
-import { canvasTexture } from '../../../../toon.js';
+import { canvasTexture } from '../../../../rendering/toon.js';
 import { BEATS, TUNE, TINT } from './rules.js';
 
 const GLINT_COL = { parry: '#ffd98a', dodge: '#ff7fb0', jump: '#5fd6e0' };

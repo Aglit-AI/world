@@ -83,7 +83,7 @@ function draw(T,root,k,env){
       for(let j=0;j<n;j++)for(let i=-1;i<=1;i++){
         const t=(j+.5)/n,angle=Math.atan2(b-v,a-u)
         const x=u+t*(a-u)-i*.49*sin(angle),z=v+t*(b-v)+i*.49*cos(angle)
-        box(c*(x-X)+s*(z-Z),env.at(x,z)-.063,c*(z-Z)-s*(x-X),.572,.083,.462,marble(),0,Math.atan2(s,c)-angle+.06*rnd())
+        box(c*(x-X)+s*(z-Z),env.at(x,z)-.0295,c*(z-Z)-s*(x-X),.572,.083,.462,marble(),0,Math.atan2(s,c)-angle+.06*rnd())
       }
     }
     path(1.78,-19.16,-6.84,-13.14)
@@ -141,15 +141,29 @@ function draw(T,root,k,env){
     for(const q of sides)for(let i=0;i<35;i++)
       box(q*(3.55+rnd()*1.4),.07+rnd()*.12,-4.45-rnd()*3.75,.238,.23,.17,i%3?0x868147:stone,rnd(),i)
   }else{
-    for(const [x,z,w,d,h] of blocks[1])box(x,h/2,z,w,h,d,h>2?0xd6c6ac:wood)
+    const glass=new T.MeshStandardMaterial({color:0x91bbc2,roughness:.16,transparent:true,opacity:.27,depthWrite:false,side:T.DoubleSide})
+    for(const [x,z,w,d,h] of blocks[1]){
+      if(z!==-.1){box(x,h/2,z,w,h,d,h>2?0xd6c6ac:wood);continue}
+      // Retain full fixed-pane contacts, cutting the visual wall only.
+      const center=Math.sign(x)*2.73
+      box(x,.52,z,w,1.04,d,0xd6c6ac)
+      box(x,3.06,z,w,.76,d,0xd6c6ac)
+      for(const [a,b] of [[x-w/2,center-1.05],[center+1.05,x+w/2]])
+        box((a+b)/2,1.86,z,b-a,1.64,d,0xd6c6ac)
+      for(let j=0;j<4;j++){
+        const pane=new T.Mesh(new T.PlaneGeometry(.525,1.64),glass)
+        pane.name='w841745682-'+(x<0?'left':'right')+'-'+j
+        pane.position.set(center+(j-1.5)*.525,1.86,-.04)
+        root.add(pane)
+      }
+    }
     box(0,3.41,-3.63,8.7,.21,8.64,cream)
     box(0,3.62,-3.63,8.91,.24,8.79,0x6e7268)
     box(0,2.97,-.1,2.51,.89,.2,cream)
     box(0,3.01,.044,3.13,.58,.106,blue)
     for(const q of sides){
       const x=q*2.73
-      box(x,1.88,.027,2.12,1.69,.082,blue)
-      for(let j=-2;j<=2;j++)box(x+.525*j,1.88,.081,.04,1.72,.054,cream)
+      for(let j=-2;j<=2;j++)box(x+.525*j,1.88,-.015,.04,1.72,.246,cream)
       for(const y of [1.04,2.68])box(x,y,.08,2.26,.076,.17,stone)
       box(x,1.11,-3.05,1.94,.12,.71,cream)
       box(x,1.42,-3.14,.61,.46,.1,ink)

@@ -15,8 +15,8 @@
 // cafe, rear exit, basement, hall or lift access implied. Street View unverified.
 import {handmade} from '../handmade.js'
 import {C,G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {addBench} from '../../benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 export function apply(data,frame,key,i,j){
   if(i!==14552||j!==6450)return

@@ -6,7 +6,7 @@ const anchors=[[-2.86,-30.56],[8.31,-27.2],[15.57,-3.74],[-20.74,22.52]],entry=[
 export const atlasPlans=[{"id":"P","floorLabel":"Plataforma","y":1.98,"rooms":[{"id":"r0","name":"Muro de los cráneos","x":-12.5,"z":-28.3,"w":12,"d":56,"kind":"hall"},{"id":"r1","name":"Terraza oriental","x":-0.5,"z":-8.2,"w":11.2,"d":17,"kind":"hall"},{"id":"r2","name":"Escalinata","x":10.7,"z":-3.4,"w":2.8,"d":7.4,"kind":"hall"}],"doors":[[13.5,0.3,6.4,1.5708]]}]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const {abs,hypot,cos,sin,PI}=Math,C=cos(angle),S=sin(angle)
 export function apply(data,frame,key,i,j){
   if(i!==4161||j!==7229)return

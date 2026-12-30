@@ -2,7 +2,7 @@
 // sea/sound.js — sea sounds made in code (WebAudio), into the shared effects bus; silent until audio runs. say(name, x, z, vol)
 // =============================================================================
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 
 let buf = null;
 function noise(ac) { if (buf && buf.sampleRate === ac.sampleRate) return buf; const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (buf = b); }

@@ -1,4 +1,4 @@
-import {box as contact} from '../../climb/solids.js'
+import {box as contact} from '../../mechanics/climb/solids.js'
 import {preserved} from '../handmade.js'
 
 // David Street from Omar Ibn El-Khattab Square. © OpenStreetMap contributors.

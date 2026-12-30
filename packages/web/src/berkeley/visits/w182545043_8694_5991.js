@@ -24,6 +24,7 @@ function layout({room,entry,block}){
   rects.forEach(([x,z,w,d],i)=>room(names[0][i],x+w/2,z+d/2,w,d))
   for(const wall of walls)block(...wall)
   for(const [x,w] of front)block(x,4.86,w,.28)
+  for(const x of [-4,0,4])for(const side of [-1,1])block(x+side*1.043,4.48,.072,.68,2.68)
   for(const d of desks)block(...d,.95)
 }
 export function apply(data,frame,key,i,j){

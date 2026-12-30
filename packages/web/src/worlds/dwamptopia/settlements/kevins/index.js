@@ -5,7 +5,7 @@
 // Lifting goes through carry/ (addKind). Kevins that live with the player are in the save: G.world.kevins { list: [{ k: 0 Kevin, 1 Tong }], out: who is with you, or -1 }.
 // =============================================================================
 import { G, on, emit, heightAt, itemCount, removeItem } from '../../../../core.js';
-import { buildSlime } from '../../../../pet/model.js';
+import { buildSlime } from '../../../../pets/model.js';
 import { atHome } from '../../housing/home/travel.js';
 import { Kevins, placeAt, spot, NAMES, ROAM, FOLLOW, HELD, STACK, LEAVE, SITE, CHUTE, LEVER, HOPPER, POND, MAKE, ARC, FOODS, CHEW, FEEDS } from './rules.js';
 import { LOOKS } from './look.js';
@@ -15,7 +15,7 @@ import { sound } from './sound.js';
 import { say, talkUpdate, hush } from './talk.js';
 import * as fight from './foes.js';
 import { tag, tagsDone } from './tags.js';
-import { soar, rest } from '../../../../pet/soar.js';
+import { soar, rest } from '../../../../pets/soar.js';
 
 const FAR = 90, PALS = 12, RISE = 0.87, GRAV = 18;
 const all = new Map(), pals = [], friends = new Map(), jobs = [];     // id -> a Kevin of the world; mine; seat -> the one with a friend; the machine's work

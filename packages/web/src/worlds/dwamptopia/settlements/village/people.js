@@ -1,5 +1,5 @@
 // Who lives in a player village: one person for every finished house, and the pedlar who comes by day every other day. They only live on
-// this screen; the server knows houses, not people. Other people can be offered with registerMover (the cast of src/anime/folk/).
+// this screen; the server knows houses, not people. Other people can be offered with registerMover (the cast of src/characters/folk/).
 import { Vector3 } from 'three';
 import { G, heightAt, emit, on } from '../../../../core.js';
 import { SHOPS } from '../../content/data.js';

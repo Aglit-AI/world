@@ -1,29 +1,29 @@
 import {artDisplayName} from './locality.js';
 import {timeSetting,dateBadge} from './timeSetting.js';
-import { chooseStyle } from './worldStyle.js';
-import {entryMark} from './submaps/entryMark.js';
-import {worldLabel,indoorTitle,visitLabel} from './submaps/circulation.js';
-import {indoorMap} from './indoorMap.js';
-import {indoorMini,miniDestination} from './submaps/mini.js';
+import { chooseStyle } from './ui/worldStyle.js';
+import {entryMark} from './maps/submaps/entryMark.js';
+import {worldLabel,indoorTitle,visitLabel} from './maps/submaps/circulation.js';
+import {indoorMap} from './maps/indoorMap.js';
+import {indoorMini,miniDestination} from './maps/submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
-import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
-import {inWater,flightElevation} from './pet/travel.js';
-import { businessChat, businessPage, closeBusinessView } from './business.js';
-import { dialogueChoice, hudActions, menuFrame, styleButton, stylePicker, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
-import { portrait as fieldPortrait } from './fieldPortrait.js';
-import { recentTeleports } from './teleportHistory.js';
+import {landReadings,showLocality,formatTemperature} from './rendering/weather/landReadings.js';
+import {inWater,flightElevation} from './pets/travel.js';
+import { businessChat, businessPage, closeBusinessView } from './worlds/earth/food/business.js';
+import { dialogueChoice, hudActions, menuFrame, styleButton, stylePicker, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './ui/worldMenu.js';
+import { portrait as fieldPortrait } from './journal/fieldPortrait.js';
+import { recentTeleports } from './maps/teleportHistory.js';
 import { t, htmlText as msg, number, locale } from './i18n.js';
-import { promptLabel, plantLabel, animalLabel } from './fieldLabels.js';
-import { sampleCatalog } from './materials.js';
-import { fieldEntries } from './fieldJournal.js';
+import { promptLabel, plantLabel, animalLabel } from './journal/fieldLabels.js';
+import { sampleCatalog } from './mechanics/materials/materials.js';
+import { fieldEntries } from './journal/fieldJournal.js';
 import { artworks } from './berkeley/publicArt.js';
-import { artCollection, artMapButton } from './artCollection.js';
+import { artCollection, artMapButton } from './journal/artCollection.js';
 import { passport } from './passport.js';
-import { autoFpsTarget, compactGraphics, redraw } from './quality/index.js';
+import { autoFpsTarget, compactGraphics, redraw } from './rendering/quality/index.js';
 import { survey } from './survey.js';
-import { loadoutLock } from './loadout.js';
-import { openFittingRoom } from './wardrobe/fittingRoom.js';
-import { navigate } from './menu-keys.js';
+import { loadoutLock } from './worlds/dwamptopia/equipment/loadout.js';
+import { openFittingRoom } from './characters/wardrobe/fittingRoom.js';
+import { navigate } from './mechanics/controls/menu-keys.js';
 // =============================================================================
 // Lumenreach — ui.js
 // Every pixel of interface: boot/title, HUD, world-space labels, dialogue,
@@ -47,14 +47,14 @@ import {
   HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUESTS, COMMISSIONS,
   TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
   QUEST_OBJECT_MAP,
-} from './data.js';
+} from './worlds/dwamptopia/content/data.js';
 import { trapIcon } from './worlds/dwamptopia/creatures/trapping/icons.js';
 import { TRAPS, HUSH } from './worlds/dwamptopia/creatures/trapping/rules.js';
-import { faceOf, onFace } from './anime/portraits.js';
+import { faceOf, onFace } from './characters/portraits.js';
 import * as login from './account.js';
-import { buildQuestList } from './trybox.js';
-import { titles as earnedLabels } from './title-data.js';
-import { titleOptions, equipTitle } from './titles.js';
+import { buildQuestList } from './ui/trybox.js';
+import { titles as earnedLabels } from './ui/title-data.js';
+import { titleOptions, equipTitle } from './ui/titles.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 
@@ -802,13 +802,13 @@ function updateHud(dt) {
   // on ordinary mounts or while walking in a high-altitude district.
   if(!flightWarm&&upward&&G.player.ride?.space&&canSwitchToSpace(false,8)){
     flightWarm=true;
-    import('./space/index.js').catch(()=>{flightWarm=false;});
+    import('./worlds/space/index.js').catch(()=>{flightWarm=false;});
   }
   // Start one cancellable preparation for either space mount.
   // The actual switch still requires 120 m and a live climb.
   if(!launching&&!ascent&&upward&&G.player.ride?.space&&canSwitchToSpace(false,50)){
     const ride=G.player.ride;
-    const pending=import('./space/index.js').then(flight=>flight.departureModel()).catch(()=>null);
+    const pending=import('./worlds/space/index.js').then(flight=>flight.departureModel()).catch(()=>null);
     ascent={ride,pending};
   }
   if(ascent&&(G.player.ride!==ascent.ride||G.player.grounded||G.sys.space||G.player.state!=='glide'||!canSwitchToSpace(false,30))){
@@ -1645,9 +1645,9 @@ function updateDialogue(dt) {
   }
 }
 
-import { confirmEntry, confirmed } from './entry.js';
+import { confirmEntry, confirmed } from './ui/entry.js';
 import { channelSettings, partySettings, titleMode } from './net/channels.js';
-import { sharedView, worldLink } from './worldLinks.js';
+import { sharedView, worldLink } from './ui/worldLinks.js';
 // ---- title ----
 const title = { tip: null, tipT: 0, tipI: 0, btns: null };
 function buildTitle() {
@@ -2129,7 +2129,7 @@ ACT.explore=key=>{
   if (key==='creator') G.sys.travel?.pick('at:-3400,1193');
 };
 ACT.goto = (arg) => openMenu(arg);
-ACT.villages = () => { resumeGame(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
+ACT.villages = () => { resumeGame(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/worlds/dwamptopia/settlements/village/
 ACT.save = () => {
   G.sys.real?.remember();
   menu.saveAsked = true; emit('save:request', {manual:true});
@@ -2167,7 +2167,7 @@ function setSetting(key, value) {
   if (key === 'touch') applyTouchMode();
   if (key === 'showFps') setShow(hud.fps, !!value);
 }
-import { localAvatar, chooseLocalAvatar } from './wardrobe/local.js';
+import { localAvatar, chooseLocalAvatar } from './characters/wardrobe/local.js';
 
 function showLocalAvatar() {
   const form = menu.body?.querySelector('.set-avatar');
@@ -2449,7 +2449,7 @@ async function launchRocket(origin,destination) {
     origin.setAttribute('aria-busy','true');
   }
   try {
-    const flight = await import('./space/index.js');
+    const flight = await import('./worlds/space/index.js');
     if(typeof destination==='string')await flight.prepareDestination(destination);
     if (G.sys.space || inWater(G)) return;
     if (origin && (!origin.isConnected || menu.id !== 'map')) return;
@@ -2571,7 +2571,7 @@ ACT.speciesMap = () => openMenu('speciesMap');
 SCREENS.speciesMap = {custom:true, build(host) {
   closeGuide();
   host.textContent = t('nature.loading','Loading species…');
-  import('./speciesMap.js').then(({speciesMap})=>{
+  import('./journal/speciesMap.js').then(({speciesMap})=>{
     if(!host.isConnected || menu.id!=='speciesMap')return;
     releaseGuide=speciesMap(host,menu.sel.speciesMap??={},G.sys.real?.surveyPoint?.(),
       fieldRegion=>openMenu('map',{fieldRegion}));
@@ -2594,7 +2594,7 @@ function journalEntries(host,tab,entries,point) {
       const work = {...destination,name};
       openMenu('map',{fieldRegion:{artPreview:{id,work}}});
     };
-    import('./animalJournal.js').then(({fieldGuide}) => {
+    import('./journal/animalJournal.js').then(({fieldGuide}) => {
       if (!panel.isConnected) return;
       releaseGuide = fieldGuide(host, tab, entries, menu.sel, fieldRegion => openMenu('map', {fieldRegion}), visitArt);
     }).catch(err => {
@@ -2753,7 +2753,7 @@ SCREENS.quests = { custom: true, build(host) {
         }
       }
       paint();
-      import('./journalGlobe.js').then(m => m.land(controller.signal)).then(shape => {
+      import('./maps/journalGlobe.js').then(m => m.land(controller.signal)).then(shape => {
         if (book.isConnected) paint(shape);
       }).catch(() => {}); // Names and pins still work offline.
     }
@@ -2761,7 +2761,7 @@ SCREENS.quests = { custom: true, build(host) {
   }
   if (tab === 'nature' || tab === 'undiscovered') {
     const panel=host.querySelector('.journal-tabs');
-    const source=tab==='nature'?import('./nativeGuide.js'):import('./discoveryGuide.js');
+    const source=tab==='nature'?import('./journal/nativeGuide.js'):import('./journal/discoveryGuide.js');
     source.then(({nativeGuide,discoveryGuide})=>{
       if (!panel.isConnected) return;
       releaseGuide=(discoveryGuide||nativeGuide)(host,menu.sel[tab]??={},G.sys.real?.surveyPoint?.(),
@@ -2995,10 +2995,10 @@ async function fullWorld(button, start, destination, recover = false, link = nul
     // A deliberate URL or map visit always takes precedence over resuming.
     const fix=fromTitle&&!link&&destination?.home&&real.savedFlight?.();
     let space;
-    if(link?.kind==='space')space=await import('./space/index.js');
+    if(link?.kind==='space')space=await import('./worlds/space/index.js');
     else if(fix?.version===1){
       try{
-        const module=await import('./space/index.js');
+        const module=await import('./worlds/space/index.js');
         link=await module.resumeLink(fix);
         if(link)space=module;
       }catch(error){console.warn('[space] resume unavailable',error);}
@@ -3077,7 +3077,7 @@ SCREENS.map = {
           return;
         }
         body.textContent=t('space.waitSky','Waiting for the star catalog');
-        import('./space/index.js').then(async ({previewChart,prepareDestination})=>{
+        import('./worlds/space/index.js').then(async ({previewChart,prepareDestination})=>{
           if(layer==='0')await prepareDestination();
           if(!select.isConnected||revision!==request)return;
           body.replaceChildren();mapView.release=previewChart(body,select,launchRocket);
@@ -3800,7 +3800,7 @@ function beginPendingChart(real) {
 }
 let sphereModule;
 function loadSphere() {
-  return sphereModule ??= import('./space/planetMap.js').catch(() => { sphereModule = null; });
+  return sphereModule ??= import('./worlds/space/maps/planetMap.js').catch(() => { sphereModule = null; });
 }
 // Paint two soft banks once per arrival. Only their transforms move.
 function arrivalCloud(side) {
@@ -4135,4 +4135,3 @@ function frame(dt) {
     hud.fpsN = hud.fpsT = 0;
   }
 }
-

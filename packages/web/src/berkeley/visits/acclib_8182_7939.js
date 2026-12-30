@@ -6,9 +6,9 @@
 // https://static1.squarespace.com/static/5a9821db25bf021fc40a9be1/t/61c835cd308f6460210c1dda/1640510930999/Conservation+Plan+Accra+Children%27s+Library+20180214+UPLOADED+TO+FLUXX.pdf
 // https://www.archiafrika.com/initiatives
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 
 const id='acclib',name="Accra Children’s Library",ends=[-1,1]

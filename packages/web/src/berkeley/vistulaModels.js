@@ -18,8 +18,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     pair=f=>[-1,1].forEach(f), ring=(n,f)=>{for(let i=0;i<n;i++)f(i,2*PI*i/n)};
   const bronze=0x625044,green=0x467268,light=0x83968a,black=0x302e30,gray=0x999892,
     white=0xe7dfce,red=0x92544a,gold=0xd6ae5e,iron=0x494b50,silver=0xbac4c8;
-  function base(h,w,d,c=gray){
-    B(0,h*.05,0,w,h*.1,d,c);
+  function base(h,w,d,c=gray,embed=0){
+    B(0,h*.05-embed/2,0,w,h*.1+embed,d,c);
     B(0,h*.15,0,w*.88,h*.1,d*.88,c);
     B(0,h*.56,0,w*.72,h*.72,d*.72,c);
     B(0,h*.96,0,w*.82,h*.08,d*.82,c);
@@ -75,7 +75,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-nike': {
-      base(67,23,20);
+      // Embed the bottom course by 8 cm on the sloped approach.
+      base(67,23,20,gray,.08/s);
       L([-10,67,0],[0,76,0],4,green,6);
       L([0,76,0],[4,86,1],6,green,4);
       head(5,89,2,3,green);
@@ -109,6 +110,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-insurgent': {
+      g.post(0,0,12*s,96*s,27*s);
       base(27,54,49);
       coat(27,65,green,[[[-22,53,4],[-8,46,19]],[[20,54,3],[10,48,18]]]);
       O(0,93,2,12,7,12,green);
@@ -127,7 +129,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-prus': {
-      base(9,49,45);
+      base(9,49,45,gray,.02/s);
+      g.post(0,0,12*s,96*s,9*s);
       coat(9,91,bronze,[[[-22,56,-9],[-1,43,-19]],[[21,51,-6],[0,42,-19]]],-6,1.55);
       L([0,23,-3],[-4,66,-3],19,bronze,14);
       pair(i=>H(-5+i*3,92,9,2.3,.46,gold));
@@ -135,7 +138,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-mickiewicz': {
-      base(56,53,46,red);
+      base(56,53,46,red,.23/s);
       coat(56,44,green,[[[-22,53,6],[3,69,14]],[[21,52,1],[18,35,9]]],1,1,light);
       O(7,74,-3,6,17,5,green,.2);
       pair(i=>C([[i*10,46,17],[i*7,40,18],[0,38,18]],1,bronze));
@@ -515,8 +518,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       coat(18,82,bronze,[[[-24,59,0],[-28,64,13]],[[22,53,3],[21,39,8]]],0,1.3,green);
       L([0,23,-7],[0,81,-4],21,green,15);
       O(18,49,9,14,21,4,green);
-      B(18,49,14,2,29,1,bronze);
-      B(18,55,14,18,2,1,bronze);
+      B(18,49,12.25,2,29,2.5,bronze);
+      B(18,55,12.15,18,2,2.5,bronze);
       L([-23,63,11],[-25,79,11],3,light);
       L([-15,21,2],[-12,56,5],1,bronze);
       break;

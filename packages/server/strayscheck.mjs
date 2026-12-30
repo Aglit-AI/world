@@ -1,6 +1,6 @@
 // World server: strayscheck.mjs. Kaya's and Toro's rules with a made-up clock.   node server/strayscheck.mjs
 import { buildTerrain, heightAt } from '#game/core.js';
-import { Strays, PERCHES, SPOTS, BED, HIDE, DRY, placeAt, route, open, topAt, lasts, NAMES, KAYA, TORO, FOODS } from '#game/strays/rules.js';
+import { Strays, PERCHES, SPOTS, BED, HIDE, DRY, placeAt, route, open, topAt, lasts, NAMES, KAYA, TORO, FOODS } from '#game/worlds/dwamptopia/settlements/strays/rules.js';
 
 let bad = 0, good = 0; const ok = (what, v, more = '') => { if (v) good++; else { bad++; console.log('FAILED ' + what, more); } };
 try { buildTerrain(); } catch { /* made already */ }

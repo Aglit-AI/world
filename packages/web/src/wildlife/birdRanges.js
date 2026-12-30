@@ -3,7 +3,7 @@
 // Derived from Imani et al. (2026), eBird Observation Dataset, Cornell Lab
 // of Ornithology via GBIF, https://doi.org/10.15468/aomfnb (CC BY 4.0,
 // https://creativecommons.org/licenses/by/4.0/), and GBIF CC0 observations.
-import {readPage} from '../speciesReader.js';
+import {readPage} from '../journal/speciesReader.js';
 
 // Precision-three geohashes remapped to row-major order. Eight longitude
 // bits, seven latitude bits. Map and picker share the same half-open bins.

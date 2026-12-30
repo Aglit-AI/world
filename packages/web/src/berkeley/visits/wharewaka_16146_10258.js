@@ -20,8 +20,8 @@
 // this single-level visit. Retain Kupe Group (harbour-2623038796) separately.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {addBench} from '../../benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='te-raukura-whairepo',name='Te Wharewaka o Pōneke · Whairepo Café'
 const iron='#25282b',wood='#a2673e',oak='#c39160',stone='#9c9990',ivory='#e4dfd5'

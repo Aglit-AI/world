@@ -5,8 +5,8 @@
 // =============================================================================
 import { itemCount, removeItem, G, C, HOME_LOT, TERRAIN, heightAt, slopeAt, on, emit } from '../../../../core.js';
 import * as world from '../../geography/world.js';
-import * as climb from '../../../../climb/index.js';
-import * as stage from '../../../../anime/env/stage.js';
+import * as climb from '../../../../mechanics/climb/index.js';
+import * as stage from '../../../../rendering/environment/stage.js';
 import { createPlot, houseHalf, W, D, WHY } from './plot.js';
 import { MODULES } from './catalog.js';
 import * as land from './land.js';
@@ -21,7 +21,7 @@ export let visiting = '';
 /** The point the tending view looks at (world metres); light and shadows follow it. */
 export const focus = { x: -12, y: 12, z: 400 };
 let ctx = null, live = false, shown = false, mods = [], newer = false, saveT = 0, post = null, shownPlot = null;
-let router = null;                                            // the one undo line of the own world (src/creator/), when it is loaded
+let router = null;                                            // the one undo line of the own world (src/buildings/creator/), when it is loaded
 const natural = (x, z) => heightAt(x, z);                     // only called while no patch is set
 
 // ---------- colliders: circles and boxes in a coarse grid ----------
@@ -72,7 +72,7 @@ export function status() { return { ready, live, shown, tending, newer, readOnly
 /** Bring picture, obstacles and hero up to date. change comes from the plot. */
 function follow(change) { land.rebuild(change); rebuildColliders(); each('rebuild', change); keepHeroFree(); tend.changed(); emit('home:changed', change); }
 /** One plain-data operation (plot.js lists them; x and z are lot metres). { ok, reason, code, lost } */
-/** Walls, floors and ramps the player raised here (src/raise/) keep their ground: a change that would move it is refused. */
+/** Walls, floors and ramps the player raised here (src/worlds/dwamptopia/housing/raise/) keep their ground: a change that would move it is refused. */
 function underRaised(op) {
   const at = G.sys.raise && G.sys.raise.raisedAt; if (!at) return null; const hit = (x, z, r) => at(X0 + x, Z0 + z, r);
   const along = (l, r) => l.some((p, n) => { const q = l[n + 1] || p, k = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])) || 1; for (let i = 0; i <= k; i++) if (hit(p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k, r)) return true; return false; });
@@ -129,7 +129,7 @@ function keep() { if (!canEdit() || shownPlot) return; G.world.home = plot.save(
 
 // ---------- the hero ----------
 let more = null;
-/** One more set of solid things beside the lot's own: fn(x, z, r, out) as in world.setExtraColliders (things on shared land, src/build/things.js). */
+/** One more set of solid things beside the lot's own: fn(x, z, r, out) as in world.setExtraColliders (things on shared land, src/buildings/construction/things.js). */
 export const setMoreColliders = (fn) => { more = fn; };
 const _free = { x: 0, z: 0, hit: false };
 const freeAt = (x, z) => { world.resolveCircle(x, z, C.HERO_RADIUS, _free); return Math.hypot(_free.x - x, _free.z - z) <= 0.05; };

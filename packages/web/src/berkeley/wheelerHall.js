@@ -1,5 +1,5 @@
 import {wheelerPortal} from '../worlds/earth/regions/us/berkeley/campusMap.js'
-import {strips} from '../worlds/earth/architecture/glassOpenings.js'
+import {strips} from '../buildings/architecture/glassOpenings.js'
 import {installLifts} from './libraryLifts.js'
 // Wheeler 150, campus-slot-122. W1 raked banks and stage, with the
 // existing quality pass folded into the batches. No duplicate exterior.

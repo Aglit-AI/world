@@ -1,6 +1,6 @@
 // monsters/lowlands/badlands.js — bodies and motion of the badlands monsters: Quernling, Ashkite, Flintpeck, Whorlbore. The arguments of ANIM: marsh.js.
 import * as THREE from 'three';
-import { bakeColor } from '../../../../../toon.js';
+import { bakeColor } from '../../../../../rendering/toon.js';
 import { sin, cos, abs, min, max, PI, TAU, clamp01, ease, ball, bead, rod, ring, turned, tube, part, fade, tools, look, squash, feel, vanish, habit, swell } from './kit.js';
 
 export const BUILD = {}, ANIM = {};

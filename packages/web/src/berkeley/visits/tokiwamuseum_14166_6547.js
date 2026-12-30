@@ -4,8 +4,8 @@
 import * as T from 'three';
 import {bindVisitSlab} from '../terrain.js';
 import {G} from '../../core.js';
-import {addBench} from '../../benches.js';
-import {box as solid,covers} from '../../climb/solids.js';
+import {addBench} from '../../worlds/earth/benches.js';
+import {box as solid,covers} from '../../mechanics/climb/solids.js';
 import {handmade,preserved} from '../handmade.js';
 
 const id='ube-tokiwa-museum',entryId=id+'-main',name='ときわミュージアム';

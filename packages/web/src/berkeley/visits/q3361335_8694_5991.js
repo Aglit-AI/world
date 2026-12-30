@@ -51,7 +51,7 @@ function attach(art,frame){
   const plans=art.plans,groundPlan=plans[0]
   for(let k=1;k<4;k++){
     const id=String(k)
-    plans.push({...groundPlan,id,floorLabel:id,y:k*rise,doors:[],features:[],footprints:[...groundPlan.footprints,{kind:"partition",points:[[-1.68,5.7],[1.68,5.7],[1.68,6],[-1.68,6]]}],
+    plans.push({...groundPlan,id,floorLabel:id,y:k*rise,doors:[],features:[],footprints:[...groundPlan.footprints,{kind:"partition",points:[[-3,5.7],[3,5.7],[3,6],[-3,6]]}],
       rooms:groundPlan.rooms.map((r,n)=>({...r,id:r.id+'-'+k,name:names[k][n]}))})
   }
   for(const [k,p] of plans.entries()){
@@ -323,4 +323,3 @@ export function buildModel(T,root){
   root.add(mesh)
 
 }
-

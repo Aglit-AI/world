@@ -712,7 +712,11 @@ export function lima({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'lima-pizarro':
   case 'lima-bolivar':{
     const rear=id==='lima-bolivar',h=rear?4.2:2.78,t=rear?.59:0;
-    for(let i=0;i<3;i++)block(0,.09+i*.18,0,4.8-i*.41,.206,2.94-i*.32,stone);
+    const drop=rear?0:Math.max(0,...pair.flatMap(a=>pair.map(b=>-grade(a*2.4,b*1.47))));
+    for(let i=0;i<3;i++){
+      const extra=i===0?drop:0;
+      block(0,.09+i*.18-extra/2,0,4.8-i*.41,.206+extra,2.94-i*.32,stone);
+    }
     block(0,.58,0,3.93,.27,2.27,pale);
     block(0,h/2+.15,0,3.58,h-.84,1.98,pale);
     block(0,h-.314,0,3.86,.215,2.15,stone);

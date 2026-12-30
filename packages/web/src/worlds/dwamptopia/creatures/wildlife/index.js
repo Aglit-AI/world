@@ -11,12 +11,12 @@
 //   pose(list) / unpose()     line animals up for a photo: list of { id, x, z, yaw }
 //   journal                   the wildlife journal page (journal.js)
 import * as THREE from 'three';
-import { closeEnough, pawContacts } from '../../../../move/contacts.js';
+import { closeEnough, pawContacts } from '../../../../mechanics/move/contacts.js';
 import { G, on, emit, C, heightAt, slopeAt, waterDepthAt, inWorld, itemCount, removeItem, grant } from '../../../../core.js';
 import { resolveCircle } from '../../geography/world.js';
 import { ITEMS } from '../../content/data.js';
 import { asItem } from '../../../../wildlife/materials.js';
-import { toonMat, addOutline, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, mergeGeometries } from '../../../../rendering/toon.js';
 import { KINDS, KIND } from './kinds.js';
 import { makeKit, assemble, detail, sketch, paintMat } from './body.js';
 import { call, sfx } from '../../../../wildlife/voice.js';

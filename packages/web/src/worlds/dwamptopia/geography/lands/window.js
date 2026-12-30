@@ -4,9 +4,9 @@
 // game's own terrain, grass and water materials work here as on the first island. The size never changes, so neither does the memory.
 // =============================================================================
 import * as THREE from 'three';
-import * as P from '../../../../anime/look/palette.js';
-import { terrainMat } from '../../../../anime/look/cohesion.js';
-import { texture } from '../../../../anime/env/kit.js';
+import * as P from '../../../../characters/look/palette.js';
+import { terrainMat } from '../../../../characters/look/cohesion.js';
+import { texture } from '../../../../rendering/environment/kit.js';
 import { heightAt } from '../../../../core.js';
 import { CHUNK, CELL, CN, CV, chunkAt, chunkReady } from './shape.js';
 import { LAND_IDS, PATHS } from './lands.js';

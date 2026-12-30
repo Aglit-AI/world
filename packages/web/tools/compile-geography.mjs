@@ -71,8 +71,13 @@ async function compileStreetNeighbors(out){
   await compileSegments(out,'streetNeighbors',['cells']);
 }
 
+function geographyModule(out,name){
+  const dir=name==='terrainLayers'?'src/worlds/earth/geography':'src/berkeley';
+  return join(out,dir,name+'.js');
+}
+
 async function compileSegments(out,name,sections){
-  const path=join(out,'src/berkeley',name+'.js');
+  const path=geographyModule(out,name);
   const source=await readFile(path,'utf8');
   const prefix='export const '+name+'=';
   const data=JSON.parse(source.match(new RegExp('^'+prefix+'(.+);$','m'))[1]);
@@ -125,7 +130,7 @@ async function compileSegments(out,name,sections){
 // Leave only the direct landing records on the startup path. Share an
 // on-demand lookup across terrain, roads and buildings in the same z6 area.
 async function compileRegions(out,cells){
-  const file=name=>join(out,'src/berkeley',name+'.js');
+  const file=name=>geographyModule(out,name);
   const read=async name=>{
     const code=await readFile(file(name),'utf8');
     return JSON.parse(code.match(new RegExp('^export const '+name+'=(.+);$','m'))[1]);

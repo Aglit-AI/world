@@ -129,7 +129,7 @@ export function apply(data,frame,key,i,j){
     arch(x,14,2.7,.76,4.3,PI/2,stone)
   }
   for(let i=0;i<13;i++)wall(-14.6+i*3.25,26,3.245,.83,1.04+.27*(i%4))
-  deck(-13.53,-13.5,7.6,35,0,ochre)
+  deck(-13.515,-13.5,7.63,35,0,ochre)
   wall(-17.16,-13.5,35,.54,3.4,ash,PI/2)
   for(let j=0;j<7;j++){
     const z=-28.5+j*5

@@ -1,4 +1,4 @@
-import {covers} from '../climb/solids.js';
+import {covers} from '../mechanics/climb/solids.js';
 
 // Fallback for a drawn doorway with no sill metadata. Query the static
 // district only, once per fitted door. Never derive a floor from the

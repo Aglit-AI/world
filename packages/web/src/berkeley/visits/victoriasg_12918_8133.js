@@ -29,7 +29,7 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='victoria-sg',name='Victoria Theatre and Victoria Concert Hall'
 const stone='#e3ded2',ivory='#faf5e7',ash='#a39e95',iron='#3e4649',brass='#b4915e'

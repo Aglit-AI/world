@@ -3,8 +3,8 @@
 // the iron gate remains closed. No inferred administrative circulation.
 import {panelMount} from './caltechPanel.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
-import {box as solid} from '../climb/solids.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {box as solid} from '../mechanics/climb/solids.js';
+import {LANTERN} from '../characters/look/palette.js';
 const stone='#c7b696',cream='#e2d7bb',dark='#3e3834',shade='#a99474';
 // Nine estimated risers give eight intermediate treads. Both end
 // surfaces (landing and terrain) are outside that tread count.

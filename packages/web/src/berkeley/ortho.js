@@ -1,8 +1,8 @@
 import {savedPaint} from './roofArchive.js';
-import {roofService,roofRequest,paintOnly} from '../worlds/earth/architecture/roofs/roofServices.js';
+import {roofService,roofRequest,paintOnly} from '../buildings/architecture/roofs/roofServices.js';
 import {visitEvidence} from './attributes.js';
 import {preserved} from './handmade.js';
-import {roofColours} from '../worlds/earth/architecture/roofs/roofPatch.js';
+import {roofColours} from '../buildings/architecture/roofs/roofPatch.js';
 import {tiers} from './laser.js';
 
 // Get a small georeferenced patch for the current view. Image providers

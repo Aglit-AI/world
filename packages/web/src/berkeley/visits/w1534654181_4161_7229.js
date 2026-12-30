@@ -6,7 +6,7 @@ const anchors=[[-54.64,-53.97],[67.15,-22.12],[54.3,29.83],[-14.97,24.24],[-61.9
 export const atlasPlans=[{"id":"P","floorLabel":"Planta baja","y":0.13,"rooms":[{"id":"r0","name":"Vestíbulo","x":39,"z":-23,"w":21,"d":38,"kind":"hall"},{"id":"r1","name":"Sala multimedia","x":39,"z":-38,"w":21,"d":15,"kind":"hall"},{"id":"r2","name":"Talleres","x":-67,"z":-38,"w":13,"d":25.5,"kind":"hall"},{"id":"r3","name":"Depósito","x":-54,"z":-38,"w":12,"d":25.5,"kind":"hall"},{"id":"r4","name":"Administración","x":-42,"z":-38,"w":12,"d":25.5,"kind":"hall"},{"id":"r5","name":"Sanitarios","x":21,"z":3,"w":18,"d":12,"kind":"hall"},{"id":"r6","name":"Sala interactiva","x":-8,"z":15,"w":29,"d":13,"kind":"hall"},{"id":"r7","name":"Intercambio","x":-30.0,"z":-38.0,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r8","name":"Cerámica","x":-12.75,"z":-38.0,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r9","name":"Flora y fauna","x":4.5,"z":-38.0,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r10","name":"Bienvenida","x":21.75,"z":-38.0,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r11","name":"Cenote Sagrado","x":-30.0,"z":-24.33,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r12","name":"Cosmovisión","x":-12.75,"z":-24.33,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r13","name":"Escritura","x":4.5,"z":-24.33,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r14","name":"Juego de Pelota","x":21.75,"z":-24.33,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r15","name":"Astronomía","x":-30.0,"z":-10.66,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r16","name":"Arquitectura","x":-12.75,"z":-10.66,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r17","name":"Desarrollo urbano","x":4.5,"z":-10.66,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r18","name":"Pintura mural","x":21.75,"z":-10.66,"w":17.25,"d":13.67,"kind":"hall"},{"id":"r19","name":"Producción","x":-30,"z":3,"w":22,"d":3.5,"kind":"hall"},{"id":"r20","name":"Galería sur","x":-8,"z":3,"w":29,"d":12,"kind":"hall"}],"doors":[[60,-12.3,6,1.5708],[49,-23,4,0],[-54,-22,3,1.57],[-42,-22,3,1.57],[-30,-22,3,1.57],[30,3,3,0],[6,15,5,0]]}]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const {abs,hypot,cos,sin,PI}=Math,C=cos(angle),S=sin(angle)
 export function apply(data,frame,key,i,j){
   if(i!==4161||j!==7229)return
@@ -162,6 +162,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
     }
   }
   slab(64,6.29,-1.5,8,1.48,33,limestone)
+  hit(64,-1.5,8,33,5.55,7.03)
   for(const z of [-17,-9,-1,7,14.6])wall(67.4,z,.7,.78,5.6)
   wall(64,-18,8,.5)
   for(let i=0;i<7;i++){
@@ -169,6 +170,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
     slab(60.32,3,6-i*2,.14,5.6,.11,coal)
   }
   slab(60,5.6,-12.3,.46,2,6,limestone)
+  hit(60,-12.3,.46,6,4.6,6.6)
   for(let i=0;i<9;i++)slab(60.25,3.5,-35+i*1.7,.12,1.25,1.42,i%2?wood:coal)
   for(let j=0;j<4;j++){
     wall(66,-21-j*4,1.3,3.4,.48,wood)

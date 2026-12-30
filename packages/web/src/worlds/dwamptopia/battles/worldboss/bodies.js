@@ -2,7 +2,7 @@
 // data.js; this file only poses them. The blow is drawn on the frame in which it lands, feet stay where they were put, and every
 // change is a blend (motion.js).
 import { mover, hopper, spring, smooth, clamp01, wrap } from './motion.js';
-import { spawn, shake } from '../../../../fx.js';
+import { spawn, shake } from '../../../../rendering/fx.js';
 import { sentinel } from './sentinel.js';
 import * as bramble from './bramblebody.js';
 import * as noct from './noctbody.js';

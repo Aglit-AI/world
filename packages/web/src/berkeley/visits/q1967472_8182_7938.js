@@ -12,8 +12,8 @@
 // exhibition positions and colours. No access inferred for north service wing.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q1967472',name='National Museum of Ghana',yaw=.118,c=Math.cos(yaw),s=Math.sin(yaw)
 const white='#f0ede1',stone='#c4b9a1',red='#87382d',wood='#6c4027',black='#282928',gold='#c89646'
@@ -34,7 +34,7 @@ const hall=[[-11.9,front],[-13.2,14.7],[-12.3,14.7],[-14.7,9.8],[-13.8,9.8],
  [12.3,14.7],[13.2,14.7],[11.9,front]]
 const wing=[[-4.8,-23.2],[-5.1,-29.9],[-12.9,-29.6],[-14,-25.5],[-52.2,-26.5],
  [-52,-38.4],[-13,-39.2],[-12.3,-34.9],[4.5,-34.7],[6.9,-23.2]]
-const site=[...hall.slice(0,16),...wing,...hall.slice(17)]
+const site=[...hall.slice(0,17),...wing,...hall.slice(18)]
 const around=(points,fn)=>points.forEach((p,i)=>fn(p,points[(i+1)%points.length],i))
 function inside(loop,x,z){
  let yes=false

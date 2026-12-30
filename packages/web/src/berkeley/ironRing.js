@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // John Hodgins Engineering plaza. Proportions estimated from Ryan Tir's
 // 2005 photograph. The outside is faceted but the bore is circular.

@@ -13,9 +13,9 @@ import { makeBike, BASE } from './bike.js';
 import { sitOn, seatFor } from './pose.js';
 import { RIDERS, CATCH, HOLD_MS, LATE } from './relay.js';
 import { ring } from './sound.js';
-import { dress } from '../../../../anime/folk/apron.js';
-import { setJob } from '../../../../gestures/jobs.js';
-import { clear } from '../../../../gestures/engine.js';
+import { dress } from '../../../../characters/folk/apron.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
+import { clear } from '../../../../mechanics/gestures/engine.js';
 
 const STOP_FOR = 5, GAP = 0.9, KEEP = 0.6, HANDS = () => {}, LANE = 1.35, SEEN = 90, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const states = new Map(), _q = { x: 0, z: 0, hit: false }, near = [];

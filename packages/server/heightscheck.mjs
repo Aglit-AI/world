@@ -1,11 +1,11 @@
 // node server/heightscheck.mjs [port] — the heights' monsters in a shared world: a real server and scripted players. About 25 s.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES } from '#game/data.js';
+import { HEROES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET } from '#game/net/protocol.js';
-import { foeHp, limitsOf, RULE } from '#game/worldboss/referee.js';
-import { FOES } from '#game/worldboss/foes.js';
-import { HEIGHTS_FOES, KINDS, KIND_IDS, homeOf } from '#game/monsters/heights/kinds.js';
+import { foeHp, limitsOf, RULE } from '#game/worlds/dwamptopia/battles/worldboss/referee.js';
+import { FOES } from '#game/worlds/dwamptopia/battles/worldboss/foes.js';
+import { HEIGHTS_FOES, KINDS, KIND_IDS, homeOf } from '#game/worlds/dwamptopia/creatures/monsters/heights/kinds.js';
 
 const PORT = Number(process.argv[2] || 8787), ORIGIN = 'http://127.0.0.1:' + PORT; let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log((ok ? '  ok    ' : '  FAIL  ') + name + (more === '' ? '' : '  [' + more + ']')); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));

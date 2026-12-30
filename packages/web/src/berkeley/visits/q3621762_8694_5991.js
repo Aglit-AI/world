@@ -107,7 +107,7 @@ export function buildModel(T,root){
     box((l+2.68)/2,6.08,z,2.68-l,.17,.21,0x6d5340)
     box(l+.14,5.24,z,.32,10.48,.24,0x93806c,0,Math.PI/4)
   }
-  box(2.54,5.2,0,.25,10.4,4,0x9e8972)
+  box(2.54,5.225,0,.25,10.45,4,0x9e8972)
   box(.38,6.18,.5,.98,.14,1.3,0x684b34)
   for(let i=0;i<14;i++)for(let k=0;k<5;k++)
     box(axis+(k-2)*.595,.001,(i-6.5)*.285,.585,.019,.278,random()<.5?0x948879:0x9c9081)
@@ -115,4 +115,3 @@ export function buildModel(T,root){
   chunks.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
   root.add(mesh)
 }
-

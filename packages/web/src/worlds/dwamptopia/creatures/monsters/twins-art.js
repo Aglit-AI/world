@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toonMat } from '../../../../toon.js';
+import { toonMat } from '../../../../rendering/toon.js';
 
 export const twinNests = {
   alx: {ring:'#728bd5',egg:'#b5f9ff',glow:true,r:3.9,stones:true},

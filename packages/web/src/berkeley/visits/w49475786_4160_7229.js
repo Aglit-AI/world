@@ -9,7 +9,7 @@ const stone=["#cdb994","#c5b596","#bcb59f","#d8caac","#b4a78e"]
 const layout=[["T","Casa del Venado",5.65,[["Vestíbulo",-6.35,0.05,12.7,2.35],["Cámara occidental",-6.35,-3,3.85,2.55],["Cámara central",-1.96,-3,3.92,2.55],["Cámara oriental",2.5,-3,3.85,2.55]],[[-4.46,2.7,1.32,0],[-4.46,-0.2,1.16,0],[0,2.7,1.32,0],[0,-0.2,1.16,0],[4.46,2.7,1.32,0],[4.46,-0.2,1.16,0]]]]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -221,8 +221,9 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
         hit(x,z,run,d+.52,h,h+.197)
       }
     }
-    block(x,H+wallH+1.68,(a+b)/2,run,.22,b-a+.86,pick(old))
-    hit(x,(a+b)/2,run,b-a+.86,H+wallH+1.57,H+wallH+1.79)
+    const start=a===n?a-.43:center,end=b===s?b+.43:center
+    block(x,H+wallH+1.68,(start+end)/2,run,.22,end-start,pick(old))
+    hit(x,(start+end)/2,run,end-start,H+wallH+1.57,H+wallH+1.79)
   }
   for(const a of sides)block(a<0?left+.25:right-.25,H+wallH+.82,(n+s)/2,.51,1.64,s-n+1,stone[2])
   const front=s+.6

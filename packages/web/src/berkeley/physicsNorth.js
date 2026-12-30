@@ -2,7 +2,7 @@
 // node 4301518133. The three glazed portals and square screen follow
 // the entrance photograph in KQED's 2020 LeConte renaming coverage.
 // Bay spacing and stone courses are approximations in local metres.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const stone=0xd0c8b7, pale=0xe6ddc9, ash=0xb6ab99, granite=0x948d82;
 const bronze=0x514d45, dark=0x303940, brick=0xa45842;
@@ -123,7 +123,7 @@ export function physicsNorth(b,ctx){
     const bottom=Math.min(y-.24,ground(a,k)-.55);
     piece(0,(y+bottom)/2,out,11.8,y-bottom,depth,j?brick:ash);
     piece(0,y-.035,out+depth/2,11.82,.07,.045,pale);
-    if(store)store.add(solid(offset.x+a,offset.z+k,5.9,depth/2,yaw,-Infinity,offset.y+y,'roof'));
+    if(store)store.add(solid(offset.x+a+nx*.01125,offset.z+k+nz*.01125,5.91,depth/2+.01125,yaw,-Infinity,offset.y+y,'roof'));
   }
 }
 

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {sculpture} from './artGeometry.js';
-import {round as rockSolid} from '../climb/solids.js';
+import {round as rockSolid} from '../mechanics/climb/solids.js';
 
 // Sculptural studies in World metres. See magueyArt for artwork, artist,
 // material and location sources. Relief and fine detail are interpretive.
@@ -1132,7 +1132,7 @@ export function maguey({id,x,z,work,outlineOnly=false},ground,{parent},store,off
       const ocean='#485e52',lock='#32483c';
       slab(0,0,3.287,1.803,.311,shade);
       slab(-.741,0,1.604,1.647,.938,grey);
-      slab(.848,0,1.473,1.636,.548,grey);
+      slab(.848,0,1.473,1.636,.600,grey);
       // The lower tail and the higher trident make two opposing diagonals.
       const tail=(points,radii)=>{
         for(let j=1;j<points.length;j++)beam(points[j-1],points[j],radii[j-1],ocean,radii[j],13);
@@ -1162,6 +1162,8 @@ export function maguey({id,x,z,work,outlineOnly=false},ground,{parent},store,off
       }
       chip([-1.289,3.284,.047],[-1.288,3.36,.043],.046,bronze,.003);
       contact(-.769,0,1.039,.523,2.517);contact(.857,.036,.864,.512,1.79);
+      contact(1.693,.065,.36,.32,1.29);
+      contact(1.93,-.055,.41,.21,1.628);
       break;
     }
     default:return;

@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import { say as sound } from './sound.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));

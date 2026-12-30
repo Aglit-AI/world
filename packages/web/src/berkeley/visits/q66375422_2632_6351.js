@@ -7,7 +7,7 @@
 // plan and footprint. Furniture, partitions, finish, sliding travel and
 // light levels are estimates. Staff and unsurveyed suites stay closed.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q66375422',name='Palo Alto Downtown Library'
 const source='https://www.cityofpaloalto.org/files/assets/public/v/2/public-works/engineering-services/webpages/pf-93009-ada-transition-plan/ada-transition-plan-reports/ada-transition-plan-downtown-library-20210405.pdf#page=79'

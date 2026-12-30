@@ -202,7 +202,8 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'austral-te-aika': {
       for(const s of sides){
-        block(s*3.82,1.54,0,.46,3.1,.7,light);
+        const foot=Math.min(-.01,...sides.flatMap(i=>sides.map(j=>ground(x+s*3.82+i*.23,z+j*.35)-base-.01)));
+        block(s*3.82,(3.09+foot)/2,0,.46,3.09-foot,.7,light);
         beam([s*4.64,2.38,0],[-s*.59,5.94,0],.28,light,.14,4);
         for(let i=0;i<18;i++){
           const a=4.47-i*.233,h=2.5+i*.158;

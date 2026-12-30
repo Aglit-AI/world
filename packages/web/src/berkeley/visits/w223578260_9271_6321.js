@@ -38,6 +38,8 @@ wall(-6.4,-16.36,5.94,.77,0,1.12,blue)
 wall(-5.72,-9.13,1.01,1.01,0,.61,blue)
 wall(-10.28,-6.48,.87,5.73,0,1.42,blue)
 wall(-4.9,-2.1,2.4,.98,0,1.05,blue)
+const planters=[-9.97,-1.87,1.87,9.62]
+for(const x of planters)wall(x,.85,.71,.71,0,.68,0x403a3a)
 function layout({entry,room}){
  entry(0,0,2.32);entry(-12.16,0,1.8);entry(6.76,0,2)
  for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
@@ -160,11 +162,10 @@ function draw(T,root,g){
       if(y>5)box(x,y,-.28,1.37,2.66,.16,0x55727e)
     }
   }
-  for(const x of [-9.97,-1.87,1.87,9.62]){
+  for(const x of planters){
     box(x,2.62,.37,.077,.12,.76,ink)
     box(x,2.47,.71,.31,.46,.33,ink)
     box(x,2.47,.72,.32,.32,.34,0xffdc98)
-    box(x,.34,.85,.71,.68,.71,slate)
     box(x,1,.85,.093,1.03,.09,wood)
     for(let j=0;j<40;j++)box(x+.84*rnd()-.42,1.22+.75*rnd(),.85+.77*rnd()-.385,.23,.27,.24,j%2?0x4c6738:0x758431,j*.59,j)
   }

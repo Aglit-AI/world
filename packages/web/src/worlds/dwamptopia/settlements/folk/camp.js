@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, heightAt } from '../../../../core.js';
-import { toonMat, addOutline } from '../../../../toon.js';
+import { toonMat, addOutline } from '../../../../rendering/toon.js';
 
 const SEE = 110, list = [];
 let scene = null, mat = null, flame = null, tick = 0;

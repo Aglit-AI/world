@@ -6,7 +6,7 @@
 // UCOP project 912781 figs 1–3. Heights, finishes and motion are estimates.
 import * as T from 'three';
 import {addClippedShrubs} from './clippedShrubs.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {heights as H,contains,plansForStephens,interior} from './stephensInterior.js';
 
 const yaw=Math.atan2(1.7,5.8),c=Math.cos(yaw),s=Math.sin(yaw);

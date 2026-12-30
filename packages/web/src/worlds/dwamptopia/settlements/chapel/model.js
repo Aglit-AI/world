@@ -5,7 +5,7 @@
 // it with the rest of the village. What moves (the bell, the light on the floor) is in index.js. Sizes: plan.js.
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat } from '../../../../anime/look/cohesion.js';
+import { pairMat } from '../../../../characters/look/cohesion.js';
 import { NAVE as N, TOWER as T, GLASS, PEWS, DAIS } from './plan.js';
 import { glassMat, paneGeo, archShape } from './glass.js';
 

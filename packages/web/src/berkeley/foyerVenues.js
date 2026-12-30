@@ -1,8 +1,8 @@
 // Match the same survey edges used to draw each exterior. Only fit rooms
 // behind a real, named primary entrance. Keep reviewed shells independent.
 import * as T from 'three';
-import {box} from '../climb/solids.js';
-import {gymSlab,trackGymSlab} from './campusFloorMask.js';
+import {box} from '../mechanics/climb/solids.js';
+import {gymSlab,trackGymSlab} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
 import {entryInside,fitEntry} from './entryFit.js';
 import {winding} from './shops.js';
 import {chemistryEntry} from './chemistryRooms.js';

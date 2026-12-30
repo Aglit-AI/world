@@ -4,8 +4,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
-import * as flora from '../../../../anime/env/flora.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
+import * as flora from '../../../../rendering/environment/flora.js';
 import { KINDS, lengthOf } from './rules.js';
 
 const { sin, cos, PI, min, max } = Math, TAU = PI * 2;

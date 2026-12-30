@@ -1,8 +1,8 @@
 import {cityHeaders} from '../session.js';
-import { brandHeader, menuIcon, worldClose } from '../worldMenu.js';
+import { brandHeader, menuIcon, worldClose } from '../ui/worldMenu.js';
 import { t } from '../i18n.js';
 import { channel, choose, clearInvitation, isPartyCode, playMode, rememberMode } from './choice.js';
-import { partyFrom, partyLink, worldLink } from '../worldLinks.js';
+import { partyFrom, partyLink, worldLink } from '../ui/worldLinks.js';
 
 // Share the title's identity row and use the same native modal as Play.
 export function titleMode() {

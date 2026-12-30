@@ -1,4 +1,4 @@
-// Minimal stand-in for three.js so tools/smoke-toon.mjs can execute src/toon.js in Node (logic check only).
+// Minimal stand-in for three.js so tools/smoke-toon.mjs can execute src/rendering/toon.js in Node (logic check only).
 export const NearestFilter = 1003, RGBAFormat = 1023, FrontSide = 0, BackSide = 1, DoubleSide = 2, NormalBlending = 1, AdditiveBlending = 2, SRGBColorSpace = 'srgb', RepeatWrapping = 1000;
 export class Color { constructor(c) { this.r = 1; this.g = 1; this.b = 1; if (c !== undefined) this.set(c); } set(c) { if (c && c.isColor) { this.r = c.r; this.g = c.g; this.b = c.b; return this; } if (typeof c === 'string') c = parseInt(c.replace('#', ''), 16); this.r = ((c >> 16) & 255) / 255; this.g = ((c >> 8) & 255) / 255; this.b = (c & 255) / 255; return this; } getHexString() { return ((1 << 24) + (Math.round(this.r * 255) << 16) + (Math.round(this.g * 255) << 8) + Math.round(this.b * 255)).toString(16).slice(1); } get isColor() { return true; } }
 export class Vector3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } }

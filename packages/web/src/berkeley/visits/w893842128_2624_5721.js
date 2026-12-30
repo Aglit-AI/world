@@ -1,13 +1,13 @@
 // Seattle SDCI 3026858, Graphite A22–28, A80–81 (2017 recommendation).
 // 17-storey communicating stair and open plates confirmed by Cushing Terrell.
 // This is an estimated circulation model, not a current public access guide.
-import {install} from '../seattleFronts.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {install} from '../../worlds/earth/regions/us/seattle/seattleFronts.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {handmade} from '../handmade.js'
 import {installLifts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {roomContains} from '../../maps/submaps/access.js'
 import {G} from '../../core.js'
 import {t} from '../../i18n.js'
 
@@ -329,8 +329,8 @@ export function apply(data,frame,key,i,j){
         const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length]
         const len=Math.hypot(u-x,v-z),angle=-Math.atan2(v-z,u-x),count=Math.ceil(len/1.64)
         if(i===edge){
-          window(-halfEdge,0,entry-half,0,.12,3.22)
-          window(entry+half,0,halfEdge,0,.12,3.22)
+          window(-halfEdge,0,entry-half,0,0,3.22)
+          window(entry+half,0,halfEdge,0,0,3.22)
           window(-halfEdge,0,halfEdge,0,3.29,H)
           paint(0,3.255,0,halfEdge*2,.07,.15,iron,0,'windowFrame')
           for(const k of [-1,1])paint(entry+k*(half+.047),1.61,0,.094,3.22,.15,iron,0,'windowFrame')

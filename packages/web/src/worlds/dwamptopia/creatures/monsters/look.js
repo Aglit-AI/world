@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { realmRig } from './realm-art.js';
 import { twinRig, twinNests } from './twins-art.js';
-import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 
 // Round things are round: the bigger the ball, the finer it is. Cones and stalks keep a soft, blunt end instead of a needle.
 const S = (r) => new THREE.SphereGeometry(r, r < 0.1 ? 8 : r < 0.6 ? 14 : 24, r < 0.1 ? 6 : r < 0.6 ? 10 : 17);

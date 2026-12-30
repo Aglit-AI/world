@@ -21,7 +21,7 @@ function lakeRadius(x,z){
 }
 function sabalan(x,z,y){
   const r=lakeRadius(x,z);
-  return y+(4778-96-y)*fade(r,1,1.62);
+  return y+(4778-96-y)*fade(r,1,1.62+.42*fade(abs(x),12,60)*(1-fade(z,0,32)));
 }
 
 // Stars Valley: leave the central approach open between paired buttresses.

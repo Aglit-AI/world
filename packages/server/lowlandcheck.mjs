@@ -4,10 +4,10 @@
 import http from 'node:http';
 import { attach } from './index.mjs';
 import { hitCap, enemySpeed, summonOf } from './rules.mjs';
-import { ENEMIES, ITEMS, HEROES, HERO_IDS } from '#game/data.js';
+import { ENEMIES, ITEMS, HEROES, HERO_IDS } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, HIT_KINDS } from '#game/net/protocol.js';
 import { ANSWER } from '#game/worlds/dwamptopia/battles/timing/rules.js';
-import { LOWLAND_FOES, LOWLAND_CAMPS } from '#game/monsters/lowlands/data.js';
+import { LOWLAND_FOES, LOWLAND_CAMPS } from '#game/worlds/dwamptopia/creatures/monsters/lowlands/data.js';
 
 const PORT = Number(process.argv[2] || 8788), ORIGIN = 'http://127.0.0.1:' + PORT, T0 = performance.now();
 let failed = 0, passed = 0;

@@ -4,7 +4,7 @@ import {doeNorth} from './doeNorth.js';
 import {corySteps,onCorySteps} from './corySteps.js';
 import {hallApproaches} from './fittedHall.js';
 import {winding} from './shops.js';
-import {box as obstacle,createStore} from '../climb/solids.js';
+import {box as obstacle,createStore} from '../mechanics/climb/solids.js';
 
 // Width of the flight, upper apron, step count, tread depth, landing lift.
 // The survey includes terrain, but it doesn't resolve individual stone courses.

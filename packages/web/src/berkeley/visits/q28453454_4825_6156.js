@@ -3,9 +3,9 @@
 // PACA restoration photos (2009 project), Prudon exterior. Estimated sections,
 // gallery access and pew spacing. Excludes the connected parish house and chapel.
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {addBench} from '../../benches.js'
-import {buildCirculation} from '../../submaps/buildCirculation.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {buildCirculation} from '../../maps/submaps/buildCirculation.js'
 import {installLifts} from '../libraryLifts.js'
 
 const id='q28453454-madison',name='Madison Avenue Presbyterian Church'
@@ -144,6 +144,8 @@ function church(door,yaw){
     for(let i=0;i<27;i++)box(side*(i+.5)*.228,19.68-i*.27,-.11,.24,.33,.42,lime)
     for(let k=0;k<5;k++)box(side*5.57,6.3,-.46-k*6.72,.55,12.6,.76,lime)
   }
+  faces.push([[-6.18,12.5,.04],[6.18,12.5,.04],[0,19.8,.04],lime])
+  faces.push([[-6.18,12.5,-28.7],[0,19.8,-28.7],[6.18,12.5,-28.7],lime])
   box(0,19.81,-14.36,.22,.22,29,iron)
   const tx=8.42,tz=-3.82
   box(tx,16.45,tz,4.93,7.85,5.15,lime)
@@ -348,4 +350,3 @@ function church(door,yaw){
       return true
     }}
 }
-

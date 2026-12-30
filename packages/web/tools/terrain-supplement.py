@@ -53,13 +53,13 @@ def atomic(file,data):
 def main():
     root=Path(__file__).resolve().parents[1]
     src=root/'src/berkeley'
-    index=src/'terrainLayers.js'
+    index=root/'src/worlds/earth/geography/terrainLayers.js'
     old=index.read_text()
     layers=json.loads(old.split('terrainLayers=')[1].split(';')[0])
     cells=json.loads((src/'popularGeographyIndex.js').read_text().split('const cells=')[1].split(';')[0])
     keys={str((int(k)%N+i)%N+N*(int(k)//N+j)) for k in cells for i in (-1,0,1)
           for j in (-1,0,1) if 0<=int(k)//N+j<N}
-    for x,y in re.findall(r"'(\d+)/(\d+)':\{level:",(src/'waterRelief.js').read_text()):
+    for x,y in re.findall(r"'(\d+)/(\d+)':\{level:",(root/'src/worlds/earth/water/waterRelief.js').read_text()):
         keys.add(str(int(x)+N*int(y)))
     keys.update(layers['extra'])
     paths={'extra':{},'surveys':{}}

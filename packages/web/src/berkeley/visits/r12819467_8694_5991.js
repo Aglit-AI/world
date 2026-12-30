@@ -70,9 +70,9 @@ function build(T,root,street){
   }
   const spring=2.83,delta=.54,R=r+delta,arc=Math.acos(delta/R)
   for(const sign of [-1,1]){
-    box(sign*(r+.17),.57,0,.34,4.56,3.44,0x796857)
+    box(sign*(r+.17),.57,0,.32,4.56,3.44,0x796857)
     for(let j=-7;j<14;j++)for(let k=0;k<7;k++)
-      box(sign*(r+.17),spring*(j+.5)/14,(k-3)*.493,.363,spring/14-.012,.479,pick())
+      box(sign*(r+.17),spring*(j+.5)/14,(k-3)*.493,.34,spring/14-.012,.479,pick())
     for(let j=0;j<17;j++){
       const t=arc*(j+.5)/17
       for(let k=-4;k<=4;k++){

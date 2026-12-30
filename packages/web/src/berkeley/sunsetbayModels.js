@@ -59,12 +59,12 @@ function portal(g){
   const {disk:D,block:B,beam:L}=g;
   const steel=0x80919f,edge=0xc4cbd0,shade=0x47525f,dark=0x323838;
   // Davis Court. Two offset courses of setts flank the circular basin.
-  // Sample a small number of grades and interpolate around the curved edge.
+  // Screen for steep ground before seating each sett on its own grade.
   const levels=Array.from({length:12},(_,i)=>g.grade(2.82*sin(tau*i/12),2.82*cos(tau*i/12)));
   if(max(...levels)-min(...levels)<.25){
     const tile=(r,a)=>{
-      const t=12*a/tau+12,i=Math.floor(t),f=t-i;
-      return [r*sin(a),.017+levels[i%12]*(1-f)+levels[(i+1)%12]*f,r*cos(a)];
+      const x=r*sin(a),z=r*cos(a);
+      return [x,.017+g.grade(x,z),z];
     };
     const colors=[0xa19a8a,0xb4a997,0xcebea6,0x847e76,0xc2b9ab];
     for(let j=0;j<2;j++){

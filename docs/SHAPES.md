@@ -1,4 +1,4 @@
-# Being a creature (src/shapes/)
+# Being a creature (src/worlds/dwamptopia/creatures/shapes/)
 
 A player can be a creature instead of a hero, alone and in a shared world. Only what is seen and heard changes: the hero stays underneath, with their own speed, stamina, reach and damage, so no creature is stronger than another and the server's limits stay as they are.
 
@@ -17,7 +17,7 @@ A player can be a creature instead of a hero, alone and in a shared world. Only 
 | `limbs.js` | moves every figure made of pivoting parts; `wild.js`, `monster.js` and `wallow.js` bring the figures |
 | `index.js` | my creature, my friends' creatures, saving, telling the others |
 | `picker.js` | the page |
-| `relay.js` | the server's side; `node src/shapes/check.mjs PORT` checks it |
+| `relay.js` | the server's side; `node src/worlds/dwamptopia/creatures/shapes/check.mjs PORT` checks it |
 
 ## A new creature
 

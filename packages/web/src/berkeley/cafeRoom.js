@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {roomFinish} from './roomFinish.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 
 // V&A provides its own structural jambs and header. Other cafés build

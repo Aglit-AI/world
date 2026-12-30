@@ -10,7 +10,7 @@ const site={id:'w182544398',name:'Bastione San Francesco',height:15.12,
 const levels=[["PT",0,[[-2.8,2,5.6,3.9,"Atrio"],[-4.75,0,9.5,2,"Sala della milizia"],[-4.75,-2.6,9.5,2.6,"Scala"],[-3.15,-4.97,6.3,2.37,"Deposito"]]],["1",3.5,[[-2.8,2,5.6,3,"Pianerottolo"],[-4.75,0,9.5,2,"Corpo di guardia"],[-4.75,-2.6,9.5,2.6,"Scala"],[-3.15,-4.97,6.3,2.37,"Archivio"]]],["2",7,[[-2.8,2,5.6,3,"Disimpegno"],[-4.75,0,9.5,2,"Sala delle mura"],[-4.75,-2.6,9.5,2.6,"Scala"],[-3.15,-4.97,6.3,2.37,"Ripostiglio"]]],["3",10.5,[[-2.8,2,5.6,3,"Pianerottolo"],[-4.75,0,9.5,2,"Alloggio del custode"],[-4.75,-2.6,9.5,2.6,"Scala"],[-3.15,-4.97,6.3,2.37,"Guardaroba"]]],["4",14,[[-2.8,2,5.6,3,"Belvedere"],[-4.75,0,9.5,2,"Cammino di ronda"],[-4.75,-2.6,9.5,2.6,"Scala"],[-3.15,-4.97,6.3,2.37,"Vedetta"]]]]
 const flights=[0,1,2,3].map(k=>[k,k+1,-2.74,-1.36,5.48])
 const walls=[[-2.3,-2.6,2.48,.16],[2.3,-2.6,2.48,.16]]
-const shell=[]
+const shell=[[-1.22,5.81,.24,.76],[1.22,5.81,.24,.76]]
 for(let j=0;j<54;j++){
   const a=j*Math.PI/27,x=5.61*Math.sin(a),z=5.61*Math.cos(a)
   if(z>0&&Math.abs(x)<1.44)continue
@@ -18,7 +18,7 @@ for(let j=0;j<54;j++){
 }
 const furniture=[[-2.48,1.54,1.83,.61],[2.4,1.54,1.42,.63],[0,-4.25,2.26,.61]]
 function layout({room,entry,block}){
-  entry(0,5.89,2.48)
+  entry(0,5.89,2.2)
   for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
   for(const f of [...walls,...shell])block(...f)
   for(const f of furniture)block(...f,1)

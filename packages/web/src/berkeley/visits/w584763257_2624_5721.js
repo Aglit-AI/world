@@ -1,6 +1,6 @@
 // The Summit on Block 20. OSM 584763255/6, 2122 Seventh Avenue / Blanchard.
 // https://www.seattle.gov/dpd/AppDocs/GroupMeetings/DRProposal3013153AgendaID3754.pdf#page=38
-import {install} from '../seattleFronts.js'
+import {install} from '../../worlds/earth/regions/us/seattle/seattleFronts.js'
 
 export function apply(data,frame,key,i,j){
   if(i!==2624||j!==5721)return

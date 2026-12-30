@@ -2,12 +2,12 @@
 // Parish history (Tom Beil), contact and liturgy photographs. Fitted dimensions,
 // not a measured plan. No reproduction of Stephen De Staebler's sculpture.
 import * as T from 'three';
-import {roomContains} from '../submaps/access.js';
+import {roomContains} from '../maps/submaps/access.js';
 import {G,C} from '../core.js';
-import {addBench} from '../benches.js';
-import {entryMark} from '../submaps/entryMark.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {entryMark} from '../maps/submaps/entryMark.js';
 import {miniature} from './miniatures.js';
-import {box,createStore} from '../climb/solids.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
 import {handmade} from './handmade.js';
 
 export const newmanRing=[[359.76,763.85],[356.99,723.39],[385.15,721.45],[385.72,729.66],[415.27,727.63],[414.02,709.48],[427.47,708.55],[427.62,710.84],[429.62,710.7],[431.77,741.91],[418.11,742.85],[417.91,739.94],[416.85,740.02],[416.88,740.54],[404.94,741.37],[404.9,740.68],[403.11,740.8],[402.84,736.84],[395.35,737.35],[395.75,743.15],[387.11,743.74],[388.36,761.89]];

@@ -6,7 +6,7 @@
 // Door station, layout, section and furniture are estimates. Partial seating.
 import * as T from 'three';
 import {miniature} from '../miniatures.js';
-import {box,createStore,createSolids} from '../../climb/solids.js';
+import {box,createStore,createSolids} from '../../mechanics/climb/solids.js';
 
 const id='cal-goldman-west-250',label='Goldman School · West building';
 const half=5.7,depth=12.9,ceiling=3.78,lobby=2.45,hub=7.65;

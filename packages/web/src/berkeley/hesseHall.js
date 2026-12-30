@@ -7,9 +7,9 @@
 // p27 crop 912×756 px scaled to 36.2×31.8 m. p28 west 1/3 aligned by both
 // stair ends. Rise, partition widths, finishes and fixtures are estimates.
 import * as T from 'three';
-import {box as solid,createSolids,createStore} from '../climb/solids.js';
+import {box as solid,createSolids,createStore} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 
 const source='https://me.berkeley.edu/wp-content/uploads/2019/05/Hesse-Hall-BEP-2016.pdf';
 const rise=3.46,run=3.16,w=1.38,well=4.63,start=-10.79;

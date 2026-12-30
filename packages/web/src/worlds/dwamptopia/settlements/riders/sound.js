@@ -1,6 +1,6 @@
 // riders/sound.js - the bell of a bike, made in code. Plays into the shared effects bus; silent until sound has been unlocked.
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 /** Two strokes of a small brass bell. pitch: 1 or a little off, so the two bikes sound different. */
 export function ring(x, z, pitch = 1, vol = 0.5) {
   const o = audio.sfxOut && audio.sfxOut(), p = G.player && G.player.pos; if (!o || !p) return; const v = Math.max(0, 1 - Math.hypot(x - p.x, z - p.z) / 34) * vol; if (v < 0.02) return;

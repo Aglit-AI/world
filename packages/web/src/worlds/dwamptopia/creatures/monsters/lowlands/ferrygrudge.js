@@ -1,7 +1,7 @@
 // monsters/lowlands/ferrygrudge.js — the marsh's great foe: something with claws that has moved into an upturned ferry boat.
 import * as THREE from 'three';
 import { sin, cos, abs, max, PI, TAU, clamp01, ease, ball, bead, rod, ring, turned, tube, part, fade, tools, look, squash, feel, vanish } from './kit.js';
-import { bakeColor } from '../../../../../toon.js';
+import { bakeColor } from '../../../../../rendering/toon.js';
 
 export const BUILD = {}, ANIM = {};
 const LONG = 2.55, WIDE = 1.5, TALL = 1.55;

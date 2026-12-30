@@ -2,7 +2,7 @@
 // Parries in a shared world, against a real server: two scripted players and a monster one of them moves. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES, HERO_IDS } from '#game/data.js';
+import { HEROES, HERO_IDS } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, HIT_KINDS, PF, encodeState } from '#game/net/protocol.js';
 import { hitCap } from './rules.mjs';
 import { counterSwing } from '#game/worlds/dwamptopia/battles/timing/rules.js';

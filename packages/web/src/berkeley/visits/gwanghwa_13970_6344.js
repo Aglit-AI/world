@@ -14,7 +14,7 @@
 // ticket staff space, paid gate entry or assumption of a surveyed Woldae rise.
 import {handmade} from '../handmade.js'
 
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='gwanghwamun-193619820'
 const pale='#d7cfc1',dark='#444546',red='#8c392d',jade='#396b5c'

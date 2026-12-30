@@ -1,6 +1,6 @@
 // PLATEAU public municipal catalog. Keep one small working set per projection.
 import {decodeBuildings} from './plateauDecode.js';
-import {compactGraphics} from '../quality/index.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 const assets='https://assets.cms.plateau.reearth.io/assets/';
 const api='https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/';
 const rad=Math.PI/180;

@@ -1,8 +1,8 @@
 // Systems content check. Run: node tools/validate-systems.mjs [path to systems/data.js]   (exit code 1 on any error)
-import * as D from '../src/data.js';
+import * as D from '../src/worlds/dwamptopia/content/data.js';
 import * as core from '../src/core.js';
 import { pathToFileURL } from 'node:url';
-const S = await import(process.argv[2] ? pathToFileURL(process.argv[2]).href : '../src/systems/data.js');
+const S = await import(process.argv[2] ? pathToFileURL(process.argv[2]).href : '../src/mechanics/systems/data.js');
 const errs = [], warn = [], E = (m) => errs.push(m), W = (m) => warn.push(m);
 const HEX = /^#[0-9a-f]{6}$/i;
 const icons = new Set('ore ingot core crown dust scroll board plate pot wheat gem lamp gear hand arrow bag quest loom anvil'.split(' '));
@@ -86,7 +86,7 @@ if (!S.ASSIST[S.DEFENCE.assistDefault]) E('assist default');
 // score
 if (S.THEME.bars.length !== 16 || S.THEME.chords.length !== 16) E('theme length'); S.THEME.bars.forEach((b, i) => { const n = b.reduce((a, x) => a + x[1], 0); if (Math.abs(n - 3) > 1e-9) E('theme bar ' + (i + 1) + ' has ' + n + ' beats'); for (const [m] of b) if (m < 60 || m > 88) E('theme range'); });
 for (const b in D.BIOMES) if (!S.SCORE_CUES[S.CUE_FOR.biome[b]]) E('cue for biome ' + b); for (const k in S.CUE_FOR) if (k !== 'biome' && !S.SCORE_CUES[S.CUE_FOR[k]]) E('cue for ' + k);
-// input: no key or pad button used twice in the same context, none taken by src/input.js except where `takes` says so
+// input: no key or pad button used twice in the same context, none taken by src/mechanics/controls/input.js except where `takes` says so
 const taken = new Set('KeyW KeyA KeyS KeyD KeyE KeyQ Space ShiftLeft ShiftRight KeyF KeyT Enter KeyM KeyC KeyB KeyJ KeyG KeyP Escape Digit1 Digit2 Digit3 Digit4'.split(' '));
 for (const id in S.BINDINGS) { const b = S.BINDINGS[id]; if (b.key && taken.has(b.key)) E('key clash ' + id); if (b.key === 'KeyX' && !(b.takes || []).includes('drop')) E('KeyX must take drop'); }
 const ctxs = { hands: ['parry', 'belt'], tool: ['belt', 'primary', 'secondary', 'turn', 'cycle', 'shake'] }; for (const c in ctxs) for (const f of ['key', 'pad', 'mouse']) { const v = ctxs[c].map((i) => S.BINDINGS[i][f]).filter((x) => x !== null); if (new Set(v).size !== v.length) E('binding used twice in ' + c + ' ' + f); }

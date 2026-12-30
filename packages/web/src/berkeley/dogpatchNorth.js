@@ -8,7 +8,7 @@ import {officePair} from './officeLobby.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {finishBatch} from './sfOfficePanes.js';
 import {installLifts} from './libraryLifts.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {miniature} from './miniatures.js';
 
 const ink='#21343b',paper='#fff4db',oak='#bd8857',red='#bf482f',brass='#d9a74c',slate='#597478';

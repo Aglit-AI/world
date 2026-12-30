@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 import { G, emit } from '../../../../core.js';
 import { SHOPS, ITEMS } from '../../content/data.js';
-import { toonMat } from '../../../../toon.js';
-import { pairMat } from '../../../../anime/look/cohesion.js';
+import { toonMat } from '../../../../rendering/toon.js';
+import { pairMat } from '../../../../characters/look/cohesion.js';
 import { CAFE, HOUSE, COUNTER, CASE, SHELF, CHAIRS, SEAT, COUNTER_SPOT, at, local } from './plan.js';
-import * as stage from '../../../../anime/env/stage.js';
+import * as stage from '../../../../rendering/environment/stage.js';
 import { STEAM, glow } from './house.js';
 import { CAFE_SHOP } from './menu.js';
 

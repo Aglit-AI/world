@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid,round as circular} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -339,7 +339,10 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(let j=0;j<6;j++)block(-4.98+j*.74,H+.241,3.048,.71,.368,.12,pick(old))
   // Chultún mouth and the visible feed channel from the court.
   const x=-.36,z=6.81,h=ground(...world(x,z))-Y
-  hit(x,z,1.21,1.21,h-.27,h+.38)
+  if(store&&offset){
+    const [u,v]=world(x,z)
+    store.add(circular(u+offset.x,v+offset.z,.7*k,Y+h-.27+offset.y,Y+h+.38+offset.y,'smooth',{noGrip:true}))
+  }
   drum(x,z,h-.24,.594,.375,2)
   block(x,h+.149,z,.632,.03,.631,dark)
   for(let i=0;i<14;i++){

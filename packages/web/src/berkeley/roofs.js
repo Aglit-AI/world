@@ -5,11 +5,11 @@ import {planeParts} from './planes.js';
 import {crownRadius,treeHeight} from './crown.js';
 import {leafParts} from './sprays.js';
 import {canopy} from './canopy.js';
-import {createStore,round,box} from '../climb/solids.js';
-import {addBench} from '../benches.js';
+import {createStore,round,box} from '../mechanics/climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {coffeePart} from './coffee.js';
-import { KITDATA,model,scenerySource } from '../anime/env/kit.js';
-import { foliageMat } from '../anime/look/cohesion.js';
+import { KITDATA,model,scenerySource } from '../rendering/environment/kit.js';
+import { foliageMat } from '../characters/look/cohesion.js';
 import * as T from 'three';
 
 // Cover each wing in the building's own street grid. Exclude courtyards.

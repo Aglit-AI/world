@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import { shapes } from '../monsters/camps.js';
 
 const { ball, bead, pill, hoop, lock } = shapes, { sin, cos, PI, min, max } = Math, TAU = PI * 2;

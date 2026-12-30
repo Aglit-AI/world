@@ -1,5 +1,5 @@
 import {mallBays,mallLining} from './nmnhSouth.js';
-import {collectArt} from '../artCollection.js';
+import {collectArt} from '../journal/artCollection.js';
 import {collectSpecimen,deepTimeSpecimens} from './specimens.js';
 import {eastGallery} from './rotunda.js';
 import * as T from 'three';

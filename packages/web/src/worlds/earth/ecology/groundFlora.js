@@ -2,7 +2,7 @@
 import {inPuma,puma} from '../../../berkeley/tiputini.js';
 import {G,hash2} from '../../../core.js';
 import {plantCalendars,regionalPlants} from './plantCalendar.js';
-import {compactGraphics} from '../../../quality/index.js';
+import {compactGraphics} from '../../../rendering/quality/index.js';
 import {inArea} from '../../../wildlife/distribution.js';
 import {illustrate} from '../../../wildlife/illustration.js';
 

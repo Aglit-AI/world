@@ -1,6 +1,6 @@
 // =============================================================================
 // World: earth/quillrise/life.js — who lives on Quillrise: camps, chests and animals. Plain data that imports nothing but
-// origin.js, because src/data.js takes CAMPS and CHESTS from here, so the server spawns, counts and rewards them like every other camp.
+// origin.js, because src/worlds/dwamptopia/content/data.js takes CAMPS and CHESTS from here, so the server spawns, counts and rewards them like every other camp.
 // They join the game together with the land itself: two lines in data.js, beside those of earth/camps.js.
 // =============================================================================
 import { ORIGIN } from './origin.js';

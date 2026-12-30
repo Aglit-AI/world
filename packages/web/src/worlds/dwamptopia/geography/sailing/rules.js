@@ -1,11 +1,11 @@
 // =============================================================================
-// sea/rules.js — what a Petalskiff and a Glasstide may do (src/sea/SEA.md). Pure: core.js and data only, no three.js, no DOM.
+// sea/rules.js — what a Petalskiff and a Glasstide may do (src/worlds/dwamptopia/geography/sailing/SEA.md). Pure: core.js and data only, no three.js, no DOM.
 // The browser and the server (referee.js) read the same numbers and the same questions about water here.
 // Land and sea are only ever asked through heightAt / slopeAt / inWorld, so more islands need no change here.
 // =============================================================================
 import { C, heightAt, slopeAt, inWorld, HOME_LOT } from '../../../../core.js';
 import { VILLAGE, BOSSES } from '../../content/data.js';
-import { AREA } from '../../../../build/area.js';
+import { AREA } from '../../../../buildings/construction/area.js';
 import { FOES } from '../../battles/worldboss/foes.js';
 
 const SEA = C.SEA_LEVEL;

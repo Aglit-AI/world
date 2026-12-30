@@ -18,7 +18,7 @@
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='q114749',name='Sultan I. Ahmed Türbesi',entryId=id+'-revak'
 const marble='#ece1cd',sand='#cbbba2',iron='#34383a',oak='#623827',blue='#193e65'

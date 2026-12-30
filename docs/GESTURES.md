@@ -1,6 +1,6 @@
 # Everyday movements
 
-`src/gestures/` lets heroes, friends and townsfolk hold and use things, and gives players a wheel of gestures. Every movement and every thing in it is our own, made in code.
+`src/mechanics/gestures/` lets heroes, friends and townsfolk hold and use things, and gives players a wheel of gestures. Every movement and every thing in it is our own, made in code.
 
 ## One call
 
@@ -58,6 +58,6 @@ A gesture for two is offered to the player in front of you, who answers Yes or N
 - `faces.js`, `quick.js`, `heads.js`: the drawings, the row on V, and what stands over a head.
 - `relay.js`: the server's side. It looks every id up in our own list, passes on nothing else, and moves nobody.
 - `shots.js`: pictures of every movement in the real game, and a measure of hands that miss or go inside a body. Loaded by hand from the console.
-- `check.mjs`: `node src/gestures/check.mjs` tries the server's side.
+- `check.mjs`: `node src/mechanics/gestures/check.mjs` tries the server's side.
 
 To add one: write it in `moves.js`, model its thing in `props.js` if it needs one, name its hold in `HOLD`, and put it on a page in `wheel.js`.

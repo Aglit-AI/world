@@ -6,7 +6,7 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {t} from '../../i18n.js'
 
 const id='stli-info-32965687',name='Liberty Island Information Center'

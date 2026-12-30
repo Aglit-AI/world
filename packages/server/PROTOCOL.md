@@ -112,16 +112,16 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |
 | `report` | `p` slot | nothing; enough reports from different players in a shared world remove that player (4002) and bar the address | 1/s, shared with `revive` |
 | `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |
-| `emo` | `n`: the place of a drawing in `src/gestures/faces.js` | `p`, `n` to players within 110 m | 1/s, burst 4 |
-| `gest` | `a`: `do`, `ask`, `yes`, `no`, with `id` of a movement and `to` a seat | see `src/gestures/relay.js` | 2/s, burst 6 |
+| `emo` | `n`: the place of a drawing in `src/mechanics/gestures/faces.js` | `p`, `n` to players within 110 m | 1/s, burst 4 |
+| `gest` | `a`: `do`, `ask`, `yes`, `no`, with `id` of a movement and `to` a seat | see `src/mechanics/gestures/relay.js` | 2/s, burst 6 |
 | `carshiv` | `l` seconds late 0 to 600, `h` 1 while somebody holds Carshiv up | the same to the others; see `src/worlds/dwamptopia/settlements/carshiv/relay.js` | 2/s, burst 8 |
 | `bike` | somebody holds up one of the two on bikes: `i` 0·1 which, `l` ≤ 900 seconds late, `h` 0·1 still held | `i`, `l`, `h` to everybody; never later than the time that has really passed; told again to whoever comes in | 2/s, burst 8 |
 | `whit` / `wfeed` / `wpet` | a hit on a wild animal `i, k, h, el, n, f` · food `f` offered to animal `i` · the pet with me `k?, b?` | `wild` with `a`: `all`, `hit`, `won`, `fed`, `mine`, `back`, or `no` to the asker (`server/wilds.mjs`); `wpet` to the others and `pt` on the card | as weapon hits · 1/s, burst 3 · 0.5/s, burst 4 |
 | `wmove` | `l`: up to 12 `[animal, x, z]`, tenths of a metre from its place: animals my game decides for | `wild` with `a: 'at'` and the same `l` to players within 130 m; one game at a time per animal | 7/s, burst 14 |
 | `vil` | `a` found·site·drop·give·mend·take·name·rule·trust·leave and its fields: player villages in the shared worlds (list at the top of `server/village.mjs`) | `vil` with `a`: `all`, `one`, `gone`, `built`, `raid`, `no` with words to show, and the numbered `new`, `gave`, `gift`: only then does the game take or add materials | 2/s, burst 10; 240 materials an hour |
-| `fit` | what others can see on a player, each part whole: `l?` wardrobe looks per hero, `w?` forged weapons per hero as `[shape, wrap, head colour, trim colour, element]`, `f?` fishing `0` or `[phase 1 waiting·2 bite·3 fight·4 catch held up, x, y, z, fish id]` within 40 m | `p` and the cleaned parts, to the others; a player's card carries the same as `ft` (`src/wardrobe/relay.js`). It changes no fight, drop or money | 3/s, burst 8 |
-| `shape` | `s` a creature id (`src/shapes/ids.js`) or 0 for the hero, `k?` a slime's look, cleaned again, its name dropped | `p`, `s`, `k?` to the others; a player's card carries the same as `sh`. Only what is seen changes | 1/s, burst 5 |
-| `ride` | `k?` Cat Horse look (`src/mount/look.js`, cleaned again, its name dropped), `r` 0 at home · 1 riding · 2 out | `p`, `k`, `r` to the others; a player's card carries the same as `rd` | 2/s, burst 4 |
+| `fit` | what others can see on a player, each part whole: `l?` wardrobe looks per hero, `w?` forged weapons per hero as `[shape, wrap, head colour, trim colour, element]`, `f?` fishing `0` or `[phase 1 waiting·2 bite·3 fight·4 catch held up, x, y, z, fish id]` within 40 m | `p` and the cleaned parts, to the others; a player's card carries the same as `ft` (`src/characters/wardrobe/relay.js`). It changes no fight, drop or money | 3/s, burst 8 |
+| `shape` | `s` a creature id (`src/worlds/dwamptopia/creatures/shapes/ids.js`) or 0 for the hero, `k?` a slime's look, cleaned again, its name dropped | `p`, `s`, `k?` to the others; a player's card carries the same as `sh`. Only what is seen changes | 1/s, burst 5 |
+| `ride` | `k?` Cat Horse look (`src/mechanics/mount/look.js`, cleaned again, its name dropped), `r` 0 at home · 1 riding · 2 out | `p`, `k`, `r` to the others; a player's card carries the same as `rd` | 2/s, burst 4 |
 | `vh` | my hero `h` hit villager `i`: `k` action kind, `el`, `n` damage, `f` 1 when critical, `y` where the blow pushes | `vh` with `a`: `all` to a newcomer, then to everyone `hit`, `down` (back in `ms`), `mend`, `back`, or `run` for a child, who is never hurt (`src/worlds/dwamptopia/settlements/townlife/referee.js`). `saw`: who saw a villager killed and comes after the culprit `p`, only shouts or runs; `calm`: that is over. The culprit sends `b: 1` after a fair beating. One health and one return for all; same damage limits as monsters; nothing is paid | as weapon hits |
 | `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 10 s, no burst (safe recovery exempt) |
 | `travel` (Earth) | `id`, `lat`, `lon` | `id`, `wait` (ms, zero grants the landing) | 1 per 10 s, no burst |
@@ -140,8 +140,8 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 Healing skills need no message: they follow from an accepted `act` and arrive as `heal` with `id` skill or ult (`server/heals.mjs`).
 
 Server only: `in { …card }` joined · `out { p, why: left·lost·removed }` · `idle { p, on }` connection lost / back (seat still held) ·
-`env { h, d, w: { biome: weatherId }, f: { biome: [was, since] }, at }` on change and every 10 s; `f` only while a weather is changing (100 s: `src/daylight/blend.js`) (each biome has its own weather: use the one the hero stands in;
-advance `h` locally with `advance()` from `src/daylight/clock.js`: hours are not equally long) · `fix { x, y, z }` your position was refused: **put the hero there at once**.
+`env { h, d, w: { biome: weatherId }, f: { biome: [was, since] }, at }` on change and every 10 s; `f` only while a weather is changing (100 s: `src/rendering/daylight/blend.js`) (each biome has its own weather: use the one the hero stands in;
+advance `h` locally with `advance()` from `src/rendering/daylight/clock.js`: hours are not equally long) · `fix { x, y, z }` your position was refused: **put the hero there at once**.
 
 `tp.why`: `lamp` (within 9 m of any Waylamp; also for respawning) · `home` (world spawn) · `friend` (`p` = slot, within 9 m of them) · `safe` (≤ 80 m, back to
 `safeX/safeZ`) · `free` (anywhere on the island, in every room: the game's own jumps use it, such as leaving a temple, stepping out of the house or travelling to a place on the map; it moves only the sender, 1 a second). **Send it before the next state message** or the jump is undone.
@@ -160,7 +160,7 @@ In a room the client spawns **only** what `mob` says; `scanCamps`, `scanBosses`,
 | `gone { g, e? }` | forget the group (or only monster `e`) without a death |
 | `sim { g, p, l? }` | slot `p` simulates from now on. If it is you, `l` has every monster as the server knows it: continue from there. If you were it: stop |
 | `h { l: [[e, slot, kind, el, amount, flags, aura, poise, rx, hp, shield]] }` | accepted hits, your own too. `hp`/`shield` are the truth. `aura` −1 unchanged, 0 none, else element. The simulating client applies stagger from `poise` and knock-back away from `slot` |
-| `h`, last two columns | `…, shield, push, lift`: how hard this hit pushes the monster away from the one who struck it, in m/s (0 none). Decided once by the server (server/push.mjs, limits in src/push/rules.js); only the simulating client applies it |
+| `h`, last two columns | `…, shield, push, lift`: how hard this hit pushes the monster away from the one who struck it, in m/s (0 none). Decided once by the server (server/push.mjs, limits in src/worlds/dwamptopia/battles/push/rules.js); only the simulating client applies it |
 | `hp { l: [[e, hp, shield, max, shieldMax]], se? }` | correction, healing, growth: take as is |
 | `sts { l: [[e, status, dur, power, slot]] }` | statuses applied. Only the client that caused a burn deals its ticks |
 | `foe { e, i, y, x, z, s }` | the monster starts attack `i` of `def.attacks` facing `y` at target `x, z`; `s` seeds its random parts |
@@ -189,7 +189,7 @@ hero could do with every buff, a crit and the best reaction (more is cut, over 3
 ### Shared building in the start area (server/build.mjs, BUILD.md)
 
 Each room has its own land, copied from the default map on the room's first change and shaped with the home lot's land tools; tiles `n` 0–5, op coordinates in tile metres. A change in one room never reaches another room, a public world or the default map. An op is only data from the fixed list in
-`cleanOp` (src/build/map.js): `lift`, `shelf`, `ease`, `trail`, `pool`, `natural`, `slope`, `brook`. Anything else is refused; stray fields are dropped.
+`cleanOp` (src/buildings/construction/map.js): `lift`, `shelf`, `ease`, `trail`, `pool`, `natural`, `slope`, `brook`. Anything else is refused; stray fields are dropped.
 
 | Client → server | Fields | Notes |
 |---|---|---|
@@ -227,17 +227,17 @@ changes · `who` `{ p owner, l guests }` · `end` `{ m }` · `go` `{ room, with,
 While a player is in a house with company, their snapshots hold the company at 15 Hz, with places in the house and without the HOME flag.
 Everybody else still sees the waiting seat. Nearby words are heard by the company.
 
-### Time powers and the bell yards (server/hours.mjs, src/hours/HOURS.md)
+### Time powers and the bell yards (server/hours.mjs, src/worlds/dwamptopia/adventure/hours/HOURS.md)
 
 One message, `hr`, with `a` for what it is about. Up: `note {x,z}`, `keep {k,i}` (a yard's thing or an invention), `hang {x,y,z,r}`, `drop`, `ring {y,n}`, `push {i,r}`, `mine {on}`. Down: the same acts for everybody, `y` for where a yard's things are, `wax` for what is left, `no {why}` for a refusal.
 
 The server runs the yards and writes down every path itself: a player only names a thing and a place, never a path or a speed. Limits: one note and one double each, wax and a rest between uses, reach, a kept moment fades. Players are never slowed, moved or held. Monsters slow for a moment, bosses hardly, and shrug off the next notes. Another player's invention only after its owner said yes (`mine`), and never with somebody else in it. Check: `node server/hourscheck.mjs`.
 
-### Making, mending and breaking (src/craft/referee.js, GEAR.md)
+### Making, mending and breaking (src/worlds/dwamptopia/equipment/craft/referee.js, GEAR.md)
 
 One message, `gear`. Up: `{ k: made·mend·broke, w: weapon·armour·tool, id, d?, v?, i? }`: `d` the design of a player's own weapon, `v` the wear the
 client shows in thousandths, `i` the number of the question. Down, to the sender alone: `{ i, k, l: [[item, n]] }` what it costs, or what a break gives
-back; or `{ i, no: far·fight·rate·none }`. Limit 1/s, burst 6. Every amount comes from the tables in `src/craft/`; amounts in a message are ignored.
+back; or `{ i, no: far·fight·rate·none }`. Limit 1/s, burst 6. Every amount comes from the tables in `src/worlds/dwamptopia/equipment/craft/`; amounts in a message are ignored.
 
 The server checks: that the thing exists and can be made; that a design holds only known parts (it works out the id itself); that a repair happens at a
 forge, a cookpot or a camp and at least 6 s after the last blow; and the wear of weapons, which it counts from the blows it accepted. `v` can only make a repair dearer.
@@ -251,18 +251,18 @@ the wear of armour and tools, how many of the same weapon somebody owns, and wha
 A changed client can therefore own materials it did not earn. It cannot give them to others through this message, get more strength than the best
 gear has, or make the server run or store anything it sent. Closing this needs satchels kept by the server.
 
-### Inventions that move (src/invent/referee.js, INVENT.md)
+### Inventions that move (src/worlds/dwamptopia/equipment/invent/referee.js, INVENT.md)
 
-One message, `inv`, with `a` for what it is about; every form is listed at the top of `src/invent/referee.js`. A design is a list of rows of nine whole numbers,
+One message, `inv`, with `a` for what it is about; every form is listed at the top of `src/worlds/dwamptopia/equipment/invent/referee.js`. A design is a list of rows of nine whole numbers,
 one row per part: `[kind, parent, x, y, z, qx, qy, qz, qw]` in centimetres and thousandths. Nothing else is accepted: no names, text, addresses or code.
 Exactly one player moves an invention, its *mover*: who drives it, else its owner while near, else the nearest player. The mover sends `at` (poses, oil, controls)
 about 12 times a second; the server checks speed (18 m/s, a small reserve), height (45 m), distance to the mover and between the parts, and sends `back` when they cannot be.
 Limits: 24 parts and 12 moving pieces each, 3 inventions and 6 loose parts and 48 parts in all per player, 24 inventions and 160 parts per world. Ten minutes with nobody near, and it is put away.
 What a player owns and pays for stays in their own save, as with all materials.
 
-### Skiffs and ice (src/sea/referee.js, src/sea/SEA.md)
+### Skiffs and ice (src/worlds/dwamptopia/geography/sailing/referee.js, src/worlds/dwamptopia/geography/sailing/SEA.md)
 
-One message, `sea`, with `a` for what it is about; every form is listed at the top of `src/sea/referee.js`. A player asks to call a skiff, board, step off or freeze and sends no more
+One message, `sea`, with `a` for what it is about; every form is listed at the top of `src/worlds/dwamptopia/geography/sailing/referee.js`. A player asks to call a skiff, board, step off or freeze and sends no more
 than a direction or a skiff's number: place, size, lifetime and count are the server's. A skiff is where its helm's 15 Hz position is; passengers are put on their seats whatever they send.
 `seaStep` is asked about every position: over water deeper than 1.7 m nobody stands except aboard, on ice or on something in `room.decks`. A skiff goes 13.2 m/s at most and only where it floats.
 Limits: one skiff per player, four aboard, gone after 4 minutes empty; ice 10 m long, 15 s, one per 2.2 s (burst 2), 6 per player, 24 per world, none near houses, arenas or the village.

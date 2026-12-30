@@ -14,11 +14,11 @@
 // counter, canopy folds and finishes estimated. Original wall composition.
 // Excludes galleries, library, store interior, cafe access, theaters,
 // accessible lift, WCs, other entrances and the rest of the lower level.
-import {hasWalk} from '../streetLight.js'
+import {hasWalk} from '../../worlds/earth/streets/streetLight.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='bampfa',name='Berkeley Art Museum and Pacific Film Archive'
 const chalk='#eeeae1',silver='#aab3b7',steel='#383f42',pine='#bf8555',red='#ce412f'

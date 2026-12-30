@@ -1,10 +1,10 @@
 // World server — inventcheck.mjs. Pretend players build, drive and quarrel over inventions; no socket and no browser.
 // Run: node server/inventcheck.mjs
 import { heightAt } from '#game/core.js';
-import { addInvent, inventTick, inventUnseat, inventWelcome } from '#game/invent/referee.js';
-import { PLANS } from '#game/invent/plans.js';
-import { PART, LIMIT } from '#game/invent/parts.js';
-import { cleanDesign, countOf, pegRow, posesOf, single } from '#game/invent/design.js';
+import { addInvent, inventTick, inventUnseat, inventWelcome } from '#game/worlds/dwamptopia/equipment/invent/referee.js';
+import { PLANS } from '#game/worlds/dwamptopia/equipment/invent/plans.js';
+import { PART, LIMIT } from '#game/worlds/dwamptopia/equipment/invent/parts.js';
+import { cleanDesign, countOf, pegRow, posesOf, single } from '#game/worlds/dwamptopia/equipment/invent/design.js';
 
 let fails = 0;
 const ok = (c, what, more = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', what, more); };
@@ -57,7 +57,7 @@ B.dead = true; W.tick(); ok(!live().seats.has(bench), 'a fallen rider is off the
 { const V = world(); const ps = Array.from({ length: 8 }, (_, i) => V.join(i)); for (let k = 0; k < 4; k++) for (const p of ps) V.say(p, { a: 'new', d: plan.cart, at: pose() }); ok(V.room.invent.parts <= LIMIT.worldParts && V.room.invent.list.size <= LIMIT.world && ps.some((p) => V.all(p, 'no').some((m) => m.why === 'world')), 'the world has room for so many', V.room.invent.list.size + ' inventions, ' + V.room.invent.parts + ' parts'); const p = ps[0]; V.leave(p); ok([...V.room.invent.list.values()].every((m) => m.o !== 0 && m.m !== 0), 'who leaves takes their own along'); }
 ok(Object.values(countOf(cart)).reduce((a, b) => a + b, 0) === cart.length, 'parts are counted right');
 // ---- loose parts beside the workbench ----
-{ const { YARD, YARD_WAIT, NOBODY } = await import('#game/invent/yard.js'); addInvent(SAY, { ground: heightAt, half: 598, see: 180, yard: true });
+{ const { YARD, YARD_WAIT, NOBODY } = await import('#game/worlds/dwamptopia/equipment/invent/yard.js'); addInvent(SAY, { ground: heightAt, half: 598, see: 180, yard: true });
   const V = world(), D = V.join(0, 300, 0), list = () => [...V.room.invent.list.values()], lying = () => list().filter((m) => m.o === NOBODY); V.tick(); ok(!lying().length, 'nobody near: no loose parts');
   const go = (p, m) => { p.x = m.b[0][0] / 100; p.z = m.b[0][2] / 100; p.y = heightAt(p.x, p.z); };
   D.x = -45; D.z = 329; D.y = heightAt(-45, 329); V.tick(); V.tick(); ok(lying().length === YARD.length && lying().every((m) => m.m === 0), 'somebody comes: ' + YARD.length + ' parts lie there, moved by who is near');

@@ -6,7 +6,7 @@
 // https://visit.cern/your-event/globe-0/ and https://visit.cern/your-event/globe-1/
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='cern-globe',name='CERN · Globe de la science et de l’innovation'
 const {sin,cos,PI,abs,hypot}=Math, tau=2*PI, bay=tau/18, rise=6
@@ -493,11 +493,13 @@ function globe(world,local,yaw){
           quad([arc(a,rad(a,j)),arc(a,rad(a,j+1)),arc(b,rad(b,j+1)),arc(b,rad(b,j))],
             stone[(m*7+Math.floor(j/3))%stone.length])
         }
+        if(count===29){if(!m)rim.push(arc(a,outer));rim.push(arc(b,outer))}
         sweep(a,b,outer-.36,outer-.29,'#706f68')
         sweep(a,b,outer-.29,outer,m%2?'#aba99d':'#a4a197')
       }
     }
     const mouth=Math.atan2(2.5,24),sideCut=Math.asin(2.5/inner)
+    const rim=[]
     flank(-PI/2-yaw,-sideCut,29)
     flank(-sideCut,-mouth,2)
     flank(-mouth,mouth,6)
@@ -515,13 +517,25 @@ function globe(world,local,yaw){
       const len=(-p-Math.sqrt(Math.max(0,p*p-e*e-z*z+outer*outer)))/(ve*ve+vz*vz)
       return street(e+t*len*ve,z+t*len*vz,.032)
     }
+    const across=([x,,z])=>-vz*(x*C+z*S-ex)+ve*(z*C-x*S-ez)
+    const rimSamples=rim.map(p=>[across(p),p])
+    const mix=(p,q,t)=>p.map((v,k)=>v+(q[k]-v)*t)
+    const join=w=>{
+      const i=rimSamples.findIndex(([u])=>u>=w)
+      const [a,p]=rimSamples[i-1],[b,q]=rimSamples[i]
+      return mix(p,q,(w-a)/(b-a))
+    }
     const widths=[-1,-.86,-.81,.81,.86,1]
     for(let j=0;j<16;j++){
       const a=j/16,b=(j+1)/16
       for(let i=0;i<5;i++){
         const l=widths[i],r=widths[i+1]
-        quad([corner(l,a),corner(l,b),corner(r,b),corner(r,a)],
-          i===2?granite[j%4]:i%2?'#787c6e':'#aaa996')
+        const cuts=j===15?[l,...rimSamples.map(([u])=>u).filter(u=>l<u&&u<r),r]:[l,r]
+        const point=w=>mix(corner(l,a),corner(r,a),(w-l)/(r-l))
+        for(let k=1;k<cuts.length;k++){
+          const u=cuts[k-1],v=cuts[k]
+          quad(j===15?[point(u),join(u),join(v),point(v)]:[corner(l,a),corner(l,b),corner(r,b),corner(r,a)],
+          i===2?granite[j%4]:i%2?'#787c6e':'#aaa996')}
       }
     }
     // West return faces the Popular arrival. Cap at the pavement edge,

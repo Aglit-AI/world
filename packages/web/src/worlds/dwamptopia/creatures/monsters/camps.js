@@ -1,10 +1,10 @@
 // =============================================================================
 // monsters/camps.js - the bodies of the camp foes: Gloomkin and their cousins, Shellbacks, wisps, Puffcaps, Rimefangs, Lurkers, Sentinels.
-// Round, soft and readable, with eyes that blink, narrow before a blow and squeeze shut when beaten. src/enemies.js runs them and keeps
+// Round, soft and readable, with eyes that blink, narrow before a blow and squeeze shut when beaten. src/worlds/dwamptopia/creatures/enemies.js runs them and keeps
 // their motions: a body here must name the same parts, at the same joints, as the motion in ANIM of that file expects.
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, part, softDotTexture } from '../../../../toon.js';
+import { toonMat, part, softDotTexture } from '../../../../rendering/toon.js';
 
 const { sin, cos, abs, min, max, PI } = Math, HALF = PI / 2, TAU = PI * 2;
 const INK = '#2a1a33', LIGHT = '#fffaf2', ROSE = '#f29aa8';

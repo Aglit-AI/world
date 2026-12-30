@@ -4,14 +4,14 @@
 // rocks on tall banks, the wild growth and the Tending Post. Reads plot.js, never changes it. Untouched land looks exactly like the island's own.
 // =============================================================================
 import * as THREE from 'three';
-import * as P from '../../../../anime/look/palette.js';
-import { LOOK, LAWN_HOME, GRASS_DENSITY, terrainMat, waterMat, slotMat, pairMat, unifyModel, addInk } from '../../../../anime/look/cohesion.js';
-import { CLIFFS } from '../../../../anime/env/ground.js';
-import { texture, model } from '../../../../anime/env/kit.js';
+import * as P from '../../../../characters/look/palette.js';
+import { LOOK, LAWN_HOME, GRASS_DENSITY, terrainMat, waterMat, slotMat, pairMat, unifyModel, addInk } from '../../../../characters/look/cohesion.js';
+import { CLIFFS } from '../../../../rendering/environment/ground.js';
+import { texture, model } from '../../../../rendering/environment/kit.js';
 import { G, HOME_LOT, biomeWeights, heightAt } from '../../../../core.js';
 import { W, D, VX, VZ, NC, WATER, PAINT, SURFACE_DROP } from './plot.js';
 import { KitSet, LOT_SPHERE, kitHas } from './kitset.js';
-import { onRestored } from '../../../../daylight/restored.js';
+import { onRestored } from '../../../../rendering/daylight/restored.js';
 
 const X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, S = 72, TN = S + 1, F = (n) => { const s = String(+(+n).toFixed(5)); return /[.e]/.test(s) ? s : s + '.0'; };
 export const group = new THREE.Group(); group.name = 'homestead';
@@ -149,7 +149,7 @@ void main(){ float u = vF.x, v = vF.y, drop = vF.z; if (vF.w < 1. && v*v*(drop +
 const MIST_VERT = P.GLSL.common + 'uniform float uT, uPx; attribute vec4 aM; varying float vA; void main(){ float t = fract(uT*(.16 + .12*aM.x) + aM.y), s = aM.w; vec3 p = position + vec3(aM.z*(.25 + t*.9) + sin(uT*.7 + aM.y*6.)*.12, .05 + t*(.5 + s*.8), (aM.x - .5)*1.2*(.3 + t)); p.xz += uLK[7].xy*t*t*.9; vec4 v = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*v; vA = smoothstep(0., .18, t)*(1. - smoothstep(.45, 1., t))*(1. - smoothstep(45., 70., -v.z)); gl_PointSize = uPx*(.45 + s*.5 + t*1.1)/max(-v.z, .5); }';
 const MIST_FRAG = P.GLSL.common + 'varying float vA; void main(){ vec2 q = gl_PointCoord*2. - 1.; float d = dot(q, q); if (d > 1. || vA < .01) discard; gl_FragColor = vec4(' + wc('foam') + '*mix(uLK[1].rgb, uLK[0].rgb, .85), vA*.34*(1. - d)*(1. - d)); }';
 export const fallSpots = [];                                  // world { x, y, z, drop }: sound, and slimes that like watching
-/** The sheets, foam and mist of every step in a plot's water, in world metres; also used for shared land (src/build/ground.js). spots is filled with { x, y, z, drop }. */
+/** The sheets, foam and mist of every step in a plot's water, in world metres; also used for shared land (src/buildings/construction/ground.js). spots is filled with { x, y, z, drop }. */
 export function fallShapes(plot, X0, Z0, spots, out = { pos: [], f: [], idx: [], mp: [], ma: [] }) {
   const { pos, f, idx, mp, ma } = out;
   const strip = (pts, normals, tops, lows, small) => {

@@ -6,11 +6,11 @@
 import {ShapeUtils,Vector2} from 'three'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
-import {defaultLiftBanks} from '../../submaps/liftReview.js'
+import {defaultLiftBanks} from '../../maps/submaps/liftReview.js'
 import {installLifts} from '../libraryLifts.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
-import {buildCirculation} from '../../submaps/buildCirculation.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
+import {buildCirculation} from '../../maps/submaps/buildCirculation.js'
 
 const id='Q1956181',name='Tokyo Metropolitan Theatre',head=3.5
 const stone='#c7c3b8',metal='#455560',silver='#a6afb0',oak='#a8522b'

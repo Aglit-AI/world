@@ -8,8 +8,8 @@
 // dimensions are estimated. The tile does not split it from the hall.
 // Original arcade profile from the housing gallery. Openings, plantings,
 // canopy extents and lamp intervals are estimates along mapped paths.
-import {box as solid,round} from '../climb/solids.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {box as solid,round} from '../mechanics/climb/solids.js';
+import {LANTERN} from '../characters/look/palette.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 const lime='#f1dfc3', ivory='#f7ead4', timber='#704933', coal='#43382f';

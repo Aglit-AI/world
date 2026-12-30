@@ -18,8 +18,8 @@
 // Window approach 40.70348918,-74.01683763 -> 40.70350036,-74.01686735.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const name='Castle Clinton',id='q1049423-castle-clinton',iron='#302e30',wood='#623e33'
 const stone=['#945d46','#aa7056','#89503d','#b87d60','#905740','#a06650']

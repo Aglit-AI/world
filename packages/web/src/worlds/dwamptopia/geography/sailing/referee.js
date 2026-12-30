@@ -1,5 +1,5 @@
 // =============================================================================
-// sea/referee.js — who sails, who is aboard and where the sea is frozen (src/sea/SEA.md). The server loads it for every world
+// sea/referee.js — who sails, who is aboard and where the sea is frozen (src/worlds/dwamptopia/geography/sailing/SEA.md). The server loads it for every world
 // (server/rooms.mjs); a player on their own runs the very same code in the browser (index.js). Pure: no three.js, no DOM.
 //   up    sea { a: 'call', yaw }       a skiff of my own near me        { a: 'on', i }    step aboard skiff i        { a: 'off' }   step off
 //         sea { a: 'ice', yaw }        freeze the water before me       { a: 'want' }     tell me everything again

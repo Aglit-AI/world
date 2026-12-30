@@ -12,7 +12,7 @@
 // lift, upper-floor or riverfront access implied by this partial lobby.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='acm-empress',name='Asian Civilisations Museum'
 const angle=Math.atan2(23.3,16.1),c=Math.cos(angle),s=Math.sin(angle)

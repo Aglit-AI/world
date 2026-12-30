@@ -15,7 +15,7 @@
 // Full outline only. Adjacent polygons share the same provider feature ID.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const outline=[[3817,556],[3798,556],[3798,549],[3790,549],[3790,530],[3795,530],[3794,508],
   [3777,509],[3777,495],[3801,495],[3800,464],[3777,465],[3777,446],[3816,445]]

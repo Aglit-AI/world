@@ -4,13 +4,13 @@
 const id="w1350090538",name="Juego de Pelota de la Casa Colorada",owner=4161,lat=20.6801,lon=-88.571259,angle=0.218
 const W=10.5,D=12,H=1.12,toe=12.34,round=false,high=3.12,entry=7.89,axis=0
 const anchors=[]
-const layout=[["C","Cancha",0.12,[["Calle de juego",-3.945,-9.28,7.89,18.56],["Acceso sur",-4,9.28,8,3.07]],[[0,12.35,7.89,0]]],["B","Banquetas",1.12,[["Banqueta de poniente",-8.155,-9.28,4.21,18.56],["Banqueta de oriente",3.945,-9.28,4.21,18.56],["Cabezal norte",-14,-11.65,33,2.35],["Basamento",-3.2,-14.2,6.4,2.55]],[[6,9.28,2,0],[-6,9.28,2,0],[0,-11.65,2,0]]]]
+const layout=[["C","Cancha",0.12,[["Calle de juego",-3.945,-9.28,7.89,18.56],["Acceso sur",-4,9.28,8,3.07]],[[0,12.35,7.89,0]]],["B","Banquetas",1.12,[["Banqueta de poniente",-8.155,-9.28,4.21,18.56],["Banqueta de oriente",3.945,-9.28,4.21,18.56],["Cabezal norte",-14,-11.65,33,2.35],["Retorno oriental",16.65,-9.3,2.35,14],["Basamento",-3.2,-14.2,6.4,2.55]],[[6,9.28,2,0],[-6,9.28,2,0],[0,-11.65,2,0]]]]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math

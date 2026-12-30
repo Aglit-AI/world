@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -29,7 +29,7 @@ export function apply(data,frame,key,i,j){
   part.houses.push(item)
   const host={cell:part,h:item}
   const {h,cell}=host,state={}
-  const [dx,dz]=world(axis,toe)
+  const [dx,dz]=world(...layout[0][4][0].slice(0,2))
   const door={id:id+'-main',x:dx,z:dz,normal:-angle,width:entry,length:Math.min(2*W,7),primary:true}
   const plans=layout.map(([code,floorLabel,y,rooms,doors],idx)=>({
     id:code,y,floorLabel,revision:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
@@ -38,7 +38,7 @@ export function apply(data,frame,key,i,j){
   }))
   function mapAt(a,b,y){
     if(!state.ground)return
-    const [x,z]=local(a,b),dy=y+state.ground(dx,dz)-state.Y
+    const [x,z]=local(a,b),dy=y+state.ground(...world(axis,toe))-state.Y
     if(round&&hypot(x,z)>4.41)return
     for(let q=plans.length-1;q>=0;q--){
       const p=plans[q]

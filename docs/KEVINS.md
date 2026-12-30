@@ -16,7 +16,7 @@ A new world starts with six Kevins and one Tong in the village and a yard that i
 
 ## Flying
 
-Kevins and Tongs that are with a hero fly along on wings (`src/pet/soar.js`). Nobody can hit or feed one in the air. A wild one that has followed long enough lets go and sails down to the ground. Followers only move in at home when the hero lands there, not when they fly over it.
+Kevins and Tongs that are with a hero fly along on wings (`src/pets/soar.js`). Nobody can hit or feed one in the air. A wild one that has followed long enough lets go and sails down to the ground. Followers only move in at home when the hero lands there, not when they fly over it.
 
 ## Fighting them
 

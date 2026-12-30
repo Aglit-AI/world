@@ -16,7 +16,7 @@
 // West entrance, vertical links and other levels remain outside this study.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='kyohaku-heisei',name='Heisei Chishinkan'
 const angle=-Math.atan(.049),c=Math.cos(angle),s=Math.sin(angle)

@@ -10,7 +10,7 @@ const stone=["#8b7569","#846558","#ae9282","#785e52","#a27d65"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -26,7 +26,7 @@ export function apply(data,frame,key,i,j){
   const part=data.cells.get(Math.floor(a/128)+','+Math.floor(b/128))
   if(!part||part.sites.some(site=>site.id===id))return
   const ring=[world(-W,-9.4),world(W,-9.4),world(W,D),world(-W,D)]
-  const item={x:a,z:b,rim:[ring],size:4*W*D,lift:0,part:false}
+  const item={x:a,z:b,rim:[ring],size:2*W*(D+9.4),lift:0,part:false}
   part.houses.push(item)
   const host={cell:part,h:item}
   const {h,cell}=host,state={}
@@ -341,7 +341,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(const a of sides){
     for(let j=0;j<18;j++){
       const x=a*(1.96+j*.69)
-      wall(x,6.81,.696,.35,H,.45+rnd()*.234,pick(rubble))
+      const trim=j===0?entry/2-(1.96-.348):0
+      wall(x+a*trim/2,6.81,.696-trim,.35,H,.45+rnd()*.234,pick(rubble))
     }
     wall(a*14.28,-1.25,.44,16.3,-1,1.94,joint)
     for(let i=0;i<42;i++)block(a*14.28,1.26,-9.02+i*.38,.05,.78,.044,iron)

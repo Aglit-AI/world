@@ -1,7 +1,7 @@
 // OpenFreeMap 3828162082. Estimated rockwork, viewing screen and cat route.
 // https://www.sfzoo.org/animals-exhibits/a-to-z/snow-leopard/
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.732075,-122.501201);
 function shelf(x,z,ground){return ground(x,z+1.6)+1.04}
 export function snowSite(frame,key,k,sites){

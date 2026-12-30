@@ -6,16 +6,16 @@ import { gateAt } from '../gates.js';
 //   init(ctx)   update(dt, p, night)   info()
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat, mergeStatic } from '../../../../../anime/look/cohesion.js';
-import { addSource } from '../../../../../climb/index.js';
-import { createStore } from '../../../../../climb/solids.js';
+import { pairMat, mergeStatic } from '../../../../../characters/look/cohesion.js';
+import { addSource } from '../../../../../mechanics/climb/index.js';
+import { createStore } from '../../../../../mechanics/climb/solids.js';
 import { ORIGIN, SIZE, BROOK, SPOT, unbend } from './land.js';
 import { ink, light, mats as stuff } from './parts.js';
 import * as trees from './trees.js';
 import * as bells from './bells.js';
 import { HERDS } from './life.js';
 import { G } from '../../../../../core.js';
-import { AIR } from '../../../../../anime/look/palette.js';
+import { AIR } from '../../../../../characters/look/palette.js';
 import { tower } from './tower.js';
 import { plaza } from './plaza.js';
 import { library, theatre, stadium, lookout, landing } from './places.js';

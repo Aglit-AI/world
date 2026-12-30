@@ -36,8 +36,8 @@
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench,benchPrompt} from '../../benches.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench,benchPrompt} from '../../worlds/earth/benches.js'
+import {roomContains} from '../../maps/submaps/access.js'
 
 const id='sfplpotrero',name='Potrero Branch Library'
 const ink='#383937',white='#eeeae0',oak='#d6aa77',blue='#497580',teal='#80bdb1'

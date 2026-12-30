@@ -2,7 +2,7 @@
 // A pack is immutable and contains only public data, never player coordinates.
 import {packs,cells} from './popularGeographyIndex.js';
 // Regional lookup starts
-import {terrainLayers} from './terrainLayers.js';
+import {terrainLayers} from '../worlds/earth/geography/terrainLayers.js';
 async function lookup(id,kind){
   let table=terrainLayers;
   if(kind==='cells'){

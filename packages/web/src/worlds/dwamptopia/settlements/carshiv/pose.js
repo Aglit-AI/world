@@ -7,8 +7,8 @@
 // h.carryBody bends the body before the feet are set on the ground, h.carryHands puts the palms where they belong at the end.
 // =============================================================================
 import * as THREE from 'three';
-import { hold, release } from '../../../../anime/hold/index.js';
-import { reach } from '../../../../anime/hold/arm.js';
+import { hold, release } from '../../../../characters/hold/index.js';
+import { reach } from '../../../../characters/hold/arm.js';
 
 const LUL = 14, RUL = 18, HEAD = 5, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const _q = Q(), _t = Q(), _e = new THREE.Euler(), _p = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), O = { palm: V(), pole: V(), turn: null, axis: null, w: 1, drop: 0 };

@@ -1,5 +1,5 @@
 // strays/coat.js: how Kaya and Toro look, as plain values. Change one, reload, done: nothing else depends on them.
-import {dogs} from '../../../../animalScale.js';
+import {dogs} from '../../../../journal/animalScale.js';
 export const COATS = [
   { // Kaya · red tricolor Australian Shepherd. Keep the scarf, blaze and eye patch.
     size: dogs.get('stray_0')[1]/63.5, // standing thorax station .51 plus .125 of coat

@@ -34,7 +34,7 @@ function layout({room,entry,block}){
  entry(0,0,1.782)
  for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
  for(const b of walls)block(...b)
- for(const [,x,z,w,h,y,r] of panes)if(!r)block(x,z,w,.12,4.71)
+ for(const [,x,z,w,h,y,r] of panes)if(!r)block(x,z,w,.124,4.71)
 }
 export function apply(data,frame,key,i,j){
  if(i!==9271||j!==6321)return

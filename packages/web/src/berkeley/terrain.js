@@ -1,20 +1,21 @@
+import {G} from '../core.js';
 import {finishGrades} from './finishGrades.js';
 import {popularTile,terrainLayer,prioritizeArrival} from './popularGeography.js';
 import * as tileCache from './localTileCache.js';
 import {surfacePatch} from './inlandWater.js';
-import {waterPatch,lowerWater} from './waterRelief.js';
+import {waterPatch,lowerWater} from '../worlds/earth/water/waterRelief.js';
 import {machuPicchu,overlookGround,mountainGround} from './machuPicchu.js';
-import {floorCutout} from './campusFloorMask.js';
+import {floorCutout} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
 import {outdoorArt} from './outdoorArt.js';
 import {shibuyaGround} from './shibuyaGround.js';
 import {iranRelief} from './iranRelief.js';
 import {tones} from './cover.js';
 import {waterLife} from './waterLife.js';
-import {groundChunks} from './groundChunks.js';
-import {compactGraphics} from '../quality/index.js';
+import {groundChunks} from '../worlds/earth/geography/groundChunks.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 import * as T from 'three';
 
-import {N,packEnd} from './projection.js';
+import {N,packEnd} from '../worlds/earth/geography/projection.js';
 
 // Process the global surface model off the render thread. Keep the original
 // tile until a complete result arrives, even if a worker fails or times out.
@@ -276,42 +277,119 @@ export function bindReadingSlab(ground,group,axes,bands){
 // Compact active prefix per survey. Only scene attachment changes the slots.
 // Existing library and museum masks have their own guaranteed capacity.
 const visitSurfaces=new WeakMap();
-// Seattle tile 2624/5721 alone has more than eight cuts. Allow sixteen
-// distinct frames (48 fragment vec4s). The shader loops over count only.
-const visitLimit=16;
-function visitSlots(){
+// Each pair occupies three adjacent RGBA32F texels. Grow in whole rows
+// without changing either shader's uniform layout or recompiling materials.
+const pairsPerRow=64;
+function visitSlots(renderer){
+  // r160 also accepts WebGL1 contexts. GLSL ES 1 needs constant loop
+  // bounds and normalized texture coordinates, even with float support.
+  const legacy=renderer && !renderer.capabilities.isWebGL2;
+  const uniforms=legacy && (renderer.capabilities.precision!=='highp' || renderer.capabilities.maxTextureSize<192);
+  const bytes=legacy && !uniforms && !renderer.extensions.has('OES_texture_float');
+  const stride=bytes?16:pairsPerRow;
+  const limit=uniforms?16:legacy?128:Infinity;
+  const rowsUniform={value:1};
+  const fallback=uniforms?{value:new Float32Array(12*limit)}:null;
+  let warned=false,pixels;
   const mounted=new Set();
-  const count={value:0},data={value:new Float32Array(12*visitLimit)};
-  let warned=false,revision=0;
+  const count={value:0},data={value:null};
+  let revision=0;
   function pack(){
-    revision++;
-    let n=0,overflow=false;
-    // Replacement blocks can overlap their predecessors for one mount.
-    // Keep both owners in mounted, but upload identical cuts just once.
-    // Compare the actual float32 payload, never a rounded location key.
-    nextSlab:for(const slab of mounted){
-      for(let i=0;i<n;i++){
-        let j=0;
-        while(j<12&&data.value[i*12+j]===slab[j])j++;
-        if(j===12)continue nextSlab;
+
+    // Keep identical replacement owners independent, but upload once.
+    const unique=new Map();
+    // Preserve the original one-pair-per-site order on uniform-only GPUs.
+    // Additional bands can use any slots left after those first pairs.
+    if(uniforms){
+      for(const [first] of mounted){
+        if(first)unique.set(first.key,first.values);
       }
-      if(n===visitLimit){overflow=true;break}
-      data.value.set(slab,12*n++);
     }
-    count.value=n;
-    if(overflow&&!warned)console.warn('Visit slab capacity reached',visitLimit);
-    warned=overflow;
+    for(const owner of mounted){
+      for(const slab of owner)unique.set(slab.key,slab.values);
+    }
+    if(unique.size>limit){
+      if(!warned)console.warn('WebGL1 visit slab capacity reached',limit);
+      warned=true;
+      for(const key of [...unique.keys()].slice(limit))unique.delete(key);
+    }else warned=false;
+    const old=data.value;
+    if(!unique.size){
+      revision++;
+      count.value=0;
+      data.value=null; pixels=null;
+      old?.dispose();
+      return;
+    }
+    if(!old||unique.size>old.image.height*stride){
+      let rows=1;
+      while(rows*stride<unique.size)rows*=2;
+      // WebGL2 guarantees 2048 rows. Fail explicitly beyond that budget.
+      if(rows>2048)throw new RangeError('Visit slab texture exceeds 2048 rows');
+      pixels=new Float32Array(12*stride*rows);
+      const map=new T.DataTexture(bytes?new Uint8Array(pixels.byteLength):pixels,3*pairsPerRow,rows,T.RGBAFormat,bytes?T.UnsignedByteType:T.FloatType);
+      map.minFilter=map.magFilter=T.NearestFilter;
+      data.value=map;
+      old?.dispose();
+    }
+    revision++;
+    rowsUniform.value=data.value.image.height;
+    count.value=unique.size;
+    let offset=0;
+    for(const values of unique.values()){
+      pixels.set(values,offset);
+      offset+=12;
+    }
+    // Store one finite coordinate per RGBA8 texel in network byte order.
+    if(bytes){
+      const view=new DataView(data.value.image.data.buffer);
+      for(let i=0;i<12*count.value;i++)view.setFloat32(4*i,pixels[i],false);
+    }
+    if(uniforms)fallback.value.set(data.value.image.data.subarray(0,12*count.value));
+    else data.value.needsUpdate=true;
   }
   // The survey turf sits above the streamed underlay. Both must open
   // exactly the same active floor bands, including recessed side wings.
   function cutout(point,shader){
     shader.uniforms.visitCount=count;
-    shader.uniforms.visitData=data;
-    shader.fragmentShader='uniform int visitCount; uniform vec4 visitData['+(3*visitLimit)+']; '+shader.fragmentShader;
-    return `
-      for(int slot=0;slot<visitCount;slot++){
+    shader.uniforms.visitData=fallback??data;
+    const declaration=uniforms?'uniform vec4 visitData[48];':
+      'uniform highp sampler2D visitData;'+(legacy?' uniform float visitRows;':'');
+    if(legacy&&!uniforms)shader.uniforms.visitRows=rowsUniform;
+    const decode=bytes?`
+      highp float visitRead(highp float x,highp float y){
+        highp vec4 b=floor(texture2D(visitData,vec2(x/192.0,y))*255.0+0.5);
+        highp float e=mod(b.r,128.0)*2.0+floor(b.g/128.0);
+        if(e==0.0)return 0.0;
+        highp float m=mod(b.g,128.0)*65536.0+b.b*256.0+b.a;
+        return (b.r>=128.0?-1.0:1.0)*(1.0+m/8388608.0)*exp2(e-127.0);
+      }
+      highp vec4 visitFour(highp float x,highp float y){
+        return vec4(visitRead(x,y),visitRead(x+1.0,y),visitRead(x+2.0,y),visitRead(x+3.0,y));
+      }`:'';
+    shader.fragmentShader='uniform int visitCount; '+declaration+' '+decode+'\n'+shader.fragmentShader;
+    const fetch=uniforms?`
         vec4 basis=visitData[3*slot];
-        vec4 a=visitData[3*slot+1], b=visitData[3*slot+2];
+        vec4 a=visitData[3*slot+1], b=visitData[3*slot+2];`:bytes?`
+        float row=floor(float(slot)/16.0);
+        float x=12.0*(float(slot)-row*16.0)+0.5;
+        float y=(row+0.5)/visitRows;
+        vec4 basis=visitFour(x,y);
+        vec4 a=visitFour(x+4.0,y), b=visitFour(x+8.0,y);`:legacy?`
+        float row=floor(float(slot)/${pairsPerRow}.0);
+        float x=3.0*(float(slot)-row*${pairsPerRow}.0)+0.5;
+        vec2 size=vec2(${3*pairsPerRow}.0,visitRows);
+        vec4 basis=texture2D(visitData,vec2(x,row+0.5)/size);
+        vec4 a=texture2D(visitData,vec2(x+1.0,row+0.5)/size);
+        vec4 b=texture2D(visitData,vec2(x+2.0,row+0.5)/size);`:`
+        ivec2 uv=ivec2(3*(slot%${pairsPerRow}),slot/${pairsPerRow});
+        vec4 basis=texelFetch(visitData,uv,0);
+        vec4 a=texelFetch(visitData,uv+ivec2(1,0),0);
+        vec4 b=texelFetch(visitData,uv+ivec2(2,0),0);`;
+    return `
+      for(int slot=0;slot<${legacy?limit:'visitCount'};slot++){
+        ${legacy?'if(slot>=visitCount)break;':''}
+        ${fetch}
         vec2 delta=(${point})-basis.xy;
         vec2 p=vec2(dot(delta,vec2(basis.z,-basis.w)),-dot(delta,basis.wz));
         if((p.x>=a.x && p.x<=a.y && p.y>=a.z && p.y<=a.w) ||
@@ -321,7 +399,8 @@ function visitSlots(){
   // Project only those bands onto the rolling blade mask. An open
   // court between wings remains empty here, just as in the shader.
   function paint(ctx){
-    const v=data.value;
+    if(!count.value)return;
+    const v=pixels;
 
     for(let k=0;k<count.value*12;k+=12){
       ctx.save();
@@ -336,7 +415,8 @@ function visitSlots(){
     }
 
   }
-  return {mounted,pack,cutout,paint,get revision(){return revision}};
+  const derivatives=!legacy || !!renderer.extensions?.has('OES_standard_derivatives');
+  return {mounted,pack,cutout,paint,derivatives,get revision(){return revision}};
 }
 
 export function surveySlabs(survey){
@@ -344,23 +424,34 @@ export function surveySlabs(survey){
 }
 
 // axes = [surveyX,surveyZ,cos(yaw),sin(yaw)] in the ground sampler frame.
-// One or two [left,right,near,far] rectangles in local metres, depth = -Z.
+// Any number of [left,right,near,far] rectangles in local metres, depth = -Z.
 // Bind once per slab on the actual streamed group. Multiple sites may share
 // a group. Return a release function for permanent disposal before removal.
 export function bindVisitSlab(ground,group,axes,bands){
   const state=visitSurfaces.get(ground);
   if(!state)return;
-  const slab=new Float32Array(12);
-  slab.set(axes);
-  slab.set(bands[0],4);
-  slab.set(bands[1]??bands[0],8);
+  if(!bands.length)return;
+  const owner=[];
+  for(let i=0;i<bands.length;i+=2){
+    const values=new Float32Array(12);
+    values.set(axes);
+    values.set(bands[i],4);
+    values.set(bands[i+1]??bands[i],8);
+    owner.push({values,key:values.join(',')});
+  }
   function mount(){
-    if(state.mounted.has(slab))return;
-    state.mounted.add(slab);
-    state.pack();
+    if(state.mounted.has(owner))return;
+    state.mounted.add(owner);
+    try{state.pack()}
+    catch(error){
+      state.mounted.delete(owner);
+      group.removeEventListener('added',mount);
+      group.removeEventListener('removed',retire);
+      throw error;
+    }
   }
   function retire(){
-    if(state.mounted.delete(slab))state.pack();
+    if(state.mounted.delete(owner))state.pack();
   }
   group.addEventListener('added',mount);
   group.addEventListener('removed',retire);
@@ -404,7 +495,15 @@ function surfaceMaterial(lighting,origin,forumFrame,forumSize,forumWing,reading,
   map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;
   const mat=new T.MeshToonMaterial({vertexColors:true});
+  // WebGL1 toon gradients use fwidth. Three r160 checks material.extensions.
+  mat.extensions={...mat.extensions,derivatives:visits.derivatives};
   mat.onBeforeCompile=shader=>{
+    if(!visits.derivatives){
+      // r160's toon ramp uses screen derivatives. Keep a narrow fixed
+      // transition on legacy GPUs without them, without adding a sampler.
+      const ramp=T.ShaderChunk.gradientmap_pars_fragment.replace('fwidth( coord )','vec2(0.02)');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <gradientmap_pars_fragment>',ramp);
+    }
     lighting?.attach(shader);
     const slabCut=visits.cutout('detailUV*8.-surveyOrigin.xz',shader);
     shader.uniforms.readingFrame={value:reading.frame};
@@ -554,7 +653,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   const forumFrame=new T.Vector4(),forumSize=new T.Vector2(),forumWing=new T.Vector4(0,0,0,0);
   const reading={frame:new T.Vector4(),main:new T.Vector4(0,0,0,0),north:new T.Vector4()};
   readingSurfaces.set(height,reading);
-  const visits=visitSlots();
+  const visits=visitSlots(G.three.renderer);
   visitSurfaces.set(height,visits);
   if(survey)visitSurfaces.set(survey,visits);
   const surface=surfaceMaterial(lighting,world.position,forumFrame,forumSize,forumWing,reading,visits);
@@ -1876,7 +1975,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       }
       const column=(i%N+N)%N;
       if(column===12918&&j===8133){
-        const patch=await import('./singaporeGround.js').catch(()=>null);
+        const patch=await import('../worlds/earth/regions/singapore/singaporeGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
         patch?.applySingaporeGround(editable());
       }
@@ -1891,7 +1990,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
         patch?.applyBangkokGround(editable(),column,j);
       }
       if((column===13970||column===13971)&&j===6344){
-        const patch=await import('./seoulPlazaGround.js').catch(()=>null);
+        const patch=await import('../worlds/earth/regions/korea/seoul/seoulPlazaGround.js').catch(()=>null);
         if(t.abort.signal.aborted)return;
         patch?.applySeoulPlazaGround(editable(),column);
       }

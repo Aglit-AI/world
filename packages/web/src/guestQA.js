@@ -105,7 +105,7 @@ async function launch(){
   const plan=new URLSearchParams(location.search).get('plan');
   if(plan){
     const src='/v/'+health.version.id+'/src/';
-    const {indoorMap}=await import(src+'indoorMap.js');
+    const {indoorMap}=await import(src+'maps/indoorMap.js');
     let plans;
     if(plan==='beckman')plans=(await import(src+'berkeley/beckmanPlan.js')).beckmanPlans;
     else if(plan==='starr')plans=(await import(src+'berkeley/starrPlan.js')).starrPlans;
@@ -122,7 +122,7 @@ async function launch(){
       const site={name:'McCone Hall',plans,id:'G',room:'South entrance',x:0,z:0};
       if(new URLSearchParams(location.search).get('mini')==='1'){
         // Relative headings from the south sill. Draw only on demand.
-        const {indoorMini}=await import(src+'submaps/mini.js');
+        const {indoorMini}=await import(src+'maps/submaps/mini.js');
         document.body.style.display='flex';
         document.body.style.flexWrap='wrap';
         for(const floor of plans){

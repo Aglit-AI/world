@@ -10,14 +10,14 @@ nav{position:fixed;bottom:0;display:flex;align-items:center;justify-content:cent
 <script type=module>
 import * as T from 'three';
 import {G} from './src/core.js';
-import {buildHumanoid} from './src/player.js';
-import {buildVillager} from './src/anime/villagers.js';
-import {buildLucas} from './src/anime/lucas.js';
+import {buildHumanoid} from './src/characters/player.js';
+import {buildVillager} from './src/worlds/dwamptopia/settlements/villagers.js';
+import {buildLucas} from './src/characters/lucas.js';
 import {dressStudent} from './src/berkeley/studentLooks.js';
 import {prepareActivity} from './src/berkeley/studentMotion.js';
-import {buildMount} from './src/mount/companion.js';
+import {buildMount} from './src/mechanics/mount/companion.js';
 import {roadSurface} from './src/berkeley/pavement.js';
-import {onFabricReady} from './src/anime/human.js';
+import {onFabricReady} from './src/characters/human.js';
 const canvas=document.querySelector('canvas'),nav=document.querySelector('nav');
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,20);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});

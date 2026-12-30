@@ -133,7 +133,7 @@ function followImports(url, source, imports, add) {
   for (const [,ref] of source.matchAll(/new URL\(\s*['"](\.[\w./-]+\.css)['"]\s*,\s*import\.meta\.url/g)) follow(ref);
   // These two modules dynamically load the shared avatar renderer. The
   // other dynamic entries are discovered when that feature is actually used.
-  if (url.endsWith('/src/anime/vrmhero.js')) {
+  if (url.endsWith('/src/characters/vrmhero.js')) {
     for (const [,ref] of source.matchAll(/\bimport\(\s*['"]([@\w./-]+)['"]\s*\)/g)) follow(ref);
   }
 }

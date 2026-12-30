@@ -1,5 +1,5 @@
 import {bookSpines} from './bookSpines.js';
-import {buildCirculation} from '../submaps/buildCirculation.js'
+import {buildCirculation} from '../maps/submaps/buildCirculation.js'
 import {G as localGame} from '../core.js'
 import {gladeBays,doeScale} from './doePlan.js'
 import {glazing} from './glazing.js'

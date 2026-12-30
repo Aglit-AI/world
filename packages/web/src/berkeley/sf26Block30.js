@@ -8,7 +8,7 @@
 // five glazed tiers. 13/15/19: court paving, bench, lights and lobby return
 // (confidence 2). Photo ratios, grade, sill, lobby depth and heights estimated
 // (confidence 1). No verified public floor plan. Street View unverified.
-import {LANTERN} from '../anime/look/palette.js'
+import {LANTERN} from '../characters/look/palette.js'
 const id='sf26-30-815-tennessee-1255852404'
 
 export function apply(data,frame,key,i,j){

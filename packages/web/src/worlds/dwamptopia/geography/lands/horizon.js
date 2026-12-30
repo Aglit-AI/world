@@ -5,8 +5,8 @@
 //   Hem Fog  the bank of cloud round the open sea. Behind it lie the lands that are not ready.
 // =============================================================================
 import * as THREE from 'three';
-import * as P from '../../../../anime/look/palette.js';
-import { pairMat, LOOK } from '../../../../anime/look/cohesion.js';
+import * as P from '../../../../characters/look/palette.js';
+import { pairMat, LOOK } from '../../../../characters/look/cohesion.js';
 import { heightAt, biomeAt, hash2 } from '../../../../core.js';
 import { CHUNK, horizonHeight, landAt, isOpen, stitch } from './shape.js';
 import { OPEN, MEND } from './lands.js';

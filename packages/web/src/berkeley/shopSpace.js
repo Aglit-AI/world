@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {doorLeaf} from '../climb/solids.js';
+import {doorLeaf} from '../mechanics/climb/solids.js';
 import {shopElevation} from './shops.js';
 import {inferredRoom} from './inferredRoom.js';
 

@@ -1,7 +1,7 @@
 // Public stops from libraryPlans. Cabin dimensions, wood, brass, panel and
 // door timing are estimates. Cars and landing doors share one instance batch.
 import {G as localGame,on} from '../core.js'
-import {defaultLiftBanks} from '../submaps/liftReview.js'
+import {defaultLiftBanks} from '../maps/submaps/liftReview.js'
 
 // Estimated rider feedback only for these Seattle office banks.
 // Stop IDs, actual served levels and movement still come from the host.

@@ -6,7 +6,7 @@
 // ODAC Minor-Building.jpg and Minor-Entrance.jpg show the east portal,
 // right ramp, lettering, sash and planting. Dimensions, bay rhythm, colors
 // and unseen elevations are estimates. No separate public mural identified.
-import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
+import {surveyRoof} from '../buildings/architecture/roofs/surveyRoof.js';
 
 const outline=[[279.1,33.7],[261,34.5],[262.1,47.2],[264.3,74.3],
   [265.4,87.9],[265.6,90.4],[266.1,96.6],[284.1,95.4],[283.5,87.5]];

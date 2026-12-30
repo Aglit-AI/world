@@ -65,6 +65,9 @@ export function apply(data,frame,key,i,j){
   }
 }
 function adapt(art,frame,g){
+  const annexYaw=-Math.atan2(outline[3][1]-outline[2][1],outline[3][0]-outline[2][0])-Math.PI
+  const yawAt=x=>x===doors[1][0]?annexYaw:0
+
   const [a,b]=frame.position(...site.origin.slice(0,2)),X=a+180,Z=b+75.673
   const local=(u,v)=>[c*(u-X)+s*(v-Z),c*(v-Z)-s*(u-X)]
   const base=art.interior,blocked=art.blockedAt,plans=art.plans,pt=plans[0]
@@ -99,7 +102,11 @@ function adapt(art,frame,g){
   }
   art.blockedAt=(u,v)=>{
     const [x,z]=local(u,v)
-    if(feet()>2&&doors.some(([a,b])=>Math.abs(x-a)<1.48&&Math.abs(z-b)<.4))return true
+    for(const [a,b] of doors){
+      const yaw=yawAt(a),u=x-a,v=z-b
+      if(feet()-grade(a,b,g)>2&&Math.abs(u*Math.cos(yaw)-v*Math.sin(yaw))<1.48&&
+        Math.abs(u*Math.sin(yaw)+v*Math.cos(yaw))<.4)return true
+    }
     return blocked(u,v)
   }
   art.interior=(h,kit)=>{
@@ -107,20 +114,20 @@ function adapt(art,frame,g){
     floor=kit.ground(art.door.x,art.door.z)+.05
     const house=h.doors.find(d=>Math.abs(local(d.x,d.z)[0]-11.26)<.1)
     if(house){
-      house.normal-=1.18
+      house.normal+=annexYaw
       house.y=kit.ground(house.x,house.z)+.05
       g.delta=house.y-floor
     }
     const {offset,store,solid}=kit
     oy=offset?.y??0
     if(!store||!offset)return
-    function hit(x,z,w,d,y,t,kind='roof',extra={}){
-      store.add(solid(offset.x+X+c*x-s*z,offset.z+Z+s*x+c*z,w/2,d/2,-Math.atan2(s,c),
+    function hit(x,z,w,d,y,t,kind='roof',extra={},yaw=0){
+      store.add(solid(offset.x+X+c*x-s*z,offset.z+Z+s*x+c*z,w/2,d/2,yaw-Math.atan2(s,c),
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,7.44,11,'smooth')
 
-    for(const [x,z] of doors)hit(x,z,2.4,.26,7.44+grade(x,z,g),4.4,'smooth')
+    for(const [x,z] of doors)hit(x,z,2.4,.26,7.44+grade(x,z,g),4.4,'smooth',{},yawAt(x))
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1+grade(f[0],f[1],g),1,'smooth')
       slabs(k,(x,z,w,d)=>{

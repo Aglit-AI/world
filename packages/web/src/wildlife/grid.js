@@ -1,5 +1,5 @@
 // Integer 1° bins are half-open at the north and east edges, like the offline cube.
-import {readPage} from '../speciesReader.js';
+import {readPage} from '../journal/speciesReader.js';
 import {baseReference,fieldReference,colStart} from '../worlds/dwamptopia/creatures/wildlife/life.js';
 export function cellAt(lat,lon){
   return (Math.min(89,Math.floor(lat))+90)*360+((Math.floor(lon)+180)%360+360)%360;

@@ -1,7 +1,7 @@
 // Playable copies. The quest actor, its dialogue, and its schedule stay in the world.
-import { specialBody } from '../../../../anime/roadfriends.js';
+import { specialBody } from '../../../../characters/roadfriends.js';
 import { Group } from 'three';
-import { LOOKS, modelOf } from '../../../../anime/folk/looks.js';
+import { LOOKS, modelOf } from '../../../../characters/folk/looks.js';
 import { MODEL as runner } from '../../settlements/carshiv/look.js';
 import { MODEL as healer, dress } from '../../settlements/healer/look.js';
 import { buildFigure as buildLantern } from '../../settlements/mikelex/figure.js';
@@ -10,10 +10,10 @@ import { makeBike, BASE } from '../../settlements/riders/bike.js';
 import { seatFor, sitOn } from '../../settlements/riders/pose.js';
 import { G, C, heightAt } from '../../../../core.js';
 import { HEROES, NPCS } from '../../content/data.js';
-import { disposeTree } from '../../../../toon.js';
-import { releaseStand } from '../../../../anime/line/stand.js';
-import { drop } from '../../../../anime/line/line.js';
-import { buildHumanoid, buildVillager, stowWeapon, rearm } from '../../../../player.js';
+import { disposeTree } from '../../../../rendering/toon.js';
+import { releaseStand } from '../../../../characters/line/stand.js';
+import { drop } from '../../../../characters/line/line.js';
+import { buildHumanoid, buildVillager, stowWeapon, rearm } from '../../../../characters/player.js';
 
 const TAU = 2 * Math.PI;
 function snail(kind, scene) {

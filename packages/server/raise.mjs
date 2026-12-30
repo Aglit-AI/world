@@ -1,5 +1,5 @@
 // World server: raise.mjs
-// Walls, floors, ramps and roofs in a room (src/raise/RAISE.md): one referee for each room decides everything. In a player village only
+// Walls, floors, ramps and roofs in a room (src/worlds/dwamptopia/housing/raise/RAISE.md): one referee for each room decides everything. In a player village only
 // who may build there may change them, and there they are kept with the village (village.mjs) and are the same in every shared world.
 import { canBuild, canDestroy } from './edits.mjs';
 import { heightAt } from '#game/core.js';

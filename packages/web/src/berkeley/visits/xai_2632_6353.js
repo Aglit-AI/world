@@ -4,7 +4,7 @@
 // https://studios.com/stanford-research-park-1450-page-mill-road.html
 // https://www.sec.gov/Archives/edgar/data/2079267/000089183626000001/primary_doc.xml
 import {handmade} from '../handmade.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='xai-palo-alto-1450', name='xAI · Palo Alto'
 const steel='#66737b', trim='#ced1cf', dark='#39454b', white='#e8e3d9'
@@ -18,7 +18,9 @@ export function apply(data,frame,key,i,j){
     if(!h.rim||h.rim.length!==1||![4,6].includes(h.rim[0].length)||
        h.protected||h.authored||h.campusArt||h.edited||h.draw||h.model||h.profile||h.part||
        h.tiered||h.lift||h.entryId||h.measured||h.surveyHeight||h.residence||h.outlets?.length||
-       Math.abs(h.height-10)>.5)continue
+       Math.abs(h.height-10)>.5&&!(h.unknown&&!h.levels&&(h.rim[0].length===6
+         ? h.estimate===4&&Math.abs(h.height-13.65)<.01
+         : h.estimate===2&&Math.abs(h.height-7.25)<.01)))continue
     list.add(h)
   }
   function fit(ref){

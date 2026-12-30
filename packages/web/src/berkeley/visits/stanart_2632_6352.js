@@ -6,7 +6,7 @@ import {installLifts} from '../libraryLifts.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='stanford-03-001',name='Stanford Art Gallery'
 const stone='#ccac83',wood='#674434',ivory='#eeeae2',dark='#413934'
 export function apply(data,frame,key,i,j){

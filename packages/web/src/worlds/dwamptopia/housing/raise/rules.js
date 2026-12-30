@@ -11,9 +11,9 @@
 //   hurt lost health, age ms since it was put up (it grows to full strength)
 // =============================================================================
 import { heightAt, inWorld, reservedZones, HOME_LOT } from '../../../../core.js';
-import { box } from '../../../../climb/solids.js';
+import { box } from '../../../../mechanics/climb/solids.js';
 import { WORLD_BOX } from '../../geography/lands/lands.js';
-import { inArea, keptBy, inTown } from '../../../../build/area.js';
+import { inArea, keptBy, inTown } from '../../../../buildings/construction/area.js';
 import { YARDS, inYard } from '../../adventure/hours/yards.js';
 import { YARD_AT } from '../../equipment/invent/yard.js';
 import { SITE } from '../../settlements/kevins/rules.js';

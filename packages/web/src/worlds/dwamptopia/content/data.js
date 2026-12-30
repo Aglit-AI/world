@@ -490,7 +490,7 @@ export const TERRAIN_ZONES = [
   { type: 'flat', id: 'forge',     x: 372,  z: -232, r: 24, fall: 20, h: null }, // Forge Hollow
   { type: 'flat', id: 'summit',    x: -40,  z: -360, r: 15, fall: 26, h: 198 },
   { type: 'flat', id: 'crown',     x: 30,   z: -30,  r: 46, fall: 30, h: 96 },
-  // two islets off the south coast (src/sea/): a wide shelf to wade on, then the hump
+  // two islets off the south coast (src/worlds/dwamptopia/geography/sailing/): a wide shelf to wade on, then the hump
   { type: 'flat', id: 'tuffet',    x: -152, z: 546,  r: 13, fall: 24, h: -0.6 },
   { type: 'flat', id: 'tuffetTop', x: -152, z: 546,  r: 5,  fall: 11, h: 3.6 },
   { type: 'flat', id: 'kettle',    x: 66,   z: 547,  r: 14, fall: 23, h: -0.6 },

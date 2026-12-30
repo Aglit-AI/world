@@ -10,8 +10,8 @@
 //   habit    stirs, tastes, laughs with his whole chest
 // =============================================================================
 import * as THREE from 'three';
-import { V, INK, shade, light, lerp, tube, PI, TAU } from '../../../../anime/folk/parts.js';
-import { pos } from '../../../../anime/folk/builds.js';
+import { V, INK, shade, light, lerp, tube, PI, TAU } from '../../../../characters/folk/parts.js';
+import { pos } from '../../../../characters/folk/builds.js';
 
 /** Broad in the chest and shoulders, but no giant. */
 const HOST = { hips: [1.03, 1, 1.05], spine: [1.07, 1, 1.08], chest: [1.1, 1, 1.08], upperChest: [1.12, 1, 1.07], neck: [1.1, 0.97, 1.08], Shoulder: [1.1, 1, 1], UpperArm: [1, 1.1, 1.1], LowerArm: [1, 1.09, 1.09], Hand: [1.03, 1.03, 1.03], UpperLeg: [1.04, 1.03, 1.04], LowerLeg: [1.03, 1.03, 1.03], Foot: [1.04, 1, 1.03] };

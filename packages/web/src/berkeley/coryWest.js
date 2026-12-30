@@ -4,7 +4,7 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {doorLeaf,box} from '../climb/solids.js';
+import {doorLeaf,box} from '../mechanics/climb/solids.js';
 
 export const yaw=Math.atan2(-9.3,-32.5);
 const c=Math.cos(yaw),s=Math.sin(yaw),owners=new WeakMap();

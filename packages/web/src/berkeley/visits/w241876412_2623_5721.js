@@ -2,7 +2,7 @@
 // https://www.seattlecenter.com/explore/campus-grounds/fountains
 // The pool outline is mapped. Stone courses, spray and height are interpreted.
 import {handmade} from '../handmade.js'
-import {round} from '../../climb/solids.js'
+import {round} from '../../mechanics/climb/solids.js'
 import {locale} from '../../i18n.js'
 
 const id='seattle-wright-memorial-fountain'

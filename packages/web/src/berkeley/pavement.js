@@ -1,7 +1,7 @@
 import {northRoadLift} from './northCampusWalks.js';
 import {hasWalk} from '../worlds/earth/streets/streetLight.js';
 import {markings,roadPaint} from './markings.js';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 import {G} from '../core.js';
 // Split at exactly the same grid lines and diagonals as terrain.height.
 // This keeps even narrow markings on the ground as a street crests a hill.

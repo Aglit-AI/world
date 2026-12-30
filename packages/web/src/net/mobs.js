@@ -121,7 +121,7 @@ export function struck(m) {                                     // 'h'
       e.shield.hp = shield;
       if (broke) { e.staggerT = Math.max(e.staggerT || 0, 3); emit('shield:break', { enemy: e, element: e.shield.element, x: e.x, y: e.y + e.height * 0.5, z: e.z }); }
     }
-    // the room gives every hit its push once; only the game that moves the monster applies it (src/push/)
+    // the room gives every hit its push once; only the game that moves the monster applies it (src/worlds/dwamptopia/battles/push/)
     if (v > 0 && e._net.mine && !e.external) { const q = heroes.get(slot), n = e._net; push.onTold(e, v, up, own || !q ? (n.fromX ?? G.player.pos.x) : q.pos.x, own || !q ? (n.fromZ ?? G.player.pos.z) : q.pos.z); }
     if (own) continue;
     const f = heroes.get(slot), from = f ? f.pos : G.player.pos, k = HIT_KINDS[kind], heavy = !!(flags & HIT.HEAVY);

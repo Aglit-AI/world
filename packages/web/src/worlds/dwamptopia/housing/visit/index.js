@@ -9,7 +9,7 @@ import { atHome, goHome, whyNot } from '../home/travel.js';
 import { TOWNSFOLK, MOST, asked, ask as askFolk } from '../home/townsfolk.js';
 import { PLAYER_STATES, NET } from '../../../../net/protocol.js';
 import * as heroes from '../../../../net/heroes.js';
-import { topButton, hintOnce, hintOpen } from '../../../../build/ui.js';
+import { topButton, hintOnce, hintOpen } from '../../../../buildings/construction/ui.js';
 
 const PART = 7000, ICON = '<path d="M3 11 11 4l8 7v9H3z"/><path d="M8 20v-5h5v5"/><path d="M20 3v6M17 6h6"/>';
 const net = () => { const n = G.sys.net; return n && n.live ? n : null; }, toast = (text, kind = 'info') => emit('toast', { text, kind });

@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 import json, subprocess, re
 
 source='https://api.obis.org/v3/occurrence/grid/4'
-registry=Path('src/wildlife/marineLife.js').read_text()
+registry=Path('src/worlds/ocean/life/marineLife.js').read_text()
 taxa=re.findall(r"^ \[(\d+),'([^']+)'[^\n]+$",registry,re.M)
 def fetch(taxon):
     ident,name=taxon

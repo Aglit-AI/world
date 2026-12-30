@@ -1,5 +1,5 @@
-import {addBench} from '../../benches.js';
-import {box,doorLeaf} from '../../climb/solids.js';
+import {addBench} from '../../worlds/earth/benches.js';
+import {box,doorLeaf} from '../../mechanics/climb/solids.js';
 
 // Portal stations are shared with sodaGrounds. Public landing extents and
 // reveal depth are estimates, not a surveyed continuation into the labs.

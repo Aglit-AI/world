@@ -14,7 +14,7 @@
 import {installLifts} from './libraryLifts.js'
 import {G} from '../core.js'
 import {handmade} from './handmade.js'
-import {addBench} from '../benches.js'
+import {addBench} from '../worlds/earth/benches.js'
 // ASUCLA A-1 p7, dining tables south of the east concourse.
 // https://dailybruin.com/2011/11/18/asucla_considering_interior_redesign_for_ackerman
 // https://alumni.ucla.edu/campus-eats

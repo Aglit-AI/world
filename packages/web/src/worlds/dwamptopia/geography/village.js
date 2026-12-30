@@ -5,10 +5,10 @@
 // villagePiece(type, x, y, z, yaw, data) -> local light positions [[x, y, z, colour?]…], or null when the caller should draw its own.
 // =============================================================================
 import * as THREE from 'three';
-import { unifyModel, mergeStatic, ShadowMesh, slotMat, pairMat, addInk } from '../../../anime/look/cohesion.js';
-import { lin } from '../../../anime/look/palette.js';
-import { model } from '../../../anime/env/kit.js';
-import { addBench } from '../../../benches.js';
+import { unifyModel, mergeStatic, ShadowMesh, slotMat, pairMat, addInk } from '../../../characters/look/cohesion.js';
+import { lin } from '../../../characters/look/palette.js';
+import { model } from '../../../rendering/environment/kit.js';
+import { addBench } from '../../earth/benches.js';
 import { lifeKinds } from './lanternlife.js';
 import { chapelKinds } from '../settlements/chapel/model.js';
 import { vikKinds } from '../settlements/vik/house.js';

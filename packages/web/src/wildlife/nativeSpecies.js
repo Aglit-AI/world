@@ -1,6 +1,6 @@
 // Restrict each model to an explicit taxon and silhouette. Common names
 // and translations are for the label only. An unknown observation is skipped.
-import {dimensions} from '../animalScale.js';
+import {dimensions} from '../journal/animalScale.js';
 const species=new Map();
 export const nativeSpecies=new Map();
 function register(group,names,kind,size,paint){

@@ -18,7 +18,7 @@ import * as panel from './panel.js';
 import { workbench } from './bench.js';
 import { NOBODY, YARD_AT } from './yard.js';
 import { HourWorld } from '../../adventure/hours/clock.js';                 // the same solver, in which a body's own clock can run slowly (body.rate)
-import { topButton, hintOnce, hintOpen } from '../../../../build/ui.js';
+import { topButton, hintOnce, hintOpen } from '../../../../buildings/construction/ui.js';
 
 const LATE = 130, SEND = 1 / 12, SEAT_H = 0.46, HERO = 18, FAR = 190;
 const things = new Map();                                     // id -> what stands in the world
@@ -475,7 +475,7 @@ function topRow(dt) {
   const P = G.player.pos; if (!free_ || building || hand || hintOpen() || (G.combat && G.combat.inCombat) || Math.hypot(P.x - YARD_AT.x, P.z - YARD_AT.z) > 11) { nearT = 0; return; }
   if ((nearT += dt) > 1.5) { nearT = -1e9; hintOnce({ id: 'invent', title: 'Loose parts', text: 'Bring one part close to another and peg it on where it glows. It stays up on a stand until you let it go. Try the cart here, or build your own.', yes: ['More parts', openShop], at: button.el }); }
 }
-/** For the time powers (src/hours/): every machine in the world, and the rules' own list when playing alone. Set `rate` on the bodies of
+/** For the time powers (src/worlds/dwamptopia/adventure/hours/): every machine in the world, and the rules' own list when playing alone. Set `rate` on the bodies of
  *  M.all to slow a machine; read and set b.x, b.q, b.v and b.w (then b.turn()) of one that is moved here (it.m is my place). */
 export function each(fn) { for (const it of things.values()) fn(it.M, it.i, it); }
 export const cards = () => [...judge.list.values()];

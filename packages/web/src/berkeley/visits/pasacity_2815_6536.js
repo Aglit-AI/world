@@ -15,9 +15,9 @@
 // Only the central three east bays are connected. No door leaves at open arches.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {round} from '../../climb/solids.js'
+import {round} from '../../mechanics/climb/solids.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='pasadena-city-hall',name='Pasadena City Hall'
 const eastShape=[[689,3119],[690,3267],[684,3267],[684,3254],[682,3251],[681,3128],[683,3127],[683,3113],[689,3113]]

@@ -1,10 +1,10 @@
 // Reviewed ten-storey survey fit. Geometry in metres, with analytic contacts
 // for each external wall, roof tier and entrance stair. Reuse district batches.
 import * as T from 'three';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {box as solid,doorLeaf} from '../climb/solids.js';
+import {box as solid,doorLeaf} from '../mechanics/climb/solids.js';
 const plan={"x0":-20.19,"x1":19.92,"z0":-27.57,"z1":28.39,"eave":42.56,"tiers":[[-12.71,12.78,11.44,21.61,47.89],[-13.39,12.78,-20.79,-10.61,47.92],[-14.75,-11.69,-5.52,-2.47,45.61],[-14.41,-11.69,0.58,3.63,45.65]],"tierParts":[[-12.71,-4.22,11.44,21.61,47.89],[-4.22,4.28,12.79,20.59,47.89],[4.28,12.78,11.44,21.61,47.89],[-13.39,-5.58,-20.79,-10.61,47.92],[-5.58,0.2,-19.43,-12.31,47.92],[0.2,2.24,-13.32,-12.31,47.92],[0.2,2.24,-19.77,-16.04,47.92],[2.24,4.62,-13.32,-11.97,47.92],[2.24,4.62,-19.77,-18.41,47.92],[4.62,12.78,-20.79,-10.61,47.92],[-14.75,-11.69,-5.52,-2.47,45.61],[-14.41,-11.69,0.58,3.63,45.65]],"court":[-6.94,6.66,-8.91,5.67,34.55],"placement":{"lat":37.8736296,"lon":-122.2578643,"base":103.29,"rotation":[[0.96177,0.273857],[-0.273857,0.96177]]},"storeys":10,"floorSpacing":4.049,"first":3.449,"wall":[184,189,187],"glass":[69,76,95],"top":[233,230,223],"contrast":4,"faces":[[1.79,[[-1.33,-1.06,1],[0.0,0.4,1],[-1.33,0.33,1],[0.33,0.33,1],[-1.4,-0.05,1],[-0.33,-0.33,1],[-1.4,-0.29,1]]],[1.65,[[-1.4,-1.4,1],[-0.33,-0.33,1],[-1.4,-0.06,1],[-0.33,-0.33,1],[-1.4,0.13,1],[0.0,0.0,1],[-1.33,0.29,1],[0.33,0.33,1],[-1.0,0.34,1]]],[1.65,[[-1.4,-1.4,1],[-0.33,-0.02,1],[-1.4,-0.14,0],[-0.33,0.02,1],[-1.33,0.11,1],[0.0,0.0,1],[-1.33,-0.03,1]]],[1.48,[[-1.4,-1.4,1],[0.0,0.0,1],[-1.33,0.08,1],[0.0,0.0,1],[-1.4,0.01,1],[-0.33,-0.33,1],[-1.4,-0.02,1],[-0.33,-0.33,1],[-1.4,-0.03,1]]]],"drops":[0.0,0.0,1.31,0.0],"skirt":5.3,"parts":5388,"label":"Evans Hall"};
 // Inner masonry in the mounted west-sill frame. Use the same reveal
 // depth, structural grid and axis as expand(), including compact mode.

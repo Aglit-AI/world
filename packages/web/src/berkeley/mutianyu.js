@@ -8,7 +8,7 @@
 // https://blog.ipacktravel.com/wp/beijing-see-mutianyu-great-wall-towers-14-to-20/
 // The 8 m height includes both merlons. The 4 m width excludes parapets.
 // Actual grades follow World terrain. Details between sources are estimates.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const pi=Math.PI,sides=[-1,1];
 import {forts,paths,links,tower14,gateRun,gateNode,approachPath} from './mutianyuPath.js';

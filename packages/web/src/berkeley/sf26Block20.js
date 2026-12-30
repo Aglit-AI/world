@@ -5,8 +5,8 @@
 // Six floors per UCSF. Height, bronze reveals, screen pitch, trees and seats
 // are estimates. Coordinates below are metres east and south of the anchor.
 // Walk south wing to north wing so positive projection always faces the quad.
-import {addBench} from '../benches.js'
-import {LANTERN} from '../anime/look/palette.js'
+import {addBench} from '../worlds/earth/benches.js'
+import {LANTERN} from '../characters/look/palette.js'
 
 const front = [
   [104.98,9.35], [103.09,-17.55], [110.64,-18.03],

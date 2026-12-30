@@ -11,7 +11,7 @@ export const ANSWER = {
   summon: 'none', shieldUp: 'none',
 };
 
-/** The big beast's moves (src/anime/veyrhowl.js) as blow kinds, and how long each wind-up takes before it lands. */
+/** The big beast's moves (src/worlds/dwamptopia/creatures/veyrhowl.js) as blow kinds, and how long each wind-up takes before it lands. */
 export const BEAST_MOVES = {
   bite: { kind: 'lunge', lead: 0.98 },
   rake: { kind: 'melee', lead: 0.84 },

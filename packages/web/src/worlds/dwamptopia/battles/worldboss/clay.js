@@ -1,6 +1,6 @@
 // The shapes Treelliot and Sebowl are made of: smooth painted forms, merged into few meshes, with one ink line each.
 import * as THREE from 'three';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 
 const ball = new THREE.SphereGeometry(1, 20, 14), bead = new THREE.SphereGeometry(1, 10, 8);
 export const INK = '#2a1d33', GLEAM = '#fff9f2', LINE = '#3b2a4d';

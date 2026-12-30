@@ -14,8 +14,8 @@
 // roof ribs and rear envelope. No exhibits, auditorium, lifts or WC route surveyed.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {DIALOGUES,NPCS} from '../../data.js'
-import {collectArt} from '../../artCollection.js'
+import {DIALOGUES,NPCS} from '../../worlds/dwamptopia/content/data.js'
+import {collectArt} from '../../journal/artCollection.js'
 import {retireVisitor} from '../residents.js'
 import {dressStudent} from '../studentLooks.js'
 
@@ -62,8 +62,8 @@ function earthScreen(T){
   map.colorSpace=T.SRGBColorSpace
   return map
 }
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const source='https://acervo-museu-do-amanha.s3.sa-east-1.amazonaws.com/9837ed411a5afad083b5e88d0a5c5f96.pdf#page=119'
 const name='Museu do Amanhã',id='Q10333874',signs=[-1,1]

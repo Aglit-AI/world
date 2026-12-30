@@ -1,7 +1,7 @@
 // Gold Lane. OFM 14/13915/6260 (12788417562, building parts 11108154020,
 // 5942983130). Korea Today, May 2023 pp82–85, satellite roof and front.
 // Estimated dimensions within the mapped envelope. One playable main floor.
-import {doorLeaf} from '../../climb/solids.js';
+import {doorLeaf} from '../../mechanics/climb/solids.js';
 import {theatrePlanting as planting} from './theatrePlanting.js';
 export const anchor=[1340.5,723];
 const yaw=-.221,c=Math.cos(yaw),s=Math.sin(yaw),pi=Math.PI;

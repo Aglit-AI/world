@@ -190,7 +190,7 @@ export const routes=[
 ["straits-red-dot","In the Eye of the Red Dot",[1.296693,103.847805],[1.296681,103.847851],0.085022,"National Museum, Fort Canning entrance, Singapore",14],
 ["civicwalk-1385583806","Amaryllis",[44.9696413,-93.28937698],[44.969697,-93.2893766],-0.023,"Minneapolis Sculpture Garden, Minneapolis",4],
 ["concourse-drawn","Drawn Stone",[37.7714144,-122.4681275],[37.771444,-122.4682286],0.135,"de Young entrance court, Golden Gate Park, San Francisco, California",2],
-["formosa-floating","Flowers Dancing on Ripples",[25.04121,121.5205],[25.04114,121.5205],0.031122,"NTU Hospital conference centre pool, Taipei, Taiwan",15],
+["formosa-floating","Flowers Dancing on Ripples",[25.041155,121.520455],[25.04114,121.5205],0.031122,"NTU Hospital conference centre pool, Taipei, Taiwan",15],
 ["stanford-calder-falcon","Le Faucon (The Falcon)",[37.42427168,-122.16794616],[37.42432376,-122.16792852],-0.02,"Cooley Courtyard, Stanford Law School, California",2],
 ["eastasia-flame","Flame of Peace",[34.393423,132.452897],[34.393456,132.452757],-0.09,"Peace Memorial Park, Hiroshima, Japan",15],
 ["van-27","Solo",[49.2932591,-123.13393745],[49.293313,-123.133965],-0.05,"Devonian Harbour Park, Vancouver, Canada",2],

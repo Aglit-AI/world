@@ -1,7 +1,7 @@
 // Run with node tools/check-music-regions.mjs. No network, device position or audio.
 import assert from 'node:assert/strict';
-import { projection } from '../src/berkeley/projection.js';
-import { regionAt, regionTracker } from '../src/musicRegions.js';
+import { projection } from '../src/worlds/earth/geography/projection.js';
+import { regionAt, regionTracker } from '../src/audio/musicRegions.js';
 
 const stops = [
   [37.759, -122.415, 'papel-de-sol'],
@@ -57,7 +57,7 @@ Object.assign(globalThis, {
 const timeout = globalThis.setTimeout;
 globalThis.setTimeout = (...args) => timeout(...args).unref();
 const { G, emit } = await import('../src/core.js');
-const { song, songState, hush } = await import('../src/song.js');
+const { song, songState, hush } = await import('../src/audio/song.js');
 const node = () => ({connect(){},disconnect(){}});
 const ac = {sampleRate:96000,createMediaElementSource:node,createGain:()=>({
   ...node(),gain:{cancelScheduledValues(){},setTargetAtTime(value,now,tc){ramps.push([value,now,tc]);}},

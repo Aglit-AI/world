@@ -4,7 +4,7 @@ import {sculpture} from './artGeometry.js';
 // Original metric studies from the Faret trail. Local +z faces the walk.
 // Profiles, cast details, rear surfaces and rotation are visual estimates.
 export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
-  const {base,vertices,rgb,indices,frame,contact,block:B,oval:O,beam:L,disk:D,
+  const {base,vertices,rgb,indices,frame,contact,post,block:B,oval:O,beam:L,disk:D,
     tube:Tub,hoop:H,path:P,grid:G,face:F}=sculpture(x,z,ground,store,offset);
   const {sin,cos,PI}=Math, tau=PI*2;
   const steel=0xbac7cd,shadow=0x48515a,black=0x292732,stone=0xa29d98,
@@ -120,7 +120,7 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-fruit':{
     frame(0,0,3.142);
     D(0,0,-.03,1.03,.048,bronze,.14,13);for(let i=0;i<37;i++)D(0,0,.12+i*.023,.006,.064+i*.0021,0x886548,.063+i*.0021,13);L([0,.98,0],[.045,1.23,0],.027,bronze);O(.019,1.212,0,.11,.117,.1,bronze,.28);
-    contact(0,0,.28,.28,1.33);
+    post(0,0,.14,1.33);
     break;
   }
   case 'sakura-pleats':{
@@ -184,7 +184,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-breeze':{
     frame(0,0,1.571);
     B(-2,1.1,0,3.6,2.2,3.84,bronze);Tub([[-3,.4,0],[-2.2,4,0],[-1,7,0],[1.7,7.8,0]],.096,shadow);Tub([[1.1,7.34,0],[1.62,8.67,0],[3.8,7.39,0]],.045,steel);for(let [a,y,r] of [[-2.18,4,.69],[1.63,7.8,.45],[3.73,7.45,.19]])O(a,y,0,r,r*1.33,r,green,.26);
-    contact(0,0,8,4,8.8);
+    // Keep the suspended span solid above the walk and match the bronze base below.
+    contact(-2,0,3.6,3.84,2.2);
+    contact(0,0,8,4,8.8,0,2.2);
     break;
   }
   case 'sakura-bells':{

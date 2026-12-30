@@ -1,6 +1,6 @@
 import {G} from '../core.js';
 import {t} from '../i18n.js';
-import {compactGraphics} from '../quality/index.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 import {skiCells,route,trailMask} from './skiData.js';
 import {chairLine,skier} from './skiModels.js';
 import {worldDate} from './calendar.js';

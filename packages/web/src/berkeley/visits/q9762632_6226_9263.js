@@ -7,9 +7,9 @@
 // The 5 m hide_3d parent surrounding the theatre is NOT the visible gallery.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G,C} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q9762632',name='Teatro Riachuelo Rio',pi=Math.PI
 const {sin,cos,abs,hypot}=Math

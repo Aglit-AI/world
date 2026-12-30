@@ -1,7 +1,7 @@
 // Rungra Dolphinarium. OFM 2313434512 and building 319627130.
 // Korea 2012 no.10 PDF p10 and The Leader Seen From His Field Guidance
 // 2019 PDF p19. Envelope curvature, circulation and service rooms inferred.
-import {marineSculpt} from '../../wildlife/marineSculpt.js';
+import {marineSculpt} from '../../worlds/ocean/life/marineSculpt.js';
 import {islandPlanting as planting} from './pyongyangPlanting.js';
 export const anchor=[990,-745.5];
 const yaw=-.629,c=Math.cos(yaw),s=Math.sin(yaw),pi=Math.PI;

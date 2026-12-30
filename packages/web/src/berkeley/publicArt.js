@@ -5,10 +5,10 @@ import {gianniniWorks} from './gianniniArt.js';
 import {anthonyWorks} from './anthonyArt.js';
 import {wallDistance,forts,approachPath} from './mutianyuPath.js';
 import {outdoorArt,attachedStops} from './outdoorArt.js';
-import {collectArt} from '../artCollection.js';
+import {collectArt} from '../journal/artCollection.js';
 import {photographArt} from './artThumbnail.js';
 import {G} from '../core.js';
-import {benchPrompt} from '../benches.js';
+import {benchPrompt} from '../worlds/earth/benches.js';
 import {DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 
 // One record per work or series. Positions come from the mounted art,

@@ -1,4 +1,4 @@
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // Original, static low-poly interpretations. Local metres east, up, south.
 // Contours and internal spacing are estimates within the catalog envelopes.
@@ -179,7 +179,11 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         [-.055,-.45,.51,-.36,.35,.13,0],[.39,-.71,.68,-.44,.47,.16,.079],
         [.73,-.53,.49,-.33,.29,.14,.049]],
         [['#737c82','#555960','#9fa9ae','#74777d'],['#b9b9b6','#e2e2e5','#c4c9cf','#90969e']]);
-      contact(0,-.39,2.5,1,1.38);contact(-.45,-.39,1.08,.66,1.94,1.38);
+      contact(0,-.39,2.5,1,1.38);if(store){
+        const [a,,b]=P(-.45,0,-.39),cx=offset.x+a,cz=offset.z+b,y0=offset.y+base;
+        store.add(solid(cx,cz,.54,.33,yaw,y0+1.38,y0+1.98,'thing',{fixed:true,
+          sampleTop:(x,z)=>y0+1.98-.19*Math.max(0,Math.min(.9,.44+(x-cx)*C-(z-cz)*S))}));
+      }
       contact(-.43,.59,1.29,.83,.75);
     }
     if(key==='elephant-car-wash'){

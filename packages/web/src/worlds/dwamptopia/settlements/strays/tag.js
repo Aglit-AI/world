@@ -1,5 +1,5 @@
 // strays/tag.js: their names over their heads, with the villagers' own style (.ntag in the page's style). ui.js keeps the people's; these two are ours.
-import { breedName } from '../../../../dogGuide.js';
+import { breedName } from '../../../../journal/dogGuide.js';
 import { G } from '../../../../core.js';
 
 const NEAR = 14, tags = new Map(); let v = null;

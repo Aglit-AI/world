@@ -7,13 +7,13 @@ const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.u
 registerHooks({resolve(spec,context,next){return spec==='three'?{url:three,shortCircuit:true}:next(spec,context)}});
 const {decodeTile}=await import('../src/berkeley/vector.js');
 const {metres,applyFinishes,architecturalTags}=await import('../src/berkeley/attributes.js');
-const {projection}=await import('../src/berkeley/projection.js');
-const {previewFinishes,palette}=await import('../src/berkeley/architecture.js');
+const {projection}=await import('../src/worlds/earth/geography/projection.js');
+const {previewFinishes,palette}=await import('../src/buildings/architecture/architecture.js');
 const {neighborhoodGrid,gridPosition}=await import('../src/berkeley/neighborhoodGrid.js');
 const {inflateSync}=await import('node:zlib');
 const readPack=id=>inflateSync(readFileSync(new URL('../src/berkeley/heightGrid/'+id+'.bin',import.meta.url)));
 const {estimateHeights}=await import('../src/berkeley/heightEstimates.js');
-const {reviewedShells}=await import('../src/worlds/earth/architecture/houseDistricts.js');
+const {reviewedShells}=await import('../src/buildings/architecture/houseDistricts.js');
 const src=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const dest=new URL('../vector-review-v1/',src);
 mkdirSync(dest,{recursive:true});

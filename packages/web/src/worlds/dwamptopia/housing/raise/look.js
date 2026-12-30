@@ -5,7 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { mergeStatic, pairMat, slotMat } from '../../../../anime/look/cohesion.js';
+import { mergeStatic, pairMat, slotMat } from '../../../../characters/look/cohesion.js';
 import { C3, EAVE, FLOOR, H, MATS, RAMP, RIDGE, ROOF, S, WALL, centre, doorOf, footprint, openAt, yawOf } from './rules.js';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1), h = S / 2, geos = new Map();

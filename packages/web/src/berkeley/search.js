@@ -6,8 +6,8 @@ import {patterns} from './metroRoutes.js';
 import {koreaTowns} from '../worlds/earth/regions/korea/koreaTowns.js';
 import {davisRoutes} from './davisRoutes.js';
 import {artRoutes,unlistedArtRoutes} from './outdoorArt.js';
-import {listeningAreas} from '../musicPlaces.js';
-import {regionAt} from '../musicRegions.js';
+import {listeningAreas} from '../audio/musicPlaces.js';
+import {regionAt} from '../audio/musicRegions.js';
 // Global discovery of built landmarks should work even without a geocoder.
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 export const redwoodSquare={

@@ -2,7 +2,7 @@
 // Axes follow the projecting entrance bay. Distances are in metres.
 import {handmade,preserved} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 import {locale} from '../../i18n.js'
 const id='q5568357',name='Glendale Community College · Verdugo Campus'
@@ -255,7 +255,7 @@ export function apply(data,frame,key,i,j){
     const [x,z]=local(G.player.pos.x-origin.x,G.player.pos.z-origin.z)
     for(const l of leaves){
       const gap=Math.abs(x-l.x)<2.52&&Math.abs(z-l.z)<3.4&&Math.abs(feet()-l.y)<2
-      const target=l.x+l.s*(l.width/2+(gap?l.width+.03:0))
+      const target=l.x+l.s*(l.width/2+(gap?l.width+(l.y===0&&l.s*l.x<0?0:.03):0))
       l.u+=Math.sign(target-l.u)*Math.min(Math.abs(target-l.u),dt*3.4)
       if(l.mesh)l.mesh.position.x=l.u
       if(l.hit){
@@ -308,9 +308,6 @@ export function apply(data,frame,key,i,j){
     }
     // The southern walk crosses Circle Drive at grade. Do not bridge
     // the carriageway. Beyond the crossing the lawn falls to Verdugo.
-    function high(x,z,w){
-      return Math.max(grade(x-w/2,z),grade(x,z),grade(x+w/2,z))
-    }
     // Read all elevations before emitting a run. On incompatible terrain
     // leave the native path entirely intact instead of a partial staircase.
     function walk(x,w,bands,retained){
@@ -320,9 +317,11 @@ export function apply(data,frame,key,i,j){
         const d=(end-start)/count
         for(let n=0;n<count;n++){
           const a=start+n*d,z=a+d/2
-          const h=Math.max(high(x,a,w),high(x,z,w),high(x,a+d,w))+.024
+          // Check the leading edge and centre as well as the trailing corners.
+          const samples=[a,z,a+d].flatMap(v=>[grade(x-w/2,v),grade(x,v),grade(x+w/2,v)])
+          const h=Math.max(...samples)+.024
           if(!Number.isFinite(h)||last!=null&&Math.abs(h-last)>.145)return
-          if(h-Math.min(grade(x-w/2,a+d),grade(x+w/2,a+d))>.21)return
+          if(h-Math.min(...samples)>.21)return
           flight.push({z,d,h,n,count})
           last=h
         }

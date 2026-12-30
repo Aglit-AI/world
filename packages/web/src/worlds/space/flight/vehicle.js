@@ -1,8 +1,8 @@
-import {compileRoom} from '../../../anime/look/streamLighting.js';
+import {compileRoom} from '../../../characters/look/streamLighting.js';
 import {exhaustJet} from './exhaust.js';
-import {overlapsColumn} from '../../../climb/solids.js';
+import {overlapsColumn} from '../../../mechanics/climb/solids.js';
 import * as T from 'three';
-import {enginePower} from '../../../pet/travel.js';
+import {enginePower} from '../../../pets/travel.js';
 const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 // Integrate orientation in the flight frame. The nose follows thrust

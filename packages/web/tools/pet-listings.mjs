@@ -1,6 +1,6 @@
 // Operator-only. Never bundle merchant credentials in the game or print a webhook secret.
 // Use a server-side credential from the operator's secret store, scoped to this merchant.
-import {premium,priceCents} from '../src/pet/catalog.js';
+import {premium,priceCents} from '../src/pets/catalog.js';
 
 const live=process.argv.includes('--live');
 const key=process.env.STRIPE_SECRET_KEY;

@@ -3,7 +3,7 @@
 // St John's facility tour and anniversary photographs. Public level only.
 // Local X follows the north wall. Local Z points into the courtyard.
 import * as T from 'three';
-import {box as solid,doorLeaf} from '../climb/solids.js';
+import {box as solid,doorLeaf} from '../mechanics/climb/solids.js';
 import {handmade} from './handmade.js';
 
 const revision='living-water-2', turn=Math.atan2(.243,.97);

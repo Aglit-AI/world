@@ -4,8 +4,8 @@
 // Scripted players come from made-up addresses through X-Forwarded-For. Prints one line per check and exits 1 if anything failed.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES } from '#game/data.js';
-import { BEASTS } from '#game/huntdata.js';
+import { HEROES } from '#game/worlds/dwamptopia/content/data.js';
+import { BEASTS } from '#game/worlds/dwamptopia/creatures/huntdata.js';
 import { PROTOCOL, NET } from '#game/net/protocol.js';
 import { HUNT, astray } from './hunts.mjs';
 import { ASK_LIST, BIT, SHOWN, STATES, breaksOf } from '#game/worlds/dwamptopia/creatures/hunts/wire.js';

@@ -1,12 +1,12 @@
 import {popularTile} from './popularGeography.js';
 import * as tileCache from './localTileCache.js';
-import {minFootprint} from './parts.js';
+import {minFootprint} from '../buildings/architecture/parts.js';
 // Overture Maps Foundation's public buildings PMTiles (v3). Discover the
 // published release and fetch just the index and matching z14 MVT ranges.
 // https://docs.overturemaps.org/examples/overture-tiles/
 // https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md
 import {tileBatches} from './vector.js';
-import {N} from './projection.js';
+import {N} from '../worlds/earth/geography/projection.js';
 
 const host='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';
 const KB=1024,options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};

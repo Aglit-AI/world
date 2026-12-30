@@ -10,7 +10,7 @@ export const atlasPlans=[{id:'P',floorLabel:'Ribera',y:0,rooms:[
   {id:'trail',name:'Sendero de raíces',x:-1.7,z:32,w:3.4,d:7,kind:'hall'}],doors:[entry]}]
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const {abs,hypot,cos,sin,PI}=Math,C=cos(angle),S=sin(angle)
 export function apply(data,frame,key,i,j){
   if(i!==4161||j!==7229)return
@@ -137,10 +137,10 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
   }
   // Follow native grade to the water without capping the swim surface.
   for(let i=0;i<16;i++){
-    const z=26.6+i*.9,w=i<6?2.9:1.63
+    const z=i===0?26.7:26.6+i*.9,w=i<6?2.9:1.63
     for(let j=0;j<6;j++){
       const x=(j-2.5)*w/3
-      slab(x,level(x,z)-.025,z,w/3+.006,.094,.906,rand()<.5?'#aa9068':'#b19773')
+      slab(x,level(x,z)-.025,z,w/3+.006,.094,i===0?.706:.906,rand()<.5?'#aa9068':'#b19773')
       if(rand()<.65)slab(x,level(x,z)+.031,z,.08+rand()*.21,.033,.064,pick(),rand()*PI)
     }
     if(i%2===0)for(const s of [-1,1])cluster(s*(w+.5),z,.6+rand()*.43)

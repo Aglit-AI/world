@@ -18,8 +18,8 @@
 // outside visit. Existing tower perimeter and height retained.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q2963292',name='Chicago Architecture Center'
 const angle=Math.atan2(-1,-85),c=Math.cos(angle),s=Math.sin(angle)

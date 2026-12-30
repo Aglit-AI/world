@@ -1,6 +1,6 @@
 // World server — wilds.mjs
-// Wild animals in a shared world: their health, who beats one and who tames one (rules: src/wildlife/rules.js, where they are:
-// src/wildlife/herds.js), and the pet each player has with them. Loaded by rooms.mjs.
+// Wild animals in a shared world: their health, who beats one and who tames one (rules: src/worlds/dwamptopia/creatures/wildlife/rules.js, where they are:
+// src/worlds/dwamptopia/creatures/wildlife/herds.js), and the pet each player has with them. Loaded by rooms.mjs.
 //
 // Client says:  whit  {i, k, h, el, n, f}   my hero h hit animal i with action kind k: n damage, f 1 when critical
 //               wfeed {i, f}                I offer it food f (used up only when the answer comes)

@@ -4,7 +4,7 @@
 //   begin() · put(k) for each one, k: { kind, x, y, z, yaw, sq, lean, roll, mood, ground, size } · end()
 // =============================================================================
 import * as THREE from 'three';
-import { buildSlime, SCALE } from '../../../../pet/model.js';
+import { buildSlime, SCALE } from '../../../../pets/model.js';
 import { LOOKS } from './look.js';
 
 const CAP = 48, MOODS = ['calm', 'blink', 'happy', 'sleep', 'worry'];

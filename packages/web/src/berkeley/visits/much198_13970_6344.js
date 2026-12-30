@@ -7,8 +7,8 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='much198',name='National Museum of Korean Contemporary History'
 const source='https://www.much.go.kr/MUCH/contents/M01030100000.do'
@@ -220,6 +220,7 @@ function lobby({front,left,right,angle,world,local,c,s,ox,oz,ring}){
       update()
       if(hits.some(p=>p.hi>0&&p.lo<2&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.t/2))return true
       if(leaves.some(l=>Math.abs(x-l.row[0])<.6&&Math.abs(z-l.z)<.028))return true
+      if(Math.abs(x)<1.2&&Math.abs(z)<=1e-8)return false
       return !indoor(x,z)&&inside(x,z)
     },
     walkAt(px,pz){

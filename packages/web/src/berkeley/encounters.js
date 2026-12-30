@@ -3,8 +3,8 @@
 import * as T from 'three';
 import {G,activeHero,makeRng} from '../core.js';
 import {tentGeometry} from '../worlds/dwamptopia/settlements/folk/camp.js';
-import {box,createStore} from '../climb/solids.js';
-import {compactGraphics} from '../quality/index.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 
 const themes={
   grove:['Glowcap Camp','#359d84','sporekin_slinger','puffcap_popper'],

@@ -2,7 +2,7 @@
 import { affinity } from '../../creatures/shapes/elements.js';
 import { G, on } from '../../../../core.js';
 import { HEROES, BOSSES, ELEMENTS } from '../../content/data.js';
-import { faceOf } from '../../../../anime/portraits.js';
+import { faceOf } from '../../../../characters/portraits.js';
 
 export function signatures(root, portrait) {
   const lanes = ['hero','boss'].map(side=>{

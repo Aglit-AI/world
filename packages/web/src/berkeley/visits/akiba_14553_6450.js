@@ -15,7 +15,7 @@
 // JR gate aligned at plan y250. East entrance y218. Fit and casework estimated.
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='akiba-electric-town',name='Akihabara Station · Electric Town'
 const granite='#c1b9af',cream='#e6ded0',pink='#b98e80',bronze='#504037'

@@ -1,7 +1,7 @@
 // Sculpted plumage, regalia and living armor. A fan is one vertex-painted
 // surface per shoulder, with its hinge at the attachment, not at world origin.
 import * as T from 'three';
-import { mergeGeometries, part, toonMat } from '../../../../toon.js';
+import { mergeGeometries, part, toonMat } from '../../../../rendering/toon.js';
 const paint = toonMat('#ffffff', { vertexColors:true });
 const gem = new T.OctahedronGeometry(1);
 const tau = Math.PI*2;

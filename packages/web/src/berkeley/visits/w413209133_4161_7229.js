@@ -9,7 +9,7 @@ const stone=["#b4a18c","#bfb395","#c7ba9e","#c3ae92","#a6957b"]
 const layout=[["R","Plataforma Redonda",0.69,[["Patio circular",-4.36,-4.36,8.72,8.72]],[[0,4.36,1.8,0],[0,-4.36,1.8,0]]]]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -164,7 +164,7 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
   }
   hit(0,0,8.78,8.78,-1,H,0,{footprint:(a,b)=>hypot(...local(a-offset.x,b-offset.z))<=4.39})
   walk.push((x,z)=>hypot(x,z)<=4.39?H:null)
-  for(const t of [0,PI])stairs(t,0,0,toe,4.35,1.8,0,H,3)
+  for(const t of [0,PI])stairs(t,0,0,toe,4.28,1.8,0,H,3)
   path([[-1.23,5],[1.16,5],[1.32,7.8],[-1.09,8.7]])
   for(let i=0;i<34;i++){
     const t=PI*.18+rnd()*PI*.62,r=4.54+rnd()*.51

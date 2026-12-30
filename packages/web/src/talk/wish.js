@@ -1,8 +1,8 @@
 // Keep the wardrobe's validated local parser as the fallback.
 import { generate } from './device.js';
-import { PALETTE } from '../creator/objects.js';
+import { PALETTE } from '../buildings/creator/objects.js';
 import { G, on } from '../core.js';
-import { cleanLook } from '../wardrobe/look.js';
+import { cleanLook } from '../characters/wardrobe/look.js';
 import { needsCare } from './care.js';
 import { show } from './careview.js';
 

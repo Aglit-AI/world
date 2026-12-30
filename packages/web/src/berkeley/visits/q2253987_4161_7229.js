@@ -10,7 +10,7 @@ const layout=[["P","Plataforma",6,[["Explanada",-36,-29,82,52]],[[16,23,18,0],[0
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -244,7 +244,11 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     const a=i*PI/14,b=a+PI/14,t=(a+b)*.5,y=H+.15*(i+1)
     quad(polar(.46,a,y),polar(.46,b,y),polar(2.14,b,y),polar(2.14,a,y),pick())
     quad(polar(.46,a,y),polar(2.14,a,y),polar(2.14,a,y-.15),polar(.46,a,y-.15),pick(old))
-    hit(1.29*sin(t),1.29*cos(t),.36,1.67,y-.144,y,-t,{stair:true})
+    // Cover the widening outside of the tread without broadening the core.
+    for(const [r0,r1] of [[.46,1.6],[1.6,2.14]]){
+      const inner=r0*cos((b-a)/2),mid=(inner+r1)/2
+      hit(mid*sin(t),mid*cos(t),2*r1*sin((b-a)/2),r1-inner,y-.144,y,-t,{stair:true})
+    }
     if(i<48)segment(t,1.25,y-.12,.351,.16,1.57,pick(old))
     else segment(t,1.25,y-.12,.351,.16,1.57,pick())
   }

@@ -2,7 +2,7 @@
 // from model.json. Work in its mapped west-wall frame; floor three opens
 // onto the upper (Soda Hall) side of this sloping block.
 import * as T from 'three';
-import {box as solid,round,doorLeaf} from '../climb/solids.js';
+import {box as solid,round,doorLeaf} from '../mechanics/climb/solids.js';
 import {artworks,registerCampusArt} from './publicArt.js';
 import {facultyGlade,facultyGladeWorks} from './facultyGlade.js';
 import {miniature} from './miniatures.js';

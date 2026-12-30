@@ -8,7 +8,7 @@
 // Gallery sections, inner openings and lost finishes interpreted from surviving masonry.
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 const id='w49475769',name='Gran Juego de Pelota',angle=.2767923876
 const {sin,cos,abs,hypot,PI}=Math,C=cos(angle),S=sin(angle)

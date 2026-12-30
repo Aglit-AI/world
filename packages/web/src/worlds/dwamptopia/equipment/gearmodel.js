@@ -2,7 +2,7 @@
 // gearmodel.js - what a forged weapon looks like, on the forge's stage and in a hero's hands.
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat } from '../../../toon.js';
+import { toonMat } from '../../../rendering/toon.js';
 import { ELEMENT_TINT } from './gearparts.js';
 
 const forge = (hex, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(hex), roughness: 0.55, metalness: 0.35, flatShading: true }, o));

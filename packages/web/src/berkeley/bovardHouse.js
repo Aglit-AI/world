@@ -7,7 +7,7 @@
 // Public assembly rooms only. USC fact sheet pp. 38–40, 42. Stage apron and
 // lower stair starts are registered to the printed plan. The rise, returns,
 // seating rake, aisle widths and finishes are estimates, not survey data.
-import {buildCirculation} from '../submaps/buildCirculation.js'
+import {buildCirculation} from '../maps/submaps/buildCirculation.js'
 import {bovardFoot} from './uscBovardPlans.js'
 
 export function house({part,plans,floor,base,obstacles}){

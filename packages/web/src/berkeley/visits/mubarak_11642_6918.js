@@ -22,8 +22,8 @@
 // Climb straight, turn right at landing, gallery 26.92573256,75.82361568.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='osm170191935-mubarak',name='Mubarak Mahal · Textile Gallery (pre-restoration)'
 const angle=Math.atan2(7.98,1.6),c=Math.cos(angle),s=Math.sin(angle)

@@ -20,7 +20,7 @@ The first felled tree starts the task "A Roof of Your Own": gather 16 wood and 6
 - The server keeps one referee for each world (`server/wood.mjs`), a game played alone keeps its own in `index.js`.
 - `trees.js` where every tree stands, in the order both sides count them. `node tools/trees.mjs` compares it with the island, `--write` writes it anew: run that after moving
   people, chests, roads or trees. Rows that no longer match a tree are ignored; a tree without a row cannot be felled.
-- `look.js` chips, cut, stump, logs, axe. The falling tree is a copy lent by `src/anime/env/flora.js` (`treeFigure`), so it looks the same and nothing new is compiled.
+- `look.js` chips, cut, stump, logs, axe. The falling tree is a copy lent by `src/rendering/environment/flora.js` (`treeFigure`), so it looks the same and nothing new is compiled.
 - `node src/worlds/dwamptopia/settlements/wood/check.mjs` checks the rules, `node server/woodcheck.mjs` the server's side.
 
 ## Limits

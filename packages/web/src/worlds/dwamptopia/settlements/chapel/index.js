@@ -7,13 +7,13 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt, angleDelta } from '../../../../core.js';
-import { soundAt, note } from '../../../../sounds/index.js';
-import { timeAt } from '../../../../anime/look/palette.js';
-import { pairMat } from '../../../../anime/look/cohesion.js';
-import { MOVES } from '../../../../gestures/moves.js';
-import { play as gesture, playing, stop as rest } from '../../../../gestures/engine.js';
-import { setJob } from '../../../../gestures/jobs.js';
-import { secondsBetween, DAY_SECONDS } from '../../../../daylight/clock.js';
+import { soundAt, note } from '../../../../audio/sounds/index.js';
+import { timeAt } from '../../../../characters/look/palette.js';
+import { pairMat } from '../../../../characters/look/cohesion.js';
+import { MOVES } from '../../../../mechanics/gestures/moves.js';
+import { play as gesture, playing, stop as rest } from '../../../../mechanics/gestures/engine.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
+import { secondsBetween, DAY_SECONDS } from '../../../../rendering/daylight/clock.js';
 import { CHAPEL, NAVE, TOWER, RINGS, ROPE, inside, strokesBy, strokeAt, at, turn } from './plan.js';
 import { LOOK } from './matt.js';
 import { floorLight, lightPanes } from './glass.js';

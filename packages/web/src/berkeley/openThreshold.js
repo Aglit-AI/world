@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {G} from '../core.js';
-import {compileRoom} from '../anime/look/streamLighting.js';
+import {compileRoom} from '../characters/look/streamLighting.js';
 
 // Planes point out. With clipIntersection only fragments inside all six
 // boundaries are discarded. Three expects these planes in world space.

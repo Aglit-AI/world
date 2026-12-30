@@ -1,7 +1,7 @@
 // Raffles Institution · © OpenStreetMap contributors, ways 1551714112 and 790617691.
 // RI 2026 campus plan, Raffles Press Raja foyer photograph, TODAY gate view.
 import {handmade,preserved} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 

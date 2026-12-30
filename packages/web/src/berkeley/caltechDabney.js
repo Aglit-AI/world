@@ -3,7 +3,7 @@
 // are a study. No registration of today's indoor visitor boundary.
 import {gardenSite,gardenSurfaces} from './caltechGarden.js';
 import {gardenBoundary} from './caltechGardenBounds.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 export const gardenAxis=4061,gardenPitch=6.73;

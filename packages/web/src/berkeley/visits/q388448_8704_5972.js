@@ -22,7 +22,7 @@
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const name='Museo Nazionale del Bargello',id='Q388448'
 const source='https://bargellomusei.it/wp-content/uploads/2025/05/KIT-FAMIGLIE-aggiornato-con-loghi.pdf#page=2'

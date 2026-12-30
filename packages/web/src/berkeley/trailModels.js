@@ -218,6 +218,7 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
           }
         }
         grid(18,1,(u,v)=>add(profile(u,1),[0,0,.092*v-.046]),edge);
+        for(const u of [0,1])grid(23,1,(t,v)=>add(profile(u,t),[0,0,.092*v-.046]),edge);
         block(0,.069,2.896,.923,.254,.65,graphite);
         post(0,2.86,.568,.83);contact(0,2.381,1.608,.988,2.316,0,.562);
       }
@@ -321,8 +322,23 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
     }
     case 'gre-273':{
       // The single square trunk parts into four forged hooks.
-      frame(0,0,-.371);
+      const yaw=-.371,c=cos(yaw),s=sin(yaw);
+      frame(0,0,yaw);
+      // Fit each forged segment and its elbow separately in the trunk frame.
+      function fit(start,root=false){
+        if(!store)return;
+        let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity,low=Infinity,high=-Infinity;
+        for(let k=start;k<vertices.length;k+=3){
+          const x=c*vertices[k]-s*vertices[k+2],z=s*vertices[k]+c*vertices[k+2],y=vertices[k+1];
+          left=Math.min(left,x);right=Math.max(right,x);
+          near=Math.min(near,z);far=Math.max(far,z);
+          low=Math.min(low,y);high=Math.max(high,y);
+        }
+        contact((left+right)/2,(near+far)/2,right-left+.002,far-near+.002,high+.001,0,root?-Infinity:low-.001);
+      }
+      const rootStart=vertices.length;
       carve([[-.312,.472,.45],[.216,.481,.449],[1.768,.441,.44],[2.718,.479,.446],[2.845,.479,.442]],rust,8,.036,.156);
+      fit(rootStart,true);
       const paths=[
         [[.242,2.728,.218],[.238,3.617,.234],[1.023,3.62,.259],[1.028,4.271,.239],[1.526,4.285,.258]],
         [[-.24,2.728,.212],[-.231,3.148,.222],[-1.084,3.153,.227],[-1.084,3.928,.229],[-.619,3.928,.219]],
@@ -332,8 +348,10 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
       for(const [j,ps] of paths.entries()){
         for(let i=1;i<ps.length;i++){
           const q=mix(ps[i-1],ps[i],i<ps.length-1?1.038:1);
+          const start=vertices.length;
           bar(ps[i-1],q,.424,.413,j%2?corten:rust);
           if(i<ps.length-1)block(...ps[i],.432,.427,.43,rust);
+          fit(start);
         }
       }
       // Uneven forging streaks run with the grain of the steel.
@@ -341,7 +359,7 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         const x=random()*.816-.408;
         bar([x,.073,.445],[x*.9,.375+2.04*random(),.443],.004+random()*.016,.008,i%2?corten:oxidised);
       }
-      contact(0,0,.954,.927,3.526);contact(.114,-.23,2.827,1.694,4.86,0,2.941);break;
+      break;
     }
     case 'gre-274':{
       // Broad, distinct silhouettes with planes split away at the shoulders,
@@ -502,11 +520,12 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
       const points=[[-1.124,.423,-.356],[-.839,.516,-.55],[.987,.414,-.527],[1.129,.352,-.298],
         [1.034,.472,.542],[.156,.523,.571],[-.853,.387,.492],[-1.102,.35,.304]];
       const crown=[[-.817,.836,-.224],[.512,1.049,-.019],[.946,.923,.079],[-.622,.923,.21]];
-      for(const [a,b,c] of [[0,1,0],[1,2,1],[2,3,2],[3,4,2],[4,5,1],[5,6,3],[6,7,0],[7,0,0]]){
+      for(const [a,b,c] of [[0,1,0],[1,2,1],[2,3,2],[3,4,2],[4,5,3],[5,6,3],[6,7,0],[7,0,0]]){
         face([points[a],points[b],crown[c]],'#91928d');
         face([points[a],points[b],[points[b][0]*.857,.248,points[b][2]*.858],[points[a][0]*.857,.248,points[a][2]*.858]],'#767974');
       }
-      for(const [a,b,c] of [[1,0,1],[2,1,2],[4,2,1],[5,1,3],[6,3,0]])face([points[a],crown[b],crown[c]],'#a0a197');
+      for(const [a,b,c] of [[1,0,1],[2,1,2],[4,2,3],[6,3,0]])face([points[a],crown[b],crown[c]],'#a0a197');
+      face(points.map(([u,,v])=>[u*.857,.248,v*.858]),"#767974");
       face(crown,'#a6a496');
       contact(0,0,2.258,1.112,1.056);break;
     }

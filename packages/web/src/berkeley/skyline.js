@@ -1,11 +1,11 @@
 import {savedPaint} from './roofArchive.js';
-import {skylineAxis,towerWalls} from '../worlds/earth/architecture/towerOutline.js';
+import {skylineAxis,towerWalls} from '../buildings/architecture/towerOutline.js';
 import * as T from 'three';
-import {compactGraphics} from '../quality/index.js';
-import {windowRows} from '../worlds/earth/architecture/facades.js';
+import {compactGraphics} from '../rendering/quality/index.js';
+import {windowRows} from '../buildings/architecture/facades.js';
 import {streetRoof,drawStreetRoof} from './heritage.js';
-import {palette,roofPlant,fittedTile} from '../worlds/earth/architecture/architecture.js';
-import {VILLAGE} from '../anime/look/palette.js';
+import {palette,roofPlant,fittedTile} from '../buildings/architecture/architecture.js';
+import {VILLAGE} from '../characters/look/palette.js';
 
 // Bake four neighbouring blocks into one draw. Each block owns a range of
 // indices so the full street can replace it atomically, even during a turn.

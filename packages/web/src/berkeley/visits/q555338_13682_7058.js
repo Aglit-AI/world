@@ -1,7 +1,7 @@
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 // map-ref: q555338 outdoor plaza at the main south-east facade.
 // NTT Technical Specifications, Outdoor Plaza-Area, sheet 1. Local metres
 // relative to the centre of the long frontage, positive Z toward Huilai Rd.

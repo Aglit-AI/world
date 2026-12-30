@@ -947,7 +947,7 @@ Each package ends with something that can be shown. 1 to 6 need no sign-in and n
 
 CREATOR.md describes the player's side: own world, spawn panel, The Creator, hero styling, tutorial. These additions keep it one system with this file. All new fields are optional, and everything above stays valid without them.
 
-**Files.** The browser part of 11.1 lives in `src/creator/` (pure files marked *): `doc.js*`, `objects.js*`, `tools.js*`, `kinds.js*`, `starters.js*`, `cuts.js*`, `draw.js`, `link.js` (the event stream half of `sync.js`), `creatures.js`, `panel.js`, `figure.js`. `score.js`, `sync.js` and `avatarpage.js` join them later. `G.sys.homemade` keeps its name.
+**Files.** The browser part of 11.1 lives in `src/buildings/creator/` (pure files marked *): `doc.js*`, `objects.js*`, `tools.js*`, `kinds.js*`, `starters.js*`, `cuts.js*`, `draw.js`, `link.js` (the event stream half of `sync.js`), `creatures.js`, `panel.js`, `figure.js`. `score.js`, `sync.js` and `avatarpage.js` join them later. `G.sys.homemade` keeps its name.
 **`tools.js` is shared**: `toOps(tool, args, { slice, doc }) -> { label, ops } | { problems }`. `server/mcp/tools.mjs` calls it, and the game's local test driver calls it today, so both send the same operations.
 
 **Operations for `homemade`**, next to those of `plot.js`, also in `POST /api/home/ops`:

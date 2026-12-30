@@ -8,15 +8,15 @@ import { cleanMessage } from '../cleanMessage.js';
 import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
-import { isPartyCode, partyLink, sharedView } from '../worldLinks.js';
+import { isPartyCode, partyLink, sharedView } from '../ui/worldLinks.js';
 // =============================================================================
 // World — net/panel.js
 // Everything on screen for playing together: the room card, name tags, chat, gestures, pointers. Names and chat come from other people:
 // they are only ever written with textContent.
 // =============================================================================
-import { titles as earnedLabels } from '../title-data.js';
+import { titles as earnedLabels } from '../ui/title-data.js';
 import { G, on, emit, heightAt } from '../core.js';
-import { HEROES, HERO_IDS, WAYPOINTS } from '../data.js';
+import { HEROES, HERO_IDS, WAYPOINTS } from '../worlds/dwamptopia/content/data.js';
 import { NET, EMOTES, cleanCode } from './protocol.js';
 import * as heroes from './heroes.js';
 
@@ -1032,7 +1032,7 @@ function mapPins() {
   const kids = [];
   for (const f of heroes.all()) if ((f.seen || f.far) && !f.hidden) {
     const d = one(f.pos.x, f.pos.z, heroes.playerMapColor, f.name, false);
-    if (G.sys.travel) { d.className += ' go'; d.dataset.act = 'mark'; d.dataset.arg = 'friend:' + f.slot; d.title = f.name + ' · click to go to them'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; }   // one-click travel (src/move/teleport.js)
+    if (G.sys.travel) { d.className += ' go'; d.dataset.act = 'mark'; d.dataset.arg = 'friend:' + f.slot; d.title = f.name + ' · click to go to them'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; }   // one-click travel (src/mechanics/move/teleport.js)
     kids.push(d);
   }
   for (const p of net.pins) kids.push(one(p.x, p.z, heroes.colorOf(p.slot), '', true));

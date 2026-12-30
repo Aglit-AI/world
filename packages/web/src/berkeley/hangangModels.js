@@ -242,12 +242,13 @@ export function hangang({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     break;
   }
   case 'hangang-bloom': {
-    slab(2,1.5,.38);
+    // Keep the top fixed and bury the low corner on the sloping lawn.
+    B(0,.13,0,2,.50,1.5,G);contact(0,0,2,1.5,.38);
     for(const s of pair)B(.861*s,1.33,0,.18,2.06,1.44,S,0,s*.104);
     B(0,2.31,0,1.83,.17,1.5,A,0,-.083);
     plate([[-.7,.38],[-.48,.84],[-.61,1.02],[-.4,1.17],[-.67,1.29],[-.4,1.67],[-.46,1.84],[-.19,2.1],[.55,2],[.71,.38]],.52,G);
     O(-.27,1.64,.26,.096,.04,.02,V);
-    contact(0,0,1.94,1.36,2.4);
+    contact(0,0,2.116,1.44,2.4);
     break;
   }
   case 'hangang-decades': {

@@ -1,7 +1,7 @@
 import {seabirds,byAphia} from '../../../wildlife/seabirds.js';
 import {krillIndex} from '../../../wildlife/krillIndex.js';
 import {diveProfiles} from './diveProfiles.js';
-import {readPage} from '../../../speciesReader.js';
+import {readPage} from '../../../journal/speciesReader.js';
 import {cellAt} from '../../../wildlife/grid.js';
 import {marineByName} from './marineLife.js';
 

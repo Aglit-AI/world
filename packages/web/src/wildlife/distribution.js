@@ -1,7 +1,7 @@
 // Public, coarse area records only. City IDs are release-local, numeric taxon IDs persist.
 import {surveySites,amazonRow,amazonSurvey,faunaSurvey} from './amazonSurvey.js';
 import {regionalBirdCell,regionalBirdAreas} from './birdRanges.js';
-import {readPage} from '../speciesReader.js';
+import {readPage} from '../journal/speciesReader.js';
 import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows,taxonName,cubeCells} from './grid.js';
 import {lifeReference,fieldReference,colStart,fishIdentity,exactSpecies} from '../worlds/dwamptopia/creatures/wildlife/life.js';
 

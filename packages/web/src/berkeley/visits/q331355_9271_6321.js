@@ -13,7 +13,7 @@ const site={
   palette:['#b7a78c','#c6ac86','#a5977e','#bfab8f','#987d5e','#ddc7a4'],
   rooms:[['North wing',-.19,-24.13,16.12,11.6],['Portico',-.19,-12.53,11.67,22.27],
     ['South wing',-.19,9.74,17.26,11.34],['West annex',-16.66,-10.85,16.47,16.87]],
-  entries:[[11.44,-1,2.17,Math.PI/2],[15.9,-18.31,2.79,Math.PI/2],[17.01,15.41,2.75,Math.PI/2]]
+  entries:[[11.44,-1.325,2.17,Math.PI/2],[15.9,-18.31,2.79,Math.PI/2],[17.01,15.41,2.75,Math.PI/2]]
 }
 function build({block,course,drum,path,rubble,pick,rand}){
   const limestone=['#e1d2b0','#d9c9ac','#d6c3a4','#c6b395']

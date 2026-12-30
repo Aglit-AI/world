@@ -1,7 +1,7 @@
 // Public F1 pairs only. The streamed exterior owns the leaves throughout
 // the visit. The room owns contacts and receives eased travel from the pilot.
 import {Group} from 'three';
-import {box} from '../climb/solids.js';
+import {box} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 

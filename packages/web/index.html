@@ -2,17 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Aglit</title>
+<title>Aglit World – Explore Earth and Space in Your Browser</title>
+<meta name="description" content="Walk through real cities, discover wildlife, dive beneath the ocean and fly into space in Aglit World, a 3D exploration game you can play in your browser.">
+<link rel="canonical" href="https://world.aglit.ai/">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aglit World">
+<meta property="og:url" content="https://world.aglit.ai/">
+<meta property="og:title" content="Aglit World – Explore Earth and Space">
+<meta property="og:description" content="Walk through real cities, dive beneath the ocean and fly into space. Play Aglit World in your browser.">
+<meta property="og:image" content="https://world.aglit.ai/assets/world-share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Aglit logo above a glowing blue globe surrounded by golden constellations. The world as we know it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Aglit World – Explore Earth and Space">
+<meta name="twitter:description" content="Walk through real cities, dive beneath the ocean and fly into space. Play Aglit World in your browser.">
+<meta name="twitter:image" content="https://world.aglit.ai/assets/world-share.png">
+<meta name="twitter:image:alt" content="The Aglit logo above a glowing blue globe surrounded by golden constellations. The world as we know it.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Aglit World",
+  "url": "https://world.aglit.ai/",
+  "image": "https://world.aglit.ai/assets/world-share.png",
+  "description": "Walk through real cities, discover wildlife, dive beneath the ocean and fly into space in Aglit World, a 3D exploration game you can play in your browser.",
+  "gamePlatform": "Web browser",
+  "genre": "Exploration"
+}
+</script>
 <link rel="icon" type="image/png" sizes="180x180" href="assets/world-favicon.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/world-favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/aglitica.png">
-<meta name="claude:search" content="World is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waydwamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#10223e">
 <link rel="preload" as="font" type="font/ttf" href="assets/fonts/Sora-Variable.ttf" crossorigin>
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="src/ui.css">
-<link rel="stylesheet" href="src/entry.css">
+<link rel="stylesheet" href="src/ui/entry.css">
 <!-- Begin the shared scenery while the browser discovers the module graph. -->
 <link rel="preload" as="fetch" href="assets/anime/world/world.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/anime/world/world.bin" crossorigin fetchpriority="low">
@@ -100,7 +129,7 @@
 // Load the shared character data alongside the entry graph. Resolve through
 // the same pinned import map as human.js so this is one request per build.
 const entry = document.getElementById('world-entry').src;
-import(new URL('./anime/mazatModels.js', entry).href).catch(()=>{});
+import(new URL('./characters/mazatModels.js', entry).href).catch(()=>{});
 if (document.getElementById('dev-version') && !new URLSearchParams(location.search).getAll('world').includes('dwamptopia')) {
   const base=new URL('./berkeley/',document.getElementById('world-entry').src);
   import(new URL('real.js',base).href).catch(()=>{});

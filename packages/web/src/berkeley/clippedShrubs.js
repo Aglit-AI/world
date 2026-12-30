@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createStore,round} from '../climb/solids.js';
+import {createStore,round} from '../mechanics/climb/solids.js';
 
 // Panowork, June 2019, Doe north walk. Small overlapping leaves in
 // uneven sprays with an open, woody base. No documented species.

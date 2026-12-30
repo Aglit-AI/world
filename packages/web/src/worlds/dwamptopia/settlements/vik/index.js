@@ -5,7 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G } from '../../../../core.js';
-import { setJob } from '../../../../gestures/jobs.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
 import { SITE, VIK_JOB, at, inside } from './who.js';
 import { STEAM } from './house.js';
 

@@ -8,7 +8,7 @@
 import { G, on, isUsableSave } from '../core.js';
 import { GAME } from '../worlds/dwamptopia/content/data.js';
 import { account, agreed, check, localGuest } from '../account.js';
-import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
+import { KEY as WORLD, BACKUP as WORLD_BAK } from '../buildings/creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
 const WAIT = 8000, AFTER = 60000, AGAIN = [30000, 120000, 600000];

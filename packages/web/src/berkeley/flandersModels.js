@@ -716,7 +716,12 @@ export function flanders({id,x,z,work},ground,{parent},store,offset){
       profiles([[-.327,3.253,4.02,-.733],[.296,3.332,3.591,-.714],[.882,2.67,3.003,-.553],[1.643,1.771,2.058,-.125],[2.123,1.198,1.277]],grey,21,.117);
       for(let j=0;j<3;j++)around(17,(a,i)=>{
         const r=3.21-.859*j+.177*sin(8*a);
-        facet([r*sin(a)-.681+.264*j,.421+j*.536,r*cos(a)*1.171],.634+.121*cos(i),.529+.188*sin(i*3),.689,(i+j)%3?ash:shade);
+        const x=r*sin(a)-.681+.264*j,z=r*cos(a)*1.171;
+        const w=.634+.121*cos(i),h=.529+.188*sin(i*3);
+        facet([x,.421+j*.536,z],w,h,.689,(i+j)%3?ash:shade);
+        // The outer facets project past the core. At 19% above the
+        // equator the diamond retains 81% of its width and depth.
+        if(j===0)post(x,z,.805/Math.hypot(1/w,1/.689),.421+.19*h);
       });
       post(-.586,0,3.183,1.118);post(-.19,0,1.804,2.232);post(0,0,1.167,6.844);
       // Three mermaids brace the ship. Their scaly tails divide and
@@ -809,6 +814,7 @@ export function flanders({id,x,z,work},ground,{parent},store,offset){
       frame();
       const c='#476058',d='#31473f';
       basin(0,1.634,1.634,.253,.176,0,4,bluestone,36);
+      post(0,0,1.634,.333);
       profiles([[.129,.819,.819],[.248,.844,.844],[.313,.698,.698],[.412,.608,.608],[1.211,.614,.614],[1.342,.753,.753],[1.477,1.042,1.042],[1.611,1.064,1.064]],grey,30);
       disk(0,0,1.61,.014,.926,pool,.926,35);
       post(0,0,1.057,1.633);

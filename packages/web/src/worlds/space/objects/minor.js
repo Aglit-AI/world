@@ -56,7 +56,7 @@ export function minorPlanets(signal){
     if(unavailable||signal.aborted||set.pending)return;
     try{
       if(!worker){
-        worker=new Worker(new URL('../../../space/perturb.js',import.meta.url),{type:'module'});
+        worker=new Worker(new URL('../perturb.js',import.meta.url),{type:'module'});
         worker.onerror=()=>{stop();unavailable=true;};
         worker.onmessage=({data:{kind,jd,output}})=>{
           const group=sets.get(kind);

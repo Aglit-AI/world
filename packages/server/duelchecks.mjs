@@ -1,6 +1,6 @@
 // World server — duelchecks.mjs: the part of check.mjs that is about friendly fire (server/duel.mjs). It tries to hurt people who did
 // not agree, in places that are safe, from too far, too often, without a move, and with amounts of its own.
-import { AREAS, HERO_IDS } from '#game/data.js';
+import { AREAS, HERO_IDS } from '#game/worlds/dwamptopia/content/data.js';
 import { PF, PLAYER_STATES } from '#game/net/protocol.js';
 import { BOUT, DUEL } from '#game/worlds/dwamptopia/battles/duel/rules.js';
 import { MOVES } from './duel.mjs';

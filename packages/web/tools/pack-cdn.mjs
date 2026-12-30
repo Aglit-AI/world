@@ -100,7 +100,7 @@ await writeFile(path.join(out, '_headers'), [
   '  Cache-Control: no-cache, must-revalidate',
   '/r/*',
   '  Cache-Control: public, max-age=31536000, immutable',
-  '/r/:release/src/wardrobe/avatar-download.js',
+  '/r/:release/src/characters/wardrobe/avatar-download.js',
   '  ! Content-Security-Policy',
   '  Content-Security-Policy: ' + avatarPolicy,
   ''

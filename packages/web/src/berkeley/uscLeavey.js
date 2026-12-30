@@ -5,7 +5,7 @@ import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 
 const brick='#b9745b',stone='#ecd7b6',frameColor='#9d947f';
 export function leavey(h,frame){

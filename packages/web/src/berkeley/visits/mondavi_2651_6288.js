@@ -23,7 +23,7 @@
 // above remain visual only until their circulation is surveyed.
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 const id='uc-davis-mondavi-center',name='Mondavi Center · Jackson Hall',lobby='Yocha DeHe Grand Lobby'
 const yaw=Math.atan2(-56.6,12.6),c=Math.cos(yaw),s=Math.sin(yaw)

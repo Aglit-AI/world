@@ -116,7 +116,7 @@ function adapt(art,frame,grade){
 
     for(const [x,z] of doors)hit(x,z,2.4,.26,11.4,8,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
-      for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1,1,'smooth')
+      for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1+(k?0:rise(f[0],f[1],grade)),1,'smooth')
       slabs(k,(x,z,w,d)=>{
         if(k||x>=-4.1||z<=-6.3)hit(x,z,w,d,y,.22,'roof')
         else hit(x,z,w,d,rise(x,z,grade),.28,'roof',{stair:true,sampleTop:(u,v)=>{

@@ -2,7 +2,7 @@
 
 Decision (2026-12-22): hero levels, experience and skill ranks are gone. A hero is as strong as the weapon and armour
 the player has built, and as the player plays. This page is the design; older text about levels no longer counts.
-Owner: team Own world / Gear (`src/gear*.js`, `src/huntgear.js`, gear parts of `src/huntdata.js`, reward numbers).
+Owner: team Own world / Gear (`src/gear*.js`, `src/worlds/dwamptopia/equipment/huntgear.js`, gear parts of `src/worlds/dwamptopia/creatures/huntdata.js`, reward numbers).
 
 ## 1. What a hero is made of
 
@@ -48,9 +48,9 @@ screen: design, repair, equip), `src/worlds/dwamptopia/equipment/gearmoves.js` (
 (the model) and `src/worlds/dwamptopia/equipment/gearworn.js` (the forged weapon in the hero's hands, also as other players see it).
 
 **Everything is made.** Every weapon, armour piece, tool, food and potion has a recipe. Designs cost what their parts cost,
-beast weapons and armour what `src/huntdata.js` says, food and potions what `RECIPES` says; `src/craft/recipes.js` has the
-weapons that are found or sold, and `src/craft/table.js` the tools. Every material has a source and a use: the forge takes
-parts from ore, plants, monsters, wild animals, sea animals, great foes, temples and big beasts. `node src/craft/check.mjs` proves
+beast weapons and armour what `src/worlds/dwamptopia/creatures/huntdata.js` says, food and potions what `RECIPES` says; `src/worlds/dwamptopia/equipment/craft/recipes.js` has the
+weapons that are found or sold, and `src/worlds/dwamptopia/equipment/craft/table.js` the tools. Every material has a source and a use: the forge takes
+parts from ore, plants, monsters, wild animals, sea animals, great foes, temples and big beasts. `node src/worlds/dwamptopia/equipment/craft/check.mjs` proves
 both, and `--list` prints every material with its uses and where it comes from. The first recipes need only ore, Gloomkin masks
 and wheat: a first weapon of each type, a Reed Rod, a Skyiron Pick and the Lampwarden pieces.
 
@@ -59,7 +59,7 @@ or at a cookpot. It lists what can be made now first; everything else says what 
 anywhere. Repairs need a forge, a cookpot or a hunt camp's fire.
 
 **Wear, repair and breaking.** Weapons, armour and tools wear out, found ones too. Only a hero's plain starting weapon never
-does, so nobody is ever unarmed. All numbers are in `src/craft/table.js`, read by the game and the server:
+does, so nobody is ever unarmed. All numbers are in `src/worlds/dwamptopia/equipment/craft/table.js`, read by the game and the server:
 
 | Rarity | Weapon lasts, in steady fighting | Armour of that tier lasts (tier 0 to 4) |
 |---|---|---|
@@ -90,7 +90,7 @@ reach and a dash cut; Crown adds the element of its beast and a special on the b
 **Armour sets.** Lampwarden (meadow, common materials: the first set), then the seven beast sets of HUNT.md. Each set
 has one clear trait for a play style, for example Lampwarden: "dodging refills a little stamina", Kilnplate's Bulwark:
 "more HP and DEF, guarding takes less". Lampwarden is new; the beast sets keep the two- and three-piece traits in
-`src/huntdata.js`. Armour changes how the hero looks.
+`src/worlds/dwamptopia/creatures/huntdata.js`. Armour changes how the hero looks.
 
 ## 3. The first hour
 
@@ -154,7 +154,7 @@ rooms keep working.
 What is in it: `heroHit` (a hero's hit on an enemy, the same sum as `damageEnemy` in combat.js, with the client's
 0.95–1.05 roll passed in and clamped), `heroHitMax` (the largest that hit can be, for a quick server ceiling),
 `enemyHit` and `heroTaken` (an enemy's strike and the party ward), `shieldHit`, `defFactor`, `atkOfMake`,
-`rarityOfMake`. Wear is in `src/craft/table.js`. Nothing in it rolls dice or reads the game, so the server can repeat a
+`rarityOfMake`. Wear is in `src/worlds/dwamptopia/equipment/craft/table.js`. Nothing in it rolls dice or reads the game, so the server can repeat a
 reported number exactly. If combat.js changes its sum, gearmath.js changes in the same commit.
 
 ## 7. Open decisions for the coordinator

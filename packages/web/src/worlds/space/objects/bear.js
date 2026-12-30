@@ -1,9 +1,9 @@
-import {dress} from '../../../pet/plush.js';
-import {outfit} from '../../../pet/outfits.js';
-import {expression,headShape} from '../../../pet/expression.js';
-import {batch,oval,loft,cream,ink} from '../../../pet/sculpt.js';
-import {part} from '../../../toon.js';
-import {sweep} from '../../../pet/wear.js';
+import {dress} from '../../../pets/plush.js';
+import {outfit} from '../../../pets/outfits.js';
+import {expression,headShape} from '../../../pets/expression.js';
+import {batch,oval,loft,cream,ink} from '../../../pets/sculpt.js';
+import {part} from '../../../rendering/toon.js';
+import {sweep} from '../../../pets/wear.js';
 import {exhaustJet} from '../flight/exhaust.js';
 import * as T from 'three';
 

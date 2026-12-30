@@ -1,9 +1,9 @@
 import {preserved} from './handmade.js';
 import {roofTiles} from './roofTiles.js';
-import {undergroundName} from './campusMap.js';
+import {undergroundName} from '../worlds/earth/regions/us/berkeley/campusMap.js';
 import {t} from '../i18n.js';
 import {buildingWays} from './footprints.js';
-import {N} from './projection.js';
+import {N} from '../worlds/earth/geography/projection.js';
 
 // Both tile decoders emit clockwise exterior rings, without a closing point.
 // Require every corner to agree after rotating the starting index. This

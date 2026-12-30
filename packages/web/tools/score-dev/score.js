@@ -13,7 +13,7 @@
 // The hall is a convolution with a computed tail: no feedback loop, so it can never build up.
 // =============================================================================
 import { G, on } from '../../src/core.js';
-import { CUE_FOR } from '../../src/systems/data.js';
+import { CUE_FOR } from '../../src/mechanics/systems/data.js';
 import { SCORE, HITS, chord } from './scoredata.js';
 
 // -----------------------------------------------------------------------------

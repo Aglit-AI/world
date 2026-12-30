@@ -17,7 +17,7 @@
 // Interpretive panels are original diagrams, not a copy of the temple film.
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 
 const id='chishakuin-treasury',name='智積院 宝物館'
@@ -291,7 +291,7 @@ function museum(world,local){
       const [x,z]=local(a,b)
       tick()
       return contacts.some(([p,y,q,w,h,d])=>y-h/2<1.97&&Math.abs(p-x)<w/2&&Math.abs(q-z)<d/2)||
-        leaves.some(l=>Math.abs(x-l.x)<bay/2&&Math.abs(z)<.035)
+        leaves.some(l=>Math.abs(x-l.x)<=bay/2&&Math.abs(z)<.035)
     },
     walkAt(a,b){
       if(floor==null)return

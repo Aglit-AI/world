@@ -14,7 +14,7 @@ import { weaponTypeOf } from '../../equipment/arms.js';
 import { G, on, emit, heightAt, enemyStats } from '../../../../core.js';
 import { burst, anySeed } from '../../equipment/loot/table.js';
 import { ITEMS } from '../../content/data.js';
-import { spawn, shake } from '../../../../fx.js';
+import { spawn, shake } from '../../../../rendering/fx.js';
 import * as epic from '../../battles/epic/index.js';
 import { dangerWord } from '../../equipment/gear.js';
 import { resolveCircle } from '../../geography/world.js';
@@ -678,7 +678,7 @@ function moveTo(M, x, z, sp, dt, leash) {
   if (M.phase !== 'active' && M.phase !== 'windup') M.yaw = turnTo(M.yaw, Math.atan2(dx, dz), (M.act === 'flee' ? 8 : 4) * dt);
 }
 
-/** Pushed or thrown by a blow (src/push/): not into deep water, up a cliff, through a wall or far from its home. */
+/** Pushed or thrown by a blow (src/worlds/dwamptopia/battles/push/): not into deep water, up a cliff, through a wall or far from its home. */
 function shoved(M, dt) {
   const e = M.e, k = M.k, h = homes[k.id];
   e.x = M.x; e.z = M.z;

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile, readdir, unlink } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
-import { unpack } from '../src/anime/line/unpack.js';
+import { unpack } from '../src/characters/line/unpack.js';
 import './vendor/terser-5.47.1.mjs';
 import { compileMap } from './compile-map.mjs';
 import { compileGeography } from './compile-geography.mjs';
@@ -47,7 +47,7 @@ export async function runtimeAssets(out) {
     }
   }
   const src = path.join(out, 'src');
-  await writeFile(path.join(src, 'anime/line/catalog.js'), 'export const catalog = ' + JSON.stringify(catalog));
+  await writeFile(path.join(src, 'characters/line/catalog.js'), 'export const catalog = ' + JSON.stringify(catalog));
   // Preserve module paths, public exports, class names and property keys.
   // No network, source maps or runtime code generation.
   for (const name of (await readdir(src, { recursive: true })).sort()) {

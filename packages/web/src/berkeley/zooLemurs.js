@@ -2,7 +2,7 @@
 // https://www.sfzoo.org/animals-exhibits/a-to-z/ring-tailed-lemur/
 // https://www.sfzoo.org/wp-content/uploads/learn/teacher%20resource%20docs/SFZoo%20Educator%20Guide%20Exhibit%20Exploration.pdf
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const site=[37.73299,-122.504203];
 export function lemurSite(frame,key,k,sites){
   const [x,z]=frame.position(...site);

@@ -22,7 +22,7 @@ import { realpathSync, statSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 import { addrKey, netKey } from './addr.mjs';
 import { isUsableSave } from '#game/core.js';
-import { validate as checkWorld, BYTES as WORLD_BYTES } from '#game/creator/doc.js';
+import { validate as checkWorld, BYTES as WORLD_BYTES } from '#game/buildings/creator/doc.js';
 import { wingPlans } from '#game/berkeley/wingPlans.js';
 import { plans as davisPlans } from '#game/berkeley/reviewed/davisPlans.js';
 import { beckmanPlans } from '#game/berkeley/beckmanPlan.js';

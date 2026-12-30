@@ -14,7 +14,7 @@ const stone=['#cfba99','#c3a484','#dcc5a7','#bc9366']
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -239,7 +239,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     for(let i=0;i<3;i++)block(x,H+2.71,z,1.62,.064,.132,wood,i*PI/3)
     block(x,H+3.03,z,.091,.63,.09,rail)
     stairs(0,x,0,D+1.2,D,2.11,ground(...world(x,D+1.2))-Y,H,3)
-    path([[x-1.07,D+1.19],[x+1.07,D+1.19],[x+1.07,D+4.43],[x-1.07,D+4.43]])
+    path([[x-1.07,D+1.19],[x+1.07,D+1.19],[x+1.07,D+4.41],[x-1.07,D+4.41]])
   }
   part(0,(-D+F)/2,.19,D+F,H,3.28,milk)
   path([[-W-.33,D+4.41],[W+.33,D+4.41],[W+.33,D+6.07],[-W-.33,D+6.07]])

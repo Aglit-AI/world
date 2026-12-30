@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {playerAppearance} from '../../../appearance.js';
+import {playerAppearance} from '../../../characters/appearance.js';
 import {G} from '../../../core.js';
-import {PAPER} from '../../../anime/look/palette.js';
+import {PAPER} from '../../../characters/look/palette.js';
 
 // All scenery belongs to this site. The live hero only joins it for the draw.
 export function walker(site,unit){

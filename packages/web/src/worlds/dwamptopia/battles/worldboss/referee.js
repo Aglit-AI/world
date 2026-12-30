@@ -82,7 +82,7 @@ export function crownTaken(room, now) {
 }
 
 export function foesTick(room, now) {
-  if (!room.templeDeck) { room.templeDeck = true; (room.decks ||= []).push(inTemple); }   // its floor carries, though the map has sea there (src/sea/referee.js)
+  if (!room.templeDeck) { room.templeDeck = true; (room.decks ||= []).push(inTemple); }   // its floor carries, though the map has sea there (src/worlds/dwamptopia/geography/sailing/referee.js)
   if (!room.foes || room.ticks % 20 !== 0) return;
   for (const F of room.foes.values()) {
     for (const [p, at] of F.seen) if (p.gone || now - at > RULE.SEEN_MS) F.seen.delete(p);

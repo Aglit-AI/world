@@ -3,7 +3,7 @@
 // The hand is the origin and the point looks along +Y, like the glaive's.
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat } from '../../../../toon.js';
+import { toonMat } from '../../../../rendering/toon.js';
 import { LOOKS } from './rules.js';
 
 const dark = (hex, t) => '#' + new THREE.Color(hex).lerp(new THREE.Color('#241f3d'), t).getHexString();

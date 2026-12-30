@@ -1,6 +1,6 @@
 import {placeParts,shortPlace} from '../locality.js';
 import {locale,t} from '../i18n.js';
-import {musicCities} from '../musicCities.js';
+import {musicCities} from '../audio/musicCities.js';
 import {fold,worldwide} from './search.js';
 
 import index from './atlasNames.js';

@@ -2,8 +2,8 @@ import {mountGardnerStair} from './gardnerStair.js';
 import {terraceFinish} from './stacksFinish.js';
 import * as T from 'three';
 import {X,Z,angle,deck,stacksSurface} from './stacksSurface.js';
-import {addBench} from '../benches.js';
-import {box as obstacle} from '../climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {box as obstacle} from '../mechanics/climb/solids.js';
 import {terracePlanting} from './stacksPlanting.js';
 
 const stone='#c6bfb2',cap='#e2dac8',shadow='#847e75',silver='#a5acad';

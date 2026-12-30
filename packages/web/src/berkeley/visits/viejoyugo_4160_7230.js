@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -319,11 +319,11 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       // Taube et al. p. 26 describes rectangular supports.
       block(x,H+.111,z,.664,.222,.634,light)
       hit(x,z,.606,.546,H,H+2.8)
-      for(let j=0;j<6;j++)block(x,H+.422+j*.394,z,.573,.384,.501,pick())
+      for(let j=0;j<6;j++)block(x,H+.422+j*.394,z,.573,.402,.501,pick())
       block(x,H+2.689,z,.66,.232,.66,pick())
       for(let j=0;j<3;j++)block(x,H+2.3+j*.076,z,.61,.067,.549,pick(old))
     }
-    block(0,H+2.967,z,19.4,.331,.344,'#61472f')
+    block(0,H+2.972,z,19.4,.344,.344,'#61472f')
   }
   drum(0,1.134,H,.526,.632,3)
   wall(0,1.673,1.047,1.052,H,H+.62)

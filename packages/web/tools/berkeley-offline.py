@@ -22,7 +22,7 @@ bundle = subprocess.check_output([
     '--alias:three/addons=./assets/vendor/three/examples/jsm',
     '--alias:three=./assets/vendor/three/build/three.module.js',
     '--alias:@pixiv/three-vrm=./assets/vendor/three-vrm/three-vrm.module.min.js',
-    '--define:import.meta.url="https://offline.invalid/src/anime/line/files.js"'
+    '--define:import.meta.url="https://offline.invalid/src/characters/line/files.js"'
 ]).decode()
 # Resolve the same requests from memory while retaining the normal VRM blob loader.
 preface = 'const embedded='+json.dumps({p.name:encoded(p) for p in assets})+""";

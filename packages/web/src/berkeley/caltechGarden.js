@@ -1,8 +1,8 @@
 // Caltech Filming, Garden of the Associates, April 2025. The path
 // junction comes from the campus tile. Paving and lamp offsets estimated.
 import {gardenBoundary,gardenGates} from './caltechGardenBounds.js';
-import {round,box as solid} from '../climb/solids.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {round,box as solid} from '../mechanics/climb/solids.js';
+import {LANTERN} from '../characters/look/palette.js';
 
 const courts=new WeakMap();
 const posts=[[-7.6,-12.4],[7.7,-12.4],[7.7,-3.2]];

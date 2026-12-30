@@ -1,4 +1,4 @@
-import {windowRows} from '../worlds/earth/architecture/facades.js';
+import {windowRows} from '../buildings/architecture/facades.js';
 // Private WTW. Keep the original Pierpoint digest pinned. The sidecar is a masked 0.625 m material
 // grid derived from indexed mesh UV samples. No source charts reach Dev.
 const shape='88e991f0fa6b0b3128afecfeb8d11760cf915ba902ba4cfce3488930bffbe068';

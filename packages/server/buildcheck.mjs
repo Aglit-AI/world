@@ -9,9 +9,9 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { attach } from './index.mjs';
-import { HEROES } from '#game/data.js';
+import { HEROES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET } from '#game/net/protocol.js';
-import { createMap } from '#game/build/map.js';
+import { createMap } from '#game/buildings/construction/map.js';
 import { buildReset, buildBase, buildScope, buildStats } from './build.mjs';
 import { heightAt } from '#game/core.js';
 

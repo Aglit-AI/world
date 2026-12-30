@@ -129,6 +129,7 @@ export function vancouver({x,z,id,work},ground,{parent},store,offset){
       post(0,0,.58,6.1);break;
     }
     case 638:{
+      contact(0,0,2.32,2.32,.235,0,-.145);
       block(0,.045,0,2.32,.38,2.32,stone);
       rock(0,1.85,0,.93,.67,.626,'#656166',3);
       const glass=new T.MeshPhongMaterial({color:0xa7f0f1,specular:0xffffff,shininess:91,opacity:.17,transparent:true,depthWrite:false,side:T.DoubleSide});

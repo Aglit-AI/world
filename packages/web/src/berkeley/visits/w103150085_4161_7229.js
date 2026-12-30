@@ -10,7 +10,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -232,8 +232,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(let j=0;j<6;j++){
     const y=3.93+j*.224
     for(const s of sides){
-      block(0,y,s*6.94,51.01,.222,.41,pick())
-      block(s*25.37,y,0,.4,.222,14.15,pick())
+      block(0,y,s*6.94,51.01,.224,.41,pick())
+      block(s*25.37,y,0,.4,.224,14.15,pick())
     }
   }
   for(const y of [3.83,4.04,5.31,5.59]){

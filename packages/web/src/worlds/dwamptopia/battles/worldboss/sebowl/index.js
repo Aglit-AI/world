@@ -1,9 +1,9 @@
 // Sebowl, the Rolling Ramen: a ramen bowl who believes that every line should be straight and every line should be his.
 // He marks his lane, spins up and comes. Straight lanes - lanes that bounce off the kerb, and curves - three bounces and no rest.
 // A parry in time sends him back the way he came. Stand before a stone post and he runs into it: both leave him dizzy and open.
-import { spawn } from '../../../../../fx.js';
+import { spawn } from '../../../../../rendering/fx.js';
 import * as epic from '../../epic/index.js';
-import { toonMat, instancedOutline, mergeGeometries } from '../../../../../toon.js';
+import { toonMat, instancedOutline, mergeGeometries } from '../../../../../rendering/toon.js';
 import { sap, along as mark, inTheWay } from '../grown.js';
 import { G, heightAt } from '../../../../../core.js';
 import { resolveCircle, addObstacle } from '../../../geography/world.js';

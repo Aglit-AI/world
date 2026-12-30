@@ -28,8 +28,8 @@
 
 import { G, C, emit, on, rand, enemyStats, angleDelta, yawTo, heightAt, inArc, inLine, activeHeroId, heroStats } from '../../../core.js';
 import { VILLAGE, ENEMIES, BOSSES } from '../content/data.js';
-import * as barks from '../../../barks.js';
-import { companion } from '../../../pet/index.js';
+import * as barks from '../../../audio/barks.js';
+import { companion } from '../../../pets/index.js';
 import * as life from '../settlements/townlife/index.js';
 import { isYoung } from '../settlements/townlife/rules.js';
 import { SEEN } from '../settlements/townlife/witness.js';

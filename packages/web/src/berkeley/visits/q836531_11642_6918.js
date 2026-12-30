@@ -12,7 +12,7 @@
 // https://commons.wikimedia.org/wiki/File:Hawa_Mahal_east_facade_(14-07-2022).jpg
 // https://i0.wp.com/somanytraveltales.com/wp-content/uploads/2023/11/Hawa-Mahal-illuminated-scaled.jpg
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='q836531-hawa',name='Hawa Mahal',yaw=-Math.atan(.25)
 const c=Math.cos(yaw),s=Math.sin(yaw)

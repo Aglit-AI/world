@@ -1,6 +1,6 @@
 # Potions and healing
 
-`src/worlds/dwamptopia/equipment/potions/list.js` holds every number; the item, recipe and shop tables in `src/data.js` and the server read it from there.
+`src/worlds/dwamptopia/equipment/potions/list.js` holds every number; the item, recipe and shop tables in `src/worlds/dwamptopia/content/data.js` and the server read it from there.
 
 | Potion | What it does | Rest | Brew two from | Gen |
 |---|---|---|---|---|

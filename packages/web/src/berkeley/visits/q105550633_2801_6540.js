@@ -8,9 +8,9 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='q105550633',name='Melnitz Hall'
 const white='#ebe9df',clay='#a25d47',ink='#25252c',steel='#555967',cement='#b6b3a9'

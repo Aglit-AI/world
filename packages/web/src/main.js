@@ -62,34 +62,34 @@ import { registerOffline } from './offline-client.js';
 import { stability, prepareRecovery } from './session.js';
 import { account, dreamSelected, check as checkAccount } from './account.js';
 import { choice, choose, channel } from './net/choice.js';
-import { compactGraphics, recordCost } from './quality/index.js';
-import './gestures/first.js';   // the open row of faces gets its number keys first
-import './earth/shape.js';   // the wide world (WORLD.md): the ground outside the first island
-import * as data from './data.js';
-import * as world from './world.js';
-import * as veyrhowl from './anime/veyrhowl.js';
-import * as slimes from './anime/slimes.js';
-import * as pet from './pet/index.js';           // the player's own slime
-import * as mount from './mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
+import { compactGraphics, recordCost } from './rendering/quality/index.js';
+import './mechanics/gestures/first.js';   // the open row of faces gets its number keys first
+import './worlds/dwamptopia/geography/lands/shape.js';   // the wide world (WORLD.md): the ground outside the first island
+import * as data from './worlds/dwamptopia/content/data.js';
+import * as world from './worlds/dwamptopia/geography/world.js';
+import * as veyrhowl from './worlds/dwamptopia/creatures/veyrhowl.js';
+import * as slimes from './worlds/dwamptopia/creatures/slimes.js';
+import * as pet from './pets/index.js';           // the player's own slime
+import * as mount from './mechanics/mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
 import * as gear from './worlds/dwamptopia/equipment/gear.js';               // strength from built gear instead of levels (GEAR.md)
-import * as appearance from './appearance.js';
-import * as titlepick from './anime/titlepick.js';
-import * as titlecast from './anime/titlecast.js';
-import * as trybox from './trybox.js';
-import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
-import * as climb from './climb/index.js';
+import * as appearance from './characters/appearance.js';
+import * as titlepick from './characters/titlepick.js';
+import * as titlecast from './characters/titlecast.js';
+import * as trybox from './ui/trybox.js';
+import * as stage from './rendering/environment/stage.js';   // light, post chain and the painted world
+import * as climb from './mechanics/climb/index.js';
 import './worlds/dwamptopia/settlements/rachel/look.js';                       // Professor Rachel's body and table
-import * as player from './player.js';
-import * as input from './input.js';
-import * as combat from './combat.js';
-import * as enemies from './enemies.js';
-import * as fx from './fx.js';
-import * as epic from './epic/index.js';
-import * as audio from './audio.js';
-import * as quests from './quests.js';
+import * as player from './characters/player.js';
+import * as input from './mechanics/controls/input.js';
+import * as combat from './worlds/dwamptopia/battles/combat.js';
+import * as enemies from './worlds/dwamptopia/creatures/enemies.js';
+import * as fx from './rendering/fx.js';
+import * as epic from './worlds/dwamptopia/battles/epic/index.js';
+import * as audio from './audio/audio.js';
+import * as quests from './worlds/dwamptopia/adventure/quests.js';
 import * as ui from './ui.js';
-import { worldLink } from './worldLinks.js';
-import { initHunts, updateHunts } from './hunt.js';
+import { worldLink } from './ui/worldLinks.js';
+import { initHunts, updateHunts } from './worlds/dwamptopia/creatures/hunt.js';
 
 const { G, C, on, emit, setMode } = core;
 
@@ -458,7 +458,7 @@ function frame(rawDt) {
   if (!exploring) guard('hunts late', updateHunts.late, dt);
   if (G.sys.earth) guard('earth', G.sys.earth.update, dt);  // also hides the far islands during geographic travel
   else if (G.sys.real) guard('real world', G.sys.real.update);
-  guard('epic', epic.update, dt);                           // epic/: the spectacle of great fights, after the camera (src/epic/EPIC.md)
+  guard('epic', epic.update, dt);                           // epic/: the spectacle of great fights, after the camera (src/worlds/dwamptopia/battles/epic/EPIC.md)
   if (!exploring && G.sys.timing) guard('answer view', G.sys.timing.view, dt);   // timing/: in on the hero and the foe after a parry
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
@@ -496,7 +496,7 @@ function frameLimit(t) {
   // Preserve the network simulation cadence when sharing a room.
   if (!document.hasFocus() && !keepPace && !document.pointerLockElement)
     return Math.min(cap, G.mode === 'title' ? 3 : 8);
-  return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/quality/)
+  return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/rendering/quality/)
 }
 let nextFrame = 0, lastLimit = 0;
 document.addEventListener('visibilitychange', () => { nextFrame = 0; });
@@ -789,7 +789,7 @@ async function boot(hot) {
   core.newGame();
   await progress('Finishing the scene…', 0.9);
   // Start controls, personal avatars and networking before the optional editors and towns.
-  import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
+  import('./mechanics/controls/touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
   guard('player appearance', appearance.init, ctx);
   // playing together is an extra: if it cannot load, the game is simply a single-player game
   if(!guestQA) import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
@@ -801,11 +801,11 @@ async function boot(hot) {
   function prepareEditors() {
     if (editorJob) return editorJob;
     const homeReady = import('./worlds/dwamptopia/housing/home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
-    homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
+    homeReady.then(() => G.sys.home && import('./buildings/construction/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
     homeReady.then(() => G.sys.home && import('./worlds/dwamptopia/housing/visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
-    const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(lastStart); } }).catch((err) => console.error('[own world] not available:', err));
+    const ownReady = homeReady.then(() => import('./buildings/creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(lastStart); } }).catch((err) => console.error('[own world] not available:', err));
     if(!guestQA) ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
-    ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
+    ownReady.then(() => import('./mechanics/carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
     return editorJob = ownReady;
   }
   on('game:start', event => { lastStart = event; prepareEditors(); });
@@ -890,17 +890,17 @@ async function boot(hot) {
 
   // talking freely with the characters is an extra too: only devices with a ready local model offer free text
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
-  import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
-  import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
-  import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
-  import('./craft/index.js').then((m) => { m.init(ctx); G.sys.craft = m; }).catch((err) => console.warn('[main] making and mending are not available', err));   // GEAR.md
-  import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
-  import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
-  import('./weaponswap.js').then((m) => { m.init(); G.sys.weaponswap = m; }).catch((err) => console.warn('[main] changing weapons in play is not available', err));
-  import('./invent/index.js').then((m) => { m.init(ctx); G.sys.invent = m; }).catch((err) => console.warn('[main] inventions are not available', err));   // INVENT.md
-  import('./raise/index.js').then((m) => { m.init(ctx); G.sys.raise = m; }).catch((err) => console.warn('[main] quick building is not available', err));   // src/raise/RAISE.md
-  import('./hours/index.js').then((m) => { m.init(ctx); G.sys.hours = m; }).catch((err) => console.warn('[main] time powers are not available', err));   // src/hours/HOURS.md
-  import('./weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
+  import('./mechanics/move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
+  import('./mechanics/gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
+  import('./mechanics/fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
+  import('./worlds/dwamptopia/equipment/craft/index.js').then((m) => { m.init(ctx); G.sys.craft = m; }).catch((err) => console.warn('[main] making and mending are not available', err));   // GEAR.md
+  import('./worlds/dwamptopia/creatures/wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
+  import('./worlds/dwamptopia/settlements/strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/worlds/dwamptopia/settlements/strays/STRAYS.md
+  import('./worlds/dwamptopia/equipment/weaponswap.js').then((m) => { m.init(); G.sys.weaponswap = m; }).catch((err) => console.warn('[main] changing weapons in play is not available', err));
+  import('./worlds/dwamptopia/equipment/invent/index.js').then((m) => { m.init(ctx); G.sys.invent = m; }).catch((err) => console.warn('[main] inventions are not available', err));   // INVENT.md
+  import('./worlds/dwamptopia/housing/raise/index.js').then((m) => { m.init(ctx); G.sys.raise = m; }).catch((err) => console.warn('[main] quick building is not available', err));   // src/worlds/dwamptopia/housing/raise/RAISE.md
+  import('./worlds/dwamptopia/adventure/hours/index.js').then((m) => { m.init(ctx); G.sys.hours = m; }).catch((err) => console.warn('[main] time powers are not available', err));   // src/worlds/dwamptopia/adventure/hours/HOURS.md
+  import('./rendering/weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
 
   if (hotData || G.mode === 'boot') {
     setMode('title');

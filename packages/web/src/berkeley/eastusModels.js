@@ -1,5 +1,5 @@
 import {ShapeUtils,Vector2} from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // Local metres. Study geometry and internal proportions are estimates.
 export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
@@ -137,7 +137,7 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'eastus-split-button':{
     // Four perforated quadrants, with each half tilted about a different lip.
     for(const s of [-1,1]){
-      const point=(u,v,h)=>[s*(u*.96+.04)+.15*v,.075+(2.44-u)*(s>0?.33:.25)+h,v-.15*s*u];
+      const point=(u,v,h)=>[s*(u*.96+.04)+.15*v,(1-u/2.379665)*(.075+2.44*(s>0?.33:.25))+h,v-.15*s*u];
       for(const k of [-1,1]){
         const outer=[],hole=[];
         for(let i=0;i<32;i++){

@@ -1,7 +1,7 @@
 // © OpenStreetMap contributors way 219879689. Hotel gallery egm refs 2/6/16/20.
 // Name, assignment, two-storey arrangement and private spaces inferred.
 const id='w219879689',name='El Gran Maya · Casa del Telar',owner=4161,lat=20.67990455,lon=-88.5670582,angle=1.5404
-const W=7.35,D=4.25,axis=-W/2,H=.44,rise=3.49,entry=2.02,round=false,high=10.67,F=D-1.74,R=-D+2.15
+const W=7.35,D=4.25,axis=-4.13,H=.44,rise=3.49,entry=2.02,round=false,high=10.67,F=D-1.74,R=-D+2.15
 const anchors=[[-W,-D],[W,-D],[W,D],[-W,D]]
 const layout=[0,1].map(f=>{
   const rooms=[],doors=[[-.05,D+1.06,6.21,0]]
@@ -9,7 +9,7 @@ const layout=[0,1].map(f=>{
     const x=s*W/2,k=' '+(10*(f+1)+(s<0?1:2))
     rooms.push(['Baño'+k,x-W/2,-D,W/2+.21,R+D],['Ropería'+k,x+.21,-D,W/2-.21,R+D],['Dormitorio'+k,x-W/2,R,W,F-R])
     doors.push([x,F,1.68,0],[x-1.34,R,1.34,0],[x+1.52,R,1.32,0])
-    if(!f)doors.push([x,D+2.04,2,0])
+    if(!f)doors.push([s*4.13,D+2.04,2,0])
   }
   rooms.push(['Escalera',-3.1,D,6.2,2.04],['Terraza',-W,F,W*2,D+2.04-F])
   return [f?'1':'G',f?'Planta alta':'Planta baja',H+rise*f,rooms,doors]
@@ -18,7 +18,7 @@ const stone=['#b6977a','#d09a69','#986943','#d0ac85']
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -202,7 +202,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
         fence(l,D+1.99,W-3.1,y)
         solidBox(sign*(W-.09),D+.09,.13,3.76,y,.87,wood)
       }else{
-        const x=sign*W/2
+        const x=sign*4.13
         stairs(0,x,0,D+3.3,D+2.04,2.01,ground(...world(x,D+3.3))-Y,y,3)
         path([[x-1,D+3.3],[x+1,D+3.3],[x+1,D+6.64],[x-1,D+6.64]])
       }

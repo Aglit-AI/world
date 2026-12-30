@@ -21,7 +21,7 @@ In Settings → Private party, Copy invite includes your current in-game view. J
 To wrap an existing invite, use `aglitworld://party#party=` followed by `encodeURIComponent(inviteURL)`. An embedded World URL can supply the coordinates and angles. A branded HTTPS URL can supply its World ID in the fragment. World never follows a third-party redirect or resolves an arbitrary short URL. An explicit outer destination takes precedence.
 
 ```js
-import { partyLink } from './src/worldLinks.js';
+import { partyLink } from './src/ui/worldLinks.js';
 
 const href = partyLink(existingInviteURL, {
   go: 'ocean', lat: 36.8, lon: -122.12, depth: 25, heading: 270, tilt: 82

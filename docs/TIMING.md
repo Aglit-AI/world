@@ -10,7 +10,7 @@ and touches it at the moment the blow lands. The key that answers it lights up a
 | jump | teal bar with a tick | rising note | nova, ring |
 | none | nothing | nothing | summon, shieldUp |
 
-## Enemies in `src/data.js` (run by enemies.js)
+## Enemies in `src/worlds/dwamptopia/content/data.js` (run by enemies.js)
 
 Nothing to do: give the attack its `kind`. reads.js works out when it lands. Keep `windup` at 0.62 s or longer, so both knocks are heard.
 

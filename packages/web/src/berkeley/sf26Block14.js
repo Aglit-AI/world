@@ -1,4 +1,4 @@
-import {addBench} from '../benches.js'
+import {addBench} from '../worlds/earth/benches.js'
 
 // Ritual, Mission - https://ritualcoffee.com/location/mission/ (2020 page, high confidence).
 // https://ritualcoffee.com/wp-content/uploads/2020/09/Valenciaoutsidevivid-scaled.jpg

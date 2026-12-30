@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -84,6 +84,7 @@ export function apply(data,frame,key,i,j){
     if(type==='mapped'||meta?.name||meta?.id)return true
     if(clear(a,b))return false
     const [x,z]=local(a,b)
+    if(z<0&&z>=-toe-10&&abs(x-axis)<=3.35)return false
     const u=axis,v=toe+10,t=max(0,min(1+5/hypot(u,v),(x*u+z*v)/(u*u+v*v)))
     return hypot(x-t*u,z-t*v)>3.35
   }

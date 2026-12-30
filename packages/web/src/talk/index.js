@@ -1,7 +1,7 @@
 import { G, speakerInfo, on, emit } from '../core.js';
 import { DIALOGUES } from '../worlds/dwamptopia/content/data.js';
 import { t } from '../i18n.js';
-import { dialogueChoice } from '../worldMenu.js';
+import { dialogueChoice } from '../ui/worldMenu.js';
 import { CAST_FOLK } from '../worlds/dwamptopia/settlements/folk/cast.js';
 import { cleanMessage } from '../cleanMessage.js';
 import { needsCare } from './care.js';

@@ -9,7 +9,7 @@ import {worldDate} from '../calendar.js';
 import {ShapeUtils,Vector2,Matrix4,Vector3,CanvasTexture,Mesh,MeshLambertMaterial,PlaneGeometry,SRGBColorSpace} from 'three';
 import {ginkgo} from '../ginkgo.js';
 import {handmade} from '../handmade.js';
-import {box as solid,round} from '../../climb/solids.js';
+import {box as solid,round} from '../../mechanics/climb/solids.js';
 
 const id='shibuya-hachiko';
 const angle=Math.PI/2+.136;

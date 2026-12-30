@@ -1,7 +1,7 @@
 import {stockPlan,stockSuites} from './stockPlan.js';
 import {roomFinish} from './roomFinish.js';
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {entryInside} from './entryFit.js';
 
 // A fitted bay, never a claim about the actual internal plan.

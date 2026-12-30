@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {G} from '../core.js';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {sculpture,reliefFinish} from './artGeometry.js';
 
 // Sculptural studies in World metres. See cariocaArt for artwork, artist,
@@ -833,7 +833,11 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-9270800759':{
       frame(0,0,1.247);
       const c='#46483d',d='#2e352e',l='#646553';
-      slab(0,0,2.559,2.141,.158,grey);
+      // Carry the granite into the downhill grade without moving the plinth.
+      const w=2.559,depth=2.141;
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*w/2,j*depth/2))))-.12;
+      block(0,(.158+bottom)/2,0,w,.158-bottom,depth,grey);
+      contact(0,0,w,depth,.158);
       pedestal([[.158,2.211,1.927,.14,ash],[.298,1.982,1.723,.935,shade],[1.233,2.021,1.776,.103,grey]]);
       glyphs('MACHADO DE ASSIS',0,.816,.885,.119,oxide);
       contact(0,0,2.22,1.887,1.35);
@@ -1311,7 +1315,7 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
         const z=(j+.5)*inside/16;
         contact(0,center+z,2*Math.sqrt(inside*inside-z*z),inside/16,bed);
       }
-      slab(0,-1.942,8.754,1.483,.389,ash);
+      slab(0,-1.95025,8.754,1.4995,.389,ash);
       block(0,1.091,-1.94,3.8,1.477,1.134,aged);
       block(0,1.902,-1.94,3.84,.213,1.298,shade);
       contact(0,-1.94,3.84,1.34,2.009);
@@ -1351,7 +1355,8 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           tube(path(13,u=>scroll(u*13/12)),.066,shade,false,6,12);
         }
       }
-      contact(0,-1.78,1.59,1.377,3.028);
+      contact(0,-1.781,1.589,1.377,2.949);
+      contact(0,-1.781,1.858,1.611,3.0285,0,2.8655);
       post(0,-1.78,.47,4.121,3.028);
       // Raised granite edging and the overlapping fan of purple foliage.
       // Leave the foreground silhouettes of both cast animals unobscured.
@@ -1574,7 +1579,11 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       stone(1.188,3.193,3.192,3.754,shade,.307);
       pedestal([[4.942,2.786,2.779,.249,ash],[5.191,2.966,2.949,.201,grey],[5.392,2.481,2.417,.184,d]]);
       contact(0,0,3.736,3.636,5.564);
-      marks(.186,3.212,1.462,2.141,1.023,6,slate);
+      // Seat each line in the tapered granite face.
+      for(let j=0;j<6;j++){
+        const y=3.212+1.023*(.5-(j+.5)/6);
+        marks(.186,y,1.596-.307*(y-1.188)/3.754,2.141,1.023/6,1,slate);
+      }
       profiles([[5.562,.739,.657],[6.011,.693,.501,-.047,.071],[7.13,.481,.413,.063,.022],[7.986,.344,.313],[8.529,.469,.343],[8.837,.327,.238],[8.923,.161,.126]],c,23,.091);
       for(let j=-3;j<=3;j++)tube([[.107*j,7.943,.206],[.167*j,7.341,.369],[.219*j,6.289,.447],[.238*j,5.639,.493-.018*j*j]],.061,l,false,5,8);
       portrait([-.04,9.287,.103],.572,l,d);

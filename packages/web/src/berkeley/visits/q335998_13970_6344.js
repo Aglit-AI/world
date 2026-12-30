@@ -19,8 +19,8 @@
 // Partial visit. No implied access to staff, other galleries, stairs or lifts.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 const id='Q335998',name='National Palace Museum of Korea',kings='Kings of the Joseon Dynasty'
 const angle=Math.atan2(22.3,-.4),c=Math.cos(angle),s=Math.sin(angle)
 const stone='#d4c6b4',trim='#453d38',slate='#383d47',brass='#cda05b',ink='#24242b'

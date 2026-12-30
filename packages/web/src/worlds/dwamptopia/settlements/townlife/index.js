@@ -107,7 +107,7 @@ export function area(x, y, z, radius, spec) {
   if (G.mode !== 'play' || !(spec.mult > 0 || spec.amount > 0)) return;
   for (const n of G.npcs) if (open(n) && Math.hypot(n.x - x, n.z - z) <= radius + BODY && Math.abs(n.y - y) < radius + 3) blow(n, spec.heroId, spec.kind || 'normal', spec.mult, spec.amount, spec.element, x, z);
 }
-/** Something I threw met them (src/carry/impact.js). Soft, living things do not hurt. */
+/** Something I threw met them (src/mechanics/carry/impact.js). Soft, living things do not hurt. */
 function thrown(e) {
   if (!e || e.live || !open(e.npc)) return;
   const p = G.player.pos; blow(e.npc, activeHeroId(), 'proc', Math.min(1.4, 0.15 + (e.kg || 1) * (e.speed || 5) / 160), undefined, 'none', p.x, p.z);

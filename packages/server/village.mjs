@@ -1,5 +1,5 @@
 // World server: village.mjs
-// Villages that players found and build together on unclaimed land (rules: src/village/rules.js, kept by: village-store.mjs). Each channel has its
+// Villages that players found and build together on unclaimed land (rules: src/worlds/dwamptopia/settlements/village/rules.js, kept by: village-store.mjs). Each channel has its
 // own villages. Private rooms have none. Loaded by rooms.mjs.
 //
 // Client says:  vil {a, ...}
@@ -226,7 +226,7 @@ export function addVillages(SAY) {
 export function villageWelcome(room, p) {
   if (!room.world || !p.link) return;
   const r = realm(p.link.hub, room); if (!r) return;
-  if (!room.vilDeck) { room.vilDeck = true; (room.decks ||= []).push((x, z) => { for (const v of r.list.values()) for (const b of v.b) if (b.k === 'landing' && b.done && onDeck(b, x, z, 0.6)) return true; return false; }); }   // planks carry (src/sea/referee.js)
+  if (!room.vilDeck) { room.vilDeck = true; (room.decks ||= []).push((x, z) => { for (const v of r.list.values()) for (const b of v.b) if (b.k === 'landing' && b.done && onDeck(b, x, z, 0.6)) return true; return false; }); }   // planks carry (src/worlds/dwamptopia/geography/sailing/referee.js)
   const tag = tagOf(r, p);
   room.tell(p, { t: 'vil', a: 'all', l: [...r.list.values()].map((v) => view(r, v, tag)) });
   for (const [i, q] of r.raids) if (q.room === room) room.tell(p, { t: 'vil', a: 'raid', i, on: 1, x: q.x, z: q.z, s: Math.max(1, Math.round((q.until - Date.now()) / 1000)) });

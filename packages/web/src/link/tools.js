@@ -7,10 +7,10 @@
 import { HERO_IDS, WEATHER } from '../worlds/dwamptopia/content/data.js';
 import { HOMES } from '../worlds/dwamptopia/housing/home/catalog.js';
 import { PAINTS } from '../worlds/dwamptopia/housing/home/plot.js';
-import { KINDS } from '../creator/kinds.js';
-import { PALETTE } from '../creator/objects.js';
-import { LOOK_COLOURS, CUTS, PLACES } from '../creator/doc.js';
-import { CHOICES, NAME_MAX, SIZE } from '../pet/look.js';
+import { KINDS } from '../buildings/creator/kinds.js';
+import { PALETTE } from '../buildings/creator/objects.js';
+import { LOOK_COLOURS, CUTS, PLACES } from '../buildings/creator/doc.js';
+import { CHOICES, NAME_MAX, SIZE } from '../pets/look.js';
 import { published } from './check.js';
 
 export const NAME = 'aglitica-creator', VERSION = '1';

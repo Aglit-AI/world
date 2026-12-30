@@ -10,7 +10,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -256,7 +256,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   path([[-1.8,toe],[1.8,toe],[1.6,15.8],[-1.5,15.8]])
   // Three openings separated by rectangular, carved 60 x 50 cm piers.
   for(const s of sides){
-    wall(s*3.893,2.96,2.363,.526,H,H+2.15)
+    wall(s*3.893,2.96,2.363,.526,H,H+2.27)
     wall(s*.99,2.96,.6,.5,H,H+2.15)
     wall(s*4.82,0,.54,5.93,H,H+3.98)
     wall(s*1.62,-1.29,.4,3.4,H,H+3.82)

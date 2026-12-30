@@ -1,8 +1,8 @@
 import {bookSpines} from './bookSpines.js';
 // The south entrance is the single datum for plans, meshes, seats and collision.
 import * as T from 'three';
-import {box as solid,createStore,createSolids} from '../climb/solids.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {box as solid,createStore,createSolids} from '../mechanics/climb/solids.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {mcconePlans,point,rise,ids} from './mcconePlan.js';
 import {mcconeEdges,southPair} from './mcconeExterior.js';

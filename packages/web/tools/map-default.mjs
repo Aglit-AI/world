@@ -3,13 +3,13 @@
 //   node tools/map-default.mjs <world-land.json> --write    also make it the default (the old one is kept as default-map.prev.json)
 //   node tools/map-default.mjs --restore                       bring the previous default back
 // The file comes from More > Export as a file in the game. It is read as data only: size, kind, version, every height, surface and
-// thing are checked against the same limits as the live game (src/build/map.js), and what is written is the checked copy.
+// thing are checked against the same limits as the live game (src/buildings/construction/map.js), and what is written is the checked copy.
 import { readFileSync, writeFileSync, renameSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createMap, BUILD_LIMIT } from '../src/build/map.js';
+import { createMap, BUILD_LIMIT } from '../src/buildings/construction/map.js';
 
 const args = process.argv.slice(2), write = args.includes('--write'), restore = args.includes('--restore'), file = args.find((a) => !a.startsWith('--')), odd = args.find((a) => a.startsWith('--') && a !== '--write' && a !== '--restore');
-const at = (name) => fileURLToPath(new URL('../src/build/' + name, import.meta.url)), NOW = at('default-map.json'), PREV = at('default-map.prev.json');
+const at = (name) => fileURLToPath(new URL('../src/buildings/construction/' + name, import.meta.url)), NOW = at('default-map.json'), PREV = at('default-map.prev.json');
 const stop = (text) => { console.error(text); process.exit(1); };
 const read = (path) => { let raw; try { if (statSync(path).size > BUILD_LIMIT.bytes) stop('Too large: a land file has at most ' + BUILD_LIMIT.bytes + ' bytes.'); raw = JSON.parse(readFileSync(path, 'utf8')); } catch (err) { stop('Cannot read that file as a land file: ' + err.message); } const map = createMap(), r = map.load(raw); if (!r.ok) stop('Refused: ' + r.dropped.join(', ') + '.'); return { map, dropped: r.dropped }; };
 const tell = ({ map, dropped }) => {
@@ -24,5 +24,5 @@ if (restore) { if (!existsSync(PREV)) stop('There is no previous default to brin
 else {
   const next = read(file); console.log('The file fits:'); tell(next);
   if (!write) console.log('Nothing was changed. Add --write to make it the default.');
-  else { if (existsSync(NOW)) put(PREV, read(NOW).map); put(NOW, next.map); console.log('New worlds now start from this land. --restore brings the old one back. Commit src/build/default-map.json to keep it.'); }
+  else { if (existsSync(NOW)) put(PREV, read(NOW).map); put(NOW, next.map); console.log('New worlds now start from this land. --restore brings the old one back. Commit src/buildings/construction/default-map.json to keep it.'); }
 }

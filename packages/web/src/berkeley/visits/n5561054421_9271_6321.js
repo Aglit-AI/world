@@ -8,7 +8,7 @@ const site={
   id:'n5561054421',name:'Monopteros',center:[37.9754954,23.7238906],
   height:.67,bearing:0,outline,
   rooms:[['Limestone foundation',-4.05,-4.05,2,8.1],['Circular court',-2.05,-4.05,6.1,8.1]],
-  entries:[[0,4.05,2.4,0],[0,-4.05,2.4,PI]],
+  entries:[[0,4.01,2.4,0],[0,-4.01,2.4,PI]],
   palette:['#b9a58a','#ab987e','#c8b598','#baaa92','#d0bf9f','#a39382']
 }
 function build({block,rubble,pick,rand}){

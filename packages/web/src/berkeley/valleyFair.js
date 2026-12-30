@@ -3,13 +3,13 @@
 // https://www.flickr.com/photos/57343525@N04/11768214543
 // Dimensions, finishes and light response are estimates. No implied lift,
 // stair, shop access beyond Burberry, or traversable route beyond the two mapped branch limits.
-import {LANTERN} from '../anime/look/palette.js';
+import {LANTERN} from '../characters/look/palette.js';
 import * as T from 'three';
 import {valleyHall,valleyStudy,ceilingHeight as ceiling} from './valleyHall.js';
 import {coverDepth} from './valleyExtent.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 // OSM way 24221344 v35 (ODbL), also Overture 2026-12-16.0.

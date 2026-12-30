@@ -1,5 +1,5 @@
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {premium,isPremium,petsFree,priceCents} from '#game/pet/catalog.js';
+import {premium,isPremium,petsFree,priceCents} from '#game/pets/catalog.js';
 
 // The offline game host never needs a Stripe API key. A random purchase reference
 // connects a hosted Payment Link to a signed-in player without sending their name.

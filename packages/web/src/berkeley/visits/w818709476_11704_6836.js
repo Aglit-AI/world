@@ -118,6 +118,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   for(let i=0;i<52;i++){
     const t=i*PI/26
+    if(min(abs(4.22*sin(t)),abs(4.22*cos(t)))<2.11)continue
     lump(4.22*sin(t),4.22*cos(t),.05,.54,.09,.105,'#496552',-t)
   }
 }

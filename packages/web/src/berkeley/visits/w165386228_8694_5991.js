@@ -18,11 +18,13 @@ outline.forEach(([x,z],i)=>{
   }
 })
 
+const jambs=[]; for(const side of [-1,1])jambs.push([side*1.08,0,.23,.62],[side*1.08,-.62,.18,1.14])
 const furniture=[[-2.24,-1.71,1.26,1.35],[2.22,-1.71,1.26,1.35],[-2.24,-4.71,1.26,1.35],[2.22,-4.71,1.26,1.35],[7.99,-2.11,.78,3.3],[13.46,-12.67,3.78,1.15],[20.41,-12.9,4.12,1.8],[31.35,-12,2.11,2.8],[37.61,-7.31,2.41,1.12]]
 function layout({room,entry,block}){
   entry(0,0,2.16)
   for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
   for(const f of [...walls,...shell])block(...f)
+  for(const f of jambs)block(...f,2.7)
   for(const f of furniture)block(...f,1)
 }
 export function apply(data,frame,key,i,j){
@@ -81,6 +83,7 @@ function adapt(art,frame){
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,11.3,14,'smooth')
+    for(const f of jambs)hit(...f,2.7,2.7,"smooth")
     hit(0,-.1,2.4,.26,11.3,7.9,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1,1,'smooth')

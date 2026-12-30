@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {remnantGuide} from '../sky/remnants.js';
 import {t,locale} from '../../../i18n.js';
-import {examine} from '../../../speciesExam.js';
+import {examine} from '../../../journal/speciesExam.js';
 import {landmarks} from '../maps/planetMap.js';
 import {stellarProfile} from '../sky/starSurface.js';
 import {isNeutronStar,stellarName} from '../astronomy/stellarCatalog.js';

@@ -1,6 +1,6 @@
 // Only called for active ground flora. Each city page is a subset of the
 // IDs already eligible in the survey or grid. It never supplies a position.
-import {readPage} from '../../../speciesReader.js';
+import {readPage} from '../../../journal/speciesReader.js';
 import {inArea} from '../../../wildlife/distribution.js';
 import {season} from '../../../wildlife/activity.js';
 

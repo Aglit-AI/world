@@ -6,8 +6,8 @@
 // Public circulation and teaching spaces. No occupancy data. Inspected 2026-12-28.
 // https://www.openstreetmap.org/relation/6411209 (2024) counts 11 levels.
 import * as T from 'three';
-import {box as solid,createStore,createSolids,doorLeaf} from '../climb/solids.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {box as solid,createStore,createSolids,doorLeaf} from '../mechanics/climb/solids.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {G} from '../core.js';
 import {evansFaces,evansLevels,westCourtFace,moveWestPair,upperEntries,upperMotion} from './fittedHall.js';

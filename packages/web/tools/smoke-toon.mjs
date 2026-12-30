@@ -1,7 +1,7 @@
-// Executes src/toon.js against a stub of three.js (logic smoke test, no rendering).
+// Executes src/rendering/toon.js against a stub of three.js (logic smoke test, no rendering).
 // Run: node --import ./tools/stub/register.mjs tools/smoke-toon.mjs
 import * as THREE from 'three';
-import * as toon from '../src/toon.js';
+import * as toon from '../src/rendering/toon.js';
 const assert = (c, m) => { if (!c) { console.error('FAIL', m); process.exit(1); } };
 const a = toon.toonMat('#ff0000'), b = toon.toonMat('#ff0000'), c = toon.toonMat('#ff0000', { unique: true });
 assert(a === b && a !== c, 'toon cache'); assert(a.gradientMap === toon.toonGradient('soft3'), 'gradient shared');

@@ -60,7 +60,7 @@ function draw(T,root){
  const sides=[-1,1]
  for(const [x,z,w,d,h,t] of blocks)box(x,h/2,z,w,h,d,t)
  for(const [i,[x,z,w,d]] of slices.entries()){
-   box(x,4.83,z,w,.21,d+.003,slate)
+   box(x,4.83,z,w,.21,d,slate)
    box(x,-.11,z,w,.196,d+.002,slate)
    const n=Math.ceil(w/.49)
    for(let j=0;j<n;j++)box(x-w/2+(j+.5)*w/n,0,z,w/n-.011,.018,d-.009,tile(i,j))

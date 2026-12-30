@@ -334,7 +334,10 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       repeat(6,(i,t)=>{
         const a=2.75*cos(t),b=2*sin(t),h=2.14+.28*cos(t*2);
         B(a,h/2-.05,b,1.35,h+.1,.51,i%2?stone:'#92897b',-t+.2);
-        repeat(8,j=>B(a+(j-3.5)*.15*cos(t-.2),h-.05,b+(j-3.5)*.15*sin(t-.2),.16,.13+.11*cos(j*7+i),.51,stone,.2-t));
+        repeat(8,j=>{
+          const rise=.015+.055*cos(j*7+i);
+          if(rise>0)B(a+(j-3.5)*.15*cos(t-.2),h+rise/2-.005,b+(j-3.5)*.15*sin(t-.2),.149,rise+.01,.50,stone,.2-t);
+        });
         K(a,b,1.4,.56,h,.2-t);
       });
       break;

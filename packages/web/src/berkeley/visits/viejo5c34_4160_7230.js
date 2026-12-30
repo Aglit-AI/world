@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -25,7 +25,7 @@ export function apply(data,frame,key,i,j){
   const part=data.cells.get(Math.floor(a/128)+','+Math.floor(b/128))
   if(!part||part.sites.some(site=>site.id===id))return
   const ring=[world(-W,-D),world(0,-D),world(0,.02),world(W,.02),world(W,D),world(-W,D)]
-  const item={x:a,z:b,rim:[ring],size:4*W*D,lift:0,part:false}
+  const item={x:a,z:b,rim:[ring],size:k*k*W*(3*D-.02),lift:0,part:false}
   part.houses.push(item)
   const host={cell:part,h:item}
   const {h,cell}=host,state={}

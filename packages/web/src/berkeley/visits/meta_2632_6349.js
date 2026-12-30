@@ -5,7 +5,7 @@
 // OFM 20261220_080001_pt, OSM contributors. Geometry fitted, not surveyed.
 import * as T from 'three'
 import {handmade} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const id='meta-east-photo',name='Meta sign · 1 Hacker Way'
 const yaw=-.4,c=Math.cos(yaw),s=Math.sin(yaw)
 export function apply(data,frame,key,i,j){

@@ -19,7 +19,7 @@
 // travel, lobby extent, planting and furnishings are estimates. Only the
 // tour gathering room is modeled. Remaining building stays closed.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 

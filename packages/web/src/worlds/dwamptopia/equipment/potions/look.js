@@ -1,7 +1,7 @@
 // potions/look.js — the small bottle, the arm that lifts it, the throw, the glow and the sounds. All of it made in code.
 import * as THREE from 'three';
 import { G, emit } from '../../../../core.js';
-import { sfxOut } from '../../../../audio.js';
+import { sfxOut } from '../../../../audio/audio.js';
 import { headOf } from '../../../../net/heroes.js';
 
 const DRINK = 0.95;
@@ -28,7 +28,7 @@ function bottle(color, corked) {
 }
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 
-/** Lift a bottle to the mouth: with the right hand when the weapon is put away (src/gestures/), else with the left arm. Works on the run. */
+/** Lift a bottle to the mouth: with the right hand when the weapon is put away (src/mechanics/gestures/), else with the left arm. Works on the run. */
 export function sip(who, d) {
   const h = who.hum; sound('cork', who.pos);
   if (!h) { glow(who, d); return; }

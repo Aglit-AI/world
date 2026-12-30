@@ -6,7 +6,7 @@
 // pp27–29,34,38–39. North at right. Loggia, two-sided arcade, return
 // stair and Sala madornale only. Fit, section and display studies estimated.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 

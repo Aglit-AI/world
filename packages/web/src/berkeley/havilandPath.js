@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {addBench} from '../benches.js';
-import {box,round} from '../climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {box,round} from '../mechanics/climb/solids.js';
 import {credit} from './artCredits.js';
 import {artworks,registerCampusArt} from './publicArt.js';
 

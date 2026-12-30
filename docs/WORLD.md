@@ -42,11 +42,11 @@ The sky cracked once. The crack ran round the whole world, through sea and land,
 
 Joining takes two lines in `plots.js`: the import and the name in `LIST`. That opens the fog, lets the server accept heroes there, sets the gate and puts the button and the places on the map.
 
-**Quillrise** (`src/earth/quillrise/`) is the first: `x: -4000, z: -1800` on the old west coast of Windlea, box -90 to 1560 by -520 to 520, strait `{ x0: -2560, z0: -1290, x1: -2200, z1: -950 }`. Its height is `land.js`, what is built `blocks.js` (walls) and `tower.js`, `plaza.js`, `places.js` (looks), its wood `trees.js`, its camps, chests and animals `life.js`. Test it with `node src/earth/quillrise/check.mjs`.
+**Quillrise** (`src/worlds/dwamptopia/geography/lands/quillrise/`) is the first: `x: -4000, z: -1800` on the old west coast of Windlea, box -90 to 1560 by -520 to 520, strait `{ x0: -2560, z0: -1290, x1: -2200, z1: -950 }`. Its height is `land.js`, what is built `blocks.js` (walls) and `tower.js`, `plaza.js`, `places.js` (looks), its wood `trees.js`, its camps, chests and animals `life.js`. Test it with `node src/worlds/dwamptopia/geography/lands/quillrise/check.mjs`.
 
 ## One function for the ground
 
-`src/earth/` is plain data and arithmetic, with no three.js in these three files, so browser and server get the same numbers:
+`src/worlds/dwamptopia/geography/lands/` is plain data and arithmetic, with no three.js in these three files, so browser and server get the same numbers:
 
 - `outlines.js`: the old coasts, outlines written by hand from general geography as longitude and latitude, rough on purpose. No data set was copied.
 - `lands.js`: which coasts make which land, how far it drifted, its name, the open sea, places, level ground and paths.
@@ -79,7 +79,7 @@ A closed land is not empty land with a sign. It lies behind **the Hem Fog**, a b
 
 ## Boats and ice
 
-`src/sea/` (SEA.md) owns skiffs and freezing. It asks for land and water only through the functions above, so new lands need no change there.
+`src/worlds/dwamptopia/geography/sailing/` (SEA.md) owns skiffs and freezing. It asks for land and water only through the functions above, so new lands need no change there.
 
 Check: `node server/earthcheck.mjs`. A skiff at a calm sail takes about two minutes to Waxwick; a hero alone walks to Drumleaf over ice in a little over three.
 

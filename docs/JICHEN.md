@@ -21,5 +21,5 @@ player's own game only, as everywhere (see the limit in `POTIONS.md`).
 | Name, place, lines, the numbers | `src/worlds/dwamptopia/settlements/healer/who.js` |
 | Body and clothes | `src/worlds/dwamptopia/settlements/healer/look.js` |
 | Bench, kettle, rack | `src/worlds/dwamptopia/settlements/healer/place.js` |
-| Voice, things to ask, persona | `src/barks.js`, `src/talk/lines.js`, `server/voice/personas.mjs` |
+| Voice, things to ask, persona | `src/audio/barks.js`, `src/talk/lines.js`, `server/voice/personas.mjs` |
 | Checks | `server/healerchecks.mjs`, run by `node server/check.mjs PORT` |

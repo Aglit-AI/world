@@ -13,7 +13,7 @@ import {
   hashStr, makeRng, rand, makePool, heightAt, slopeAt, inWorld, enemyDef, enemyStats, checkCond, anyHeroAlive,
 } from '../../../core.js';
 import { ELEMENTS, STATUSES, CAMPS, BOSSES, TEMPLE } from '../content/data.js';
-import { toonMat, glowMat, outlineTree, part, mergeGeometries, canvasTexture, softDotTexture } from '../../../toon.js';
+import { toonMat, glowMat, outlineTree, part, mergeGeometries, canvasTexture, softDotTexture } from '../../../rendering/toon.js';
 import * as townfight from '../battles/townfight.js';
 import * as lowlands from './monsters/lowlands/index.js';
 import * as push from '../battles/push/index.js';
@@ -1084,7 +1084,7 @@ function sweep() {
 /** Silent removal (no drops). Safe to call from anywhere; the enemy is ignored by every system immediately. */
 export function despawn(enemy) { removeEnemy(enemy); }
 
-// ---- creatures the player brought to the own world (src/creator/creatures.js): e._made = their number, e._manner 0 calm | 1 spar, e._struck = somebody hit it
+// ---- creatures the player brought to the own world (src/buildings/creator/creatures.js): e._made = their number, e._manner 0 calm | 1 spar, e._struck = somebody hit it
 /** End its fight: it walks back to its place and heals. */
 export function settle(e) { if (e && e.alive && !e.removed && !e._dying && !e.external) { e._struck = false; if (e.aggro || e._atk) dropAggro(e); } }
 /** A bare figure for a picture or a ghost; give it back with putFigure. */
@@ -1903,7 +1903,7 @@ function updateEnemy(e, dt, px, py, pz) {
   let ty = e._flyer ? Math.max(gh, 0) + e.hover : e._amph ? Math.max(gh, -0.3) : gh;
   if (e._dive > 0) ty -= Math.max(0, e.hover - 0.7) * e._dive;
   e.y = e._flyer ? damp(e.y, ty, e._dive > 0 ? 16 : 6, dt) : damp(e.y, ty, 16, dt);
-  const air = push.fly(e, dt);                                  // thrown by a blow (src/push/)
+  const air = push.fly(e, dt);                                  // thrown by a blow (src/worlds/dwamptopia/battles/push/)
   if (air > 0) e.y = ty + air;
   updateVisual(e, dt, e._net ? Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) : dHero);
 }
@@ -2497,7 +2497,7 @@ export function init(ctx) {
   on('player:teleport', requestCalm);
   on('env:phase', onPhase);
   on('env:newDay', () => { scanT = 0; });        // bosses may be back
-  townfight.init();                               // townsfolk fight back / flee (src/townfight.js)
+  townfight.init();                               // townsfolk fight back / flee (src/worlds/dwamptopia/battles/townfight.js)
   ready = true;
 }
 

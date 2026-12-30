@@ -2,9 +2,9 @@
 // Gear at the door and what others see on a player: the strongest weapons and forged ones get in with the strength their materials
 // give and no more, and looks, weapon pictures and floats are cleaned. No sockets: takes about a second.
 import { prepare, readProfile } from './rules.mjs';
-import { WEAPONS } from '#game/data.js';
+import { WEAPONS } from '#game/worlds/dwamptopia/content/data.js';
 import { designWeapon } from '#game/worlds/dwamptopia/equipment/gearparts.js';
-import { addFit, cleanArms, cleanCast, cleanLooks } from '#game/wardrobe/relay.js';
+import { addFit, cleanArms, cleanCast, cleanLooks } from '#game/characters/wardrobe/relay.js';
 
 let failed = 0, passed = 0;
 const check = (name, ok, more = '') => { ok ? passed++ : failed++; console.log((ok ? '  ok    ' : '  FAIL  ') + name + (more !== '' ? '  [' + more + ']' : '')); };

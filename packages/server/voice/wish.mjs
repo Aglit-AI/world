@@ -1,10 +1,10 @@
 // World server — wish.mjs
 // Reads a wish about clothes ("make her coat dark green with gold trim") into the wardrobe's own form. The model is asked for lines of
 // "field = value" and nothing else counts: readForm keeps only fields this hero has and values from the fixed lists, and cleanLook
-// (src/wardrobe/look.js) checks the result once more, here and again in the page. No text of the model ever goes further than this file.
-import { EXTRAS, FIELDS, PARTS, PART_NAME, PLACES, SHAPES, TINT, cleanLook } from '#game/wardrobe/look.js';
-import { readWish } from '#game/wardrobe/words.js';
-import { PALETTE } from '#game/creator/objects.js';
+// (src/characters/wardrobe/look.js) checks the result once more, here and again in the page. No text of the model ever goes further than this file.
+import { EXTRAS, FIELDS, PARTS, PART_NAME, PLACES, SHAPES, TINT, cleanLook } from '#game/characters/wardrobe/look.js';
+import { readWish } from '#game/characters/wardrobe/words.js';
+import { PALETTE } from '#game/buildings/creator/objects.js';
 
 export const WISH_CHARS = 140;
 const LINES = 10;

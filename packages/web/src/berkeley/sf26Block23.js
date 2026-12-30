@@ -10,7 +10,7 @@
 // https://commons.wikimedia.org/wiki/File:Chase_Center_-_July_2019_(7561).jpg
 // Glazing rhythm, finishes, canopy depth, bench and planting sizes estimated.
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 
 const corners=[
   [37.7697352,-122.3865312], [37.7695317,-122.3865098],

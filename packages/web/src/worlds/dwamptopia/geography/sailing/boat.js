@@ -4,7 +4,7 @@
 // s = { v: m/s, turn: rad/s, sail: 0 furled .. 1 full, windYaw: where the wind blows, relative to the hull, t: seconds, up: 0..1 while it unfolds }
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 
 const LEN = 2.35, RINGS = 26, AROUND = 14;
 const mix = (a, b, k) => a + (b - a) * k, damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));

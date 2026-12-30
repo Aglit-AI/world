@@ -2,9 +2,9 @@
 // shapes/slime.js — being a slime. The figure is the pet's own (pet/model.js) in any look; this file only moves it.
 // It hops where a hero walks, stretches going up, spreads where it lands, and throws its whole body into every blow.
 // =============================================================================
-import { buildSlime, SCALE } from '../../../../pet/model.js';
+import { buildSlime, SCALE } from '../../../../pets/model.js';
 import { LOOKS } from '../../settlements/kevins/look.js';
-import { cleanLook } from '../../../../pet/look.js';
+import { cleanLook } from '../../../../pets/look.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 

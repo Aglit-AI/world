@@ -18,8 +18,8 @@ import * as shapes from './creatures/shapes/index.js';
 import { build, portrait, registerPerks } from './characters.js';
 import { signatures } from './battles/epic/signature.js';
 import { bossTravel } from './boss-travel.js';
-import '../../anime/opening.js';
-import '../../wardrobe/panel.js';
+import '../../characters/opening.js';
+import '../../characters/wardrobe/panel.js';
 
 // The island villagers and shops need to register before Dream Land's
 // game:start, including recovery. Globe rooms have their own residents.

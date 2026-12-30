@@ -8,10 +8,10 @@
 // loading, research and staff areas. No real collection images reproduced.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {bindVisitSlab} from '../terrain.js'
-import {hasWalk} from '../streetLight.js'
+import {hasWalk} from '../../worlds/earth/streets/streetLight.js'
 
 const id='magnes',name='The Magnes Collection of Jewish Art and Life'
 const source='https://magnes.berkeley.edu/wp-content/uploads/2024/01/Magnes-Rental-SpacesFees-10-5-2023.pdf#page=3'

@@ -5,7 +5,7 @@ import { takeFigure, poseFigure, putFigure } from '../enemies.js';
 import { wyndlass, warden } from '../../battles/worldboss/figures.js';
 import { build as sebowl } from '../../battles/worldboss/sebowl/body.js';
 import * as tree from '../../battles/worldboss/treelliot/body.js';
-import { toonMat, addOutline } from '../../../../toon.js';
+import { toonMat, addOutline } from '../../../../rendering/toon.js';
 import { build as bell, henGeo } from '../../battles/worldboss/bellbody.js';
 import { ground } from '../../battles/worldboss/arena.js';
 import { limbed } from './limbs.js';

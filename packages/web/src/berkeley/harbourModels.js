@@ -200,7 +200,7 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
             return radial(twist+a,r,b+5.94+5*t+.245*sin(10*t+theta+a));
           });
           tube(p,.024,['#0574ec','#4097fc','#0f66cf'][j],false,5,28);
-          for(const k of [0,14,27])beam([0,p[k][1],0],p[k],.016,steel,.013,5);
+          for(const k of [0,14,27])beam([0,Math.min(p[k][1],b+10.93),0],p[k],.016,steel,.013,5);
         });
         post(0,0,.16,b+10.96);
       }
@@ -307,6 +307,7 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       });
       disk(0,0,5.34,.81,.047,amber);
       oval(0,6.19,0,.119,.226,.112,'#fff2ba');
+      contact(0,0,1.363,1.363,.982);
       post(0,0,.532,4.85);
       break;
     }

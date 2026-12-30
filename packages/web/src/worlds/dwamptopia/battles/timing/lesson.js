@@ -4,7 +4,7 @@
 // Her blows go through the same doors as any enemy's (cue + defend), so what works on her works in a fight.
 import * as THREE from 'three';
 import { G, on, emit, heightAt } from '../../../../core.js';
-import { toonMat, part, mergeGeometries, outlineTree, canvasTexture } from '../../../../toon.js';
+import { toonMat, part, mergeGeometries, outlineTree, canvasTexture } from '../../../../rendering/toon.js';
 import { keyName } from './hud.js';
 import { clear } from './clear.js';
 

@@ -1,7 +1,7 @@
 import {preserved} from './handmade.js';
 import {packagedFacades} from './surveyAssets.js';
 import {captureDraws,affected,swapped,validateDraw} from './previewParts.js';
-import {decode} from '../worlds/earth/architecture/facadeAppearance.js';
+import {decode} from '../buildings/architecture/facadeAppearance.js';
 import {hasPlan} from './reviewed/campus.js';
 // Pin packaged clients to their release. Only the loopback Dev server
 // exposes a changing file. Never poll the CDN or request the private study.

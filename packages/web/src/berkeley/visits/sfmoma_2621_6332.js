@@ -13,8 +13,8 @@
 // finishes, stage heights and chair pitch estimated. No seasonal installation,
 // public connection through the core, F2 route or exterior stairs claimed.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {roomContains} from '../../maps/submaps/access.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 

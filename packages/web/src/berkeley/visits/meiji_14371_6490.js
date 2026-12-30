@@ -12,7 +12,7 @@
 // OpenFreeMap 20261220 z14/14371/6490. Leave both wings, road, path, garden,
 // Heisei and its South Gate alone. No public portal or indoor map.
 import {handmade} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 
 export function apply(data,frame,key,i,j){
   if(i!==14371||j!==6490)return

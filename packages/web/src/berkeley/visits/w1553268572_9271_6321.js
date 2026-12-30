@@ -153,8 +153,10 @@ function draw(T,root){
     for(let i=0;i<6;i++)box(x*i/5,4.07-i*.14,-9.04+(z+9.04)*i/5,.09+i*.066,.148,.469,tile(),0,Math.PI/2-a,-.386)
   }
   for(const t of q){
-    box(t*.33,1.53,-10.63,.59,1.78,.134,wood)
-    for(let j=0;j<5;j++)box(t*.33,.928+j*.278,-10.63,.385,.227,.163,0x587383)
+    for(const side of q)box(t*.33+side*.244,1.53,-10.63,.102,1.78,.134,wood)
+    box(t*.33,.72725,-10.63,.386,.1745,.134,wood)
+    box(t*.33,2.28675,-10.63,.386,.2665,.134,wood)
+    for(let j=0;j<4;j++)box(t*.33,1.067+j*.278,-10.63,.386,.051,.134,wood)
     arch(t*.33,2.204,-10.72,.23,wood)
     box(t*.71,1.524,-10.693,.127,1.99,.225,white)
   }
@@ -167,6 +169,14 @@ function draw(T,root){
       box(.41*Math.cos(a),2.988,z+.41*Math.sin(a),.058,.096,.192,gold,0,-a)
       if(!(j%2))box(.41*Math.cos(a),3.122,z+.41*Math.sin(a),.074,.204,.074,0xffe7a2)
     }
+  }
+  const glass=new T.MeshBasicMaterial({color:0x9dc0cf,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
+  const pane=new T.PlaneGeometry(.386,.227)
+  for(const t of q)for(let j=0;j<5;j++){
+    const light=new T.Mesh(pane,glass)
+    light.position.set(t*.33,.928+j*.278,-10.63)
+    light.userData={glass:true,lightSource:false}
+    root.add(light)
   }
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.94}),parts.length)
   parts.forEach(([m,t],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(t))})

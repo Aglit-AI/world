@@ -2,10 +2,10 @@
 // https://hewittseattle.com/project/via6/ and https://www.gglo.com/project/via6/
 // Two distinct footprints above one podium. The surveyed podium roof is ~55 m,
 // tower decks ~108 m and service cores ~115 m in the 2021 point cloud.
-import {install} from '../seattleFronts.js'
+import {install} from '../../worlds/earth/regions/us/seattle/seattleFronts.js'
 
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 
 // Commercial Brokers Association Via6 v14 (Jan 2025), pp 2,4. Only the

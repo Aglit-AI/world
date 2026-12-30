@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- Pose and costume stage: the real Humanoid + anime body on a plain floor, driven by hand.
+     __st.show(heroId) · __st.play(anim, {speed, time, stow, kite, dur}) · __st.sheet([[hero, anim, time, view, opts]…]) draws a contact sheet. -->
+<html><head><meta charset="utf-8"><title>Hero stage</title><style>html,body{margin:0;background:#bcd8ee;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { G, C } from '../../core.js';
+import { HEROES } from '../../worlds/dwamptopia/content/data.js';
+import { buildHumanoid } from '../player.js';
+import { createVrmHero, whenSkinned } from '../vrmhero.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#bcd8ee'); const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight('#eaf6ff', '#8fbf74', 1.5)); const sun = new THREE.DirectionalLight('#fff1d2', 2.4); sun.position.set(3, 6, 5); scene.add(sun);
+const floor = new THREE.GridHelper(12, 24, '#6a8a5a', '#9ab88a'); scene.add(floor);
+const plane = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshLambertMaterial({ color: '#a8cf8a' })); plane.rotation.x = -Math.PI / 2; plane.position.y = -0.004; scene.add(plane);
+G.three.renderer = r; G.three.camera = cam; G.three.scene = scene;
+const H = {};
+const SP = { walk: 1.6, run: C.WALK_SPEED, sprint: C.SPRINT_SPEED };
+const ACT = (id, a) => a === 'charged' ? HEROES[id].charged : a === 'skill' ? HEROES[id].skill : a === 'ult' ? HEROES[id].ult : HEROES[id].normal[+a[1] - 1];
+const st = window.__st = { H, r, scene, cam, HEROES,
+  async load(id) { if (H[id]) return H[id]; const h = createVrmHero(id, HEROES[id].model, buildHumanoid(HEROES[id].model)); h.root.visible = false; scene.add(h.root); H[id] = h; await whenSkinned(id); h.root.visible = false; return h; },
+  /** Run `anim` from a clean idle up to `time` seconds. */
+  pose(id, anim, time, o = {}) { const h = H[id]; const sp = SP[anim] || 0; h.handStow = 0;
+    if (h.weapon) { const stow = !!o.stow; if (h.stowed !== stow) st.stow(h, stow); }
+    h.motion.fwd = sp; h.motion.up = 0; h.root.position.set(0, 0, 0); h.setAnim('idle', { restart: true }); for (let i = 0; i < 30; i++) h.update(1 / 60, 0);
+    const act = /^n\d|charged|skill|ult/.test(anim) ? ACT(id, anim) : null; h.setAnim(anim, act ? { restart: true, dur: act.dur } : { restart: true });
+    const n = Math.max(1, Math.round(time * 60)); for (let i = 0; i < n; i++) h.update(time / n, anim === 'climb' ? 0.6 : anim === 'swim' ? (o.speed === undefined ? 0.65 : o.speed) : sp / C.SPRINT_SPEED); return h; },
+  stow(h, on) { h.stowed = on; const o = h.weapon.obj, k = h.k; o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1);
+    if (h.weapon.type === 'focus') { h.focusMount.add(o); if (on) { o.position.set(0.5 * k, 0.05 * k, -0.42 * k); o.scale.setScalar(0.7); } return; }
+    if (!on) { (h.weapon.type === 'bow' ? h.handL : h.handR).add(o); return; } h.backMount.add(o);
+    if (h.weapon.type === 'sword') { o.rotation.z = 2.55; o.position.set(0.22 * k, 0.32 * k, 0); } else if (h.weapon.type === 'glaive') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); } else { o.rotation.set(0, Math.PI / 2, 0.5); o.position.set(0, 0.04 * k, -0.03 * k); } },
+  look(view, h, zoom = 1) { const c = h ? h.height * 0.52 : 0.85, d = 4.6 / zoom, a = { front: 0.0, q: 0.6, side: Math.PI / 2, back: Math.PI, ql: -0.7, bq: Math.PI - 0.6 }[view] ?? +view; cam.position.set(Math.sin(a) * d, c + 0.35, Math.cos(a) * d); cam.lookAt(0, c + (zoom > 2 ? 0.55 : 0), 0); cam.updateMatrixWorld(); },
+  /** cells: [hero, anim, time, view, opts] */
+  async sheet(cells, cols = 6, cw = 260, ch = 330) { for (const c of cells) await st.load(c[0]); const rows = Math.ceil(cells.length / cols); r.setSize(cols * cw, rows * ch); r.setScissorTest(true); r.autoClear = true; cam.aspect = cw / ch; cam.updateProjectionMatrix();
+    cells.forEach(([id, anim, t, view = 'q', o = {}], i) => { for (const k in H) H[k].root.visible = k === id; const h = st.pose(id, anim, t, o); h.root.visible = true; st.look(view, h, o.zoom || 1); if (o.up) cam.position.y += o.up; const x = (i % cols) * cw, y = (rows - 1 - Math.floor(i / cols)) * ch; r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch); r.render(scene, cam); }); r.setScissorTest(false); return rows * ch; },
+};
+/** Foot slip: walk the figure over the floor and measure how fast a planted foot moves (m/s) and how deep it sinks. */
+st.slip = (id, anim, speed) => { const h = H[id], b = h.skin.bones, v = new THREE.Vector3(), L = {}; let sum = 0, n = 0, low = 9; h.root.position.set(0, 0, 0); h.setAnim('idle', { restart: true }); h.update(1 / 60, 0); h.setAnim(anim, { restart: true });
+  for (let i = 0; i < 400; i++) { h.root.position.z += speed / 120; h.update(1 / 120, speed / C.SPRINT_SPEED); h.root.updateMatrixWorld(true);
+    for (const k of ['leftToes', 'rightToes']) { v.setFromMatrixPosition(b[k].matrixWorld); const o = L[k]; if (i > 160) { low = Math.min(low, v.y); if (o && v.y < o.base + 0.018 && o.y < o.base + 0.018) { sum += Math.abs(v.z - o.z) * 120; n++; } } L[k] = { z: v.z, y: v.y, base: o ? Math.min(o.base, v.y) : v.y }; } }
+  h.root.position.set(0, 0, 0); return { planted: +(n / 480).toFixed(2), slip: +(sum / Math.max(1, n)).toFixed(2), toeMin: +low.toFixed(3), rest: +(h.skin.toeY * h.skin.scale).toFixed(3) }; };
+st.ready = true;
+</script></body></html>

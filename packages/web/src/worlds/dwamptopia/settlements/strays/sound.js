@@ -1,6 +1,6 @@
 // strays/sound.js: the voices of Kaya and Toro, made in code into the game's own effects; silent until sound runs.
 import { G } from '../../../../core.js';
-import * as audio from '../../../../audio.js';
+import * as audio from '../../../../audio/audio.js';
 
 let buf = null;
 function noise(ac) { if (buf && buf.sampleRate === ac.sampleRate) return buf; buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return buf; }

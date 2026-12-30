@@ -8,7 +8,7 @@
 // https://cyberjapandata.gsi.go.jp/xyz/nendophoto2017/18/229736/104097.png
 import * as T from 'three'
 import {pave} from '../pavement.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 
 const ring=[[2103,403],[2110,414],[2114,430],[2113,447],[2108,464],
   [2099,486],[2088,502],[2074,517],[2059,526],[2046,526],[2035,522],

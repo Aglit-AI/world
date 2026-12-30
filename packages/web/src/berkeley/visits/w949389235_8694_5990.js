@@ -134,7 +134,7 @@ function build(T,root,street){
     const t=Math.PI*(j+.5)/25
     box(1.66*Math.cos(t),3.87+1.66*Math.sin(t),.82,.225,.216,.39,pick(),t)
   }
-  box(0,5.25,0,.037,1.22,.037,0x31291e)
+  box(0,5.34,0,.037,1.40,.037,0x31291e)
   box(0,4.62,0,.26,.291,.26,0xffdf9b)
   for(const y of [4.44,4.8])box(0,y,0,.39,.079,.39,0x39312b)
   for(const x of [-.14,.14])for(const z of [-.14,.14])box(x,4.62,z,.034,.37,.034,0x362e27)

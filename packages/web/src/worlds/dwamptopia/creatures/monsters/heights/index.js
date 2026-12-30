@@ -6,7 +6,7 @@
 // =============================================================================
 import { G, on, emit, heightAt, enemyStats } from '../../../../../core.js';
 import { ITEMS } from '../../../content/data.js';
-import { spawn, kill, shake } from '../../../../../fx.js';
+import { spawn, kill, shake } from '../../../../../rendering/fx.js';
 import { resolveCircle } from '../../../geography/world.js';
 import * as heroes from '../../../../../net/heroes.js';
 import { burst, anySeed } from '../../../equipment/loot/table.js';

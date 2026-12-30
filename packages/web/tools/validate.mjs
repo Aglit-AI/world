@@ -1,7 +1,7 @@
 // Data + core integrity check. Run: node tools/validate.mjs   (exit code 1 on any error)
-import * as D from '../src/data.js';
+import * as D from '../src/worlds/dwamptopia/content/data.js';
 import * as core from '../src/core.js';
-import '../src/earth/shape.js';   // the lands beyond the island: some camps stand there
+import '../src/worlds/dwamptopia/geography/lands/shape.js';   // the lands beyond the island: some camps stand there
 const errs = [], warn = [];
 const E = (m) => errs.push(m), W = (m) => warn.push(m);
 const refOk = (ref) => { const { kind, id } = core.parseRef(ref); return kind === 'item' ? !!D.ITEMS[id] : kind === 'weapon' ? !!D.WEAPONS[id] : kind === 'relic' ? !!D.RELICS[id] : kind === 'recipe' ? !!D.RECIPES[id] : true; };
@@ -40,7 +40,7 @@ for (const id in D.NPCS) { const n = D.NPCS[id]; for (const t of n.talk) if (!D.
   const files = [], walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) files.push(p); } }; walk(path.join(root, 'src'));
   const vil = fs.readFileSync(path.join(root, 'src/worlds/dwamptopia/settlements/villagers.js'), 'utf8'), folk = (vil.match(/const FOLK = \{([\s\S]*?)\n\};/) || [])[1] || '', bodied = new Set();
   for (const m of folk.matchAll(/^\s{2}([a-z0-9_]+):\s*\{/gm)) bodied.add(m[1]);
-  const named = new Map(); for (const id in D.NPCS) if (!D.NPCS[id].hero) named.set(id, 'src/data.js');
+  const named = new Map(); for (const id in D.NPCS) if (!D.NPCS[id].hero) named.set(id, 'src/worlds/dwamptopia/content/data.js');
   for (const f of files) { const s = fs.readFileSync(f, 'utf8'), rel = path.relative(root, f);
     for (const m of s.matchAll(/registerVillager\(\s*['"]([a-z0-9_]+)['"]/g)) bodied.add(m[1]);
     for (const m of s.matchAll(/\bNPCS\.([a-z0-9_]+)\s*=\s*\{([\s\S]{0,400})/g)) if (!/\bhero\s*:/.test(m[2].split(/\n\s*\};/)[0])) named.set(m[1], rel); }

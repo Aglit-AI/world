@@ -5,10 +5,10 @@
 // https://regents.universityofcalifornia.edu/regmeet/mar05/103.pdf pp2–3
 // Public rock garden and ground entry only. Keep the collection, stairs,
 // offices and teaching rooms outside the partial plan.
-import {round} from '../../climb/solids.js'
+import {round} from '../../mechanics/climb/solids.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 const id='uc-davis-eps',name='Earth and Physical Sciences'
 const sides=[-1,1],gap=2.2,H=4,pale='#d2cbbe',white='#f2f0e8'
@@ -57,7 +57,7 @@ export function apply(data,frame,key,i,j){
     return r.some(([a,b],n)=>{
       const [h,k]=r[(n+1)%r.length]
       return Math.max(a,h)>=-4.6&&Math.min(a,h)<=4.6&&
-        Math.max(b,k)>=-7.1&&Math.min(b,k)<=4.7
+        Math.max(b,k)>=-8.1&&Math.min(b,k)<=4.7
     })
   }
   if(holes.some(overlaps))return
@@ -270,12 +270,12 @@ function visit(world,local,shell,holes,yaw,c,s,cx,cz){
   // One sampled plaza grid, with both the walk and the paving using the
   // same triangle diagonal. Feather back into the district at the edges.
   const grid=new Map()
-  const plaza=(x,z)=>Math.abs(x)<=4&&z>=-7&&z<=0
+  const plaza=(x,z)=>Math.abs(x)<=4&&z>=-8&&z<=0
   function level(x,z){
     const key=x+100*z
     if(!grid.has(key)){
       const g=ground(...world(x,z))
-      const f=Math.max(0,Math.min(1,(4-Math.abs(x)),(7+z)/3))
+      const f=Math.max(0,Math.min(1,(4-Math.abs(x)),(8+z)/4))
       grid.set(key,g+.015+(base-g-.015)*f)
     }
     return grid.get(key)
@@ -297,13 +297,13 @@ function visit(world,local,shell,holes,yaw,c,s,cx,cz){
       update()
       if(garden.some(p=>(px-p.a)**2+(pz-p.b)**2<p.r**2))return true
       if(lower.some(p=>contains(p,x,z))||leaves.some(p=>contains(p,x,z)))return true
-      if(Math.abs(x)<gap/2&&z>=-7&&z<track)return false
+      if(Math.abs(x)<gap/2&&z>=-8&&z<track)return false
       return inside(shell,x,z)&&!inside(outline,x,z)&&!holes.some(r=>inside(r,x,z))
     },
     walkAt(px,pz){
       if(base==null)return
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>4.5||z>4.5||z< -7)return
+      if(Math.abs(x)>4.5||z>4.5||z< -8)return
       update()
       if(inside(outline,x,z))return base
       if(plaza(x,z))return grade(x,z)
@@ -339,16 +339,16 @@ function visit(world,local,shell,holes,yaw,c,s,cx,cz){
       // same diagonal and vertex heights as the mesh and walkAt.
       const [fx,fz]=world(0,2.25),floor=base+offset.y
       store.add(solid(offset.x+fx,offset.z+fz,4.5,2.25,yaw,floor-.16,floor,'roof'))
-      const [px,pz]=world(0,-3.5)
+      const [px,pz]=world(0,-4)
       let low=Infinity,high=-Infinity
-      for(let x=-4;x<=4;x++)for(let z=-7;z<=0;z++){
+      for(let x=-4;x<=4;x++)for(let z=-8;z<=0;z++){
         const h=level(x,z)+offset.y
         low=Math.min(low,h);high=Math.max(high,h)
       }
-      store.add(solid(offset.x+px,offset.z+pz,4,3.5,yaw,low-.22,high,'roof',{
+      store.add(solid(offset.x+px,offset.z+pz,4,4,yaw,low-.22,high,'roof',{
         sampleTop(X,Z){
           const [x,z]=local(X-offset.x,Z-offset.z)
-          return offset.y+grade(Math.max(-4,Math.min(4,x)),Math.max(-7,Math.min(0,z)))
+          return offset.y+grade(Math.max(-4,Math.min(4,x)),Math.max(-8,Math.min(0,z)))
         }
       }))
       // Keep an already clear pose. Only rebind a conflicting panel,
@@ -384,7 +384,7 @@ function visit(world,local,shell,holes,yaw,c,s,cx,cz){
         tri(point(...a,y),point(...d,y),point(...v,y),'#8d8981')
         tri(point(...a,y+H),point(...v,y+H),point(...d,y+H),white)
       }
-      if(ground)for(let x=-4;x<4;x++)for(let z=-7;z<0;z++){
+      if(ground)for(let x=-4;x<4;x++)for(let z=-8;z<0;z++){
         if(!plaza(x+.5,z+.5))continue
         const p=(u,v)=>point(u,v,level(u,v))
         const color=(x+z)%3?pale:'#aaa194'

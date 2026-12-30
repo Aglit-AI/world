@@ -1,5 +1,5 @@
 // hours/clock.js — bodies whose own clock can run slowly, the moments they leave behind, and one practice yard in motion (HOURS.md).
-// Built on the solver of the inventions (src/invent/physics.js), which stays as it is. Pure: the server and a game alone both run it.
+// Built on the solver of the inventions (src/worlds/dwamptopia/equipment/invent/physics.js), which stays as it is. Pure: the server and a game alone both run it.
 import { World, Body, GRAV, STEP, rot, qMul, qInv, qNorm, qAxis, cross } from '../../equipment/invent/physics.js';
 import { Machine } from '../../equipment/invent/machine.js';
 import { build } from '../../equipment/invent/plans.js';

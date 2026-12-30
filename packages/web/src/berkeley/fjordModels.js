@@ -660,6 +660,9 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
     case 'fjord-2527030644':{
       frame(0,0,-1.991);
       bed(0,0,1.34,1.14,.154,slate);
+      contact(0,0,1.21,.82,1.488,0,.154);
+      contact(0,0,.94,1.074,1.488,0,.154);
+      contact(0,0,.914,.812,1.5915,0,1.4705);
       quarry(0,0,.137,1.269,1.351,1.118,ash,.831,.113);
       block(0,1.531,0,.914,.121,.812,green);
       block(0,.911,.54,.854,.224,.052,grey);
@@ -706,6 +709,8 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       const t=-.464;
       frame(0,0,t);
       bed(0,0,1.547,1.41,.23,ash);
+      contact(0,0,.94,.67,4.294,0,.23);
+      contact(0,0,.81,.802,4.294,0,.23);
       loft([oct(.227,.529,.441,.082),oct(4.294,.471,.401,.064),oct(4.598,.356,.355,.045)],shade,[ash,grey,shade,lightStone]);
       for(let j=0;j<5;j++)bar([-.351+.171*j,.296,.445],[-.314+.154*j,4.291,.405],.027,.027,gneiss);
       const ribs=[[-1.86,6.068,.263],[-1.571,6.761,-.343],[-.917,7.174,.127],[-.664,7.749,-.021],[.121,8,-.041],[.798,7.531,-.317],[1.139,7.269,.206],[1.834,6.662,-.098],[2.18,5.81,.228]];
@@ -802,6 +807,7 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,-2.555);
       bed(0,0,1.315,1.234,.129,slate);
       pedestal([[.129,1.163,1.161,.221,gneiss],[.35,1.034,1.037,2.035,shade],[2.385,1.087,1.077,.115,grey],[2.5,.9,.9,.115,green]]);
+      contact(0,0,1.034,1.037,2.385,0,.35);
       glyphs('ALEXANDER',0,1.961,.523,.116,slate);
       glyphs('KIELLAND',0,1.751,.523,.124,slate);
       const s=.367,{p,h,legs,arm}=sitter([0,3.929,.001],s,green,oxide,.086,.142,1.099,-1.597);

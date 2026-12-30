@@ -1,6 +1,6 @@
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {handmade} from './handmade.js';
 

@@ -6,7 +6,7 @@
 // OpenFreeMap 20261220_080001_pt. 2F approach right of the display.
 // Estimated bay, materials and lobby limits. No access beyond the arrival area.
 import {C,G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {handmade} from '../handmade.js'
 
 const id='udx2267',name='秋葉原UDX · Akihabara UDX',entryId=id+'-bridge'

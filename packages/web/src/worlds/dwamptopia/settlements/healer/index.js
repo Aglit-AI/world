@@ -6,7 +6,7 @@
 // =============================================================================
 import { G, on, emit, reservedZones, gatherNodes, heroStats } from '../../../../core.js';
 import { NPCS, DIALOGUES } from '../../content/data.js';
-import { setJob } from '../../../../gestures/jobs.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
 import { healed } from '../../equipment/potions/look.js';
 import { JICHEN, HEAL_US, WORDS } from './who.js';
 import { MODEL, dress } from './look.js';

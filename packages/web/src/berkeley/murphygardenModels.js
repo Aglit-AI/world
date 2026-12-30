@@ -40,8 +40,28 @@ function gardenBase(g,round){
 // from front and oblique profiles, retaining the air between three feet.
 function flower(g,y){
   const steel=0x28272b,edge=0x49484b;
-  function sheet(fn,n,m){
-    g.grid(n,m,(u,v)=>fn(u,v),steel);
+  function sheet(fn,n,m,tapered=false){
+    if(!tapered)g.grid(n,m,fn,steel);
+    else{
+      // The rear blade narrows to one vertex at each end.
+      g.ink(steel);
+      let prev;
+      for(let i=0;i<=n;i++){
+        const row=[];
+        for(let j=0;j<=m;j++){
+          if(j&&(i===0||i===n))row.push(row[0]);
+          else{
+            row.push(g.vertices.length/3);
+            g.vertex(...fn(i/n,j/m));
+          }
+          if(i&&j){
+            if(i<n)g.indices.push(prev[j-1],row[j-1],row[j]);
+            if(i>1)g.indices.push(prev[j-1],row[j],prev[j]);
+          }
+        }
+        prev=row;
+      }
+    }
     for(const k of [0,1]){
       const rail=[];
       for(let i=0;i<=n;i++)rail.push(fn(i/n,k));
@@ -56,7 +76,7 @@ function flower(g,y){
   },30,8);
   // A folded rear blade and a crescent project out of the central weld.
   sheet((u,v)=>[-.075+.19*u+(.36-.07*u)*v*Math.sin(Math.PI*u),y+1.51*u,
-    -.721+.82*u+.49*v*Math.sin(Math.PI*u)],30,9);
+    -.721+.82*u+.49*v*Math.sin(Math.PI*u)],30,9,true);
   sheet((u,v)=>[.661-.392*Math.sin(Math.PI*u)+.014*v,y+1.446*u,
     .322-(.055+.56*Math.sin(Math.PI*u))*v],30,9);
   const hub=[.056,y+.568,.046];

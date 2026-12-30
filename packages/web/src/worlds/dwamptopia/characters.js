@@ -2,8 +2,8 @@
 import { G, emit, heroStats } from '../../core.js';
 import { HEROES } from './content/data.js';
 import { loadoutLock } from './equipment/loadout.js';
-import { registerCompanions } from '../../mount/perks.js';
-import { faceOf } from '../../anime/portraits.js';
+import { registerCompanions } from '../../mechanics/mount/perks.js';
+import { faceOf } from '../../characters/portraits.js';
 import { KINDS, KIND } from './creatures/shapes/kinds.js';
 import { cleanShape } from './creatures/shapes/ids.js';
 import { makeAvatar } from './creatures/shapes/avatar.js';
@@ -39,7 +39,7 @@ export function portrait(id = G.world.shape?.s) {
   if (!photos.has(id) && !takingPhoto && G.mode === 'play' && G.world.shape?.s === id) {
     takingPhoto = true;
     const shape = cleanShape(G.world.shape);
-    import('../../creator/photo.js').then(({ photographFigure }) => {
+    import('../../buildings/creator/photo.js').then(({ photographFigure }) => {
       const a = makeAvatar(shape, G.three.scene, { portrait: true });
       const end = performance.now() + 12000;
       function shoot() {

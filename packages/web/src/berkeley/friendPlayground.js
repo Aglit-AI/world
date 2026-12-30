@@ -2,7 +2,7 @@
 // https://www.sfzoo.org/visit-the-zoo/rides-attractions/
 // https://scientificartstudio.wordpress.com/2013/04/25/a-new-playground-for-san-francisco-zoo-design-phase/
 // Estimated layout and dimensions. Keep the surrounding zoo paths open.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import * as T from 'three';
 
 export function friendSite(site,frame,inside){

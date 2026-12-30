@@ -2,7 +2,7 @@
 // Festival guide R6 and R7 pp 05–06, school facilities gallery. See private receipt.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 const a=-.052,c=Math.cos(a),s=Math.sin(a),H=3.9,PI=Math.PI
 const plaster='#ede7d9',oak='#c5925f',iron='#45545a',white='#fffaea',green='#305653'

@@ -1,13 +1,13 @@
 // World server — craftcheck.mjs:  node server/craftcheck.mjs [port]
-// Making, mending and breaking in a shared world (src/craft/referee.js), against a real server. A few seconds.
+// Making, mending and breaking in a shared world (src/worlds/dwamptopia/equipment/craft/referee.js), against a real server. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES, HERO_IDS } from '#game/data.js';
-import { HUNT_CAMPS } from '#game/huntdata.js';
+import { HEROES, HERO_IDS } from '#game/worlds/dwamptopia/content/data.js';
+import { HUNT_CAMPS } from '#game/worlds/dwamptopia/creatures/huntdata.js';
 import { designWeapon, designCost } from '#game/worlds/dwamptopia/equipment/gearparts.js';
-import { FOUND, FIRST } from '#game/craft/recipes.js';
-import { repairOf, refundOf } from '#game/craft/table.js';
-import { OVER } from '#game/craft/referee.js';
+import { FOUND, FIRST } from '#game/worlds/dwamptopia/equipment/craft/recipes.js';
+import { repairOf, refundOf } from '#game/worlds/dwamptopia/equipment/craft/table.js';
+import { OVER } from '#game/worlds/dwamptopia/equipment/craft/referee.js';
 import { PROTOCOL, NET, HIT_KINDS, PF, encodeState } from '#game/net/protocol.js';
 
 const PORT = Number(process.argv[2] || 8788), ORIGIN = 'http://127.0.0.1:' + PORT, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

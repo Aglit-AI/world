@@ -163,7 +163,9 @@ function draw(T,root){
   }
   for(const [x,w,d] of [[-5.2,11.3,5.07],[6.98,13.14,6.54]]){
     box(x,8.47,-d/2,w,.46,d+.68,wood)
-    for(let i=0;i<w;i+=.25)for(const t of [-1,1]){
+    const n=Math.ceil(w/.25)
+    for(let j=0;j<n;j++)for(const t of [-1,1]){
+      const i=.1295+j*(w-.259)/(n-1)
       box(x-w/2+i,9.1,-d/2+t*d/4,.254,.17,d*.61,pick(tile),0,0,t*.36)
       box(x-w/2+i,9.68,-d/2,.259,.191,.255,pick(tile))
     }

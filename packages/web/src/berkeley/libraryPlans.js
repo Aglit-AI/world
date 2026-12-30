@@ -1,7 +1,7 @@
 // Public circulation only. Floor topology follows Berkeley Library's plans.
 // Metric fit, furnishings and the workshop's former Doe location are estimates.
 import {gladeBays} from './doePlan.js';
-import {defaultLiftBanks} from '../submaps/liftReview.js';
+import {defaultLiftBanks} from '../maps/submaps/liftReview.js';
 // map-ref: cal-doe-main
 // UC Berkeley Library official diagrams, reviewed 2026-12-27. Doe labels
 // from prior sheet review (encrypted copies). Stacks pages read directly.

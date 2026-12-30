@@ -1,11 +1,11 @@
 // Original Palm Beach regulars. The district owns the green and club bag.
 // The normal NPC scheduler owns character visibility, dialogue and rig updates.
 import * as T from 'three';
-import {round} from '../../climb/solids.js';
+import {round} from '../../mechanics/climb/solids.js';
 import {G} from '../../core.js';
 import {NPCS,DIALOGUES} from '../../worlds/dwamptopia/content/data.js';
 import {t} from '../../i18n.js';
-import {reach} from '../../anime/hold/arm.js';
+import {reach} from '../../characters/hold/arm.js';
 import {dressStudent} from '../studentLooks.js';
 import {retireVisitor} from '../residents.js';
 

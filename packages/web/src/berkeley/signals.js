@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {compactGraphics} from '../quality/index.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 
 // OSM supplies locations only. Simulated 60 s cycle, with 3 s amber
 // and 2 s all-red per half. Clients share wall time without server ticks.

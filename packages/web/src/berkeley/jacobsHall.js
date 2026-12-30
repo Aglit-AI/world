@@ -2,9 +2,9 @@
 // Fall 2021 institute sheets, looking south. Studio and door sizes estimated.
 import * as T from 'three';
 import {G} from '../core.js';
-import {addBench} from '../benches.js';
-import {box as solid,doorLeaf} from '../climb/solids.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {box as solid,doorLeaf} from '../mechanics/climb/solids.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {miniature} from './miniatures.js';
 import {installLifts} from './libraryLifts.js';
 import {yaw,world,local,span,step,base,coversJacobs} from './jacobsPlan.js';

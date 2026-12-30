@@ -1,5 +1,5 @@
 // monsters/heights/impact.js: what their blows and falls do to the ground and the air, with the shared kit of great fights
-// (src/epic/EPIC.md), which follows the quality, flash and shake settings. It only watches: index.js calls frame() once a frame for a
+// (src/worlds/dwamptopia/battles/epic/EPIC.md), which follows the quality, flash and shake settings. It only watches: index.js calls frame() once a frame for a
 // monster that is drawn, and what is seen comes from the phase it is in, on every player's screen alike. Nothing here changes a fight.
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../../core.js';

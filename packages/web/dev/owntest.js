@@ -1,4 +1,4 @@
-// Test helpers for the player's own world (src/creator/). Not loaded by the game: in the page, `T = await import('/dev/owntest.js')`.
+// Test helpers for the player's own world (src/buildings/creator/). Not loaded by the game: in the page, `T = await import('/dev/owntest.js')`.
 const G = window.__game, w = () => G.sys.homemade, h = () => G.sys.home, step = (n) => window.__dbg.step(n);
 export const story = () => JSON.stringify({ q: G.quests, i: G.inv, st: G.stats, xp: Object.values(G.party.heroes).map((x) => [x.level, x.xp]), sc: G.starcall, cm: G.commissions });
 export const state = () => { const s = h().plot.save(); delete s.rev; return JSON.stringify([s, w().doc]); };

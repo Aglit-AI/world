@@ -7,7 +7,7 @@
 import {t} from '../../i18n.js'
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q37311310',name='Washington Monument Lodge',sides=[-1,1]
 function within(r,x,z){

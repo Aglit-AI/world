@@ -6,8 +6,8 @@
 // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
 // https://www.capitalprograms.ucla.edu/file/pdf/SeismicSafety/ROYCEHALL.pdf
 import {arcade,royceFront,royceStairs} from './royceArcade.js';
-import {box as courtBox,round as courtRound} from '../../../../../climb/solids.js';
-import {LANTERN} from '../../../../../anime/look/palette.js';
+import {box as courtBox,round as courtRound} from '../../../../../mechanics/climb/solids.js';
+import {LANTERN} from '../../../../../characters/look/palette.js';
 import {surface} from '../berkeley/campusMasonry.js';
 import {bovardWindows,bovardLanterns} from '../../../../../berkeley/bovardWindows.js';
 

@@ -41,7 +41,7 @@ outline.forEach(([x,z],i)=>{
  }
 })
 function layout({entry,room,block}){
- for(const x of entrances)entry(x,x>43?-.46:0,2.24)
+ for(const x of entrances)entry(x,x>43?-.46:0,x>43?1.84:1.96)
  for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
  for(const f of [...walls,...shell])block(...f)
 }

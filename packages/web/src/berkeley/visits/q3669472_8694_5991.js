@@ -225,7 +225,7 @@ function draw(T,root,slope){
   for(let j=0;j<6;j++)for(let k=0;k<5;k++){
     const x=(k-2)*.54,z=12.05+.3*j
     const y=slope?slope(x,z)-slope(0,11.9):0
-    box(x,y-.101,z,.536,.2,.3,pick(stone))
+    box(x,y-.101,z,.54,.2,.3,pick(stone))
   }
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.95}),parts.length)
   parts.forEach(([m,color],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(color))})

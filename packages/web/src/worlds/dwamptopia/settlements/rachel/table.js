@@ -3,8 +3,8 @@
 //   makeTable() -> Group, its feet at y 0, its long side along x
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, addOutline, part, mergeGeometries, canvasTexture } from '../../../../toon.js';
-import { block } from '../../../../anime/costumes.js';
+import { toonMat, addOutline, part, mergeGeometries, canvasTexture } from '../../../../rendering/toon.js';
+import { block } from '../../../../characters/costumes.js';
 
 const WOOD = '#a87446', DARK = '#7a5033', TOP = 0.78, W = 1.36, D = 0.8;
 

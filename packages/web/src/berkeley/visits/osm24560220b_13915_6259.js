@@ -1,7 +1,7 @@
 // South walk, Mansu Hill. OFM 14/13915/6259 includes several disjoint
 // footprints under 24560220. Only the 12.3 by 5.6 m rectangle here.
 // Roof and paved frontage from overhead imagery. Uses and fit-out inferred.
-import {doorLeaf} from '../../climb/solids.js';
+import {doorLeaf} from '../../mechanics/climb/solids.js';
 export const anchor=[56.81,144.76];
 const yaw=1.381,c=Math.cos(yaw),s=Math.sin(yaw);
 const at=(x,z)=>[anchor[0]+x*c+z*s,anchor[1]-x*s+z*c];

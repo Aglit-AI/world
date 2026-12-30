@@ -10,12 +10,12 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
-import { registerCostume } from '../../../../anime/vrmhero.js';
+import { registerCostume } from '../../../../characters/vrmhero.js';
 import { registerVillager, figure, marks, headMarks, skinTone, bake } from '../villagers.js';
-import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from '../../../../anime/garments.js';
-import { softBrows } from '../../../../anime/look/faces.js';
-import { headSize, celLook, hairLine, drawEyes, lashes, face, blush, mood, lock, torsoMap, colliders, hang, belt, boots, block, normal } from '../../../../anime/costumes.js';
-import { setJob } from '../../../../gestures/jobs.js';
+import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from '../../../../characters/garments.js';
+import { softBrows } from '../../../../characters/look/faces.js';
+import { headSize, celLook, hairLine, drawEyes, lashes, face, blush, mood, lock, torsoMap, colliders, hang, belt, boots, block, normal } from '../../../../characters/costumes.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
 import { RACHEL } from './who.js';
 import { makeTable } from './table.js';
 

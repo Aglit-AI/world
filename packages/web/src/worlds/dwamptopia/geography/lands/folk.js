@@ -8,8 +8,8 @@ import { TRAILS, PLACE } from './lands.js';
 import { G, reservedZones, gatherNodes } from '../../../../core.js';
 import { NPCS, DIALOGUES } from '../../content/data.js';
 import { registerFolk } from '../../settlements/villagers.js';
-import { kit } from '../../../../anime/folk/parts.js';
-import { SLIGHT, STOUT, BROAD, CHILD } from '../../../../anime/folk/builds.js';
+import { kit } from '../../../../characters/folk/parts.js';
+import { SLIGHT, STOUT, BROAD, CHILD } from '../../../../characters/folk/builds.js';
 
 const seen = (id) => !!G.world.areas[id];
 export const PEOPLE = [

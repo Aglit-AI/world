@@ -16,8 +16,8 @@ import {installLifts} from '../libraryLifts.js'
 // Frames use original abstract studies, not a reconstruction of an exhibition.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const source='https://jeudepaume.org/wp-content/uploads/2025/11/Livret-dacces-FALC_Web.pdf#page=18'
 const id='Q656296',name='Jeu de Paume',angle=Math.atan2(-2,-1),c=Math.cos(angle),s=Math.sin(angle)
@@ -57,7 +57,7 @@ export function apply(data,frame,key,i,j){
   const [{b,rim}]=candidates
   if(!rim.some((p,i)=>Math.min(p[1],rim[(i+1)%rim.length][1])> -1.6))return
   const art=museum(world,local,rim)
-  Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:15.65,
+  Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:15.76,
     levels:4,shape:'flat',pitched:false,unknown:false,colour:stone,tile:'#858887',fittings:[]})
   if(data.mask){
     const previous=data.mask.paving

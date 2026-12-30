@@ -20,9 +20,9 @@
 // https://seoulcultureclub.com/en/place/terarosa-mmca-seoul
 // No WC interior, west link, Seoul Box, escalator or gallery access here.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='mmca-seoul-exhibition',name='MMCA Seoul · Exhibition Hall'
 const angle=Math.atan2(8.05,-41.65),c=Math.cos(angle),s=Math.sin(angle)

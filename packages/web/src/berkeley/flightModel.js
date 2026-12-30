@@ -4,7 +4,7 @@
 import {Float32BufferAttribute} from 'three';
 import {sculpt} from '../worlds/earth/regions/us/berkeley/campusWildlife.js';
 import {wildlifeSpecies} from '../worlds/earth/ecology/wildlifeModels.js';
-import {dimensions} from '../animalScale.js';
+import {dimensions} from '../journal/animalScale.js';
 
 import {birdColors,canFly,wingChord} from '../wildlife/birdTraits.js';
 const ink=0x202532,cream=0xf2ede0;

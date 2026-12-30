@@ -3,8 +3,8 @@
 // in hand. Two scripted players and a practice foe. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES, HERO_IDS, WEAPONS } from '#game/data.js';
-import { kitOf, weaponTypeOf, weaponTypes, knownType, isRanged } from '#game/arms.js';
+import { HEROES, HERO_IDS, WEAPONS } from '#game/worlds/dwamptopia/content/data.js';
+import { kitOf, weaponTypeOf, weaponTypes, knownType, isRanged } from '#game/worlds/dwamptopia/equipment/arms.js';
 import { PROTOCOL, NET, HIT_KINDS } from '#game/net/protocol.js';
 import { hitCap, readProfile, KIT } from './rules.mjs';
 

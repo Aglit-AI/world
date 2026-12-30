@@ -1,7 +1,7 @@
 // OpenFreeMap 3828184352. Interpretive yard and group size.
 // https://www.sfzoo.org/animals-exhibits/a-to-z/eastern-mountain-bongo/
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.73148062,-122.50242412);
 const edge=[[-8,-3],[-6,-5],[6,-5],[8,-3],[8,3],[6,5],[-6,5],[-8,3]];
 export function bongoSite(frame,key,k,sites){

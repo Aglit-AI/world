@@ -12,7 +12,7 @@
 // layout, fixtures and roof build-up. Only the main hall. No route through the
 // west service bays, auditorium or Benlliure interface until independently aligned.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 

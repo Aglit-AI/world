@@ -1,7 +1,7 @@
 import {G} from '../core.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {LANTERN} from '../characters/look/palette.js';
 import {mcconeExterior} from './mcconeExterior.js';
 import {mcconeEntry} from './mcconeEntry.js';
 // Haviland and the academic buildings beyond the East Asian Library.
@@ -9,8 +9,8 @@ import {mcconeEntry} from './mcconeEntry.js';
 // model.json building, centre, rim size. Neither array is reordered or rewritten.
 // East Asian (12/11), McLaughlin and North Gate already have dedicated art.
 // Wellman and Giannini are outside this set. Preserve other authored overrides.
-import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
-import {box as solid} from '../climb/solids.js';
+import {surveyRoof} from '../buildings/architecture/roofs/surveyRoof.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 const sites=new Map([
   ['Haviland Hall', [42,39,-286,-185.9,8,'haviland','classical','#e3ded2','#526358']],

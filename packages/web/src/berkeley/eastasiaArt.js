@@ -96,7 +96,7 @@ export const eastasiaArt={
     hint:"Follow the path beside the long pool toward its raised flame.",
     fact:"Kenzo Tange joined two wrists below the fire. The wings sweep up like open palms for the people who died asking for water.",
     source:"https://peace-tourism.com/en/spot/entry-47.html",
-    center:[34.393456,132.452757],view:[34.393423,132.452897],pitch:-0.09,radius:6,clearance:0,
+    buildingFootprint:[11.4,3.5,-.29],center:[34.393456,132.452757],view:[34.393423,132.452897],pitch:-0.09,radius:6,clearance:0,
     height:3.4,pose:[[5,3.6,18],[0,0.6,0],35]
   },
   'eastasia-crane':{

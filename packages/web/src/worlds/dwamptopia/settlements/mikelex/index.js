@@ -7,7 +7,7 @@
 import { G, on, heightAt, angleDelta, reservedZones, gatherNodes } from '../../../../core.js';
 import { NPCS, DIALOGUES } from '../../content/data.js';
 import { registerVillager } from '../villagers.js';
-import * as barks from '../../../../barks.js';
+import * as barks from '../../../../audio/barks.js';
 import * as heroes from '../../../../net/heroes.js';
 import { buildFigure } from './figure.js';
 import { whereNow } from './round.js';

@@ -1,6 +1,6 @@
 // The world index is sorted by scientific name, with 1,200 names per compressed page.
 // A catalogue record alone never establishes a place, season, or a native range.
-import {readPage} from '../../../../speciesReader.js';
+import {readPage} from '../../../../journal/speciesReader.js';
 export const colStart=10000000000;
 // The field supplement uses the same IDs as the base release. It can
 // extend existing records without rewriting 2M alphabetic catalogue rows.

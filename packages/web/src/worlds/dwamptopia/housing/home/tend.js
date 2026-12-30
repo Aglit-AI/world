@@ -4,13 +4,13 @@
 // Mouse and keyboard, gamepad and touch. Tools come from a small registry, so houses and things (HOMES) use the same bar, pointer and undo.
 // =============================================================================
 import * as THREE from 'three';
-import { LOOK } from '../../../../anime/look/cohesion.js';
-import { GLSL } from '../../../../anime/look/palette.js';
+import { LOOK } from '../../../../characters/look/cohesion.js';
+import { GLSL } from '../../../../characters/look/palette.js';
 import { G, HOME_LOT, heightAt, clearIntentEdges } from '../../../../core.js';
 import { W, D, VX, PAINTS } from './plot.js';
 import { phone, onPhone, dropSide } from './panel.js';
 
-let X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, BOX = HOME_LOT;     // target() moves these to a tile of shared land (src/build/)
+let X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, BOX = HOME_LOT;     // target() moves these to a tile of shared land (src/buildings/construction/)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), DEG = Math.PI / 180;
 let home = null, ctx = null, layer = null, bar = null, top = null, chip = null, card = null, drawer = null, undoB = null, redoB = null, ghost = null, ring = null, holdBefore = false, isOpen = false;
 const view = { yaw: 0, pitch: 52 * DEG, dist: 24, wantDist: 24, y: 10, snap: true };

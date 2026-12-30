@@ -4,10 +4,10 @@
 // somebody is inside. The plot holds the record; this file only draws it, blocks the walls and offers the house tools.
 // =============================================================================
 import * as THREE from 'three';
-import { unifyModel, mergeStatic, slotMat, pairMat, addInk } from '../../../../anime/look/cohesion.js';
-import { lin } from '../../../../anime/look/palette.js';
-import { model } from '../../../../anime/env/kit.js';
-import { part, mergeGeometries } from '../../../../toon.js';
+import { unifyModel, mergeStatic, slotMat, pairMat, addInk } from '../../../../characters/look/cohesion.js';
+import { lin } from '../../../../characters/look/palette.js';
+import { model } from '../../../../rendering/environment/kit.js';
+import { part, mergeGeometries } from '../../../../rendering/toon.js';
 import { G } from '../../../../core.js';
 import { HOUSE, HOUSE_WORDS, EXTRAS, HOMES } from './catalog.js';
 import { WALL_IN, WALL_OUT, eachBay, bayAt, sideLen, isDoor, mainDoor, houseIn, houseOut, resizeBays } from './rules.js';

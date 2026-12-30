@@ -6,7 +6,7 @@
 // East forecourt. Fitted proportions from KK_Desember_22_0215 and the
 // opposite view of Venus Victrix. Section, tread and trim sizes estimated.
 import {handmade} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 const ring=[[2779,515],[2775,515],[2775,496],[2779,496],
   [2779,478],[2821,478],[2820,533],[2779,533]]
 const id='w115901299', name='Ekebergparken · Lunds hus'

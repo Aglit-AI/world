@@ -1,7 +1,7 @@
 // Neighbouring public buildings use the same earth axes, foot contacts,
 // map and grade revisions as the monument. Register only mounted geometry.
 import * as T from 'three';
-import {box} from '../../climb/solids.js';
+import {box} from '../../mechanics/climb/solids.js';
 import * as liberation from './moranLiberation.js';
 import * as riverside from './okryuRestaurant.js';
 import * as pavilion from './chongryuPavilion.js';

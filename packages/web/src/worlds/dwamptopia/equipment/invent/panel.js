@@ -1,4 +1,4 @@
-import { navigate } from '../../../../menu-keys.js';
+import { navigate } from '../../../../mechanics/controls/menu-keys.js';
 // invent/panel.js — the workshop page (key 8, or the workbench): parts to take in hand, inventions to build again, and the lines and the oil
 // bar shown while building and driving. It only shows what api (invent/index.js) tells it and calls back; it changes nothing itself.
 import { G } from '../../../../core.js';

@@ -90,10 +90,10 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'hanse-dolomit':{
     repeat(9,i=>{
-      const u=(i-4)*.8,s=i%2?1:-1;
+      const u=(i-4)*.8;
       frame(u,0);
-      const P=[[-.39,0,-.57],[.39,0,-.57],[.39,3.12+s*.18,-.57],[-.39,3.12-s*.18,-.57]];
-      const Q=P.map(([a,b])=>[a,b,.58+.02*sin(i)]);
+      const P=[[-.39,0,-.57],[.39,0,-.57],[.39,2.94,-.57],[-.39,2.94,-.57]];
+      const Q=P.map(([a,b])=>[a,b?3.3:0,.58+.02*sin(i)]);
       face(P,A);face(Q,i%2?0x989e8b:0x95998a);
       repeat(4,j=>face([P[j],P[(j+1)%4],Q[(j+1)%4],Q[j]],0x797c70));
       contact(0,0,.8,1.2,3.3);
@@ -293,7 +293,7 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'hanse-moorweide':{
     for(const [y,n] of [[0,2],[1,2],[2,2],[3,1]]){
-      repeat(n,i=>B((i-(n-1)*.5),y+.5,0,2/n-.008,.993,.7,[0x96918b,0x9d9990,0x96938e][(i+y)%3]));
+      repeat(n,i=>B((i-(n-1)*.5),y+.5,0,2/n-.008,1,.7,[0x96918b,0x9d9990,0x96938e][(i+y)%3]));
       if(y)for(const s of [-1,1])repeat(13,j=>O(-.9+j*.15,y,.35*s,.019,.034,.008,G,0,0,6));
     }
     contact(0,0,2,.7,4);
@@ -380,7 +380,7 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       B(u,.48,0,1.29,.61,1.29,S);
       repeat(9,j=>{
         const z=(j-4)*.125;
-        C([[u-.6,.57,z],[u-.49,1.14,z],[u+.16*sin(i*4),1.52-.52*z*z,z],[u+.49,.92,z+.18],[u+.68,.55,z]],.072,j%3?S:0x99a8ac,false,6,13);
+        C([[u-.57,.57,z],[u-.49,1.14,z],[u+.16*sin(i*4),1.5358-.52*z*z,z],[u+.49,.92,z+.18],[u+.57,.55,z]],.072,j%3?S:0x99a8ac,false,6,13);
       });
       contact(u,0,1.42,1.55,1.61);
     });

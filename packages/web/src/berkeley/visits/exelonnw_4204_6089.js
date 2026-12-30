@@ -15,7 +15,7 @@
 import {handmade,preserved} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='chicago-exelon-northwest',name='Millennium Park Welcome Center'
 const angle=Math.atan2(-1,-26),c=Math.cos(angle),s=Math.sin(angle)

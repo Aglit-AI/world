@@ -1,4 +1,4 @@
-// src/epic/index.js: the spectacle of great fights, one look for all of them. How to use it: src/epic/EPIC.md.
+// src/worlds/dwamptopia/battles/epic/index.js: the spectacle of great fights, one look for all of them. How to use it: src/epic/EPIC.md.
 //   import * as epic from './index.js';
 // Things that last (mood, glow, trail, back) are asked for again every frame and end by themselves when nobody asks. Nothing here changes
 // a rule, a hit or a health: every player's own game draws it from what that game already knows.

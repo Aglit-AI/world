@@ -2,15 +2,15 @@
 // corner. Roof breaks measured from model.json, not the single eave value.
 // Sierra white granite and copper, per Berkeley's 2007 building facts.
 import * as T from 'three';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {G} from '../core.js';
 import {NPCS,DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 import {dressStudent} from './studentLooks.js';
 import {retireVisitor} from './residents.js';
-import {LANTERN} from '../anime/look/palette.js';
-import {box as solid} from '../climb/solids.js';
+import {LANTERN} from '../characters/look/palette.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
-import {glazedBlocks} from '../worlds/earth/architecture/glassOpenings.js';
+import {glazedBlocks} from '../buildings/architecture/glassOpenings.js';
 
 // QB3 west and atrium photographs, ODAC entrance close-up. Original
 // repeating samples in physical units. No photo pixels or overlaid decals.

@@ -1,6 +1,6 @@
 // Irvine Spectrum Center · OSM way 106580627, surveyed directory and pedestrian network.
 // © OpenStreetMap contributors, ODbL 1.0, 2026-12-29. https://www.openstreetmap.org/copyright
-import {box as solid,supportGrid} from '../../climb/solids.js';
+import {box as solid,supportGrid} from '../../mechanics/climb/solids.js';
 import {preserved,handmade} from '../handmade.js';
 import {tenant} from '../shops.js';
 import {t} from '../../i18n.js';
@@ -388,7 +388,7 @@ export async function apply(data,frame,key,i,j){
   const {bindVisitSlab}=await import('../terrain.js');
   courts(data,frame,key,j,engine,host);
   const {installLifts}=await import('../libraryLifts.js');
-  const {addBench}=await import('../../benches.js');
+  const {addBench}=await import('../../worlds/earth/benches.js');
   mallRooms(data,frame,j,houses,G,engine,installLifts,addBench);
   if(j===6563)return;
   for(const [,name,lat,lon,style] of tenants){
@@ -1693,5 +1693,5 @@ function installCourt({data,h,ox,oz,edges,ring,entry,internal,title,deck,limits,
   const prior=data.mask.paving;
   data.mask.paving=(x,z)=>inside(x-ox,z-oz)||!!prior?.(x,z);
   Object.assign(h,handmade,{name:title,campusArt:art,anchor:primary,levels,height:H,shape:'flat',
-    pitched:false,unknown:false,colour:plaster,tile:deck?'#a6a39c':'#ad6146'});
+    pitched:false,unknown:false,colour:plaster,tile:id==='q6074378-w106587418'?'#aca9a5':deck?'#a6a39c':'#ad6146'});
 }

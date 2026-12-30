@@ -10,7 +10,7 @@ root=Path('assets/species')
 def read(name):
     return json.loads(gzip.decompress((root/(name+'.bin')).read_bytes()))
 
-source=Path('src/wildlife/seaCatalog.js').read_text().split('const profiles={')[1].split('};')[0]
+source=Path('src/worlds/ocean/life/seaCatalog.js').read_text().split('const profiles={')[1].split('};')[0]
 water={key for key,value in re.findall(r'(\w+):\[([^\]]+)\]',source) if "'water'" in value}
 grid=json.loads((root/'shoal-grid.json').read_text())
 roam=read('roaming-schools')

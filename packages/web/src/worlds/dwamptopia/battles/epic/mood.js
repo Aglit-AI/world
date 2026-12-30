@@ -3,7 +3,7 @@
 // changes that table just before a picture is drawn, so it costs nothing on the graphics card and always ends by itself.
 import * as THREE from 'three';
 import { G } from '../../../../core.js';
-import * as stage from '../../../../anime/env/stage.js';
+import * as stage from '../../../../rendering/environment/stage.js';
 import { calm, clamp01, smooth } from './set.js';
 
 const lin = (c) => new THREE.Color(c).toArray(), LUM = [0.2126, 0.7152, 0.0722], lum = (a, i) => a[i] * LUM[0] + a[i + 1] * LUM[1] + a[i + 2] * LUM[2];

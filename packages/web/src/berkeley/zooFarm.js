@@ -1,7 +1,7 @@
 // OpenFreeMap 3827980302. Fit the yard southeast of the POI beside the walk.
 // https://www.sfzoo.org/wp-content/uploads/2026/03/Sensory-Guide.pdf#page=20
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const location=[37.734656,-122.504776];
 export function familyFarm(frame,key,k,sites){
   const [x,z]=frame.position(...location);

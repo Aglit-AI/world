@@ -14,8 +14,8 @@
 // temporary exhibition, south suites or public access to the service court.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
-import {buildCirculation} from '../../submaps/buildCirculation.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {buildCirculation} from '../../maps/submaps/buildCirculation.js'
 
 const name='Museo di Roma · Palazzo Braschi',id='Q1090910'
 const angle=.06,c=Math.cos(angle),s=Math.sin(angle)

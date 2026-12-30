@@ -2,7 +2,7 @@ import {handmade,preserved} from './handmade.js';
 import {glazing} from './monumentGlazing.js';
 import {monumentRange} from './monument.js';
 import {wallDistance} from './mutianyuPath.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // A few sculptures stand in paved squares tagged as parkland, or have
 // a modelled basin where the coarse water layer draws a second pool.

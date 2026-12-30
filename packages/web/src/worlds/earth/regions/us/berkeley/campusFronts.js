@@ -2,9 +2,9 @@ import {wheelerPortal} from './campusMap.js';
 import {wheelerPair} from '../../../../../berkeley/wheelerSouth.js';
 import {koretDoor} from '../../../../../berkeley/koretDoor.js';
 import * as T from 'three';
-import {box as doorContact} from '../../../../../climb/solids.js';
+import {box as doorContact} from '../../../../../mechanics/climb/solids.js';
 import {gladeBays,doeScale} from '../../../../../berkeley/doePlan.js';
-import {moffittFront} from '../../../../../berkeley/moffittFront.js';
+import {moffittFront} from '../../../../../berkeley/moffittDoors.js';
 import {eastAsian} from '../../../../../berkeley/eastAsian.js';
 import {koretApproachDetail} from '../../../../../berkeley/koretApproachDetail.js';
 // End indices are exclusive, following the surveyed exterior in model.json.

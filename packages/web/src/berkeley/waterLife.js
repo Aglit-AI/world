@@ -1,5 +1,5 @@
-import {waveGLSL} from './dives/swell.js';
-import {waterDetail} from './waterDetail.js';
+import {waveGLSL} from '../worlds/ocean/water/swell.js';
+import {waterDetail} from '../worlds/earth/water/waterDetail.js';
 import * as T from 'three';
 
 // Draw the schools through the water surface rather than putting a second
@@ -60,7 +60,7 @@ export function waterLife(frame){
     request?.abort();marine=wet;roster=[];region=cell;
     if(!wet){tint.forEach(v=>v.setScalar(1));return}
     const {signal}=request=new AbortController();
-    import('./dives/ranges.js').then(m=>m.schoolsHere(lat,lon,signal)).then(rows=>{
+    import('../worlds/ocean/seafloor/ranges.js').then(m=>m.schoolsHere(lat,lon,signal)).then(rows=>{
       if(signal.aborted)return;
       roster=rows.filter(s=>s.sample[0]<=4).slice(0,shoals);
       roster.forEach((s,i)=>tint[i].copy(new T.Color(s.color)).multiplyScalar(2));

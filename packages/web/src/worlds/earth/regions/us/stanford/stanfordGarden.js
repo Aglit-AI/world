@@ -4,8 +4,8 @@
 // https://stanfordgardenwalk.splashthat.com/
 // https://investors.simon.com/node/7356/pdf
 import {garden,lamps,plazaOutline} from './stanfordWalkPlan.js';
-import {box as solid} from '../../../../../climb/solids.js';
-import {LANTERN} from '../../../../../anime/look/palette.js';
+import {box as solid} from '../../../../../mechanics/climb/solids.js';
+import {LANTERN} from '../../../../../characters/look/palette.js';
 
 export function gardenWalk(data,frame,key){
   const [x,z]=frame.position(...garden.origin);

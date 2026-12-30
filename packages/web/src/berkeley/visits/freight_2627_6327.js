@@ -15,9 +15,9 @@
 // inferred. House section and service partitions fitted to the mapped envelope.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 const id='freight-43155311',name='Freight & Salvage'
 const source='https://thefreight.org/about/rentals/'
 const W=9,D=6.096,H=4.1,A=4

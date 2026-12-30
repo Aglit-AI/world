@@ -12,7 +12,7 @@
 // https://www.iziko.org.za/exhibitions/african-dinosaurs/
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q6102031',name='Iziko South African Museum'
 const angle=Math.atan2(6.4,-7.4),c=Math.cos(angle),s=Math.sin(angle)

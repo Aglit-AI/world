@@ -28,7 +28,7 @@
 // runs are estimates. Keep No. 1's staffed platform, lift, upper floor,
 // WC and other exhibition wings outside this visit until routes are known.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 
 const id='Q3868182',name='Museo di Roma in Trastevere'

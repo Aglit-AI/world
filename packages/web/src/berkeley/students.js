@@ -58,7 +58,7 @@ import {C,G} from '../core.js';
 import {aliasFolk} from '../worlds/dwamptopia/settlements/villagers.js';
 import {pairedWalk} from './classmates.js';
 import {retireVisitor} from './residents.js';
-import {overlapsColumn} from '../climb/solids.js';
+import {overlapsColumn} from '../mechanics/climb/solids.js';
 import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from '../worlds/earth/regions/us/berkeley/campusRoster.js';
 import {gladeGame} from './gladeGames.js';
 import {sproulFair} from './sproulFair.js';

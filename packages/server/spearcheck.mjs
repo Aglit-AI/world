@@ -3,8 +3,8 @@
 // may hit. Two scripted players and a practice foe. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';
-import { HEROES, HERO_IDS, WEAPONS, ITEMS } from '#game/data.js';
-import { kitOf, isRanged } from '#game/arms.js';
+import { HEROES, HERO_IDS, WEAPONS, ITEMS } from '#game/worlds/dwamptopia/content/data.js';
+import { kitOf, isRanged } from '#game/worlds/dwamptopia/equipment/arms.js';
 import { SPEAR, SPEARS, SPEAR_COST, ALT, FLIGHT, LOOKS } from '#game/worlds/dwamptopia/equipment/spears/rules.js';
 import { PROTOCOL, NET, HIT_KINDS } from '#game/net/protocol.js';
 import { hitCap, readProfile } from './rules.mjs';

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {ventHeat} from '../../../berkeley/mountainViews.js';
 import {pave} from '../../../berkeley/pavement.js';
 import {addRock} from '../../../berkeley/cover.js';
-import {createStore} from '../../../climb/solids.js';
+import {createStore} from '../../../mechanics/climb/solids.js';
 
 const tau=Math.PI*2,clamp=T.MathUtils.clamp;
 function random(seed){

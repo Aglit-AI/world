@@ -16,7 +16,7 @@
 // finishes and fixtures estimated. Second level location inferred. Keep
 // sfMissionBay's arena, seating, towers, adjacent podium and plaza intact.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 const id='thrive-warriors',name='Golden State Shop · Warriors Shop'
@@ -417,7 +417,7 @@ export function apply(data,frame,key,i,j){
   // Plaza footway crosses at local z ~4.1 (OFM 20261227, 2621/6333).
   // Continue to the recessed glass, within this tenant frontage.
   // Keep the established path near z=4 clear of the movable seat bank.
-  const left=-5,right=10,rows=11,dx=1.2,dz=.5
+  const left=-6,right=10,rows=11,dx=1.2,dz=.5
   // Same a-c diagonal as the paving mesh. Interpolate the sampled grade
   // rather than following unsampled terrain inside a paved triangle.
   // Landscape Forms / SWA planter bench. The placement is inferred.

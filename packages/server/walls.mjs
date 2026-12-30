@@ -1,7 +1,7 @@
-// World — walls.mjs: buildings of the villages players found (village.mjs) count as walls too, like the island's own (src/climb/referee.js).
+// World — walls.mjs: buildings of the villages players found (village.mjs) count as walls too, like the island's own (src/mechanics/climb/referee.js).
 import { villageAt } from './village.mjs';
 import { villageSolids } from '#game/worlds/dwamptopia/settlements/village/solids.js';
-import { box, createSolids, createStore, round, through } from '#game/climb/solids.js';
+import { box, createSolids, createStore, round, through } from '#game/mechanics/climb/solids.js';
 
 const made = new WeakMap();                                  // village -> { sig, S }
 /** Its solids, made again only when a building was added, finished, damaged, mended or taken away. */

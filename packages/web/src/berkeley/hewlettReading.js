@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {handmade} from './handmade.js';
 
 // GTU library-bg.jpg and ref_desk.jpg, checked 2026-12-27. Only the public

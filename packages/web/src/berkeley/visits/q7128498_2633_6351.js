@@ -15,7 +15,7 @@
 // Staff, restrooms, auditorium, studios and classrooms outside this excerpt.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 // 2026-12-28 West return and Historic Courtyard. SZS sheet 2 west
 // https://www.paloalto.gov/files/assets/public/public-works/engineering-services/webpages/pf-93009-ada-transition-plan/ada-transition-plan-reports/ada-transition-plan-palo-alto-art-center.pdf#page=210
 // Hall entry and diamond court planter registered from the two inside returns.
@@ -454,7 +454,7 @@ function center(ox,oz,pins,ring){
       if(blocks.some(q=>Math.abs(q.x-x)<q.w/2&&Math.abs(q.z-z)<q.d/2))return true
       for(const l of leaves){
         const u=x-l.x,v=z-l.z,c=Math.cos(l.yaw),s=Math.sin(l.yaw)
-        if(Math.abs(c*u-s*v)<(l.e.size??half)/2&&Math.abs(s*u+c*v)<.035)return true
+        if(Math.abs(c*u-s*v)<=(l.e.size??half)/2+1e-8&&Math.abs(s*u+c*v)<.035)return true
       }
       for(const e of entries){
         const [u,v]=e.uv(x,z)

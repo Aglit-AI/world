@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {yaw,world,retail,back,sill,center,name,id,base,planSource} from './kashPlan.js';
 
 // The Oct–Dec 2026 café photographs supersede the empty retail unit in

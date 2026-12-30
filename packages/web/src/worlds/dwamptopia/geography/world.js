@@ -15,13 +15,13 @@ import {
   BIOMES, BIOME_IDS, SKY_KEYS, WEATHER, WORLD, VILLAGE, TEMPLE, UPDRAFTS, ELEMENTS, NPCS, LOOM,
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES, DIALOGUES,
 } from '../content/data.js';
-import * as stage from '../../../anime/env/stage.js';
-import * as daylight from '../../../daylight/index.js';      // the hour and weather to show: always on the way, never jumping
-import * as feet from '../../../daylight/feet.js';
-import { advance } from '../../../daylight/clock.js';
+import * as stage from '../../../rendering/environment/stage.js';
+import * as daylight from '../../../rendering/daylight/index.js';      // the hour and weather to show: always on the way, never jumping
+import * as feet from '../../../rendering/daylight/feet.js';
+import { advance } from '../../../rendering/daylight/clock.js';
 /** Something built fills this point: the camera boom asks (move/camera.js). */
 export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
-import * as CLIMB from '../../../climb/index.js';
+import * as CLIMB from '../../../mechanics/climb/index.js';
 import { YARDS, HALF as YARD, inYard } from '../adventure/hours/yards.js';
 import { LIBRARY, LIBRARY_ROWS } from '../settlements/rachel/who.js';
 import { raise as raiseChapel } from '../settlements/chapel/raise.js';
@@ -31,7 +31,7 @@ import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from '../settlements/v
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,
   part, mergeGeometries, canvasTexture, softDotTexture, inkLimit,
-} from '../../../toon.js';
+} from '../../../rendering/toon.js';
 
 // -----------------------------------------------------------------------------
 // 0. Module state + small helpers
@@ -592,7 +592,7 @@ const _exOut = { x: 0, z: 0 };
 /** One more set of obstacles, asked once per pass: fn(x, z, r, out) pushes the circle out, fills out {x, z} and returns true when it moved. */
 export function setExtraColliders(fn) { extraColliders = typeof fn === 'function' ? fn : null; }
 let raisedColliders = null;
-/** The same for walls and ramps that players put up (src/raise/). */
+/** The same for walls and ramps that players put up (src/worlds/dwamptopia/housing/raise/). */
 export function setRaisedColliders(fn) { raisedColliders = typeof fn === 'function' ? fn : null; }
 
 CLIMB.addSource({ near(x, z, r, visit) { for (let i = 0; i < dynCount; i++) if (Math.abs(dynX[i] - x) <= dynR[i] + r && Math.abs(dynZ[i] - z) <= dynR[i] + r) visit({ x: dynX[i], z: dynZ[i], r: dynR[i], lo: -Infinity, top: dynTop.get(dynHandle[i]) ?? Infinity, kind: dynTop.has(dynHandle[i]) ? 'thing' : 'folk' }); } });
@@ -998,7 +998,7 @@ export const rainCoverLimit = 4;
 // Nearby solid roofs intercept precipitation independently of whose
 // doorway or map is active. World metres, including the district offset.
 // A single cached height field serves both drops and rain on paving.
-import {covers as roofContains,surfaceOf as roofSurface} from '../../../climb/solids.js';
+import {covers as roofContains,surfaceOf as roofSurface} from '../../../mechanics/climb/solids.js';
 const roofN=128, roofSpan=40, roofStep=roofSpan/roofN, emptySky=-1e8;
 const makeRoofGrid=()=>new Float32Array(roofN*roofN).fill(emptySky);
 const rainGrid=new THREE.DataTexture(makeRoofGrid(),roofN,roofN,THREE.RedFormat,THREE.FloatType);

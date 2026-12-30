@@ -1,6 +1,6 @@
 // node tools/atlas-index.mjs — build the map's name index without any landing points.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
-import {musicCities} from '../src/musicCities.js';
+import {musicCities} from '../src/audio/musicCities.js';
 import {fold} from '../src/berkeley/search.js';
 const root=new URL('../assets/atlas/',import.meta.url);
 const files=readdirSync(root).filter(f=>f.endsWith('.txt'));

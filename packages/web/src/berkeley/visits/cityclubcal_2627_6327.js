@@ -18,9 +18,9 @@
 // OpenFreeMap 20261220_080001_pt 14/2627/6327, OSM contributors, 4096 grid.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 function inside(x,z,ring){
   let yes=false
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){

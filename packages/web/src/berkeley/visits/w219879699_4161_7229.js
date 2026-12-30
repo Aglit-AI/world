@@ -18,7 +18,7 @@ const stone=['#b6977a','#d09a69','#986943','#d0ac85']
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -49,7 +49,8 @@ export function apply(data,frame,key,i,j){
   const [dx,dz]=world(axis,D+3.3)
   const door={id:id+'-main',x:dx,z:dz,normal:-angle,width:entry,length:7,primary:true}
   const plans=layout.map(([code,floorLabel,y,rooms,doors],idx)=>({
-    id:code,y,floorLabel,revision:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
+    id:code,y,floorLabel,revision:1,building:id,doors,
+    windows:sides.flatMap(s=>sides.map(t=>[s*W/2+t*(W/4+.65),F,W/2-1.3,0])),footprints:[],furniture:[],features:[],links:[],
     rooms:rooms.map(([name,x,z,w,d],n)=>({name,x,z,w,d,kind:'hall',id:code+n,
       visitRings:[round?circle(4.36):[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]]}))
   }))
@@ -239,7 +240,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       const u=x+t*(W/4+.65),w=W/2-1.3
       solidBox(u,F,w,.16,y,.79,milk)
       solidBox(u,F,w,.16,y+2.49,.79,milk)
-      hit(u,F,w,.16,y,y+2.6)
+      hit(u,F,w,.16,y+.79,y+2.49)
       for(let j=-3;j<=3;j++)block(u+j*w/7,y+1.61,F,.059,1.72,.121,wood)
       for(let j=0;j<12;j++)block(u+t*(w/2-.23),y+.82+j*.146,F+.115,.46,.114,.129,wood)
       for(let i=0;i<7;i++)block(u+t*(w/2-.28),y+2.37-i*.214,F-.16,.32-.13*sin(i*PI/6),.234,.121,i===4?sand:white)

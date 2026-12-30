@@ -2,7 +2,7 @@
 // Center and orientation registered to the summit, not the park map pin.
 import {t} from '../../i18n.js';
 import * as T from 'three';
-import {round,box} from '../../climb/solids.js';
+import {round,box} from '../../mechanics/climb/solids.js';
 // SF Rec & Park, Coit Tower brochure p.2. Entrance-level proportions
 // Scale and rectangular fits estimated from the city sheet, north down.
 import {G} from '../../core.js';

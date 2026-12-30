@@ -21,7 +21,7 @@ import {fauna} from '../worlds/earth/ecology/fauna.js';
 import {conditions} from '../wildlife/activity.js';
 import {population} from './population.js';
 import {canFly} from '../wildlife/birdTraits.js';
-import {sfxOut} from '../audio.js';
+import {sfxOut} from '../audio/audio.js';
 const buffers=new Map();
 const floraPatterns={
   coastOak:/^Quercus agrifolia\b/i,

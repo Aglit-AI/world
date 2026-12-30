@@ -11,8 +11,8 @@
 // glazing, lights and finishes estimated. No lower-floor route claimed.
 import {handmade} from '../handmade.js'
 import {G,emit,on} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q726781',name='Musée de l’Orangerie',signs=[-1,1]
 const angle=Math.atan2(-2,-1),c=Math.cos(angle),s=Math.sin(angle)
@@ -351,7 +351,7 @@ function museum(world,local,rim){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>8||z>2||z< -102)return false
       update()
-      return moving.some(p=>contains(p,x,z))||groundBlocks.some(p=>contains(p,x,z))
+      return moving.some(p=>Math.abs(x-p.x)<=p.w/2+1e-9&&Math.abs(z-p.z)<p.t/2)||groundBlocks.some(p=>contains(p,x,z))
     },
     walkAt(px,pz){
       if(floor==null)return

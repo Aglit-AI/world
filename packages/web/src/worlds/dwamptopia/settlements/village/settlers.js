@@ -5,8 +5,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { registerFolk } from '../villagers.js';
-import { kit, V, INK, shade, light } from '../../../../anime/folk/parts.js';
-import { SLIGHT, STOUT } from '../../../../anime/folk/builds.js';
+import { kit, V, INK, shade, light } from '../../../../characters/folk/parts.js';
+import { SLIGHT, STOUT } from '../../../../characters/folk/builds.js';
 
 const PI = Math.PI, xyz = (p) => ({ x: p.x, y: p.y, z: p.z });
 export const SETTLERS = [

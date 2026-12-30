@@ -21,8 +21,8 @@
 // galleries, court, elevator, group entry or lower museum levels.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='hamilton-custom-house',name='National Museum of the American Indian'
 const angle=Math.atan2(.91,-57.94),c=Math.cos(angle),s=Math.sin(angle)
@@ -542,7 +542,7 @@ function visit(world,local,outline,front,cuts){
       const crown=[],ceiling=own(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}))
       const verts=[],colors=[]
       function facet(list,a,b,c,d,col){
-        for(const p of [a,b,c,a,c,d]){
+        for(const p of (a.every((v,i)=>v===b[i])?[a,c,d]:[a,b,c,a,c,d])){
           list.push(...p)
           if(col)colors.push(col.r,col.g,col.b)
         }

@@ -1,5 +1,5 @@
 // The same figures as the village pets. Run their paw placement in unscaled coordinates.
-import { surface } from '../../../../move/contacts.js';
+import { surface } from '../../../../mechanics/move/contacts.js';
 import { makeFigure } from '../../settlements/strays/figure.js';
 
 export function make(kind, choice, scene) {

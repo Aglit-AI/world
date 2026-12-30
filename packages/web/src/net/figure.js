@@ -4,12 +4,12 @@
 // copy of that body that shares its geometry, materials and textures and is moved by the same animation code.
 // =============================================================================
 import { HEROES } from '../worlds/dwamptopia/content/data.js';
-import { buildHumanoid, loadHero, dressHero } from '../player.js';
+import { buildHumanoid, loadHero, dressHero } from '../characters/player.js';
 import { exception } from '../session.js';
-import { whenSkinned, wear, takeOff, bodyOf } from '../anime/vrmhero.js';
-import { copySkin } from '../anime/line/copy.js';
-import { drop } from '../anime/line/line.js';
-import { giveStand, releaseStand } from '../anime/line/stand.js';
+import { whenSkinned, wear, takeOff, bodyOf } from '../characters/vrmhero.js';
+import { copySkin } from '../characters/line/copy.js';
+import { drop } from '../characters/line/line.js';
+import { giveStand, releaseStand } from '../characters/line/stand.js';
 
 const warned = {};
 // One waiter per hero, even if the download never finishes. A departed

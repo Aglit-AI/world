@@ -5,7 +5,7 @@
 // https://trees.stanford.edu/ENCYC/PHOca.htm
 // The changing display follows the red S planting. Crown stations estimated
 // from Esri World Imagery. Local positive depth points toward Memorial Court.
-import {round} from '../../../../../climb/solids.js';
+import {round} from '../../../../../mechanics/climb/solids.js';
 
 const turn=.261,c=Math.cos(turn),s=Math.sin(turn);
 const prefix='stanford-oval/';

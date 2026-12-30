@@ -4,7 +4,7 @@
 // VINCI Construction, Restauration de l’église Notre-Dame-de-Lorette, views 1–3.
 // Draft registration. Metres from the front colonnade, negative Z toward choir.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {t} from '../../i18n.js'
 
 const name='Église Notre-Dame-de-Lorette',id='Q1710369'
@@ -186,7 +186,7 @@ function lorette(world,local){
       if(z< -52&&Math.abs(x)>5.2&&Math.abs(x)<13.4&&z> -64)return true
       for(const q of leaves){
         const u=x-q.x,v=z-q.z
-        if(Math.abs(u*q.c-v*q.s)<q.span/2&&Math.abs(u*q.s+v*q.c)<.08)return true
+        if(Math.abs(u*q.c-v*q.s)<q.span/2+.0041&&Math.abs(u*q.s+v*q.c)<.08)return true
       }
       return walls.some(([a,b,w,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)
     },
@@ -778,4 +778,3 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     parent.add(mesh)
   }
 }
-

@@ -2,7 +2,7 @@
 // Alone, combat.js decides a push when the blow lands. In a shared world the server decides it and sends it with the hit;
 // only the game that moves the monster applies it, and everybody else sees the monster go.
 import { G, heightAt } from '../../../../core.js';
-import { spawn } from '../../../../fx.js';
+import { spawn } from '../../../../rendering/fx.js';
 import { GROUND_DRAG, AIR_DRAG, GRAVITY, LIMIT, heroPush, monsterPush } from './rules.js';
 
 const STEP = 0.25;                   // never further than this between two looks at the walls

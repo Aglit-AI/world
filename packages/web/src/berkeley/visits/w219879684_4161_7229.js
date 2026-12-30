@@ -12,7 +12,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -387,7 +387,16 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(let j=1;j<route.length;j++){
     const [a,b]=route[j-1],[c,d]=route[j],len=hypot(c-a,d-b)
     const at=(u,v)=>[a+(c-a)*u+(d-b)*v/len,b+(d-b)*u-(c-a)*v/len]
-    path([at(0,-.98),at(0,.98),at(1,.98),at(1,-.98)])
+    // Share a miter across adjacent paving strips at each bend.
+    function join(i,v){
+      if(!i||i===route.length-1)return at(i-j+1,v)
+      const [x,z]=route[i]
+      const normal=([p,q],[r,s])=>[(s-q)/hypot(r-p,s-q),(p-r)/hypot(r-p,s-q)]
+      const [u,w]=normal(route[i-1],route[i]),[m,n]=normal(route[i],route[i+1])
+      const f=v/(1+u*m+w*n)
+      return [x+f*(u+m),z+f*(w+n)]
+    }
+    path([join(j-1,-.98),join(j-1,.98),join(j,.98),join(j,-.98)])
     for(const s of sides){
       // The inside of the bend borders the Pitahaya cottage and veranda.
       if(s===-1)continue

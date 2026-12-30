@@ -16,8 +16,8 @@
 import {installLifts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {handmade} from '../handmade.js'
 
 const id='ucla-kerckhoff',name='Kerckhoff Hall',sides=[-1,1]

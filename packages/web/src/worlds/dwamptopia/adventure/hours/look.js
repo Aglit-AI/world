@@ -2,7 +2,7 @@
 // small lanterns that shows a path, and the ringers' yards. Everything is modelled here.
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
-import { toonMat, glowMat, part, mergeGeometries, addOutline, softDotTexture, canvasTexture } from '../../../../toon.js';
+import { toonMat, glowMat, part, mergeGeometries, addOutline, softDotTexture, canvasTexture } from '../../../../rendering/toon.js';
 import { noteAt, NOTE } from './rules.js';
 import { fromOutline } from './clock.js';
 import { floorY, toWorld, inYard, HALF, YARDS } from './yards.js';

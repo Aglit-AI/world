@@ -41,7 +41,7 @@ export function apply(data,frame,key,i,j){
     campusArt:{id:'fushimi-yagura',wall(){},drawElevation(){return true},
       roof(b,cap,kit){
         turret(at,k,cap-5.8,kit)
-        return {clipped:true,contactBounds:{underside:cap-.2,top:cap+10},height(X,Z){
+        return {clipped:true,contactBounds:{underside:cap-.27,top:cap+10.06},height(X,Z){
           const u=(X-x)/k,v=(Z-z)/k
           if(u>84.25)return cap+1.92*Math.max(0,1-Math.abs(v+65.25)/4.57)
           const dx=Math.abs(u-74.8),dz=Math.abs(v+69.1)
@@ -70,7 +70,7 @@ export function apply(data,frame,key,i,j){
       campusArt:{id:'seimon-plaza-exterior',wall(){},drawElevation(){return true},
         roof(b,cap,kit){
           turret(local,k,cap-8,kit,yaw)
-          return {clipped:true,contactBounds:{underside:cap-.2,top:cap+4.3},height(X,Z){
+          return {clipped:true,contactBounds:{underside:cap-.27,top:cap+4.3},height(X,Z){
             const u=Math.abs((X-ox)*co-(Z-oz)*si)/k,v=Math.abs((X-ox)*si+(Z-oz)*co)/k
             const f=Math.max(0,Math.min(1,(15.6-u)/7.6,1-v/7.6))
             return cap+3.4*(.55*f+.45*f*f)

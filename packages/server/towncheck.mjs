@@ -1,7 +1,7 @@
 // World server - towncheck.mjs:  node server/towncheck.mjs. Villagers' health (src/worlds/dwamptopia/settlements/townlife/): pretend players hit them; no socket, no browser.
-import { NPCS } from '#game/data.js';
+import { NPCS } from '#game/worlds/dwamptopia/content/data.js';
 import { HIT_KINDS } from '#game/net/protocol.js';
-import { HERO_IDS, HEROES } from '#game/data.js';
+import { HERO_IDS, HEROES } from '#game/worlds/dwamptopia/content/data.js';
 import { LIFE, Town, isYoung } from '#game/worlds/dwamptopia/settlements/townlife/rules.js';
 import { SEEN, Justice, hidden, isBrave, sees } from '#game/worlds/dwamptopia/settlements/townlife/witness.js';
 import { PEOPLE } from '#game/worlds/dwamptopia/settlements/folk/cast.js';

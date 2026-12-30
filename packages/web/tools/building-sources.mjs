@@ -3,7 +3,7 @@ import {readFileSync, readdirSync, writeFileSync, renameSync, statSync} from 'no
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {campusAt,districtLook} from '../src/berkeley/buildingRegions.js';
+import {campusAt,districtLook} from '../src/buildings/architecture/buildingRegions.js';
 import {artistPlaces,reviewedPlaces} from '../src/berkeley/tierZeroPlaces.js';
 import {visitTiles} from '../src/berkeley/visitIndex.js';
 import { wingPlans } from '../src/berkeley/wingPlans.js';

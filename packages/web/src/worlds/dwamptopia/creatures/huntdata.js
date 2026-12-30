@@ -299,7 +299,7 @@ function atk(id, name, clip, o) {
 }
 const T = Math.PI / 180;
 
-/** Attack kind an op reports to the timed defence (keys of DEFENCE.answers in src/systems/data.js). null = no cue, cannot be parried. */
+/** Attack kind an op reports to the timed defence (keys of DEFENCE.answers in src/mechanics/systems/data.js). null = no cue, cannot be parried. */
 export const ANSWER_KIND = { arc: 'melee', circle: 'slam', line: 'melee', ring: 'ring', charge: 'lunge', leap: 'slam', burrow: 'burrow', lob: 'lob', shoot: 'shoot',
   rain: 'rain', steps: 'rain', beam: 'beam', spin: 'spin', pull: 'pull', cloud: null, pools: null, flash: null };
 /** What each kind asks of the player ('answer' of defence.cue). Mirrors DEFENCE.answers; the validator compares them. */

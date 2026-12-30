@@ -20,7 +20,7 @@
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='vromans-695',name="Vroman’s Bookstore",a=Math.PI
 const white='#ead4b6',ink='#572f31',wood='#844f35',glass='glass',metal='#434244'

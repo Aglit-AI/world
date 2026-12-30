@@ -14,9 +14,9 @@
 import { heightAt, slopeAt } from '../../../../core.js';
 import { VILLAGE, NPCS, WORLD } from '../../content/data.js';
 import { TREES, GATES, POSTS } from '../../geography/lanternrest.js';
-import { ROWS } from '../../../../climb/static.js';
-import { readRow } from '../../../../climb/referee.js';
-import { covers, surfaceOf } from '../../../../climb/solids.js';
+import { ROWS } from '../../../../mechanics/climb/static.js';
+import { readRow } from '../../../../mechanics/climb/referee.js';
+import { covers, surfaceOf } from '../../../../mechanics/climb/solids.js';
 
 export const KAYA = 0, TORO = 1, ELLIE = 2, NAMES = ['Graceful Kaya', 'Toro', 'Ellie'];
 export const REACH = 3.4, SHY = 70000, FULL = 60000;

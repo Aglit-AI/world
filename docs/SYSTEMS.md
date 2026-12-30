@@ -1,7 +1,7 @@
 # SYSTEMS.md — blocks, engineering, timed defence, score
 
-Four systems, one layer, in `src/systems/`. CONTRACT.md still applies (units, bus, result objects, no per-frame allocation, toon materials, never throw).
-All content is in `src/systems/data.js` (pure data, no imports). Check it with `node tools/validate-systems.mjs`. **If this file and data.js disagree on a number, data.js wins.**
+Four systems, one layer, in `src/mechanics/systems/`. CONTRACT.md still applies (units, bus, result objects, no per-frame allocation, toon materials, never throw).
+All content is in `src/mechanics/systems/data.js` (pure data, no imports). Check it with `node tools/validate-systems.mjs`. **If this file and data.js disagree on a number, data.js wins.**
 
 Names, shapes, colours, sounds and tunes are ours. Do not make anything look, sound or read like a specific other game: no green glue, no pixel-square block textures, no yellow clock-face rewind, no copied parry sting, no borrowed melody.
 
@@ -204,7 +204,7 @@ Recordings: CC0 files from `scratchpad/assets/music` may cover *skirmish* only, 
 ## 8. Input, UI, save
 
 ### 8.1 `input.js`
-Own listeners (never edits `src/input.js`), table `BINDINGS`. Each frame fills `G.sysIntent = {parry, belt, beltHeld, primary, primaryHeld, secondary, secondaryHeld, turn, cycle, shake, device}` (edges unless `Held`).
+Own listeners (never edits `src/mechanics/controls/input.js`), table `BINDINGS`. Each frame fills `G.sysIntent = {parry, belt, beltHeld, primary, primaryHeld, secondary, secondaryHeld, turn, cycle, shake, device}` (edges unless `Held`).
 
 | | Keyboard / mouse | Pad | Touch |
 |---|---|---|---|

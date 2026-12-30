@@ -6,7 +6,7 @@ const me = () => G.party.heroes[C.activeHeroId()], full = () => { me().hp = C.he
 
 /** The game loads them itself once its hook is in; before that they are hung beside the great foes here. */
 export async function ready() {
-  I = await import('../../../../../input.js'); C = await import('../../../../../core.js'); S = await import('../../slimes.js'); K = (await import('./kinds.js')).KINDS; const { FOES } = await import('../../../battles/worldboss/foes.js'), { HEIGHTS_FOES } = await import('./kinds.js');
+  I = await import('../../../../../mechanics/controls/input.js'); C = await import('../../../../../core.js'); S = await import('../../slimes.js'); K = (await import('./kinds.js')).KINDS; const { FOES } = await import('../../../battles/worldboss/foes.js'), { HEIGHTS_FOES } = await import('./kinds.js');
   for (let i = 0; i < 40 && !G.sys.worldboss; i++) await wait(250);
   Object.assign(FOES, HEIGHTS_FOES); H = G.sys.heights || await import('./index.js');
   if (!G.sys.heights) { H.init({ scene: G.three.scene }); const was = G.sys.worldboss; G.sys.worldboss = { ...was, update(dt) { was.update(dt); H.update(dt); } }; G.sys.heights = { update() {} }; }

@@ -1,7 +1,7 @@
 import {t} from '../i18n.js';
 import {bindVisitSlab} from './terrain.js';
 import {handmade} from './handmade.js';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {crownRadius} from './crown.js';
 import {G} from '../core.js';
 // Wellesley College, outdoor study. OpenFreeMap z14, © OpenStreetMap
@@ -2295,7 +2295,7 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
 // Recessed entrance left of the red welcome panel. Architectural depth,
 // mullion positions and grade inferred. Upper study ends at level 2 landing.
 import {davisStairGeometry,davisGallery} from './wellesleyPlans.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 // The modeled flight and one adjacent gallery bay share a single datum.
 const {foot,going,count,rise,width,near,lowEnd,highEnd}=davisFlight;
 const {head,back,middle:mapleZ,stepHeight}=davisStairGeometry;

@@ -11,7 +11,7 @@ const site={
   palette:['#ada083','#a59377','#c5ac85','#d7c2a1','#bca696','#a88a6a'],
   rooms:[['Cella',-8.71,-2.4,12.41,10.11],['North chamber',-8.71,-7.7,12.41,5.3],
     ['Porch',3.7,-7.7,5.01,15.41]],
-  entries:[[8.45,2.53,2.06,Math.PI/2],[8.42,-4.82,2.35,Math.PI/2]]
+  entries:[[7.55,2.53,2.06,Math.PI/2],[8.42,-4.82,2.35,Math.PI/2]]
 }
 function build({block,course,drum,path,rubble,rand,pick}){
   const dark=['#968165','#8c7863','#a99270','#a98969']

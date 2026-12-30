@@ -108,7 +108,7 @@ function connect(art,site,floors,X,Z){
     hit(0,2.45,2*w,.24,site.height,site.height-rise,'smooth')
     hit((-w-.64)/2,1,w-.64,.11,last*rise+.95,.95,'smooth')
     for(let k=1;k<=last;k++){
-      hit(0,1.73,2*w,1.46,rise*k,.16)
+      hit(0,1.76,2*w-.2,1.52,rise*k,.16)
       hit((w+.42)/2,-.69,w-.42,3.38,rise*k,.16)
       hit((w+.4)/2,-2.045,w-.95,.5,rise*k+.88,.88,'smooth')
       const mid=(k-.5)*rise

@@ -162,7 +162,8 @@ function draw(T,root,grade){
       const gate=!y&&j===1,w=gate?2.5:1.33
       const face=(a,b,h,t,d,col)=>box(x+a,y+b,z,h,t,d,col)
       for(const d of [-1,1]){
-        face(d*(w+4.2)/4,2.36,(4.2-w)/2+.02,5.12,.51,plaster)
+        const extension=j===0&&d<0?1.15:0
+        face(d*((w+4.2)/4+extension/2),2.36,(4.2-w)/2+.02+extension,5.12,.51,plaster)
         face(d*(w/2+.105),gate?1.45:2.37,.21,gate?2.9:2.23,.66,stone)
       }
       face(0,gate?4.46:4.19,w+.01,gate?1.04:1.64,.51,plaster)

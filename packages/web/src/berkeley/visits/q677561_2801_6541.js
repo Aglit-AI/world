@@ -13,8 +13,8 @@
 // No garage, lift, galleries, shop, Lulu or Lindbrook entry in this study.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {G} from '../../core.js'
 
 const name='Hammer Museum',id='Q677561',yaw=Math.atan2(24.24,74.21),c=Math.cos(yaw),s=Math.sin(yaw)

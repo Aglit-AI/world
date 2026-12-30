@@ -1,7 +1,7 @@
 // Realm giants. Everything rigid is merged by look.js per joint. Glow uses the
 // same per-creature material as its weak point, including on the playable rig.
 import * as THREE from 'three';
-import { toonMat } from '../../../../toon.js';
+import { toonMat } from '../../../../rendering/toon.js';
 
 const { sin, cos, PI } = Math, sides = [-1, 1];
 const night = toonMat('#201831'), ivory = toonMat('#ffefce'), brass = toonMat('#ce8e45');

@@ -1,4 +1,4 @@
-import { direction } from '../../../../menu-keys.js';
+import { direction } from '../../../../mechanics/controls/menu-keys.js';
 // =============================================================================
 // craft/panel.js - quick crafting and repair in one screen. Opens from the satchel, the forge, a cookpot or a camp, with ; or by touch.
 // What can be made now stands first; everything else says what is missing and who drops it. "Yours" shows how worn each thing is.

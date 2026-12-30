@@ -5,14 +5,14 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, emit, on, grant } from '../../../../core.js';
-import * as stage from '../../../../anime/env/stage.js';
-import { grassField } from '../../../../anime/look/cohesion.js';
-import { QUALITY } from '../../../../anime/look/palette.js';
+import * as stage from '../../../../rendering/environment/stage.js';
+import { grassField } from '../../../../characters/look/cohesion.js';
+import { QUALITY } from '../../../../characters/look/palette.js';
 import { CHUNK, landId, openDist, chunkCount } from './shape.js';
 import { PLACES, LANDS } from './lands.js';
 import { PLOTS } from './plots.js';
 import { createWindow, SPAN } from './window.js';
-import { onRestored } from '../../../../daylight/restored.js';
+import { onRestored } from '../../../../rendering/daylight/restored.js';
 import { createCrowd, extras, glow } from './plants.js';
 import { makeShapes, makeMend, makeFog } from './horizon.js';
 import * as towns from './towns.js';
@@ -20,7 +20,7 @@ import * as folk from './folk.js';   // people
 import * as herds from './herds.js';
 import * as sound from './sound.js';
 import * as gates from './gates.js';
-import { openWorld } from '../../../../earth/map.js';
+import { openWorld } from '../../map.js';
 
 const AWAY = 632, BACK = 610, KEEP_S = 40, root = new THREE.Group(); root.name = 'earth';
 let ctx = null, win = null, crowd = null, lawn = null, shapes = null, mend = null, fog = null, water = null, waterOwn = null, isleLawn = null, guests = [], away = false, homeT = 0, hideT = '', grassR = -1, areaT = 0, here = '', fogSaid = 0, feet = [], ready = false;
@@ -125,4 +125,4 @@ export function update(dt) {
 /** For the map, the Try things panel and tests. */
 export const info = () => ({ away, land: landId(G.player.pos.x, G.player.pos.z), chunks: chunkCount(), window: win && { moves: win.moves, ms: win.ms, meshes: win.meshes.size }, plants: crowd && crowd.stats(), shapes: shapes && shapes.ready });
 export { LANDS, PLACES };
-export { mount, mini } from '../../../../earth/map.js';
+export { mount, mini } from '../../map.js';

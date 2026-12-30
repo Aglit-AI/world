@@ -14,8 +14,8 @@
 // to the entrance and central crossing. End panels bound this excerpt,
 // not surveyed doors. No assigned offices, Commons, lift or library access.
 import * as T from 'three'
-import {box as solid,createStore,createSolids} from '../climb/solids.js'
-import {buildCirculation} from '../submaps/buildCirculation.js'
+import {box as solid,createStore,createSolids} from '../mechanics/climb/solids.js'
+import {buildCirculation} from '../maps/submaps/buildCirculation.js'
 import {miniature} from './miniatures.js'
 import {G} from '../core.js'
 

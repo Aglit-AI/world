@@ -1,16 +1,16 @@
 # HUNT.md - Writs: the big-beast layer of Lumenreach
 
 Read CONTRACT.md first, then SYSTEMS.md sections 3, 6, 8.1 and 9 (blocks, rigs, timed defence and score are being built in
-parallel in `src/systems/`; section 3.7 here says how the two meet). This file specifies the seven new files. **Nothing existing is edited**
-except the integration lines in section 13. All content and all numbers live in `src/huntdata.js` (written, validated); modules
+parallel in `src/mechanics/systems/`; section 3.7 here says how the two meet). This file specifies the seven new files. **Nothing existing is edited**
+except the integration lines in section 13. All content and all numbers live in `src/worlds/dwamptopia/creatures/huntdata.js` (written, validated); modules
 read them and never keep private copies. Four builders work in parallel:
 
 | Builder | Writes | Owns |
 | --- | --- | --- |
-| A | `src/beasts.js` | the animal: rig, animation, brain, attacks, telegraphs, its voice |
-| B | `src/hunt.js` | the rules: core entity, hits, parts, tolls, guard, tracking, writs, hazards, tools, camps, gleaning, save |
-| C | `src/huntgear.js` | the numbers: forge, harness, temper, suppers, belt, lore, posted writs (no three, no DOM) |
-| D | `src/huntui.js`, `src/huntui.css` | the paper: hunt HUD, damage numbers, slate / bench / book panel |
+| A | `src/worlds/dwamptopia/creatures/beasts.js` | the animal: rig, animation, brain, attacks, telegraphs, its voice |
+| B | `src/worlds/dwamptopia/creatures/hunt.js` | the rules: core entity, hits, parts, tolls, guard, tracking, writs, hazards, tools, camps, gleaning, save |
+| C | `src/worlds/dwamptopia/equipment/huntgear.js` | the numbers: forge, harness, temper, suppers, belt, lore, posted writs (no three, no DOM) |
+| D | `src/worlds/dwamptopia/creatures/huntui.js`, `src/huntui.css` | the paper: hunt HUD, damage numbers, slate / bench / book panel |
 
 If a sibling is not finished, code against this file. Where this file and the data disagree, the data wins; report it.
 
@@ -156,7 +156,7 @@ setting is on. If a capture is still open at main or late, restore there too. Re
 `'save:request'`, `'settings:changed'`, `'mode:changed'`. A leak here would switch the player's setting off, so keep the
 remembered value in one variable and make restore idempotent.
 
-### 3.7 Living with `src/systems/` (SYSTEMS.md)
+### 3.7 Living with `src/mechanics/systems/` (SYSTEMS.md)
 All calls are optional-chained; the hunt must be complete without that layer, and better with it.
 - **Parry is the guard.** The hunt has no guard key. Every strike goes through `combat.enemyAttack(core, shape, opts)` with `opts.kind = ANSWER_KIND[op.op]`; its hook asks `systems.defend`, so parry, clean dodge and cover behind blocks work by themselves.
   Set `core.ownCues = true` and `core.hunt = true` (block-smashing rank 2).
@@ -465,7 +465,7 @@ isOpen() -> bool
 **Done when**: every tab renders for a fresh save and for a full save without errors, crafting from the panel works through `G.sys.huntgear` only, HUD DOM writes happen only when a value changes.
 
 ## 9. Keys
-`HUNT_KEYS` codes, own `keydown`/`keyup` listeners in hunt.js (ignore repeats, ctrl/alt/meta, and any mode but play): **Tab** use tool (preventDefault while a run is active), **5** next tool (Shift: previous), **6** hone, **Y** aim, **N** pulse, parry held = brace. None is used by `src/input.js` or `src/systems/input.js`.
+`HUNT_KEYS` codes, own `keydown`/`keyup` listeners in hunt.js (ignore repeats, ctrl/alt/meta, and any mode but play): **Tab** use tool (preventDefault while a run is active), **5** next tool (Shift: previous), **6** hone, **Y** aim, **N** pulse, parry held = brace. None is used by `src/mechanics/controls/input.js` or `src/systems/input.js`.
 F stays shared through `G.focus`. Touch: huntui shows buttons for tool, next and hone when `ui-root` has `touch-on`.
 
 ## 10. Events (all through core `emit`; payload objects may be reused: copy what you keep)
@@ -548,7 +548,7 @@ Match the quoted lines, not line numbers: other people edit these files. Each qu
 
 7. After `<link rel="stylesheet" href="src/ui.css">` add `<link rel="stylesheet" href="src/huntui.css">`. Without it huntui.js links the sheet itself, a moment later.
 
-**D. Nothing else.** No change to `player.js`, `combat.js`, `enemies.js`, `quests.js`, `world.js`, `fx.js`, `audio.js`, `input.js`, `core.js` or `data.js`. New files that must ship: `src/huntdata.js`, `src/beasts.js`, `src/hunt.js`, `src/huntgear.js`, `src/huntui.js`, `src/huntui.css`.
+**D. Nothing else.** No change to `player.js`, `combat.js`, `enemies.js`, `quests.js`, `world.js`, `fx.js`, `audio.js`, `input.js`, `core.js` or `data.js`. New files that must ship: `src/worlds/dwamptopia/creatures/huntdata.js`, `src/worlds/dwamptopia/creatures/beasts.js`, `src/worlds/dwamptopia/creatures/hunt.js`, `src/worlds/dwamptopia/equipment/huntgear.js`, `src/worlds/dwamptopia/creatures/huntui.js`, `src/huntui.css`.
 
 **E. Check, in this order**
 
@@ -584,6 +584,6 @@ Match the quoted lines, not line numbers: other people edit these files. Each qu
 
 **While building**: port 8770 is the user's running game and reloads whenever a `.js` changes. Write each module completely, `node --check` a copy, then put it in place once. Never open 8770; use your own server and tab. Several agents share the existing files: touch none of them.
 
-**Rendering** goes through `src/anime/env/stage.js` (light, post). Use toon.js materials only and do not add lights or passes.
+**Rendering** goes through `src/rendering/environment/stage.js` (light, post). Use toon.js materials only and do not add lights or passes.
 
 **Warning**: once a save contains a hunt weapon or material, the hunt files cannot simply be removed (heroStats looks the weapon up). To retire the layer, keep importing huntdata.js.

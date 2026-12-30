@@ -1,5 +1,5 @@
 // World server — hours.mjs
-// The time powers in a shared world: opens one referee for each room (src/hours/referee.js) and slows the room's monsters for it.
+// The time powers in a shared world: opens one referee for each room (src/worlds/dwamptopia/adventure/hours/referee.js) and slows the room's monsters for it.
 // Monsters are slowed only through the ordinary 'slow' status, for a moment, and then shrug off every note for a while.
 import { heightAt } from '#game/core.js';
 import { STATUSES_NET } from '#game/net/protocol.js';

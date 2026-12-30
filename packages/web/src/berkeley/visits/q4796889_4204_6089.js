@@ -19,8 +19,8 @@
 // ramp, lift stops or modern wing claimed. No current Street View pass.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q4796889',name='Art Institute of Chicago'
 const source='https://www.artic.edu/files/7cf5b966-dbf2-4b7c-b444-836806306f64/VisitorGuide_Fall2025_Winter2026.pdf'
@@ -587,7 +587,7 @@ function visit(world,local,rings,edge){
   }
   const matches=(p,x,z)=>{
     const a=x-p.x,b=z-p.z,co=Math.cos(p.a||0),si=Math.sin(p.a||0)
-    return Math.abs(a*co-b*si)<p.w/2&&Math.abs(a*si+b*co)<p.t/2
+    return Math.abs(a*co-b*si)<p.w/2+(p.hinge==null?0:1e-9)&&Math.abs(a*si+b*co)<p.t/2
   }
   const corners=plans.flatMap(f=>f.rooms.flatMap(r=>[world(r.x,r.z),world(r.x+r.w,r.z),
     world(r.x,r.z+r.d),world(r.x+r.w,r.z+r.d)]))
@@ -605,6 +605,8 @@ function visit(world,local,rings,edge){
       const [x,z]=local(px,pz)
       update()
       if(lions.some(([u,v])=>Math.abs(x-u)<.9&&Math.abs(z-v)<1.87))return true
+      if(Math.abs(z-5.22)<.75&&[2.8,8.5].some(u=>Math.abs(Math.abs(x)-u)<.75))return true
+      if(z>=porch[1]&&z<entry&&[1.7,11].some(u=>Math.abs(Math.abs(x)-u)<.0275))return true
       const y=at(x,z)
       if(y!=null)return leaves.some(p=>matches(p,x,z))||contacts.some(p=>!p.stair&&
         p.y-p.h/2<y+1.85&&p.y+p.h/2>y+.16&&matches(p,x,z))

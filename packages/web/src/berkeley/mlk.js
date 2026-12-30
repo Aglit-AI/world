@@ -1,9 +1,9 @@
 import {sheet as glazedSheet} from './glazing.js';
 import {storeSite,storeYaw,mountPair,salesFloor} from './mlkEntries.js';
-import {LANTERN} from '../anime/look/palette.js';
+import {LANTERN} from '../characters/look/palette.js';
 import {unionDoor} from './mlkPlan.js';
 import * as T from 'three';
-import {box} from '../climb/solids.js';
+import {box} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {eshleman} from './eshleman.js';
 import {unionX,unionZ,unionYaw,unionSite,unionRim,within} from './sproulFootprints.js';

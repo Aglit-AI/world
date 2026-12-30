@@ -16,8 +16,8 @@
 // No current Street View confirmation. Preserve neighboring separately mapped roofs.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 
 const id='fraunces-tavern-54-pearl',name='Fraunces Tavern Museum'
@@ -384,9 +384,10 @@ function visit(world,local,angle,front,end,ring){
           p.onBeforeRender=update
           group.add(p)
         }
-        panel(width/2,1.5,width,3,metal)
         for(const x of [.04,width-.04])panel(x,1.5,.08,3,paint)
-        for(const y of [.14,1.05,2.95])panel(width/2,y,width,y===.14?.28:.1,paint)
+        for(const [bottom,top,m] of [[0,.28,paint],[.28,1,metal],[1,1.1,paint],
+          [1.1,2.9,metal],[2.9,3,paint]])
+          panel(width/2,(bottom+top)/2,width-.16,top-bottom,m)
       }
 
       for(const l of lights){

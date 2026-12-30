@@ -498,7 +498,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       pedestal([[.292,1.555,1.852,.893,paleStone],[1.185,1.613,1.905,.104,shade],[1.289,1.461,1.702,.076,oxide]]);
       glyphs('LINCOLN',0,.951,.931,.149,shadow);
       marks(.074,.606,.934,.912,.354,6,grey);
-      contact(0,0,1.406,1.738,3.329);
+      contact(0,0,1.555,1.852,3.329);
       block(0,2.244,-.536,1.154,1.418,.156,patina,0,0,-.085);
       block(0,1.989,-.147,1.183,.168,.813,patina);
       for(let k of sides){

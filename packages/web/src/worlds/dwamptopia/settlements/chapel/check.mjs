@@ -1,9 +1,9 @@
 // Checks the church without a browser:  node src/chapel/check.mjs
 // One can walk in, up the aisle and to the rope; nobody gets through a wall, a pane or the tower, not on the server either; the bell counts right.
 import * as core from '../../../../core.js';
-import { VILLAGE, NPCS } from '../../../../data.js';
-import { createStore, createSolids, through } from '../../../../climb/solids.js';
-import { readRow, wallStep } from '../../../../climb/referee.js';
+import { VILLAGE, NPCS } from '../../content/data.js';
+import { createStore, createSolids, through } from '../../../../mechanics/climb/solids.js';
+import { readRow, wallStep } from '../../../../mechanics/climb/referee.js';
 import { CHAPEL, NAVE, TOWER, ROWS, RINGS, GLASS, DAIS, ROPE, at, local, inside, floorAt, doorWay, strokesBy, strokeAt } from './plan.js';
 import { CHAPEL_FOLK } from './matt.js';
 import { planOf, whereAt } from '../folk/day.js';

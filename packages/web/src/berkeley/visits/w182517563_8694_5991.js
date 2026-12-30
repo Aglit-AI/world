@@ -20,6 +20,15 @@ outline.forEach(([x,z],i)=>{
   }
 })
 
+const returns=[] // Fixed timber gate returns, sampled along their depth.
+{
+  const [[x,z],[u,v]]=outline.slice(1,3),L=Math.hypot(u-x,v-z)
+  for(const side of [-1,1])for(let j=0;j<12;j++){
+    const along=side*1.08,depth=.05+(j+.5)*1.14/12
+    returns.push([((x+u)/2)+((u-x)*along-(v-z)*depth)/L,
+      ((z+v)/2)+((v-z)*along+(u-x)*depth)/L,.16,.16])
+  }
+}
 const furniture=[[-2.26,-4,.87,3.1],[9.87,-9.49,.9,2.18],[1.97,-28,1.58,2.55],[6.14,-38,2,3.44],[14.44,-37.7,2.02,3.12],[11.86,-27.2,5.35,1.46],[27.6,-14.9,1.27,2.45]]
 function layout({room,entry,block}){
   entry(0,0,2.16)
@@ -70,7 +79,7 @@ function adapt(art,frame){
   art.blockedAt=(u,v)=>{
     const [x,z]=local(u,v)
     if(feet()>2&&z>-.17&&z<.3&&Math.abs(x)<1.46)return true
-    return blocked(u,v)
+    return blocked(u,v)||(feet()<=2.7&&returns.some(([a,b,w,d])=>Math.abs(x-a)<=w/2&&Math.abs(z-b)<=d/2))
   }
   art.interior=(h,kit)=>{
     base(h,{...kit,store:null})
@@ -83,6 +92,7 @@ function adapt(art,frame){
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,11.3,14,'smooth')
+    for(const f of returns)hit(...f,2.7,2.7,'smooth')
     hit(0,-.1,2.4,.26,11.3,7.9,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1,1,'smooth')

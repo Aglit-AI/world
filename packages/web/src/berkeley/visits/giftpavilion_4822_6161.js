@@ -8,7 +8,7 @@
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {t} from '../../i18n.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='stli-240411-gift-pavilion',name='Liberty Island Gift Pavilion'
 const source='https://www.nps.gov/subjects/concessions/upload/STLI004-24-Exhibit-D-Assigned-Land-and-Real-Prop.pdf#page=4'
 const white='#eeeae3',steel='#98a5a6',dark='#465156',oak='#a87a56',deck='#88674f'
@@ -145,7 +145,8 @@ function visit(world,local,yaw,front,right){
   for(const r of rooms){
     const x=r.x+r.w/2,d=-r.z-r.d/2
     add(x,d,r.w,r.d,-.21,.21,'#b69776')
-    add(x,d,r.w,r.d,head,.18,white)
+    const bearing=r.id==="sales" ? .08 : 0
+    add(x+bearing/2,d,r.w+bearing,r.d,head,.18,white)
   }
   for(let row=0;row<16;row++)for(let col=0;col<15;col++)
     if((row+col)%2===0)add(-1.865+1.34*col,.68+1.32*row,1.33,1.31,0,.006,'#d2b78f')

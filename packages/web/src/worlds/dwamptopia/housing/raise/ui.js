@@ -25,7 +25,7 @@ export function init(does, name) {
   const keys = el('div', 'rs-keys'); for (const [k, t] of [['Click', 'Build'], ['R', 'Turn'], ['F', 'Open a gap'], ['E', 'Mend'], ['X', 'Take down'], [name, 'Done']]) { const s = el('span'); s.append(el('kbd', '', k), t); keys.append(s); } box.append(keys);
   whyEl = el('div', 'rs-why'); tw = el('div', 'rs-have'); root.append(box, whyEl, tw);
 }
-// Thumb buttons in the pad of src/touch.js, which is built when the game is first touched: centre from the right and bottom, lying (lx, ly) and upright (px, py), and size.
+// Thumb buttons in the pad of src/mechanics/controls/touch.js, which is built when the game is first touched: centre from the right and bottom, lying (lx, ly) and upright (px, py), and size.
 const SPOTS = [[230, 38, 156, 154, 44], [228, 94, 98, 222, 44], [178, 152, 100, 166, 48], [284, 38, 44, 240, 48], [122, 38, 118, 40, 54], [116, 102, 112, 104, 54], [284, 94, 156, 262, 46], [340, 94, 172, 104, 46], [284, 150, 98, 276, 46], [340, 38, 44, 296, 46]];
 function buttons() {
   const pad = tb.length ? null : document.querySelector('.tc-pad'); if (!pad) return; const does = [...NAMES.map((n, k) => [n, svg(k), () => act.pick(k)]), ['Turn', '', act.turn], ['Remove', '', act.off], ['Done', '', act.done], ['Wood', '', () => act.material()], ['Open', '', act.cutStart, act.cutEnd], ['Mend', '', act.mend]];

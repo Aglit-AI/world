@@ -8,8 +8,8 @@
 // =============================================================================
 import { G, on, C, heightAt, angleDelta, reservedZones, gatherNodes } from '../../../../core.js';
 import { NPCS, DIALOGUES } from '../../content/data.js';
-import { setJob } from '../../../../gestures/jobs.js';
-import * as barks from '../../../../barks.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
+import * as barks from '../../../../audio/barks.js';
 import { CARSHIV } from './who.js';
 import { runAt } from './run.js';
 import { LATE, CATCH, HOLD_MS } from './relay.js';

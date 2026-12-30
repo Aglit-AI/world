@@ -15,8 +15,8 @@
 // https://www.openstreetmap.org/way/543998399
 // https://www.openstreetmap.org/way/1053138344
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {G} from '../../core.js'
 
 const silver='#dce1e0',steel='#324249',white='#f6f6f2',graphite='#273038',lime='#89bd37'
@@ -262,7 +262,7 @@ function pavilion(ring,kind,skin=ring){
             if(cap>head){
               const l=point(lo,head),r=point(hi,head),a=point(lo,cap),b=point(hi,cap)
               glass.push(...l,...a,...r,...a,...b,...r)
-              band(lo-.073,lo,(head+cap)/2,cap-head,.18,steel)
+              band(lo-.073,lo,(foot+cap)/2,cap-foot,.18,steel)
             }
           }
         }

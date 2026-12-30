@@ -92,7 +92,7 @@ export function shaft(T,root,lift){
     }
     stone(0,slit-.05,2.69,.86,.115,.63,0xbaab91)
     stone(0,slit+1.54,2.69,.95,.14,.54,0xb2a286)
-    for(let j=0;j<7;j++)stone(-2.46+.82*j,36.58,2.65,.81,.16,.54,0xb3a793)
+    for(let j=0;j<7;j++)stone(-2.515+(.82*j)+(j===6?-.22:0),36.58,2.65,j===6?.37:.81,.16,.54,0xb3a793)
   }
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.94}),parts.length)
   parts.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})

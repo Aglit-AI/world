@@ -1063,6 +1063,7 @@ export default {
   "art.washingtonEastLobby": "Vestíbulo este del ascensor",
   "art.washingtonWestLobby": "Vestíbulo oeste del ascensor",
   "art.washingtonPortal": "Portal este",
+  "art.washingtonThreshold": "Umbral este del ascensor",
   "art.washingtonPassage": "Pasadizo",
   "art.washingtonExit": "Salida del pabellón",
   "art.washingtonEntrance": "Entrada del pabellón",

@@ -6,7 +6,7 @@ import { HALLS } from './halls.js';
 // =============================================================================
 import * as THREE from 'three';
 import { hash2, valueNoise2 } from '../../../../../core.js';
-import { round } from '../../../../../climb/solids.js';
+import { round } from '../../../../../mechanics/climb/solids.js';
 import { limb } from '../plants.js';
 import { mats, rnd, TAU } from './parts.js';
 import { CLEAR } from './life.js';

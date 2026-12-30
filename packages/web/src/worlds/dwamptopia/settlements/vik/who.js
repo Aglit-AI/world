@@ -7,7 +7,7 @@
 //   VIK_FOLK        his entry among the townsfolk (folk/village.js explains the fields); his day is a round between hearth and tables
 // The building itself is house.js, his body look.js, what he sells menu.js, steam and greeting index.js.
 // =============================================================================
-import { advance, secondsBetween } from '../../../../daylight/clock.js';
+import { advance, secondsBetween } from '../../../../rendering/daylight/clock.js';
 import { VIK_STOCK } from './menu.js';
 
 export const SITE = { x: -59, z: 294.2, yaw: 0.1, w: 13, d: 10.6, ground: 10, name: 'The Open Secret' };

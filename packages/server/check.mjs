@@ -9,7 +9,7 @@ import path from 'node:path';
 import { serve, attach } from './index.mjs';
 import { staticHandler } from './static.mjs';
 import { heightAt, hashStr } from '#game/core.js';
-import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '#game/data.js';
+import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, PLAYER_STATES, LIFT_TIME, NO_TARGET, encodeState, decodeSnapshot } from '#game/net/protocol.js';
 import { MOVE } from './rules.mjs';
 import { healing } from './healchecks.mjs';
@@ -127,7 +127,7 @@ try {
     const r = await get(p); check('serves ' + p, r.head.startsWith('HTTP/1.1 200') && r.head.includes(type) && r.body.length > 100, r.body.length + ' bytes');
   }
   const secret = ['/server/index.mjs', '/tools/serve.py', '/package.json', '/CONTRACT.md', '/.git/config', '/src/.hidden.js', '/src/../package.json', '/src/%2e%2e/package.json', '/src/..%2f..%2fdumpdata.mjs', '/../../../../etc/passwd', '/src/%2e%2e%2f%2e%2e%2f%2e%2e%2fetc%2fpasswd',
-    '/src/..\\..\\package.json', '//etc/passwd', '/src/main.js%00.png', '/src/%ZZ.js', '/src', '/src/', '/assets/../server/rooms.mjs', '/SERVER/index.mjs', '/src/anime/tools/drive.js', '/src/anime/tools/glb.mjs', '/%73erver/index.mjs', 'http://evil/src/../package.json', '/src/main.js/../../package.json'];
+    '/src/..\\..\\package.json', '//etc/passwd', '/src/main.js%00.png', '/src/%ZZ.js', '/src', '/src/', '/assets/../server/rooms.mjs', '/SERVER/index.mjs', '/src/characters/tools/drive.js', '/src/characters/tools/glb.mjs', '/%73erver/index.mjs', 'http://evil/src/../package.json', '/src/main.js/../../package.json'];
   const leaks = []; for (const p of secret) { const r = await get(p); if (!/^HTTP\/1\.1 40[04]/.test(r.head)) leaks.push(p + ' ' + r.head.split('\r\n')[0]); }
   check('refuses ' + secret.length + ' paths outside the game or inside its private folders', !leaks.length, leaks.join(' | '));
   check('refuses writing', (await get('/index.html', 'POST')).head.startsWith('HTTP/1.1 405'));

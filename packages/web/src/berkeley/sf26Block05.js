@@ -9,8 +9,8 @@
 // Both photos above undated (year null, 2): tiled base, framed display,
 // recessed numbered gate. Use the second photo's open state. Grade, sill,
 // tenant split and landing depth estimated (1). No verified studio plan.
-import {LANTERN} from '../anime/look/palette.js'
-import {addBench} from '../benches.js'
+import {LANTERN} from '../characters/look/palette.js'
+import {addBench} from '../worlds/earth/benches.js'
 // Interior photos, year null, confidence 2 for visible features only:
 // https://s10.localdatacdn.com/ca/san-francisco/3918206/original/2fm0gjrVL9.jpg window table
 // https://s7.localdatacdn.com/ca/san-francisco/3918206/original/eJ7ivcazef.jpg striped divider, wood floor

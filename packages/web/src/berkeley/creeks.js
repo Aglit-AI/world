@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {waterDetail} from './waterDetail.js';
+import {waterDetail} from '../worlds/earth/water/waterDetail.js';
 import {pave} from './pavement.js';
 
 // Round only actual bends, leaving straight reaches and tile endpoints alone.

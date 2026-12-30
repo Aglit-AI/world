@@ -17,9 +17,9 @@
 // Original textile patterns, not facsimiles of Gordon Crook's banners.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q6830388',name='Michael Fowler Centre',angle=-Math.atan2(9,22)
 const c=Math.cos(angle),s=Math.sin(angle),sides=[-1,1]

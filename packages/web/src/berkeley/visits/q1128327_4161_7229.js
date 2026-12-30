@@ -8,7 +8,7 @@
 // and south views. Block joints, rail details and weathering are estimates.
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 
 const id='Q1128327', angle=.421, turn=Math.PI/2
 const {sin,cos,abs,max,min,hypot}=Math
@@ -60,7 +60,7 @@ export function apply(data,frame,key,i,j){
     [17,'Inner temple',[room('Chacmool chamber',-5.3,-2.55,5.3,-.19),room('Jaguar throne chamber',-5.3,.71,5.3,2.55)],[[0,-3,1.5,0],[0,.26,1.28,0]]],
     [24.16,'Summit temple',[room('Vestibule',-4.28,-3.91,4.28,-2.64),room('Sanctuary',-2.48,-1.9,2.48,1.95),
       room('Gallery',-4.28,-1.9,4.28,3.94,[[-4.28,-1.9],[-3.14,-1.9],[-3.14,2.58],[3.14,2.58],[3.14,-1.9],[4.28,-1.9],[4.28,3.94],[-4.28,3.94]])],
-      [[0,-4.23,3.84,0],[0,-2.27,1.06,0],[-4.59,-.745,0,.71],[4.59,-.745,0,.71],[0,4.24,.68,0]]]
+      [[0,-4.23,3.84,0],[0,-2.27,1.06,0],[-4.595,-.745,0,.94],[4.595,-.745,0,.94],[0,4.245,.94,0]]]
   ].map(([y,floorLabel,rooms,doors],n)=>({id:String(n+1),building:id,y,floorLabel,rooms,doors,
     revision:4,footprints:[],furniture:[],features:[],windows:[],links:[],mapOrigin:'generated-collision'}))
   for(const n of [0,1])plans[n].features.push({kind:'stairs',id:id+'-inner-'+n,connectionId:id+'-inner',
@@ -503,13 +503,13 @@ function draw({x:X,z:Z,scale:k,state},ground,{box,tri,quad},store,offset){
       for(const side of sides){
         const mirror=(l,n,r,s)=>masonry(side>0?l:-r,n,side>0?r:-l,s)
         mirror(1.92,-4.55,4.91,-3.91) // North portico
-        mirror(4.28,-3.91,4.91,-1.10)
-        mirror(4.28,-.39,4.91,3.94)
-        mirror(.34,3.94,4.91,4.55)
+        mirror(4.28,-3.91,4.91,-1.215)
+        mirror(4.28,-.275,4.91,3.94)
+        mirror(.47,3.94,4.91,4.55)
         mirror(.53,-2.64,4.28,-1.90) // Vestibule to inner sanctuary
         mirror(2.48,-1.90,3.14,1.95) // Sanctuary has no gallery passage
         const l=side>0?4.28:-4.91
-        lintel(l,-1.10,l+.63,-.39,26.22)
+        lintel(l,-1.215,l+.63,-.275,26.22)
         const x=side*.74
         // Weathered serpent drums, basal head and square capital. Original
         // ornaments have losses, avoid depicting a pristine restoration.
@@ -539,7 +539,7 @@ function draw({x:X,z:Z,scale:k,state},ground,{box,tri,quad},store,offset){
       masonry(-3.14,1.95,3.14,2.58)
       lintel(-1.92,-4.55,1.92,-3.91,26.59)
       lintel(-.53,-2.64,.53,-1.9,26.22)
-      lintel(-.34,3.94,.34,4.55,26.22)
+      lintel(-.47,3.94,.47,4.55,26.22)
       // Course by course, carry the two outer corbels around both south
       // corners, closing each of the three sanctuary bays independently.
       const crown=29.22
@@ -564,11 +564,13 @@ function draw({x:X,z:Z,scale:k,state},ground,{box,tri,quad},store,offset){
       [27.55,27.71,5.12,joint],[27.71,29.19,5.04,old[1]],[29.19,29.44,5.28,pale[2]],
       [29.44,29.58,5.17,joint],[29.58,30,5.23,ash[3]]]){
       block(0,(lo+hi)/2,w-.34-(face%2?0:.36),2*(face%2?w-.36:w),hi-lo,.68,color)
+      if(hi===30)hit(0,w-.34-(face%2?0:.36),2*(face%2?w-.36:w),.68,lo,hi)
     }
     for(let r=0;r<3;r++)for(let i=0;i<16;i++){
       block((i-7.5)*.625,27.96+r*.482,5.058-(face%2?0:.36),.602,.457,.06,pick(old))
     }
     for(let i=-13;i<=13;i++)block(i*.375,29.78,5.25-(face%2?0:.36),.348,.375,.087,pick(ash))
     if(!face)block(0,29.88,0,9.39,.21,8.68,old[2])
+    if(!face)hit(0,0,9.39,8.68,29.775,29.985)
   }
 }

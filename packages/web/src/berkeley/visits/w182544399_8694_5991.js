@@ -11,10 +11,12 @@ const walls=[[-2.65,-.16,3.2,.32],[6,-.16,9.9,.32],[-4.1,-7.65,.3,15.3],[10.74,-
 for(const z of [-6,-11])for(const x of [5.32,9.84])walls.push([x,z,2.14,.2])
 const fittings=[[0,-13.5,3.2,.9,1.05],[9.5,-3,.9,4,1.03],[9.4,-8.4,1,3,1],[9.48,-13,1.1,3,2.3]]
 for(const x of [-2.71,2.71])for(const z of [-5.4,-8.1,-10.8])fittings.push([x,z,1.08,2.21,2.33])
+const pots=[[-2.33,.42],[2.48,.86]]
 function layout({room,entry,block}){
   entry(0,0,2.1)
   areas.forEach(([x,z,w,d],i)=>room(names[i],x+w/2,z+d/2,w,d))
   for(const w of [...walls,...fittings])block(...w)
+  for(const [x,z] of pots)block(x,z,.53,.53,.485)
 }
 export function apply(data,frame,key,i,j){
   if(i!==8694||j!==5991)return
@@ -102,7 +104,7 @@ function draw(T,root,grade){
   }
   box(-2.76,3.02,.12,.59,2.82,.04,0x99212b)
   for(let i=0;i<10;i++)box(-2.76,2.14+i*.19,.16,.14,.044,.02,0xffcf72,i*.44)
-  for(const [x,z] of [[-2.33,.42],[2.48,.86]]){
+  for(const [x,z] of pots){
     box(x,.18,z,.53,.61,.53,0x9a5031)
     box(x,.88,z,.083,1.32,.081,wood)
     for(let i=0;i<82;i++){

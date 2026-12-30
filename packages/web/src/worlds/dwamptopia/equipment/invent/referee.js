@@ -195,7 +195,7 @@ export function addInvent(SAY_, { ground, half, see, yard = false }) {
       near: (m, x, z, but) => { const s = JSON.stringify(m); for (const q of room.present()) if (q !== but && Math.hypot(q.x - x, q.z - z) < see) q.link.raw(s); },
     }, { ground, half, yard });
     r.players = () => room.present();
-    (room.decks || (room.decks = [])).push((x, z) => r.under(x, z));                 // nobody walks on water, but a raft carries (src/sea/referee.js)
+    (room.decks || (room.decks = [])).push((x, z) => r.under(x, z));                 // nobody walks on water, but a raft carries (src/worlds/dwamptopia/geography/sailing/referee.js)
     return (room.invent = r);
   };
   SAY_.inv = (link, p, room, m, now) => { const bad = refOf(room).hear(p, m, now); if (bad) link.trouble(bad, 'invention ' + (typeof m.a === 'string' ? m.a.slice(0, 5) : '')); };

@@ -1,7 +1,7 @@
-import {drawPost} from './roadside.js';
+import {drawPost} from '../worlds/earth/streets/roadside.js';
 import * as T from 'three';
 import {parkFixture} from './gilmanShore.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // https://sfrecpark.org/1555/Sunset-Dunes
 // OpenFreeMap z14, Lincoln to Sloat. The two paths occupy former

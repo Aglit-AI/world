@@ -16,7 +16,7 @@ import {
   heroStats, activeHeroId, anyHeroAlive, addBuff, grant, checkCond, defFactor, weaponByUid, maxStamina, yawTo,
 } from '../../../core.js';
 import { HEROES, HERO_IDS, WEAPONS, ELEMENT_IDS, WEATHER, WAYPOINT_MAP } from '../content/data.js';
-import { toonMat, glowMat, addOutline, instancedOutline, part, mergeGeometries } from '../../../toon.js';
+import { toonMat, glowMat, addOutline, instancedOutline, part, mergeGeometries } from '../../../rendering/toon.js';
 import {
   HUNT_TUNE as TUNE, BLOWS, TOLLS, HUNT_SLATE, HUNT_BENCH, HUNT_AREAS, HUNT_CAMPS, HAZARD_KINDS, HUNT_HAZARDS, ANSWER_KIND, ANSWERS, BEASTS,
   ARMOR_PIECES, ARMOR_SLOTS, ARMOR_UPGRADE, HUNT_TOOLS, TOOL_IDS, SUPPERS, HUNTS, MARKS, MODIFIERS, LORE, CONDITION, HUNT_KEYS, HUNT_TEXT,

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box} from '../climb/solids.js';
+import {box} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 
 // East wall of the Chávez Student Center, looking out over Upper Sproul.

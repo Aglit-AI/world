@@ -5,8 +5,8 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.url).href;
 registerHooks({resolve(spec,context,next){return spec==='three'?{url:three,shortCircuit:true}:next(spec,context)}});
-const {previewFinishes}=await import('../src/berkeley/architecture.js');
-const {projection}=await import('../src/berkeley/projection.js');
+const {previewFinishes}=await import('../src/buildings/architecture/architecture.js');
+const {projection}=await import('../src/worlds/earth/geography/projection.js');
 const {railView}=await import('../src/berkeley/skyline.js');
 const {applyFinishes,architecturalTags}=await import('../src/berkeley/attributes.js');
 const {decodeTile}=await import('../src/berkeley/vector.js');
@@ -15,7 +15,7 @@ const dest=new URL('../profiles-v1/',src);
 mkdirSync(dest,{recursive:true});
 const load=name=>JSON.parse(readFileSync(new URL(name+'.json',src)));
 const save=(k,data)=>writeFileSync(new URL(k+'.json',dest),JSON.stringify(data),{mode:0o600});
-const {skylineAxis,outlines}=await import('../src/worlds/earth/architecture/towerOutline.js');
+const {skylineAxis,outlines}=await import('../src/buildings/architecture/towerOutline.js');
 const sites=Object.entries(outlines).map(([id,t])=>({
  id,lat:t.lat,lon:t.lon,count:t.sections,curve:t.widths,height:t.widths.at(-1)[0],
  ...(id==='Q14684154'?{key:'2621-6331',name:'Salesforce Tower',architect:'https://pcparch.com/work/salesforce-tower'}:

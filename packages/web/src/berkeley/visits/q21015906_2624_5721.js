@@ -11,7 +11,7 @@ import {installLifts} from '../libraryLifts.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G,on} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {t} from '../../i18n.js'
 
 export function apply(data,frame,key,i,j){
@@ -1009,7 +1009,7 @@ function foyer(h,cx,cz,scale,hosts){
       if(z>.05||z< -D||x< -left||x>right)return false
       update()
       return Math.abs(x)>W||walls.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
-        Math.abs(z)<.05&&leaves.some(l=>Math.abs(x-l.shape[0])<.75)
+        Math.abs(z)<.05&&leaves.some(l=>Math.abs(x-l.shape[0])<=.75)
     },
     walkAt(u,v){
       const [x,z]=local(u,v)

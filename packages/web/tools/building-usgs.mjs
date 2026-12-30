@@ -3,8 +3,8 @@
 // node tools/building-usgs.mjs [--save] 'Stanford · Main Quad' ...
 import {readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {roofColours} from '../src/berkeley/roofPatch.js';
-import {projection} from '../src/berkeley/projection.js';
+import {roofColours} from '../src/buildings/architecture/roofs/roofPatch.js';
+import {projection} from '../src/worlds/earth/geography/projection.js';
 const root=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const reports=new URL('../usgs-fill-v1/',root);
 const args=process.argv.slice(2);

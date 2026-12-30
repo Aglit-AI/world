@@ -2,7 +2,7 @@
 // https://www.sfzoo.org/animals-exhibits/a-to-z/grizzly-bear/
 // https://www.sfgate.com/bayarea/article/san-francisco-zoo-s-grizzly-bear-habitat-to-open-2562111.php
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.732872197,-122.49861538);
 const edge=[[-11,-6],[-8,-10],[8,-10],[11,-6],[11,6],[8,9],[-8,9],[-11,6]];
 export function gulchSite(frame,key,k,sites){

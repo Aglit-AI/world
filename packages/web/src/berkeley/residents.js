@@ -1,17 +1,17 @@
 // Site rosters stay at their own anchors. General street and artwork
 // visitors use a bounded set of anonymous slots on the normal character rig.
 import {C,G,hashStr,emit,makeRng} from '../core.js';
-import {roadLocation} from './trafficWorld.js';
+import {roadLocation} from '../worlds/earth/streets/traffic/trafficWorld.js';
 import {localTime,trafficPeriod} from './trafficCounts.js';
-import {densityWindow,densityPeriod} from './streetDensity.js';
+import {densityWindow,densityPeriod} from '../worlds/earth/streets/streetDensity.js';
 import {libraryStudents} from './libraryStudents.js';
-import {inKorea,localPerson,localStops} from './koreaResidents.js';
+import {inKorea,localPerson,localStops} from '../worlds/earth/regions/korea/koreaResidents.js';
 import {visitorVoice,campusVoice} from './monumentTalk.js';
 import {locale} from '../i18n.js';
-import {NPCS,DIALOGUES,QUESTS,SHOPS} from '../data.js';
-import {disposeTree} from '../toon.js';
+import {NPCS,DIALOGUES,QUESTS,SHOPS} from '../worlds/dwamptopia/content/data.js';
+import {disposeTree} from '../rendering/toon.js';
 import {dressStudent} from './studentLooks.js';
-import {compactGraphics} from '../quality/index.js';
+import {compactGraphics} from '../rendering/quality/index.js';
 
 const compass=['north','northeast','east','southeast','south','southwest','west','northwest'];
 const limit=compactGraphics?11:17;

@@ -1,7 +1,7 @@
 // OpenFreeMap 3827967882. Estimated outdoor habitat and group size.
 // https://www.sfzoo.org/animals-exhibits/a-to-z/mandrill/
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.73249,-122.503728);
 const seats=[[-.8,1.85,.63,.18,1],[1.78,.51,1.32,-.58,.79],[-2.5,-.72,1.84,.72,.74]];
 export function mandrillSite(frame,key,k,sites){

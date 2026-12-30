@@ -150,7 +150,7 @@ function invertedFountain(x,z,ground,parent,store,offset,bindVisitSlab){
     segment(a,b,inner+.018,cap-.009,R-.016,cap-.009,'#b4a28a');
     segment(a,b,beach,y-.046,inner+.02,y-.058,'#4a422e');
     const r=(R+inner)*.5;
-    if(i%2===0)contact(r*cos(b),r*sin(b),2*r*Math.tan(turn/n)+.016,R-inner,cap,PI/2-b,bottom);
+    if(i%2===0)contact(r*cos(b),r*sin(b),2*R*Math.tan(turn/n)+.016,R-inner,cap,PI/2-b,bottom);
     for(let j=0;j<3;j++){
       const u=a+(j%2)*PI/n+.00065,v=u+turn/n-.0013;
       const h=cap-.125*j;

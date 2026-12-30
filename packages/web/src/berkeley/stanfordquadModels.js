@@ -2,7 +2,7 @@
 // 7281. https://alicjakwade.com/works/pars-pro-toto
 // Use the same twelve fitted points for the street, Journal and inspection.
 // Folds and inclusions are original procedural approximations of the stone.
-import {round,box} from '../climb/solids.js'
+import {round,box} from '../mechanics/climb/solids.js'
 import {disks,whitePool,pepperColumns,fruitCourt} from './stanfordquadArt.js'
 import * as T from 'three'
 import {sculpture} from './artGeometry.js'

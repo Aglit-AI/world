@@ -28,7 +28,7 @@ const GAME = fileURLToPath(new URL('../', import.meta.resolve('#game/main.js')))
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 const lanAddresses = () => Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
 
-/** Beasts that live outside data.js (src/anime/) publish their numbers in a small file of their own. */
+/** Beasts that live outside data.js (src/characters/) publish their numbers in a small file of their own. */
 async function loadBeasts() {
   try { const { BEAST_DEF } = await import('#game/worlds/dwamptopia/creatures/rigs/veyrhowl-def.js'); return { [BEAST_DEF.id]: BEAST_DEF }; } catch { return {}; }
 }
@@ -134,7 +134,7 @@ export async function serve({ port = 8781, lan = false, root = GAME, memory = fa
 
 // ---- command line ---------------------------------------------------------------------------------------------------------
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const hosted = await (await import('./hosted.mjs')).start(GAME, attach);      // false unless this is a packed release
+  const hosted = await (await import('./hosted.mjs')).start(GAME, attach, path.dirname(fileURLToPath(import.meta.url)));      // false unless this is a packed release
   const args = process.argv.slice(2), known = new Set(['--port', '--lan', '--host', '--data', '--voice', '--sandbox', '--log', '--help']);
   const hosts = args.flatMap((a, k) => (a === '--host' ? [args[k + 1] || ''] : [])), badHost = hosts.some((h) => !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(h));
   const i = args.indexOf('--port'), port = i < 0 ? 8781 : Number(args[i + 1]);

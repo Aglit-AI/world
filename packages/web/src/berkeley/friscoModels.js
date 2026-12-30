@@ -558,7 +558,9 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
       }
       for(const t of pair)for(let j=0;j<6;j++)oval(s*(2.06+.15*cos(j*PI/3)),1.83+t*1.59+.15*sin(j*PI/3),.22,.117,.116,.066,gold);
       contact(s*2.06,0,.46,.44,3.66);
-    }contact(0,0,4.46,.46,.38);break;
+    }
+    contact(0,0,4.46,.46,.424);
+    contact(0,0,3.72,.41,3.66,0,3.236);break;
   case 'sf-atabey':
     oval(.1,2.72,0,1.33,2.64,.92,silver,-.37);
     for(const s of pair){
@@ -574,7 +576,9 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
     }
     hoop(1.04,5.03,0,.41,.115,silver,PI/2-.34);
     triangle([-1.19,.15,0],[-2.04,2.92,0],[-.82,2.17,0],edge);
-    post(-.45,0,.87,3.91);break;
+    post(-.45,0,.87,3.91);
+    // Thin tail extends past the body at pedestrian height.
+    contact(-1.31,0,.72,.04,2.17,0,.15);break;
   case 'sf-louis':
     for(let j=0;j<5;j++){
       const radius=[3.24,3.03,2.6,1.93,.92][j],n=[13,13,12,9,5][j];

@@ -1,5 +1,5 @@
 import {spine} from './stonebendArt.js'
-import {box as solid} from '../climb/solids.js'
+import {box as solid} from '../mechanics/climb/solids.js'
 
 // Stone River, Andy Goldsworthy, 2001. Original course-by-course study.
 // Parker Higgins, May 7 2016, frames 109/111/115/116: tapered ends,

@@ -1,7 +1,7 @@
 // Clinton fig. 6.2, the library's north/south recesses and the east view
 // in Thomas Guignard's July 2024 photo essay. This is an outdoor walk.
 // No entry into the enclosed library or elevator lobby is implied.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {libraryEntrance} from './caltechTechHub.js';
 import {hallFrame,hallApproach} from './caltechHallPlan.js';

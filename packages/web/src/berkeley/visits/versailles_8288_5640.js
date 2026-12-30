@@ -22,10 +22,10 @@
 // Scale by the mapped 23.4 m court, not the bitmap's nominal print size.
 // Fit the lower aisle inside the rear wall. No garden break or exit into
 // Mesdames. Four risers and axial widths estimated from these views.
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='versailles-marbre',name='Château de Versailles · Vestibule de Marbre'
 const source='https://bienvenue.chateauversailles.fr/fr/chateau/a-voir'
@@ -124,6 +124,9 @@ function fit({world,local,angle,c,s,front,rings,len}){
     // Three jambs, only the middle opening is traversable. The regular
     // shell contact remains continuous across both closed lights.
     obstacle(k*(gap+W)/2,0,W-gap,.24,0,5.1)
+    for(const u of [gap+.085,2.42,4.78])obstacle(k*u,.14,.17,.38,.01,5)
+    // Parked leaf and its three vertical stiles.
+    obstacle(k*(gap+.055),-.6175,.092,1.235,.02,4.21)
     for(const a of [1.69,4.43]){
       for(const z of [-1.44,-4.02,-6.62,-9.21]){
         columns.push([k*a,z])
@@ -283,7 +286,7 @@ function fit({world,local,angle,c,s,front,rings,len}){
       roofPoint(0,h+ridge,-2.32),slate)
     k.quad(roofPoint(0,h+ridge,-2.32),roofPoint(l,h+ridge,-2.32),
       roofPoint(l,h,-5.47),roofPoint(0,h,-5.47),'#4e5360')
-    for(const x of [0,l])k.tri(roofPoint(x,h,.08),roofPoint(x,h+ridge,-2.32),roofPoint(x,h,-5.47),slate)
+    for(const x of [0,l])k.tri(roofPoint(x,h,.09),roofPoint(x,h+ridge,-2.32),roofPoint(x,h,-5.47),slate)
     put(l/2,-2.31,l,.15,h+ridge-.09,h+ridge+.08,near?gold:cream)
     for(let i=0;i<count;i++){
       const x=w*(i+.5),f=w*.51

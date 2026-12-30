@@ -6,7 +6,7 @@
 // Nothing here changes a rule: every player's game draws it from what that game already knows.
 import * as THREE from 'three';
 import { G, on, heightAt } from '../../../../core.js';
-import { toonMat, part, mergeGeometries, canvasTexture, instancedOutline } from '../../../../toon.js';
+import { toonMat, part, mergeGeometries, canvasTexture, instancedOutline } from '../../../../rendering/toon.js';
 import * as epic from '../epic/index.js';
 import * as crown from './crown.js';
 import { clamp01, smooth } from './motion.js';

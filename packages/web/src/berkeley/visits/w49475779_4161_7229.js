@@ -9,7 +9,7 @@ const stone=["#beac92","#a4927e","#a59479","#caba9c","#af9077"]
 const layout=[["B","Columnata",0.24,[["Pasaje abovedado",-4.3,7.5,8.6,2.4],["Sala de columnas",-8.2,-3,16.4,10.5]],[[4.3,8.7,0,2.4],[-4.3,8.7,0,2.4],[0,7.5,2,0]]],["P","Plataforma",3.84,[["Azotea",-8.5,-3,17,9.9],["Escalinata", -3.3,6.9,6.6,3.1]],[[0,6.9,6.6,0],[0,-3,5,0]]],["T","Templo",6.1,[["Atrio",-8.5,-8.1,17,5.1],["Pórtico",-6.25,-12,12.5,3.9],["Santuario",-6.25,-16.6,12.5,4]],[[0,-8.1,3,0],[0,-12.3,2,0]]]]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -215,6 +215,7 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
     for(let i=0;i<19;i++){
       const y=(i+1)*2.98/19
       block(s*3.81,y/2,18.4-i*.44,1.03,y+.39,.44,pick(old))
+      hit(s*3.81,18.4-i*.44,1.03,.44,-.195,y+.195)
     }
     for(let j=0;j<3;j++)block(0,2.46+.16*j,8.65+s*(1.08-.18*j),8.43,.165,.39,pick())
   }

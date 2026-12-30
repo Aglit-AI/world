@@ -6,7 +6,7 @@
 // https://www.pakutaso.com/20240516130post-51202.html
 // https://www.pakutaso.com/20260423098post-56980.html
 import {handmade,preserved} from './handmade.js';
-import {round} from '../climb/solids.js';
+import {round} from '../mechanics/climb/solids.js';
 import {shibuyaCrossings} from './shibuyaCrossings.js';
 
 // Each pair follows one walk in its recorded direction. Each array

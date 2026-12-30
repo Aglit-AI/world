@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box,createStore} from '../climb/solids.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
 import {campanileStone} from './campanile.js';
 
 // The surveyed west walk links the lower crosswalk to the tower loop.

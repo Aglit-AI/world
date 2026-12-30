@@ -1,7 +1,7 @@
 // worldboss/figures.js - the bodies of Wyndlass and the Umbral Warden: merged, coloured shapes in the camp foes' manner (monsters/camps.js).
-// The fights move them: src/worldboss/index.js and src/temples/index.js.
+// The fights move them: src/worlds/dwamptopia/battles/worldboss/index.js and src/temples/index.js.
 import * as THREE from 'three';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import { shapes } from '../../creatures/monsters/camps.js';
 
 const { ball, bead, hoop, pill, lock, turned, tube, eyePair, INK, ROSE } = shapes, TAU = Math.PI * 2, HALF = Math.PI / 2;

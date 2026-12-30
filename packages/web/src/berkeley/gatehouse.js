@@ -5,7 +5,7 @@
 // https://commons.wikimedia.org/wiki/File:Chase_Center_Thrive_City,_West_Plaza,_and_Gatehouse_-_May_2025.jpg
 // CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ — simplified geometry,
 // estimated heights and finishes. No photograph or logo used as a texture.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {winding} from './shops.js';
 

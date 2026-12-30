@@ -135,7 +135,10 @@ function attach(art,frame){
     const edges=Array.from({length:9},(_,i)=>-.92+i*.4)
     const heights=edges.map(x=>kit.ground(...world(x,end))+.035)
     ramp=(x,z)=>{
-      if(x<edges[0]||x>edges[8]||z>end+5.61||z<end)return
+      // Keep transformed mesh edges in the sampler despite rounded survey axes.
+      const eps=1e-6
+      if(x<edges[0]-eps||x>edges[8]+eps||z>end+5.61||z<end-eps)return
+      x=Math.max(edges[0],Math.min(edges[8],x))
       const q=(x-edges[0])/.4,n=Math.min(7,Math.floor(q)),f=q-n
       const t=Math.min(1,Math.max(0,(-4.5-z)/5.6))
       return floor+(heights[n]-floor)*Math.min(1-f,t)+(heights[n+1]-floor)*Math.max(0,t+f-1)

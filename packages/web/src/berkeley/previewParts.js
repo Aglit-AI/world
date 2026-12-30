@@ -51,10 +51,10 @@ const callers={
   athletics:['amenities'],displays:['amenities'],shops:['amenities']
 };
 const movedDrawings={
-  "architecture": "worlds/earth/architecture/architecture.js",
-  "facades": "worlds/earth/architecture/facades.js",
-  "wallDetail": "worlds/earth/architecture/wallDetail.js",
-  "surveyRoof": "worlds/earth/architecture/roofs/surveyRoof.js",
+  "architecture": "buildings/architecture/architecture.js",
+  "facades": "buildings/architecture/facades.js",
+  "wallDetail": "buildings/architecture/wallDetail.js",
+  "surveyRoof": "buildings/architecture/roofs/surveyRoof.js",
   "railway": "worlds/earth/streets/railway.js",
   "roadSigns": "worlds/earth/streets/roadSigns.js",
   "streetFurniture": "worlds/earth/streets/streetFurniture.js",

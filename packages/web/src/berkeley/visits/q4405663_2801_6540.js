@@ -25,8 +25,8 @@
 // The sloped south hall is fitted between the southeast wing and terrain.
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 

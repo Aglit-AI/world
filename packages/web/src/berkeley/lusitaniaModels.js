@@ -268,7 +268,8 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       for(const [a,c,v] of [[0,0,0],[-1.22,0,.14],[1.22,0,-.2],[0,-1.2,0],[0,1.2,0],[0,-1.84,1.56]]){
         set(a,c);const y=.08+.61*Math.abs(sin(v));
         b(0,y,0,1.2,.06,1.2,F,0,0,v);b(0,y+.032*cos(v),.032*sin(v),1.17,.012,1.17,v?0x96b5c5:0xc1d7d9,0,0,v);
-        contact(0,0,1.2,1.2,2*y);
+        const sv=Math.abs(sin(v)),cv=cos(v);
+        contact(0,0,1.2,2*Math.max(.6*cv+.03*sv,.585*cv+.038*sv),y+Math.max(.6*sv+.03*cv,.585*sv+.038*cv));
       }
       break;
     }
@@ -670,6 +671,7 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     }
     case 'lusitania-vimara':{
       slab(4.19,2.07,1.68,S);b(0,2.14,0,4.26,.17,1.74,F);
+      contact(0,0,4.26,1.74,2.225,0,2.055);
       o(0,3.86,0,1.4,.64,.53,D);
       for(const s of pair)for(const v of pair){
         const a=s*.92,c=v*.31;
@@ -692,6 +694,7 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     }
     case 'lusitania-porto':{
       slab(1.54,.86,1.51,F);b(0,.95,0,1.67,.18,1.66,S);
+      contact(0,0,1.67,1.66,1.04,0,.86);
       figure(1.04,S,[0,.84],[0,1.35],pair.map(s=>[[s*.19,.44],[s*.23,.06]]),[[[-.38,1.08],[-.5,1.2,.1]],[[.38,.97],[.44,.84,.25]]],1.49);
       d(0,0,3.39,.25,.24,S,.18);o(0,3.6,-.087,.095,.176,.33,S);
       d(0,0,1.94,.64,.53,S,.28,12);

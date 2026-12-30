@@ -1,4 +1,4 @@
-import {supportGrid} from '../climb/solids.js';
+import {supportGrid} from '../mechanics/climb/solids.js';
 // Office exterior components, local wall coordinates in metres. Keep glass
 // out of the opaque district batch. One draw per elevation and finish.
 export function finishBatch({T,parent,night,indexedPanes=false},group,bulbs=false,kind='downlight',color='#ffdcaa'){

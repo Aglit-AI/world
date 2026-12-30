@@ -1,4 +1,4 @@
-import {box} from '../climb/solids.js';
+import {box} from '../mechanics/climb/solids.js';
 
 // Five-metre map mask. Keep one byte per sample and discard the canvas.
 const categories={

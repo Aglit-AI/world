@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { G, on, grant, heightAt } from '../../../../core.js';
 import { WEAPONS } from '../../content/data.js';
-import { toonMat, outlineTree } from '../../../../toon.js';
+import { toonMat, outlineTree } from '../../../../rendering/toon.js';
 
 const AT = { x: -66, z: 350 }, FOE = 'gloomkin_scrapper', GIFT = 'reedpoint', NEAR = 8, LEAVE = 60;
 const L = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';

@@ -2,7 +2,7 @@
 // https://www.sfzoo.org/greenies-conservation-corner/
 // https://www.cpc.outsidelands.org/shacks.php
 import * as T from 'three';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const center=frame=>frame.position(37.732257,-122.502666);
 export function gardenSite(frame,key,k,sites){
   const [x,z]=center(frame);

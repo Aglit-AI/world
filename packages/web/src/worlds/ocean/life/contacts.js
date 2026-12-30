@@ -1,11 +1,11 @@
 // A tap selects a live subject. The normal World wildlife prompt owns Examine.
 // Project just the resident instances at 8 Hz, or immediately on a tap/use.
 import * as T from 'three';
-import {examine,sightingFacts} from '../../../speciesExam.js';
+import {examine,sightingFacts} from '../../../journal/speciesExam.js';
 import {G} from '../../../core.js';
-import {plantRecorded,recordPlant} from '../../../fieldJournal.js';
-import {journalId,journalName} from '../../../animalIdentity.js';
-import {plantLabel} from '../../../fieldLabels.js';
+import {plantRecorded,recordPlant} from '../../../journal/fieldJournal.js';
+import {journalId,journalName} from '../../../journal/animalIdentity.js';
+import {plantLabel} from '../../../journal/fieldLabels.js';
 
 export function waterContacts(origin,outer,birds){
   const screen=new T.Vector3(),point=new T.Vector3();

@@ -11,6 +11,6 @@ Review delivery receipts and the store's processing state before retrying an int
 
 ## Runner setup
 
-The runner reads its owner-only `~/.config/aglit/world-release.json` with one entry per supported platform. Each entry has a `lease` helper path and an `environment` map of tool paths, signer references and store identifiers. Apple entries also supply `appleHelper` and `appleCredential` for the managed credential lookup, plus `profileFile` for iOS. See [Apple packaging](../tools/ship/apple.sh) and [Android packaging](../tools/ship/android.sh) for the environment keys. Keep private keys and passwords in the managed credential store.
+The runner reads its owner-only `~/.config/aglit/world-release.json` with one entry per supported platform. Each entry has a `lease` helper path and an `environment` map of tool paths, signer references and store identifiers. Apple entries also supply `appleHelper` and `appleCredential` for the managed credential lookup, plus `profileFile` for iOS. See [Apple packaging](../web/tools/ship/apple.sh) and [Android packaging](../web/tools/ship/android.sh) for the environment keys. Keep private keys and passwords in the managed credential store.
 
 Signed artifacts and receipts stay under `~/.aglit-ai/builds/world/releases/<platform>/<revision>/` on the signing device. A fresh attempt directory lets a failed compilation retry without overwriting earlier output.

@@ -1,4 +1,4 @@
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {CanvasTexture,RepeatWrapping,Float32BufferAttribute} from 'three';
 import {starrPlans,starrEntryFit,starrCounter,starrDeck,starrPerimeter,reveals,north,bankWest,bankEast,liftFace,roof,heights} from './starrPlan.js';
 import {miniature} from './miniatures.js';

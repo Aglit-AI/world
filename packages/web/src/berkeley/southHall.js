@@ -12,7 +12,7 @@
 // to one hinged pair. Interior spans, finishes, light and seating estimated.
 // Partial visitor route only. No access to offices, stair core or lower door.
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 
 const across=2.38,wide=4.75,neck=1.22,join=4.6,end=12.4;
 const entry='cal-south-main';

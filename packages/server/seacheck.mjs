@@ -1,11 +1,11 @@
-// World server — seacheck.mjs: skiffs and frozen water (src/sea/referee.js). First the rules with a made-up clock, then a real
+// World server — seacheck.mjs: skiffs and frozen water (src/worlds/dwamptopia/geography/sailing/referee.js). First the rules with a made-up clock, then a real
 // server and real connections: who may stand on water, how fast a skiff may go, what a cheat gets.   node server/seacheck.mjs [port]
 import http from 'node:http';
 import { heightAt } from '#game/core.js';
-import { HEROES, VILLAGE, BOSSES } from '#game/data.js';
+import { HEROES, VILLAGE, BOSSES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, PF, PLAYER_STATES, encodeState, decodeSnapshot } from '#game/net/protocol.js';
-import { BOAT, ICE, SEATS, spot, onIce, quiet, plan, mooring, landing, floats, glide } from '#game/sea/rules.js';
-import { addSea, seaStep, seaTick, seaUnseat, seaWelcome, boatOf } from '#game/sea/referee.js';
+import { BOAT, ICE, SEATS, spot, onIce, quiet, plan, mooring, landing, floats, glide } from '#game/worlds/dwamptopia/geography/sailing/rules.js';
+import { addSea, seaStep, seaTick, seaUnseat, seaWelcome, boatOf } from '#game/worlds/dwamptopia/geography/sailing/referee.js';
 import { attach } from './index.mjs';
 
 let failed = 0, passed = 0;

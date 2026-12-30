@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
 import { resolveCircle } from '../../geography/world.js';
-import { dress, el, button, shield } from '../../../../creator/look.js';
+import { dress, el, button, shield } from '../../../../buildings/creator/look.js';
 import { PROJECTS, VIL, shoreYaw, siteProblem } from './rules.js';
 import * as M from './models.js';
 

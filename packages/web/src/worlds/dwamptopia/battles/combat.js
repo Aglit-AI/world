@@ -34,7 +34,7 @@ const BURN_TICK = STATUSES.burn.tick || 0.5;
 const POISE_REGEN_DELAY = 3, POISE_REGEN_RATE = 0.3;   // fraction of max poise per second
 const SUMMON_XP = 0.3;              // summoned adds: reduced XP and no loot (no farming a boss's adds)
 const CRYSTAL_PICKUP = 1.7;
-const HITSTOP_THROW = 0.09;          // a blow that throws a small monster (src/push/)
+const HITSTOP_THROW = 0.09;          // a blow that throws a small monster (src/worlds/dwamptopia/battles/push/)
 
 const EMPTY = Object.freeze({});
 const EMPTY_DEF = Object.freeze({ resist: EMPTY, drops: [], glint: [0, 0], hp: 1, atk: 1, def: 0, xp: 0, tag: '' });
@@ -139,7 +139,7 @@ function shake(amp, dur) {
 }
 function hitstop(sec) { if (G.time.hitstop < sec) G.time.hitstop = sec; }
 
-const targetable = (e) => !!e && e.alive && !e.removed && !e.hidden && !(e._made && !e._manner);   // _made: brought by the player (src/creator/); manner 0 = calm, nobody fights it
+const targetable = (e) => !!e && e.alive && !e.removed && !e.hidden && !(e._made && !e._manner);   // _made: brought by the player (src/buildings/creator/); manner 0 = calm, nobody fights it
 function enemyById(id) {
   if (!id) return null;
   const list = G.enemies;
@@ -903,7 +903,7 @@ export function damageEnemy(enemy, spec) {
       if (enemy.poise <= 0) { enemy.poise = enemy.maxPoise; enemy.staggerT = Math.max(enemy.staggerT || 0, big ? 1.2 : 0.6); }
     } else if (!big && heavy) enemy.staggerT = Math.max(enemy.staggerT || 0, 0.4);
   }
-  // the push (src/push/): in a shared world the room decides it and sends it back with the hit (net/mobs.js)
+  // the push (src/worlds/dwamptopia/battles/push/): in a shared world the room decides it and sends it back with the hit (net/mobs.js)
   const fromX = ox !== undefined ? ox : G.player.pos.x, fromZ = oz !== undefined ? oz : G.player.pos.z;
   let pushed = null;
   if (enemy._net) { enemy._net.fromX = fromX; enemy._net.fromZ = fromZ; } else if (enemy.hp > 0) pushed = push.onBlow(enemy, kind, heavy, poiseDmg, fromX, fromZ);
@@ -2203,7 +2203,7 @@ function tickHeroTimers(dt) {
 export const coop = {
   report: () => {},                // (enemy, kind, heroId, element, amount, crit, heavy, onShield, poise, reaction)
   status: () => {},                // (enemy, statusId, dur, power)
-  /** Another player's accepted hit, on the client that moves the monster: poise and stagger (the push comes from the room, src/push/). */
+  /** Another player's accepted hit, on the client that moves the monster: poise and stagger (the push comes from the room, src/worlds/dwamptopia/battles/push/). */
   strike(enemy, kind, poise, heavy, onShield) {
     enemy.hitFlash = 1;
     if (onShield) return;

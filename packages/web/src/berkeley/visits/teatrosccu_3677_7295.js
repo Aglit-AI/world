@@ -6,7 +6,7 @@
 // © OpenStreetMap contributors / OpenFreeMap 20261220. Public foyers only.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 const survey=[[4115,3592],[4114,3607],[4111,3611],[4107,3626],[4111,3630],[4127,3631],[4125,3653],[4123,3653],[4121,3679],[4104,3677],[4104,3673],[4082,3671],[4079,3667],[4062,3665],[4063,3651],[4048,3650],[4052,3603],[4064,3604],[4078,3591],[4080,3575],[4102,3577],[4102,3585],[4109,3586],[4108,3592]]
 const id='ccu-teatros',name='Teatro Juan Ruiz de Alarcón · Foro Sor Juana Inés de la Cruz'

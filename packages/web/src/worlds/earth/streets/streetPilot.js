@@ -4,12 +4,12 @@
 // https://www.dospara.co.jp/shop/galleria-lounge.html
 // https://flash-agt.com/shoplist/shop-akihabara/ (approach frames 6 and 7)
 import {surface} from '../regions/us/berkeley/campusMasonry.js';
-import {box as fasciaContact} from '../../../climb/solids.js';
+import {box as fasciaContact} from '../../../mechanics/climb/solids.js';
 import {bindVisitSlab} from '../../../berkeley/terrain.js';
 import {G} from '../../../core.js';
-import {addBench} from '../../../benches.js';
+import {addBench} from '../benches.js';
 import {placeLanguage} from '../../../i18n.js';
-import {LANTERN} from '../../../anime/look/palette.js';
+import {LANTERN} from '../../../characters/look/palette.js';
 import {winding} from '../../../berkeley/shops.js';
 
 // Ordered street corners, plus an independent rear corner for identity.

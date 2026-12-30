@@ -1,4 +1,4 @@
-import { direction } from '../../../menu-keys.js';
+import { direction } from '../../../mechanics/controls/menu-keys.js';
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky - huntui.js
 // Everything the hunt layer ("Writs") shows on paper and slate: the in-hunt HUD, damage numbers, the

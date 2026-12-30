@@ -23,7 +23,7 @@
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='stanford-08-650',name='Bing Concert Hall'
 const source='https://www.lightingandsoundamerica.com/reprint/BingMusicHall.pdf#page=8'

@@ -841,7 +841,7 @@ export function andesco({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
   for(let i=0;i<v.length;i++)v[i]*=scale;
   for(const [u,w,a,c,k] of supports){
     const X=u*scale,Z=w*scale,slope=g.grade(X,Z);
-    const h=Math.min(0,slope)-.06,top=Math.max(.09,slope+.025);
+    const h=Math.min(0,slope)-(id==='andesco-pensamiento' ? .09 : .06),top=Math.max(.09,slope+.025);
     b(X,(h+top)/2,Z,a*scale,top-h,c*scale,k);
     g.contact(X,Z,a*scale,c*scale,.23*H);
   }

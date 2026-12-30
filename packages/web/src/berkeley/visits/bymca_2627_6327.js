@@ -21,8 +21,8 @@
 // alternate accessible route, member spaces, lower lobby or street art.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 // Walk 37.869186442,-122.269835846 to 37.869271718,-122.269852121.
 // Original walk .79 m right of center. Aim .57 m right for jamb clearance.

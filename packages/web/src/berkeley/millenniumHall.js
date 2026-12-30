@@ -13,7 +13,7 @@
 // No skate room, side rooms, back of house or internal route to the roof.
 import * as T from 'three';
 import {G} from '../core.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 
 // Same centre portal only. No measured record for a patio exit.
 // SCALA+MANA IMG-2443, guest-side BEL12632-2, OpenTable 70000361.

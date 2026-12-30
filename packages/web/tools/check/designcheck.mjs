@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cleanAsk, job, read } from '../../../server/design/form.mjs';
-import { checkDesign, pack, unpack } from '../../src/wardrobe/design.js';
-import { HAND_MADE } from '../../src/wardrobe/designs.js';
+import { checkDesign, pack, unpack } from '../../src/characters/wardrobe/design.js';
+import { HAND_MADE } from '../../src/characters/wardrobe/designs.js';
 
 let good = 0, bad = 0; const ok = (what, is, more = '') => { if (is) good++; else bad++; console.log((is ? '  ok    ' : '  FAIL  ') + what + (is ? '' : '  ' + more)); };
 const D = HAND_MADE.lamplighter, twist = (f) => { const d = structuredClone(D); f(d); return d; }, answer = (o) => JSON.stringify(o);

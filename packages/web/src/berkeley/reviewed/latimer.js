@@ -1,4 +1,4 @@
-import {strips} from '../../worlds/earth/architecture/glassOpenings.js';
+import {strips} from '../../buildings/architecture/glassOpenings.js';
 export function expand(plan,coarse=false) {
  const {x0:a,x1:c,z0:l,z1:r,eave:H,wall:stone,glass,storeys,floorSpacing,first,faces}=plan;
  const boxes=[];
@@ -25,6 +25,8 @@ export function expand(plan,coarse=false) {
  for(const [x,X,z,Z,top] of plan.tierParts||plan.tiers){
   area(x,X,z,Z,H-.26,top,mul(stone,.89));
   rim(x,X,z,Z,top-.03,.22,.21,light);
+  // Latimer stepped roof shares a full-height rim with the preceding part.
+  if(plan.label==="Latimer Hall" && plan.tierParts?.some(([,end,start,stop,h])=>end===x && start<=z && stop>=Z && h===top)) boxes.splice(-2,1);
   area(x-.06,X+.06,z-.06,Z+.06,top,top+.09,stone);
   const long=X-x>=Z-z;
   if(!coarse&&top-H>2){

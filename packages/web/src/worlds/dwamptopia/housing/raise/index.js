@@ -9,11 +9,11 @@
 import { G, on, emit, heightAt, itemCount, removeItem, HOME_LOT } from '../../../../core.js';
 import { mayBuild, mayDestroy } from '../../../../net/editors.js';
 import { setRaisedColliders } from '../../geography/world.js';
-import { addSource } from '../../../../climb/index.js';
-import { requestPointerLock } from '../../../../input.js';
-import { createSolids } from '../../../../climb/solids.js';
+import { addSource } from '../../../../mechanics/climb/index.js';
+import { requestPointerLock } from '../../../../mechanics/controls/input.js';
+import { createSolids } from '../../../../mechanics/climb/solids.js';
 import { sourceOf } from '../../equipment/gearsource.js';
-import { topButton } from '../../../../build/ui.js';
+import { topButton } from '../../../../buildings/construction/ui.js';
 import { C3, DIR, FLOOR, H, LIMIT, MATS, NAMES, RAMP, RIDGE, EAVE, ROOF, S, UP, WALL, WHY, atLot, centre, footprint, readRow, rowOf, safeRow, strength } from './rules.js';
 import { Referee } from './referee.js';
 import { Stand, Ghost } from './look.js';

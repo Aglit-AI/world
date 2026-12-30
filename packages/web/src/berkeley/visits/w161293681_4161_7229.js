@@ -18,7 +18,7 @@ const stone=['#b6977a','#d09a69','#986943','#d0ac85']
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -36,7 +36,7 @@ export function apply(data,frame,key,i,j){
   let host
   for(const cell of data.cells.values())for(const h of cell.houses){
     const r=h.rim?.[0]
-    if(!r||r.length!==4||!r.every(p=>anchors.some(([a,b])=>{
+    if(!r||r.length!==4||!anchors.every(([a,b])=>r.some(p=>{
       const [u,v]=local(...p)
       return hypot(u-a,v-b)<.82
     })))continue

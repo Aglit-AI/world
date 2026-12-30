@@ -4,10 +4,10 @@
 // build(entry, tint) returns a group with one mesh per material (its foot at y = 0, its front towards +z) and is kept, so ten chairs cost one model.
 // =============================================================================
 import * as THREE from 'three';
-import { unifyModel, mergeStatic, pairMat } from '../../../../anime/look/cohesion.js';
-import { lin, mix3 } from '../../../../anime/look/palette.js';
-import { model } from '../../../../anime/env/kit.js';
-import { part, mergeGeometries } from '../../../../toon.js';
+import { unifyModel, mergeStatic, pairMat } from '../../../../characters/look/cohesion.js';
+import { lin, mix3 } from '../../../../characters/look/palette.js';
+import { model } from '../../../../rendering/environment/kit.js';
+import { part, mergeGeometries } from '../../../../rendering/toon.js';
 import { GLOWS } from './catalog.js';
 import { kitHas } from './kitset.js';
 

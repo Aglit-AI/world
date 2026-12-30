@@ -1,8 +1,8 @@
 // monsters/lowlands/kit.js — the few tools the bodies are made with: smooth turned shapes, faces, and small motions.
-// A rig comes from src/enemies.js: rig.root, rig.mat (vertex colours, flashes when hit), rig.p (named parts), rig.nodes (rest poses).
+// A rig comes from src/worlds/dwamptopia/creatures/enemies.js: rig.root, rig.mat (vertex colours, flashes when hit), rig.p (named parts), rig.nodes (rest poses).
 import * as THREE from 'three';
 import { G } from '../../../../../core.js';
-import { toonMat, glowMat, part, mergeGeometries } from '../../../../../toon.js';
+import { toonMat, glowMat, part, mergeGeometries } from '../../../../../rendering/toon.js';
 
 export const { sin, cos, abs, min, max, PI } = Math, TAU = PI * 2;
 export const clamp01 = (x) => min(1, max(0, x));

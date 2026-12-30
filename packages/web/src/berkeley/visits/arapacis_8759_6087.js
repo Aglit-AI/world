@@ -18,7 +18,7 @@
 // No current Street View or official dimensioned egress drawing verified.
 // No lower exhibition, north event access, terrace, lift or altar entry.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 
 const id='ara-pacis-roma',name='Museo dell’Ara Pacis'

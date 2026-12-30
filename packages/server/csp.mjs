@@ -44,7 +44,7 @@ export function policy(root, frame = [], campus = false, publicWorld = false) {
 // Only this isolated data worker needs arbitrary user-selected HTTPS hosts.
 // Keep the document's restricted connect-src intact.
 export const avatarPolicy = "default-src 'none'; connect-src https: http://localhost:* http://127.0.0.1:* http://[::1]:*";
-export const avatarWorker = path => /^(?:\/r\/[0-9a-f]{24})?\/src\/wardrobe\/avatar-download\.js$/.test(path);
+export const avatarWorker = path => /^(?:\/r\/[0-9a-f]{24})?\/src\/characters\/wardrobe\/avatar-download\.js$/.test(path);
 
 // Only the isolated, opt-in analytics page may load the tag.
 export const metricsPolicy = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src https://*.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";

@@ -170,7 +170,11 @@ function draw(T,root,slope){
       span(j,end,11.03-g/2,.55+Math.abs(g),.41,cream)
       span(j,end,10.96-g,.24,.89,wood)
     }
-    for(let j=0;j<L;j+=.37)span(j,j+.33,11.16-grade(at(j+.165,0)[0],slope),.12,1,pick(tile))
+    for(let j=0;j<L;j+=.37){
+      // Keep span's 5 mm symmetric padding inside both ends of the run.
+      const start=Math.max(j,.0025),end=Math.min(j+.33,L-.0025),tint=pick(tile)
+      if(end>start)span(start,end,11.16-grade(at((start+end)/2,0)[0],slope),.12,1,tint)
+    }
     const segments=i===2?[0,3.5,7.19,11.19,15.27,L]:i===3?[0,3.87,7.74,11.71,14.89,L]:Array.from({length:Math.ceil(L/4.45)+1},(_,j)=>j*L/Math.ceil(L/4.45))
     for(let b=1;b<segments.length;b++){
       const left=segments[b-1],right=segments[b],mid=(left+right)/2

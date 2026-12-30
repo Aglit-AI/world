@@ -16,7 +16,7 @@
 import {pave} from '../pavement.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const survey=[[-7.19,-80.96],[-37.06,-80.96],[-37.06,-135.96],[-6.72,-135.96],[-6.72,-118.89],[-.08,-118.89],[-.08,-121.73],[7.03,-121.73],[7.03,-118.89],[10.83,-118.89],[10.83,-123.16],[19.36,-123.16],[19.36,-118.89],[21.26,-118.89],[21.26,-116.99],[24.1,-116.99],[24.1,-100.4],[21.26,-100.4],[21.26,-98.5],[19.36,-98.5],[19.83,-89.97],[18.41,-89.97],[18.41,-79.06],[-2.45,-79.06],[-2.45,-83.81],[-7.19,-83.81]]
 const id='Q66375424',name='Rinconada Library',H=4.55,half=.89
@@ -334,6 +334,7 @@ function library(ox,oz,pins,rings){
       const x=px-ox,z=pz-oz
       if(gardenClear&&fixtureAt(x,z))return true
       if(x< -38||x>25||z< -137||z> -78)return false
+      if(leaves.some(({row:[a,,b,w,,d]})=>Math.abs(x-a)<=w/2+1e-9&&Math.abs(z-b)<=d/2))return true
       if(obstacles.some(([a,,b,w,,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2))return true
       return !locate(x,z)&&inside(outer,x,z)&&!holes.some(p=>inside(p,x,z))
     },

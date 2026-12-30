@@ -3,7 +3,7 @@
 Run `python3 tools/material-locations.py /path/to/local/cache` from the project to rebuild
 `assets/material-sites-v2.bin`. Use a new cache to refresh public WellSTAR pages.
 Keep downloads outside the repository. Bump the asset version in the builder and
-`src/materialDistribution.js` when publishing a changed snapshot.
+`src/mechanics/materials/materialDistribution.js` when publishing a changed snapshot.
 
 * [USGS Mineral Resources Data System](https://mrdata.usgs.gov/mrds/) via the
   [Penn State archive](https://www.datacommons.psu.edu/download/canary/canary-downloads/other-minerals/mineral-resource-online-spatial-data-usgs/mineral-resource-occurrences/mineral-resources-data-system-mrds/mrds-csv.zip), August 2022 CSV. The archive metadata lists
@@ -29,7 +29,7 @@ Keep downloads outside the repository. Bump the asset version in the builder and
   PANGAEA, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
   The map rounds coordinates for JENK1, JENK6 and JENK8 and excludes crust-only sites.
 * Additional named localities are in the builder, with per-material references in
-  `src/materialSources.js`. These include cultivation, research and historic sites.
+  `src/mechanics/materials/materialSources.js`. These include cultivation, research and historic sites.
   A pearl is associated with a pearl farm, beeswax with an apiary, and resin with
   a pine stand. These are virtual representations of local sources.
 
@@ -41,7 +41,7 @@ a degree and three little-endian uint32 masks in header order. Records are sorte
 by latitude then longitude. Co-located records share one set of masks.
 
 The map, catalog and streamed terrain read the same radii from
-`src/materialDistribution.js` (150–750 m). They are game search distances,
+`src/mechanics/materials/materialDistribution.js` (150–750 m). They are game search distances,
 not geological boundaries or permission to enter a site. Terrain and a stable
 geographic grid limit pickups. The sidebar groups nearby points while the map
 shows the complete layer. Source agencies receive no player coordinates from

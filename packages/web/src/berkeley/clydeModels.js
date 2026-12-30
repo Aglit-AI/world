@@ -718,7 +718,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     lines(2.74,.906,1.12,3,grey,.12);
     lines(2.169,.906,.743,5,rock,.083);
     for(const k of pair){
-      boot([k*.168,3.975,-k*.093],dark);
+      boot([k*.168,3.963,-k*.093],dark);
       limb([k*.143,5.058,0],[k*.174,4.466,.068],[k*.168,4,-k*.093],.153,bronze,.677);
       for(let i=0;i<4;i++)rod([k*(.249-i*.033),5.528,.076-i*.06],[k*(.371-i*.087),4.166+i*.042,.094-i*.137],.093,i===1?dark:bronze,.137);
     }
@@ -1656,7 +1656,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       ball(0,6.541,1.864*k,.453,.485,.119,grey);
       for(const j of pair)rod([j*.268,6.84,k*1.963],[-j*.268,6.313,k*1.963],.051,pale);
     }
-    lines(3.689,1.87,1.749,5,rock,.174);
+    lines(3.689,1.868,1.749,5,rock,.174);
     oval(0,8.993,.041,.393,.494,1.081,iron,0,0,10);
     rod([0,9.043,.706],[0,9.773,1.042],.331,iron,.219);
     rod([0,9.797,1.044],[0,9.475,1.499],.234,iron,.147);

@@ -8,9 +8,10 @@ const layout=[["G", "Post office", 0.45, [["Parcel room", -8.9, -9.7, 6, 8.8], [
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {bindVisitSlab} from '../terrain.js'
+import * as T from 'three'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -188,6 +189,17 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     block(x,lo+h/2,z,w,h,d,col)
     hit(x,z,w,d,lo,lo+h)
   }
+  const mat=parent?.children?.find(m=>m.name==='Facade glazing'&&m.userData.glass)?.material
+    ?? (parent&&new T.MeshBasicMaterial({color:0xa6d4e3,transparent:true,opacity:.115,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}))
+  function pane(key,x,y,z,w,h,side=false){
+    if(!parent)return
+    const mesh=new T.Mesh(new T.PlaneGeometry(w*k,h),mat)
+    mesh.name=id+'-'+key
+    mesh.userData.glass=true
+    mesh.position.set(...P(x,y,z))
+    mesh.rotation.y=-angle+(side?PI/2:0)
+    parent.add(mesh)
+  }
   const rise=3.6
   deck(0,0,2*W,2*D,H,-1.55,base)
   stairs(0,0,0,toe,D,3.35,0,H,3,.13)
@@ -235,12 +247,18 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       block(i*1.04,y+.007,j*1.02,1.031,.018,1.011,pick(['#d1c7b6','#d8d0c3','#c6bdad','#cfc9ba']))
     }
     for(const a of sides){
-      mass(a*9.01,0,.26,19.86,y,3.46,plaster)
+      hit(a*9.01,0,.26,19.86,y,y+3.46)
+      block(a*9.01,y+.4725,0,.26,.945,19.86,plaster)
+      block(a*9.01,y+3.0975,0,.26,.725,19.86,plaster)
+      let edge=-D
       for(const z of [-7,-3,2.7,6.6]){
-        block(a*9.15,y+1.84,z,.05,1.79,2.31,blue)
+        block(a*9.01,y+1.84,(edge+z-1.155)/2,.26,1.79,z-1.155-edge,plaster)
+        edge=z+1.155
+        pane(f+'-side-'+a+'-'+z,a*9.01,y+1.84,z,2.31,1.79,true)
         for(let j=-2;j<=2;j++)block(a*9.19,y+1.84,z+j*.41,.067,1.81,.045,base)
         block(a*9.33,y+2.81,z,.59,.1,2.6,plaster)
       }
+      block(a*9.01,y+1.84,(edge+D)/2,.26,1.79,D-edge,plaster)
       for(const z of [-8.25,-3.89])mass(a*2.9,z,.16,z<-7?2.7:2.42,y,3.39,plaster)
       block(a*2.9,y+2.92,-6,.17,.92,2.2,plaster)
       mass(a<0?-4.99:3.06,-.9,a<0?7.94:4.08,.18,y,3.39,plaster)
@@ -309,9 +327,12 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
         block(0,y+2.98,9.8,2.8,.84,.26,plaster)
         continue
       }
-      mass(x,9.8,2.56,.26,y,3.4,plaster)
+      hit(x,9.8,2.56,.26,y,y+3.4)
+      block(x,y+.5075,9.8,2.56,1.015,.26,plaster)
+      block(x,y+2.9925,9.8,2.56,.815,.26,plaster)
+      for(const s of sides)block(x+s*1.1475,y+1.8,9.8,.265,1.57,.26,plaster)
+      pane(f+'-front-'+j,x,y+1.8,9.8,2.03,1.57)
       for(const a of sides){
-        block(x,y+1.8,9.8+a*.146,2.03,1.57,.055,blue)
         for(let i=-3;i<=3;i++)block(x+i*.308,y+1.8,9.8+a*.18,.045,1.6,.06,base)
         block(x,y+2.18,9.8+a*.18,2.06,.05,.05,base)
       }

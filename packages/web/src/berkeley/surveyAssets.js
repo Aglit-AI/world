@@ -1,5 +1,5 @@
 import { readDistrict } from './districtCodec.js';
-import { unpack } from '../anime/line/unpack.js';
+import { unpack } from '../characters/line/unpack.js';
 
 // The public build fills this slot. Dev continues to use the live source files.
 const packaged = null;

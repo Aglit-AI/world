@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box as floor} from '../climb/solids.js';
+import {box as floor} from '../mechanics/climb/solids.js';
 import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
 
 // Survey dimensions are in metres. Internal profiles, panel counts and colour
@@ -667,6 +667,7 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     for(const s of both){
       const y=grade(s*1.09,0);
       block(s*1.09,(.449+y)/2,0,.107,.53-y,.5,iron);
+      block(s*1.09,.66,-.246,.077,.42,.048,iron);
     }
     for(let j=0;j<4;j++)block(0,.467,j*.13-.19,2.63,.067,.12,steel);
     for(let j=0;j<3;j++)block(0,.61+j*.126,-.256,2.63,.118,.072,steel);
@@ -677,7 +678,7 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     arm([-.48,1.01,-.09],[-.814,.953,-.19],[-1.1,.958,-.203],-1);
     arm([-.11,1.01,-.05],[.199,.93,-.191],[.506,.903,-.222],1);
     tube([[-.343,1.178,.12],[-.265,1.159,.164],[-.213,1.181,.114]],.013,iron);
-    contact(0,0,2.63,.59,.94);contact(-.34,.48,.68,.64,.59);
+    contact(0,0,2.63,.59,.94);contact(-.34,.49,.68,.66,.59);
     break;
   }
   case 'adria-fisherman':{
@@ -846,7 +847,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-ban':{
-    slab(4,.32,5,shade);slab(3.6,.44,4.53,stone,.32);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(2*a,2.5*b))));
+    slab(4,.32-foot,5,shade,foot);slab(3.6,.44,4.53,stone,.32);
     slab(2.88,.32,4.01,chalk,.76);slab(2.49,3.51,3.65,stone,1.08);
     slab(2.77,.27,3.92,chalk,4.59);slab(2.99,.24,4.16,shade,4.86);
     block(0,3,1.84,1.27,.84,.055,bronze);

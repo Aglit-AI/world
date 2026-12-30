@@ -11,9 +11,9 @@ import path from 'node:path';
 import { attach } from './index.mjs';
 import { attach as attachStore, open } from './store.mjs';
 import { RAISED, mayBuildIn, villageAt, villageName, villageRaised, villageTest } from './village.mjs';
-import { HEROES } from '#game/data.js';
+import { HEROES } from '#game/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET } from '#game/net/protocol.js';
-import { FOUND, KINDS, PROJECTS, VIL, mendCost, merchantHere, missing, placeProblem, shoreYaw, siteProblem } from '#game/village/rules.js';
+import { FOUND, KINDS, PROJECTS, VIL, mendCost, merchantHere, missing, placeProblem, shoreYaw, siteProblem } from '#game/worlds/dwamptopia/settlements/village/rules.js';
 
 const PORT = Number(process.argv[2] || 8788), ORIGIN = 'http://127.0.0.1:' + PORT, T0 = performance.now();
 const DATA = mkdtempSync(path.join(tmpdir(), 'aglit-village-'));

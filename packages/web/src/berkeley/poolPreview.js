@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {G} from '../core.js';
-import {covers} from '../climb/solids.js';
-import {addBench} from '../benches.js';
+import {covers} from '../mechanics/climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {retire} from './reviewed/campus.js';
 
 // Only loopback Dev takes this path. Stage sparse writes privately, keep

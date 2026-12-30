@@ -3,7 +3,7 @@
 // 114 學年度第一學期教室平面圖, 2025-06-23. See private revision record.
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade,preserved} from '../handmade.js'
 const source='https://www.fg.tp.edu.tw/wp-content/uploads/doc/business/114學年第一學期教室平面圖-0623修訂.pdf'
 const turn=-.0982,C=Math.cos(turn),S=Math.sin(turn),PI=Math.PI

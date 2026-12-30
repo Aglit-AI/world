@@ -1,7 +1,7 @@
 // Generates tools/parts/e_places.js content (stdout) by snapping hand-authored landmark wishes onto the terrain
 // from src/core.js. Run through tools/gen-placements.sh (which first rebuilds data.js with empty placements).
 import * as core from '../src/core.js';
-import { BIOMES, UPDRAFTS, VILLAGE, TEMPLE, NPCS } from '../src/data.js';
+import { BIOMES, UPDRAFTS, VILLAGE, TEMPLE, NPCS } from '../src/worlds/dwamptopia/content/data.js';
 core.buildTerrain();
 const rng = core.makeRng(771177);
 const H = core.heightAt, R1 = (v) => Math.round(v * 10) / 10;

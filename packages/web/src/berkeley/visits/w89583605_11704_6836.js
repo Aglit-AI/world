@@ -5,7 +5,7 @@ const W=28,D=21,H=0,toe=-21,round=false,high=3.66,entry=2.8,axis=0
 const grove=[[-5,-9],[10,-12],[6,9],[-5,14],[-20,11],[17,16],[-31,-15],[-33,6],[-35,16],[33,-14],[30,6],[27,22],[13,25],[-24,23],[6,-26],[-9,-27],[-28,-32],[23,-29],[37,-30],[41,-19],[-41,-11],[-50,15],[-47,23],[44,14],[52,-8],[50,19]]
 const layout=[["G", "Courtyard houses", 0, [["Gate lane", -3, -21, 6, 42], ["West lane", -28, -2, 25, 4], ["East lane", 3, -2, 25, 4], ["Hearth court", -13, -12, 10, 10], ["Kitchen", -25, -9, 12, 7], ["Grain store", -25, -18, 12, 9], ["Family room", -13, -18, 10, 6], ["Arched court", 3, -15, 10, 13], ["Reception room", 13, -9, 13, 7], ["Inner chamber", 13, -21, 13, 12], ["Staff room", 3, -21, 10, 6], ["Well court", -13, 2, 10, 13], ["Water room", -28, 2, 15, 7], ["Private chamber", -28, 9, 15, 12], ["Workroom", -13, 15, 10, 6], ["Stone court", 3, 2, 10, 10], ["Store", 13, 2, 10, 7], ["Workshop", 13, 9, 10, 9], ["Sleeping room", 3, 12, 10, 6]], [[0, -21, 2.8, 0], [0, 21, 3, 0], [-28, 0, 0, 4], [28, 0, 0, 4], [-3, -5.5, 0, 2.4], [-13, -5.5, 0, 2], [-19.0, -9, 2, 0], [-8, -12, 2.2, 0], [3, -5.5, 0, 2.4], [13, -5.5, 0, 2], [19.5, -9, 2, 0], [8, -15, 2.2, 0], [-3, 5.5, 0, 2.4], [-13, 5.5, 0, 2], [-20.5, 9, 2, 0], [-8, 15, 2.2, 0], [3, 5.5, 0, 2.4], [13, 5.5, 0, 2], [18.0, 9, 2, 0], [8, 12, 2.2, 0]]]]
 const courts=[[-1, -1, 22, 16], [1, -1, 23, 19], [-1, 1, 25, 19], [1, 1, 20, 16]]
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {handmade} from '../handmade.js'
 
 import {pave} from '../pavement.js'
@@ -145,8 +145,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     }
   }
   // From the interpretation board to the shared track and the separate southern gumti.
-  for(let j=-9;j<=8;j++)strip(0,j*4+1,2.55,4.06,sand)
-  for(let j=-12;j<12;j++)strip(j*4+2,0,4.01,2.37,sand)
+  strip(0,-1,2.55,72.06,sand)
+  for(const side of sides)strip(side*24.64,0,46.73,2.37,sand)
   for(let a of sides){
     ruin(false,-21,a<0?-6:1.4,a<0?-1.4:6,a<0?.81:2.18,a<0?2.18:.8)
     for(let j=0;j<5;j++)lump(a*(2.75+rnd()*1.9),-22-rnd()*3,.09,.42,.23,.37,pick(),rnd())

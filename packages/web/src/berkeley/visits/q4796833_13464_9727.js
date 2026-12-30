@@ -17,10 +17,10 @@
 // Only the internal lift lobby is represented on R, not the terrace.
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
-import {DIALOGUES} from '../../data.js'
-import {collectArt} from '../../artCollection.js'
+import {DIALOGUES} from '../../worlds/dwamptopia/content/data.js'
+import {collectArt} from '../../journal/artCollection.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q4796833',name='Art Gallery of Western Australia'
 let activeHat

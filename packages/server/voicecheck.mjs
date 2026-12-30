@@ -9,7 +9,7 @@ import { ageOf, mayHear } from './voice/children.mjs';
 import { FACTS } from './voice/facts.mjs';
 import { remote } from './voice/remote.mjs';
 import { voiceOn } from './hosted.mjs';
-import { NPCS } from '#game/data.js';
+import { NPCS } from '#game/worlds/dwamptopia/content/data.js';
 import { CAST_FOLK as FOLK } from '#game/worlds/dwamptopia/settlements/folk/cast.js';
 import { answerTo, linesOf } from '#game/talk/written.js';
 import { CARE, CARE_LINE, needsCare } from '#game/talk/care.js';

@@ -571,7 +571,7 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     case 'maple-mastodo': {
       for(let i=0;i<3;i++){
        const a=tau*i/3,x=1.16*cos(a),z=1.16*sin(a);
-       D(x,z,-.1,2.47+x*.42,.29,0x977331);P(x,z,.29,2.47+x*.42);
+       D(x,z,-.1,2.47+x*.42,.29,0x977331);P(x,z,.29,2.37+x*.42);
       }
       const bowl=(u,v)=>{const r=.42+2.24*v,x=r*cos(tau*u),y=1.26*v*v;return [.92*x-.39*y,1.89+.39*x+.92*y,r*sin(tau*u)]};
       grid(52,14,bowl,bronze);Tub(path(52,t=>bowl(t,1)),.087,0x856441,true,7,52);D(0,0,1.78,.17,.53,bronze);

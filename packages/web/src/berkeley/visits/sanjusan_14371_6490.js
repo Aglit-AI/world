@@ -19,7 +19,7 @@
 // Figures are original schematic gilded forms, not individual survey records.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='sanjusangendo',name='三十三間堂',angle=-Math.atan(.034)
 const c=Math.cos(angle),s=Math.sin(angle)

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box,createStore} from '../climb/solids.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
 
 // UC Berkeley Memorial Pool, outer seat wall distinct from the water lip.
 // https://www.berkeley.edu/wp-content/uploads/2024/04/memorialPool.jpg

@@ -41,7 +41,7 @@ function build({block,drum,rubble,path,rand,pick}){
     block(8.76,1.49*a,1.25,.62,.49,-.035,0,'#907d66')
     block(8.76,1.49*a,1.31,.66,.17,.426,0,'#dfd6c6')
   }
-  for(let j=0;j<4;j++)block(7.71+j*.45,0,.442,2.29,.107,.004,0,'#ddcfb8')
+  for(let j=0;j<4;j++)block(7.55+j*.45,0,.442,2.29,.107,.004,0,'#ddcfb8')
   for(let j=0;j<5;j++)block(-1.2+j*.6,-1.43,.568,1.52,.088,.015,.07,'#d7cbbb')
   rubble(0,0,17,17,123)
 }

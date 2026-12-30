@@ -1,6 +1,6 @@
 import {G} from '../core.js';
 import {beddingPlants} from './beddingPlants.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import * as T from 'three';
 import {sculpture,reliefFinish} from './artGeometry.js';
 
@@ -855,7 +855,10 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
     }
     case 'istanbul-1153684927':{
       frame(0,0,-.079);
-      slab(0,0,8.133,8.113,.352,slate);
+      // Seat the downhill edge below grade without moving the walking surface.
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*4.0665,j*4.0565))))-.12;
+      block(0,(.352+bottom)/2,0,8.133,.352-bottom,8.113,slate);
+      contact(0,0,8.133,8.113,.352);
       stone(.352,7.787,7.796,1.916,grey,.528);
       stone(2.268,6.731,6.739,3.781,shade,.417);
       stone(6.049,5.898,5.898,.711,grey,.634);
@@ -1080,6 +1083,8 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
           grid(20,8,(u,v)=>rim(u,.93+.085*cos(tau*v),.8+.067*sin(tau*v)),marble);
           grid(20,2,(u,v)=>rim(u,.66+.19*v,.697+.103*v),shade);
           face(path(21,u=>rim(u*21/20,.66,.697)),'#536d70');
+          // Cover the marble lip at the crown between the two middle contacts.
+          contact(0,3.434,.12,.538,.867,0,.218);
           for(let i=0;i<6;i++){
             const a=(i+.5)*PI/6,d=.536*sin(a);
             contact(.63*cos(a),3.165+d/2,.26,d,.867,0,.218);
@@ -1102,6 +1107,7 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
       }
       const dome=(a,v,r)=>radial(a,r*cos(v*PI/2),6.855+.731*r*sin(v*PI/2));
       for(let r of [3.481,3.426])grid(32,10,(u,v)=>dome(tau*u,v,r),r>3.46?'#43786b':'#dbad44');
+      grid(32,1,(u,v)=>radial(tau*u,3.426+.055*v,6.855),patina);
       around(16,a=>tube(path(11,u=>dome(a,1.1*u,3.494)),.032,patina,false,5,10));
       disk(0,0,9.378,.378,.137,brass,.011,10);
       oval(0,9.473,0,.118,.126,.116,gold);

@@ -6,7 +6,7 @@ const site={
   id:'n5561125521',name:'Agora Water Clock',center:[37.9744195,23.7224523],
   height:1.43,bearing:-.061,outline:[[-2.675,-1.95],[2.675,-1.95],[2.675,1.95],[-2.675,1.95]],
   rooms:[['Drain apron',-2.675,-1.95,5.35,1.11001],['West stair',-2.675,-.84,1.835,2.79],['Clock tank',-.84,-.84,1.68001,2.79],['East ledge',.84,-.84,1.835,2.79]],
-  entries:[[0,-1.95,1.88,Math.PI],[-2.675,-1.44,1.1,-Math.PI/2]],
+  entries:[[0,-1.95,1.88,Math.PI],[-2.675,-1.40,1.1,-Math.PI/2]],
   palette:['#a07d65','#bc967a','#a88b74','#b08c6e','#96735f']
 }
 function build({block,pick,rand,rubble}){

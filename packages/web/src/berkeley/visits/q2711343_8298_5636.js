@@ -3,7 +3,7 @@
 // Mirco, Les trois salles. Commons: Théâtre du Vieux-Colombier, 21 rue
 // du Vieux-Colombier, Paris 6e (2018), P1130332. Acceslibre 29 Jan 2025.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q2711343',name='Théâtre du Vieux-Colombier'
 const yaw=Math.atan2(.448,-.894),c=Math.cos(yaw),s=Math.sin(yaw)
@@ -72,7 +72,8 @@ function theatre(world,local,edge){
   for(const x of portals){
     for(const k of sides){
       wall(x+k*1.095,0,.31,.28,3.26,red)
-      barriers.push([x+k*.89,-.45,.09,.93,2.64,0])
+      barriers.push([x+k*.89,-.46,.095,.98,2.65,0])
+      barriers.push([x+k*.8,-.76,.048,.05,.53,.865])
     }
     barriers.push([x,0,1.88,.19,.8,2.64])
   }
@@ -374,4 +375,3 @@ function draw({T,parent,night,signs},world,floor,origin,parts,seats){
     parent.add(mesh)
   }
 }
-

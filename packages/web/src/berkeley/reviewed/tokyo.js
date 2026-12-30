@@ -1,6 +1,6 @@
 // Derived from the MLIT Project PLATEAU Minato LOD2 section plan.
 // Truss subdivision, finishes, window ribbons and support arches are illustrative.
-import {entryMark} from '../../submaps/entryMark.js'
+import {entryMark} from '../../maps/submaps/entryMark.js'
 export function buildTower(T,plan,coarse=false){
  const g=new T.Group(), V=(...v)=>new T.Vector3(...v), up=V(0,1,0)
  g.rotation.y=-plan.yaw

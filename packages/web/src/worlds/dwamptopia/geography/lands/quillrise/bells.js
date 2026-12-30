@@ -3,7 +3,7 @@
 // our own five notes and the last one comes a little late: it is always almost time. By hand they play the same; the horns answer a call twice.
 // =============================================================================
 import { G } from '../../../../../core.js';
-import * as audio from '../../../../../audio.js';
+import * as audio from '../../../../../audio/audio.js';
 import { ORIGIN, SPOT } from './land.js';
 
 const T = SPOT.q_tower, P = SPOT.q_plaza, TUNE = [[293.7, 0], [440, 0.62], [370, 1.18], [493.9, 1.8], [329.6, 3.05]], LOW = [146.8, 4.5], REACH = 620;

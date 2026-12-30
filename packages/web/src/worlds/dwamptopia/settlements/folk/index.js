@@ -9,11 +9,11 @@
 // What a player keeps: G.quests.flags.folk_met_<id>, folk_ask_<id> (the day their request was last done), folk_story_<id> (how much of
 // their story was told), folk_told_<id> (the day of the last part). Main loop: update(dt), after quests.update.
 // =============================================================================
-import { setJob } from '../../../../gestures/jobs.js';
+import { setJob } from '../../../../mechanics/gestures/jobs.js';
 import { floorAt, doorWay } from '../chapel/plan.js';
 import { G, on, emit, heightAt, hashStr, gatherNodes, reservedZones, itemCount, grant, activeHeroId, weaponByUid } from '../../../../core.js';
 import { NPCS, DIALOGUES, SHOPS, ITEMS, WEATHER, WEAPONS } from '../../content/data.js';
-import { modelOf, LOOKS } from '../../../../anime/folk/looks.js';
+import { modelOf, LOOKS } from '../../../../characters/folk/looks.js';
 import { PEOPLE } from './cast.js';
 import { planOf, whereAt } from './day.js';
 import { tellsOf } from './news.js';

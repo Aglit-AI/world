@@ -4,13 +4,13 @@
 const id='n6153087587',name='Ahinsa Sthal',owner=11705,lat=28.5205885,lon=77.1902316,angle=-1.57
 const W=9,D=5.8,H=3.32,toe=2,round=false,high=8.82,entry=3.2,axis=17
 const grove=[[-13,-6],[-10,-9],[3,-10],[7,-9],[16,-6],[-15,4],[20,-7]]
-const layout=[["G", "Hill entrance", 0.12, [["Wall stair", 9, 0.4, 8, 3.2], ["Shoe room", 4.5, -5.8, 4.5, 5.8], ["Staff room", 0, -5.8, 4.5, 5.8], ["Store", -4.5, -5.8, 4.5, 5.8], ["Water room", -9, -5.8, 4.5, 5.8]], [[9, -2.8, 0, 2], [4.5, -2.8, 0, 1.8], [0, -2.8, 0, 1.8], [-4.5, -2.8, 0, 1.8]]], ["T", "Mahavira terrace", 3.32, [["Viewpoint", 5.4, -5.8, 3.6, 11.6], ["Marble court", -5.4, 2.35, 10.8, 3.45], ["Lion platform", -5.4, -1.7, 10.8, 4.05], ["West walk", -5.4, -5.8, 10.8, 4.1], ["Flag terrace", -9, -5.8, 3.6, 11.6]], [[9, 2, 0, 3.2]]]]
+const layout=[["G", "Hill entrance", 0.12, [["Wall stair", 9, 0.4, 8, 3.2], ["Shoe room", 4.5, -5.8, 4.5, 5.8], ["Staff room", 0, -5.8, 4.5, 5.8], ["Store", -4.5, -5.8, 4.5, 5.8], ["Water room", -9, -5.8, 4.5, 5.8]], [[9, -2.81, 0, 1.795], [4.5, -2.81, 0, 1.795], [0, -2.81, 0, 1.795], [-4.5, -2.81, 0, 1.795]]], ["T", "Mahavira terrace", 3.32, [["Viewpoint", 5.4, -5.8, 3.6, 11.6], ["Marble court", -5.4, 2.35, 10.8, 3.45], ["Lion platform", -5.4, -1.7, 10.8, 4.05], ["West walk", -5.4, -5.8, 10.8, 4.1], ["Flag terrace", -9, -5.8, 3.6, 11.6]], [[9, 2, 0, 3.2]]]]
 const stone=["#8b7569","#846558","#ae9282","#785e52","#a27d65"]
 
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -33,7 +33,7 @@ export function apply(data,frame,key,i,j){
   const [dx,dz]=world(axis,toe)
   const door={id:id+'-main',x:dx,z:dz,normal:-angle+PI/2,width:entry,length:Math.min(2*W,7),primary:true}
   const plans=layout.map(([code,floorLabel,y,rooms,doors],idx)=>({
-    id:code,y,floorLabel,revision:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
+    id:code,y,floorLabel,revision:code==="G"?2:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
     rooms:rooms.map(([name,x,z,w,d],n)=>({name,x,z,w,d,kind:'hall',id:code+n,
       visitRings:[round?circle(4.36):[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]]}))
   }))

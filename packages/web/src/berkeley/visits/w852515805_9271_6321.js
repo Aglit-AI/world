@@ -1,4 +1,4 @@
-// © OpenStreetMap contributors w852515805 n4320429787. Ifaistou photos i2, i3, i5 inform street and canopy. Individual fit-out and staff rooms inferred.
+// © OpenStreetMap contributors w852515805 n6472139985. Ifaistou photos i2, i3, i5 inform street and canopy. Individual fit-out and staff rooms inferred.
 import {mount} from "../tuscanVisit.js"
 import {bindVisitSlab} from "../terrain.js"
 const site={"anchors":[[6.07,-2.25],[17.37,-0.37],[16.43,8.58],[5.6,6.22],[6.07,3.87],[4.66,3.87]],"id":"w852515805","name":"Aphrodite Jewellery","origin":[37.9761524,23.7243753,-0.9864410700491331,-0.16411585944180265],"shift":[11.72,-1.31],"height":5.26,"source":"https://www.xo.gr/profile/profile-906255696/el/"},levels=[["G",0,[[-5.7,-5.6,3.86,5.6,"Bracelets and rings"],[-1.84,-5.6,3.68,5.6,"Aphrodite"],[1.84,-5.6,3.86,5.6,"Necklace gallery"],[-5.8,-8.6,3.8,3,"Private fitting"],[-2,-8.6,3.8,3,"Jeweller’s bench"],[1.8,-8.47,2.85,2.87,"Staff room"]]]]
@@ -76,7 +76,7 @@ function draw(T,root){
      box(x,1.63,face,W-1.18,2.48,.038,slate)
      for(const y of [.51,1.23,1.95,2.67])box(x,y,face+.055*Math.sign(face),W-1.09,.061,.26,brass)
    }
-   box(k,1.61,.027,.078,3.22,.13,brass)
+   box(k*1.039,1.61,.027,.078,3.22,.13,brass)
    box(k*(W-.28),3.23,.66,.051,.061,1.6,ink,0,0,.37)
  }
  box(0,3.89,-.12,2.04,1.8,.24,cream)

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {stellarProfile,stellarPaint} from '../sky/starSurface.js';
-import {REGIONS,PAPER} from '../../../anime/look/palette.js';
+import {REGIONS,PAPER} from '../../../characters/look/palette.js';
 
 const {meadow,highlands}=REGIONS;
 const clamp=T.MathUtils.clamp;

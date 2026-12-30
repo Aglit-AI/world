@@ -4,7 +4,7 @@ import {movingEntries} from './vlsbCourt.js';
 import {atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {box} from '../climb/solids.js';
+import {box} from '../mechanics/climb/solids.js';
 
 export function valleyDoors(b,ground,parent,offset,store){
   const [[x,z],[u,v]]=[b.rim[0][1],b.rim[0][6]];

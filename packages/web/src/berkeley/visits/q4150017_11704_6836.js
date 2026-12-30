@@ -116,7 +116,7 @@ export function apply(data,frame,key,i,j){
     const w=Math.min(16.65,23.5-abs(j))
     decks.push({x:0,z:j,w:2*w,d:1.01,y:0,a:0})
   }
-  for(let j=0;j<5;j++)box(0,.086+j*.168,0,1.75-j*.18,.166,3.38-j*.27,j%2?stone:ivory)
+  for(let j=0;j<5;j++)wall(0,0,1.75-j*.18,3.38-j*.27,.166,j%2?stone:ivory,0,.003+j*.168)
   canopy(0,0,10.86,9.24,8.63,'#af9176')
   plan('G',0,rooms)
   for(let k=0;k<4;k++)entry(15.35*sin(k*PI/2),15.35*cos(k*PI/2),3.28,k*PI/2)

@@ -1,5 +1,5 @@
 import {depthTile} from '../popularGeography.js';
-import {readPage} from '../../speciesReader.js';
+import {readPage} from '../../journal/speciesReader.js';
 // Mapzen Terrarium, the same elevation source as World terrain. Preserve
 // negative heights here. Dives and the zoomed map share the submerged part of the grid.
 export async function soundings([lat,lon],signal){

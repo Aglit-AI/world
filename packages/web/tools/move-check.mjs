@@ -1,6 +1,6 @@
-// Checks src/move/feel.js without a browser: simulates starting, stopping and reversing a run, and prints the numbers.
+// Checks src/mechanics/move/feel.js without a browser: simulates starting, stopping and reversing a run, and prints the numbers.
 // Run: node tools/move-check.mjs   (exits non-zero if a curve goes wrong)
-import { FEEL, groundAccel, turnRate, runLean, rollLanding, canVault, vaultArc, windOnKite } from '../src/move/feel.js';
+import { FEEL, groundAccel, turnRate, runLean, rollLanding, canVault, vaultArc, windOnKite } from '../src/mechanics/move/feel.js';
 
 const WALK = 6, SPRINT = 10, DT = 1 / 60;
 let bad = 0;

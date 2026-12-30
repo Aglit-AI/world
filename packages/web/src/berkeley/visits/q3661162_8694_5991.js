@@ -22,6 +22,7 @@ function layout({room,entry,block}){
   for(const s of [-1,1]){
     block(s*3.96,0,.28,12)
     block(s*3.55,5.85,1.1,.3)
+    for(const t of [-1,1])block(s*1.92+t*1.16,6.065,.15,.13,2.14)
   }
   block(0,5.85,1.68,.3)
   block(0,-5.86,8.2,.28)

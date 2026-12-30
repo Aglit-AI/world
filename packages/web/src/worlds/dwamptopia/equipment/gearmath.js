@@ -1,7 +1,7 @@
 // Pure gear and damage arithmetic, shared by the game and the co-op server.
 // No game state, no randomness: every roll is passed in, so the server can
 // check a reported hit by calling the same function with the same numbers.
-// These mirror src/combat.js (damageEnemy, the enemy strike) and core.js defFactor.
+// These mirror src/worlds/dwamptopia/battles/combat.js (damageEnemy, the enemy strike) and core.js defFactor.
 // If combat.js changes its formula, change it here too (GEAR.md, "Co-op").
 
 /** Share of damage that gets through a defence. Mirrors core.js defFactor. */

@@ -17,7 +17,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -88,6 +88,10 @@ export function apply(data,frame,key,i,j){
       const t=(z-start)/(end-start)
       if(x>=left+(farLeft-left)*t&&x<=right+(farRight-right)*t)return true
     }
+    // Keep the three other drawn stair flights clear without allocating terrain slots.
+    if((z>=151.6&&z<=155&&abs(x-(-33.64-3.2875*5.5))<=2.5)||
+       (z>=81&&z<=84.4&&abs(x-117)<=3)||
+       (z>=103&&z<=106.4&&abs(x-139)<=2.5))return true
     return bands.some(([l,r,t,b])=>x>=l&&x<=r&&z>=t&&z<=b)
   }
   if(data.mask){

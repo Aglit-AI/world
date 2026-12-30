@@ -16,7 +16,7 @@ page ──wish──▶ game server (VM) ──hero, wish, design──▶ desi
 | Risk | First wall | Second wall |
 |---|---|---|
 | The wish tells the model to run or open something | The request offers **no tools**: the model can only write text | The process has no shell, no files and no network, whatever the text says |
-| The answer carries code, an address or a file name | Only listed words, numbers in a range and `#rrggbb` pass (`src/wardrobe/design.js`). There is no free text in a design | Checked on the Mac, on the game server, by the room relay and in every page |
+| The answer carries code, an address or a file name | Only listed words, numbers in a range and `#rrggbb` pass (`src/characters/wardrobe/design.js`). There is no free text in a design | Checked on the Mac, on the game server, by the room relay and in every page |
 | The answer gives away our rules or anything secret | Anything that is not one design is dropped, and its words are never passed on, shown or logged | The model is told nothing secret; the key is only in the gate's request header |
 | Enormous, endless or expensive answers | 9,000 tokens, 20,000 characters, 100 seconds, 260 MB, then the whole process group is killed | 8 drawings a day per player, 60 for the game, 120 requests a day at the designer |
 | The game server is taken over | It knows one address and one token that accepts only `{ hero, wish, now }`, at most 4 KB | It holds no credential of the model |

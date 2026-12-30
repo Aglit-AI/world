@@ -22,7 +22,7 @@
 // galleries beyond this plan remain unconnected. No new lift destinations.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='nga-west-mall',name='National Gallery of Art · West Building'
 const marble='#e5d7c6',rose='#c8a999',stone='#c4ae98',dark='#27322f',bronze='#805931'
@@ -256,7 +256,7 @@ export function apply(data,frame,key,i,j){
     if(Math.hypot(x,z-cz)<fountain)return true
     for(const p of contacts){
       const u=x-p.x,v=z-p.z,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
-      if(Math.abs(c*u-s*v)<p.w/2&&Math.abs(s*u+c*v)<p.d/2)return true
+      if(Math.abs(c*u-s*v)<p.w/2+(p.k?1e-9:0)&&Math.abs(s*u+c*v)<p.d/2)return true
     }
     if(outside(x,z)||locate(x,z))return false
     return inside(ring,px,pz)||inside(porch.rim[0],px,pz)

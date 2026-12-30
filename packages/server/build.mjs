@@ -2,9 +2,9 @@
 // default map, every change is checked here and sent to the players in that room only, and no room can change another room or the
 // default. Only the owner's own export becomes the default (tools/map-default.mjs). A shared world's land is kept when its last
 // player leaves and comes back with the next one (server/landbook.mjs); a private room's land goes with the room.
-// A change is only data from a fixed list (cleanOp in src/build/map.js): no code, addresses or files from players.
-import { createMap, BUILD_LIMIT, reasonOf } from '#game/build/map.js';
-import { tileNo, numUnder } from '#game/build/area.js';
+// A change is only data from a fixed list (cleanOp in src/buildings/construction/map.js): no code, addresses or files from players.
+import { createMap, BUILD_LIMIT, reasonOf } from '#game/buildings/construction/map.js';
+import { tileNo, numUnder } from '#game/buildings/construction/area.js';
 import { TERRAIN } from '#game/core.js';
 import { animal, herd, nearFarm } from '#game/worlds/dwamptopia/creatures/wildlife/pasture.js';
 import { defaultMap } from './landdefault.mjs';

@@ -61,7 +61,7 @@ try {
   check('it leaves a second round with the rare piece in it', mine && mine[1].some(([id]) => id === row.rare) && mine[1].some(([id]) => id === row.common), mine && JSON.stringify(mine[1]));
 
   // a wild animal: the player says it stands there, the server knows whether it can
-  const { layout, placeAt } = await import('#game/wildlife/herds.js'), O = { x: 0, z: 0 }, dry = await import('#game/worlds/dwamptopia/creatures/trapping/referee.js');
+  const { layout, placeAt } = await import('#game/worlds/dwamptopia/creatures/wildlife/herds.js'), O = { x: 0, z: 0 }, dry = await import('#game/worlds/dwamptopia/creatures/trapping/referee.js');
   const pet = layout().flatMap((h) => h.members).find((q) => !q.baby && (placeAt(q, Date.now() / 1000, false, O), dry.openGround(O.x, O.z))); placeAt(pet, Date.now() / 1000, false, O);
   P.x = O.x; P.z = O.z; const two = await lay('snare', O.x, O.z); await wait(TRAPS.snare.arm + 100); a.send({ t: 'tr', a: 'step', i: two.i, w: pet.i });
   check('an animal is caught where it can be', await until(() => b.traps('snap').some((m) => m.i === two.i && m.l[0][0] === 'w' && m.l[0][1] === pet.i)));

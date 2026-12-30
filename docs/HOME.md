@@ -85,7 +85,7 @@ waterfall without any extra tool.
 0.84 and 0.97. Every bank is then walkable or climbable and no pit can hold the hero. **CHECK this first**, with pits of 1, 1.25, 2, 3 and 6 m,
 straight and diagonal, before building anything on top.
 
-Ground under walls, floors and ramps the player raised at home (`src/raise/`) stays as it is: `plot.setGuard` refuses the change and the
+Ground under walls, floors and ramps the player raised at home (`src/worlds/dwamptopia/housing/raise/`) stays as it is: `plot.setGuard` refuses the change and the
 preview says why. Undo and redo are not asked.
 
 ## 5. Water
@@ -358,9 +358,9 @@ Small additions so that hand, Bring panel and The Creator share this one plot. N
 
 ## What exists now, for decor.js and life.js (written by the spawn builder, 2026-12-22)
 
-`G.sys.homemade` (src/creator/) is loaded after `src/worlds/dwamptopia/housing/home/`, so ask for it at call time, never while loading.
+`G.sys.homemade` (src/buildings/creator/) is loaded after `src/worlds/dwamptopia/housing/home/`, so ask for it at call time, never while loading.
 
-* **Item types of 10000 and above are the player's own designs. `src/creator/draw.js` draws them, blocks them and lights them. `decor.js` skips them** in drawing, colliders, seats and picking (`if (q[0] >= OWN) continue;`, `OWN` from `plot.js`).
+* **Item types of 10000 and above are the player's own designs. `src/buildings/creator/draw.js` draws them, blocks them and lights them. `decor.js` skips them** in drawing, colliders, seats and picking (`if (q[0] >= OWN) continue;`, `OWN` from `plot.js`).
 * **Bring is the one list, Hand is the one hand.** Bring already lists every entry of `ITEMS_HOME` (group names from `GROUPS_HOME`) and every house of `HOMES`, with search, limits, turning, sizes and one undo step each. It starts to show the catalogue as soon as `decor.js` exports `rebuild`. Hand chooses, drags, turns, sizes, copies and removes any row of `items`. Please do not register a second list or hand; a `furnish` tool only for tables, walls and rooms is fine.
 * For pictures and the ghost in the hand, `decor.js` may export `figure(type, tint = 0)` -> a new `THREE.Object3D` standing at the origin, front along +z. Without it a card shows an icon and the ring alone marks the place.
 * New calls: `home.attach(name, module)`, `home.take`, `home.setUndo`, `home.undoOwn/redoOwn`, `home.canUndo/canRedo`, `home.touched()`; `items { set, del, put }` in `plot.js`; optional tool fields of `tend.registerTool`: `own`, `sizeLabel`, `bad`, `radius`, `take`, `pad`, `back`; `tend.use(id)`, `tend.setSize(v)`, `tend.hush()`.

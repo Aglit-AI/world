@@ -2,7 +2,7 @@ import {installKoshland} from './koshland.js';
 import {clear as libraryWidth} from './koshlandPlan.js';
 import {galleryFlight} from './galleryFlights.js';
 import {handmade} from './handmade.js';
-import {buildCirculation} from '../submaps/buildCirculation.js';
+import {buildCirculation} from '../maps/submaps/buildCirculation.js';
 import {galleryPlans,hall} from './galleryPlans.js';
 import {mooreLift,mining,atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 // Small indoor scenes on World's existing walk, camera, journal and interaction
@@ -11,9 +11,9 @@ import * as T from 'three';
 import {G} from '../core.js';
 import {t} from '../i18n.js';
 import {DIALOGUES} from '../worlds/dwamptopia/content/data.js';
-import {collectArt} from '../artCollection.js';
+import {collectArt} from '../journal/artCollection.js';
 import {inOpenCourt,courtRoom,courtContains,courtHeight,drawCourt,southeast,northeast,vestibuleDepth} from './vlsbCourt.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {photographArt} from './artThumbnail.js';
 import {miniature} from './miniatures.js';
 

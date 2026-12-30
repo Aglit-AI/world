@@ -85,7 +85,7 @@ function elevation(b,k,ground){
  if(id===30&&(i===2||i===3||i===7))return weillNorth(b,k,ground);
  if(l<.4||id===25079275&&i===13||id===60&&i===8||id===61&&i===2)return;
  const [x,z,u,v]=sign>0?[k.x,k.z,k.u,k.v]:[k.u,k.v,k.x,k.z];
- const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,k);
+ const {p,band,arch,glazedArch}=surface(x,z,(u-x)/l,(v-z)/l,k);
  const mid=l/2,front=i===entry;
  const strip=(y,h,d,t)=>band(mid,y,d*.42,l,h,d,t);
  const panel=(a,y,w,h,d,t)=>k.quad(p(a-w/2,y,d),p(a-w/2,y+h,d),p(a+w/2,y+h,d),p(a+w/2,y,d),t);
@@ -174,7 +174,8 @@ function elevation(b,k,ground){
     band(a-pitch*.48,y+step/2,.18,fin?.14:.3,step-.29,fin?.74:.43,fin?0xc1c2ba:0xe2d7ba);
     if(fin)band(a,y+step*.76,.34,pitch,.1,.8,0xaab2af);
    }else if((id===44||id===109&&i===0||id===98&&front)&&!f){
-    arch(a,y+.3,y+2.5,Math.min(1,pitch*.33),.19,.09,glass);
+    if(id===44)glazedArch(a,y+.3,y+2.5,Math.min(1,pitch*.33),.19,.09,glass,false,b.colour);
+    else arch(a,y+.3,y+2.5,Math.min(1,pitch*.33),.19,.09,glass);
     panel(a,y+.31,.08,2.92,.15,pale);
    }else{
     bay(a,y+.66,pitch*(id===99?.83:.63),step-1.1,id===99?wood:pale,true);
@@ -224,7 +225,7 @@ export function greekTheatre({survey,list,ground,group,box,quad,offset,store,sol
     y<=0?-Infinity:offset.y+stage+y,offset.y+stage+y+h,'wall'));
  }
  piece(0,7,44,10,-4,4,shadow,true);
- piece(0,2,44,1,0,12,cream,true);
+ piece(0,2,44,1,-.1,12.1,cream,true);
  piece(0,2.45,44,1.65,0,1.8,shadow,true);
  function door(u,v,w,h){
   // Keep the front face fixed and return the frame to the rear wall.
@@ -296,8 +297,8 @@ function weillNorth(b,k,ground){
    band(s,base+.24,.2,1.06,.21,.06,steel);
   }
   if(!b.arrivalDoor)for(const j of [-1,0,1])band(center+j*1.12,base+1.29,.185,.075,2.62,.095,bronze);
-  if(!b.arrivalDoor)band(center,.18,2.32,.12,.14,steel);
-  if(!b.arrivalDoor)band(center,.17,2.22,.55,.008,0x567078,'pane');
+  if(!b.arrivalDoor)band(center,base+2.63,.18,2.32,.12,.14,steel);
+  if(!b.arrivalDoor)band(center,base+2.965,.17,2.22,.55,.008,0x567078,'pane');
   band(mid+side*3.2,base+1.78,.33,.56,3.56,.79,stone);
  }
  band(mid-2.66,base+1.08,.22,.2,.27,.09,0x315575);

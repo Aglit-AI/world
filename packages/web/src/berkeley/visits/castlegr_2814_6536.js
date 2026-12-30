@@ -12,7 +12,7 @@
 import {G,C} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='castlegr',name='Castle Green',signs=[-1,1]
 const cream='#f3dec2',stone='#bc9679',oak='#6f3625',dark='#39251e',
   brass='#c58f43',olive='#657047',wine='#872f35',marble='#f4e9d8'
@@ -146,7 +146,7 @@ function build(ox,oz,unit){
       wall(x,mid,.22,span,.74,oak)
       // Split the glazing at the oak mullion. Glass stops at each
       // stile instead of running through the wood and into the jamb.
-      for(const [a,b] of [[half+.12,1.6275],[1.7125,2.1775]])
+      for(const [a,b] of [[half+.0925,1.6275],[1.7125,2.1775]])
         add(x,k*(a+b)/2,1.65,.055,1.82,b-a,'glass',true)
       for(const z of [half+.05,1.67,2.22])add(x,k*z,1.65,.22,1.82,.085,oak)
       add(x,mid,2.59,.24,.09,span,oak)

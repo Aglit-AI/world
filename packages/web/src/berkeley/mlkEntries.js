@@ -4,7 +4,7 @@
 // https://odac.berkeley.edu/wayfinding/campus-buildings/martin-luther-king-jr-student-union
 // Fitted bay center, sill, leaf motion and sales-floor excerpt are estimates.
 import * as T from 'three';
-import {box,doorLeaf,createStore,createSolids} from '../climb/solids.js';
+import {box,doorLeaf,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {unionSite,unionYaw,unionRim} from './sproulFootprints.js';

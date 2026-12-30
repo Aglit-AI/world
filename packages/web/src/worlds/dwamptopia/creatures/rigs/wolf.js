@@ -5,7 +5,7 @@
 // The skin is one seamless skinned mesh polygonised once from a smooth-union anatomy field; mane, tails and
 // streamers are verlet locks written in place into one buffer.
 import * as THREE from 'three';
-import { toonMat, softDotTexture } from '../../../../toon.js';
+import { toonMat, softDotTexture } from '../../../../rendering/toon.js';
 
 export const BEAST_NAME = 'Veyrhowl';
 const lerp = (a, b, t) => a + (b - a) * t;

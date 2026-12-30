@@ -10,7 +10,7 @@
  *    number, id a plain id), item and recipe ids and counts, quest, commission and waypoint ids.
  * Old good saves pass: every limit is far above what play produces, and unknown extra fields are left alone.
  */
-import { HERO_IDS } from './data.js';
+import { HERO_IDS } from './worlds/dwamptopia/content/data.js';
 
 export const ID_RE = /^[A-Za-z0-9_.:\-]{1,64}$/;
 const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);

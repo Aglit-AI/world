@@ -2,7 +2,7 @@
 // the shared voice roster, including imports behind browser-only guards.
 import * as T from 'three';
 import {registerVillager,figure} from '../worlds/dwamptopia/settlements/villagers.js';
-import {reach} from '../anime/hold/arm.js';
+import {reach} from '../characters/hold/arm.js';
 import {G} from '../core.js';
 
 let registered=false;

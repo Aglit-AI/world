@@ -1,7 +1,7 @@
 import {seasonMonth} from './calendar.js';
 import * as T from 'three';
 import {makeRng} from '../core.js';
-import {round} from '../climb/solids.js';
+import {round} from '../mechanics/climb/solids.js';
 
 const tau=Math.PI*2;
 const v=(x,y,z)=>new T.Vector3(x,y,z);

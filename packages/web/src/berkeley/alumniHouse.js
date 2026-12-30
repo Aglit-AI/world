@@ -12,7 +12,7 @@ import {winding} from './shops.js';
 // offsets are estimates, with no new exterior route or implied patio access.
 export async function alumniReception(origin,floor,site,yaw){
   const [{inferredRoom},{miniature},{box},T]=await Promise.all([
-    import('./inferredRoom.js'),import('./miniatures.js'),import('../climb/solids.js'),import('three')
+    import('./inferredRoom.js'),import('./miniatures.js'),import('../mechanics/climb/solids.js'),import('three')
   ]);
   const wing={side:-1,near:.35,far:6.95,span:19},half=4,depth=7,ceiling=3.22;
   const room=inferredRoom(origin,floor,site,yaw,'Alumni House',{

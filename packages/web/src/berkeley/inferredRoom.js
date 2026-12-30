@@ -2,11 +2,11 @@ import {creekReception} from './creeksideEast.js';
 import {foyerMaterials} from './foyerMaterials.js';
 import {northGatePress} from './northGatePress.js';
 import {handmade} from './handmade.js';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 import {channingReception} from './channingReception.js';
 import * as T from 'three';
 import {roomFinish} from './roomFinish.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 import {glazing} from './glazing.js';
 

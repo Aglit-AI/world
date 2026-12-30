@@ -24,8 +24,8 @@
 // areas, public toilets or stair links inferred. Retain 20 m tile height.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench,benchPrompt} from '../../benches.js'
-import {roomContains} from '../../submaps/access.js'
+import {addBench,benchPrompt} from '../../worlds/earth/benches.js'
+import {roomContains} from '../../maps/submaps/access.js'
 
 const id='gusmb',name="Gus’s Community Market",paper='#e7e2d4',wood='#b98253',green='#195438',ink='#343a36'
 export function apply(data,frame,key,i,j){
@@ -275,7 +275,7 @@ export function apply(data,frame,key,i,j){
       if(blocks.some(q=>Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.t/2))return true
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
-        if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<.035)return true
+        if(Math.abs(X*C-Z*S)<=.55+1e-9&&Math.abs(X*S+Z*C)<.035)return true
       }
       if(Math.abs(x)<1.06&&Math.abs(z)<.02)return false
       return !inRoom(x,z)&&inShell(px,pz)

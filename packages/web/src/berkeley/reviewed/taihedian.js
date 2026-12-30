@@ -13,7 +13,7 @@
 // and fittings observed; rail profile, depths, sizes and paint estimated.
 // No public throne seating, hinged visitor doors, artificial lamps or glazing.
 
-import {compactGraphics} from '../../quality/index.js'
+import {compactGraphics} from '../../rendering/quality/index.js'
 import {G} from '../../core.js'
 
 const red='#8f3022',dark='#69231c',gold='#e4ab43',ochre='#ae6b29',teal='#265049'

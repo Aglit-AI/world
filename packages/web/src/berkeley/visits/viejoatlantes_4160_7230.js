@@ -2,7 +2,7 @@
 // https://www.mesoweb.com/Simposio/pdf/17/Osorio.2004.pdf
 // Restored volumes. Partitions, uses, colors and relief sequence interpreted.
 const id='viejoatlantes',name='Portal de las Columnas Atlantes',owner=4160,lat=20.67063887,lon=-88.57205387,angle=-1.2617963267948966
-const W=18.5,D=3.5,H=.6,toe=5.98,round=false,high=5,entry=4.7,axis=-13
+const W=18.5,D=3.5,H=.6,toe=5.98,round=false,high=H+4.38+.159/2,entry=4.7,axis=-13
 const grove=[[-20,1],[-15,8],[-8,8],[1,7],[11,6],[-21,-7]]
 const layout=[["G","Portal de las Columnas Atlantes",0.6,[["Pórtico de los atlantes",-18.5,-3.5,8.3,7],["Vestidor",-10.2,-3.5,4.3,7],["Cámara de pigmentos",-5.9,-3.5,4.1,7],["Cuarto de servicio",-1.8,-3.5,4.6,7],["Sala oriental",2.8,-3.5,5.9,7],["Aposento norte",8.7,-3.5,4.3,7],["Almacén de maíz",13,-3.5,5.5,7],["Pórtico del patio",-11.15,-15.5,2.95,12],["Sala de los escudos",-15,-15.5,3.85,6],["Sala de ofrendas",-15,-9.5,3.85,6],["Cuarto de los vasos",-18.5,-15.5,3.5,6],["Cámara privada",-18.5,-9.5,3.5,6]],[[-13,3.5,1.9,0],[5.8,3.5,2.2,0],[-18.5,-12.5,0,1.95],[-10.2,0,0,1.46],[-5.9,0,0,1.46],[-1.8,0,0,1.46],[2.8,0,0,1.46],[8.7,0,0,1.46],[13,0,0,1.46],[5.8,-3.5,2.2,0],[-13,-3.5,1.55,0],[-13,-9.5,1.55,0],[-16.75,-9.5,1.55,0],[-15,-12.5,0,1.52],[-15,-6.5,0,1.52],[-11.15,-12.5,0,1.52],[-11.15,-6.5,0,1.52]]]]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
@@ -10,7 +10,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math

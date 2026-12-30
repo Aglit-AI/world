@@ -10,7 +10,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -268,7 +268,6 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       const u=s*span*(.449-.074*j),p=span*.092
       block(x+(along?u:0),H+2.54+.163*j,z+(along?0:u),along?p:w,.18,along?d:p,pick())
     }
-    deck(x,z,w,d,H+3.84,H+3.41,joint)
   }
   function table(x,z,n){
     block(x,H+.262,z,1.61,.52,.74,pick(old));hit(x,z,1.61,.74,H,H+.52)
@@ -315,6 +314,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     vault(6.23*s,0,7.54,2.32,false)
   }
   vault(0,0,5.22,18,true)
+  // One continuous cap above the seven vaults avoids coplanar seams.
+  deck(0,0,2*W,2*D,H+3.84,H+3.41,joint)
   // Opposing bands of shells, vines and three emerging figures on the west face.
   for(const [x,z,t,n] of [[0,9,0,20],[0,-9,PI,20],[10,0,-PI/2,18],[-10,0,PI/2,18]]){
     const f=face(x,z,t)

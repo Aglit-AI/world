@@ -690,12 +690,15 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       disk(0,0,h,.109-h,14.12,shade,14.12,60);
       disk(0,0,.109,.108,13.886,c,13.886,60);
       const b=Math.min(-.084,grade(-7.4,20.648)-.168,grade(7.4,20.648)-.168);
-      block(0,(b+.217)/2,16.226,14.912,.217-b,9.551,c);
+      block(0,(b+.214)/2,16.226,14.912,.214-b,9.551,c);
+      post(0,0,14.1,.109);
+      post(0,0,13.867,.217);
+      contact(0,16.226,14.912,9.551,.214);
       for(let j=0;j<10;j++){
         const w=18.217-j*.719;
         trim(.217+j*.161,w/2,w/2,.823,.163,j%2?c:redRock);
+        contact(0,0,w,w,.380+j*.161);
       }
-      contact(0,0,17.918,17.914,1.834);
       // Granite courses, corner recesses, then four higher grey groups.
       block(0,3.525,0,11,3.51,9.2,c);
       trim(5.28,5,4.25,1.662,3.501,c);
@@ -704,6 +707,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       // The two long reliefs face the front at the edges of the steps.
       for(let k of sides){
         block(k*7.462,1.067,3.89,3,1.702,4.511,cream);
+        contact(k*7.462,3.89,3,4.511,1.918);
         for(let j=0;j<7;j++){
           const x=k*7.471+(j-3)*.396,y=1.525+.134*cos(j*2.67);
           facet([x,y,6.205],.167,.201,.094,aged);
@@ -979,7 +983,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         hoop(...add(a,[.067*k,-.011,.154]),.053,.009,d,.16,.086*k,15);
         chip(add(a,[.009*k,-.077,.164]),add(a,[.096*k,-.116,.139]),.023,l,.006);
       }
-      contact(0,-.344,3.461,.922,1.731);contact(-.211,.281,1.24,1.221,2.4);
+      contact(0,-.344,3.461,.922,1.731);contact(-.211,.281,1.24,1.221,2.419);
       break;
     }
 

@@ -5,7 +5,7 @@
 // Where things stand comes from who.js, so walls, climbing and the server agree with the picture.
 // =============================================================================
 import * as THREE from 'three';
-import { pairMat } from '../../../../anime/look/cohesion.js';
+import { pairMat } from '../../../../characters/look/cohesion.js';
 import { TABLES, STOOLS, BAR, COUNTER, HEARTH, PANTRY, SITE } from './who.js';
 
 /** Where it steams, in the restaurant's own metres: [x, height, z, size]. index.js draws it. */

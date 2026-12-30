@@ -7,10 +7,10 @@
 // https://www.openstreetmap.org/way/775640498 © OpenStreetMap contributors
 // See accra272 receipt. Public foyer only. No assumed backstage access.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q6978924',name='National Theatre of Ghana'
 const ends=[-1,1],cream='#ecdeca',terra='#aa7258',rose='#c48e72',buff='#d6b28d'

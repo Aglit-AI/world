@@ -19,8 +19,8 @@
 // lateral stair/lift access, toilets or continuation past the west stacks.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {bindReadingSlab} from '../terrain.js'
 
 const id='bplcentral',name='Berkeley Public Library · Central Library'

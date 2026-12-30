@@ -20,11 +20,12 @@ export function apply(data,frame,key,i,j){
   const outline=ring(reach),rim=outline.map(p=>world(...p))
   const doors=edges.map(([c,s],n)=>({x:X+reach*c,z:Z+reach*s,width:2.52,length:2.52,
     normal:Math.PI/2-turn-n*A,thresholdDepth:.12,primary:n===4}))
-  const plan={id:'PT',floorLabel:'PT',building:id,revision:1,y:0,trainingEligible:false,
+  const plan={id:'PT',floorLabel:'PT',building:id,revision:2,y:0,trainingEligible:false,
     rooms:[{id:id+'-scala',name:'Gradini della cisterna',kind:'hall',x:-reach,z:-reach,w:reach*2,d:reach*2,polygon:outline}],
     doors:doors.map(d=>[d.x-X,d.z-Z,d.width,d.normal]),windows:[],links:[],furniture:[],
     features:doors.map((d,n)=>({id:id+'-'+n,kind:'exit',name,x:d.x-X,z:d.z-Z,publicEntry:true,outdoors:true,to:[]})),
-    footprints:[{kind:'partition',points:ring(1.13)}]}
+    footprints:[{kind:'partition',points:ring(1.13)},
+      ...[-1,1].map(s=>({kind:'partition',points:[[-.285,-.325],[.285,-.325],[.285,.325],[-.285,.325]].map(([x,z])=>[1.05*s+x,z])}))]}
   let terrain,top
   // Blend out the natural grade by the top tread. All edge samples use
   // the same level function, including the physical surface underfoot.
@@ -34,7 +35,8 @@ export function apply(data,frame,key,i,j){
   }
   function surface(x,z){
     const r=radius(x,z)
-    return level(x,z,r>3.46?0:r>3.07?1:r>2.68?2:r>2.29?3:4)
+    // Blend over each tread, keeping the landing flat.
+    return level(x,z,Math.max(0,Math.min(4,(3.62-r)/.39)))
   }
   const art={...handmade,id,door:doors[4],plans:[plan],entryId:id+'-4',approach:9,
     wall(){},splitContact:()=>true,
@@ -43,27 +45,31 @@ export function apply(data,frame,key,i,j){
       const y=h.base-50
       return {clipped:true,height:()=>y,contactBounds:{underside:y-.3,top:y}}
     },
-    blockedAt(u,v){return radius(u-X,v-Z)<1.15},
+    blockedAt(u,v){return radius(u-X,v-Z)<1.15||(Math.abs(Math.abs(u-X)-1.05)<.285&&Math.abs(v-Z)<.325)},
     walkAt(u,v){if(terrain&&radius(u-X,v-Z)<reach+.02)return surface(u-X,v-Z)},
     mapAt(u,v,y){
       const x=u-X,z=v-Z,r=radius(x,z)
-      if(!terrain||r>reach||r<1.12||Math.abs(y+terrain(doors[4].x,doors[4].z)-surface(x,z))>1.2)return
-      return {name,id:'PT',room:plan.rooms[0].name,plans:[plan],obstacles:[[0,0,0,2.22,1.6,2.22]],x,z,planAngle:0,outline:true}
+      if(!terrain||r>reach||art.blockedAt(u,v)||Math.abs(y+terrain(doors[4].x,doors[4].z)-surface(x,z))>1.2)return
+      return {name,id:'PT',room:plan.rooms[0].name,plans:[plan],obstacles:[[0,0,0,2.22,1.6,2.22],...[-1,1].map(s=>[s*1.05,0,0,.57,3.4,.65])],x,z,planAngle:0,outline:true}
     },
     interior(h,{ground,offset,store,solid}){
       terrain=ground
       top=ground(X,Z)+.73
       for(const d of doors)h.doors.push({...d,y:ground(d.x,d.z)+.045})
       if(!offset||!store)return
+      for(const sign of [-1,1]){
+        const x=offset.x+X+1.05*sign,z=offset.z+Z,y=offset.y+top
+        store.add(solid(x,z,.285,.325,0,y,y+.485,'smooth',{noGrip:true}))
+        store.add(solid(x,z,.201,.225,0,y+.485,y+3.4,'smooth',{noGrip:true}))
+      }
+      // Sample under the feet. Separate boxes project the avatar radius
+      // onto the next two risers and can block a single legal step.
+      const cx=offset.x+X,cz=offset.z+Z,bound=reach/Math.cos(A/2)
+      store.add(solid(cx,cz,bound,bound,0,offset.y+top-2,offset.y+top,'smooth',{
+        stair:true,noGrip:true,footprint:(u,v)=>radius(u-cx,v-cz)<=reach,
+        sampleTop:(u,v)=>offset.y+surface(u-cx,v-cz)}))
       for(const [i,[c,s]] of edges.entries()){
         const angle=-turn-i*A
-        for(let n=1;n<=4;n++){
-          const outer=3.46-(n-1)*.39,inner=n===4?0:outer-.39,mid=(outer+inner)/2
-          const y=level(mid*c,mid*s,n)
-          store.add(solid(offset.x+X+c*mid,offset.z+Z+s*mid,(outer-inner)/2,outer*Math.tan(A/2),angle,
-            offset.y+y-.35,offset.y+y,'smooth',{stair:true,noGrip:true,
-              sampleTop:(u,v)=>offset.y+surface(u-offset.x-X,v-offset.z-Z)}))
-        }
         store.add(solid(offset.x+X+c*.96,offset.z+Z+s*.96,.19,.48,angle,offset.y+top-.07,
           offset.y+top+1.11,'smooth',{noGrip:true}))
       }
@@ -144,7 +150,7 @@ function buildModel(T,root,level,top){
     const x=1.05*s
     box(x,top+.2,0,.51,.4,.6,0xb2a48b)
     box(x,top+.43,0,.57,.11,.65,0xc1b794)
-    for(let n=0;n<5;n++)box(x,top+.79+n*.593,0,.402,.59,.45,pick(chalk))
+    for(let n=0;n<5;n++)box(x,top+.485+(n+.5)*.583,0,.402,.583,.45,pick(chalk))
     box(x,top+3.49,0,.57,.18,.61,0x90866e)
     box(x,top+3.65,0,.52,.19,.52,0xb9ac91)
     box(s*.78,top+3.34,0,.42,.27,.43,0xa29984)

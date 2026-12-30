@@ -21,7 +21,7 @@
 // Ground envelope, north passage, open pair, motion, furnishing locations,
 // overhead bridge and small artwork studies estimated, not a survey.
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 // Map_012026 p7. The drinking fountain precedes the checkroom south

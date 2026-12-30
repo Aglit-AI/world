@@ -1,9 +1,9 @@
 // =============================================================================
-// monsters/lowlands/index.js — the monsters of the marsh and the badlands. src/enemies.js runs them like every other foe; this gives it
+// monsters/lowlands/index.js — the monsters of the marsh and the badlands. src/worlds/dwamptopia/creatures/enemies.js runs them like every other foe; this gives it
 // their bodies, their voices, and the flash that tells you a weak spot was found. Numbers and homes: data.js.
 // =============================================================================
 import { on } from '../../../../../core.js';
-import { spawn } from '../../../../../fx.js';
+import { spawn } from '../../../../../rendering/fx.js';
 import { say } from './sound.js';
 import { open } from './weak.js';
 import { heard } from './kit.js';

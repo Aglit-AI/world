@@ -5,7 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { heightAt } from '../../../../core.js';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 import { shapes } from '../monsters/camps.js';
 import { TRAPS } from './rules.js';
 

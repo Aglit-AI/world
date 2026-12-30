@@ -318,8 +318,21 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     // Flush triangular paving. Lamp spacing and azimuth estimated from the gallery.
     const stone=0xc3beb6, rim=0x88827b;
     const corners=[[-3.51,.016,2.035],[3.51,.016,2.035],[0,.016,-4.068]];
-    g.face(corners,0x726c65);
-    for(let i=0;i<3;i++)stroke([corners[i],corners[(i+1)%3]],.017,rim);
+    // Follow the plaza grade, keeping the stone ball level on its centre pad.
+    const low=Math.min(...Array.from({length:32},(_,k)=>grade(.22*cos(k*PI/16),.22*sin(k*PI/16))))-.005;
+    disk(0,0,low,.016-low,.22,0xaaa69f,.22,32);
+    const paving=(x,z)=>[x,.016+grade(x,z),z];
+    const center=[0,.016,0];
+    for(let i=0;i<3;i++){
+      const [x,,z]=corners[i], [u,,v]=corners[(i+1)%3];
+      let prev=paving(x,z);
+      for(let j=1;j<=8;j++){
+        const next=paving(x+(u-x)*j/8,z+(v-z)*j/8);
+        g.face([center,next,prev],0x726c65);
+        stroke([prev,next],.017,rim);
+        prev=next;
+      }
+    }
     const profile=[[0,.22],[.052,.332],[.14,.454],[.243,.544],[.37,.608],[.52,.644],[.63,.65],[.742,.641],[.827,.622],[.836,.601],[.851,.601],[.861,.613],[.94,.576],[.96,.569]];
     for(let i=1;i<profile.length;i++){
       const [h,r]=profile[i-1],[top,R]=profile[i];
@@ -453,7 +466,8 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     foot(0,0,1.38,1.965,.145,polish);
     block(0,.292,0,1.29,.294,1.82,rose);
     block(0,1.0945,0,1.17,1.311,1.65,rose);
-    contact(0,0,1.29,1.82,1.75);
+    contact(0,0,1.29,1.82,.439);
+    contact(0,0,1.17,1.65,1.75);
     contact(0,0,1.17,1.48,4.4);
     for(const [h,n] of [[1.39,14],[1.22,8],[1.066,9]]){
       for(let i=0;i<n;i++){
@@ -1025,12 +1039,13 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     for(const s of pair)for(const t of pair){
       const a=.81*s,b=.81*t;
       block(a,3.17,b,.55,6.2,.55,0x5b625f);
-      contact(a,b,.59,.59,6.3);
+      contact(a,b,.644,.644,6.3);
       for(let j=0;j<4;j++){
         const angle=j*PI/2;
         function corner(i,k){
-          const dx=i*.295,dz=.304+.018*sin(2*k+i+j);
-          return [a+dx*cos(angle)+dz*sin(angle),.08+.62*k+(k&&k<10?.19*i*cos(k+j):0),b+dz*cos(angle)-dx*sin(angle)];
+          const seam=(j+(i>0?1:0))%4;
+          const dz=.304+.018*sin(2*k+seam),dx=i*dz;
+          return [a+dx*cos(angle)+dz*sin(angle),.08+.62*k+(k&&k<10?.19*cos(k+seam):0),b+dz*cos(angle)-dx*sin(angle)];
         }
         for(let k=0;k<10;k++){
           const p=corner(-1,k),q=corner(1,k),r=corner(1,k+1),l=corner(-1,k+1);

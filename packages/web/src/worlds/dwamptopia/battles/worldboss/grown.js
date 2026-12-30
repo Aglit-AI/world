@@ -1,7 +1,7 @@
 // What grows, glows and flies around a great foe: bent and tapered wood, light that runs through it, leaves on the wind, a field of
 // flowers. All of it is moved by the graphics chip or only while it changes, so that a weak computer can draw it.
 import { THREE } from './clay.js';
-import { mergeGeometries } from '../../../../toon.js';
+import { mergeGeometries } from '../../../../rendering/toon.js';
 import { G } from '../../../../core.js';
 import * as epic from '../epic/index.js';
 

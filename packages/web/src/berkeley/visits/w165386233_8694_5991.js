@@ -57,7 +57,7 @@ function crossings(z){
 }
 function grade(x,z,g){
   const clamp=t=>Math.max(0,Math.min(1,t))
-  return (g.museum*clamp((9-x)/13)+g.osteria*clamp((x+4)/13)*clamp((19-x)/9))*clamp((z+5.92)/5.6)
+  return (g.museum*clamp((9-x)/13)+g.osteria*clamp((x+4)/13)*clamp((19-x)/7.8))*clamp((z+5.92)/5.6)
 }
 function layout({room,entry,block}){
   for(const [x,z] of doors)entry(x,z,2.16)

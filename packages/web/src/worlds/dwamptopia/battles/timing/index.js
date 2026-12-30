@@ -3,7 +3,7 @@
 // combat.js asks defend() just before an enemy blow would land; a parry pressed in time stops it, throws the enemy off balance
 // and opens a counter. A dash started just before a blow is a perfect dodge: a short slow-down (only shown, never applied, in a
 // shared room), a burst in the hero's element with an afterimage, and the same opening. Parries and perfect dodges in a row
-// build to a finisher. Registered as G.sys.defence (the name src/hunt.js looks for) and G.sys.timing.
+// build to a finisher. Registered as G.sys.defence (the name src/worlds/dwamptopia/creatures/hunt.js looks for) and G.sys.timing.
 // reads.js says when each blow lands, rules.js holds the numbers, look.js the signs and effects, hud.js the row of keys,
 // lesson.js Nanny Knock's practice, TIMING.md how to mark an attack.
 import { G, on, emit, activeHeroId } from '../../../../core.js';
@@ -323,7 +323,7 @@ export function cue(o) {
   return id;
 }
 export function cancelCue(id) { cues.delete(id); }
-/** Weapon up but not in time: src/push/ shoves such a hero less. */
+/** Weapon up but not in time: src/worlds/dwamptopia/battles/push/ shoves such a hero less. */
 export const guarding = () => armedForParry() && now() - S.pressT < 0.45;
 
 /** Team Gear: set the parry traits of a weapon type ('sword', 'glaive', 'bow', 'focus'). */

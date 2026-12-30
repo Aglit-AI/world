@@ -60,7 +60,7 @@ function importMap(html) {
  * so a problem that was already there before an edit can be told apart from a new one. scope picks the files to check (the
  * others are still looked up when imported); the page is checked when index.html is among the files.
  */
-export function checkFiles(files, { scope = (f) => f.startsWith('src/') && !f.startsWith('src/anime/tools/') } = {}) {
+export function checkFiles(files, { scope = (f) => f.startsWith('src/') && !f.startsWith('src/characters/tools/') } = {}) {
   const out = [], add = (file, line, msg, dependency) => out.push({ file, line, msg, dependency, key: file + ' | ' + msg });
   const text = (f) => { const t = files.get(f); return t === undefined ? undefined : String(t); };
   const html = text('index.html'), mapped = importMap(html);
@@ -114,8 +114,10 @@ export function closure(root, starts, { snapshot, followDynamic } = {}) {
     seen.set(f, t); if (t === undefined || !/\.m?js$/.test(f)) continue;
     const info = study(f, t);
     const dynamic = followDynamic ? info.dynamic.filter(im => followDynamic(f, im.spec)) : info.dynamic;
-    for (const im of [...info.imports, ...info.stars, ...dynamic]) if (f.startsWith('../server/') && im.spec.startsWith('#game/')) todo.push('src/' + im.spec.slice(6));
-    else if (im.spec.startsWith('./') || im.spec.startsWith('../')) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(f), im.spec)));
+    for (const im of [...info.imports, ...info.stars, ...dynamic]) {
+      if (f.startsWith('../server/') && im.spec.startsWith('#game/')) todo.push('src/' + im.spec.slice(6));
+      else if (im.spec.startsWith('./') || im.spec.startsWith('../')) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(f), im.spec)));
+    }
   }
   return seen;
 }

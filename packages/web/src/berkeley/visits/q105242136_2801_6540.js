@@ -7,7 +7,7 @@
 // https://commons.wikimedia.org/wiki/File:2019_UCLA_Kaplan_Hall_2.jpg
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 

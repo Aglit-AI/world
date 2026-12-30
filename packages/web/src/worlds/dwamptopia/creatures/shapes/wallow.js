@@ -4,7 +4,7 @@
 // the head, small round ears, and a mouth that opens far too wide. Nobody meets them in the wild yet; they are only worn.
 // =============================================================================
 import * as THREE from 'three';
-import { addOutline } from '../../../../toon.js';
+import { addOutline } from '../../../../rendering/toon.js';
 import { sketch, paintMat, INK_LINE } from '../wildlife/body.js';
 import { limbed } from './limbs.js';
 

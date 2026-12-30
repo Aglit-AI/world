@@ -1,7 +1,7 @@
 // map-ref: Q1384356, MoPOP west, Seattle Center. Only the L2 arrival.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q1384356',name='Museum of Pop Culture'
 const source='https://cdn.prod.website-files.com/660b0c9bcd7ca28941eef70b/6b11ca72ce42e890fbde4eed_MOPOP-GalleryMap_12.01.2026.pdf'

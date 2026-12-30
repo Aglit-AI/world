@@ -3,7 +3,7 @@
 // WebComponent_Tours_Level1.jpg, LMN Civil Engineering March 2003 p65,
 // Architecture July 2004 pp46–47. Public partial level, fitted dimensions.
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 
@@ -467,7 +467,7 @@ function envelope(T,root,keep,rim,metal){
       slab(y,8,b,u,v)
       slab(y,-8,8,u,24)
       slab(y,-8,8,42,v)
-      if(k===0||k===2||k===4&&y===33.1||k===6)
+      if(k===0||k===2||k===4&&y===33.1||k===6&&y===54.2)
         for(let x=a+3;x<b-2;x+=7)line(new V(x,y,-u-1),new V(x+2,y+4.6,-u-1),.29)
     }
   }

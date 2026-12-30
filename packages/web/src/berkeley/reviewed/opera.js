@@ -190,8 +190,9 @@ export function opera(T,p,coarse=false){
   box(0,y,z,L+.59,h,d,c)
  }
  text('ACADEMIE NATIONALE DE MUSIQUE',0,(attic+main)*.5,.81,L-.25,2.14,'#69442b','#dfceac')
- for(let i=0;i<(coarse?4:8);i++){
-  const k=i/(coarse?4:8);box(0,.5*(1-k),2.15+2.6*k,W+.64,1-k,5.67,stone)
+ const steps=p.title==="Opéra Garnier"?8:(coarse?4:8)
+ for(let i=0;i<steps;i++){
+  const k=i/steps;box(0,.5*(1-k),2.15+2.6*k,W+.64,1-k,5.67,stone)
  }
  // Treat each mapped wing as a frontage. The superimposed circular
  // pavilions hide the center bays where their footprints overlap.

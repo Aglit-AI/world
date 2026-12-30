@@ -2,11 +2,11 @@
 // Run: node server/hourscheck.mjs            one part only, to run several at once: node server/hourscheck.mjs rules | yards
 import { buildTerrain, heightAt } from '#game/core.js';
 import { addHours, hoursTick, hoursUnseat, hoursWelcome } from './hours.mjs';
-import { NOTE, KEEP, WAX, PLAY, rateAt } from '#game/hours/rules.js';
-import { YARDS, floorY, toWorld } from '#game/hours/yards.js';
-import { uncm } from '#game/hours/referee.js';
-import { PLANS } from '#game/invent/plans.js';
-import { posesOf } from '#game/invent/design.js';
+import { NOTE, KEEP, WAX, PLAY, rateAt } from '#game/worlds/dwamptopia/adventure/hours/rules.js';
+import { YARDS, floorY, toWorld } from '#game/worlds/dwamptopia/adventure/hours/yards.js';
+import { uncm } from '#game/worlds/dwamptopia/adventure/hours/referee.js';
+import { PLANS } from '#game/worlds/dwamptopia/equipment/invent/plans.js';
+import { posesOf } from '#game/worlds/dwamptopia/equipment/invent/design.js';
 
 buildTerrain();
 const part = process.argv[2] || 'all'; let fails = 0, count = 0;

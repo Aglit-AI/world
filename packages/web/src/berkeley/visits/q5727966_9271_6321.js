@@ -44,7 +44,7 @@ function layout({floor,course,block,slabs,drum,marble,random,pick}){
     const layers=2+Math.floor(4*random())
     for(let i=0;i<layers;i++){
       const col=i===2?pick(marble):pick(['#b19877','#907864','#a08977','#c0af94'])
-      block(x+.79,z,1.26,1.29,-.1+i*.4,.393,col,i===0)
+      block(x+.79,z,1.26,1.29,-.1+i*.4,.393,col,i===layers-1)
     }
   }
   for(let i=0;i<31;i++){

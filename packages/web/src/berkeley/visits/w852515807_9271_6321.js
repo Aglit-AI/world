@@ -125,7 +125,8 @@ function draw(T,root,g){
     box(x,b-.126,z,w,.23,d,stone)
     const n=Math.ceil(w/(b?1.64:.67))
     for(let j=0;j<n;j++)box(x-w/2+(j+.5)*w/n,b-.009,z,w/n-.012,.025,d-.007,b?(rnd()>.5?wood:0x9b734f):(rnd()>.34?0xd5ba96:0xc7aa86))
-    if(b){
+    // Cover the stair opening at roof level using the continuous ground outline.
+    if(b===0){
       box(x,8.25,z,w,.17,d+.014,ivory)
       box(x,8.42,z,w+.18,.18,d-.004,terra)
     }

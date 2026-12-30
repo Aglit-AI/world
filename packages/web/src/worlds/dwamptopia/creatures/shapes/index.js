@@ -6,7 +6,7 @@
 // their place, including in the saddle.
 // =============================================================================
 import { G, on, emit, getBootSave } from '../../../../core.js';
-import { veil } from '../../../../appearance.js';
+import { veil } from '../../../../characters/appearance.js';
 export { affinity } from './elements.js';
 export { roleOf } from '../../../../net/roles.js';
 import { HERO_IDS } from '../../content/data.js';

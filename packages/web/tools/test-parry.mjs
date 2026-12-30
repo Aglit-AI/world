@@ -1,8 +1,8 @@
 // Pure checks of the timed defence: string tables, tempo, windows, parry rules. No browser.
 // Run: node --import ./tools/stub/register.mjs tools/test-parry.mjs   (exit code 1 on any failure)
 const core = await import('../src/core.js');
-const D = await import('../src/data.js');
-const S = await import('../src/systems/data.js');
+const D = await import('../src/worlds/dwamptopia/content/data.js');
+const S = await import('../src/mechanics/systems/data.js');
 const R = await import('../src/systems/rhythm.js');
 const P = await import('../src/systems/parry.js');
 const { G, C } = core;

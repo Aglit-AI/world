@@ -1,7 +1,7 @@
 // monsters/heights/sound.js — the voices of the heights, made in code (WebAudio) into the shared effects bus.
 // cry(kind, event, x, z): event is idle, warn, tell, blow, hurt or fall.
 import { G } from '../../../../../core.js';
-import * as audio from '../../../../../audio.js';
+import * as audio from '../../../../../audio/audio.js';
 
 let buf = null;
 function noise(ac) { if (!buf || buf.sampleRate !== ac.sampleRate) { buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return buf; }

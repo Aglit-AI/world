@@ -3,7 +3,7 @@
 import {handmade,preserved} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {installLifts,liftMounts} from '../libraryLifts.js'
 const id='w250568901',name='Stuyvesant High School',rise=5,H=50
 const source='https://insideinside.org/project/stuyvesant-high-school/'

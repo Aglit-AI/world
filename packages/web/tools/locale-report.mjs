@@ -2,10 +2,10 @@ import {lines as walkLines} from '../src/net/walkLines.js';
 // Translator inventory. Reads the same data and published index as World,
 // without rendering, mutating source data or contacting a translation service.
 import { readFile, readdir } from 'node:fs/promises';
-import { CHOICES, PRESETS } from '../src/pet/look.js';
+import { CHOICES, PRESETS } from '../src/pets/look.js';
 import { artworks } from '../src/berkeley/publicArt.js';
-import { FISH, WATERS } from '../src/fishing/fish.js';
-import { QUESTS, COMMISSIONS } from '../src/data.js';
+import { FISH, WATERS } from '../src/mechanics/fishing/fish.js';
+import { QUESTS, COMMISSIONS } from '../src/worlds/dwamptopia/content/data.js';
 
 const lang = process.argv[2] || 'es';
 if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(lang)) throw Error('Expected a catalog language tag');

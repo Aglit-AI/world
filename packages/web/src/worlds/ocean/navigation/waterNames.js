@@ -1,5 +1,5 @@
 // Natural Earth polygons and GEBCO representative points. Only requested in water.
-import {readPage} from '../../../speciesReader.js';
+import {readPage} from '../../../journal/speciesReader.js';
 import {diveSites,divePin} from './sites.js';
 
 function contains([,,west,south,east,north,rings],lat,lon){

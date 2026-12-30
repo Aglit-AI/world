@@ -6,7 +6,7 @@ import {cloudDeck,envelope,photosphere} from '../sky/cloudDeck.js';
 import {reliefPatch} from './reliefPatch.js';
 import {walker} from './walk.js';
 import {gravity} from '../astronomy/physical.js';
-import {rocketLift,flightPitch} from '../../../pet/travel.js';
+import {rocketLift,flightPitch} from '../../../pets/travel.js';
 
 const {clamp,smoothstep:smooth}=T.MathUtils,rad=Math.PI/180;
 const solid=new Set(['Moon','Mars','Mercury','Venus']);

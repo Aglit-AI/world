@@ -1,6 +1,6 @@
 // Stable taxon IDs across surveys, local checklists and saved sightings.
 // Only the two Amazon circles opt into Amazon-specific habitat rules.
-import {readPage} from '../speciesReader.js';
+import {readPage} from '../journal/speciesReader.js';
 import {surveyRows} from './grid.js';
 
 export const amazonSurvey=key=>key==='tiputini'||key==='yasuni';

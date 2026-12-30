@@ -2,9 +2,9 @@
 // named cities or --all. Only derived colours and source URLs persist.
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {roofService,roofRequest} from '../src/berkeley/roofServices.js';
-import {roofColours} from '../src/berkeley/roofPatch.js';
-import {projection} from '../src/berkeley/projection.js';
+import {roofService,roofRequest} from '../src/buildings/architecture/roofs/roofServices.js';
+import {roofColours} from '../src/buildings/architecture/roofs/roofPatch.js';
+import {projection} from '../src/worlds/earth/geography/projection.js';
 const root=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const args=process.argv.slice(2);
 const inside=(x,z,r)=>{

@@ -19,10 +19,10 @@
 // change documented. Door operation, stair alignment, glazing, display sizes,
 // floor heights and fixtures estimated. Lift and service wings outside this route.
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 
 const id='Q61066504',name='Cable Car Museum'

@@ -516,7 +516,7 @@ export function sculpt(p,coarse=false,bare=false){
   oriented([...p.c,0,0,p.angle]);
   const [x,z]=p.r,t=ink(tint(p.wall),1.15),h=p.H;
   const tier=(a,b,s,col)=>emit(new T.CylinderGeometry(1,1,b-a,coarse?32:72).scale(x*s,1,z*s),col,0,(a+b)/2,0);
-  tier(-Math.max(1.2,p.depth||0),h-.29,.954,t);tier(h-.86,h-.58,1.004,iron);tier(h-.58,h-.101,1.032,cream);tier(h-.1,h,1.027,tint(p.top));
+  tier(-Math.max(1.2,p.depth||0),h-.29,.954,t);tier(h-.86,h-.58,1.004,iron);tier(h-.58,h-.101,1.032,cream);tier(h-(p.placement?.lat===37.8734195&&p.placement.lon===-122.2560318 ? .102 : .1),h,1.027,tint(p.top));
   tier(.15,.44,.981,stone);
   const n=Math.round(PI*(x+z)/1.5);
   for(let i=0;i<n;i++){

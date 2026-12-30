@@ -18,7 +18,7 @@
 // =============================================================================
 import { MATS, LIMIT, MEND, canCut, FLOOR, RAMP, ROOF, H, centre, cleanPiece, inside, keptFor, rowOf, standing, strength } from './rules.js';
 import { Grid } from './grid.js';
-import { createSolids } from '../../../../climb/solids.js';
+import { createSolids } from '../../../../mechanics/climb/solids.js';
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 /** What one blow does to a piece. */

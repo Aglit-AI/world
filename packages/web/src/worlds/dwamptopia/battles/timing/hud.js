@@ -1,6 +1,6 @@
 // Timed defence: the row of keys beside the skills. Attack, Parry, Dodge and Jump with the key of the device in use, always there.
 // The key that answers the next blow lights up in that blow's colour, and a ring on it closes in step with the sign on the enemy.
-// On a touch screen the thumb buttons (src/touch.js) light up instead.
+// On a touch screen the thumb buttons (src/mechanics/controls/touch.js) light up instead.
 import { G } from '../../../../core.js';
 import { TUNE } from './rules.js';
 

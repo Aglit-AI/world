@@ -1,4 +1,4 @@
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 // Beardshear Hall, Ames. Hand-shaped from independent legacy USGS Iowa
 // statewide elevation tile 009849 (2007–10). Heights above local ground.
 // Shape estimates only. No endorsement by USGS. The same triangles feed

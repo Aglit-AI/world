@@ -14,7 +14,7 @@ import {placeLanguage} from '../../i18n.js'
 // Operator's Akihabara guide requires returning outside between sales floors.
 // https://akizukidenshi.com/catalog/pages/store_receive.aspx (2F collection)
 const label=(en,ja,es,zh)=>placeLanguage==='ja'?ja:placeLanguage==='es'?es:placeLanguage==='zh'?zh:en
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='akizuki-nomizu',name='秋月電子通商 · Akizuki Denshi'
 export function apply(data,frame,key,i,j){

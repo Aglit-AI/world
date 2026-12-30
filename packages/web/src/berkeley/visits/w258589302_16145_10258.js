@@ -24,8 +24,8 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {C,G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='osm-w258589302',name='Treehouse Visitor Centre',entryId=id+'-hill'
 const oak='#ad7449',cedar='#714631',dark='#353d39',leaf='#27624e',paper='#efe5cc',iron='#252f31'
@@ -33,7 +33,7 @@ const sides=[-1,1],H=3.55
 export function apply(data,frame,key,i,j){
   if(i!==16145||j!==10258)return
   const ref=(a,b)=>frame.position(Math.atan(Math.sinh(Math.PI*(1-2*(j+b/4096)/16384)))*180/Math.PI,
-    (i+a/4096)*360-180)
+    (i+a/4096)/16384*360-180)
   const anchors=[[3294,1086],[3307,1099],[3326,1083],[3290,1043],[3278,1069]].map(p=>ref(...p))
   const near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.72
   let host,edge,A,B

@@ -3,11 +3,11 @@
 // https://beckmaninstitute.caltech.edu/courtyard-repair-and-renovation
 // https://magazine.caltech.edu/post/fountain-of-knowledge
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {installLifts,liftMounts} from '../libraryLifts.js'
 import {G} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
-import {round} from '../../climb/solids.js'
+import {round} from '../../mechanics/climb/solids.js'
 
 const parcel=[[3828,1071],[3721,1071],[3722,926],[3828,927]]
 const garden=[[3799,983],[3790,974],[3760,974],[3751,982],[3751,1016],[3759,1024],[3791,1024],[3799,1016]]
@@ -188,7 +188,7 @@ export function apply(data,frame,key,i,j){
     if(x>=w&&x<=east)return Y
     const edge=x<w?w-4:east+3
     const t=Math.min(1,Math.abs(x-(x<w?w:east))/(x<w?4:3))
-    return Y+(ground(cx+edge,cz+z)+.025-Y)*t
+    return Y+(ground(cx+edge,cz+z)+(x<w?0:.025)-Y)*t
   }
   function facade(ring,indices){
     function opening(i){

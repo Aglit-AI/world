@@ -2,11 +2,11 @@
 // and each stage adds one more. The taller he gets the further he reaches, and the easier he loses his balance.
 // Careful (peck, sweep, stride) - a mark taller (there and back, shoots from the ground) - far too tall (falls on you on purpose).
 // His stance breaks from blows and parries: then he topples full length and his head is in reach.
-import { spawn } from '../../../../../fx.js';
+import { spawn } from '../../../../../rendering/fx.js';
 import { G } from '../../../../../core.js';
 import * as epic from '../../epic/index.js';
 import { addObstacle } from '../../../geography/world.js';
-import { toonMat, instancedOutline, mergeGeometries } from '../../../../../toon.js';
+import { toonMat, instancedOutline, mergeGeometries } from '../../../../../rendering/toon.js';
 import { arenaBoss, ground, ease } from '../arena.js';
 import { THREE, part, oval, paint, solid } from '../clay.js';
 import { horn, sap, along, veins, wind, meadow, calm, inTheWay } from '../grown.js';

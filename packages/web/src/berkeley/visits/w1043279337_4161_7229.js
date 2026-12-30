@@ -12,7 +12,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -82,6 +82,7 @@ export function apply(data,frame,key,i,j){
   cell.sites.push({...handmade,kind:'monument',id,x:X,z:Z,k,world,local,state,draw})
   const clear=(a,b)=>{
     const [x,z]=local(a,b)
+    if(z>=toe+5.83&&z<=toe+9.25&&abs(x-axis)<=1.02)return true
     if(z>=D&&z<=toe+5.83&&abs(x)<W+2){
       if(z>=toe+3.96)return true
       for(let i=0;i<count;i++)if(abs(x+W-bay*(i+.5))<(design===1&&z<toe?bay/2:1.26))return true
@@ -383,6 +384,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     path([[x-1.19,toe],[x+1.19,toe],[x+1.02,toe+4],[x-1.02,toe+4]])
   }
   path([[-W-2,toe+3.97],[W+2,toe+3.97],[W+2,toe+5.83],[-W-2,toe+5.83]])
+  path([[axis-1.02,toe+5.83],[axis+1.02,toe+5.83],[axis+1.02,toe+9.25],[axis-1.02,toe+9.25]])
   for(const s of sides){
     const x=s*(W+.88),z=D+1.67
     plant(x,z,ground(...world(x,z))-Y,1.68)

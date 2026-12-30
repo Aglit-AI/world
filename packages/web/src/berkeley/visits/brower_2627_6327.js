@@ -6,10 +6,10 @@
 // Axis fit, door swing, grades, furniture and exhibits are interpretations.
 import {handmade} from '../handmade.js'
 import {G,C} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 import {bindVisitSlab} from '../terrain.js'
-import {hasWalk} from '../streetLight.js'
+import {hasWalk} from '../../worlds/earth/streets/streetLight.js'
 
 const id='brower',name='David Brower Center'
 const source='https://cbe.berkeley.edu/wp-content/uploads/2019/10/Sagehorn-2019-October-radiant-fine-tuning.pdf#page=15'
@@ -415,7 +415,7 @@ function brower(world,local,angle,front,host,left,right){
         if(crown>H)put(x-pitch/2,.28,(H+crown)/2,.29,crown-H,.74,concrete)
         put(x,.82,crown+.22,.13,.48,2.03,silver)
       }
-      for(let j=0;j<6;j++)put((left+right)/2,.27+.29*j,crown+.52,w,.11,.13,silver)
+      for(let j=0;j<6;j++)put((left+right)/2,.27+.29*j,crown+.52,w,.12,.13,silver)
       for(const [a,b] of [[-18.7,-1.52],[1.52,1.85]])put((a+b)/2,-1.075,-.43,b-a,.86,2.15,concrete)
       for(const [n,f] of [[0,.41],[.41,2.15]]){
         const h=floor==null?(n===0?-.14:0):entryHeight(0,-n)-floor

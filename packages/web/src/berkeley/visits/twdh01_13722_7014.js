@@ -5,7 +5,7 @@
 // The surviving detached bell tower is outside this study.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='twdh01',name='東和禪寺',entryId=id+'-court'
 const brick='#9b4f3d',line='#b4755b',tile='#8c4933',shadow='#713724'
@@ -227,7 +227,7 @@ function complex(world,local,yaw){
     walkAt(X,Z){
       if(base==null)return
       const [x,z]=local(X,Z)
-      if(inside(x,z))return base+(Math.abs(x)<11.95&&z> -12.37?.014:0)
+      if(inside(x,z))return base+(Math.abs(x)<11.95&&z>= -12.375&&z<=-.025?.014:0)
       if(z>0&&z<4&&Math.abs(x)<2)return base+(ground(X,Z)-base)*z/4
     },
     mapAt(X,Z,height){

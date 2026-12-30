@@ -134,9 +134,32 @@ function adapt(art,frame,g){
     for(const [x,z] of doors)hit(x,z,2.4,.26,7.44+grade(x,z,g),4.4,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1+grade(f[0],f[1],g),1,'smooth')
+      // Coalesce consecutive full-width ramp rows only. A clipped row
+      // or stair opening must never gain additional support.
+      const ramps=[]
       slabs(k,(x,z,w,d)=>{
-        hit(x,z,w,d,y+grade(x,z,g),.24,'roof',x< -4&&x> -6?{stair:true,sampleTop:(u,v)=>oy+floor+y+grade(...local(u-offset.x,v-offset.z),g)}:{})
+        if(!g.delta){
+          hit(x,z,w,d,y,.24)
+          return
+        }
+        // Keep each contact within one planar section of the cross-slope.
+        let l=x-w/2
+        for(const r of [-6,-4,x+w/2]){
+          if(r<=l||r>x+w/2)continue
+          const mid=(l+r)/2
+          if(mid> -6&&mid< -4){
+            const prev=ramps[ramps.length-1]
+            if(prev&&prev.l===l&&prev.r===r&&Math.abs(prev.end-(z-d/2))<1e-8)prev.end=z+d/2
+            else ramps.push({l,r,start:z-d/2,end:z+d/2})
+          }else hit(mid,z,r-l,d,y+grade(mid,z,g),.24)
+          l=r
+        }
       })
+      for(const {l,r,start,end} of ramps){
+        const z=(start+end)/2,top=Math.max(grade(l,z,g),grade(r,z,g))
+        hit((l+r)/2,z,r-l,end-start,y+top,.24+top-Math.min(grade(l,z,g),grade(r,z,g)),'roof',
+          {stair:true,sampleTop:(u,v)=>oy+floor+y+grade(...local(u-offset.x,v-offset.z),g)})
+      }
     }
     for(const [lo,hi,x,z,len] of flights){
       const y=levels[lo][1],h=levels[hi][1]-levels[lo][1]

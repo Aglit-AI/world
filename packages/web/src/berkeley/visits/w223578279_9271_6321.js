@@ -133,7 +133,7 @@ function draw(T,root,g){
   }
   // Rusticated shop fronts, twin black fascia signs, iron balcony and stone corbels.
   box(0,8.14,-6.54,16.68,.217,13.48,cream)
-  for(let j=0;j<77;j++)box(j*.214-8.13,8.32,-6.54,.201,.139,13.45,j%3?terra:0xb76946)
+  for(let j=0;j<77;j++)box(j*.214-8.13,8.317,-6.54,.201,.139,13.45,j%3?terra:0xb76946)
   for(const y of [.47,3.88,4.03,7.81,8.01]){
     if(y>.5)box(0,y,.06,16.49,.139,.32,white)
     for(const [u,v] of [[-8.18,-5.24],[-2.94,1.29],[3.29,4.94],[6.94,8.18]]){

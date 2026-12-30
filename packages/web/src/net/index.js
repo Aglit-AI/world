@@ -12,17 +12,17 @@ import { power, soloPower } from './powers.js';
 import { G, C, on, emit, setMode, heroStats, heightAt, checkCond, weaponByUid, relicByUid, inWorld, questStep } from '../core.js';
 import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, CAMP_MAP } from '../worlds/dwamptopia/content/data.js';
 import { isRanged, weaponTypeOf } from '../worlds/dwamptopia/equipment/arms.js';
-import { loadHero } from '../player.js';
+import { loadHero } from '../characters/player.js';
 import { atHome, goHome } from '../worlds/dwamptopia/housing/home/travel.js';
 import { NET, PF, LIFT_TIME, PLAYER_STATES, ACTION_KINDS, encodeState, cleanCode, cleanText } from './protocol.js';
-import { traveled, travelWait } from '../move/cooldown.js';
+import { traveled, travelWait } from '../mechanics/move/cooldown.js';
 import { t } from '../i18n.js';
 import { createLink } from './link.js';
 import { exception } from '../session.js';
 import { releaseHold } from './hold.js';
 import * as heroes from './heroes.js';
-import * as daylight from '../daylight/index.js';
-import { advance } from '../daylight/clock.js';
+import * as daylight from '../rendering/daylight/index.js';
+import { advance } from '../rendering/daylight/clock.js';
 import * as mobs from './mobs.js';
 import * as panel from './panel.js';
 import { arrival, assigned, channel, clearInvitation, rememberMode, isPartyCode, validCode, label, choice, choose as keepChoice, FIRST_WAIT, nextWait } from './choice.js';
@@ -91,17 +91,17 @@ const net = {
   get canTalk() { return joined && chatAllowed; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
   /** The hour, for everybody in the room. */
   setTime: (h) => joined && link.send({ t: 'time', h }),
-  ride: (o) => joined && link.send({ t: 'ride', ...o }),       // my Cat Horse (src/mount/)
+  ride: (o) => joined && link.send({ t: 'ride', ...o }),       // my Cat Horse (src/mechanics/mount/)
   vh: (o) => joined && link.send({ t: 'vh', ...o }),           // blows at villagers (src/townlife/)
-  rs: (o) => joined && link.send({ t: 'rs', ...o }),           // walls and ramps that snap (src/raise/)
+  rs: (o) => joined && link.send({ t: 'rs', ...o }),           // walls and ramps that snap (src/worlds/dwamptopia/housing/raise/)
   kv: (o) => joined && link.send({ t: 'kv', ...o }),           // the slime factory (src/kevins/)
-  st: (o) => joined && link.send({ t: 'st', ...o }),           // Kaya and Toro (src/strays/)
-  sea: (o) => joined && link.send({ t: 'sea', ...o }),         // skiffs and ice (src/sea/)
-  cy: (o) => joined && link.send({ t: 'cy', ...o }),           // what I carry (src/carry/)
+  st: (o) => joined && link.send({ t: 'st', ...o }),           // Kaya and Toro (src/worlds/dwamptopia/settlements/strays/)
+  sea: (o) => joined && link.send({ t: 'sea', ...o }),         // skiffs and ice (src/worlds/dwamptopia/geography/sailing/)
+  cy: (o) => joined && link.send({ t: 'cy', ...o }),           // what I carry (src/mechanics/carry/)
   wild: (t, o) => joined && link.send({ t, ...o }),            // hits, food and my pet (src/wildlife/bond.js, pets.js)
-  gear: (o) => joined && link.send({ t: 'gear', ...o }),       // making, mending and breaking (src/craft/)
-  inv: (o) => joined && link.send({ t: 'inv', ...o }),         // inventions (src/invent/)
-  hr: (o) => joined && link.send({ t: 'hr', ...o }),           // time powers (src/hours/)
+  gear: (o) => joined && link.send({ t: 'gear', ...o }),       // making, mending and breaking (src/worlds/dwamptopia/equipment/craft/)
+  inv: (o) => joined && link.send({ t: 'inv', ...o }),         // inventions (src/worlds/dwamptopia/equipment/invent/)
+  hr: (o) => joined && link.send({ t: 'hr', ...o }),           // time powers (src/worlds/dwamptopia/adventure/hours/)
   isMate: (slot) => mates.has(slot), say, report, hide, hidden, choose,
   createParty: () => choose('world','Party'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),true),
   /** Shared building in the start area (server/build.mjs): what this player changes goes to the server. */
@@ -418,9 +418,9 @@ const HEAR = {
   chat(m) { receiveChat(m, m.m, m.w); },
   say(m) { receiveChat(m, words(m.id), 'phrase'); },
   bike(m) { emit('net:bike', m); },                    // somebody holds up one of the two on bikes: src/riders/
-  shape(m) { emit('net:shape', m); },                  // being a creature: src/shapes/
+  shape(m) { emit('net:shape', m); },                  // being a creature: src/worlds/dwamptopia/creatures/shapes/
   gest(m) { if (!muted(m.p)) emit('net:gest', m); }, gestask(m) { if (!muted(m.p)) emit('net:gest', m); }, gestno(m) { emit('net:gest', m); }, emo(m) { if (!muted(m.p)) emit('net:gest', m); },     // gestures/
-  ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r || m.k?.rank ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mount/friends.js
+  ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r || m.k?.rank ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mechanics/mount/friends.js
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   travel(m) { if (pendingTrip?.id === m.id) finishTrip(m.wait); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
@@ -443,26 +443,26 @@ const HEAR = {
   parry(m) { emit('net:parry', m); },                  // somebody turned a blow: src/timing/
   carshiv(m) { emit('net:carshiv', m); },              // somebody holds up Carshiv: src/carshiv/
   heal(m) { emit('net:heal', m); }, healno(m) { emit('net:heal', m); },     // potions and healing skills: src/potions/
-  cy(m) { emit('net:cy', m); },                        // who carries what: src/carry/share.js
-  fit(m) { emit('net:fit', m); },                      // looks, forged weapons, fishing: src/wardrobe/share.js
+  cy(m) { emit('net:cy', m); },                        // who carries what: src/mechanics/carry/share.js
+  fit(m) { emit('net:fit', m); },                      // looks, forged weapons, fishing: src/characters/wardrobe/share.js
   jichen(m) { emit('net:jichen', m); },                  // the healer's answer: src/healer/
   ff(m) { emit('net:duel', m); }, blow(m) { emit('net:duel', m); }, struck(m) { emit('net:duel', m); }, fell(m) { emit('net:duel', m); },     // friendly fire: src/duel/
   vh(m) { emit('net:vh', m); },                        // villagers' health: src/townlife/
-  rs(m) { emit('net:rs', m); },                        // walls and ramps that snap: src/raise/
+  rs(m) { emit('net:rs', m); },                        // walls and ramps that snap: src/worlds/dwamptopia/housing/raise/
   kv(m) { emit('net:kv', m); },                        // the slime factory: src/kevins/
-  st(m) { emit('net:st', m); },                        // Kaya and Toro: src/strays/
-  sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/sea/
+  st(m) { emit('net:st', m); },                        // Kaya and Toro: src/worlds/dwamptopia/settlements/strays/
+  sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/worlds/dwamptopia/geography/sailing/
   wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
   pethealth(m) { G.sys.wildlife?.pets.hurt(m.life,m.left); },
   wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b, life:m.life, pack:m.pack } : null; },     // wild animals and pets: src/wildlife/
-  vil(m) { emit('net:vil', m); },                      // player villages: src/village/
-  gear(m) { emit('net:gear', m); },                    // making and mending: src/craft/
-  inv(m) { emit('net:inv', m); },                      // inventions: src/invent/
+  vil(m) { emit('net:vil', m); },                      // player villages: src/worlds/dwamptopia/settlements/village/
+  gear(m) { emit('net:gear', m); },                    // making and mending: src/worlds/dwamptopia/equipment/craft/
+  inv(m) { emit('net:inv', m); },                      // inventions: src/worlds/dwamptopia/equipment/invent/
   tr(m) { emit('net:tr', m); },                        // traps: src/trapping/
   ...Object.fromEntries(['hunt', 'hin', 'hparty', 'hhp', 'hpos', 'htg', 'hh', 'hdo', 'hend', 'hreward'].map((t) => [t, (m) => emit('net:hunt', m)])),      // great beasts together: src/hunts/
-  hr(m) { emit('net:hr', m); },                        // time powers and bell yards: src/hours/
+  hr(m) { emit('net:hr', m); },                        // time powers and bell yards: src/worlds/dwamptopia/adventure/hours/
   wd(m) { emit('net:wd', m); },                        // felled trees: src/wood/
-  play(m) { emit('net:play', m); },                    // Merry Mead games: src/play/
+  play(m) { emit('net:play', m); },                    // Merry Mead games: src/mechanics/play/
   visit(m) { emit('net:visit', m); },                  // guests at home: src/visit/
   bldmap: toBuild, bldset: toBuild, bldwho: toBuild, bldno: toBuild, bldsteps: toBuild,
   no(m) {
@@ -477,7 +477,7 @@ function message(m) {
   if (!fn || !joined || !link.fresh(m)) return;
   try { fn(m); } catch (err) { if (broken++ < 5) console.error('[net] could not follow "' + m.t + '":', err); }
 }
-/** The shared start-area map (src/build/index.js hears it; until that has loaded it asks for the whole map itself). */
+/** The shared start-area map (src/buildings/construction/index.js hears it; until that has loaded it asks for the whole map itself). */
 function toBuild(m) { const b = G.sys.build; if (b && b.hear) b.hear(m, net); }
 const spawnFx = (type, o) => { if (G.sys.fx) G.sys.fx.spawn(type, o); };
 

@@ -13,8 +13,8 @@
 // Gallery 5/8 (undated, reviewed 2026): wood and teal, medium confidence.
 // map-ref: sf26-24-1372789570-l0. Low confidence reception extent and layout.
 // No verified circulation beyond the public window room.
-import {addBench} from '../benches.js'
-import {LANTERN} from '../anime/look/palette.js'
+import {addBench} from '../worlds/earth/benches.js'
+import {LANTERN} from '../characters/look/palette.js'
 const id='sf26-24-1372789570'
 const corners=[
   [37.7681162,-122.3864223], [37.7685014,-122.3864610],

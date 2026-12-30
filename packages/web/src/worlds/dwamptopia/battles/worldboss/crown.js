@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
 import { TEMPLE, BOSSES } from '../../content/data.js';
-import { toonMat, instancedOutline, canvasTexture } from '../../../../toon.js';
+import { toonMat, instancedOutline, canvasTexture } from '../../../../rendering/toon.js';
 import * as epic from '../epic/index.js';
 import { corona, LIGHT } from './noctbody.js';
 import { clamp01, smooth } from './motion.js';

@@ -1,7 +1,8 @@
+import {G} from '../core.js';
 import {miniature} from './miniatures.js';
-import {box as railBox,createStore} from '../climb/solids.js';
+import {box as railBox,createStore} from '../mechanics/climb/solids.js';
 import {surveySlabs} from './terrain.js';
-import {belowFloor,floorCutout} from './campusFloorMask.js';
+import {belowFloor,floorCutout} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
 import {northCampusWalks} from './northCampusWalks.js';
 import {esplanadeWalk} from './esplanadeWalk.js';
 import {physicsAccess,physicsGrounds} from './physicsGrounds.js';
@@ -10,17 +11,17 @@ import {maskCorySteps,onCorySteps} from './corySteps.js';
 import {durantGarden} from './durantGarden.js';
 import {doeLeafLitter} from './doeTerracePlanting.js';
 import {havilandPath} from './havilandPath.js';
-import {campusTrees,plantingMasks} from './campusTrees.js';
-import {groundChunks} from './groundChunks.js';
+import {campusTrees,plantingMasks} from '../worlds/earth/regions/us/berkeley/campusTrees.js';
+import {groundChunks} from '../worlds/earth/geography/groundChunks.js';
 import {memorialPool} from './memorialPool.js';
 import {previewPool,mountPoolSeats} from './poolPreview.js';
 import {poolSeats} from './poolSeats.js';
 import {unionX,unionZ,unionYaw,unionRim,unionSite} from './sproulFootprints.js';
 import {channel,streams,creekSection,insideCreekSurvey,sectionDepth} from './creeks.js';
 import * as T from 'three';
-import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
-import { busyFrames } from '../quality/index.js';
-import { pavingMesh, pavingRows } from '../anime/env/paving.js';
+import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../characters/look/cohesion.js';
+import { busyFrames } from '../rendering/quality/index.js';
+import { pavingMesh, pavingRows } from '../rendering/environment/paving.js';
 import {pave as drape} from './pavement.js';
 
 // Metres along the Sather Gate walk, west and east edges measured from
@@ -473,7 +474,16 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   // slope. Keep JS number precision for terrain and turf thresholds.
   const cellSlope=new Float64Array(heights.length);
   const pavingEdge=new Uint8Array(128*128);
-  const grid=new T.DataTexture(heights,41,41,T.RedFormat,T.FloatType);
+  // WebGL1 needs LUMINANCE for scalar floats. Keep CPU slopes on the
+  // original samples even when lkHeight reads network-order RGBA bytes.
+  const renderer=G.three.renderer;
+  const legacy=renderer && !renderer.capabilities.isWebGL2;
+  const packed=legacy && !renderer.extensions.has('OES_texture_float');
+  const bytes=packed?new Uint8Array(heights.byteLength):null;
+  const view=packed?new DataView(bytes.buffer):null;
+  const grid=packed?new T.DataTexture(bytes,41,41,T.RGBAFormat,T.UnsignedByteType)
+    :new T.DataTexture(heights,41,41,legacy?T.LuminanceFormat:T.RedFormat,T.FloatType);
+  if(packed)lawn.heightBytes=true;
   lawn.uniforms.uHT={value:grid};
   lawn.uniforms.uHG={value:new T.Vector3(50,2.5,40)};
   let grassRadius=38;
@@ -530,7 +540,11 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     if(regrade)for(let j=0;j<=40;j++)for(let i=0;i<=40;i++){
       heights[j*41+i]=outer.height(a+i*2.5,b+j*2.5)+(offset?.y||0);
     }
-    if(regrade){cellSlope.fill(-1);grid.needsUpdate=true}
+    if(regrade){
+      if(view)for(let i=0;i<heights.length;i++)view.setFloat32(i*4,heights[i],false);
+      cellSlope.fill(-1);
+      grid.needsUpdate=true;
+    }
     ctx.setTransform(1.28,0,0,1.28,-a*1.28,-b*1.28);ctx.clearRect(a,b,100,100);ctx.lineCap='round';
     // Red marks shorter turf in the existing mask. Black footprints
     // and roads drawn afterwards still veto blades, including at edges.

@@ -4,13 +4,13 @@
 // Space Plan I 3.4–3.7, south wing. Estimated interior fit only.
 // https://ce.berkeley.edu/programs/semm/facilities
 // https://facilities.berkeley.edu/home/inclusive-restrooms
-import {strips} from '../glassOpenings.js';
+import {strips} from '../../buildings/architecture/glassOpenings.js';
 import {installLifts} from '../libraryLifts.js';
 import {G} from '../../core.js';
 import * as T from 'three';
 import {miniature} from '../miniatures.js';
-import {trackDavisSlab} from '../campusFloorMask.js';
-import {box,createStore,createSolids} from '../../climb/solids.js';
+import {trackDavisSlab} from '../../worlds/earth/regions/us/berkeley/campusFloorMask.js';
+import {box,createStore,createSolids} from '../../mechanics/climb/solids.js';
 const id='cal-davis-west',label='Davis Hall',ceiling=3.62,depth=26.4,half=10.6;
 const hinge=1.19,reach=.59,skin=.103,setback=.13,head=2.76;
 const blue=0x323738,gold=0xbba782,iron=0x303638,linen=0xbdb9ad,oak=0x855b3d;

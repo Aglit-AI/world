@@ -9,7 +9,7 @@
 // Door offsets, furnishings, bay spacing and the dining facade are estimates.
 // Coordinates in each row are metres east and south of the original Cal
 // map pin. They locate buildings; the actual footprints supply every wall.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 const white='#e7deca', shadow='#344552', metal='#667477', brass='#dcb569';
 const sites={
   2628:[2,37.86609,-122.25477,[

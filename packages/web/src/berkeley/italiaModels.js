@@ -1008,6 +1008,11 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       const t=.067;
       const w=7.942,d=9.46;
       basin(t,w,d,.716,.372,0,4,marble);
+      // Follow the lower rim down to the sloping plaza.
+      grid(48,1,(u,v)=>{
+        const x=(w-.038)*sin(tau*u),z=(d-.038)*cos(tau*u);
+        return [x,v?-.196:Math.min(-.216,grade(x,z)-.084),z];
+      },marble);
       // Turismo Roma, P.za-Navonaturisti-e-font.4-fiumi-3561-f.F.Q.jpg
       // and fontana_fiumi_piazza_navona.jpg. Estimate the apron and
       // bollard spacing from the elevated view, retaining the mapped oval.
@@ -1034,7 +1039,7 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
         const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz);
         beam([x,y+.53,z],[X,Y+.53,Z],.026,graphite,.026,6);
         contact((x+X)/2,(z+Z)/2,len,.052,Math.max(y,Y)+.556,
-          Math.atan2(-dz,dx),Math.min(y,Y)+.504);
+          Math.atan2(-dz,dx),Math.min(y,Y)-.08);
         for(const k of sides){
           const curl=(r,h)=>{
             const u=k<0?r/len:1-r/len;
@@ -1142,7 +1147,7 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       pedestal([[8.035,4.115,4.115,.5,cream],[8.535,3.525,3.525,2.512,white],[11.047,3.774,3.774,.436,cream],[11.483,2.56,2.56,.589,tuff]]);
       around(2,u=>{side(t,u+PI/2);wreath(0,8.919,1.852,.973,cream);facet([0,8.951,1.891],.782,.913,.388,marble)});
       needle(t,12.072,16.53,1.035,rose,'#936354',20);
-      disk(0,0,28.598,.56,.303,brass,.365,9);
+      disk(0,0,28.598,.66,.303,brass,.365,9);
       oval(0,29.514,0,.519,.315,.397,brass,0,.276,9);
       oval(.432,29.933,.036,.219,.237,.136,brass,0,0,8);
       chip([.554,29.96,0],[.963,29.91,0],.104,brass,.023);
@@ -1446,7 +1451,7 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       // under the feet belong to this installation, not the original in the Accademia.
       const t=-1.316,stone='#d7cfc1',vein='#986963';
       frame(0,0,t);
-      slab(0,0,1.872,1.795,.102,tuff);
+      slab(0,0,2.04,1.95,.102,tuff);
       pedestal([[.102,1.827,1.75,.055,stone],[.157,1.745,1.67,.067,cream],
         [.224,1.596,1.524,.888,marble],[1.112,1.632,1.562,.037,stone],
         [1.149,1.682,1.61,.046,cream],[1.195,1.73,1.65,.033,stone],
@@ -1464,8 +1469,10 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       }
       profiles([[1.493,.794,.68],[1.563,.787,.669],[1.636,.736,.614,.025,.028],
         [1.682,.743,.59,.044,.041]],stone,17,.038);
-      contact(0,0,1.596,1.524,1.496);
+      contact(0,0,1.795,1.705,1.496);
       post(.03,.025,.66,1.682,1.496);
+      post(-.38,-.09,.19,3.16,1.682);
+      post(.54,.09,.14,3.16,1.682);
       // Forked support runs into the back of the weight-bearing calf.
       profiles([[1.63,.224,.214,-.365,-.256],[2.02,.165,.158,-.42,-.238],
         [2.535,.124,.145,-.441,-.195],[2.998,.105,.132,-.419,-.138],
@@ -1575,7 +1582,9 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       slab(0,0,2.299,2.095,.321,cream);
       pedestal([[.321,2.08,1.958,.198,tuff],[.519,1.944,1.802,.864,marble],[1.383,2.133,1.969,.33,cream]]);
-      contact(0,0,2.026,1.849,1.71);
+      contact(0,0,2.08,1.958,.519,0,.321);
+      contact(0,0,1.944,1.802,1.383,0,.519);
+      contact(0,0,2.133,1.969,1.713,0,1.383);
       around(4,u=>{side(t,u);lion(0,.94,.944,.344,marble,cream,wash)});
       frame(0,0,t);
       stance([-.541,4.218,-.318],[-.698,3.124,-.294],[-.798,1.706,-.36],.391,cream);

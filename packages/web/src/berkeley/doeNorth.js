@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {addBench} from '../benches.js';
-import {box as support} from '../climb/solids.js';
+import {addBench} from '../worlds/earth/benches.js';
+import {box as support} from '../mechanics/climb/solids.js';
 
 // North entrance from Memorial Glade. Berkeley's north elevation, access
 // path and door photos: https://odac.berkeley.edu/wayfinding/campus-buildings/doe-memorial-library

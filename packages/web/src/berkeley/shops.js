@@ -1,6 +1,6 @@
 // A venue is a tenant, not necessarily the whole building. Let several
 // businesses share a long street wall without changing the surveyed shell.
-import {mergeListing} from '../businessMatch.js';
+import {mergeListing} from '../worlds/earth/food/businessMatch.js';
 const recipes=[
   ['florist','florist garden_centre',/florist|flower shop|fleuriste|花店|花屋/i,'#9a4666'],
   ['books','books bookstore',/bookstore|bookshop|\bbooks\b|librairie|書店|书店|書房/i,'#39516e'],

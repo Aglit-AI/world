@@ -2,7 +2,7 @@
 // Layers based on NPS dimensions and the visible gallery and quoins in
 // the harbour elevation. Individual joints and coves are approximations.
 // https://www.nps.gov/stli/learn/historyculture/places_pedestal.htm
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 import {libertyFigure} from './libertyFigure.js';
 import {fortWood} from './fortWood.js';
 import {fort,fortWall,fortDistance} from './fortPlan.js';

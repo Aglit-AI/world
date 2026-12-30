@@ -1,6 +1,6 @@
 // OpenFreeMap 20261220, OSM contributors, ODbL. Palace and Arnolfo tower
 // have separate ground-level polygons. Preserve all four inner rings.
-import {box as solid} from '../climb/solids.js';
+import {box as solid} from '../mechanics/climb/solids.js';
 // Estimates from the paired statues and entrance views:
 // https://townsofeurope.com/images/Italy/Tuscany/Florence/P-Vecchio-door.jpg
 // https://buffaloah.com/a/virtual/italy/flor/pds/vecc.html

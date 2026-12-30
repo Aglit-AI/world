@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids} from '../mechanics/climb/solids.js';
 import {miniature} from './miniatures.js';
 
 // One shared matte detail tile. Positions and UVs are in local metres.

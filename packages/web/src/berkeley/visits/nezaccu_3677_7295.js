@@ -25,8 +25,8 @@
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='unam-50508032',name='Sala Nezahualcóyotl'
 const angle=Math.atan2(-.999,-.041),c=Math.cos(angle),s=Math.sin(angle)

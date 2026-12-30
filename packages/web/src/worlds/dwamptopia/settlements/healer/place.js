@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, heightAt } from '../../../../core.js';
-import { toonMat, addOutline } from '../../../../toon.js';
+import { toonMat, addOutline } from '../../../../rendering/toon.js';
 
 const W = '#8a5a3c', D = '#5c3d34', GREEN = '#2f5f52', GOLD = '#e3a83a', CORAL = '#e8735a', PI = Math.PI;
 const P = [];

@@ -7,7 +7,7 @@
 import {stationA8} from './shibuyaA8.js';
 import {G} from '../../core.js';
 import {handmade} from '../handmade.js';
-import {box as solid} from '../../climb/solids.js';
+import {box as solid} from '../../mechanics/climb/solids.js';
 
 const source='https://shibuyaplusfun.pictona.jp/scc-admin/asset/shibuyaplusfun/000002/000002/d58a90d1.pdf';
 const id='shibu-hachi-box',name='Shibu Hachi Box';

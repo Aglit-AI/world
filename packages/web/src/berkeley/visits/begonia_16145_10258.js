@@ -18,8 +18,8 @@
 // pale timber chairs and the aisle. Arrangement and hinge offsets inferred.
 import {ShapeUtils,Vector2} from 'three'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {addBench} from '../../worlds/earth/benches.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='wellington-begonia-27165812',name='Begonia House · Picnic Café'
 const frameTint='#e0e3db',metal='#425052',timber='#ae7248'

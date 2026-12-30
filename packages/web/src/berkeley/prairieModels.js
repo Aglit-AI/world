@@ -130,7 +130,7 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-cubi-vii':{
-      B(0,.08,0,1.45,.16,1,pale);
+      B(0,.055,0,1.45,.21,1,pale);
       B(-.24,.8,0,.42,1.3,.53,silver);
       B(.14,1.55,0,2.02,.36,.49,steel,0,.09);
       B(-.63,2.06,0,.63,.79,.6,silver,0,-.08);
@@ -143,7 +143,9 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'prairie-flying-dragon':{
       for(const j of [-1,1]){
         frame(0,0,j*.58);
-        plate([[0,2.66],[j*2.95,0],[j*2.1,0],[0,1.75]],0,.09,red);
+        // Extend only the lower edge of each foot to meet sloping ground.
+        const foot=a=>[a,Math.min(0,g.grade(a,-.045),g.grade(a,.045))];
+        plate([[0,2.66],foot(j*2.95),foot(j*2.1),[0,1.75]],0,.09,red);
         plate([[0,1.78],[-j*3.62,3.64],[-j*1.26,3.22],[0,2.7]],0,.09,red);
         C(j*1.83,0,2.25,.23,1.38);
         for(let i=0;i<10;i++)L([j*i*.16,2.4-i*.145,-.07],[j*i*.16,2.4-i*.145,.07],.036,0x9d2e1b);
@@ -338,6 +340,9 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const j of [-1,1]){
         frame(j*13.1,0,-j*.13);
         plinth(2.1,1.23,3.9);
+        // Keep the climb surface on the back and mane above the plinth.
+        C(0,-.18,.88,2.12,2.9,0,1.68);
+        C(0,1,1.08,1,3.48,0,1.94);
         O(0,2.29,0,.53,.61,1.42,bronze);
         for(const a of [-1,1])for(const b of [-1,1]){
           L([a*.38,1.34,b*1.11+.15*a*j],[a*.35,2.35,b*.87],.145,bronze,.254);
@@ -420,12 +425,13 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-sunform':{
       D(0,0,0,.24,2.42,stone);
-      for(const j of [-1,1])L([j*1.79,.23,0],[j*1.39,2.42,0],.42,pale,.31,8);
-      U(g.path(25,t=>[2.08*c(t*pi),2.31,2.08*s(t*pi)]),.29,pale,false,9);
+      for(const j of [-1,1])L([j*1.79,.23,0],[j*1.60,2.42,0],.42,pale,.31,8);
+      U(g.path(25,(_,i)=>[2.08*c(i*pi/24),2.31,2.08*s(i*pi/24)]),.29,pale,false,9);
       L([0,.2,1.12],[0,3.35,-1.44],.48,stone,.076,6);
       for(let i=0;i<=12;i++){
         const a=i*pi/12;L([1.91*c(a),2.594,1.91*s(a)],[2.21*c(a),2.594,2.21*s(a)],.018,black);
-      }P(0,0,2.4,.24);C(0,0,3.8,.8,2.31);
+      }P(0,0,2.4,.24);C(0,0,3.8,.8,2.31);C(0,.95,.84,1.10,1.35);
+      for(const j of [-1,1])P(j*1.79,0,.42,1.55);
       break;
     }
     case 'prairie-sun-yat-sen':{

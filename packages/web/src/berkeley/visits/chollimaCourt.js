@@ -2,7 +2,7 @@
 // 1279343686 and stair paths. Estimated course heights and clipped planting
 // from Commons 2604011966 (2008) and 13205468794 (2014).
 import * as T from 'three';
-import {box} from '../../climb/solids.js';
+import {box} from '../../mechanics/climb/solids.js';
 
 const east=-6.1,south=-236.5,theta=.39,c=Math.cos(theta),s=Math.sin(theta);
 const pos=(x,z)=>[east+c*x+s*z,south-s*x+c*z];

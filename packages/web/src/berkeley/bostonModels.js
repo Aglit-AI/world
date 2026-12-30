@@ -3894,12 +3894,14 @@ export function boston({id,x,z,work},ground,{box,quad,tri,parent,addBench},store
     const foot=Math.min(-.16,grade(0,-1.72)-.05);
     g.disk(0,-.32,foot,.21-foot,1.42,stone,1.42,28);
     block(0,.034,.84,2.14,.36,1.73,stone);
-    contact(0,-.32,2.7,2.8,.21);
+    g.post(0,-.32,1.42,.21);
     contact(0,.84,2.14,1.73,.22);
     for(const [y,h,r,t] of [[.17,.33,1.13,1.07],[.50,.14,1.07,.98],[.64,2.18,.98,.864],[2.82,.19,.94,.94],[3.01,4.23,.76,.55],[7.24,.08,.58,.58],[7.32,.42,.55,.53],[7.74,.75,.53,.012]]){
       g.disk(0,-.32,y,h,r,stone,t,24);
     }
-    contact(0,-.32,2.08,2.1,3.01);
+    g.post(0,-.32,1.13,.50);
+    g.post(0,-.32,1.07,.64);
+    g.post(0,-.32,.98,3.01);
     for(let i=0;i<13;i++){
       const a=i*Math.PI*2/13;
       for(let j=0;j<3;j++)block(.55*Math.sin(a),7.515,.55*Math.cos(a)-.32,.035,.143,.028,rim,a,j*1.047);

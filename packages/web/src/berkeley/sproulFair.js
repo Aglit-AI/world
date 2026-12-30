@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {G} from '../core.js';
-import {box,createStore} from '../climb/solids.js';
+import {box,createStore} from '../mechanics/climb/solids.js';
 import {sproulLandmarks} from './sproulLandmarks.js';
 import {lowerSproul,lowerSproulStops} from './mlk.js';
 import {miniature} from './miniatures.js';

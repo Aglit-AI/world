@@ -1,6 +1,6 @@
 # Inventions
 
-Players carry loose parts, peg them together and get machines that really move: carts, rafts, flyers, cranes and sillier things. Code: `src/invent/`.
+Players carry loose parts, peg them together and get machines that really move: carts, rafts, flyers, cranes and sillier things. Code: `src/worlds/dwamptopia/equipment/invent/`.
 
 ## Playing it
 
@@ -32,9 +32,9 @@ Players carry loose parts, peg them together and get machines that really move: 
 
 ## For other modules
 
-`G.sys.invent.each(fn)` calls `fn(machine, id, thing)` for every invention. `machine.all` holds its bodies: `b.x` place, `b.q` turn, `b.v` and `b.w` speeds (call `b.turn()` after setting a turn), and `b.rate`, how fast the body's own clock runs (1 or unset is ordinary time). Only the player at `thing.m` moves it. `machine.poses()` is a row to record. The time powers in `src/hours/` use this.
+`G.sys.invent.each(fn)` calls `fn(machine, id, thing)` for every invention. `machine.all` holds its bodies: `b.x` place, `b.q` turn, `b.v` and `b.w` speeds (call `b.turn()` after setting a turn), and `b.rate`, how fast the body's own clock runs (1 or unset is ordinary time). Only the player at `thing.m` moves it. `machine.poses()` is a row to record. The time powers in `src/worlds/dwamptopia/adventure/hours/` use this.
 
-`G.sys.invent.takesX()` says whether `X` means Let go right now; other uses of `X` stand back then. Quick-built pieces (`G.sys.raise.solidsNear`, `src/raise/`) are solid for inventions: they stand on floors, roll up ramps and stop at walls. A wheel over a piece touches only its top (`rungs` in `physics.js`), so seams between pieces do not stop it, and slimes push harder uphill (`dig` in `machine.js`).
+`G.sys.invent.takesX()` says whether `X` means Let go right now; other uses of `X` stand back then. Quick-built pieces (`G.sys.raise.solidsNear`, `src/worlds/dwamptopia/housing/raise/`) are solid for inventions: they stand on floors, roll up ramps and stop at walls. A wheel over a piece touches only its top (`rungs` in `physics.js`), so seams between pieces do not stop it, and slimes push harder uphill (`dig` in `machine.js`).
 
 ## Rules worth knowing
 
@@ -50,4 +50,4 @@ Players carry loose parts, peg them together and get machines that really move: 
 
 ## Checks
 
-`node src/invent/check.mjs` (physics and designs) and `node server/inventcheck.mjs` (the rules, with pretend players).
+`node src/worlds/dwamptopia/equipment/invent/check.mjs` (physics and designs) and `node server/inventcheck.mjs` (the rules, with pretend players).

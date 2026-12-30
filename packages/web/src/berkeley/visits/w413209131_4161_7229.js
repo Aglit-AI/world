@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 const layout=[["V","Plataforma de Venus",1.44,[["Plataforma",-3.27,-3.18,6.54,6.36]],[[0,3.18,2.22,0],[0,-3.18,2.22,0],[3.27,0,0,2.22],[-3.27,0,0,2.22]]]]
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -180,11 +180,11 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
       const u=x-side*.276
       for(let j=0;j<12;j++){
         const t=j*PI/6
-        panel(u+.251*sin(t),.805+.251*cos(t),r+.184,.107,.101,.092,pick())
+        panel(u+.251*sin(t),.805+.251*cos(t),r+.174,.107,.101,.112,pick())
       }
-      panel(u,.81,r+.17,.245,.243,.091,shadow)
+      panel(u,.81,r+.165,.245,.243,.101,shadow)
       panel(u,.81,r+.224,.146,.146,.055,light)
-      for(const sign of sides)panel(u+sign*.32,.52,r+.194,.19,.106,.11,stone[1])
+      for(const sign of sides)panel(u+sign*.32,.52,r+.184,.19,.106,.13,stone[1])
       for(let j=0;j<5;j++)panel(side*3.155,.42+.215*j,r+.017,.281,.195,.36,pick(old))
     }
   }

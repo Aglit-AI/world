@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {hold,holding,release} from '../anime/hold/index.js';
+import {hold,holding,release} from '../characters/hold/index.js';
 import {miniature} from './miniatures.js';
 
 const blue='#183566',gold='#f7b538',cream='#fff3d2',ink='#29263b';

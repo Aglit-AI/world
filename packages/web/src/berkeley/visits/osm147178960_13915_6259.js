@@ -2,7 +2,7 @@
 // OFM 147178960, 319627130. The 12 Aug 2025 embassy visit shows
 // paired wood doors, light stone courses, rose piers and arched reliefs.
 // Arrangement behind the doors, floor uses and contents are inferred.
-import {box,doorLeaf} from '../../climb/solids.js';
+import {box,doorLeaf} from '../../mechanics/climb/solids.js';
 const source='https://kp.china-embassy.gov.cn/chn/zxxx/202508/t20250812_11688449.htm';
 const yaw=Math.atan2(.975,.222),c=Math.cos(yaw),s=Math.sin(yaw);
 const world=(x,z)=>[c*x+s*z,c*z-s*x];

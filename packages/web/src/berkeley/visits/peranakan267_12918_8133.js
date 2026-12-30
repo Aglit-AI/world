@@ -11,7 +11,7 @@
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='peranakan267',name='Peranakan Museum',entryId=id+'-armenian'
 const white='#fff5df',jade='#98c8b8',gold='#b99454',ink='#2e3132',wood='#72462f',sides=[-1,1]

@@ -16,7 +16,7 @@
 // In the exploration cues layer 3 is "air": wordless voices that join while the hero glides.
 // "beats" are quarter notes, except in 6/8 and 7/8 where they are eighths (see `unit`).
 // =============================================================================
-import { THEME, SCORE_CUES } from '../../src/systems/data.js';
+import { THEME, SCORE_CUES } from '../../src/mechanics/systems/data.js';
 
 // -----------------------------------------------------------------------------
 // 1. NOTATION

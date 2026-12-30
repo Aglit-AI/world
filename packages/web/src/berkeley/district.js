@@ -1,5 +1,5 @@
 import {recordFootprint,captureCoverage} from './coverage.js';
-import {fallbackRoof} from '../worlds/earth/architecture/houseDistricts.js';
+import {fallbackRoof} from '../buildings/architecture/houseDistricts.js';
 import {wheelerShell,wheelerContact,wheelerFront} from './wheelerSouth.js';
 import {clinicFront} from './minorClinic.js';
 import {southHall} from './southHall.js';
@@ -8,7 +8,7 @@ import {obrienSite,obrienEntry} from './obrienHall.js';
 import {coryWest} from './coryWest.js';
 import {moffittShell,moffittContact,moffittGrade} from './moffittDoors.js';
 import {campusArrival,mountArrival,scienceDoor} from './foyerVenues.js';
-import {wallWithGlass} from './glassOpenings.js';
+import {wallWithGlass} from '../buildings/architecture/glassOpenings.js';
 import {creekHost,creekEdge} from './creeksideEast.js';
 import {preserved} from './handmade.js';
 import {universityPark} from './usc.js';
@@ -17,7 +17,7 @@ import {universitySetback,universityPortal} from './university1995.js';
 import {californiaHall} from './californiaHall.js';
 import {gymPools} from './gymPools.js';
 import {gymTerrace} from './gymTerrace.js';
-import {berkeleyStyle,berkeleyWall} from './berkeleyTen.js';
+import {berkeleyStyle,berkeleyWall} from '../worlds/earth/regions/us/berkeley/berkeleyTen.js';
 import {durantStyle,durantHall} from './durantArt.js';
 import {philosophyStyle,philosophyArt} from './philosophyArt.js';
 import {registerCampusArt} from './publicArt.js';
@@ -32,7 +32,7 @@ import {westCampus,westStyle} from './westCampus.js';
 import {townsendFront,townsendWall} from './townsend.js';
 import {residences,dormWall} from './foothill.js';
 import {addNorthside,euclidCourt} from './northside.js';
-import {edgeHalls,greekTheatre} from './campusEdgeHalls.js';
+import {edgeHalls,greekTheatre} from '../worlds/earth/regions/us/berkeley/campusEdgeHalls.js';
 import {hasPlan,placeReviewed,floorOf,retire} from './reviewed/campus.js';
 import {stephensHall} from './stephensHall.js';
 import {stanleyHall} from './stanleyHall.js';
@@ -44,60 +44,60 @@ import {lowerSproulBuilding} from './sproulFootprints.js';
 import {eastAsianSurface,starrShell,starrGrade} from './eastAsian.js';
 import {identifyLafayette,lafayetteWall} from './lafayette200.js';
 import {entranceSteps} from './entranceSteps.js';
-import {treeClearance} from './treeSpace.js';
-import {campusRange,campusWildlife} from './campusWildlife.js';
+import {treeClearance} from '../worlds/earth/ecology/treeSpace.js';
+import {campusRange,campusWildlife} from '../worlds/earth/regions/us/berkeley/campusWildlife.js';
 import {streams,insideCreekSurvey} from './creeks.js';
 import {alumniHouse} from './alumniHouse.js';
 import {goldmanWest} from './visits/goldmanwest_2627_6326.js';
 import {davisWest} from './visits/davisHallWest.js';
-import {campusFront,campusStyle,campusCopper,gladeDoor} from './campusFronts.js';
+import {campusFront,campusStyle,campusCopper,gladeDoor} from '../worlds/earth/regions/us/berkeley/campusFronts.js';
 import {enclaveEdge,enclaveWest} from './enclave.js';
 import {rhCorner,rhWall} from './rh590.js';
 import {mclaughlin} from './mclaughlin.js';
 import {campanile} from './campanile.js';
 import {campanileSteps} from './campanileSteps.js';
 import {heritage,heritageRoof,heritageWall,streetRoof,drawStreetRoof} from './heritage.js';
-import {structuralWall,staircase} from './parts.js';
+import {structuralWall,staircase} from '../buildings/architecture/parts.js';
 import {hallRoof,hallWall} from './timberHall.js';
-import {streetLight} from './streetLight.js';
-import {track} from './railway.js';
+import {streetLight} from '../worlds/earth/streets/streetLight.js';
+import {track} from '../worlds/earth/streets/railway.js';
 import {renderDeck} from './viaduct.js';
 import {frontagePaint,trimPaint} from './frontagePaint.js';
-import {wallFinish} from './wallDetail.js';
-import {streetfront} from './streetfront.js';
+import {wallFinish} from '../buildings/architecture/wallDetail.js';
+import {streetfront} from '../worlds/earth/streets/streetfront.js';
 import {kpFinish} from './kpFinish.js';
 import {kpTowerPaint} from './kpTowerPaint.js';
 import {outcrop} from './cover.js';
 import {measuredShell,paintWalls} from './measured.js';
 import {monument} from './monument.js';
-import {buildingStyle,facade,windowRows} from './facades.js';
-import {surveyRoof} from './surveyRoof.js';
+import {buildingStyle,facade,windowRows} from '../buildings/architecture/facades.js';
+import {surveyRoof} from '../buildings/architecture/roofs/surveyRoof.js';
 import {recipe,tenant,fitShops,shopDoorOffset,winding} from './shops.js';
 import {shopSigns} from './signs.js';
-import {plant} from './plants.js';
+import {plant} from '../worlds/earth/ecology/plants.js';
 import {forestFloor,pumaMarkers} from './tiputini.js';
 import {palmBuilder} from './palms.js';
 import {eucalyptusGrove} from './eucalyptus.js';
 import {cemeteryMarkers,cemeteryAt} from './cemetery.js';
-import {palette,roofPlant,fittedTile,towerPaint,officePattern,officeDecks,officeMaterial} from './architecture.js';
+import {palette,roofPlant,fittedTile,towerPaint,officePattern,officeDecks,officeMaterial} from '../buildings/architecture/architecture.js';
 import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
 import {recreation,frontage,storefront,sharedWalls} from './amenities.js';
-import {box as climbBox,round as climbRound,createStore,covers,surfaceOf} from '../climb/solids.js';
-import {projection,gladeStart,N as tilesAcross} from './projection.js';
+import {box as climbBox,round as climbRound,createStore,covers,surfaceOf} from '../mechanics/climb/solids.js';
+import {projection,gladeStart,N as tilesAcross} from '../worlds/earth/geography/projection.js';
 import { streets, footprint } from './streets.js';
 import {esplanade} from './esplanade.js';
 import { landscape } from './landscape.js';
 import { terrain,bindVisitSlab } from './terrain.js';
 import { roofBuilder } from './roofs.js';
-import {busyFrames,compactGraphics} from '../quality/index.js';
+import {busyFrames,compactGraphics} from '../rendering/quality/index.js';
 import * as T from 'three';
 import {registerPanes,openPanes} from './legacyPanes.js';
-import {addBench} from '../benches.js';
+import {addBench} from '../worlds/earth/benches.js';
 import {jacobsHall} from './jacobsHall.js';
 import {jacobsClear} from './jacobsPlan.js';
 import {kashCafe} from './kashCafe.js';
-import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
+import { VILLAGE, PAPER, LANTERN } from '../characters/look/palette.js';
 import {bindings,captureDraws,affected,swapped} from './previewParts.js';
 const originalDraws={
   buildingStyle,windowRows,facade,streetfront,measuredShell,wallFinish,
@@ -2766,7 +2766,24 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
 
  // Reuse the block-owned source array, not the heavyweight baked copies.
  field?.mounted(parent,houses,false);
+ const startLamp=parent.children.length;
  lighting.block(parent,shells,grove?.shade||trees,segments,sites,roads);
+ if(offset && sites.some(s=>s.kind==='lamp'&&s.id?.startsWith('ucla-royce-south/'))){
+  for(let i=startLamp;i<parent.children.length;i++)
+   contacts(parent.children[i],sites,parent.userData.climb??=createStore(),offset,climbRound);
+ }
+// Run on only newly emitted street fixtures in this block.
+function contacts(mesh,sites,store,o,round){
+ const mapped=sites.filter(s=>s.kind==='lamp'&&/^ucla-royce-south\/(dickson\/janss\/lamp-|wilson\/walk-lamp-)/.test(s.id))
+ if(!mapped.length||!store||!o||mesh.name!=='Sidewalk lanterns')return
+ const a=mesh.instanceMatrix.array
+ for(let i=0;i<mesh.count;i++){
+  const k=16*i,x=a[k+12],y=a[k+13],z=a[k+14]
+  if(!mapped.some(s=>Math.fround(s.x)===x&&Math.fround(s.z)===z))continue
+  store.add(round(o.x+x,o.z+z,.22,o.y+y,o.y+y+4.69*a[k+5],'wall',{material:'metal',crossbar:true}))
+ }
+}
+
  roadEnd?.(15);
  parent.userData.posts=frontagePosts(shells);
  // A staff or private label does not hide an opening. Map only

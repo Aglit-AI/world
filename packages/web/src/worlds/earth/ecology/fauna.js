@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {G,hash2,makeRng} from '../../../core.js';
-import {compactGraphics} from '../../../quality/index.js';
+import {compactGraphics} from '../../../rendering/quality/index.js';
 import {activity} from '../../../wildlife/activity.js';
 import {batch} from '../regions/us/berkeley/campusWildlife.js';
 import {campusResidents} from '../regions/us/berkeley/campusResidents.js';

@@ -11,7 +11,7 @@
 //   bike.dispose()
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../../../../rendering/toon.js';
 
 export const WHEEL = 0.345, BASE = 1.14, CRANK = 0.145, HUB = 0.335, TURN = 3.3;          // metres; TURN: how far one round of the pedals goes
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, TAU = PI * 2, BRASS = '#d9a441', DARK = '#4a3a44', BACK = -BASE / 2, FRONT = BASE / 2, RAKE = 0.32, HEAD = V(0, 0.86, FRONT - 0.2);

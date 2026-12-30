@@ -9,9 +9,9 @@ import * as THREE from 'three';
 import { G, on, emit, grant, removeItem, itemCount, heightAt } from '../../../../core.js';
 import { ITEMS } from '../../content/data.js';
 import { addObstacle, removeObstacle } from '../../geography/world.js';
-import { addBench } from '../../../../benches.js';
+import { addBench } from '../../../earth/benches.js';
 import { heal } from '../../battles/combat.js';
-import * as stage from '../../../../anime/env/stage.js';
+import * as stage from '../../../../rendering/environment/stage.js';
 import { DECK, FOUND, PROJECTS, VIL, mendCost, onDeck, placeProblem, wallRuns, works } from './rules.js';
 import * as M from './models.js';
 import { useGround, clearLawn, windowLight } from './ground.js';
@@ -170,7 +170,7 @@ export function build(v, k) {
 
 // ---- on the map (ui.js) -----------------------------------------------------------------------------------------------------------------------------------
 const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V2.500" fill="none" stroke="#241f3d" stroke-width="3.500" stroke-linecap="round"/><path d="M6 22V2.500" fill="none" stroke="#d8a878" stroke-width="1.700" stroke-linecap="round"/><path d="M6.500 4h12.500l-3 4.500 3 4.500H6.500z" fill="COL" stroke="#241f3d" stroke-width="1.500" stroke-linejoin="round"/><path d="M11 5.800c1 1.200 1.700 2 1.700 3a1.700 1.700 0 0 1-3.400 0c0-1 .7-1.800 1.700-3z" fill="#fbf0d8"/></svg>';
-/** mk(x, z, class, icon, arg, title): 'at:' marks travel when they are clicked (src/move/teleport.js). */
+/** mk(x, z, class, icon, arg, title): 'at:' marks travel when they are clicked (src/mechanics/move/teleport.js). */
 export function mapHtml(mk) { let h = ''; for (const v of list.values()) h += mk(v.x, v.z, 'mk-lamp go', FLAG.replace('COL', v.me ? '#ffc83a' : raid && raid.i === v.i ? '#e8432e' : '#7fc4b8'), 'at:' + (v.x + 2.6).toFixed(1) + ',' + (v.z + 2.6).toFixed(1), v.n + (raid && raid.i === v.i ? ' · monsters at the gate' : '') + ' · click to go there'); return h; }
 export function visit(v) { const go = G.sys.travel ? G.sys.travel.pick('at:' + (v.x + 2.6).toFixed(1) + ',' + (v.z + 2.6).toFixed(1)) : null; if (go === 'go') panel.close(); }
 
@@ -178,7 +178,7 @@ export function init(c) {
   ctx = c; root = new THREE.Group(); root.name = 'player villages'; c.scene.add(root);
   place.init(c, { closed }); panel.init(c, { all, get, here, closed, ask, give, mend, found, build, visit, canFound }); people.init(c, { here });
   if (Array.isArray(G.player.floors)) G.player.floors.push(planks);
-  import('../../../../climb/index.js').then((m) => {                    // real heights: vault the wall, stand on a roof
+  import('../../../../mechanics/climb/index.js').then((m) => {                    // real heights: vault the wall, stand on a roof
     climb = m; for (const s of shown.values()) s.solid = villageSolids(s.v, m.box, m.round);
     m.addSource({ near(x, z, r, visit) { for (const s of shown.values()) if (flat(x, z, s.v.x, s.v.z) < 45 + r) for (const q of s.solid) visit(q); } });
   }).catch(() => { /* without it the circles below still stop the hero */ });

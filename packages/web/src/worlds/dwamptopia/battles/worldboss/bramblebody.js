@@ -7,7 +7,7 @@
 // Nothing here changes a rule: it is drawn by every player's game from what that game already knows.
 import * as THREE from 'three';
 import { G, heightAt } from '../../../../core.js';
-import { toonMat, part, mergeGeometries } from '../../../../toon.js';
+import { toonMat, part, mergeGeometries } from '../../../../rendering/toon.js';
 import * as epic from '../epic/index.js';
 import * as wallow from './wallow.js';
 import { clamp01, smooth } from './motion.js';

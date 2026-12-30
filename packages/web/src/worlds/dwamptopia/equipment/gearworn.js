@@ -8,9 +8,9 @@ import { G, weaponByUid } from '../../../core.js';
 import { HERO_IDS, WEAPONS } from '../content/data.js';
 import { SHAPES, WRAPS } from './gearparts.js';
 import { buildModel, armOf } from './gearmodel.js';
-import { outlineTree } from '../../../toon.js';
-import { getSkin } from '../../../anime/vrmhero.js';
-import * as share from '../../../wardrobe/share.js';
+import { outlineTree } from '../../../rendering/toon.js';
+import { getSkin } from '../../../characters/vrmhero.js';
+import * as share from '../../../characters/wardrobe/share.js';
 
 const on = new WeakMap(), spinning = new Set();             // weapon object -> { key, model, hidden }
 function put(h, arm) {

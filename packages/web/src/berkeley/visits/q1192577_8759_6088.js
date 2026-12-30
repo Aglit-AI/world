@@ -18,7 +18,7 @@
 // Central daytime threshold only. No access claim for crypt, side portals or chancel.
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {handmade} from '../handmade.js'
 import {ShapeUtils,Vector2} from 'three'
 const id='Q1192577',name='Sant’Agnese in Agone',pi=Math.PI,sides=[-1,1]
@@ -1021,7 +1021,7 @@ function church(world,local,angle,rim){
   }
   const touch=(p,x,z)=>{
     const a=x-p.x,b=z-p.z,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
-    return Math.abs(a*c-b*s)<p.w/2&&Math.abs(a*s+b*c)<p.d/2
+    return Math.abs(a*c-b*s)<=p.w/2&&Math.abs(a*s+b*c)<p.d/2
   }
   // Mapped apron 1259881462 extends to ±12 m at its toe.
   // Join both closed side returns to the open central approach.

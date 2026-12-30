@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 cache=Path(sys.argv[1])
 cache.mkdir(exist_ok=True,parents=True)
-sites=re.findall(r"\['(\w+)',t\(.*?\),([.\d-]+),([.\d-]+)\]",Path('src/berkeley/dives/sites.js').read_text())
+sites=re.findall(r"\['(\w+)',t\(.*?\),([.\d-]+),([.\d-]+)\]",Path('src/worlds/ocean/navigation/sites.js').read_text())
 for name,lat,lon in sites:
     a,b=float(lat),float(lon)
     s=1/60+.001

@@ -8,9 +8,9 @@
 // room order, clearances, hinges, furniture and risers. No staff stair access.
 import {G,C} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 import {bindVisitSlab} from '../terrain.js'
-import {LANTERN} from '../../anime/look/palette.js'
+import {LANTERN} from '../../characters/look/palette.js'
 
 const id='Q7313211',name='Rengstorff House',entryId='rengstorff-portico'
 const ivory='#f7efda',cream='#ebd9ad',pine='#385753',oak='#884e34',brass='#bb904a',roof='#525b63'

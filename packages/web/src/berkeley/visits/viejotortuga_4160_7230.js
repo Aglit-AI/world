@@ -9,7 +9,7 @@ const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {handmade,preserved} from '../handmade.js'
-import {box as solid} from '../../climb/solids.js'
+import {box as solid} from '../../mechanics/climb/solids.js'
 import {pave} from '../pavement.js'
 
 const {hypot,sin,cos,PI,abs,max,min}=Math
@@ -249,7 +249,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     const r=W*j/11,b=W*(j+1)/11
     for(let i=0;i<72;i++){
       const a=PI*i/36,c=a+PI/36
-      quad(rim(a,top(r),r),rim(c,top(r),r),rim(c,top(b),b),rim(a,top(b),b),pick(earth))
+      if(j===0)tri(rim(a,top(r),r),rim(c,top(b),b),rim(a,top(b),b),pick(earth))
+      else quad(rim(a,top(r),r),rim(c,top(r),r),rim(c,top(b),b),rim(a,top(b),b),pick(earth))
     }
   }
   for(let j=0;j<11;j++){
@@ -272,7 +273,9 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       const a=i*PI/8,b=a+PI/8
       const p=pt(a,sections[j-1]),q=pt(b,sections[j-1]),r=pt(b,sections[j]),v=pt(a,sections[j])
       const col=pick(colors)
-      if(s===1)quad(p,q,r,v,col)
+      if(!sections[j-1][2]&&!sections[j-1][3]){if(s===1)tri(p,r,v,col);else tri(v,r,q,col)}
+      else if(!sections[j][2]&&!sections[j][3]){if(s===1)tri(p,q,r,col);else tri(v,q,p,col)}
+      else if(s===1)quad(p,q,r,v,col)
       else quad(v,r,q,p,col)
     }
   }

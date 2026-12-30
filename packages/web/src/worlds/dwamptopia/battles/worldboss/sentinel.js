@@ -3,7 +3,7 @@
 // Below a third of its health its panes crack for good: splinters circle it, one arm drags, the light inside shows.
 import { mover, spring, walker, smooth, clamp01 } from './motion.js';
 import { lifeOf, common, blowOf } from './bodies.js';
-import { spawn, shake } from '../../../../fx.js';
+import { spawn, shake } from '../../../../rendering/fx.js';
 const { sin, cos, max, min, abs, asin, acos, atan2, PI } = Math;
 
 // fwd, down (hips lower): metres. pitch, roll, twist: of the waist. arms x: forward is minus, z: out to the side is plus on either side,

@@ -7,7 +7,7 @@ import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 const id='q5363328',name='秋葉原ラジオ会館 · Radio Kaikan'
 export function apply(data,frame,key,i,j){
   if(i!==14553||j!==6450)return

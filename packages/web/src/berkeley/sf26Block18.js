@@ -12,7 +12,7 @@
 // capture date unknown) shows ONE leaf, north hinge, opaque transom,
 // narrow sidelights and gold botanical film. High confidence layout,
 // low confidence dimensions: scale from a nominal 2.3 m door, not a survey.
-import {addBench} from '../benches.js'
+import {addBench} from '../worlds/earth/benches.js'
 
 // Ground floor only. s increases south along the mapped wall, d east.
 // 2019/02 photo above: communal tables and yellow/blue shell chairs.

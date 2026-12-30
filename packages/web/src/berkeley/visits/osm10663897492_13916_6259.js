@@ -2,7 +2,7 @@
 // building parts 10663897050–10663897492, paths 32287883, 2034143232–52.
 // Widths from AKS E0070671. Uspn, 17 March 2014, Korea Konsult P1000706,
 // SAM_1329 and SAM_2615. Individual joints, fingers and plantings estimated.
-import {round} from '../../climb/solids.js';
+import {round} from '../../mechanics/climb/solids.js';
 import {theatrePlanting} from './theatrePlanting.js';
 export const anchor=[2035.8,481.4];
 const pi=Math.PI,tau=2*pi,yaw=-13*pi/180,c=Math.cos(yaw),s=Math.sin(yaw);

@@ -1,6 +1,6 @@
 // monsters/heights/shape.js — the shared clay: smooth painted shapes merged into a few meshes, the way the slime is made.
 import * as THREE from 'three';
-import { toonMat, addOutline, part, mergeGeometries } from '../../../../../toon.js';
+import { toonMat, addOutline, part, mergeGeometries } from '../../../../../rendering/toon.js';
 
 export const ball = new THREE.SphereGeometry(1, 24, 16), small = new THREE.SphereGeometry(1, 12, 8);
 export const INK = '#2a1d33', GLEAM = '#fff9f2';

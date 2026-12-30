@@ -3,7 +3,7 @@
 // side lights are paired. Bay count, reveals and sections are estimates.
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
+import {wallDetail} from '../buildings/architecture/wallDetail.js';
 
 export function referenceShell(ring,ox,oz,nx,nz){
   const project=([x,z])=>[(z-oz)*nx-(x-ox)*nz,-(x-ox)*nx-(z-oz)*nz];

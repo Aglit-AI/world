@@ -6,8 +6,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import * as wardrobe from '../villagers.js';
-import { kit, V, shade, light, PI, TAU } from '../../../../anime/folk/parts.js';
-import { SLIGHT } from '../../../../anime/folk/builds.js';
+import { kit, V, shade, light, PI, TAU } from '../../../../characters/folk/parts.js';
+import { SLIGHT } from '../../../../characters/folk/builds.js';
 
 const GREEN = '#2f5f52', GOLD = '#e3a83a', CORAL = '#e8735a', STRAW = '#e2c078';
 export const MODEL = {

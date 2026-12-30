@@ -19,7 +19,7 @@
 // Temporary precinct fencing and artwork anchors unverified.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
-import {addBench} from '../../benches.js'
+import {addBench} from '../../worlds/earth/benches.js'
 
 const id='Q4719402',name='State Library of Western Australia'
 const ties=[[25.5,35.6],[-18.1,34.6],[-44.9,30.1],[-44.4,-13],

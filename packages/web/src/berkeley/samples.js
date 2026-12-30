@@ -3,11 +3,11 @@ import {summitFigure} from './summitArt.js';
 import {registerCampusArt} from './publicArt.js';
 import {stirVent} from './mountainViews.js';
 import {t} from '../i18n.js';
-import {examine} from '../speciesExam.js';
+import {examine} from '../journal/speciesExam.js';
 import { G,C } from '../core.js';
-import { sampleName,sampleGuide,collectSample } from '../materials.js';
-import { sampleFigure } from '../sampleFigure.js';
-import { samplesAt,sitesReady,sampleLocality } from '../materialDistribution.js';
+import { sampleName,sampleGuide,collectSample } from '../mechanics/materials/materials.js';
+import { sampleFigure } from '../journal/sampleFigure.js';
+import { samplesAt,sitesReady,sampleLocality } from '../mechanics/materials/materialDistribution.js';
 
 // Anchor cells to geographic coordinates so travelling from a different
 // projection does not reroll a find. Only retain nearby, unblocked sites.
