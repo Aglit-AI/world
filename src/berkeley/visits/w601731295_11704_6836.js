@@ -116,7 +116,8 @@ export const apply=visit({id:'w601731295',name:'Tomb of Mohammad Quli Khan',lat:
   }
   if(i!==6&&i!==5){
    const u=5.58
-   stair(S*u,C*u,4.72,2.9,top,t,warm)
+   // Broad roof slabs above the arches also serve as climb landings.
+   stair(S*u,C*u,4.72,2.9,top,t,warm,.22,false)
   }
  }
  // Western stair to the parapet. Its turn runs through the west-wall passage.

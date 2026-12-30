@@ -44,8 +44,9 @@ function step(dt, act, s, wx, wz, wm) {
   i.hands = !P.ride && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (G.sys.real || s.base === 'glide' || s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
   // A thick pedestal can sit immediately behind a gallery wall. Walking
   // into that wall must not start an automatic exterior climb.
-  i.walkUp = G.sys.real && !G.sys.real.inMonument ? Math.max(0.4, P.shape?.r || 0) : 0;
-  i.terrain = i.walkUp && s.base === 'ground' && !P.shape && s.landLockT <= 0 &&
+  i.monument = !!G.sys.real?.inMonument;
+  i.walkUp = G.sys.real ? Math.max(0.4, P.shape?.r || 0) : 0;
+  i.terrain = i.walkUp && !i.monument && s.base === 'ground' && !P.shape && s.landLockT <= 0 &&
     !G.sys.real.stairFooting?.(p.x,p.z) && !G.sys.real.supportedWalk?.(p.x,p.z,p.y);
   i.wx = wx; i.wz = wz; i.wm = wm; i.mx = act.moveX || 0; i.mz = act.moveZ || 0; i.base = s.base; i.vx = v.x; i.vz = v.z; i.vy = v.y; i.jump = !!act.jump; i.drop = !!act.drop; i.t = s.baseT; i.breath = s.exhausted ? 0 : P.stamina;
   if (s.base === 'glide') {

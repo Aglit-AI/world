@@ -153,6 +153,9 @@ export function createMover(S, ground, say = () => {}) {
     }
     const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
     const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
+    // A room map can extend outside the building across an open terrace.
+    // Only the masonry explicitly registered there opts in to walk-up grips.
+    if (i.monument && onFeet && !v?.q.masonry) { push = 0; pressed = null; return; }
     if (!v && onFeet && i.walkUp && i.hands && i.jump && !i.drop && pace < 3.2) {
       push = 0; ontoPlant(b, u); return;
     }
@@ -167,15 +170,18 @@ export function createMover(S, ground, say = () => {}) {
     // approach. Start the timer at contact, facing the same fixed prop.
     const prop = onFeet && i.walkUp && v.kind === 'thing' && v.q.fixed;
     if (prop && (i.drop || v.into < .6)) { push = 0; return; }
-    if (i.walkUp && pressed !== v.q) push = 0;
+    const tall = v.top - b.y > CLIMB.vault;
+    // An oblique approach slides along the face during acquisition. Allow
+    // that travel on tall walls while keeping the tight rail/jamb limit.
+    const steadyWall = tall && (v.q.masonry || v.kind === 'wall' || v.kind === 'roof');
+    if (i.walkUp && pressed !== v.q && !(steadyWall && pressed?.masonry && v.q.masonry)) push = 0;
     if (automatic) {
       // A diagonal wish can meet the .68 cone while collision resolution
       // still lets the feet slide along the wall. One solid may also own
       // both faces of a jamb. Require pressure at the same place and face.
-      // Ignore normal travel into contact. Allow 12 cm of lateral settling
-      // (under a third of the body radius) and small changes in normal.
+      // A turn around a corner always starts a fresh approach.
       const along = (b.x - pressX) * pressNZ - (b.z - pressZ) * pressNX;
-      if (!push || Math.abs(along) > .12 || v.nx * pressNX + v.nz * pressNZ < .9) {
+      if (!push || Math.abs(along) > (steadyWall ? .85 : .12) || v.nx * pressNX + v.nz * pressNZ < .9) {
         push = 0;
         pressX = b.x; pressZ = b.z; pressNX = v.nx; pressNZ = v.nz;
       }
@@ -190,8 +196,14 @@ export function createMover(S, ground, say = () => {}) {
     // visible top still has a finite height. Never infer this for actors.
     const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && (v.q.fixed || Number.isFinite(v.q.lo)) && Number.isFinite(v.q.top));
     if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
-        push >= .30 && auto && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
-      m = { k: 'wall', approach: true, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+        auto && Number.isFinite(v.top) && tall &&
+        (push >= (steadyWall ? .18 : .30) || (i.jump && v.d <= i.walkUp + .24 && v.into >= .55))) {
+      // A jump against a wall is an explicit grab. Face the surface so
+      // diagonal input cannot steer the first step away from the contact.
+      if (v.land && v.lip && v.lip.y - b.y <= CLIMB.reach && v.into > .9) {
+        pull(b,v,u); push = 0; return;
+      }
+      m = { k: 'wall', approach: true, grabJump: i.jump, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
       push = 0;
       return;
     }
@@ -249,10 +261,13 @@ export function createMover(S, ground, say = () => {}) {
     let mx = i.mx, mz = i.mz, sp = CLIMB.speed, cost = 0;
     if (m.approach) {
       const into = i.wx*m.ux+i.wz*m.uz;
-      if (i.wm < .3 || into < .35 || mz > .65) m.approach = false;
+      if (i.wm < .3 || into < .35 || (mz > .65 && Math.abs(mx) < .25)) m.approach = false;
       else { mx = 0; mz = i.wm; }
     }
-    if (i.jump && m.leap <= 0) {
+    // The press that grabbed the wall must not also spend a climbing leap.
+    const jump = i.jump && !m.grabJump;
+    m.grabJump = false;
+    if (jump && m.leap <= 0) {
       if (mz < -0.3 || b.y >= m.limit - 0.05) { wait = 0.45; const r = end('air', -m.ux * 5.5, 7.5, -m.uz * 5.5); r.jumped = true; r.cost = CLIMB.leapCost / 2; return r; }
       m.leap = CLIMB.leapTime; cost = CLIMB.leapCost; const l = Math.hypot(mx, mz); m.lx = l > 0.3 ? mx / l : 0; m.lz = l > 0.3 ? mz / l : 1;
     }

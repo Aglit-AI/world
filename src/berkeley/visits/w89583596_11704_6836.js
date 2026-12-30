@@ -119,7 +119,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   function deck(x,z,w,d,h,bottom,color){
     block(x,(bottom+h)/2,z,w,h-bottom,d,color)
-    hit(x,z,w,d,bottom,h)
+    hit(x,z,w,d,bottom,h,0,{noGrip:false,masonry:true})
     walk.push((a,b)=>{
       return abs(a-x)<=w/2&&abs(b-z)<=d/2?h:null
     })
@@ -172,7 +172,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   const panel=(a,b,c,d,col)=>{quad(a,b,c,d,col);quad(d,c,b,a,col)}
   const bays=[-14.1,-7.5,0,7.5,14.1]
   function mass(x,z,w,d,y,h,c){
-    block(x,y+h/2,z,w,h,d,c);hit(x,z,w,d,y,y+h)
+    block(x,y+h/2,z,w,h,d,c);hit(x,z,w,d,y,y+h,0,{noGrip:false,masonry:true})
   }
   // Masonry ring with pointed apex and recessed soffit. Same spring lines across the aisle.
   function arch(x,z,r,depth,base,spring,rise,cap,cross=false,trim=white){

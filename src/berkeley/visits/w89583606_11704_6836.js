@@ -130,7 +130,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   function deck(x,z,w,d,h,bottom,color){
     block(x,(bottom+h)/2,z,w,h-bottom,d,color)
-    hit(x,z,w,d,bottom,h)
+    hit(x,z,w,d,bottom,h,0,{noGrip:false,masonry:true})
     walk.push((a,b)=>{
       return abs(a-x)<=w/2&&abs(b-z)<=d/2?h:null
     })
@@ -189,7 +189,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   function masonry(x,z,w,d,lo,hi,rows){
     block(x,(lo+hi)/2,z,w,hi-lo,d,'#775039')
-    hit(x,z,w,d,lo,hi)
+    hit(x,z,w,d,lo,hi,0,{noGrip:false,masonry:true})
     courses(x,z,w,d,lo,hi,rows,.079)
   }
   function frame(x,z,t,width,depth,spring,rise,top,base=H){

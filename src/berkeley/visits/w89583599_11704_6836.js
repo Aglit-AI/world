@@ -123,7 +123,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   function deck(x,z,w,d,h,bottom,color){
     block(x,(bottom+h)/2,z,w,h-bottom,d,color)
-    hit(x,z,w,d,bottom,h)
+    hit(x,z,w,d,bottom,h,0,{noGrip:false,masonry:true})
     walk.push((a,b)=>{
       return abs(a-x)<=w/2&&abs(b-z)<=d/2?h:null
     })
@@ -180,7 +180,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   // Rubble courses with locally chipped crowns, through openings on all four sides.
   function remnant(x,z,w,d,h,rough=.14){
     block(x,H+h/2,z,w,h,d,'#695845')
-    hit(x,z,w,d,H,H+h)
+    hit(x,z,w,d,H,H+h,0,{noGrip:false,masonry:true})
     const hor=w>d,n=Math.ceil((hor?w:d)/.57),m=Math.ceil(h/.366)
     // Stagger bedding joints and break the crown in groups, following the rubble photographs.
     const span=hor?w:d
