@@ -210,5 +210,24 @@
     ],
     "observation": "Stair start 47.615592,-122.339633 facing north. All three flights worked both ways. Elevator approach 47.615709,-122.339607 facing north. Rode F1 to F4 then F3, F2 and F1. Both paths gave Garden 105 ft, Coffee 121 ft, Nest 138 ft and Upper overlook 154 ft. Indoor maps matched the stair landings and both terminal elevator exits. These are game elevations only.",
     "next": "Exit and re-enter at Coffee and Nest. Check the return path to each stair and compare it with the indoor map."
+  },
+  {
+    "id": "q48596158",
+    "name": "Amazon Spheres",
+    "scope": "Middle landing clearance",
+    "path": "src/berkeley/visits/q48596158_2624_5721.js",
+    "blob": "32571c76fbebecbe3e403cda246d417fa1fca744",
+    "date": "2026-12-30",
+    "method": "Solo elevator exits and indoor maps",
+    "lines": [
+      570,
+      614,
+      620,
+      625,
+      651,
+      668
+    ],
+    "observation": "Both Coffee F2 and Nest F3 allowed exiting and reboarding. From Coffee the adjacent stair climbed from 121 to 125 ft before returning. From Nest go east then south to reach the upper stair marker. A visible post blocks a straight north return. Passing east of it reaches the elevator at 138 ft.",
+    "next": "Keep the east bypass clear when detailing Canopy Walk. Check its post against the indoor map before revising wayfinding."
   }
 ]
