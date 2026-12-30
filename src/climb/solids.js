@@ -274,11 +274,14 @@ export function createSolids(sources) {
  *   into   1 when looking straight at the face, 0 along it; nx, nz points away from it
  *   deep   how thick it is up there, at most 1.6 m measured       over  { x, z } just behind it
  */
-export function survey(S, x, z, y, ux, uz, far, step, ground) {
-  let d = 0, q = null; for (d = 0.2; d <= far + 1e-9; d += 0.04) { q = S.at(x + ux * d, z + uz * d, y + step, y + 1.45); if (q) break; }
-  // Some barriers are navigational guards. Keep their floor and camera
-  // contacts without offering a vault or automatic handhold at a turn.
-  if (!q || q.noGrip || q.stair || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
+export function survey(S, x, z, y, ux, uz, far, step, ground, manual = false) {
+  // On a jump edge, narrow the sampling interval to catch thin bars
+  // between the normal four-centimetre probes.
+  const stride = manual ? .02 : .04;
+  let d = 0, q = null; for (d = 0.2; d <= far + 1e-9; d += stride) { q = S.at(x + ux * d, z + uz * d, y + step, y + 1.45); if (q) break; }
+  // noGrip suppresses automatic grabs. A deliberate World jump can use
+  // static walls and rails, never walking surfaces or moving door leaves.
+  if (!grippable(q, manual) || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
   // Polygon footprints reject outside points without writing the scratch
   // projection. Use the actual facade, including courtyard and passage edges.
   const distance = near(q, x, z);
@@ -304,15 +307,17 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   // An open rail can stop the torso while the foot probe passes underneath.
   const probe = q.crossbar ? Math.max(y + step, q.lo) : y + step;
   const w = {}, top = S.column(x + ux * depth, z + uz * depth, probe, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
-  // The highest part of the sampled stack may be a guard above a
-  // climbable base. It cannot supply an invisible lip or a handhold.
-  if (!w.q || w.q.noGrip || w.q.stair) return null;
+  // Apply the same traversal rules at the top of a stack as at the base.
+  if (!grippable(w.q, manual)) return null;
   if (!Number.isFinite(top)) return out;
+  // A deck under a low rail is not a projecting roof. Counting it as
+  // one erases both edges of the rail, especially on sloped stairs.
+  const roofAbove = top - y > 1.6;
   // outwards to the edge: over the hero's head a roof may stick out
-  let e = depth; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
+  let e = depth; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || roofAbove && overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
   const ex = x + ux * e, ez = z + uz * e; let ey = S.column(ex, ez, probe); if (S.at(ex, ez, probe) === null) ey = edgeTop(S, ex, ez, top); out.lip = { x: ex, z: ez, y: ey, e };
   for (; out.deep < 1.6; out.deep += 0.08) if (S.floor(ex + ux * out.deep, ez + uz * out.deep, top + 0.7, 0.01) < top - 0.5) break;
-  out.over = { x: ex + ux * (out.deep + 0.42), z: ez + uz * (out.deep + 0.42) };
+  out.over = { x: ex + ux * (out.deep + 0.5), z: ez + uz * (out.deep + 0.5) };
   const lx = ex + ux * Math.min(0.34, out.deep * 0.5), lz = ez + uz * Math.min(0.34, out.deep * 0.5), ly = Math.max(S.floor(lx, lz, top + 0.9, 0.01), ground(lx, lz));
   if (ly >= top - 0.5 && fits(S, lx, lz, ly, ground)) out.land = { x: lx, z: lz, y: ly };
   else if (ly < top - 0.5 && out.deep <= 0.08) {
@@ -323,6 +328,12 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
     if (Math.abs(fy - top) < 0.05 && fits(S, fx, fz, fy, ground)) out.land = { x: fx, z: fz, y: fy };
   }
   return out;
+}
+function grippable(q, manual) {
+  if (!q || q.stair || q.fixedDeck || q.noTraversal) return false;
+  if (!q.noGrip) return true;
+  return manual && !q.sweepRadius && Number.isFinite(q.top) &&
+    (q.kind === 'wall' || q.kind === 'smooth' || q.kind === 'roof' || q.kind === 'thing');
 }
 /** Part of a roof that ends a little lower than its wall touches it. */
 function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && !foliage(q) && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }, top - .06); return f; }

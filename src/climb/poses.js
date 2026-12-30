@@ -7,7 +7,8 @@ const s01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
 
 export const POSES = {
   /** One hand on the top, both knees tucked and swung past it. */
-  vault(t, p, C) {
+  vault(t, p, C, moving, rise=1) {
+    const high = s01(.42,1.42,rise), tuck = .62+.38*high;
     const t0 = t/.38, load = s01(0,.2,t0), release = s01(.46,.88,t0);
     const swing = load*(1-release), lead = s01(.06,.38,t0)*(1-s01(.54,.93,t0));
     const trail = s01(.17,.49,t0)*(1-s01(.69,1,t0));
@@ -16,12 +17,16 @@ export const POSES = {
     p[C.alz] = .17 + .14*swing;
     p[C.arx] = .16 - .64*swing + .54*release;
     p[C.arz] = .22 + .93*swing; p[C.er] = .55;
-    p[C.llx] = .12 + 1.4*trail - .35*release; p[C.kl] = .25 + 1.67*trail;
-    p[C.lrx] = .2 + 1.65*lead + .28*release; p[C.kr] = .26 + 1.39*lead;
+    p[C.llx] = .12 + 1.4*trail*tuck - .35*release; p[C.kl] = .25 + 1.67*trail*tuck;
+    p[C.lrx] = .2 + 1.65*lead*tuck + .28*release; p[C.kr] = .26 + 1.39*lead*tuck;
     p[C.llz] = .08 + .29*trail; p[C.lrz] = .08 + .32*lead;
-    p[C.brx] = .1 + .36*swing; p[C.brz] = .23*swing;
+    p[C.brx] = .08 + (.32+.24*high)*swing; p[C.brz] = .29*swing;
+    p[C.trx] = .2*swing; p[C.hrz] = -.15*swing;
     p[C.bry] = -.32*lead; p[C.try] = .46*lead; p[C.hry] = -.14*lead;
-    p[C.hrx] = -.28*swing; p[C.by] = -.075*load*(1-s01(.18,.39,t0)) - .12*trail;
+    p[C.hrx] = -.39*swing;
+    // Load the planted arm, then unfold the leading leg for touchdown.
+    p[C.by] = -.09*load*(1-s01(.18,.39,t0)) - (.14+.19*high)*lead - .06*trail;
+    p[C.bz] = -.075*load*(1-release);
   },
   /** Both hands over the edge, feet against the face; the hips sway a little. */
   hang(t, p, C, moving) {

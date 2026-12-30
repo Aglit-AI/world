@@ -29,7 +29,7 @@ export function createMover(S, ground, say = () => {}) {
   const go = (k, pts, dur, exit, u) => { m = { k, pts, dur, exit, t: 0, ux: u[0], uz: u[1] }; };
 
   function over(b, v, u, pace) {                      // both feet pass over a thin wall without stopping
-    const L = v.lip, need = L.e + v.deep + .5;
+    const L = v.lip, need = Math.hypot(v.over.x-b.x, v.over.z-b.z);
     // Give the knees time to fold even when starting against a thin rail.
     // Ease forward under the hands, then carry through at the exit speed.
     const dur = Math.max(.31 + .11 * (L.y - b.y), need / pace);
@@ -40,12 +40,15 @@ export function createMover(S, ground, say = () => {}) {
     go('vault', [[b.x, b.y, b.z, 0], [L.x, L.y + .08, L.z, Math.max(.32, crest)],
       [b.x + u[0] * need, L.y + .03, b.z + u[1] * need, 1]],
       dur, ['air', u[0] * exit, -1.5, u[1] * exit], u);
+    m.rise = L.y-b.y;
+    if (m.rise > .55) m.lip = L;
   }
   function onto(b, v, u, dur, pace) {
     const L = v.lip;
     go('vault', [[b.x, b.y, b.z, 0], [L.x - u[0] * .15, L.y + .05, L.z - u[1] * .15, .6],
       [v.land.x, v.land.y, v.land.z, 1]], Math.max(dur, .29 + .1 * (L.y - b.y)),
       ['ground', u[0] * pace, 0, u[1] * pace], u);
+    m.rise = L.y-b.y;
   }
   function pull(b, v, u) {
     const L = v.lip, rise = L.y - b.y;
@@ -110,7 +113,16 @@ export function createMover(S, ground, say = () => {}) {
     pressTime = push = 0;
     return true;
   }
-  const clearOver = (v) => { const g = Math.max(ground(v.over.x, v.over.z), S.floor(v.over.x, v.over.z, v.top - 0.3)); if (g > v.top + 0.2) return false; const o = S.resolve(v.over.x, v.over.z, 0.36, Math.max(g, v.top - 1.2) + 0.5, _o); return Math.hypot(o.x - v.over.x, o.z - v.over.z) < 0.08 && S.ceiling(v.over.x, v.over.z, v.top) > v.top + 1.5; };
+  function clearOver(v) {
+    const {x,z} = v.over;
+    // Use the actual exit point. A padded foot sample can still be on
+    // the stair or curb even when the centre lands on the sloping bank.
+    const floor = Math.max(ground(x,z), S.floor(x,z,v.top+.2,.01));
+    if (floor > v.top+.02 || S.ceiling(v.lip.x,v.lip.z,v.top) < v.top+1.65 ||
+        S.ceiling(x,z,v.top) < v.top+1.65) return false;
+    const o = S.resolve(x,z,.4,Math.max(floor,v.top-1.2)+.5,_o);
+    return Math.hypot(o.x-x,o.z-z) < .08;
+  }
 
   // Directional jump at a nearby crown. No push timer or automatic
   // vault on a walk through foliage. Query only on the jump edge.
@@ -140,8 +152,12 @@ export function createMover(S, ground, say = () => {}) {
   function start(dt, i, b) {
     if (!i.terrain || i.wm < .55 || i.drop || !i.hands || i.breath <= 0) pressTime = 0;
     else if (terrace(dt,i,b,[i.wx,i.wz])) return;
-    if (i.wm < 0.4) { push = 0; return; }
-    const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
+    const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz);
+    const manual = !!(i.walkUp && !i.drop && i.hands && (onFeet ? i.jump : i.jumpFlight));
+    const standing = manual && onFeet && i.wm < .4;
+    if (!standing && i.wm < .4) { push = 0; return; }
+    // A stationary jump only reaches what is directly in front of the player.
+    let u = standing ? [Math.sin(b.yaw), Math.cos(b.yaw)] : [i.wx, i.wz];
     if (!onFeet || i.jump || !i.walkUp) pressNX = pressNZ = 0; // start a fresh grounded press on return
     const flying = i.base === 'glide';
     if (!onFeet && i.base !== 'air' && !flying) return;
@@ -152,10 +168,18 @@ export function createMover(S, ground, say = () => {}) {
       if (b.y-floor <= .45 || i.drop) { push=0; pressed=null; return; }
     }
     const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
-    const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
-    // A room map can extend outside the building across an open terrace.
-    // Only the masonry explicitly registered there opts in to walk-up grips.
-    if (i.monument && onFeet && !v?.q.masonry) { push = 0; pressed = null; return; }
+    let v = survey(S, b.x, b.z, b.y, u[0], u[1], standing ? i.walkUp + .48 : reach,
+      onFeet ? CLIMB.step : CLIMB.air, ground, manual);
+    if (standing && (!v || v.into < .65 ||
+        (!AUTO[v.kind] && !(v.kind === 'thing' && (v.q.fixed || Number.isFinite(v.q.lo)))))) return;
+    // Measure the crossing perpendicular to a rail. At an angle a short
+    // exit along the wish can leave the body overlapping the far side.
+    if (manual && v && v.into >= .37 && v.into < .995) {
+      const face = survey(S,b.x,b.z,b.y,-v.nx,-v.nz,reach,onFeet ? CLIMB.step : CLIMB.air,ground,true);
+      if (face?.q === v.q) { u = [-v.nx,-v.nz]; v = face; }
+    }
+    // Inside galleries only mapped masonry starts an automatic climb.
+    if (i.monument && onFeet && !manual && !v?.q.masonry) { push = 0; pressed = null; return; }
     if (!v && onFeet && i.walkUp && i.hands && i.jump && !i.drop && pace < 3.2) {
       push = 0; ontoPlant(b, u); return;
     }
@@ -197,35 +221,49 @@ export function createMover(S, ground, say = () => {}) {
     const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && (v.q.fixed || Number.isFinite(v.q.lo)) && Number.isFinite(v.q.top));
     if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
         auto && Number.isFinite(v.top) && tall &&
-        (push >= (steadyWall ? .18 : .30) || (i.jump && v.d <= i.walkUp + .24 && v.into >= .55))) {
+        (push >= (steadyWall ? .18 : .30) || (i.jump && v.d <= i.walkUp + .48 && v.into >= .55))) {
       // A jump against a wall is an explicit grab. Face the surface so
       // diagonal input cannot steer the first step away from the contact.
       if (v.land && v.lip && v.lip.y - b.y <= CLIMB.reach && v.into > .9) {
         pull(b,v,u); push = 0; return;
       }
-      m = { k: 'wall', approach: true, grabJump: i.jump, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+      m = { k: 'wall', manual, approach: true, grabJump: i.jump, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
       push = 0;
       return;
     }
     if (onFeet) {
       const rise = v.top - b.y; if (!auto || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3 && !(i.walkUp && i.jump))) return;
-      if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;
+      if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9));
+      else if (v.land && (!v.q.noGrip || v.deep > CLIMB.thin)) onto(b, v, u, 0.34, Math.min(pace, 5));
+      return;
     }
     if (!i.hands || (!flying && (i.vy > 5 || i.vy < -17 || i.t < 0.08))) return;
     if (flying && (!auto && v.kind !== 'plant' || i.drop || i.breath <= 0)) return;
     const rise = v.lip ? v.lip.y - b.y : Infinity;
-    if (v.land && rise <= CLIMB.mantle) { onto(b, v, u, 0.3, Math.min(pace, v.deep < 0.7 ? 2 : 4)); return; }     // a jump lands on top, only a run goes over
+    // Keep a running jump moving over a rail instead of perching on it.
+    if (manual && rise > 0 && rise <= CLIMB.mantle && v.deep <= CLIMB.thin && clearOver(v)) {
+      over(b,v,u,clamp(pace,4.2,9)); return;
+    }
+    if (v.land && rise <= CLIMB.mantle) { onto(b, v, u, 0.3, Math.min(pace, v.deep < 0.7 ? 2 : 4)); return; }
     if (i.breath <= 0) return;
-    if (v.land && rise <= CLIMB.reach) { hang(b, v); return; }
+    if (v.land && rise <= CLIMB.reach) { hang(b, v, manual); return; }
     // Legacy trunks have infinite collision columns. Allow a grip up to
     // branch height but never mantle onto an imaginary flat canopy.
     const trunk = v.kind === 'plant' && v.top === Infinity;
     const faceGrab = (flying || (i.walkUp && auto && !i.drop)) && Number.isFinite(v.top) && v.top - b.y > CLIMB.air;
     if ((!v.lip && !trunk && !faceGrab) || (!flying && i.vy < -12)) return;
-    m = { k: 'wall', limit: trunk ? ground(v.q.x, v.q.z) + Math.min(8, v.q.r * 12 || 4) : Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+    m = { k: 'wall', manual, limit: trunk ? ground(v.q.x, v.q.z) + Math.min(8, v.q.r * 12 || 4) : Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
   }
-  function hang(b, v) { m = { k: 'hang', t: 0, ux: -v.nx, uz: -v.nz, x: v.lip.x + v.nx * CLIMB.body, z: v.lip.z + v.nz * CLIMB.body, y: Math.max(v.lip.y - CLIMB.hang, ground(b.x, b.z) + 0.02), v }; }
+  function hang(b, v, manual) { m = { k: 'hang', manual, t: 0, ux: -v.nx, uz: -v.nz, x: v.lip.x + v.nx * CLIMB.body, z: v.lip.z + v.nz * CLIMB.body, y: Math.max(v.lip.y - CLIMB.hang, ground(b.x, b.z) + 0.02), v }; }
 
+  // Match velocity through consecutive pull-up keys. Stop only at a
+  // reversal or endpoint, keeping the knees clear of the lip.
+  function slope(P,n,axis) {
+    if (!n || n===P.length-1) return 0;
+    const a=P[n-1], b=P[n], c=P[n+1];
+    const l=(b[axis]-a[axis])/(b[3]-a[3]), r=(c[axis]-b[axis])/(c[3]-b[3]);
+    return l*r>0 ? 2*l*r/(l+r) : 0;
+  }
   function along(dt) {                                 // a move with a fixed way: vault, pull-up
     m.t += dt / m.dur; const t = Math.min(1, m.t), P = m.pts; let n = 0; while (n < P.length - 2 && t > P[n + 1][3]) n++;
     const p = P[n], q = P[n + 1], k = clamp((t - p[3]) / (q[3] - p[3]), 0, 1), e = ease(k);
@@ -235,7 +273,10 @@ export function createMover(S, ground, say = () => {}) {
       const from = through ? a : p, to = through ? end : q;
       return [lerp(from[0], to[0], f), lerp(p[1], q[1], e), lerp(from[2], to[2], f), t >= 1];
     }
-    return [lerp(p[0], q[0], e), lerp(p[1], q[1], e), lerp(p[2], q[2], e), t >= 1];
+    const span=q[3]-p[3];
+    const at=axis=>lerp(p[axis],q[axis],e)+span*k*(1-k)*
+      ((1-k)*slope(P,n,axis)-k*slope(P,n+1,axis));
+    return [at(0),at(1),at(2),t>=1];
   }
   function step(dt, i, b) {
     wait -= dt;
@@ -252,7 +293,7 @@ export function createMover(S, ground, say = () => {}) {
       const into = i.wm > 0.3 ? i.wx * m.ux + i.wz * m.uz : 0;
       if (i.jump || (into > 0.4 && m.t > 0.2)) pull(b, m.v, [m.ux, m.uz]);
       else if (Math.abs(i.mx) > 0.3) {                 // hand over hand along the edge
-        const x = m.x - m.uz * i.mx * 1.5 * dt, z = m.z + m.ux * i.mx * 1.5 * dt, v = survey(S, x, z, m.y, m.ux, m.uz, 0.9, CLIMB.air, ground);
+        const x = m.x - m.uz * i.mx * 1.5 * dt, z = m.z + m.ux * i.mx * 1.5 * dt, v = survey(S, x, z, m.y, m.ux, m.uz, 0.9, CLIMB.air, ground, m.manual);
         if (v && v.land && Math.abs(v.lip.y - m.v.lip.y) < 0.5 && !S.resolve(x, z, 0.3, m.y, _o).hit) { m.v = v; m.x = x; m.z = z; m.y = v.lip.y - CLIMB.hang; }
       }
       return { base: 'climb', anim: 'hang', speed: Math.abs(i.mx), cost: CLIMB.hangCost * dt };
@@ -279,7 +320,7 @@ export function createMover(S, ground, say = () => {}) {
     for (const [ax, az] of [[sx, sz], [0, 0]]) { const tx = x0 + ax + m.ux * 0.14, tz = z0 + az + m.uz * 0.14; S.resolve(tx, tz, 0.38, ny + 0.1, _o); const l = Math.hypot(_o.x - tx, _o.z - tz); if (_o.hit && l > 1e-3 && l < 0.6) { b.x = _o.x; b.z = _o.z; const k = 1 - Math.exp(-14 * dt); m.ux = lerp(m.ux, -(_o.x - tx) / l, k); m.uz = lerp(m.uz, -(_o.z - tz) / l, k); const n = Math.hypot(m.ux, m.uz) || 1; m.ux /= n; m.uz /= n; hold = true; break; } }
     // Resolve reports any collision, including no-grip rails. Require
     // the wall survey to confirm a live grip before bridging a gap.
-    if (i.walkUp && !survey(S,b.x,b.z,b.y,m.ux,m.uz,.8,CLIMB.air,ground)) {
+    if (i.walkUp && !survey(S,b.x,b.z,b.y,m.ux,m.uz,.8,CLIMB.air,ground,m.manual)) {
       wait = .45;
       b.x=x0; b.z=z0;
       const floor = Math.max(ground(x0,z0),S.floor(x0,z0,y0+.025,.05));
@@ -288,7 +329,7 @@ export function createMover(S, ground, say = () => {}) {
     if (!hold && !(m.gap > 0.6)) { const q = Math.min(2.5 * dt, 0.2); m.gap = (m.gap || 0) + q; b.x += m.ux * q; b.z += m.uz * q; hold = true; ny = b.y; } else if (hold) m.gap = 0;      // caught from a little way off: in to the wall first
     if (hold) b.y = Math.max(ny, g); face(b, m.ux, m.uz, dt);
     if (mz < 0 && b.y <= g + 0.02) return end('ground');
-    const v = survey(S, b.x, b.z, b.y, m.ux, m.uz, 0.8, CLIMB.air, ground);
+    const v = survey(S, b.x, b.z, b.y, m.ux, m.uz, 0.8, CLIMB.air, ground, m.manual);
     if (!hold) { wait = 0.3; return end('air'); }
     if (v && v.lip && mz > 0.2 && v.lip.y - b.y <= CLIMB.reach + (low ? 0.8 : -0.05)) { if (v.land) pull(b, v, [m.ux, m.uz]); else say('There is no room up there.'); }
     if (m.k === 'wall') { m.shut = low && b.y - y0 < 0.002 ? (m.shut || 0) + dt : 0; if (m.shut > 0.6) { say('The roof is in the way.'); wait = 0.6; return end('air', -m.ux * 1.4, 0, -m.uz * 1.4); } }      // a wide roof overhead, no edge in reach
@@ -299,6 +340,10 @@ export function createMover(S, ground, say = () => {}) {
     get poseTime() { return m?.k === 'vault' ? .38 * m.t : m?.k === 'pull' ? .6 * m.t : null; },
     /** The edge under the hands: { x, y, z, ux, uz }, or null. */
     get edge() {
+      if (m?.k === 'vault' && m.lip && m.t < .59) {
+        const weight = ease(clamp(m.t/.18,0,1))*(1-ease(clamp((m.t-.32)/.27,0,1)));
+        return {x:m.lip.x,y:m.lip.y,z:m.lip.z,ux:m.ux,uz:m.uz,weight,oneHand:true};
+      }
       const L = m?.k === 'hang' ? m.v.lip : m?.k === 'pull' && m.t < .64 ? m.lip : null;
       if (!L) return null;
       // Ease out of the wrist targets as the shoulders pass over the lip.
