@@ -7,6 +7,7 @@ Start with the [package map](README.md) and [source map](packages/web/src/README
 - Start with the [source map](packages/web/src/README.md). Search for the feature, building ID or a similar working example and follow its imports before adding a file.
 - Keep shared models in `src/characters/` or `src/pets/`, building parts in `src/buildings/architecture/` and player actions in `src/mechanics/`. Keep world rules under `src/worlds/<world>/`.
 - On Earth, put place-specific details in `regions/<country>/<place>/` under `src/worlds/earth/`. Keep tile visits in `districts/visits/` and shared district loading in `districts/`. See the [UC Berkeley walkthrough](packages/web/src/worlds/earth/regions/us/berkeley/README.md).
+- Within a place, group new local code by purpose in `buildings/`, `landmarks/`, `npcs/` or `art/` as needed. Extend existing modules first. Keep shared character models and art tools outside the place. Use the [Earth directory](packages/web/src/worlds/earth/districts/README.md) to find current callers and check the canonical Popular ID before adding a stop.
 - When two places need the same behavior, extract the common part into the closest shared folder. Pass in local data, update callers and import directly. For example, Berkeley and Stanford share [masonry](packages/web/src/buildings/architecture/masonry.js) while each campus defines its own facade dimensions.
 
 ## Standing World Dev rollout rule

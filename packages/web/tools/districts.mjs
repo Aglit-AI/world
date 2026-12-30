@@ -6,7 +6,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const path=join(root,'DISTRICTS.md'),work=join(root,'tools','_districts');
+const path=join(root,'..','..','docs','DISTRICTS.md'),work=join(root,'tools','_districts');
 const [op='status',arg,token]=process.argv.slice(2);
 const doc=readFileSync(path,'utf8');
 const rows=doc.split('\n').filter(l=>/^\| [a-z][a-z0-9-]* \|/.test(l)).map(line=>{
