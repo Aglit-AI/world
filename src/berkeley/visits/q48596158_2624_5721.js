@@ -1036,17 +1036,19 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
 
     // Tile the north face edge to edge in the shared opaque batch.
     const panel=(l,r,lo,hi,tint)=>quad(at(l,lo),at(l,hi),at(r,hi),at(r,lo),tint)
-    const rows=Math.round(h/.9144),cols=Math.round(p.w/1.25)
-    const tones=['#436654','#496c59','#456853','#416450','#476956']
-    for(let j=0;j<rows;j++){
-      const lo=h*j/rows,hi=h*(j+1)/rows
-      panel(0,w,lo,lo+.022,'#304d42')
+    // Group two bays by four mesh courses. The inferred support shadows
+    // need to read through the shell without a fine grid of individual seams.
+    const tones=['#314e44','#406253','#517462','#63836b']
+    const bands=['010121','121231','132123','232332']
+    const cols=bands[0].length
+    for(let j=0;j<bands.length;j++){
+      const lo=h*j/bands.length,hi=h*(j+1)/bands.length
+      panel(0,w,lo,lo+.12,'#243e38')
+      panel(0,w,hi-.07,hi,'#75917b')
       for(let i=0;i<cols;i++){
         const l=w*i/cols,r=w*(i+1)/cols
-        const seam=(i%4===0 ? .046 : .018)*k
-        panel(l,l+seam,lo+.022,hi,'#354f45')
-        panel(l+seam,r,lo+.022,hi-.016,tones[(i*7+j*3+i*j)%tones.length])
-        panel(l+seam,r,hi-.016,hi,'#597760')
+        panel(l,l+.13*k,lo+.12,hi-.07,'#293f39')
+        panel(l+.13*k,r,lo+.12,hi-.07,tones[bands[j][i]])
       }
     }
   }
