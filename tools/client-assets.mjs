@@ -39,12 +39,18 @@ export function staticUpload(versions, current, count) {
   if (previous && count > 20000) {
     const stems = ['life-', 'cube-', 'sea-', 'alias-', 'zone-', 'marine-', 'field-', 'names-', 'ref-']
       .map(family => 'assets/species/' + family);
-    stems.push('src/berkeley/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
+    // Prefer one rule for an identical species directory. If a species
+    // file changed, keep sharing only the individually verified families.
+    stems.unshift('assets/species/');
+    stems.push('assets/space/', 'src/berkeley/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
+    const shared = [];
     for (const stem of stems) {
+      if (shared.some(parent => stem.startsWith(parent))) continue;
       const group = key => versions.get(key).filter(f => f.name.startsWith(stem));
       const a = group(current), b = group(previous);
       if (!a.length || a.length !== b.length || a.some(file => /\.m?js$/i.test(file.name)) ||
           a.some((file, i) => file.name !== b[i].name || file.digest !== b[i].digest)) continue;
+      shared.push(stem);
       rules.push(previous + '/' + stem + '* ' + current + '/' + stem + ':splat 200');
       for (const file of b) omit.add(previous.slice(1) + '/' + file.name);
       probes.push({ url: previous + '/' + b[0].name, digest: b[0].digest });
