@@ -1,6 +1,6 @@
 // Only predefined titles travel over the wire. An enemy id resolves to the
 // same public name in every client, never to text from a save file.
-import { ENEMIES, BOSSES } from './data.js';
+import { ENEMIES, BOSSES } from './worlds/dwamptopia/content/data.js';
 
 export const titles = new Map([
   ['big_c', { name: 'Hiked the Big C', hint: 'Stand by the gold C on Charter Hill in Berkeley.', effect: '+8% speed · +5 defense', stats: { moveSpd: 0.08, def: 5 } }],

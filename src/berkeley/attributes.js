@@ -3,10 +3,10 @@ import {landmarkDetail,streetWindow} from './landmarkDetail.js';
 import {houseDistrict,sameHouse} from './houseDistricts.js';
 import {durantBuildings} from './durantBuildings.js';
 import {outline} from './outline.js';
-import {berkeleySignals} from './berkeleySignals.js';
-import {furnitureIndex,furnitureQuery} from './streetFurniture.js';
-import {plantingIndex,plantingQuery} from './planting.js';
-import {roadIndex,roadQuery} from './roadside.js';
+import {berkeleySignals} from '../worlds/earth/regions/us/berkeley/berkeleySignals.js';
+import {furnitureIndex,furnitureQuery} from '../worlds/earth/streets/streetFurniture.js';
+import {plantingIndex,plantingQuery} from '../worlds/earth/ecology/planting.js';
+import {roadIndex,roadQuery} from '../worlds/earth/streets/roadside.js';
 // The base tiles merge features by render height and discard original tags.
 // Only Dev retains bounded public source packets for subsequent visits.
 let archive;
@@ -16,7 +16,7 @@ export function visitEvidence(){
   return archive??=import('./arrivalEvidence.js').catch(()=>null);
 }
 import {Color} from 'three';
-import {nearbyFinish} from './architecture.js';
+import {nearbyFinish} from '../worlds/earth/architecture/architecture.js';
 import {identity} from './details.js';
 import {tenant} from './shops.js';
 

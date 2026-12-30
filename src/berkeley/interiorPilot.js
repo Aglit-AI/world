@@ -13,7 +13,7 @@ import {addBench} from '../benches.js';
 import {connectEntry} from './uscDoor.js';
 import {leaveyLanding} from './uscLeaveyPlans.js';
 import {bovardFoot} from './uscBovardPlans.js';
-import {streetBudget} from './streetBudget.js';
+import {streetBudget} from '../worlds/earth/streets/streetBudget.js';
 import {recordCost} from '../quality/index.js';
 import {openThreshold} from './openThreshold.js';
 import {scenicHost,scenicVenue} from './hewlettScenic.js';

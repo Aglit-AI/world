@@ -8,7 +8,7 @@
 import { G, emit, on } from '../core.js';
 import { t } from '../i18n.js';
 import { account } from '../account.js';
-import { HEROES } from '../data.js';
+import { HEROES } from '../worlds/dwamptopia/content/data.js';
 import { NET, cleanText } from '../net/protocol.js';
 import { keepName } from '../net/panel.js';
 

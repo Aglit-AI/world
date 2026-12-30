@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { G, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { recordTeleport } from '../teleportHistory.js';
-import { WAYPOINTS } from '../data.js';
+import { WAYPOINTS } from '../worlds/dwamptopia/content/data.js';
 import * as audio from '../audio.js';   // sfxOut may be missing in older audio.js: then travel is silent
-import { whyNot as homeWhyNot, goHome } from '../home/travel.js';
+import { whyNot as homeWhyNot, goHome } from '../worlds/dwamptopia/housing/home/travel.js';
 import { traveled, travelWait } from './cooldown.js';
 import { PF } from '../net/protocol.js';
 

@@ -1,10 +1,10 @@
-import { atWaypoint } from '../src/loadout.js';
+import { atWaypoint } from '../src/worlds/dwamptopia/equipment/loadout.js';
 import { installEdits, editsWelcome } from './edits.mjs';
 // World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { WOLF_COURT } from '../src/earth/lands.js';
+import { WOLF_COURT } from '../src/worlds/dwamptopia/geography/lands/lands.js';
 import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
@@ -17,31 +17,31 @@ import { advance } from '../src/daylight/clock.js';
 import { STRETCH, TURN } from '../src/daylight/blend.js';
 import { addHunts, huntTick, huntUnseat, huntWelcome } from './hunts.mjs';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
-import { addCarshiv, carshivWelcome } from '../src/carshiv/relay.js';
+import { addCarshiv, carshivWelcome } from '../src/worlds/dwamptopia/settlements/carshiv/relay.js';
 import { addRide, rideCard } from '../src/mount/relay.js';
-import { isOpen } from '../src/earth/shape.js';
-import { addShape, shapeCard } from '../src/shapes/relay.js';
+import { isOpen } from '../src/worlds/dwamptopia/geography/lands/shape.js';
+import { addShape, shapeCard } from '../src/worlds/dwamptopia/creatures/shapes/relay.js';
 import { addCarry, carryTick, carryWelcome } from '../src/carry/relay.js';
 import { addWilds, petCard, wildTick, wildUnseat, wildWelcome } from './wilds.mjs';
 import { addFit, fitCard } from '../src/wardrobe/relay.js';
 import { addGest, gestCard } from '../src/gestures/relay.js';
-import { addBikes, bikesWelcome } from '../src/riders/relay.js';
-import { addFoes, crownTaken, foesTick, foesUnseat } from '../src/worldboss/referee.js';
+import { addBikes, bikesWelcome } from '../src/worlds/dwamptopia/settlements/riders/relay.js';
+import { addFoes, crownTaken, foesTick, foesUnseat } from '../src/worlds/dwamptopia/battles/worldboss/referee.js';
 import { addHeals, healAct, healTick } from './heals.mjs';
 import { addHealer } from './healer.mjs';
-import { addCraft, gearBlow } from '../src/craft/referee.js';
+import { addCraft, gearBlow } from '../src/worlds/dwamptopia/equipment/craft/referee.js';
 import { addDuel, duelAct, duelCard, duelTick, endBout, settle } from './duel.mjs';
 import { addParry, counterRoom } from './parry.mjs';
-import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/invent/referee.js';
+import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/worlds/dwamptopia/equipment/invent/referee.js';
 import { addHours, hoursTick, hoursUnseat, hoursWelcome } from './hours.mjs';
-import { addTraps, trapTick, trapUnseat, trapWelcome } from '../src/trapping/referee.js';
-import '../src/trapping/animals.js';
-import { addTown, townTick, townUnseat, townWelcome } from '../src/townlife/referee.js';
+import { addTraps, trapTick, trapUnseat, trapWelcome } from '../src/worlds/dwamptopia/creatures/trapping/referee.js';
+import '../src/worlds/dwamptopia/creatures/trapping/animals.js';
+import { addTown, townTick, townUnseat, townWelcome } from '../src/worlds/dwamptopia/settlements/townlife/referee.js';
 import { addRaise, raiseAct, raiseFoe, raiseTick, raiseUnseat, raiseWelcome } from './raise.mjs';
 import { addWood, woodTick, woodWelcome } from './wood.mjs';
 import { addKevins, kevinTick, kevinUnseat, kevinWelcome } from './kevins.mjs';
 import { addStrays, strayTick, strayUnseat, strayWelcome } from './strays.mjs';
-import { addSea, seaStep, seaTick, seaUnseat, seaWelcome } from '../src/sea/referee.js';
+import { addSea, seaStep, seaTick, seaUnseat, seaWelcome } from '../src/worlds/dwamptopia/geography/sailing/referee.js';
 import { wallStep } from '../src/climb/referee.js';                      // over walls, never through them
 import { villageStep } from './walls.mjs';
 import { pushFor } from './push.mjs';

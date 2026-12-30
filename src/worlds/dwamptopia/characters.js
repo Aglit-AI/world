@@ -1,12 +1,12 @@
 // Character transformations are available only after entering Dream Land.
 import { G, emit, heroStats } from '../../core.js';
-import { HEROES } from '../../data.js';
-import { loadoutLock } from '../../loadout.js';
+import { HEROES } from './content/data.js';
+import { loadoutLock } from './equipment/loadout.js';
 import { registerCompanions } from '../../mount/perks.js';
 import { faceOf } from '../../anime/portraits.js';
-import { KINDS, KIND } from '../../shapes/kinds.js';
-import { cleanShape } from '../../shapes/ids.js';
-import { makeAvatar } from '../../shapes/avatar.js';
+import { KINDS, KIND } from './creatures/shapes/kinds.js';
+import { cleanShape } from './creatures/shapes/ids.js';
+import { makeAvatar } from './creatures/shapes/avatar.js';
 
 export function registerPerks() {
   registerCompanions(({ swift, wind, might, ward, song }) => [

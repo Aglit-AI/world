@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {lines as muni} from './railPaths.js';
+import {lines as muni} from '../worlds/earth/streets/railPaths.js';
 import {caltrainFeed} from './caltrainFeed.js';
 import {departures,boardMenu,profile,trainName,scheduled} from './caltrain.js';
 import {t,locale} from '../i18n.js';
 const lines={...muni,CT:caltrainFeed};
 import {guideway,routeFor} from './metroService.js';
-import {trainFade} from './railway.js';
+import {trainFade} from '../worlds/earth/streets/railway.js';
 import {saloon} from './saloon.js';
 
 const names={PH:'Powell–Hyde Cable Car',PM:'Powell–Mason Cable Car',CA:'California Cable Car',

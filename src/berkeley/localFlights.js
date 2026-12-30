@@ -8,9 +8,9 @@ import {guideLabel} from '../fieldLabels.js';
 import {activity,chance,season} from '../wildlife/activity.js';
 import {inArea,animalRow} from '../wildlife/distribution.js';
 import {terrain,niche} from '../wildlife/habitat.js';
-import {batch} from './campusWildlife.js';
+import {batch} from '../worlds/earth/regions/us/berkeley/campusWildlife.js';
 import {flightType,flightSize,flightModel,flightMotion} from './flightModel.js';
-import {landingPlanner,flightMembers,birdPose} from './birdLandings.js';
+import {landingPlanner,flightMembers,birdPose} from '../worlds/earth/ecology/birdLandings.js';
 
 const tau=Math.PI*2,span=compactGraphics?2:4;
 const smooth=k=>T.MathUtils.smoothstep(k,0,1);

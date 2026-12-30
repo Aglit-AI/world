@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { calmFace, roundLight, softBrows, warmMouth } from './look/faces.js';
-import { HEROES } from '../data.js';
+import { HEROES } from '../worlds/dwamptopia/content/data.js';
 import { registerCostume } from './vrmhero.js';
 import { softDotTexture } from '../toon.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, rng, tube, paintByPlace, cutHair, growIris } from './garments.js';

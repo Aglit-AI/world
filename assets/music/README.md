@@ -1,5 +1,7 @@
 # Music
 
+Dream World recordings (badlands, bell-mother, boss, fight, highlands, home, marsh and peak) and bell-mother.md live in ../worlds/dwamptopia/music/.
+
 Only approved regional recordings and the paid fight and boss cues are routed.
 The title and unscored areas share Where the Ferns Open. The Bell Mother uses the game's own instruments.
 The table records provenance. Archived files are kept intact and excluded from playback.

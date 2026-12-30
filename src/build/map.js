@@ -1,9 +1,9 @@
 // The shared map (BUILD.md): the start area's six home-lot plots and the stretches of open land that somebody shaped, all with the
 // home tools' operations. Open tiles are made on their first change; untouched land costs nothing.
 // Pure: no three.js, no DOM. The game and the server (server/build.mjs) run the same code, so a change means the same everywhere.
-import { createPlot, pack, unpack, W, D, VX, VZ, NV, NC, WHY } from '../home/plot.js';
+import { createPlot, pack, unpack, W, D, VX, VZ, NV, NC, WHY } from '../worlds/dwamptopia/housing/home/plot.js';
 import { TILES, FAR_START, tileNo, tilesNear, beside, naturalAt, keepFor } from './area.js';
-import { itemByType, ITEMS_HOME } from '../home/catalog.js';
+import { itemByType, ITEMS_HOME } from '../worlds/dwamptopia/housing/home/catalog.js';
 
 export const KIND = 'aglit-start-map', MAP_VERSION = 2;
 export const BUILD_LIMIT = Object.freeze({ undo: 40, rate: 20, burst: 40, bytes: 600000, rectCells: 40 * 40, open: 24, items: 80 });

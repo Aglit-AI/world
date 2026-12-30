@@ -3,10 +3,10 @@
 import { randomInt } from 'node:crypto';
 import { biomeAt, heightAt, isReserved, slopeAt } from '../src/core.js';
 import { ENEMY_STATES, HIT, HIT_KINDS } from '../src/net/protocol.js';
-import { Trees, kindFor } from '../src/wood/referee.js';
-import { WOOD } from '../src/wood/rules.js';
-import { TREES } from '../src/wood/trees.js';
-import { PROJECTS } from '../src/village/rules.js';
+import { Trees, kindFor } from '../src/worlds/dwamptopia/settlements/wood/referee.js';
+import { WOOD } from '../src/worlds/dwamptopia/settlements/wood/rules.js';
+import { TREES } from '../src/worlds/dwamptopia/settlements/wood/trees.js';
+import { PROJECTS } from '../src/worlds/dwamptopia/settlements/village/rules.js';
 import { pushFor } from './push.mjs';
 import { villageAt } from './village.mjs';
 

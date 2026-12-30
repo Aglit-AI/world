@@ -1,5 +1,5 @@
 import {credit,artTerms} from './artCredits.js';
-import {N} from './projection.js';
+import {N} from '../worlds/earth/geography/projection.js';
 // Geographic center and pedestrian viewing position are deliberately distinct.
 // Only the mounted mesh supplies the interaction. Routes work before tile load.
 export const outdoorArt={

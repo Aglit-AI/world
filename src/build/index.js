@@ -8,9 +8,9 @@ import { mayBuild, mayDestroy } from '../net/editors.js';
 // own house, and there its building tools. An extra like the homestead: if it fails to load, the game plays on.
 // =============================================================================
 import { itemCount, removeItem, G, TERRAIN, C, heightAt, waterDepthAt, patchAt, emit } from '../core.js';
-import { W, D, WHY } from '../home/plot.js';
-import * as tend from '../home/tend.js';
-import { goHome } from '../home/travel.js';
+import { W, D, WHY } from '../worlds/dwamptopia/housing/home/plot.js';
+import * as tend from '../worlds/dwamptopia/housing/home/tend.js';
+import { goHome } from '../worlds/dwamptopia/housing/home/travel.js';
 import * as stage from '../anime/env/stage.js';
 import { inArea, tileAt, tileNo, beside, numUnder } from './area.js';
 import { createMap, reasonOf, BUILD_LIMIT, KIND } from './map.js';

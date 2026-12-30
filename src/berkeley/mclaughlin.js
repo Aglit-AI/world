@@ -1,5 +1,5 @@
 import {buildCirculation} from '../submaps/buildCirculation.js';
-import {strips} from './glassOpenings.js';
+import {strips} from '../worlds/earth/architecture/glassOpenings.js';
 // McLaughlin Hall, east entrance. The transportation library is inside,
 // not a retail frontage. The portico proportions are a visual approximation.
 // https://dac.berkeley.edu/wayfinding/campus-buildings/mclaughlin-hall

@@ -1,9 +1,9 @@
 // Make an isolated specimen from the same geometry used for park flowers,
 // harvests, trees, shrubs, palms and the district's low vegetation.
 import * as T from 'three';
-import { GATHER, ITEMS } from './data.js';
+import { GATHER, ITEMS } from './worlds/dwamptopia/content/data.js';
 import { gardenForm } from './berkeley/gardenForms.js';
-import { gardenShrubs,plantId,inventoryTrees,thirdEvergreens } from './berkeley/plantIdentity.js';
+import { gardenShrubs,plantId,inventoryTrees,thirdEvergreens } from './worlds/earth/ecology/plantIdentity.js';
 export { plantGuide } from './plantNotes.js';
 import { miniature } from './berkeley/miniatures.js';
 
@@ -28,9 +28,9 @@ export async function plantFigure({id,form}) {
   if(id==='Ginkgo')return (await import('./berkeley/ginkgo.js')).ginkgoFigure(T);
   if(id==='London plane')return (await import('./berkeley/planes.js')).planeFigure();
   if(form==='marine'){
-    const {marineByName}=await import('./wildlife/marineLife.js');
+    const {marineByName}=await import('./worlds/ocean/life/marineLife.js');
     const spec=marineByName.get(id);
-    if(spec)return (await import('./wildlife/oceanFigure.js')).oceanPortrait(T,spec);
+    if(spec)return (await import('./worlds/ocean/life/oceanFigure.js')).oceanPortrait(T,spec);
   }
   if(id==='Coast live oak'||id==='Coast redwood'){
     const oak=id==='Coast live oak';
@@ -41,7 +41,7 @@ export async function plantFigure({id,form}) {
   const obj = new T.Group();
   const gather = GATHER.find(g => ITEMS[g.item]?.name === id);
   if (gather) {
-    const { makeProp } = await import('./world.js');
+    const { makeProp } = await import('./worlds/dwamptopia/geography/world.js');
     const prop = makeProp('gather',gather);
     // The pulsing prompt is separate from the stem and the fruit.
     for (const child of prop.children.slice(2)) child.visible=false;
@@ -70,7 +70,7 @@ export async function plantFigure({id,form}) {
     const { flower } = await import('./berkeley/parks.js');
     flower(id === 'Wild Daisy').mesh(obj);
   } else if (lower.has(id)) {
-    const { plant } = await import('./berkeley/plants.js');
+    const { plant } = await import('./worlds/earth/ecology/plants.js');
     const vertices = [], colors = [], solids = miniature();
     plant(0,0,.37,1,'garden',null,{
       ground:()=>0,put(){},

@@ -3,7 +3,7 @@
 // the player who moves that monster applies it. How much one monster or one hero can be pushed in a while is counted here,
 // for all players together, so nobody can push without end.
 import { STATUSES_NET } from '../src/net/protocol.js';
-import { heroPush, monsterPush } from '../src/push/rules.js';
+import { heroPush, monsterPush } from '../src/worlds/dwamptopia/battles/push/rules.js';
 
 const HOLDS = ['frozen', 'rooted'].map((id) => STATUSES_NET.indexOf(id)).filter((i) => i >= 0);
 

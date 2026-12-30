@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {lincolnBust} from './campanileLincoln.js';
 import {miniature} from './miniatures.js';
-import {towerFit} from './campusVisitFit.js';
+import {towerFit} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {box as solid,round} from '../climb/solids.js';
 
 export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};

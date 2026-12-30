@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {vehicles} from './roadVehicles.js';
+import {vehicles} from '../worlds/earth/streets/roadVehicles.js';
 import {locale} from '../i18n.js';
 
 // A single sheet for the cabin, including the actual sign faces and fabric.

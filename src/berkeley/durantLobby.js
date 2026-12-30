@@ -16,7 +16,7 @@
 // glass had one full-width stop on c622ddb4ba (debc4d279d screenshot set).
 import * as T from 'three';
 import {miniature} from './miniatures.js';
-import {durantAreas,trackDurantSlab} from './campusFloorMask.js';
+import {durantAreas,trackDurantSlab} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
 import {box as solid,createStore,createSolids} from '../climb/solids.js';
 
 const source='https://www.cavagnero.com/wp-content/uploads/2017/06/Mark-Cavagnero-UC-Berkeley-Durant-Hall-Ground-Floor-Plan.jpg';

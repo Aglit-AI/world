@@ -2,7 +2,7 @@
 // All mounts share the sculpt, including the dyed blanket and harness.
 import * as T from 'three';
 import {addOutline} from '../toon.js';
-import {paintMat,solid} from '../wildlife/body.js';
+import {paintMat,solid} from '../worlds/dwamptopia/creatures/wildlife/body.js';
 import {mass,tube,eyes,feather,move,mirror,lock,marks,plate} from '../wildlife/forms.js';
 
 const fur='#784433',dark='#39273a',chestnut='#a85c35',honey='#e6974d',cream='#fff2ce';

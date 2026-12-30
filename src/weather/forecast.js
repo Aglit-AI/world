@@ -7,7 +7,7 @@
 //   seasonOf(day)                -> { id, name, i, t }
 //   snowlineAt(day, hours)       -> metres above the sea where rain turns to snow
 // =============================================================================
-import { BIOMES } from '../data.js';
+import { BIOMES } from '../worlds/dwamptopia/content/data.js';
 
 export const SLOT_HOURS = 4;            // one stretch of weather: 4 game hours (4 to 10 real minutes)
 export const SEASON_DAYS = 6;           // each season lasts six game days

@@ -1,5 +1,5 @@
 import {galleryFit,hall} from './galleryPlans.js';
-import {atrium,fossilStations} from './campusVisitFit.js';
+import {atrium,fossilStations} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {t} from '../i18n.js';
 import {emit} from '../core.js';
 import {galleries,locationKey} from './atlas.js';

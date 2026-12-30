@@ -8,7 +8,7 @@
 // Retain the measured outline, split roof and terrain. Details including
 // window counts, turret cap, treads, fixtures and understory are estimates.
 import {box as solid} from '../climb/solids.js';
-import {surveyRoof} from './surveyRoof.js';
+import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
 
 const cast='#dfd0ac',stone='#f0e2c4',buff='#cdb994',shadow='#887458';
 const slate='#686766',sash='#484c47',iron='#303836',oak='#60402d',brass='#bf9650';

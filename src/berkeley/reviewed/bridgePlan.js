@@ -2,7 +2,7 @@ const plan={"route":"suspension","axis":[-0.09752692402296033,0.9952328868614722
 
 // Match the projected centre and north tower used by sites.js. The survey
 // axis is in a different frame. Keep the road visible beneath the minimap.
-import {projection} from '../projection.js';
+import {projection} from '../../worlds/earth/geography/projection.js';
 const frame=projection();
 frame.center(37.81975427,-122.47854393);
 const [x,z]=frame.position(37.825498105,-122.4792127566);

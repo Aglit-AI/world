@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { addOutline, disposeTree } from '../toon.js';
-import { paintMat, solid } from '../wildlife/body.js';
+import { paintMat, solid } from '../worlds/dwamptopia/creatures/wildlife/body.js';
 import { cleanLook } from './look.js';
 import { form, P, TAILS } from './form.js';
 

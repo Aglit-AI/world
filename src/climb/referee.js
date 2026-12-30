@@ -5,12 +5,12 @@
 // =============================================================================
 import { createStore, createSolids, through } from './solids.js';
 import { ROWS } from './static.js';
-import { ROWS as CHAPEL } from '../chapel/plan.js';
-import { ROWS as VIK } from '../vik/who.js';
-import { LIBRARY_ROWS } from '../rachel/who.js';
-import { ROWS as CAFE } from '../cafe/plan.js';
-import { itemByType } from '../home/catalog.js';
-import { solidsOf, topOf } from '../home/rules.js';
+import { ROWS as CHAPEL } from '../worlds/dwamptopia/settlements/chapel/plan.js';
+import { ROWS as VIK } from '../worlds/dwamptopia/settlements/vik/who.js';
+import { LIBRARY_ROWS } from '../worlds/dwamptopia/settlements/rachel/who.js';
+import { ROWS as CAFE } from '../worlds/dwamptopia/settlements/cafe/plan.js';
+import { itemByType } from '../worlds/dwamptopia/housing/home/catalog.js';
+import { solidsOf, topOf } from '../worlds/dwamptopia/housing/home/rules.js';
 
 export const readRow = ([k, x, z, a, b, yaw, lo, top, kind, ridge, rise]) => ({ x, z, ...(k ? { hx: a, hz: b, c: Math.cos(yaw), s: Math.sin(yaw) } : { r: a }), lo: lo === null ? -Infinity : lo, top: top === null ? Infinity : top, kind, ...(ridge === 'o' ? { dome: rise } : ridge ? { ridge, rise } : null) });
 const land = createStore(); for (const row of [...ROWS, ...CAFE, ...VIK, ...CHAPEL, ...LIBRARY_ROWS]) land.add(readRow(row));

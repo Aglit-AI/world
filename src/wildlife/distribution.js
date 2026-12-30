@@ -3,7 +3,7 @@ import {surveySites,amazonRow,amazonSurvey,faunaSurvey} from './amazonSurvey.js'
 import {regionalBirdCell,regionalBirdAreas} from './birdRanges.js';
 import {readPage} from '../speciesReader.js';
 import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows,taxonName,cubeCells} from './grid.js';
-import {lifeReference,fieldReference,colStart,fishIdentity,exactSpecies} from './life.js';
+import {lifeReference,fieldReference,colStart,fishIdentity,exactSpecies} from '../worlds/dwamptopia/creatures/wildlife/life.js';
 
 export function inArea(city,lat,lon){
   if(typeof city==='number')return cellAt(lat,lon)===city;
@@ -16,13 +16,13 @@ export function inArea(city,lat,lon){
 export async function animalRow(id,signal=new AbortController().signal){
   if(!/^catalog_[1-9]\d{0,10}$/.test(id))return;
   const num=Number(id.slice(8));
-  if(num>=1000000000&&num<colStart)return (await import('./seaCatalog.js')).seaRow(num,signal);
+  if(num>=1000000000&&num<colStart)return (await import('../worlds/ocean/life/seaCatalog.js')).seaRow(num,signal);
   if(num>=colStart){
     const saved=(await lifeReference(num,signal))?.[0];
     if(saved)return saved;
     return (await import('./nearby.js')).nearbyEvidence(num)?.row;
   }
-  const {marineById}=await import('./marineLife.js');
+  const {marineById}=await import('../worlds/ocean/life/marineLife.js');
   if(marineById.has(num))return marineById.get(num).row;
   const bucket=await readPage('animal-'+(num%64)+'.json',signal);
   const local=bucket.find(row=>row[0]===num);
@@ -42,7 +42,7 @@ export function gardenArea(scientific){
 // Look only at the exact name in the indexed OBIS catalogue. Reject
 // homonyms and conflicting classifications, even when the label matches.
 async function aquaticMatch(scientific,kingdom,family,signal){
-  const {seaSearch}=await import('./seaCatalog.js');
+  const {seaSearch}=await import('../worlds/ocean/life/seaCatalog.js');
   const stream=await seaSearch(scientific,signal);
   const batch=await stream.next();
   const matches=batch.filter(row=>row[1]===scientific);
@@ -149,29 +149,29 @@ export async function possibleAreas(id,scientific,signal){
     if(live&&live.row[1]===row[1]&&!cities.some(c=>inArea(c,live.city[1],live.city[2]))&&
        !cells.some(c=>cellAt(c.lat,c.lon)===cellAt(live.city[1],live.city[2])))cities.push(live.city);
   }
-  const marine=(await import('./marineLife.js')).marineByName.get(scientific);
+  const marine=(await import('../worlds/ocean/life/marineLife.js')).marineByName.get(scientific);
   if(marine){
     // Avoid thousands of simulated habitat circles when the real global
     // occurrence grid is available. Keep curated dive destinations.
-    const {bottomGrid}=await import('../berkeley/dives/ranges.js');
+    const {bottomGrid}=await import('../worlds/ocean/seafloor/ranges.js');
     const grid=marineCodes.length?null:await bottomGrid(signal).catch(()=>null);
     for(const key in grid){
       if(!grid[key].includes(marine.row[0]))continue;
       const lat=(Math.floor(key/1024)+.5)*180/1024-90,lon=(key%1024+.5)*360/1024-180;
       cells.push({name:'OBIS · '+lat.toFixed(2)+'°, '+lon.toFixed(2)+'°',lat,lon,radius:10,zoom:9,habitat:true});
     }
-    const {diveSites,divePin}=await import('../berkeley/dives/sites.js');
+    const {diveSites,divePin}=await import('../worlds/ocean/navigation/sites.js');
     for(const [key,name,lat,lon] of diveSites){
       if(marine.sites.includes(key)){const [a,b]=divePin(key,lat,lon);cells.push({name,lat:a,lon:b,radius:2.5,zoom:10,habitat:true})}
     }
   }
   if(row?.[5]==='Actinopterygii'){
-    const {schoolAreas}=await import('../berkeley/dives/ranges.js');
+    const {schoolAreas}=await import('../worlds/ocean/seafloor/ranges.js');
     cells.push(...await schoolAreas(scientific,signal).catch(()=>[]));
     const pair=await fishIdentity(row[0],signal).catch(()=>undefined);
     if(pair&&row[0]!==pair[0])cells.push(...await rangeCells(pair[0],signal).catch(()=>[]));
     const [{diveSites,divePin},sites]=await Promise.all([
-      import('../berkeley/dives/sites.js'),readPage('fin-sites.json',signal).catch(()=>null)
+      import('../worlds/ocean/navigation/sites.js'),readPage('fin-sites.json',signal).catch(()=>null)
     ]);
     for(const [key,name,lat,lon] of diveSites){
       if(sites?.[pair?.[1]??row[0]]?.includes(key)){const [a,b]=divePin(key,lat,lon);cells.push({name,lat:a,lon:b,radius:2.5,zoom:10,dive:key})}

@@ -10,7 +10,7 @@ import {coverDepth} from './valleyExtent.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {box as solid} from '../climb/solids.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 
 // OSM way 24221344 v35 (ODbL), also Overture 2026-12-16.0.
 // The source tile rounds the total to 15 m. Both roof pieces use

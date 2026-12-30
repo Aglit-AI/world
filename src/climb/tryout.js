@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { G, heightAt } from '../core.js';
 import * as player from '../player.js';
-import { VILLAGE } from '../data.js';
-import { WALLS, FENCES, HEDGES } from '../lanternrest.js';
+import { VILLAGE } from '../worlds/dwamptopia/content/data.js';
+import { WALLS, FENCES, HEDGES } from '../worlds/dwamptopia/geography/lanternrest.js';
 import { land, solids } from './index.js';
 import { surfaceOf } from './solids.js';
 

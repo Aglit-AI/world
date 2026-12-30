@@ -1,7 +1,7 @@
 // Personal paddock beside the shared barns. A display here never changes
 // another player's pens and is only built while its owner is visiting.
 import {G,heightAt} from '../core.js';
-import {FARM,nearFarm} from '../wildlife/pasture.js';
+import {FARM,nearFarm} from '../worlds/dwamptopia/creatures/wildlife/pasture.js';
 import {buildSlime} from '../pet/model.js';
 import { buildMount, mountLook } from './companion.js';
 

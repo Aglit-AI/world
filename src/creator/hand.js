@@ -4,8 +4,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt, on } from '../core.js';
-import * as tend from '../home/tend.js';
-import { OWN } from '../home/plot.js';
+import * as tend from '../worlds/dwamptopia/housing/home/tend.js';
+import { OWN } from '../worlds/dwamptopia/housing/home/plot.js';
 import { designId, creature } from './doc.js';
 import { kindOf } from './kinds.js';
 import { el, button } from './look.js';

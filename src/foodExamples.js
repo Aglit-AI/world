@@ -1,4 +1,4 @@
-import {roadLocation} from './berkeley/trafficWorld.js';
+import {roadLocation} from './worlds/earth/streets/traffic/trafficWorld.js';
 import {menuItem} from './foodRegistry.js';
 
 // These are examples from the 3D library, never a claim about a branch's menu.

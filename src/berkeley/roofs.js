@@ -1,5 +1,5 @@
 import {thirdParts} from './thirdEvergreens.js';
-import {gardenShrubs,plantId,thirdEvergreens} from './plantIdentity.js';
+import {gardenShrubs,plantId,thirdEvergreens} from '../worlds/earth/ecology/plantIdentity.js';
 import {ginkgoParts} from './ginkgo.js';
 import {planeParts} from './planes.js';
 import {crownRadius,treeHeight} from './crown.js';

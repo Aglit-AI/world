@@ -1,10 +1,10 @@
 // Local to Memorial Glade. Use the original machine and the park's instanced
 // slimes without registering a combat encounter or a networked Dream Land pet.
 import {G,emit} from '../core.js';
-import {makeMachine} from '../kevins/machine.js';
-import {ARC,MAKE,STAY,TONG,NAMES} from '../kevins/rules.js';
-import {makeCrowd} from '../kevins/crowd.js';
-import {tag,tagsDone} from '../kevins/tags.js';
+import {makeMachine} from '../worlds/dwamptopia/settlements/kevins/machine.js';
+import {ARC,MAKE,STAY,TONG,NAMES} from '../worlds/dwamptopia/settlements/kevins/rules.js';
+import {makeCrowd} from '../worlds/dwamptopia/settlements/kevins/crowd.js';
+import {tag,tagsDone} from '../worlds/dwamptopia/settlements/kevins/tags.js';
 import {createStore,round} from '../climb/solids.js';
 
 import {factorySite as site} from './gladeSite.js';

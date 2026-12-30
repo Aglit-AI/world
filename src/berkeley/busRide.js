@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {G} from '../core.js';
-import {vehicles} from './roadVehicles.js';
+import {vehicles} from '../worlds/earth/streets/roadVehicles.js';
 
 const local=new T.Vector3();
 export function busDoor(bus){return vehicles[bus.type][0]-1.34}

@@ -2,7 +2,7 @@
 import { G, on } from './core.js';
 import { approvedRecording } from './musicPlaces.js';
 import { regionTracker } from './musicRegions.js';
-import { bossSongActive } from './bossong.js';
+import { bossSongActive } from './worlds/dwamptopia/battles/bossong.js';
 
 const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.6, HUNT_QUIET = 30, RETRY = 20;
 // Owner-measured silent tails, in seconds. All cached elements keep native looping.
@@ -26,6 +26,7 @@ const repeatAt = {
   'regions/across-the-strait': 58.03,
   'regions/gallery-monsoon': 57.75,
 };
+const battleDir = new URL('../assets/worlds/dwamptopia/music/', import.meta.url);
 const ENTRY = { fight: 7.03, boss: 5.95 };
 let battleUntil = 0;
 const BATTLE = Object.assign(Object.create(null), { fight: true, boss: true });
@@ -131,7 +132,7 @@ function requestTrack(ac, out, name) {
   t.timer = setTimeout(fail, 20000);
   el.loop = true;
   el.preload = 'auto';
-  el.src = new URL(name + '.m4a', DIR).href;
+  el.src = new URL(name + '.m4a', BATTLE[name] ? battleDir : DIR).href;
   el.load();
 }
 

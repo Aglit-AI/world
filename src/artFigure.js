@@ -44,7 +44,7 @@ async function originalSizes(entry,model) {
   if (entry.sizes) return entry.sizes;
   if (model!=='andesco'||!entry.destination?.center) return {};
   const [{localArtBatches},{projection}]=await Promise.all([
-    import('./berkeley/artLibrary.js'),import('./berkeley/projection.js')
+    import('./berkeley/artLibrary.js'),import('./worlds/earth/geography/projection.js')
   ]);
   const frame=projection();
   frame.center(...entry.destination.center);
@@ -243,7 +243,7 @@ async function build(entry, kit) {
       return carvePowell(T,parent,true);
     }
     case 'stanford-memorial-mosaic': {
-      const { churchWall } = await import('./berkeley/stanford.js');
+      const { churchWall } = await import('./worlds/earth/regions/us/stanford/stanford.js');
       // The original tesserae, windows and arches on one section of wall.
       block(0,12.3,.68,24,8.5,.91,0xe4b881);
       for (const z of [0,1]) kit.tri([-12,16.5,z],[0,22.1,z],[12,16.5,z],0xe4b881);

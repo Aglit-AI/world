@@ -10,8 +10,8 @@
 // Silent until unlock() runs inside a user gesture; never throws without WebAudio.
 // =============================================================================
 import { G, on, clamp, clamp01, makeRng, hashStr } from './core.js';
-import { BIOMES, SCALES, MUSIC_CUES, BOSSES, HEROES, HERO_IDS } from './data.js';
-import { weaponTypeOf } from './arms.js';
+import { BIOMES, SCALES, MUSIC_CUES, BOSSES, HEROES, HERO_IDS } from './worlds/dwamptopia/content/data.js';
+import { weaponTypeOf } from './worlds/dwamptopia/equipment/arms.js';
 import { song, hush } from './song.js';
 import { initBarks, voicesOn } from './barks.js';
 

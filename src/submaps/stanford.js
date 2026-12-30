@@ -1,5 +1,5 @@
 import {t} from '../i18n.js';
-import {sanctuaryLayout,portalOffsets,tenWalk,court170} from '../berkeley/stanford.js';
+import {sanctuaryLayout,portalOffsets,tenWalk,court170} from '../worlds/earth/regions/us/stanford/stanford.js';
 
 // North portal midpoint, east along the facade, south toward the altar.
 // © OpenStreetMap contributors via OpenFreeMap 14/2631/6352, 2026-12-20.

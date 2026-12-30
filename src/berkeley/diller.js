@@ -5,7 +5,7 @@
 // https://www.sfgate.com/entertainment/article/UCSF-s-Diller-Building-better-inside-than-out-3296397.php
 // The band extents, panel colours and bay widths are artist estimates.
 // No photographs or captured textures embedded.
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {winding} from './shops.js';
 
 export const labFront={height:25,floor:5.15,pitch:4.8,wrap:14.6,stone:23.8,office:32.5};

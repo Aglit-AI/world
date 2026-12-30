@@ -2,15 +2,15 @@
 // Every material has a source and a use; every weapon, armour piece, tool, food and potion a recipe; the first ones come from ore and the
 // first camp; wear lasts as long as table.js promises; repairs cost less than making new; the server's referee cannot be talked into anything.
 import { readFileSync } from 'node:fs';
-import * as D from '../data.js';
-import * as H from '../huntdata.js';
-import * as P from '../gearparts.js';
-import { WEAR, TOOLS, weaponLife, blowSeconds, armourStep, refundOf, repairOf } from './table.js';
-import { FOUND, FIRST, costOf, isStarter } from './recipes.js';
-import { ROAM_PARTS } from './wildparts.js';
-import { addCraft, gearBlow, OVER } from './referee.js';
+import * as D from '../worlds/dwamptopia/content/data.js';
+import * as H from '../worlds/dwamptopia/creatures/huntdata.js';
+import * as P from '../worlds/dwamptopia/equipment/gearparts.js';
+import { WEAR, TOOLS, weaponLife, blowSeconds, armourStep, refundOf, repairOf } from '../worlds/dwamptopia/equipment/craft/table.js';
+import { FOUND, FIRST, costOf, isStarter } from '../worlds/dwamptopia/equipment/craft/recipes.js';
+import { ROAM_PARTS } from '../worlds/dwamptopia/equipment/craft/wildparts.js';
+import { addCraft, gearBlow, OVER } from '../worlds/dwamptopia/equipment/craft/referee.js';
 P.useHuntTables(H);
-const { sourceOf } = await import('../gearsource.js');
+const { sourceOf } = await import('../worlds/dwamptopia/equipment/gearsource.js');
 let bad = 0, good = 0; const ok = (name, yes, why = '') => { if (yes) good++; else { bad++; console.log('  FAIL ' + name + (why ? ': ' + why : '')); } };
 const none = (name, list) => ok(name, !list.length, list.slice(0, 12).join(', '));
 
@@ -27,7 +27,7 @@ none('every material has a source', [...mats].filter((id) => !sourceOf(id)));
 none('every material has a use', [...mats].filter((id) => !uses[id]));
 none('no material is unknown to the game', [...mats].filter((id) => !D.ITEMS[id] && P.matName(id) === id));
 // the animals that load late: their files need three.js, so their ids are read as text
-const late = ['first', 'second', 'third'].flatMap((f) => [...readFileSync(new URL('../wildlife/wild/' + f + '.js', import.meta.url), 'utf8').matchAll(/(?:drop|rare): \{ id: '([a-z_]+)'/g)].map((m) => m[1]));
+const late = ['first', 'second', 'third'].flatMap((f) => [...readFileSync(new URL('../worlds/dwamptopia/creatures/wildlife/wild/' + f + '.js', import.meta.url), 'utf8').matchAll(/(?:drop|rare): \{ id: '([a-z_]+)'/g)].map((m) => m[1]));
 none('the forge knows what every wild animal leaves', late.filter((id) => !ROAM_PARTS[id] && !D.ITEMS[id]));
 
 // ---- recipes

@@ -9,7 +9,7 @@ import {bookSpines} from './bookSpines.js';
 import * as T from 'three';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
-import {atrium} from './campusVisitFit.js';
+import {atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {axis,mouth,clear,lift,ids,rise,stairs,publicPCs,carrels,stationZ,groupBays,groupFront,groupClear} from './koshlandPlan.js';
 const cream=0xe4dfcf,bronze=0x504844,oak=0x965236,steel=0x657579,rail=0x3a4446;
 const paper=0xf4ead3,green=0x33534d;

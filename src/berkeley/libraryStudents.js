@@ -7,11 +7,11 @@
 // Historical exhibit in the modeled gallery, March–August 2026.
 // https://update.lib.berkeley.edu/2026/02/18/brown-gallery-exhibit-the-etruscans-uncovered-the-phoebe-a-hearst-collection-at-uc-berkeley/
 import {G,C} from '../core.js';
-import {NPCS,DIALOGUES} from '../data.js';
+import {NPCS,DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 import {dressStudent} from './studentLooks.js';
 import {engineeringReaders} from './engineeringReaders.js';
 import {unionReaders} from './unionReaders.js';
-import {campusReaders} from './campusReaders.js';
+import {campusReaders} from '../worlds/earth/regions/us/berkeley/campusReaders.js';
 import {gardnerWalker} from './gardnerWalker.js';
 
 // Locations use the same metric frame as the playable floor, never street grade.

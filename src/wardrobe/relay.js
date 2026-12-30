@@ -8,8 +8,8 @@
 //   down  fit { p, l?, w?, f? }   to everybody else; a newcomer finds the same in the player's card as ft { l, w, f }
 // Everything is checked here again and nothing in it has any effect on fights, drops or money. No free text is passed on.
 // =============================================================================
-import { HERO_IDS } from '../data.js';
-import { SHAPES, WRAPS, ELEMENT_TINT } from '../gearparts.js';
+import { HERO_IDS } from '../worlds/dwamptopia/content/data.js';
+import { SHAPES, WRAPS, ELEMENT_TINT } from '../worlds/dwamptopia/equipment/gearparts.js';
 import { FISH_BY_ID } from '../fishing/fish.js';
 import { cleanLook } from './look.js';
 

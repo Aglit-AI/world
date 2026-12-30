@@ -5,11 +5,11 @@
 // =============================================================================
 import * as THREE from 'three';
 import { heightAt, patchAt } from '../core.js';
-import { itemByType } from '../home/catalog.js';
-import { solidsOf, scaleOf, topOf } from '../home/rules.js';
+import { itemByType } from '../worlds/dwamptopia/housing/home/catalog.js';
+import { solidsOf, scaleOf, topOf } from '../worlds/dwamptopia/housing/home/rules.js';
 import { addSource } from '../climb/index.js';
-import { KitSet, kitHas } from '../home/kitset.js';
-import { build, join, tintOf, GROWS } from '../home/pieces.js';
+import { KitSet, kitHas } from '../worlds/dwamptopia/housing/home/kitset.js';
+import { build, join, tintOf, GROWS } from '../worlds/dwamptopia/housing/home/pieces.js';
 
 const TURN = Math.PI / 8, UP = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 /** World height of the foot of a record on tile t. */

@@ -1,7 +1,7 @@
 // Reviewed ten-storey survey fit. Geometry in metres, with analytic contacts
 // for each external wall, roof tier and entrance stair. Reuse district batches.
 import * as T from 'three';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {box as solid,doorLeaf} from '../climb/solids.js';

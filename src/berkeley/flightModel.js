@@ -2,8 +2,8 @@
 // flight path. The same mirrored wing joint as the tower falcons moves the
 // primaries and their normals in the existing instanced wildlife material.
 import {Float32BufferAttribute} from 'three';
-import {sculpt} from './campusWildlife.js';
-import {wildlifeSpecies} from './wildlifeModels.js';
+import {sculpt} from '../worlds/earth/regions/us/berkeley/campusWildlife.js';
+import {wildlifeSpecies} from '../worlds/earth/ecology/wildlifeModels.js';
 import {dimensions} from '../animalScale.js';
 
 import {birdColors,canFly,wingChord} from '../wildlife/birdTraits.js';

@@ -1,5 +1,5 @@
-import {trackMlkSlab} from './campusFloorMask.js';
-import {floorBatch} from './floorFinish.js';
+import {trackMlkSlab} from '../worlds/earth/regions/us/berkeley/campusFloorMask.js';
+import {floorBatch} from '../worlds/earth/architecture/floorFinish.js';
 import {buildDining} from './mlkDining.js';
 import {dining,games} from './mlkPlan.js';
 import {LANTERN} from '../anime/look/palette.js';

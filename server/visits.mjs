@@ -5,7 +5,7 @@
 // Nothing of it is kept: it is forgotten when its owner leaves the room.
 import { randomInt } from 'node:crypto';
 import { HOME_LOT, heightAt } from '../src/core.js';
-import { createPlot } from '../src/home/plot.js';
+import { createPlot } from '../src/worlds/dwamptopia/housing/home/plot.js';
 import { NET, PF, CODE_ALPHABET, encodeSnapshot, cleanCode, cleanText } from '../src/net/protocol.js';
 
 /** guests: at once in one house (everybody else a world holds) · bytes/part: the largest house record and one piece of it

@@ -6,7 +6,7 @@ import {t,number,locale} from './i18n.js';
 import {readPage,listPage,detail} from './speciesReader.js';
 import {taxonName,synonyms,cellAt} from './wildlife/grid.js';
 import {nearbySpecies} from './localSpecies.js';
-import {prefixSearch,colStart} from './wildlife/life.js';
+import {prefixSearch,colStart} from './worlds/dwamptopia/creatures/wildlife/life.js';
 import {guideLabel} from './fieldLabels.js';
 import {menuIcon} from './worldMenu.js';
 import {speciesPager} from './speciesPager.js';
@@ -422,7 +422,7 @@ export function nativeGuide(host,state,point,openRegion) {
           const offset=target*size;
           if(globalBook){
             const cursor=sea?
-              await (await import('./wildlife/seaCatalog.js')).seaSearch(q,signal,area==='sea-local'?point:null,positions[target]):
+              await (await import('./worlds/ocean/life/seaCatalog.js')).seaSearch(q,signal,area==='sea-local'?point:null,positions[target]):
               await prefixSearch(q,signal,positions[target]);
             chunk=await cursor.next();
             if(signal.aborted)return;

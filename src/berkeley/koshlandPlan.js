@@ -1,7 +1,7 @@
 // 2101 VLSB. North-door frame, metres. Estimated registration, not a survey.
 // https://guides.lib.berkeley.edu/Bioscience-Tour (plan revised 2018-08-20)
 // F2 of VLSB is the library's entry level. Its mezzanines are NOT VLSB F3.
-import {atrium} from './campusVisitFit.js';
+import {atrium} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 export const librarySource='https://libapps.s3.amazonaws.com/accounts/20577/images/biosplan.png';
 export const mouth=atrium.opening-atrium.h,axis=atrium.lead+atrium.r,clear=3.6;
 export const ids=['2','LM','UM'],rise=3.38;

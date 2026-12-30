@@ -7,7 +7,7 @@ import {artworks,registerCampusArt} from './publicArt.js';
 import {facultyGlade,facultyGladeWorks} from './facultyGlade.js';
 import {miniature} from './miniatures.js';
 import {shopSigns} from './signs.js';
-import {waterDetail} from './waterDetail.js';
+import {waterDetail} from '../worlds/earth/water/waterDetail.js';
 
 export function addNorthside({city,ground,offset,store,points,trees,survey}){
   const mark=(name,x,z)=>{

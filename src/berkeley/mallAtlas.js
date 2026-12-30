@@ -13,7 +13,7 @@ export async function mallDestinations(){
     import('./mallTaipei.js').then(m=>m.mallTaipei),
     import('./mallSeoul.js').then(m=>m.mallSeoul),
     import('./visits/q6074378_2833_6564.js').then(({spectrum})=>({...directoryDestination(spectrum),yaw:spectrum.yaw})),
-    import('./stanfordWalkMap.js').then(m=>directoryDestination(m.walk)),
+    import('../worlds/earth/regions/us/stanford/stanfordWalkMap.js').then(m=>directoryDestination(m.walk)),
     import('./mallDirectories.js').then(m=>m.directories.map(directoryDestination))
   ]);
   const items=modules.pop().value||[];

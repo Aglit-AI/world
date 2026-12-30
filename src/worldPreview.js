@@ -3,16 +3,16 @@
 import {drawingEntries,installDrawings} from './berkeley/previewParts.js';
 const poolFile='berkeley/memorialPool.js',seatFile='berkeley/poolSeats.js';
 const renderers=new Map([
-  ['src/berkeley/streetPilot.js','berkeley/streetPilot.js'],
+  ['src/worlds/earth/streets/streetPilot.js','worlds/earth/streets/streetPilot.js'],
   ['src/'+poolFile,poolFile],
   ['src/'+seatFile,seatFile],
-  ['src/berkeley/waterDetail.js',poolFile],
-  ['src/berkeley/roadside.js','berkeley/roadside.js'],
-  ['src/berkeley/streetNames.js','berkeley/roadside.js'],
-  ['src/berkeley/streetRegions.js','berkeley/roadside.js'],
-  ['src/berkeley/facadeAppearance.js','berkeley/facadeAppearance.js'],
-  ['src/berkeley/plants.js','berkeley/plants.js'],
-  ['src/berkeley/crown.js','berkeley/plants.js']
+  ['src/worlds/earth/water/waterDetail.js',poolFile],
+  ['src/worlds/earth/streets/roadside.js','worlds/earth/streets/roadside.js'],
+  ['src/berkeley/streetNames.js','worlds/earth/streets/roadside.js'],
+  ['src/worlds/earth/streets/streetRegions.js','worlds/earth/streets/roadside.js'],
+  ['src/worlds/earth/architecture/facadeAppearance.js','worlds/earth/architecture/facadeAppearance.js'],
+  ['src/worlds/earth/ecology/plants.js','worlds/earth/ecology/plants.js'],
+  ['src/berkeley/crown.js','worlds/earth/ecology/plants.js']
 ]);
 async function changes(from,to,readOnly=false){
   const response=await fetch('/dev/log',{cache:'no-store',...(readOnly?{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'}:{}),signal:AbortSignal.timeout(5000)});
@@ -100,16 +100,16 @@ async function install(file,url,state){
   if(room){
     if(typeof m[room]!=='function')return false;
     state[room]=m[room]; // Only the next entry uses the new factory.
-  }else if(file==='berkeley/streetPilot.js'){
+  }else if(file==='worlds/earth/streets/streetPilot.js'){
     if(!['streetPilot','akihabaraStorefronts','operaStorefronts'].every(
       name=>typeof m[name]==='function'&&m[name].constructor.name==='Function'))return false;
     state.storefronts=m;state.storefrontId=url.split('/')[2];
-  }else if(file==='berkeley/facadeAppearance.js'){
+  }else if(file==='worlds/earth/architecture/facadeAppearance.js'){
     if(typeof m.decode!=='function'||Object.keys(m).length!==1)return false;
     state.facadeDecode=m.decode;state.facadeId=url.split('/')[2];
-  }else if(file==='berkeley/plants.js'&&typeof m.plant==='function'&&typeof m.plantRadius==='function'){
+  }else if(file==='worlds/earth/ecology/plants.js'&&typeof m.plant==='function'&&typeof m.plantRadius==='function'){
     state.plants=m;state.streetId=url.split('/')[2];state.revision++;
-  }else if(file==='berkeley/roadside.js'&&typeof m.furnish==='function'){
+  }else if(file==='worlds/earth/streets/roadside.js'&&typeof m.furnish==='function'){
     state.roadside=m;state.streetId=url.split('/')[2];state.revision++;
   }else return false;
   return true;
@@ -190,7 +190,7 @@ export function observeBuild(){
     return query.has('qaVersion')||query.get('qaFixed')==='1';
   };
   const pinned=fixedReview();
-  const sheets=new Map(['src/ui.css','src/entry.css','src/huntui.css'].map(file=>[file,initial]));
+  const sheets=new Map(['src/ui.css','src/entry.css','src/worlds/dwamptopia/creatures/huntui.css'].map(file=>[file,initial]));
   let scanned,timer,busy=false,nextAt=0,styles=initial,result='';
   const schedule=()=>{timer=setTimeout(check,Math.max(0,nextAt-performance.now()))};
   async function check(){

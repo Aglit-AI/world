@@ -115,8 +115,8 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
   if (kind === 'plant' && Number.isSafeInteger(entry.catalog)) {
     const {hasPlantFigure,plantFigure}=await import('./plantFigure.js');
     if(hasPlantFigure(id))return plantFigure(entry);
-    const { lifeReference,exactSpecies }=await import('./wildlife/life.js');
-    let row=entry.form==='marine'?(await (await import('./wildlife/seaCatalog.js')).seaRow(entry.catalog,signal)):(await lifeReference(entry.catalog,signal))?.[0];
+    const { lifeReference,exactSpecies }=await import('./worlds/dwamptopia/creatures/wildlife/life.js');
+    let row=entry.form==='marine'?(await (await import('./worlds/ocean/life/seaCatalog.js')).seaRow(entry.catalog,signal)):(await lifeReference(entry.catalog,signal))?.[0];
     if(!signal.aborted&&(row?.[1]!==id||row[4]!=='plant'))row=await exactSpecies(id,'Plantae',signal);
     if(row?.[1]===id&&row[4]==='plant'&&!signal.aborted)return (await import('./wildlife/illustration.js')).illustrate(row,signal);
   }
@@ -130,7 +130,7 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
       row=await animalRow(id,signal);
     }
     if(!row&&entry.taxon&&!signal.aborted){
-      const {exactSpecies}=await import('./wildlife/life.js');
+      const {exactSpecies}=await import('./worlds/dwamptopia/creatures/wildlife/life.js');
       const candidate=await exactSpecies(entry.taxon,'Animalia',signal);
       if(candidate&&'catalog_'+candidate[0]===id)row=candidate;
     }
@@ -139,7 +139,7 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     return signal.aborted ? null : illustrate(row,signal,!!entry.compact);
   }
   if (/^stray_[012]$/.test(id)) {
-    const { makeFigure } = await import('./strays/figure.js');
+    const { makeFigure } = await import('./worlds/dwamptopia/settlements/strays/figure.js');
     const model = makeFigure(Number(id.slice(-1)));
     model.update(.016, { x:0, y:0, z:0, yaw:0, act:id==='stray_0'?'stand':'sit', k:0, v:0, vy:0, s:-1, n:0, ground:true }, {floor:() => 0});
     return { obj:model.root, free:() => model.dispose() };
@@ -177,9 +177,9 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
   }
   if (entry.makeGeometry || def || id.startsWith('campus_') || id === 'dog' || id === 'cat' || id === 'bird') {
     const THREE = await import('three');
-    const { wildlifeModel, peregrine } = await import('./berkeley/wildlifeModels.js');
+    const { wildlifeModel, peregrine } = await import('./worlds/earth/ecology/wildlifeModels.js');
     const geo = entry.makeGeometry ? entry.makeGeometry() : def ? wildlifeModel(def) : id === 'campus_peregrine_falcon' ? peregrine() :
-      (await import('./berkeley/campusPets.js')).campusPetGeometry(id);
+      (await import('./worlds/earth/regions/us/berkeley/campusPets.js')).campusPetGeometry(id);
     if (!geo) return null;
     const Material = entry.closeUp ? THREE.MeshToonMaterial : THREE.MeshStandardMaterial;
     const paint = new Material({ vertexColors:true });
@@ -187,9 +187,9 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     if(!entry.makeGeometry)obj.scale.setScalar(def?.size??1);
     return { obj, free() { geo.dispose(); paint.dispose(); } };
   }
-  const { KIND } = await import('./wildlife/kinds.js');
+  const { KIND } = await import('./worlds/dwamptopia/creatures/wildlife/kinds.js');
   if (Object.hasOwn(KIND, id)) {
-    const { makeKit, assemble } = await import('./wildlife/body.js');
+    const { makeKit, assemble } = await import('./worlds/dwamptopia/creatures/wildlife/body.js');
     const kit = makeKit(KIND[id]), pet = assemble(KIND[id], kit, true);
     pet.shadow.visible = false;
     return { obj:pet.root, free() {

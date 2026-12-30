@@ -3,7 +3,7 @@ import {prepareTower,towerStory} from './monumentTalk.js';
 // Every query describes the simulated location, never the device's location.
 // Keep observations aggregated and never copy observation photos or audio.
 import {G} from '../core.js';
-import {fauna} from './fauna.js';
+import {fauna} from '../worlds/earth/ecology/fauna.js';
 import {conditions} from '../wildlife/activity.js';
 import {population} from './population.js';
 import {canFly} from '../wildlife/birdTraits.js';
