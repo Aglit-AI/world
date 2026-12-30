@@ -436,6 +436,8 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       o(-.23,1.89,.21,.206,.273,.083,D,-.3);
       for(let j=0;j<5;j++)arc([[-.47,2.21-.103*j,.16],[-.32,2.17-.098*j,.32],[.011,2.09-.09*j,.228]],.029,M);
       arc([[.04,1.84,.244],[.29,1.47,.35],[-.16,1.22,.25],[.07,.85,.179]],.073,D);contact(0,0,1.36,1.1,2.47);
+      // The trailing shin and raised foot extend past the plinth.
+      contact(.79,-.695,.32,.755,1.27,-.53);
       break;
     }
     case 'slovenia-satir': {

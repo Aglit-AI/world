@@ -12,7 +12,8 @@ Explore real cities, oceans and space, or enter Dwamptopia for the original isla
 | Work on macOS or Windows | [Desktop](packages/desktop) |
 | Change multiplayer, accounts or saves | [Server](packages/server) |
 | Change the public address or edge routing | [Infrastructure](packages/infra) |
-| Build native releases | [Release jobs](packages/native) and the [shared Apple project](packages/apple) |
+| Open the shared iOS and macOS Xcode project | [Apple](packages/apple) |
+| Set versions, build, sign or upload apps | [Native release pipelines](packages/native) |
 | Find a design or workflow | [Guides](docs) and [agent instructions](AGENTS.md) |
 
 Run `npm start` at the repository root, then open http://127.0.0.1:8080/. Run `npm run check` for the game data, systems, hunts and module checks. Neither command requires an install step.

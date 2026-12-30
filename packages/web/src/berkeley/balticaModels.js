@@ -813,6 +813,8 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       paving(8.719,3.449,.163,grey);
       block(0,.227,0,8.561,.135,3.156,shade);
+      contact(0,0,8.719,3.449,.163);
+      contact(0,0,8.561,3.156,.2945);
       for(let k of sides){
         turn(t,0,0,-k*.137);
         bed(k*2.063,0,4.128,.721,4.989,c);

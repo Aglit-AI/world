@@ -330,7 +330,8 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'hanse-brahms':{
     const c=0x975d50;
-    B(0,.14,0,2.04,.28,2.04,0x77493f);B(0,1.19,0,1.82,1.82,1.82,c);
+    // Embed the plinth 4 cm on the sloping plaza, keeping its top at 28 cm.
+    B(0,.12,0,2.04,.32,2.04,0x77493f);B(0,1.19,0,1.82,1.82,1.82,c);
     repeat(4,(i,a)=>{
       frame(0,0,a);
       O(0,1.28,.91,.37,.51,.11,0xaa7263);

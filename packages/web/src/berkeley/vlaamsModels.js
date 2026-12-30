@@ -827,6 +827,7 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       slab(0,0,.881,.79,.121,bluestone);
       block(0,.238,0,.813,.241,.722,slate);
+      contact(0,0,.813,.722,.238+.241/2);
       glyphs('PAPAGENO',0,.233,.365,.086,lightStone);
       oval(0,.367,.004,.351,.049,.309,d);
       for(let k of sides){
