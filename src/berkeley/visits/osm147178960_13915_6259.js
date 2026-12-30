@@ -87,9 +87,16 @@ export function southMuseum(T,coarse){
   // The north return uses the far portal visible in the embassy view.
   // Its internal arrangement, back offices and fittings are inferred.
   const floorN=3.52,ceilingN=8.04;
-  const northPlan={id:'north',building:'osm2531488630_13915_6259',revision:1,
+  const northPlan={id:'north',building:'osm2531488630_13915_6259',revision:2,
     y:floorN,source,trainingEligible:false,confidence:'inferred',floorLabel:'North hall',
     rooms:[],features:[],doors:[[68.23,-41,2.4,0],[71.77,-41,2.4,0]],furniture:[]};
+  // Both halls face local +Z. The two doorways in each are separated
+  // by a solid pier, so each exit uses the centre of its own opening.
+  function courtExit(plan,index,id,name){
+    const [x,z]=plan.doors[index];
+    (plan.doorIds??=plan.doors.map(()=>null))[index]=id;
+    plan.features.push({id,entryId:id,kind:'exit',name,x,z,outdoors:true,to:[]});
+  }
   solid(74.5,-49.5,21,17,-10,floorN,cream);
   solid(74.5,-49.5,21,17,ceilingN,26,ivory);
   solid(84.82,-49.5,.36,17,floorN,ceilingN,cream);
@@ -184,7 +191,11 @@ export function southMuseum(T,coarse){
   plans[2].doors.push([-95,-55,0,4]);
   room(2,'Entrance hall',-95,-65,25,24);
   for(const x of entry)plans[2].doors.push([x,-41,2.4,0]);
-  plans[2].features.push({id:'court',kind:'exit',name:'Museum stairs',x:-82.5,z:-41,outdoors:true,to:[]});
+  courtExit(northPlan,0,'north-court-1','North stairs');
+  courtExit(northPlan,1,'north-court-2','North stairs');
+  plans[2].revision=2;
+  courtExit(plans[2],1,'court','Museum stairs');
+  courtExit(plans[2],2,'court-2','Museum stairs');
   // Rose stone piers and recessed round-headed panels. The relief
   // motifs use layered hills, with no invented portrait or lettering.
   for(const [n,x] of [[0,-91],[1,-85.5],[2,-80],[3,-74.5]]){
@@ -459,5 +470,9 @@ export function southMuseum(T,coarse){
     return {name:'Korean Revolution Museum · South wing',plans,id:plan.id,x,z,planAngle:-yaw,
       room:room.name,orientation:'Court entrance below',obstacles:[]};
   }
-  return {root,contacts,follow,mapAt};
+  const publicEntrances=[...entry,68.23,71.77].map(u=>{
+    const [x,z]=world(u,-41);
+    return {x,z,normal:yaw};
+  });
+  return {root,contacts,follow,mapAt,publicEntrances};
 }

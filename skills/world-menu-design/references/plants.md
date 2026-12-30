@@ -1,5 +1,7 @@
 # Plants and wildlife in the Journal
 
+**Choose a real local plant for every planting (Allen, 2026-12-29).** On new work and revisits, replace temporary trees and shrubs with the best plausible real local species, including cultivated ornamentals. Use site evidence and habitat, record confidence privately and model distinctive branching, foliage, pruning and scale. Register reusable plant types with stable IDs. Keep inferred visual choices separate from verified specimen records. Generic substitutes fail review even when the species is uncertain. Include this in every handoff.
+
 Sources checked 26 December 2026. Keep the species, the regional record and the individual planting separate. A nearby sighting can support a regional example. A mapped specimen needs its own identification. Retain the saved plant key when adding a scientific name or alias.
 
 ## Tiputini, Ecuador

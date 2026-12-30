@@ -2,7 +2,7 @@
 // 24560220, 75047256091, 540395240. Satellite footprints, Korea magazine
 // Nov 2013 PDF p17, Mar 2014 p20 and Sep 2019 p15. Building assignments,
 // subdivisions, heights and recreation equipment positions are inferred.
-import {theatrePlanting as plant} from './theatrePlanting.js';
+import {islandPlanting as plant} from './pyongyangPlanting.js';
 export const anchor=[1232.04,-1197.22];
 const yaw=-Math.atan2(.6,.8),pi=Math.PI,tau=2*pi;
 const at=(x,z)=>[1119+.8*x-.6*z,-881+.6*x+.8*z];
@@ -221,6 +221,14 @@ export function garden(T,ground){
   return root;
 }
 export function build(T,coarse){
+  const publicEntrances=[],rings=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
+  function outline(l,t,r,b){
+    rings.push([at(l,t),at(r,t),at(r,b),at(l,b)]);
+  }
   const root=new T.Group(),blocks=[],V=T.Vector3,rooms=[],doors=[],features=[],furniture=[];
   root.name='Rungra · North court';
   root.position.set(1119,0,-881);root.rotation.y=yaw;
@@ -255,7 +263,7 @@ export function build(T,coarse){
   const glass=0x49758a,teal=0x438e92,slate=0x486785,wood=0x8a5a42;
   const plans=[],tri=[];
   const plan=(id,floorLabel,source)=>{
-    const data={id,building:'rungra-north-'+id,revision:1,estimated:true,trainingEligible:false,
+    const data={id,building:'rungra-north-'+id,revision:2,estimated:true,trainingEligible:false,
       floorLabel,y:0,source,rooms:[],doors:[],features:[],furniture:[]};
     plans.push(data);return data;
   };
@@ -264,7 +272,7 @@ export function build(T,coarse){
   const ride=plan('wheel','Ride office','https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2019/PK2019-09-OCR.pdf#page=15');
   const room=(p,name,x,z,w,d)=>p.rooms.push({name,x,z,w,d,kind:'room'});
   function exit(p,x,z,w,name){
-    p.doors.push([x-w/2,z,w,0]);
+    p.doors.push([x,z,w,0]);
     p.features.push({id:'door'+p.features.length,kind:'exit',name,x,z,outdoors:true,to:[]});
   }
   function board(text,x,y,z,w,h,a=0,bg='#29465d',fg='#cbf6eb'){
@@ -666,6 +674,7 @@ export function build(T,coarse){
     }
     const W=w/2,D=d/2,L=w/names.length;
     const [fw,fd]=dims(w,d);
+    outline(X-fw/2,Z-fd/2,X+fw/2,Z+fd/2);
     pad(X,Z,fw,fd,.172,0xc8bdab);
     part(0,0,3.94,w,d,.23,pale,true);
 
@@ -680,7 +689,9 @@ export function build(T,coarse){
       part(u,-D+.13,2,L,.26,4,cream,true);
       room(p,names[i],x-rw/2,z-rd/2,rw,rd);
       const [dx,,dz]=pt(u,D);
-      p.doors.push([dx-Math.abs(C)*1.2,dz-Math.abs(S)*1.2,2.4*Math.abs(C),2.4*Math.abs(S)]);
+      threshold(dx,dz,a+(face<0?pi:0));
+      p.doors.push([dx,dz,2.4*Math.abs(C),2.4*Math.abs(S)]);
+      (p.doorIds??=[])[p.doors.length-1]=p.id+'-wing-'+p.doors.length+'-sill';
       if(p!==court&&i===0)p.features.push({id:'exit',kind:'exit',name:'Exit',x:dx,z:dz,outdoors:true,to:[]});
       for(const f of [-1,1]){
         const b=L/2-1.2,k=u+f*(1.2+b/2);
@@ -943,16 +954,28 @@ export function build(T,coarse){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
     const ctx=canvas.getContext('2d');
     ctx.fillStyle='#233e28';ctx.fillRect(0,0,384,384);
-    for(let i=0;i<8900;i++){
+    // Platycladus orientalis, reported by DPRK Today in October 2016.
+    // Flattened, upright scale sprays on the two sheared faces.
+    for(let i=0;i<1250;i++){
       const x=rand()*384,y=rand()*384,a=rand()*pi,r=3+rand()*5;
       ctx.fillStyle=['#274a2d','#497236','#638543','#385f30','#538040','#315c36','#759545'][Math.floor(rand()*7)];
-      ctx.beginPath();ctx.ellipse(x,y,r*.45,r,a,0,tau);ctx.fill();
+      ctx.save();ctx.translate(x,y);ctx.rotate((a-pi/2)*.42);
+      ctx.beginPath();
+      for(let j=0;j<6;j++){
+        const w=r*(1-j*.105),v=-j*r*.54;
+        for(const side of [-1,1]){
+          ctx.moveTo(-.17*r,v);ctx.lineTo(side*w,v-.97*r);
+          ctx.lineTo(.13*r,v-.47*r);ctx.closePath();
+        }
+      }
+      ctx.fill();ctx.restore();
     }
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
     leaves.map=map;leaves.color.setHex(0xffffff);leaves.addEventListener('dispose',()=>map.dispose());
   }
-  const clipped=new T.Mesh(surface,leaves);clipped.castShadow=!coarse;clipped.receiveShadow=true;root.add(clipped);
+  const clipped=new T.Mesh(surface,leaves);clipped.name='Rungra · Platycladus orientalis';
+  clipped.castShadow=!coarse;clipped.receiveShadow=true;root.add(clipped);
   for(const [bearing,word] of [[226,'입구'],[65,'출구']]){
     const [x,,z]=polar(bearing,18.9),angle=pi-(bearing*pi/180+yaw);
     for(const f of [-1,1]){
@@ -1090,7 +1113,7 @@ export function build(T,coarse){
   room(hall,'Hall of mirrors',-101,-523,47,10);
   exit(hall,-77.5,-523,4,'Main entrance');
   hall.doors.push([-58,-513,3.35,0]);
-  hall.doors.push([-54,-495.9,0,2.6]);
+  hall.doors.push([-54,-494.6,0,2.6]);
   hall.features.push({id:'east',kind:'exit',name:'East exit',x:-54,z:-494.6,outdoors:true,to:[]});
   wall(-79.5,-513,43,.18,4.42,peacock);
   // Panes share an original room environment. The reflected direction
@@ -1452,5 +1475,14 @@ export function build(T,coarse){
         orientation:'Swing plaza to the south',obstacles:[]};
     }
   }
-  return {root,blocks,rings:[],mapAt};
+  outline(-67.18,-107.36,-42.82,-94);
+  rings.push(Array.from({length:8},(_,i)=>{
+    const a=(i+.5)*pi/4,r=outer/Math.cos(pi/8);
+    return at(cx+r*Math.sin(a),cz+r*Math.cos(a));
+  }));
+  outline(-74.34,-75.6,-70.46,-69.6);
+  outline(-101,-523,-54,-493);
+  threshold(-55,-94,0);threshold(cx,cz+outer,0);threshold(-72.4,-75.6,pi);
+  threshold(22.25,-168,pi);threshold(-77.5,-523,pi);threshold(-54,-494.6,pi/2);
+  return {root,blocks,publicEntrances,rings,mapAt};
 }

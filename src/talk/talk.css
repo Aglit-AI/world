@@ -17,10 +17,10 @@
 .talk .dlg-plate {max-width:80%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .talk .talk-guest {pointer-events:none;cursor:default}
 .talk .talk-guest .talk-reply {pointer-events:auto}
-.talk .talk-guest .dlg-next,
+.talk .dlg-next,
 .talk .talk-live > :is(.dlg-plate,.dlg-text,.dlg-source):not(.talk-speaker,.talk-reply),
 .talk .dlg:not(.talk-live) > :is(.talk-speaker,.talk-reply) {display:none}
-.talk .talk-reply[aria-busy]::after {content:' …';color:var(--world-gold)}
+.talk .dlg[aria-busy]::after {content:'…';position:absolute;right:.45em;bottom:.15em;color:var(--world-gold)}
 .talk-row,.talk-field {display:flex;align-items:center;gap:6px;width:100%}
 .talk-field {position:relative;min-width:0;flex:1}
 .talk-field input {

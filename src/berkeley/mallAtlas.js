@@ -54,9 +54,12 @@ export function mallPlan(mall,back){
     return [x,z];
   };
   const lines=paths.map(p=>p.points.map(([lat,lon])=>xy(lat,lon)));
-  const start={name:t('mall.b1Start','B1 walk start')};
-  const places=[...shops,...mall.entrances,start],startIndex=places.length-1;
-  const dots=places.map(p=>p===start?[spawn.x,spawn.z]:xy(p.lat,p.lon));
+  const street=mall.id==='goto-mall'&&!!mall.access;
+  const start=street?first:{name:t('mall.b1Start','B1 walk start')};
+  const places=[...shops,...mall.entrances];
+  if(!street)places.push(start);
+  const startIndex=places.indexOf(start);
+  const dots=places.map(p=>!street&&p===start?[spawn.x,spawn.z]:xy(p.lat,p.lon));
   const points=lines.flat().concat(dots);
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
@@ -71,7 +74,7 @@ export function mallPlan(mall,back){
   const picker=document.createElement('select');
   const label=place=>place.accessPlan?place.name+' · '+place.accessPlan.destination:place.guideNumber?t('mall.foodNumber','{name} · Dining {number}',{name:place.name,number:place.guideNumber}):place.name;
   picker.className='atlas-filter';picker.style.cssText='width:100%;min-height:44px';
-  picker.setAttribute('aria-label',t('mall.b1Picker','B1 start and map landmarks'));
+  picker.setAttribute('aria-label',street?t('mall.gatePicker','Street entrance and B1 shops'):t('mall.b1Picker','B1 start and map landmarks'));
   const detail=document.createElement('div');
   detail.setAttribute('aria-live','polite');
   detail.style.fontWeight='600';
@@ -91,10 +94,12 @@ export function mallPlan(mall,back){
     const [x,y]=project(dots[i]);
     picker.selectedIndex=i;
     ring.setAttribute('cx',x);ring.setAttribute('cy',y);
-    const distance=Math.round(Math.hypot(dots[i][0]-spawn.x,dots[i][1]-spawn.z));
+    const distance=Math.round(Math.hypot(dots[i][0]-dots[startIndex][0],dots[i][1]-dots[startIndex][1]));
     detail.textContent=i===startIndex?
-      t('mall.startFacing','B1 start · Heading {bearing}°',
+      (street?t('mall.gateHeading','Street entrance 8-1 · Heading {bearing}°',
         {bearing:Math.round(180-spawn.yaw*180/Math.PI+360)%360}):
+        t('mall.startFacing','B1 start · Heading {bearing}°',
+          {bearing:Math.round(180-spawn.yaw*180/Math.PI+360)%360})):
       t('mall.fromStart','{name} · {distance} m from start in plan view',{name:label(places[i]),distance});
     svg.setAttribute('aria-label',mall.name+' · B1 · '+detail.textContent);
   }
@@ -104,14 +109,16 @@ export function mallPlan(mall,back){
     const dot=document.createElementNS(svg.namespaceURI,'circle');
     const [x,y]=project(point);
     dot.setAttribute('cx',x);dot.setAttribute('cy',y);
-    dot.setAttribute('r',i===startIndex?2:i===shops.length?4.5:places[i].block?1.5:3);
+    dot.setAttribute('r',i===startIndex&&!street?2:i===shops.length?4.5:places[i].block?1.5:3);
     dot.setAttribute('fill',places[i].approachOnly?'#73478b':i<shops.length?'#984009':'#00705a');
     dot.style.cursor='pointer';
     dot.onclick=()=>focusPoint(i);
     if(i===startIndex){
       // Keep the underlying entrance selectable when markers overlap.
-      dot.setAttribute('fill','#ef8d12');
-      dot.setAttribute('pointer-events','none');
+      if(!street){
+        dot.setAttribute('fill','#ef8d12');
+        dot.setAttribute('pointer-events','none');
+      }
       const arrow=document.createElementNS(svg.namespaceURI,'path');
       arrow.setAttribute('d','M0 -11 L3.5 -5 L0 -6 L-3.5 -5 Z');
       arrow.setAttribute('transform','translate('+x+' '+y+') rotate('+(180-spawn.yaw*180/Math.PI)+')');
@@ -123,7 +130,7 @@ export function mallPlan(mall,back){
   });
   svg.querySelector('g').after(ring);focusPoint(startIndex);
   box.querySelector('.mall-key').textContent=mall.storefront?
-    t('mall.twinKey','North up · Orange start · Purple station exit · Brown shop blocks'):first.approachOnly?
+    t('mall.twinKey','North up · Green entrance 8-1 · Orange arrow shows arrival direction · Brown shop blocks'):first.approachOnly?
     t('mall.stationStartKey','North up · Orange start · Purple station exit · Blue estimated aisle'):
     t('mall.startKey','North up · Orange start · Green surface entrances · Brown shops');
   const guide=document.createElement('a');
@@ -135,9 +142,9 @@ export function mallPlan(mall,back){
   // Sum the authored centerlines once, excluding the collision end caps.
   const length=Math.round(segments.reduce((sum,q)=>sum+2*(q.h-q.r),0));
   box.querySelector('p').textContent=mall.storefront?
-    t('mall.twinWalk','B1 · {length} m of passages. Use Exit to street to leave.',{length})+' '+mall.note:
+    t('mall.twinWalk','{length} m of passages. Take the stairs at 8-1 down to B1. To leave, follow 8-1 up to the street.',{length})+' '+mall.note:
     t('mall.b1Network',
-    'B1 draft · {length} m of mapped passages in total. Travel starts inside. Use Exit to street to leave. Stairs and lifts are unconnected.',{length})+' '+mall.note;
+    'You start on B1, with {length} m of mapped passages. Use Exit to street to leave. Stairs and lifts are unconnected.',{length})+' '+mall.note;
   const source=box.querySelector('a');
   source.href=mall.source;
   backButton.onclick=back;

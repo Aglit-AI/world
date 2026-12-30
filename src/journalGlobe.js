@@ -29,7 +29,7 @@ export function areaName(p,columns){
   const country=code&&countries?.of(code);
   return [p.name,country,coordinates(p)].filter(Boolean).join(' · ');
 }
-async function land(signal){
+export async function land(signal){
   if(coast)return coast;
   const data=await readPage('journal-land.bin',signal);
   const path=new Path2D();

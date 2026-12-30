@@ -166,9 +166,25 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       // The loaded model may own its paving, e.g. the slab of a sundial.
       // Mask generated plants without drawing a second surface on top.
       const outline=models[work.model]?.pavingOutline?.(id);
-      if(outline)installCourt(data,frame,key,cellSize,{
-        source:id,local:true,surfaceBuilt:true,points:outline.map(([a,b])=>[x+a,z+b])
-      },changed);
+      if(outline){
+        const finish=models[work.model].pavingFinish?.(id,x,z);
+        installCourt(data,frame,key,cellSize,{
+          source:id,local:true,surfaceBuilt:!finish,finish,points:outline.map(([a,b])=>[x+a,z+b])
+        },changed);
+        for(const court of models[work.model].sideCourts?.(id,x,z)??[]){
+          installCourt(data,frame,key,cellSize,court,changed);
+        }
+        // A long court can cross several independently resident blocks.
+        if(cellSize)for(const item of models[work.model].courtSites?.(id,x,z)??[]){
+          const slot=key(item.x,item.z);
+          if(!data.cells.has(slot))data.cells.set(slot,{houses:[],roads:[],rails:[],trees:[],sites:[]});
+          const sites=data.cells.get(slot).sites;
+          if(sites.some(p=>p.id===item.id||p.type===item.type&&
+            Math.hypot(p.x-item.x,p.z-item.z)<(item.kind==='lamp'?4:1.5)))continue;
+          sites.push({...handmade,...item});
+          changed.add(slot);
+        }
+      }
     }
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
     // Reuse the district renderer even on tiles missing the landmark POI.
@@ -473,6 +489,52 @@ export function draw({id,x,z,work:w,pavilion},ground,{box,quad,tri,parent},store
       if(s)quad(a[i],a[j],b[j],b[i],color);
       else tri(a[i],a[j],b[i],color);
     }
+  }
+  if(id==='csula-golden-eagle'){
+    // Bronze, tree snag and splayed flight feathers share the tile batch.
+    const dark='#403932',bronze='#635240',edge='#867052';
+    block(0,.08,0,1.22,.32,1.22,'#a36b54');
+    course(.24,1.04,.57,.36,'#bd8467');
+    block(0,1.07,0,.76,.06,.76,'#83543e');
+    obstacle(0,0,1.22,1.22,1.1,0,-.1);
+    obstacle(0,0,.71,.72,2.28,0,1.1);
+    // Swept sections parallel to XZ. Offset successive rings toward the
+    // walk (-X) for the hooked bill and back toward the library for the tail.
+    function casting(rows,color,n=8){
+      let prev;
+      for(const [y,u,v,rx,rz] of rows){
+        const ring=Array.from({length:n},(_,i)=>{
+          const a=-i*2*Math.PI/n;
+          return p(u+rx*Math.cos(a),y,v+rz*Math.sin(a));
+        });
+        if(prev)for(let i=0;i<n;i++){
+          const j=(i+1)%n;
+          if(prev.tip)tri(prev[i],ring[j],ring[i],color);
+          else if(!rx)tri(prev[i],prev[j],ring[i],color);
+          else quad(prev[i],prev[j],ring[j],ring[i],color);
+        }
+        ring.tip=!rx;
+        prev=ring;
+      }
+    }
+    casting([[1.08,0,0,.31,.28],[1.25,.05,0,.21,.19],[1.51,.14,0,.08,.10],[1.84,.03,0,0,0]],dark);
+    casting([[1.16,.03,0,.12,.08],[1.32,-.13,0,.09,.07],[1.51,-.28,.07,0,0]],bronze);
+    for(const side of [-1,1]){
+      const s=side;
+      casting([[1.54,-.18,s*.09,0,0],[1.61,-.14,s*.09,.045,.035],[1.87,.02,s*.08,.07,.05],[1.96,.06,s*.08,0,0]],edge);
+      casting([[1.93,.02,s*.06,0,0],[2.18,.04,s*.25,.28,.11],[2.48,.11,s*.49,.25,.09],[2.78,.27,s*.77,0,0]],dark);
+      for(let i=0;i<10;i++){
+        const t=i/9,u=.35-.45*t;
+        casting([[2.18,.04,s*.25,0,0],[2.42,u*.67,s*.46,.095,.065],
+          [2.68+.19*t,u+.11,s*(.74+.12*t),.068,.045],
+          [2.77+.30*t,u+.24,s*(.85+.21*t),0,0]],i%2?bronze:dark,6);
+      }
+    }
+    for(let i=-2;i<=2;i++)casting([[1.91,.14,0,0,0],[2.035,.37,i*.052,.23,.055],[2.13,.71,i*.095,0,0]],dark,6);
+    casting([[1.74,.04,0,0,0],[1.9,.03,0,.28,.16],[2.04,-.07,0,.33,.20],[2.17,-.1,0,.19,.14],[2.22,-.12,0,0,0]],bronze);
+    casting([[1.87,-.43,0,0,0],[2,-.4,0,.14,.11],[2.1,-.36,0,.12,.1],[2.16,-.31,0,0,0]],edge);
+    casting([[1.81,-.57,0,0,0],[1.94,-.545,0,.063,.053],[2.02,-.48,0,0,0]],dark);
+    return;
   }
   if(w.model==='obelisk'){
     const r=w.width/2,h=w.height;

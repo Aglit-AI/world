@@ -273,8 +273,8 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
       const depth=k==='portico'?2.08:k==='terrace'?1.78:1.02;
       block(0,lintel+.38,depth/2,width+.87,.18,depth,trim);
       if(k==='portico'||k==='craft'){
-        for(const s of [-1,1])block(s*width*.43,lintel+.19,depth/2,.18,.22,depth,frame);
-        block(0,lintel-.06,depth*.72,.28,.45,.28,0xe6c580);
+        for(const s of [-1,1])block(s*width*.43,lintel+(id===25 ? .18:.19),depth/2,.18,.22,depth,frame);
+        block(0,lintel+(id===25 ? .065:-.06),depth*.72,.28,.45,.28,0xe6c580);
       }
       if(k==='terrace')block(0,lintel+.81,depth-.06,width+.87,.77,.13,stone);
     }

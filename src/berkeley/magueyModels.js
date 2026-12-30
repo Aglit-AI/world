@@ -337,7 +337,10 @@ export function maguey({id,x,z,work,outlineOnly=false},ground,{parent},store,off
         relief([[0,8.806],[2.156*k,9.76],[.334*k,9.651],[.082*k,15.02]],z-.16,.322,steelBlack);
         bar([0,13.157,z],[1.913*k,16.171,z],.14,.215,silk);
       }
-      contact(0,0,4.47,3.071,.668);post(0,0,1.047,11.81);
+      contact(0,0,5.273,4.012,.304);
+      contact(0,0,4.782,3.528,.478);
+      contact(0,0,4.315,3.015,.650);
+      post(0,0,1.047,11.81);
       break;
     }
     case 'maguey-368811117':{

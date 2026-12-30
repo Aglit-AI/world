@@ -6,6 +6,7 @@
 // Keep both columns on the streamed street grade, independent of the
 // terrace above the stairs. No gate leaf or solid across the passage.
 import {ShapeUtils,Vector2,CanvasTexture,Mesh,MeshLambertMaterial,PlaneGeometry,SRGBColorSpace} from 'three';
+import {streetCrown} from '../shibuyaCrossings.js';
 import {handmade,preserved} from '../handmade.js';
 import {box as solid,round} from '../../climb/solids.js';
 
@@ -449,12 +450,12 @@ function streetForecourt(part,at,yaw){
         panel(begin,Math.min(end,-10.045));
         panel(Math.max(begin,-9.565),end);
       }
-      const tree=here(-1.31,-6.95);
-      tree.tree(-1.31,-6.95,-.021,6.13,1.37,.32);
-      for(const [u,v,h,r] of [[-1.33,-6.94,2.79,.92],[-1.5,-6.73,3.64,1.21],[-.91,-7.1,4.16,.95],[-1.41,-6.97,5.14,.84]]){
-        const [a,b]=at(u,v);
-        put('bush',a,grade(u,v)+h,b,yaw,r/1.2,r/1.27,r/1.2,'#487435','Tree canopy');
-      }
+      // Miyamasuzaka's pruned zelkova row continues past the gate.
+      const [tx,tz]=at(-1.31,-6.95),ty=grade(-1.31,-6.95)-.021;
+      streetCrown(tx,ty,tz,tools.tri,(x,y,z,r,h)=>{
+        if(store&&offset)store.add(round(x+offset.x,z+offset.z,r,y+offset.y,y+offset.y+h,
+          'wall',{material:'wood',tree:'Tree',form:'tree',base:y+offset.y}));
+      },{height:6.13,radius:1.75,phase:.32});
       // Granite name pillar just inside the sidewalk.
       const plinth=here(1.077,-11.942);
       plinth.block(1.077,-11.942,.45,.424,-.042,.131,'#898982','stone');
@@ -540,7 +541,7 @@ function courtGarden(at,yaw,y,{box,quad,tri,put},store,offset){
   }
   function hedge(u,v,r,height){
     const [x,z]=at(u,v);
-    put('bush',x,y+.358,z,yaw,r/1.2,height/1.35,r/1.2,'#658049','Shrub');
+    satsuki(tri,x,y+.358,z,r,height,yaw+u);
   }
   // Tapered wood between observed forks. Short overlapping trunk
   // contacts stop at the planter soil, above the commercial floors.
@@ -564,7 +565,9 @@ function courtGarden(at,yaw,y,{box,quad,tri,put},store,offset){
     }
   }
   // Sparse, individually folded broad leaves on whorls of short twigs.
+  // Inferred Japanese ternstroemia. Glossy obovate leaves crowd shoot ends.
   function spray(origin,phase,size){
+    const month=new Date(Date.now()+9*3600000).getUTCMonth()+1;
     const [u,v,h]=origin;
     for(let k=0;k<6;k++){
       const a=phase+k*2.4,c=Math.cos(a),s=Math.sin(a);
@@ -572,12 +575,12 @@ function courtGarden(at,yaw,y,{box,quad,tri,put},store,offset){
       const rise=.045+.04*k;
       branch(origin,p(.205,0,rise),.009,.003);
       for(let j=0;j<5;j++){
-        const side=j%2?1:-1,d=.04+j*.039,t=rise*d/.205;
+        const side=j%2?1:-1,d=.117+j*.021,t=rise*d/.205;
         const base=point(...p(d,0,t)),end=point(...p(d+.098,.095*side,t+.028));
         const mid=point(...p(d+.052,.046*side,t+.049));
         for(const sign of [-1,1]){
           const edge=point(...p(d+.051-.023*sign*side,.047*side+.024*sign,t+.026));
-          const tint=['#547e38','#759840','#486b37','#93ae4b','#638337'][(j+2*k)%5];
+          const tint=j===4&&month===5?'#a15739':['#284e37','#417345','#305634','#669047','#537940'][(j+2*k)%5];
           const l=sign>0?base:end,r=sign>0?end:base;
           tri(l,mid,edge,tint);tri(mid,r,edge,tint);
           tri(edge,mid,l,'#485f32');tri(edge,r,mid,'#485f32');
@@ -1373,7 +1376,7 @@ function hallPassage(at,yaw,y,depth,kit,store,offset){
   for(const [u,v,r,h] of [[-6.19,.208,.386,.54],[-5.87,2.592,.333,.438],[-6.264,3.816,.281,.57],
     [-6.032,9.618,.604,.718],[-4.622,9.751,.643,.874],[-3.577,9.813,.697,1.09]]){
     const [x,z]=at(u,v);
-    put('bush',x,y+(v>end?0:.296),z,yaw,r/1.2,h/1.35,r/1.2,'#5e7842','Shrub');
+    satsuki(tri,x,y+(v>end?0:.296),z,r,h,yaw+v);
   }
 }
 
@@ -2090,5 +2093,48 @@ function guardians(part,at,level,hallYaw,miniature=false){
         contact(0,.114,.221,.223,.593,.909);
         contact(0,.291,.116,.161,open?.64:.69,.795);
       }});
+  }
+}
+
+// Inferred satsuki azalea, clipped low with fine terminal leaves and May–June flowers.
+function satsuki(tri,x,y,z,r,h,phase){
+  const date=new Date(Date.now()+9*3600000),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
+  const at=(a,d,t)=>[x+r*d*Math.cos(a),y+h*t,z+r*d*Math.sin(a)];
+  const rings=[[.56,0],[1,.34],[.86,.77],[.52,.94],[0,1]];
+  for(let k=0;k<13;k++){
+    const a=phase+k*2*Math.PI/13,b=a+2*Math.PI/13;
+    for(let j=1;j<5;j++){
+      const p=at(a,...rings[j-1]),q=at(b,...rings[j-1]),v=at(a,...rings[j]);
+      const tone=['','#294926','#42642f','#547838','#6c883d'][j];
+      tri(p,v,q,tone);
+      if(j<4)tri(q,v,at(b,...rings[j]),tone);
+      if(j===1)continue;
+      // Narrow folded blades, alternating around a short rising shoot.
+      const shoot=(t,d,h,w=0)=>[v[0]+d*Math.cos(t)-w*Math.sin(t),v[1]+h,v[2]+d*Math.sin(t)+w*Math.cos(t)];
+      for(let i=0;i<5;i++){
+        const t=a+i*2.4,d=.032+.014*Math.sin(k+i),h=.016+.006*i;
+        const tip=shoot(t,d,h),ridge=shoot(t,d*.56,h*.72);
+        for(const side of [-1,1]){
+          const edge=shoot(t,d*.51,h*.43,side*.008);
+          const tint=side===1?'#799647':'#52782e';
+          tri(v,ridge,edge,tint);tri(edge,ridge,v,tint);
+          tri(ridge,tip,edge,tint);tri(edge,tip,ridge,tint);
+        }
+      }
+      if(day>=520&&day<=615&&(k+j)%4===0){
+        // Five joined, flared lobes with a dark throat and flecked upper petal.
+        const petal=(angle,d,lift)=>shoot(a,.7*lift-.7*d*Math.cos(angle),
+          .7*lift+.7*d*Math.cos(angle),d*Math.sin(angle));
+        for(let i=0;i<5;i++){
+          const t=i*2*Math.PI/5;
+          const left=petal(t-Math.PI/5,.021,.038),right=petal(t+Math.PI/5,.021,.038);
+          const lip=petal(t,.034,.044);
+          tri(v,left,right,'#b92e59');tri(v,right,left,'#b92e59');
+          tri(left,lip,right,i?'#ea6690':'#d44673');tri(right,lip,left,'#ee829b');
+          if(!i)for(const u of [-.19,0,.19])
+            tri(petal(u-.07,.022,.041),petal(u+.07,.022,.041),petal(u,.027,.044),'#84213e');
+        }
+      }
+    }
   }
 }

@@ -132,7 +132,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     if(from!==to)aliases.set(from,!aliases.has(from)||aliases.get(from)===to?to:null);
   }
   function display(name,x,z){
-    if(!name||!/[^\u0000-\u007f]/.test(name)&&!aliases.has(name))return name;
+    if(!name)return name;
     const [lat,lon]=frame.coords(x,z);
     return arrivalText(name,aliases,lat,lon,regionAt(x,z).japan);
   }

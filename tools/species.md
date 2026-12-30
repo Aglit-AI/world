@@ -71,6 +71,22 @@ python3 tools/species-glb.py edition/species.sqlite 'Calypte anna' hummingbird.g
 
 Baking is resumable in 500-record transactions. The local asset is zlib-compressed. In little-endian order it stores two uint32 counts, six float32 numbers giving minimum XYZ and extent XYZ, three uint16 coordinates per vertex, then three uint16 indices and three sRGB bytes per face. Reconstruct each coordinate as minimum + extent × value / 65535. Use two-sided surfaces and Y up. A higher-quality revision is a new row. Preserve source IDs, licence records and the earlier revision while reviewing replacements.
 
+## Local animal surveys and checklists
+
+Run `python3 tools/life/fauna.py` after the regional surveys, Amazon, cube, discovery lists and coverage. The preview resolves stable identities and builds an SQLite slice with the existing species schema and foreign keys. Use `--db NEW.sqlite` to keep a private copy. Use `--write` on the intended edition to publish the supplement last. Re-run the preview to check for zero changes.
+
+Each entry in `tools/life/fauna.json` cites the dated local evidence. Use the existing city key or a one-degree cell key such as `@46745`. Keep individuals, pinpoint locations, private evidence and media out of these files.
+
+* `checklist` links a taxon to a city or cell. Observation months are descriptive. No encounter weight, timing, abundance or native status follows from that link. The Journal requests a checklist page only for the chosen area.
+* `survey` requires a reviewed local radius, activity and habitat. The survey page feeds the existing encounter picker. The optional month mask uses the same seasonal interpolation as the regional pages. A null report count stays unknown.
+* `hold` requires a reason. The compiler omits these records from its projections and refuses unexpected ID or name conflicts. Resolve the underlying name or crosswalk before reactivating a record.
+
+For an accepted animal missing from the base catalogue, put its reviewed iNaturalist ID, accepted name, source URL, class, order, family and identification traits in a single `taxon` field on its local record. Check the model and terrain support before enabling a survey. The compiler checks the existing identity buckets, aliases, crosswalk and name index. It updates the normal animal shard, name lookup and the affected scientific search pages through `index.json`. It never invents a Catalogue of Life ID or shifts existing page boundaries.
+
+When a local bird and its Catalogue of Life occurrence grid use different IDs, add the reviewed `catalogueMatch` (base-36 Catalogue of Life key) to one record with both sources. The compiler checks both IDs against the accepted name, class and order. A pair joins their Locations and keeps one draw where both occur. Family differences require manual review. Existing saves retain their original IDs.
+
+The map reads `fauna-lookup.json` by stable ID. Each link stores the area key, the row offset and a checklist flag. A checklist cannot override stronger encounter evidence. Rebuild the base discovery list before retiring the last reference to an identity.
+
 ## Attribution and limits
 
 The source table and the guide credits identify the upstream data. The regional expansion uses Govaerts (ed.), World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, June 2026, [dataset](https://doi.org/10.34885/egs6-cp24), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). It filters accepted names, excludes catalogue matches and known linked synonyms, and aggregates selected native regions, growth forms and biomes. The observation-backed catalogue also uses iNaturalist, USDA PLANTS, AVONET, EltonTraits, NPSpecies and Stanford HCP. See the plants and creatures references in the World menu skill. Do not infer exact positions, population density, current flowering state or complete native ranges from the guide.

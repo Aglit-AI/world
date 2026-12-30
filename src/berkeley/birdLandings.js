@@ -137,7 +137,10 @@ export function landingPlanner(frame,roads,ground,origin,blocked){
       !terrain(roads,x,z).includes(type.bankOnly?'bank':site))return false;
     const pad=Math.max(.13,q.size.body*.41);
     if(!roof&&(blocked(x,z)||roads.fishingWater(x,z,true)||!roads.clearSite(x,z,pad)))return false;
-    if(!roof&&roads.indoorHabitat(x,z,y,pad))return false;
+    if(!roof){
+      const surface=roads.surface(x,z);
+      if(surface==='hard'||surface==='court'||surface==='water'||roads.indoorHabitat(x,z,y,pad))return false;
+    }
     const floor=roof?roofTop:ground;
     if(!(Math.abs(floor(x,z)-y)<.018))return false;
     for(const [dx,dz] of [[pad,0],[-pad,0],[0,pad],[0,-pad]]){

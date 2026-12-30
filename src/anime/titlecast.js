@@ -41,7 +41,7 @@ subscribe('game:start', e => {
 // The title and player share a model. Teleport sets both bearings to the
 // travel heading, so restore the separately posed figure and lens before
 // the first player update. Never override a link or a relocated safe spawn.
-let arrival;
+let arrival, framingView;
 export function enterFromTitle(view){
   arrival=null;
   const pose=portraitPose,player=G.player;
@@ -141,28 +141,43 @@ export function update(dt) {
   slimeBlend=blend(slimeBlend,titlepick.slimeEditing(),dt);
   titlepick.slimeFocus(slimeBlend);
   const mix=(a,b,t=editBlend)=>a+(b-a)*t;
-  const fov = mix(glade ? (split ? 54 : 64) : 42,32);
-  const half = Math.tan(fov * Math.PI / 360);
-  const fill = split ? mix(.66,.758) : mix(glade ? .42 : .39,.35);
+  const openingFov = split ? (glade ? 54 : 42) : (glade ? 68 : 56);
+  const fovGoal = mix(openingFov,32);
+  const half = Math.tan(fovGoal * Math.PI / 360);
+  const fill = split ? mix(.66,.758) : mix(.34,.35);
   const stature=titlepick.previewScale();
-  const avatarDistance = Math.max(tall * mix(Math.max(1,stature),.34*stature,faceBlend) / (2 * half * fill), mix(1.3*Math.max(1,stature),.65*stature,faceBlend) / (2 * half * camera.aspect));
+  // Hold full-body framing steady across usual heights. Leave headroom for
+  // taller manual edits and keep face close-ups independent of body height.
+  const framing=Math.max(1,stature/(split?1.12:1.06));
+  const avatarDistance = Math.max(tall * mix(framing,.34*stature,faceBlend) / (2 * half * fill), mix(1.3*Math.max(1,stature),.65*stature,faceBlend) / (2 * half * camera.aspect));
   const petSize=titlepick.slimeSize();
   const petDistance=Math.max(petSize*1.23/(2*half*fill),petSize*1.72/(2*half*camera.aspect));
   const dist=mix(avatarDistance,petDistance,slimeBlend);
   const startYaw=glade ? c.towerYaw - (split ? .12 : Math.atan(.66 * half * camera.aspect)) : c.yaw;
-  const yaw=startYaw+Math.atan2(Math.sin(c.yaw-startYaw),Math.cos(c.yaw-startYaw))*editBlend;
-  const dx = Math.sin(yaw), dz = Math.cos(yaw);
   const x = c.x + .42, z = c.z + .2, g = c.y ?? heightAt(x, z);
   const stage=Math.min(.48,Math.max(.33,380/innerWidth));
-  // Change the camera distance independently from the horizontal framing.
-  // Track the actual stature in close-up and leave headroom for hair.
   const side = split ? half * dist * camera.aspect * mix(.39,-stage) : 0;
-  const lx = x - dz * side, lz = z + dx * side;
   const focusHeight=tall * mix(.525*stature,.858*stature,faceBlend);
-  const ly = g + mix(focusHeight,.45*petSize,slimeBlend) + half * dist * (split ? 0 : mix(glade ? -.31 : -.50,-.495));
-  const cx = lx + dx * dist, cz = lz + dz * dist;
+  // More headroom above the opening portrait. Leave the lower part for Play.
+  const aim = split ? 0 : mix(innerHeight<690 ? -.37 : -.29,-.495);
+  const ly = g + mix(focusHeight,.45*petSize,slimeBlend) + half * dist * aim;
+  const lens = glade ? (split ? tall*.494 : .56) : Math.max(ly-g+dist*.035,.45);
+  // Probe only on the district's streaming cadence. Preserve the clear side
+  // through the close-up animation instead of rotating on every frame.
+  if (!c.portraitLens) framingView=null;
+  else if (!framingView || framingView.view!==c || framingView.aspect!==camera.aspect ||
+           (!editing && editBlend<.01 && framingView.draw!==c.nextDraw)) {
+    framingView={view:c, aspect:camera.aspect, draw:c.nextDraw,
+      ...c.portraitLens(startYaw,dist,side,focusHeight,lens)};
+  }
+  const yaw=startYaw+(framingView?.offset||0)+Math.atan2(Math.sin(c.yaw-startYaw),Math.cos(c.yaw-startYaw))*editBlend;
+  const dx = Math.sin(yaw), dz = Math.cos(yaw);
+  const scale=mix(framingView?.scale ?? 1,1);
+  const lx = x - dz * side, lz = z + dx * side;
+  const cx = lx + dx * dist * scale, cz = lz + dz * dist * scale;
   const level=Math.max(ly + dist * .035, (c.y ?? heightAt(cx, cz)) + .45);
-  const cy = glade ? mix(g + (split ? tall*.494 : .23),level) : level;
+  const cy = glade ? mix(g + lens,level) : level;
+  const fov = Math.min(95,Math.atan(half/scale)*360/Math.PI);
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;

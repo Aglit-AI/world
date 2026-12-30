@@ -2,7 +2,7 @@
 // Korea 2012 no.10 PDF p10 and The Leader Seen From His Field Guidance
 // 2019 PDF p19. Envelope curvature, circulation and service rooms inferred.
 import {marineSculpt} from '../../wildlife/marineSculpt.js';
-import {theatrePlanting as planting} from './theatrePlanting.js';
+import {islandPlanting as planting} from './pyongyangPlanting.js';
 export const anchor=[990,-745.5];
 const yaw=-.629,c=Math.cos(yaw),s=Math.sin(yaw),pi=Math.PI;
 const at=(x,z)=>[990+c*x+s*z,-745.5-s*x+c*z];
@@ -17,6 +17,14 @@ export function hardscape(e,n){
   return Math.abs(x)<41&&z> -52&&z<56||Math.abs(x)<16&&z>=56&&z<82;
 }
 export function build(T,coarse){
+  const publicEntrances=[],rings=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
+  function outline(l,t,r,b){
+    rings.push([at(l,t),at(r,t),at(r,b),at(l,b)]);
+  }
   const root=new T.Group(),hall=new T.Group(),blocks=[],boxes=[],round=[],pos=[],rgb=[];
   root.position.set(...[990,0,-745.5]);root.rotation.y=yaw;hall.position.y=5;root.add(hall);
   root.name='릉라곱등어관';
@@ -137,7 +145,7 @@ export function build(T,coarse){
     }
   }
   const plans=[['B1','Underwater gallery',-5],['1','Auditorium',0],['2','Upper gallery',5.76]].map(([id,floorLabel,y])=>({
-    id,floorLabel,y,building:'rungra-dolphinarium',revision:1,estimated:true,trainingEligible:false,
+    id,floorLabel,y,building:'rungra-dolphinarium',revision:2,estimated:true,trainingEligible:false,
     source:'https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2012/PK2012-10-OCR.pdf#page=10',
     rooms:[],doors:[],features:[],furniture:[]
   }));
@@ -300,7 +308,7 @@ export function build(T,coarse){
   }
   room(1,'Auditorium',-31,-24,62,42);
   room(1,'Entrance hall',-31,18,62,20);
-  plans[1].doors.push([-2.8,38,5.6,0]);
+  plans[1].doors.push([0,38,5.6,0]);
   plans[1].features.push({id:'south',kind:'exit',name:'Forecourt',x:0,z:38,outdoors:true,to:[]});
   // Raked banks. A central aisle faces the stage and the east break
   // leaves the underwater gallery stair headroom.
@@ -407,7 +415,9 @@ export function build(T,coarse){
       room:plan.rooms.filter(r=>x>=r.x&&x<r.x+r.w&&z>=r.z&&z<r.z+r.d).sort((a,b)=>a.w*a.d-b.w*b.d)[0]?.name??plan.floorLabel,
       orientation:'Entrance at bottom',obstacles:[]};
   }
-  return {root,blocks,mapAt,rings:[]};
+  outline(-31,-43.4,31,38);
+  threshold(0,38,0);
+  return {root,blocks,publicEntrances,mapAt,rings};
 }
 export const probes=[anchor,[850,-580],[920,-720],[1050,-730]];
 export function garden(T,ground){

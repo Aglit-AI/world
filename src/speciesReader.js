@@ -32,12 +32,14 @@ export async function readPage(path,signal){
   cache.set(path,page);
   return page;
 }
-export async function listPage(area,page,lang,signal){
-  if(area==='tiputini'||area==='yasuni'){
-    const [{surveyRows},{amazonRow}]=await Promise.all([
+export async function listPage(area,page,lang,signal,checklistPage){
+  const checklist=checklistPage!=null&&page===checklistPage;
+  if(checklist||area.startsWith('fauna-')||area==='tiputini'||area==='yasuni'){
+    const [{surveyRows},{amazonRow,checklistRows}]=await Promise.all([
       import('./wildlife/grid.js'),import('./wildlife/amazonSurvey.js')
     ]);
-    return (await surveyRows(area,signal)).map(r=>amazonRow(r,area));
+    const read=checklist?checklistRows:surveyRows;
+    return (await read(area,signal)).map(r=>amazonRow(r,area));
   }
   if(area==='fin')return readPage('fin-'+page+'.json',signal);
   if(area.startsWith('flora-')){

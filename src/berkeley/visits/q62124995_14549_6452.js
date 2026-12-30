@@ -6,6 +6,7 @@
 // Profile: Commons Hachiko_(49994232413).jpg. Plinth and yaw estimated.
 // Do not carry over the first statue's height or temporary election signs.
 import {ShapeUtils,Vector2,Matrix4,Vector3,CanvasTexture,Mesh,MeshLambertMaterial,PlaneGeometry,SRGBColorSpace} from 'three';
+import {ginkgo} from '../ginkgo.js';
 import {handmade} from '../handmade.js';
 import {box as solid,round} from '../../climb/solids.js';
 
@@ -228,45 +229,16 @@ function roundGarden({box,quad,tri,put,parent,addBench},x,y,z,r,phase,store,offs
       }
     }
   }
-  // Spread the limbs from a common fork above the coping. Ring centres
-  // follow each branch, so the trunk doesn't split into separate poles.
-  function limb(from,to,lo,hi,n=9){
-    const dx=to[0]-from[0],dy=to[1]-from[1],dz=to[2]-from[2];
-    const span=Math.hypot(dx,dz),length=Math.hypot(span,dy);
-    const c=span?dx/span:1,s=span?dz/span:0;
-    const tip=([a,b,d],radius,i)=>{
-      const u=radius*Math.cos(i*tau/n),v=radius*Math.sin(i*tau/n);
-      return [a-s*u+c*v*dy/length,b-v*span/length,d+c*u+s*v*dy/length];
-    };
-    for(let i=0;i<n;i++)quad(tip(from,lo,i),tip(from,lo,i+1),tip(to,hi,i+1),tip(to,hi,i),
-      ['#4b4238','#453931','#51473b','#39342f'][i%4]);
-    if(!ready||lo<.058)return;
-    const steps=Math.max(1,Math.ceil(span/(lo+hi)));
-    for(let k=0;k<steps;k++){
-      const t=(k+.5)/steps,mid=from[1]+offset.y+dy*t,h=dy/(2*steps)+lo*span/length;
-      const info=lo>.21?{tree:'Tree',form:'tree',base:y+.903+offset.y}:{};
-      store.add(round(from[0]+offset.x+t*dx,from[2]+offset.z+t*dz,lo+t*(hi-lo),
-        mid-h,mid+h,'wall',{material:'wood',...info}));
-    }
-  }
-  const base=[x,y+.891,z],fork=at(phase,.097,2.244);
-  limb(base,fork,.231,.176,13);
-  for(let k=0;k<5;k++){
-    const a=phase+k*2.4,h=3.32+k*.476;
-    const elbow=at(a,1.23-k*.205,h);
-    limb(fork,elbow,.129-k*.011,.078-k*.007);
-    for(const side of [-1,1]){
-      const b=a+side*.39,reach=2.57-k*.264;
-      const joint=at(b,reach,h+.805);
-      limb(elbow,joint,.067,.039);
-      for(let j=-1;j<=1;j++){
-        const tip=at(b+j*.305,reach+.791-.22*Math.abs(j),h+1.37+.311*j);
-        limb(joint,tip,.036,.014,6);
-        put('bush',tip[0],tip[1],tip[2],b,1.024,.749,.944,
-          ['#598244','#497536','#658949','#507c37'][(k+j+1)%4],'Tree canopy');
-      }
-    }
-  }
+  // Ginkgo biloba inferred from the plaza planters. No specimen ID.
+  const date=new Date(Date.now()+9*3600000),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
+  const bare=day>=1216||day<405;
+  const contact=(a,h,b,rise,height)=>{
+    if(ready)store.add(round(a+offset.x,b+offset.z,rise,h+offset.y,h+offset.y+height,
+      'wall',{material:'wood',tree:'Tree',form:'tree',base:h+offset.y}));
+  };
+  ginkgo(x,y+.903,z,bare?()=>{}:tri,contact,
+    {phase,spread:phase>1?.88:.82,rise:phase>1?.91:.86,gold:day>=1110},false,tri);
+
 }
 
 // The 2025 works removed the globe at the crossing end of OSM way
@@ -414,7 +386,40 @@ function memorialBed(data,key,at){
       }
       for(const [a,b] of [[-2.72,-4.34],[-3.02,-3.331],[-1.051,-4.458],[-.59,-4.787],[.343,-4.689],[3.516,-3.036],[3.58,-2.222]]){
         const [i,j]=at(a,b);
-        put('bush',i,y+.685,j,a,.335,.165,.324,'#425938','Ground cover');
+        const month=new Date(Date.now()+9*3600000).getUTCMonth()+1;
+        // Dwarf mondo grass inferred between stones. Arching evergreen blades.
+        for(let k=0;k<7;k++){
+          const t=a+k*2.4,d=k?.145:0;
+          // Short racemes sit among the blades, below the taller tips.
+          if(k%3===0&&(month===7||month===8||month>=11||month===1)){
+            const fruit=month!==7&&month!==8;
+            const stem=(r,h,w)=>[i+(d+r)*Math.cos(t)-w*Math.sin(t),y+.628+h,j+(d+r)*Math.sin(t)+w*Math.cos(t)];
+            for(const w of [-.0016,.0016])
+              quad(stem(0,0,w),stem(0,0,-w),stem(.025,.09,-w),stem(.025,.09,w),'#688046');
+            for(let n=0;n<5;n++){
+              const side=n%2?1:-1,h=.049+.009*n,r=.025*h/.09;
+              const base=stem(r,h,0),tip=stem(r,h-.005,side*.012);
+              const ring=m=>stem(r+.005*Math.sin(m),h-.002+.005*Math.cos(m),side*.006);
+              for(let m=0;m<5;m++){
+                const l=ring(m*1.257),q=ring((m+1)*1.257);
+                tri(base,l,q,fruit?'#263b72':'#a997be');
+                tri(tip,q,l,fruit?'#4060a4':'#e7dcec');
+                tri(base,q,l,fruit?'#263b72':'#a997be');
+                tri(tip,l,q,fruit?'#4060a4':'#e7dcec');
+              }
+            }
+          }
+          for(let m=0;m<13;m++){
+            const angle=t+m*2.4,c=Math.cos(angle),s=Math.sin(angle);
+            const tip=(r,h,w)=>[i+d*Math.cos(t)+r*c-w*s,y+.628+h,j+d*Math.sin(t)+r*s+w*c];
+            const h=.081+.035*Math.cos(m*4),r=.074+.034*Math.sin(m);
+            const tint=['#304f2d','#436937','#638048'][m%3];
+            for(const w of [-.005,.005]){
+              quad(tip(0,0,w),tip(0,0,-w),tip(r*.54,h,-w),tip(r*.54,h,w),tint);
+              tri(tip(r*.54,h,w),tip(r*.54,h,-w),tip(r,h*.63,0),tint);
+            }
+          }
+        }
       }
     }});
 }

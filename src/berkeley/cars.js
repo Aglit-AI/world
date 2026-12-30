@@ -399,6 +399,14 @@ function lanes(blocks,x,z,quiet,density){
       const dot=n.ux*ux+n.uz*uz;
       if(dot<-.06||styles[type][0]>4&&dot<.68)continue;
       const road=seg.road,other=n.seg.road;
+      if(!!road.left!==!!other.left)continue;
+      // On short inside turns the offset lane centres can occur in reverse
+      // order even though the centrelines connect. Try another legal exit.
+      if(dot<.999){
+        const d=laneOffset(seg,type,lane),e=laneOffset(n.seg,type,lane);
+        const dx=n.seg[0]-seg[0]+d*uz-e*n.uz,dz=n.seg[1]-seg[1]-d*ux+e*n.ux;
+        if(dx*(ux+n.ux)+dz*(uz+n.uz)<=0)continue;
+      }
       // Stay on the through lanes instead of cutting across traffic to exit.
       if(road.freeway&&lane>0&&other.ramp)continue;
       if((road.freeway&&!other.fast||other.freeway&&!road.fast)||
@@ -445,15 +453,18 @@ function lanes(blocks,x,z,quiet,density){
 
 // Sample off the centreline. On a viaduct use the fitted deck elevation
 // and blend back onto the terrain at the same rate as renderDeck().
-function station(link,ground,type,lane){
-  const {seg:s,ux,uz}=link,{lanes,oneway,ramp,left}=s.road,w=s[4];
+function laneOffset(s,type,lane){
+  const {lanes,oneway,ramp,left}=s.road,w=s[4];
   // Match the painted outer lane center. Odd two-way totals do not
   // identify which direction has the extra lane.
   const count=Math.min(Math.floor(w/2.65),lanes||(oneway?Math.round(w/3.6):2));
   const n=oneway?Math.max(1,count):count>=4&&!(count%2)&&!(lanes%2)?count:2;
   const inward=oneway&&!ramp&&s.road.fast?Math.min(n-1,lane):0;
   const offset=type==='bicycle'?w*.5-.85:w*(.5-(.5+inward)/n);
-  const d=(left?-1:1)*offset;
+  return (left?-1:1)*offset;
+}
+function station(link,ground,type,lane){
+  const {seg:s,ux,uz}=link,d=laneOffset(s,type,lane);
   const x=s[0]-d*uz,z=s[1]+d*ux;
   let y=ground(x,z);
   if(s.deck){
@@ -705,11 +716,15 @@ export function cars(scene,ground,frame){
     for(let i=moving.length-1;i>=0;i--){
       const car=moving[i],{path}=car;
       // Headway only concerns other vehicles on this level.
-      const road=path[1].link.seg;
+      // The rear axle retains earlier stations. Choose the segment under
+      // the centre for speed and control eligibility at portals and decks.
+      let centre=0;
+      while(centre+1<path.length&&path[centre].at+path[centre+1].at<=2*car.at)centre++;
+      const road=path[centre].link.seg;
       car.speed=Math.min(car.speedCap,network.quiet?4:road.road.cruise*car.factor);
       let pace=car.speed*(.97+.03*Math.sin(car.phase+car.age*.64));
       // Begin braking ahead of a slower ramp or surface street.
-      if(road.road.fast)for(let j=2;j<path.length;j++){
+      if(road.road.fast)for(let j=centre+1;j<path.length;j++){
         const next=path[j].link.seg.road.cruise*car.factor;
         if(next<pace)pace=Math.min(pace,Math.sqrt(next*next+8*(path[j].at-car.at)));
       }

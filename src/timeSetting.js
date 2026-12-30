@@ -39,7 +39,7 @@ function sweep(from,to){
 export function timeSetting(){
   const section=document.createElement('section');
   section.className='world-date';
-  section.innerHTML='<strong>'+msg('time.title','Time')+'</strong><div>'+
+  section.innerHTML='<div>'+
     '<select aria-label="'+msg('time.month','Month')+'"></select>'+
     '<select aria-label="'+msg('time.day','Day')+'"></select>'+
     '<button type="button" class="btn gold">'+msg('time.apply','Rewind')+'</button>'+

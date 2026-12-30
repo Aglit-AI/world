@@ -79,7 +79,7 @@ async function starr(){
   // No renderer or evaluated source. Bind the specific portal and surveyed
   // plane to reviewed adapters. A changed adapter needs a new inspection.
   for(const [path,digest] of Object.entries({
-  "src/berkeley/eastAsian.js": "f85d80b2f2f92f59aafe210efda120cce606f8c9b73cb91571dca8464438f1ba",
+  "src/berkeley/eastAsian.js": "62320ecb9c75baff4e681132609d8e55be0123e4da292f9005402699ea71b357",
   "src/berkeley/starrFloors.js": "603c0adccbbe1cba0f7c7149d82fb22d1518b59b5600ad38d342b21a7fa4ee26",
   "src/berkeley/libraryWing.js": "db9eb18499263c09e7d5acfaf2c3d877d2e7c93112200cfe62b4742d7d55ff24"
 }))

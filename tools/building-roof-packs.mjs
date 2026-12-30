@@ -42,8 +42,25 @@ function validSource(raw,provider,x,y){
 }
 const tiles=[],counts={};
 let total=0,skipped=0;
-for(const {key,x,y} of load('areas.json')){
-  const area=load(key+'.json');
+// A district outside the atlas can have a separately sampled inventory.
+// Keep its checked pack available on hosts without the private inputs.
+const areas=load('areas.json');
+const faret='14536-6450';
+if(!areas.some(a=>a.key===faret)){
+  const file='../tachikawa-14536-6450-v1/'+faret+'.json';
+  try{
+    readFileSync(new URL(file,root));
+    areas.push({key:faret,x:14536,y:6450,file});
+  }catch(error){
+    if(error.code!=='ENOENT')throw error;
+    const data=readFileSync(new URL(faret+'.bin',dest));
+    const rows=readPaint(new Uint8Array(data).buffer,14536,6450);
+    tiles.push(14536*16384+6450);
+    counts.GSI=rows.size;total+=rows.size;
+  }
+}
+for(const {key,x,y,file} of areas){
+  const area=load(file??key+'.json');
   const provider=area.imagery?.provider,code=providers.indexOf(provider);
   if(code<0)continue;
   const header=code===0?12:13;

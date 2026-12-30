@@ -32,7 +32,9 @@ function firstPage(keys,q){
 export function lifeRow(data){
   const [sci,cid,kingdom,cl,order,family,shape,form,local,en,es]=data;
   const kind=kingdom==='Plantae'?'plant':cl==='Aves'?'bird':kingdom==='Animalia'?'animal':'taxon';
-  const key=colStart+parseInt(cid,36);
+  // A locally accepted iNaturalist record does not acquire a synthetic
+  // Catalogue of Life number. The same numeric ID is used for its actor.
+  const key=cid==null?local:colStart+parseInt(cid,36);
   // Omitted trailing columns are common in the compact index. Keep
   // the actual shape flag for population eligibility, even when a
   // class-level illustration can be built for the Journal.
@@ -41,18 +43,33 @@ export function lifeRow(data){
   return row;
 }
 export async function prefixSearch(query,signal,position){
-  const [count,keys]=await lifeIndex(signal);
+  const [[total,keys],book]=await Promise.all([lifeIndex(signal),readPage('index.json',signal)]);
+  const local=book.faunaTaxa||{};
+  const count=total+Object.values(local).reduce((n,rows)=>n+rows.length,0);
   const q=query.trim().toLowerCase().replace(/\s+/g,' ');
   let page=position?.page??firstPage(keys,q),offset=position?.offset??0,done=page>=keys.length;
   return {count,get position(){return {page,offset}},get done(){return done},async next(){
     const results=[];
     while(!done&&results.length<40){
-      const rows=await lifePage(page,signal);
+      let rows=await lifePage(page,signal);
+      if(local[page]){
+        // Merge only the affected page. Never reorder the cached base
+        // array or shift offsets in unrelated pages.
+        rows=rows.slice();
+        for(const row of local[page]){
+          const name=row[0].toLowerCase();
+          const at=rows.findIndex(r=>r[0].toLowerCase()>name);
+          rows.splice(at<0?rows.length:at,0,row);
+        }
+      }
       while(offset<rows.length&&results.length<40){
         const item=rows[offset++],name=item[0].toLowerCase();
         if(name<q)continue;
         if(q&&!name.startsWith(q)){done=true;break}
-        results.push(lifeRow(item));
+        const row=lifeRow(item);
+        const pair=book.faunaPairs?.find(([,id,name])=>id===row[0]&&name===row[1]);
+        if(pair)row.life.local=pair[0];
+        results.push(row);
       }
       if(offset===rows.length){
         offset=0;page++;

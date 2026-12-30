@@ -2436,6 +2436,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
  // A staff or private label does not hide an opening. Map only
  // emitted thresholds. Use the rendered door, never the
  // approach anchor, tower center or an unmounted facade descriptor.
+ const secondary=[];
  const miniDoor=d=>{
    if(!d||d.planOnly||d.hidden||d.disabled||d.blocked||d.decorative||
       d.infoOnly||d.displayOnly||d.sealed||d.fake||!Number.isFinite(d.x)||
@@ -2443,6 +2444,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
    const width=d.length??d.width;
    if(!Number.isFinite(width)||width<=0)return;
    (parent.userData.miniDoorways??=[]).push({x:d.x,z:d.z,normal:d.normal});
+   return true;
  };
  for(const b of shells){
    const art=b.campusArt;
@@ -2458,7 +2460,14 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
      const mapped=!art&&!b.lift&&!b.part&&!b.model&&!b.authored&&
        Number.isFinite(d.stockSill)&&(b.mappedEntry||b.front?.entrance!=null);
      const moving=typeof d.setEntranceProgress==='function'||!!(art?.tickEntry&&art.entryId&&d.primary);
-     if(visit||office||room||mapped||moving)miniDoor(d);
+     // An authored secondary sill may supply a distinct map-side label
+     // and clear approach. Keep the original primary destination intact.
+     if((visit||office||room||mapped||moving)&&miniDoor(d)&&(visit||office&&d.shopName)&&
+        d.primary===false&&d.id&&d.id!==art?.entryId&&art?.entryId&&b.name&&
+        typeof d.mapSide==='string'&&d.mapSide.trim()&&Number.isFinite(d.y)&&
+        Number.isFinite(d.approach)&&d.approach>=2){
+       secondary.push([d.shopName??b.name,d.x,d.z,{...d,side:d.mapSide.trim(),evidence:'modeled facade'}]);
+     }
      if(office&&d.officeTwin)miniDoor(d.officeTwin);
    }
  }
@@ -2494,6 +2503,11 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
    const entry=d?.primary&&b.campusArt?{...d,id:b.campusArt.entryId,approach:b.campusArt.approach||10,pitch:b.campusArt.pitch,evidence:'modeled facade'}:null;
    return [b.name||b.colonnade?.name,d?.x??b.front?.a??b.x,d?.z??b.front?.c??b.z,entry];
  });
+ for(const row of secondary){
+   const entries=parent.userData.entrances;
+   if(entries.some(([,x,z,d])=>d&&(d.id===row[3].id||Math.hypot(x-row[1],z-row[2])<.5)))continue;
+   entries.push(row);
+ }
 }
 const roads=streets(city,ground,inside,block,redraw,frame);
 if(preview)preview.invalidateArt=changed=>{

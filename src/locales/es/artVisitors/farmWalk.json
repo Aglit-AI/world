@@ -78,5 +78,60 @@
     {
       "green_nela": "Al dibujar Stone River en el mapa usé tinta azul por costumbre. Ahora me preguntan adónde se fue el agua. Es arenisca de edificios dañados por terremotos."
     }
+  ],
+  "10": [
+    "art",
+    "https://yuliapink.com/sima",
+    "Tao e Imani quedaron en SIMA, en el patio de McMurtry. Cada uno pensaba que el otro llegaba tarde. Estaban sentados en lados opuestos de la misma escultura.",
+    {
+      "quad_tao": "Oía golpecitos de lápiz al otro lado de aquella cresta de secuoya. Luego reconocí el ritmo del canto de nuestra generación. ¡Era Imani!",
+      "quad_imani": "Guardé un dibujo de SIMA en la cápsula del tiempo. Marqué con dos flechitas los sitios donde Tao y yo nos quedamos esperando."
+    }
+  ],
+  "11": [
+    "campus",
+    "https://art.stanford.edu/about/academic-facilities/art-practice-studios",
+    "Luz lleva un marquito de papel en sus recorridos. Aprendió el truco de Otto en los talleres de pintura que dan al jardín de McMurtry.",
+    {
+      "quad_luz": "Subo con el grupo al jardín de la azotea y les paso el marquito de Otto. Un niño encuadró las hojas rojas. Su hermana le encuadró la oreja.",
+      "quad_otto": "Luz todavía tiene mi visor de papel. Para darme las gracias me mandó un dibujo del jardín de la azotea. Solo la esquina de una jardinera y una hoja roja."
+    }
+  ],
+  "12": [
+    "art",
+    "https://news.stanford.edu/stories/2022/01/sculptor-aristides-aris-demetrios-maker-memclaw-dies-89",
+    "Rina encuadernó las pruebas de tinta que hizo junto a La Garra. Todas las páginas tienen manchas de agua menos la portada.",
+    {
+      "white_rina": "Intenté dibujar el mismo chorro diez veces. Al cuarto salpicón extendí el papel y le cedí el turno a la fuente.",
+      "quad_otto": "Rina dice que fue una colaboración. Yo vi que la fuente hizo casi todo el trabajo."
+    }
+  ],
+  "13": [
+    "campus",
+    "https://web.stanford.edu/class/engr110/2023/jpg/FloorPlan.jpg",
+    "Nela le dejó un mapa doblado a Rina junto al patio de Lathrop. Al abrirlo se despliega una escalera de papel.",
+    {
+      "green_nela": "El mapa se cerraba justo donde estaban las escaleras. Rina le hizo dos dobleces más y las escaleras se levantaron.",
+      "white_rina": "En Lathrop, Nela me pidió que arreglara un pliegue. Ahora tiene un mapa en relieve. Ojalá todavía encuentre los ascensores."
+    }
+  ],
+  "14": [
+    "art",
+    "https://museum.stanford.edu/exhibitions/deborah-kass-oyyo",
+    "Rina recortó un círculo en la contraportada. Si levantas el libro frente al Cantor, las columnas quedan enmarcadas dos veces.",
+    {
+      "white_rina": "Tomás me mandó un sobre con un agujero. Lo copié para mi libro. Intenta alinear el agujero con la O amarilla del Cantor.",
+      "quad_luz": "Levanté el libro de Rina frente a la O amarilla. Un niño del grupo se asomó por el otro lado. Nunca había visto un retrato tan bueno."
+    }
+  ],
+  "15": [
+    "art",
+    "https://news.stanford.edu/stories/2022/07/stanford-columns-expands-campus-arts-district",
+    "Rina se llevó dos marcapáginas de UCLA a las columnas de Beverly Pepper. Dobló el papel por las líneas de los dibujos para que se mantuviera en pie.",
+    {
+      "white_rina": "Tomás e Ivo me mandaron dos líneas torcidas de un muro de cerámica. Doblé el papel por cada línea y me salieron dos torrecitas. Pepper tiene cuatro. Me faltan un par de cartas.",
+      "quad_otto": "Rina levantó sus torres de papel frente a la Colección Anderson. Di un paso de lado y aparecieron las columnas de verdad detrás de las suyas.",
+      "green_nela": "Rina me pidió un libro donde cupieran dos torres. Le conseguí una caja que se abre como un libro. Ahora quiere sitio para cuatro."
+    }
   ]
 }

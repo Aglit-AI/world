@@ -201,7 +201,7 @@ export function discoveryGuide(host,state,here,openRegion){
     const {signal}=task;
     const key=area.value,sea=key==='sea',type=sea?'':group.value,q=norm(search.value);
     const city=book.cities[book.keys.indexOf(key)];
-    preferredArea=city?{lat:city[1],lon:city[2]}:here;
+    preferredArea=city?{key,lat:city[1],lon:city[2]}:here;
     if(!restore||sea&&recorded!==state.recorded){
       Object.assign(state,{page:0,scroll:0,selected:null,marineMarks:[]});
     }

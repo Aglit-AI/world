@@ -2,6 +2,7 @@
 // Room numbers follow Bastante, Fernández and Astete, fig. 4.
 // Both halves use metres from the centre of the northern hall.
 // Estimated sections, lintels, gable heights and modern rope line.
+import {roomContains} from '../submaps/access.js';
 import {draw} from './machuPicchuAshlar.js';
 import {handmade,preserved} from './handmade.js';
 import {machuPicchu} from './machuPicchu.js';
@@ -25,7 +26,39 @@ export function palace(id,north){
       const rim=b.rim[0].map(p=>local(...p));
       if(!corners.every(([x,z])=>rim.some(([u,v])=>Math.hypot(u-x,v-z)<.74)))continue;
       const inside=(x,z)=>x>=west&&x<=east&&z>=start&&z<=end;
-      const clear=(u,v)=>inside(...local(u,v));
+      // Western margin of the grass garden and turn into the second court.
+      // Follow existing terrain. Paver outlines and extent inferred.
+      const flags=[];
+      function run(x,z,count,across=false){
+        for(let k=0;k<count;k++){
+          const t=k*.54,split=.56+.14*Math.sin(k*4.7+z);
+          const edges=k%3?[0,split,1.14]:[0,1.14];
+          for(let n=1;n<edges.length;n++){
+            const a=edges[n-1]+.009,b=edges[n]-.009;
+            flags.push(across?[x+t+.009,x+t+.531,z+a,z+b]:[x+a,x+b,z+t+.009,z+t+.531]);
+          }
+        }
+      }
+      if(north){
+        run(4.69,-5.38,22);
+        run(-.71,-5.38,10,true);
+        // Fit the last stones against the rotated south face of room 9.
+        // The eastern sill sits 46 mm farther south in plan.
+        for(const [x,z] of [[-.341,-6.992],[3.479,-6.946]]){
+          flags.push([x-.56,x+.56,z+.017,-6.469]);
+          run(x-.57,-6.46,2);
+        }
+      }else{
+        run(4.69,6.50,14);
+        run(2.53,12.92,4,true);
+        // Main stair approach to the paved passage opposite the service entry.
+        run(-3.92,12.92,3);
+      }
+      const clear=(u,v)=>{
+        const [x,z]=local(u,v);
+        return inside(x,z)||(x>-4.1&&x<6&&z>-7.15&&z<14.7&&
+          flags.some(([l,r,a,b])=>x>l-.12&&x<r+.12&&z>a-.12&&z<b+.12));
+      };
       const keep=([u,v,k])=>k==='mapped'||!clear(u,v);
       for(const g of data.cells.values()){
         if(g.trees?.some(p=>!keep(p)))g.trees=g.trees.filter(keep);
@@ -122,6 +155,7 @@ export function palace(id,north){
         for(let k=0;k<4;k++)slab(-2.06+.96*k,-1.10+.96*k,11.68,1.16,-.08,.31);
         contact(-.14,11.68,3.84,1.16,0,.31);
       }
+      let garden=[];
       function detail(T,face){
         const color=s=>new T.Color(s);
         const patch=(l,r,a,b,y,tint)=>face([l,y,a],[l,y,b],[r,y,b],[r,y,a],color(tint));
@@ -138,6 +172,20 @@ export function palace(id,north){
             face(center,at(v,i),at(v,i+1),center,tint);
           }
         }
+        const granite=['#aaa292','#958f81','#b2a896','#8c877c','#a59f93'];
+        for(let i=0;i<garden.length;i++){
+          const points=garden[i],tint=color(granite[i%5]);
+          const [a,b,c,d]=points;
+          const center=a.map((v,j)=>(v+b[j]+c[j]+d[j])/4);
+          center[1]+=.006;
+          for(let k=0;k<4;k++){
+            const u=points[k],v=points[(k+1)%4];
+            const low=([x,y,z])=>[x,y-.052,z];
+            face(center,u,v,center,tint);
+            face(u,low(u),low(v),v,tint.clone().multiplyScalar(.62));
+          }
+        }
+        for(const [x,z] of entries)patch(x-.65,x+.65,z-.33,z+.33,.014,'#a39986');
         if(north){
           patch(-3.63,.64,-2.39,-2.24,.006,'#524e42');
           // Two cups cut into one continuous outcrop, with a shared seam.
@@ -178,14 +226,22 @@ export function palace(id,north){
       const rooms=(north?[
         ['Sala norte',-3.8,-2.4,5.46,4.8],['Recinto 8',2.32,-2.4,1.48,6.56],
         ['Recinto 7',2.18,4.82,1.62,1.85],['Recinto 3',-5.59,3.79,1.65,2.88],
-        ['Patio',-3.94,3.06,6.12,3.61]
+        ['Patio',-3.94,3.06,6.26,3.61]
       ]:[
         ['Sala sur',-2.06,7.33,3.85,4.93],['Recinto 6',2.45,7.33,1.35,4.93],
         ['Recinto 2',-5.59,7.39,1.61,2.81],['Pasaje',-3.98,6.67,1.26,6.25]
       ]).map(([name,x,z,w,d],i)=>({id:id+'-room-'+i,name,x,z,w,d,kind:'hall'}));
-      const plan={id:'G',building:id,revision:1,floorLabel:'G',y:0,estimated:true,trainingEligible:false,
-        rooms,doors:entries.map(([x,z])=>[x,z,1.32,0]),links:[],furniture:[],footprints,windows:[],glazingLines,
-        features:[...entries.map(([x,z],n)=>({id:doors[n].id,name:n?'Salida':'Patio',kind:'exit',x,z,publicEntry:true,outdoors:true,to:[]})),
+      // Only the opening into room 8 extends beyond the east edge.
+      if(north)rooms.find(r=>r.name==='Patio').visitRings=[
+        [[-3.94,3.06],[2.32,3.06],[2.32,4.16],[2.18,4.16],[2.18,6.67],[-3.94,6.67]]
+      ];
+      // Carry the named room through each jamb to its courtyard edge.
+      for(const [i,[x,z]] of entries.entries()){
+        rooms.push({id:id+'-sill-'+i,name:rooms[i].name,x:x-.66,z:z-.33,w:1.32,d:.66,kind:'hall'});
+      }
+      const plan={id:'G',building:id,revision:2,floorLabel:'G',y:0,estimated:true,trainingEligible:false,
+        rooms,doorIds:doors.map(d=>d.id),doors:entries.map(([x,z])=>[x,z,1.32,0]),links:[],furniture:[],footprints,windows:[],glazingLines,
+        features:[...entries.map(([x,z],n)=>({id:doors[n].id,name:n?'Jardín':'Patio',kind:'exit',x,z,publicEntry:true,outdoors:true,to:[]})),
           ...(north?[['Morteros',-1.49,4.94]]:[['Canal',3.67,9.78],['Argolla',-4.79,10.14]])
             .map(([name,x,z],n)=>({id:id+'-detail-'+n,name,x,z,kind:'landmark'}))]};
       const plans=[plan],obstacles=hit.filter(p=>p[1]<1.8);
@@ -205,10 +261,12 @@ export function palace(id,north){
         mapAt(u,v,y){
           const [x,z]=local(u,v);
           if(floor==null||!inside(x,z)||y<-.65||y>3.6)return;
-          return {id:'G',name,room:rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)?.name??name,x,z,plans,planAngle:bearing,obstacles,outline:true};
+          return {id:'G',name,room:rooms.find(r=>roomContains(r,x,z))?.name??name,x,z,plans,planAngle:bearing,obstacles,outline:true};
         },
         interior(h,{ground,offset,solid,store}){
           floor=ground(X,Z)+.045;
+          const at=(x,z)=>[x,ground(...world(x,z))-floor+.023,z];
+          garden=flags.map(([l,r,a,b])=>[at(l,a),at(l,b),at(r,b),at(r,a)]);
           for(const door of doors)h.doors.push({...door,y:floor});
           if(!offset||!store)return;
           for(const [x,y,z,w,rise,d] of hit){

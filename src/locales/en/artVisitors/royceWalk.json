@@ -78,5 +78,60 @@
     {
       "royce_anouk": "Stand in the gap between those steel plates at Broad and look up. I drew the sliver of sky on tracing paper. It fits right over the doorway in my studio project."
     }
+  ],
+  "10": [
+    "art",
+    "https://www.asucla.ucla.edu/art-around-the-union",
+    "Anouk spotted Royce Hall twice in one afternoon. The second time, its towers were tiny lines in the hills of Judy Baca’s mural at Ackerman.",
+    {
+      "royce_anouk": "I sketched the towers at Royce, then found their outlines on the glass at Ackerman. I held the sketch up to the hills. Ivo says I made the windows too big.",
+      "powell_ivo": "Anouk asked me to print the hills without the towers. We held the print over her sketch, and the towers showed through. That was the whole point."
+    }
+  ],
+  "11": [
+    "campus",
+    "https://fowler.ucla.edu/venue-rental/",
+    "Basil asked everyone to meet under the middle arch on the Goldenberg Terrace at the Fowler. Ivo brought a paper frame he got from Otto at Stanford.",
+    {
+      "royce_basil": "We lined up under the three brick arches at the Fowler. Ivo kept backing up to fit us all in. Then I realized his camera was a rectangle cut out of paper.",
+      "powell_ivo": "Otto sent me a paper viewfinder from Stanford. I drew Basil under the middle arch, then folded the page along the brick columns. Now the two side arches fold over him like shutters."
+    }
+  ],
+  "12": [
+    "art",
+    "https://dailybruin.com/2022/02/11/tour-the-garden-t-e-u-c-l-a-demonstrates-importance-of-sculpture-conservation",
+    "Tomás drew the opening above the steel walls at Broad. The sky on his page gets narrower with every step.",
+    {
+      "broad_tomas": "I was trying to trace that slice of sky when Ivo moved my stool. Now I’ve got two different drawings and no idea which one I like better.",
+      "powell_ivo": "I moved the stool six inches so I could get past. Tomás made me mark the spot on the ground."
+    }
+  ],
+  "13": [
+    "studio",
+    "https://www.art.ucla.edu/spaces/",
+    "An envelope from Broad arrived at Stanford with an oval cut right through the address. Rina kept it for a book cover.",
+    {
+      "broad_tomas": "Rina asked for a drawing of the sky over the sculpture. I cut the shape out of the envelope. Now she can fill it with her own sky.",
+      "royce_anouk": "I made Tomás write the address a second time. The first one went out with the oval."
+    }
+  ],
+  "14": [
+    "campus",
+    "https://newsroom.ucla.edu/stories/the-black-experience-reexperienced",
+    "After seeing The Black Experience at Ackerman, Tomás went back to the studio and put every collaborator’s name on the front of the class print.",
+    {
+      "broad_tomas": "Seven artists painted that mural together. Our class print had one signature, mine. I went back for the others.",
+      "powell_ivo": "Tomás brought the print back to the press. We added a whole line at the bottom for everyone who helped."
+    }
+  ],
+  "15": [
+    "art",
+    "https://newsroom.ucla.edu/dept/faculty/40th-anniversary-of-sculptor-alberto-burri-s-gift-to-ucla",
+    "At Burri’s wall by Melnitz, Tomás drew a single crack. At every fork, he and Ivo took different turns. Rina got two bookmarks in the mail.",
+    {
+      "broad_tomas": "See the crack that forks just above the bottom edge? I drew the left branch. Ivo took the right. We mailed both drawings to Rina for her book.",
+      "powell_ivo": "Tomás said to follow one crack across Burri’s wall. I got lost three times. On the back of my bookmark I drew a little map of where I went wrong.",
+      "royce_anouk": "I told them there were seven hundred pieces of ceramic in that wall. Ivo put his pencil down and asked how thick Rina’s book was."
+    }
   ]
 }

@@ -4,6 +4,438 @@ import {preserved} from './handmade.js';
 import {towerSections} from './towerSections.js';
 import {kpFinish} from './kpFinish.js';
 
+// Popular deck study v1. Both passes use the same occupied 128 m cell.
+// Reserve 95 m of the 350 m radius for the cell corners. No per-frame work.
+const deckAreas = new Map();
+const fittedDecks = new WeakSet();
+// Five anchors per region, in dispatch order below.
+const popularCentres=[
+  // 1 · North America
+  [49.2827,-123.1207],
+  [51.0486,-114.0708],
+  [34.0522,-118.2437],
+  [49.8951,-97.1384],
+  [44.6488,-63.5752],
+  // 2 · East and Southeast Asia
+  [34.668,135.502],
+  [43.062,141.354],
+  [35.159,129.16],
+  [30.658,104.066],
+  [3.158,101.712],
+  // 3 · Oceania
+  [-37.818,144.969],
+  [-27.47,153.026],
+  [-31.953,115.861],
+  [-36.849,174.763],
+  [-41.29,174.782],
+  // 4 · Latin America
+  [-23.5614,-46.6559],
+  [-34.6037,-58.3816],
+  [-33.4489,-70.6693],
+  [8.9824,-79.5199],
+  [6.2442,-75.5812],
+  // 5 · Gulf and Africa
+  [25.2854,51.531],
+  [29.3759,47.9774],
+  [24.7136,46.6753],
+  [-26.2041,28.0473],
+  [-33.9249,18.4241],
+  // 6 · Europe
+  [53.48,-2.243],
+  [52.248,21.014],
+  [50.847,4.352],
+  [40.417,-3.704],
+  [45.464,9.19]
+];
+// Only these ordinary vector sections can take the additional Tier 3 finishes.
+// Each section uses the open ring's mean east/south in metres, height, area
+// and vertex count. Core rows include frontage length. Pacific rows give
+// the facade and wall colour. The cell lookup is only a coarse filter.
+const stockFronts=[
+  // San Diego
+  [32.7157,-117.1611,["vertical","ribbon","stone","#d8cbb6","#bfaa94","#79969e","#485a64","#c9c6bc","#aba9a1"],[
+    [63.4,211.6,19,385,12],
+    [-298.4,152.0,22,2388,4],
+    [128.9,-160.2,22,3803,4],
+    [41.3,-270.0,22,2076,4],
+    [58.3,-59.0,26,939,4],
+    [58.3,-28.4,28,970,4],
+    [-47.1,-149.0,30,1785,7],
+    [-235.6,-80.5,33,832,4],
+    [-196.7,-81.8,37,1370,4],
+    [150.0,180.2,37,397,8],
+    [-37.8,-41.8,41,3614,12],
+    [214.7,28.9,48,1338,12],
+    [-114.1,-321.6,57,751,6],
+    [-135.0,-274.2,85,1859,8],
+    [-274.5,-152.5,86,1089,8],
+    [40.9,-318.9,86,1495,4],
+    [129.0,-206.4,89,1949,4],
+    [-296.5,72.9,107,1919,8],
+    [-200.8,-45.9,107,1148,6],
+    [299.2,-63.2,22,5588,4],
+    [304.5,137.9,37,1463,4],
+    [294.0,37.2,84,885,6]
+  ]],
+  // Las Vegas · The Strip
+  [36.1147,-115.1728,["vertical","vertical","screen","#e1c6a2","#c8ae90","#706c71","#79604c","#d6cabb","#b9af9e"],[
+    [-232.2,195.2,19,638,10],
+    [-217.3,150.1,19,352,10],
+    [-214.9,-223.5,40,1714,4],
+    [-252.6,-162.8,52,1682,11],
+    [-228.5,-62.3,111,4913,20]
+  ]],
+  // Phoenix
+  [33.4484,-112.074,["vertical","ribbon","screen","#dbc4a5","#b9896c","#608595","#564b45","#d5d0c4","#c0b6aa"],[
+    [-147.8,-276.4,30,3305,12],
+    [-75.8,-238.5,116,1761,15],
+    [-50.7,228.8,17,2741,5],
+    [194.6,-69.3,19,3554,4],
+    [35.8,174.3,22,713,4],
+    [-19.9,-144.5,37,961,5],
+    [-11.0,176.0,37,1267,8],
+    [168.1,-20.6,44,1675,4],
+    [-67.5,175.2,52,1689,4],
+    [82.3,50.7,114,2457,20]
+  ]],
+  // Denver
+  [39.7392,-104.9903,["vertical","ribbon","stone","#d9d4c8","#b9b3a9","#738892","#464d54","#b0aeaa","#949896"],[
+    [-187.8,165.5,22,1514,7],
+    [-166.2,210.2,26,2605,10],
+    [-83.6,102.2,41,397,4],
+    [-70.1,-121.5,48,844,11]
+  ]],
+  // Portland · Oregon
+  [45.5231,-122.6765,["vertical","ribbon","brick","#b57c66","#995e50","#658187","#454641","#999c96","#787f7c"],[
+    [-336.1,-4.9,19,467,4],
+    [216.1,-30.3,19,460,8],
+    [50.9,-332.1,19,486,4],
+    [-242.0,-14.7,26,1829,4],
+    [-113.9,26.0,26,518,5],
+    [103.6,-212.1,26,927,4],
+    [-194.3,122.4,41,953,4],
+    [110.5,86.3,44,2340,9],
+    [-231.8,50.6,45,2646,7],
+    [165.9,175.8,19,1842,4],
+    [109.9,323.5,22,1379,6],
+    [73.0,224.5,22,968,4],
+    [152.5,255.3,22,952,4],
+    [15.6,288.8,30,948,4],
+    [64.6,246.5,30,495,4],
+    [139.2,204.1,37,574,4],
+    [-205.4,151.2,41,932,4],
+    [124.0,244.5,41,936,4],
+    [-85.7,164.3,44,985,4],
+    [-89.6,324.3,48,536,4],
+    [-173.6,296.2,71,953,6],
+    [264.1,-107.2,22,876,4],
+    [273.2,131.8,22,1790,4]
+  ]],
+  // Honolulu · Waikīkī
+  [21.276,-157.826,["balcony","balcony","stone","#ece0cb","#d4bea2","#7d979a","#756a60","#dfd3c2","#c0afa0"],[
+    [213.5,-0.9,16,326,14],
+    [256.7,-39.0,22,634,10],
+    [160.6,-36.8,24,390,4],
+    [205.8,32.2,30,409,4],
+    [306.5,-55.9,32,598,4],
+    [159.8,84.9,37,593,4],
+    [256.9,-164.5,44,658,4],
+    [211.6,-92.7,48,501,4]
+  ]],
+  // Dallas
+  [32.7767,-96.797,["#c6ae93","#a98b77","#637d90","#414d5b","#b6b7b6","#959a9f","vertical"],[
+    [167.8,-137.0,19,1789,4],
+    [133.8,-316.4,24,3419,4],
+    [-78.2,-277.5,31,1396,8],
+    [-292.5,-139.6,37,2201,10],
+    [222.7,-249.5,59,2803,19],
+    [-229.9,-212.4,74,911,4]
+  ]],
+  // Houston
+  [29.7604,-95.3698,["#c59b81","#af8470","#7292a0","#485661","#d6d4c9","#babdb9","vertical"],[
+    [-50.7,-207.5,20,3528,5],
+    [65.4,167.1,25,2362,16],
+    [-193.0,232.6,34,2927,8],
+    [233.4,-75.2,49,3981,4],
+    [-152.3,269.9,74,1066,4]
+  ]],
+  // Austin
+  [30.2672,-97.7431,["#d0b799","#b69880","#6294aa","#416376","#c9c3b6","#aaa69d","ribbon"],[
+    [45.1,-9.8,19,2083,4],
+    [19.5,-191.9,19,634,5],
+    [119.0,-242.5,20,1093,4],
+    [-182.8,-90.4,26,2942,8],
+    [108.7,-26.5,26,2759,4],
+    [74.1,-108.7,33,1169,10],
+    [-279.1,-111.8,41,2901,4],
+    [267.0,180.3,44,1731,13],
+    [286.5,135.9,52,1659,4],
+    [-42.2,-205.9,63,884,6],
+    [265.6,62.2,66,1660,4],
+    [-303.6,-6.9,88,2473,4],
+    [128.8,-273.1,106,665,4],
+    [-123.2,52.9,111,1704,4],
+    [-225.0,137.8,136,2005,6],
+    [-278.6,-47.1,158,1609,4],
+    [-110.0,12.7,196,2410,4]
+  ]],
+  // Atlanta
+  [33.749,-84.388,["#d5cfc3","#ada9a0","#82909b","#525b66","#c9c4b9","#969696","vertical"],[
+    [-302.4,-151.5,19,2037,4],
+    [266.0,-9.9,22,4216,5],
+    [-99.1,143.3,26,2358,8],
+    [-57.1,107.1,26,3506,7],
+    [-203.6,-264.0,26,3409,5],
+    [-186.1,196.1,30,3021,6],
+    [-32.4,185.9,33,4582,9],
+    [243.3,-213.3,39,3262,22]
+  ]],
+  // Charlotte
+  [35.2271,-80.8431,["#c3b4a1","#aa9788","#758fa1","#3f5360","#c6c5c2","#96999e","vertical"],[
+    [-293.5,-89.8,18,690,4],
+    [-238.7,-120.2,29,2593,4],
+    [39.3,-141.4,29,3324,6],
+    [121.3,-237.8,29,3131,7],
+    [-192.5,-160.8,130,2035,6],
+    [-249.2,-200.2,135,2514,10],
+    [-183.5,109.7,20,805,8],
+    [-58.3,88.7,20,874,8],
+    [-128.4,-25.7,21,3643,12],
+    [-200.3,27.2,24,3032,10],
+    [-241.7,69.1,24,3120,16],
+    [19.4,273.4,36,3318,8],
+    [-196.7,211.8,60,1950,9],
+    [267.3,-26.6,60,1203,4],
+    [-215.4,117.5,71,1587,4],
+    [147.9,106.1,80,946,4],
+    [-161.7,55.0,91,2267,6],
+    [-173.8,82.8,136,1139,4]
+  ]],
+  // Nashville
+  [36.1627,-86.7816,["#ceb997","#ad9074","#778c98","#484f56","#d9d5ca","#a5a59f","ribbon"],[
+    [317.2,-128.3,20,894,4],
+    [-194.3,-0.2,26,353,4],
+    [26.6,-171.7,26,973,4],
+    [-55.9,-69.1,30,929,4],
+    [262.8,8.8,32,3323,4],
+    [-75.6,-106.0,39,1057,8],
+    [277.0,-107.2,40,1511,4],
+    [90.3,-290.8,44,2319,4],
+    [146.2,-234.0,48,892,4],
+    [185.0,154.9,96,4221,4],
+    [325.7,-16.4,109,1469,8],
+    [46.8,209.8,117,1908,8]
+  ]],
+  // Minneapolis
+  [44.9778,-93.265,["brick","#ae8068","#d1c6b3","#8197a3","#504d49","#c4bfb6","#918e89",43],[
+    [-258.2,-108.5,19,2272,4,48.11],
+    [-113.8,-22.9,19,640,4,46.82],
+    [80.0,-135.7,22,949,4,47.76],
+    [303.8,4.6,22,2081,12,45.64],
+    [150.4,42.3,26,4226,10,94.55],
+    [-332.8,24.9,30,1889,6,45.21],
+    [-214.0,-171.8,30,2635,4,59.32],
+    [-152.8,-160.8,30,2751,6,100.0],
+    [-102.6,-113.3,30,1457,4,61.18],
+    [-112.5,-86.8,33,1501,6,70.69],
+    [124.1,-26.9,37,1231,6,48.45],
+    [74.6,-57.1,41,852,8,46.24],
+    [-18.9,212.6,41,3908,4,100.55],
+    [-144.8,-44.1,43,2017,6,48.11],
+    [105.2,25.3,44,2805,4,59.46],
+    [-183.8,-4.9,48,1878,5,47.08],
+    [-76.6,324.1,63,3852,4,101.56],
+    [-316.5,-8.0,80,1513,4,50.23],
+    [343.1,-33.6,81,1911,8,46.46],
+    [246.0,97.2,90,4180,8,89.87],
+    [-311.7,-140.3,95,1125,4,47.13]
+  ]],
+  // Detroit
+  [42.3314,-83.0458,["stone","#a16a52","#d0ba9e","#758e97","#524e48","#c8c4bb","#797e80",47],[
+    [-241.0,238.2,19,737,6,42.5],
+    [-214.1,-190.6,19,416,4,30.45],
+    [-131.7,241.7,22,958,4,36.24],
+    [-153.4,254.6,22,861,4,36.41],
+    [-205.8,14.6,22,422,4,23.31],
+    [-16.1,328.8,30,494,4,32.37],
+    [-195.8,30.9,30,465,4,23.74],
+    [-228.2,96.1,30,1931,6,57.82],
+    [-222.3,-205.0,30,591,4,30.45],
+    [201.2,74.4,30,4154,13,68.13],
+    [-54.8,-330.3,33,2151,4,68.37],
+    [-75.6,258.0,33,2299,4,63.33],
+    [-214.1,234.5,33,536,4,26.69],
+    [-271.7,-96.7,37,894,7,36.2],
+    [-205.2,-175.0,37,677,4,31.08],
+    [-230.3,-219.1,37,388,4,30.3],
+    [-240.0,-232.2,37,562,6,30.1],
+    [174.3,-63.0,37,370,4,30.5],
+    [-172.1,-112.3,44,2216,5,70.64],
+    [-178.3,145.9,48,1448,4,41.61],
+    [-254.4,-187.7,50,1392,4,47.29],
+    [-71.5,108.1,52,3357,4,85.28],
+    [-270.6,-60.5,52,2458,11,73.8],
+    [30.4,97.9,52,370,4,30.07],
+    [172.5,193.2,60,2799,9,80.1],
+    [-134.1,12.2,74,2357,8,73.28],
+    [-156.8,190.0,95,1052,4,39.17],
+    [126.7,212.1,97,1133,4,48.24],
+    [27.1,277.1,130,1503,4,39.15],
+    [-225.1,-115.2,134,587,4,27.58],
+    [74.6,-62.6,134,901,4,30.9],
+    [-144.4,125.8,173,1832,4,44.16]
+  ]],
+  // Pittsburgh
+  [40.4406,-79.9959,["brick","#975f49","#c5b6a0","#707f89","#484846","#bcbab4","#787976",57],[
+    [-85.5,-270.1,22,346,7,33.08],
+    [0.9,-237.1,22,732,4,33.72],
+    [-32.2,-199.2,26,495,8,27.28],
+    [-252.3,191.8,26,4622,4,68.34],
+    [140.5,216.7,30,1497,15,49.7],
+    [-119.1,-310.4,33,646,4,32.13],
+    [-32.0,-86.2,33,1995,4,73.75],
+    [-200.6,-282.9,41,429,4,35.96],
+    [77.3,-272.0,41,2339,16,60.73],
+    [-44.1,-178.8,41,339,10,24.35],
+    [-299.7,-119.2,48,1862,4,66.9],
+    [68.0,325.3,48,894,4,53.25],
+    [-245.6,20.4,55,1330,4,37.66],
+    [-26.3,-262.4,59,2035,8,55.1],
+    [-259.9,-0.5,63,3137,8,60.73],
+    [-10.7,-54.8,66,998,4,35.55],
+    [250.2,149.0,70,945,4,36.47],
+    [-87.1,70.5,72,5012,10,71.96],
+    [148.2,1.1,74,3648,18,73.48],
+    [-208.9,231.7,77,691,4,33.09],
+    [12.1,-141.0,85,2437,6,61.41],
+    [-192.5,201.0,88,504,6,28.18],
+    [104.7,-330.0,104,3225,29,60.96],
+    [-71.9,-203.2,104,1158,12,30.77],
+    [30.4,-168.0,145,1865,4,59.98]
+  ]],
+  // Kansas City
+  [39.0997,-94.5786,["stone","#a96e54","#cbbca6","#77868e","#544c46","#ccc6bb","#999285",39],[
+    [-64.9,-188.1,19,2316,4,64.06],
+    [159.2,-42.1,19,3001,16,52.45],
+    [-332.9,-48.8,22,869,6,33.81],
+    [32.3,157.6,22,573,10,35.63],
+    [68.9,154.8,22,605,4,40.34],
+    [-14.0,-297.0,26,575,4,39.03],
+    [-232.2,-43.1,30,928,4,34.85],
+    [-56.5,-318.2,37,1984,4,50.55],
+    [139.0,-37.1,37,895,4,32.93],
+    [-223.2,-265.2,63,1030,4,35.23],
+    [-163.3,-126.9,63,994,4,34.73],
+    [-228.4,-129.0,97,1056,4,35.23],
+    [-19.0,-168.2,103,1174,4,39.04],
+    [-275.1,6.1,130,1882,5,48.23]
+  ]],
+  // Oakland
+  [37.805,-122.271,["stone","#ae7761","#d6c8b4","#869c9d","#564f48","#cdc9bf","#898986",44],[
+    [-170.2,-205.7,19,372,4,23.61],
+    [-48.4,-195.0,19,2144,15,49.01],
+    [-2.0,-184.3,19,1061,6,34.63],
+    [115.7,-284.1,19,716,4,50.45],
+    [189.6,-277.5,19,835,4,30.01],
+    [-281.0,-126.8,22,370,8,23.26],
+    [-73.1,-210.9,22,403,10,27.31],
+    [-54.1,-163.2,22,688,6,35.05],
+    [-302.7,-95.2,26,322,4,26.74],
+    [-189.1,-176.1,26,587,4,31.62],
+    [-159.8,-235.3,30,465,4,30.54],
+    [-48.2,-127.9,43,460,5,24.07],
+    [287.3,-193.6,49,711,4,44.95],
+    [41.2,168.0,19,786,5,32.33],
+    [94.1,40.3,19,450,6,35.47],
+    [292.6,166.3,19,953,8,41.65],
+    [212.2,254.5,19,455,4,29.96],
+    [211.1,228.5,19,517,6,44.27],
+    [175.0,138.4,22,443,4,32.33],
+    [83.3,257.0,22,429,7,28.98],
+    [29.3,162.8,26,322,8,29.34],
+    [130.7,123.8,28,889,4,45.75],
+    [-93.1,299.2,28,522,4,30.19],
+    [-295.4,168.1,30,1713,6,60.74],
+    [317.0,136.6,30,882,4,37.17],
+    [-43.8,226.6,30,787,6,47.05],
+    [-82.3,95.3,39,2079,8,52.37],
+    [-225.8,26.4,44,1392,8,47.95],
+    [-15.6,145.6,44,477,8,29.52],
+    [44.5,31.4,44,873,6,35.42],
+    [-118.7,56.5,48,1329,5,43.92],
+    [-171.3,30.0,48,1302,5,43.92],
+    [289.6,62.2,57,1298,6,45.21],
+    [-78.0,272.9,66,1425,4,43.25]
+  ]],
+  // Sacramento
+  [38.5816,-121.4944,["stone","#b18970","#dbd0bd","#92a4ad","#575753","#dbd9cf","#adaea6",40],[
+    [-0.4,-223.3,19,4293,4,95.69],
+    [-206.0,-264.1,30,1658,8,35.36],
+    [-278.3,-149.3,59,4547,36,42.0],
+    [-132.0,246.9,19,895,4,49.3],
+    [85.7,-65.6,19,4296,16,93.52],
+    [167.9,76.4,30,4811,4,97.65],
+    [223.7,229.6,30,1855,7,42.58],
+    [-83.7,321.3,33,941,6,50.48],
+    [-262.5,-80.7,44,930,4,32.48],
+    [-63.7,331.4,48,1645,6,50.19],
+    [-318.5,-88.0,55,2061,4,45.58],
+    [45.9,161.6,66,947,4,30.99],
+    [-139.7,163.7,113,2650,4,59.67],
+    [-55.0,51.7,116,2703,4,60.28]
+  ]],
+  // Tokyo
+  [35.681,139.767,["#bcc3c5","#546678","#a9adae"],[
+    [256.1,195.2,48,851,4,"ribbon","#b3b9b9"],
+    [223.6,130.9,71,1452,7,"vertical","#81949f"],
+    [249,-132.4,100,1827,6,"vertical","#748794"],
+    [140.4,-292.7,168,2139,8,"vertical","#7b8e9e"]
+  ]],
+  // Seoul
+  [37.566,126.978,["#d5ccc1","#595b58",null],[
+    [-149.2,147,19,398,9,"screen","#beaa97"],
+    [249.5,-177.9,30,710,6,"vertical","#b7aea1"]
+  ]],
+  // Ho Chi Minh City
+  [10.776,106.701,["#e9dcc5","#647574","#bdb9ae"],[
+    [22.2,-280.5,33,581,8,"vertical","#d1c7b1"],
+    [-81.7,-245.5,37,1365,5,"ribbon","#d9cdb9"],
+    [290.8,164,45,831,4,"balcony","#dbccaf"]
+  ]],
+  // Singapore · Marina Bay
+  [1.284,103.86,["#e4e2d8","#57747c",null],[
+    [-168.5,193.1,25,22965,13,"ribbon","#bfcac8"],
+    [-40,12.4,25,16135,8,"ribbon","#bfcac8"],
+    [18.7,-165.8,25,13942,19,"ribbon","#bfcac8"]
+  ]],
+  // Sydney Opera House
+  [-33.857,151.215,["#dacbb0","#5f6159","#99978f"],[
+    [-167.3,245.5,55,1632,35,"balcony","#b9ac94"]
+  ]],
+  // Colombo
+  [6.927,79.844,["#ede7d9","#5b737b","#b7bab4"],[
+    [159.7,170,135,2499,18,"balcony","#c7c6bc"],
+    [187.5,252.1,225,2249,18,"vertical","#85989b"]
+  ]]
+];
+for(const [index,[lat,lon]] of popularCentres.concat(stockFronts).entries()){
+  const band=Math.floor(lat);
+  for(let i=band-1;i<=band+1;i++){
+    if(!deckAreas.has(i))deckAreas.set(i,[]);
+    deckAreas.get(i).push([lat,lon,111320*Math.cos(lat*Math.PI/180),index<popularCentres.length?1+Math.floor(index/5):7+index-popularCentres.length]);
+  }
+}
+function popularCell(lat,lon){
+  const rows=deckAreas.get(Math.floor(lat));
+  if(rows)for(const [y,x,m,region] of rows){
+    const distance2=((lat-y)*111320)**2+((lon-x)*m)**2;
+    // A 128 m cell extends 91 m to its corners. Check each facade
+    // separately out to 350 m, keeping deck work inside the inner cells.
+    if(distance2<450**2)return {popularRegion:region,stockDeckArea:distance2<255**2};
+  }
+  return null;
+}
+
 // Distant tiles return before the parcel and neighbour passes. Give the
 // horizon the same 128 m location hints without running a second survey.
 export function previewFinishes(cells,coords){
@@ -11,9 +443,9 @@ export function previewFinishes(cells,coords){
   for(const [key,{houses}] of cells){
     if(!houses.length)continue;
     const [i,j]=key.split(',').map(Number);
-    const place=districtLook(...coords(i*128+64,j*128+64));
+    const centre=coords(i*128+64,j*128+64),place=districtLook(...centre);
     if(!place)continue;
-    const context={place};
+    const context={place,...popularCell(...centre)};
     for(const h of houses){
       if(h.lift||h.tiered)h.raisedContext=context;
       if(!h.streetscape&&!h.authored&&!h.model&&!h.campusArt&&!h.lift&&!h.part&&
@@ -106,8 +538,9 @@ export function characterize(cells,names,coords){
       south>=6&&south>french?'shutter':central>=6?'render':
       french>=6?'stone':streets>=6?'sash':null;
     // Resolve once per occupied 128 m block, including streamed infill.
-    const place=coords&&data.houses.length?districtLook(...coords(i*128+64,j*128+64)):null;
-    const district={fabric,joinery,place,wallTone:middleTone(walls),roofTone:middleTone(roofs),
+    const centre=coords&&data.houses.length?coords(i*128+64,j*128+64):null;
+    const place=centre?districtLook(...centre):null;
+    const district={fabric,joinery,place,...(centre&&popularCell(...centre)),wallTone:middleTone(walls),roofTone:middleTone(roofs),
       old:dated>=5&&early*4>=dated*3,
       brick:specified>=5&&brick*4>=specified*3,walls:walls?.length>=4?walls:null,roofs:roofs?.length>=4?roofs:null,
       flat:flats>=5&&flats>=total*.6,
@@ -440,6 +873,299 @@ const ridgeDistricts=new Set([
   'Krakow','Lisbon','London','Lyon','Marseille','Milan','Munich','Paris',
   'Porto','Prague','Rome','Stockholm','Vienna','Zurich'
 ]);
+// Tier 3 paint for anonymous downtown stock. Call only inside blockFinish,
+// after its ownership, part, survey, design and detail checks.
+const downtownStock=[
+  [49.2827,-123.1207,72300,'Howe',  '#d1c8b5','#a7b9b8','#a6a59e','#d6dbd6','#537c87','ribbon'],
+  [51.0486,-114.0708,69980,'Seventh','#baa688','#b3aba3','#bdb8a9','#65574c','#455869','vertical'],
+  [34.0522,-118.2437,92230,'Broadway', '#ded7c9','#bca994','#cfcabe','#685f54','#77868b','stone'],
+  [49.8951,-97.1384,71710,'Portage','#c6b496','#a69074','#878983','#534e46','#68747a','stone'],
+  [44.6488,-63.5752,79190,'Granville','#a36d55','#c9b699','#7f8988','#493f39','#557782','brick']
+].map(([lat,lon,scale,name,wall,second,deck,trim,glass,facade])=>
+  ({lat,lon,scale,name,wall,second,deck,trim,glass,facade,roof:'deck',slope:deck}));
+
+function downtownFinish(b,c,point){
+  const m=b.metadata;
+  if(!point||!c.place||!(b.height>=18&&b.height<=105&&b.size>=420&&b.size<=2700)||
+     b.unknown||b.name||m?.name||b.landmark||b.claimed||b.protected||b.plan||b.enclave||b.rh||b.entry||b.hidden||
+     b.coverageTier!=null&&b.coverageTier!==4||b.towerSection||b.previewPart||b.partSlope||
+     b.mappedPost||b.mappedCanopy||b.steps||b.colonnade||b.fittings?.length||
+     b.campusGround||c.place.campus||c.nearbyHandmade||c.old||c.brick||c.wallTone||c.roofTone||
+     b.colour||b.glass||b.nearCoat||b.tile||b.nearTile||b.roofWarm||b.roofEvidence||b.roofPhoto||
+     b.pitched||b.pitchedRoof||b.roofHeight||b.shape&&b.shape!=='flat'||c.roof&&c.roof!=='flat'||
+     m?.['building:material']||m?.year||m?.roofShape||m?.roofMaterial||
+     b.residential||b.residence||b.tenants?.length||b.outlets?.length||b.listing||b.booked||
+     b.interiorDoors||b.mountedFloor||b.design&&!/^(urban|compact|masonry|glass)$/.test(b.design)||
+     b.kind&&!/^(office|commercial|shop)$/.test(b.kind)||
+     m?.use&&!/^(yes|office|commercial|retail|shop)$/.test(m.use))return;
+  const [lat,lon]=point;
+  for(const p of downtownStock){
+    const y=(p.lat-lat)*111320;
+    if(Math.abs(y)>349)continue;
+    const x=(lon-p.lon)*p.scale,d=x*x+y*y;
+    if(!(d>145**2&&d<349**2))continue;
+    // Leave civic, hotel, arena and signature tower clusters alone.
+    if(p.name==='Broadway'&&(x>-285||Math.abs(y)>70||b.height>50)||
+       p.name==='Howe'&&(y<65||x>235||x<0&&y<155||x<0&&x>-180||b.height>80)||
+       p.name==='Seventh'&&(y>0||x< -205||x>230)||
+       p.name==='Portage'&&(Math.abs(x)<165||y< -120||y>230)||
+       p.name==='Granville'&&(x<90||x>250||y<65||y>310))continue;
+    if(p.name==='Granville'&&b.height>=32)
+      return {...p,facade:'ribbon',wall:'#ab8067',trim:'#434d52'};
+    if(p.name==='Portage'&&b.height>=40)return {...p,facade:'vertical',trim:'#bda987'};
+    return p;
+  }
+}
+
+// Call only after blockFinish's ordinary-stock guards, never to select a roof form.
+// Origin, area range, height range, wall pair, deck, frame, glazing, dominant bays.
+const districts=[
+  [34.668,135.502,65,520,8,36,'#d6ccc0','#a4897b','#a6a5a1','#494341','#647984','vertical'],
+  [43.062,141.354,160,1950,11,60,'#d2d3cf','#acaeaf','#979fa2','#424d5a','#628598','ribbon'],
+  [35.159,129.16,140,2050,11,85,'#ece9df','#cedbdc','#96aaa6','#53717c','#509ca4','vertical'],
+  [30.658,104.066,165,1600,11,46,'#cfc3ae','#ac9f8b','#918980','#514f4a','#67767b','screen'],
+  [3.158,101.712,450,2300,32,160,'#ced6d2','#b6aa96','#929c97','#385458','#367c87','vertical']
+];
+function popularFive(b,coords){
+  const c=b.streetscape,m=b.metadata;
+  if(!coords||!c?.place||c.place.campus||c.nearbyHandmade||c.wallTone||c.brick||
+     b.name||m?.name||b.landmark||b.booked||b.listing||b.enclave||b.rh||b.claimed||b.protected||b.authored||b.part||b.previewPart||
+     b.towerSection||b.hidden||b.entry||b.mountedFloor||b.interiorDoors||b.plan||b.residence||
+     b.residential||b.tenants?.length||b.coverageTier!=null&&b.coverageTier!==4||
+     b.mappedCanopy||b.mappedPost||b.steps||b.colonnade||b.partSlope||b.rim?.length!==1||
+     b.colour||b.glass||b.nearCoat||m?.['building:material']||m?.year||b.design==='brick'||
+     b.kind&&!/^(office|commercial|shop|hotel)$/.test(b.kind)||
+     m?.use&&!/^(yes|office|commercial|retail|shop|hotel)$/.test(m.use))return;
+  const [lat,lon]=coords(b.x,b.z);
+  if(!(lon>=104&&lon<=142&&lat>=3&&lat<=44))return;
+  for(let i=0;i<districts.length;i++){
+    const [a,o,min,max,low,high,wall,second,deck,trim,glass,base]=districts[i];
+    if(Math.abs(lat-a)>.0032||Math.abs(lon-o)>.0044)continue;
+    const x=(lon-o)*111320*Math.cos(a*Math.PI/180),y=(a-lat)*111320;
+    if(x*x+y*y>122500||!(b.size>=min&&b.size<=max&&b.height>=low&&b.height<=high))return;
+    // Preserve the canal frontage, municipal core, beach, square and KLCC complex.
+    if(i===0&&Math.abs(y+115)<55||i===1&&x>-85&&x<160&&y>-145&&y<180||
+       i===2&&y>-30||i===3&&x<-100&&y<-50||i===4&&(x*x+y*y<210**2||x>0&&y>-180))return;
+    const facade=i===0&&b.size>275||i===2&&b.height>=48?'ribbon':base;
+    return {wall,second,deck,trim,glass,facade,roof:'deck'};
+  }
+}
+
+// [east, south, envelope m, outer area m²] from a single unraised exterior.
+// Retain only reviewed stock. A revised footprint should fall back to the city.
+const cbdStock=[
+  [-37.818,144.969,'Flinders lanes','#b5aaa0','#988579','#aaa5a0','#564e4a','#566873','vertical',
+    [[99,-179,33,499],[-209,-183,44,720],[189,-230,44,1370],[148,-266,44,732],[-233,-235,63,950]]],
+  [-27.47,153.026,'Queen and Edward','#d8c7ad','#bfa688','#d0cdc4','#eddfc9','#435e70','ribbon',
+    [[230,-108,45,1240],[137,-178,50,1081],[-127,193,37,1433],[-207,111,52,691],[271,71,63,935],[232,95,76,909],[201,60,77,903],[196,-14,90,938]]],
+  [-31.953,115.861,'Perth retail core','#d9d2bf','#b7b1a5','#dedbd3','#b29c80','#61828b','ribbon',
+    [[-251,223,48,555],[-187,251,52,849],[16,157,63,631]]],
+  [-36.849,174.763,'Albert to Queen','#b3c2cc','#8194a2','#babdbc','#ebece6','#53799b','vertical',
+    [[230,40,41,501],[148,79,41,489],[267,-10,48,779],[155,-43,55,657],[205,-107,57,505],[114,-59,63,566],[93,-99,74,752],[174,-131,76,640]]],
+  [-41.29,174.782,'Te Aro north','#94989c','#60636a','#a1a7ac','#393e46','#657484','ribbon',
+    [[-219,244,41,613],[-247,164,59,654],[36,231,37,1307]]]
+].map(([lat,lon,name,wall,second,deck,trim,glass,facade,rows])=>({
+  lat,lon,rows,scale:111319.49*Math.cos(lat*Math.PI/180),
+  pattern:{name,wall,second,deck,slope:deck,trim,glass,facade,roof:'deck'}
+}));
+
+function cbdFinish(b,c,coords){
+  if(!coords||!(b.height>=33&&b.height<=90&&b.size>=480&&b.size<=1500)||
+     b.rim?.length!==1||b.rim[0].length>20||b.previewPart||b.towerSection||
+     b.mappedCanopy||b.mappedPost||b.name||b.metadata?.name||b.category?.name||b.named||b.hidden||b.inferred||
+     b.coverageTier!=null&&b.coverageTier!==4||b.tagged||b.unknown||b.levels||
+     b.kind&&b.kind!=='office'&&b.kind!=='commercial'||
+     b.design&&b.design!=='glass'&&b.design!=='masonry'&&b.design!=='urban'||
+     b.residence||b.residential||b.outlets?.length||b.tenants?.length||b.interiorDoors||
+     b.steps||b.colonnade||b.mappedEntry||b.entry||b.listing||b.booked||b.mountedFloor||b.plan||b.floorMapId||
+     b.colour||b.glass||b.nearCoat||b.nearTile||b.tile||b.roofEvidence||b.roofWarm||
+     b.roofPhoto||b.roofHeight||b.shape||b.pitched||b.pitchedRoof||b.fittings?.length||
+     c.nearbyHandmade||c.brick||c.wallTone||c.roofTone||c.roof&&c.roof!=='flat'||
+     b.metadata?.year||b.metadata?.['building:material']||b.metadata?.roofShape||
+     b.metadata?.roofMaterial||b.metadata?.use&&!/^(yes|commercial|office)$/.test(b.metadata.use))return;
+  const [lat,lon]=coords(b.x,b.z);
+  for(const d of cbdStock){
+    if(Math.abs(lat-d.lat)>.0032||Math.abs(lon-d.lon)>.0043)continue;
+    const x=(lon-d.lon)*d.scale,y=(d.lat-lat)*111319.49;
+    if(x*x+y*y<=350*350&&d.rows.some(([u,v,h,a])=>h===b.height&&
+       Math.abs(x-u)<=3&&Math.abs(y-v)<=3&&Math.abs(a-b.size)<=a*.025))return d.pattern;
+  }
+}
+
+// Tier 3 only. Use the host's fitted deck, openings, storeys and stock plan.
+
+function southStyle(lat,lon,name,wall,second,deck,slope,trim,glass,low,upper){
+  const style={name,wall,second,deck,slope,trim,frame:trim,glass,roof:'deck',facade:low};
+  return {lat,lon,scale:111320*Math.cos(lat*Math.PI/180),low:style,upper:{...style,facade:upper}};
+}
+const paulista=southStyle(-23.5614,-46.6559,'Paulista infill','#d5cfc0','#bcb7aa','#aaa9a1','#916655','#dfdfd6','#486a70','ribbon','vertical');
+const corrientes=southStyle(-34.6037,-58.3816,'Corrientes infill','#e3dace','#c5b7a6','#a7a19c','#a36050','#635950','#75848c','stone','balcony');
+const republica=southStyle(-33.4489,-70.6693,'República infill','#eadbc5','#d9b69f','#b4aea1','#907e71','#665850','#889591','stone','stone');
+const obarrio=southStyle(8.9824,-79.5199,'Obarrio infill','#eeeae0','#d7d8cf','#b6bab6','#a15f48','#566367','#497d83','plain','ribbon');
+const conquistadores=southStyle(6.2442,-75.5812,'Conquistadores infill','#b86e54','#cc8c65','#b9aea2','#a95d46','#efe0c9','#6c8184','brick','balcony');
+const sites=[paulista,corrientes,republica,obarrio,conquistadores];
+
+function siteOf(b,coords){
+  if(!coords||!(b.size>=90&&b.size<=1600&&b.height>=5&&b.height<=125)||
+     b.rim?.length!==1||preserved(b)||b.name||b.metadata?.name||b.landmark||b.claimed||b.art||b.plan||b.plans||
+     b.metadata?.use&&!/^(yes|residential|house|detached|apartments|terrace|office|commercial|shop|retail|hotel)$/.test(b.metadata.use)||
+     b.authored||b.edited||b.model||b.draw||b.styleInfo||b.campusArt||b.profile||b.heritage||
+     b.part||b.lift||b.tiered||b.stepped||b.towerSection||b.previewPart||b.surveyHeight||
+     b.reviewedShell||b.houseDistrict||b.entryId||b.entry||b.mountedFloor||b.interiorDoors||
+     b.listing||b.booked||b.tenants?.length||b.outlets?.length||b.residence||b.kp||b.east||
+     b.enclave||b.rh||b.measured||b.hidden||b.colonnade||b.steps||b.mappedPost||b.mappedCanopy||
+     b.detailTier!=null&&b.detailTier!==4||b.coverageTier!=null&&b.coverageTier!==4||
+     b.metadata?.historic||b.metadata?.architecture||b.metadata?.year||
+     b.streetscape?.nearbyHandmade||b.streetscape?.place?.campus)return;
+  const [lat,lon]=coords(b.x,b.z);
+  for(const s of sites){
+    if(Math.abs(lat-s.lat)>.0032||Math.abs(lon-s.lon)>.004)continue;
+    const d=((lat-s.lat)*111320)**2+((lon-s.lon)*s.scale)**2;
+    if(d>=10000&&d<=122500)return s;
+  }
+}
+
+// Call only at the final return of blockFinish, after all host exclusions.
+function southFinish(b,look,seed,coords,deck){
+  if(!look.districtStyle||look.skylineFamily!=null||b.colour||b.nearCoat||b.glass||
+     b.metadata?.['building:material']||b.streetscape.wallTone)return look;
+  const s=siteOf(b,coords);
+  if(!s)return look;
+  if(b.streetscape.stockDeckArea)fittedDecks.add(b);
+  const upper=b.height>=(s===conquistadores?8:14);
+  const p=upper&&!(s===paulista&&(b.residential||b.kind==='residential'||(seed>>>24&1)))?s.upper:s.low;
+  const tones=inferredFinish(p,seed,b.height>30&&(s===paulista||s===obarrio),deck);
+  look.districtStyle=p;
+  look.frame=p.trim;
+  look.coat=tones.wall;
+  if(look.towerSkin===12||look.towerSkin===13){
+    if(p.facade==='vertical'||p.facade==='ribbon')look.towerSkin=p.facade==='vertical'?12:13;
+    else delete look.towerSkin;
+  }
+  if(look.roofPattern&&!b.tile&&!b.nearTile&&!b.roofPhoto&&!b.roofEvidence&&
+     !b.shape&&!b.roofHeight&&!b.pitchedRoof&&!b.fittings?.length&&!b.roofWarm&&
+     !b.metadata?.roofMaterial&&!b.metadata?.roofShape&&!b.streetscape.roofTone&&!b.streetscape.roof){
+    look.roofPattern=p;
+    look.tile=tones.tile;
+  }
+  return look;
+}
+
+// Tier 3 only. Call in blockFinish after the original roofHint decision.
+// Lat/lon must be the building's own location, never a streetscape bin.
+function gulfCapeStyle(name,facade,wall,second,deck,trim,glass){
+  return {name,facade,wall,second,deck,trim,glass};
+}
+const souq=gulfCapeStyle('Doha infill','screen','#f1e4cd','#dbc5aa','#e3d6bd','#604332','#8d9a97');
+const mirqab=gulfCapeStyle('Kuwait infill','ribbon','#d4c4a6','#e3dccb','#ccc5b2','#54514a','#617d85');
+const olaya=gulfCapeStyle('Olaya infill','screen','#d8b188','#ebd6b3','#d3bf9f','#7c503a','#84796a');
+const cbd=gulfCapeStyle('Joburg infill','ribbon','#d4bb93','#b38a73','#aaa9a1','#513e37','#567b89');
+const eastCity=gulfCapeStyle('East City infill','vertical','#eeeae2','#b3725b','#b8bcb9','#414c51','#68838f');
+
+const cores=new Map([
+  [253,[25.2854,51.531,souq]],
+  [294,[29.3759,47.9774,mirqab]],
+  [247,[24.7136,46.6753,olaya]],
+  [-262,[-26.2041,28.0473,cbd]],
+  [-339,[-33.9249,18.4241,eastCity]]
+]);
+function localStock(lat,lon,a,h){
+  if(!(a>=70&&a<=1900&&h>=4&&h<=80))return;
+  const core=cores.get(Math.round(lat*10));
+  if(!core)return;
+  const [y0,x0,p]=core;
+  const y=(y0-lat)*111320;
+  if(Math.abs(y)>350||Math.abs(lon-x0)>.004)return;
+  const x=(lon-x0)*111320*Math.cos(y0*Math.PI/180);
+  if(!(x*x+y*y<=350*350))return;
+  if(p===souq)return y>85&&x<145&&a<=410&&h<=12?souq:undefined;
+  if(p===mirqab)return (y<0||Math.abs(x)>115)&&a>=240&&h>=14?mirqab:undefined;
+  if(p===olaya)return x>80&&a<=680&&h<=10?olaya:undefined;
+  if(p===cbd)return x>45&&a>=180&&h>=13&&h<=60?cbd:undefined;
+  return y>125&&x<140&&a<=1200&&h>=7&&h<=24?eastCity:undefined;
+}
+
+function gulfCapeEligible(b){
+  const m=b.metadata,c=b.streetscape;
+  return c?.place&&!c.place.campus&&!c.nearbyHandmade&&!c.brick&&!b.name&&!m?.name&&
+    !b.authored&&!b.protected&&!b.model&&!b.profile&&!b.edited&&!b.styleInfo&&!b.draw&&
+    !b.campusArt&&!b.entryId&&!b.heritage&&!b.reviewedShell&&!b.houseDistrict&&!b.kp&&!b.east&&
+    !b.hidden&&!b.entry&&!b.listing&&!b.residence&&!b.enclave&&!b.rh&&!b.tenants?.length&&!b.booked&&
+    !b.mountedFloor&&!b.interiorDoors&&!b.plan&&!b.towerSection&&!b.previewPart&&
+    !b.part&&!b.lift&&!b.tiered&&!b.stepped&&!b.mappedCanopy&&!b.mappedPost&&!b.colonnade&&
+    !b.steps&&!b.fittings?.length&&!b.outlets?.length&&!b.measured&&!b.surveyHeight&&
+    (b.detailTier==null||b.detailTier===4)&&(b.coverageTier==null||b.coverageTier===4)&&
+    !m?.historic&&!m?.architecture&&!m?.year&&!m?.wikidata&&!m?.heritage&&
+    (!m?.use||/^(yes|house|detached|apartments|residential|office|commercial|retail|shop)$/.test(m.use));
+}
+
+function gulfCapeFinish(b,coords,base){
+  if(!base||!coords||b.tile||b.nearTile||b.roofWarm||b.roofEvidence||
+     b.roofPhoto&&b.roofPhoto.roofEvidence?.scope!=='roof colour'||
+     b.metadata?.roofMaterial||b.metadata?.roofShape||b.shape||b.roofHeight||b.pitchedRoof||
+     !gulfCapeEligible(b)||b.colour||b.glass||b.nearCoat||b.streetscape.wallTone||
+     b.metadata?.['building:material']||b.design==='brick'||b.design==='limestone')return base;
+  const [lat,lon]=coords(b.x,b.z);
+  const cue=localStock(lat,lon,b.size,b.height);
+  return cue?{...base,...cue}:base;
+}
+
+// Tier 3 paint only. Local metres east and south.
+// Anchor, supported streets, common and secondary front, deck pair, slopes.
+const fronts=new Map([
+  ['Manchester',[53.48,-2.243,(x,y)=>!(x<40&&y>15||x>165&&y< -25),
+    ['brick','#984e3d','#e4d5ba','#738991'],['stone','#c8b18e','#524841','#879698'],
+    ['#898b88','#afb0a9'],['#515960','#696961']]],
+  ['Warsaw',[52.248,21.014,(x,y)=>x<= -75&&y<=5&&(x+130)**2+(y+204)**2>=92**2,
+    ['stone','#e5c384','#eee1cb','#777c79'],['stone','#cea493','#57483f','#838c8c'],
+    ['#bc7353','#a35942'],['#bc6343','#a9583e']]],
+  ['Brussels',[50.847,4.352,(x,y)=>(x-34)**2+(y-31)**2>=155**2&&x<=145&&!(x< -65&&y< -45&&y> -195),
+    ['stone','#e1d5c4','#48433f','#728087'],['brick','#ab6852','#e8dfca','#879799'],
+    ['#706e69','#9b9a90'],['#535861','#a6593b']]],
+  ['Madrid',[40.417,-3.704,(x,y)=>!(Math.abs(x)<100&&Math.abs(y)<135||x< -150&&y>95),
+    ['balcony','#e6cfac','#39383a','#67757a'],['balcony','#cf9567','#453e39','#7c8a91'],
+    ['#c78a68','#b27053'],['#be704d','#cd835d']]],
+  ['Milan',[45.464,9.19,(x,y)=>x<= -125&&(Math.abs(y)>=85||x<= -200),
+    ['stone','#d4bda2','#584f46','#798589'],['stone','#eadcc7','#766553','#879496'],
+    ['#928779','#a59e91'],['#93573f','#ae684a']]]
+]);
+
+// Called only at the end of blockFinish, after all its ordinary-building gates.
+function marketFront(b,look,seed,coords){
+  const c=b.streetscape,city=c?.place?.city,row=fronts.get(city?.name);
+  if(!row||!coords||preserved(b)||b.authored||b.name||b.model||b.profile||b.campusArt||
+    b.detailTier!=null&&b.detailTier!==4||b.coverageTier!=null&&b.coverageTier!==4||
+    b.part||b.previewPart||b.lift||b.hidden||b.stepped||b.tiered||b.towerSection||
+    b.protected||b.edited||b.reviewedShell||b.entry||b.entryId||b.enclave||b.rh||
+    b.draw||b.residence||b.booked||b.mountedFloor||b.interiorDoors||b.listing||
+    b.outlets?.length||b.tenants?.length||b.steps||b.colonnade||b.mappedPost||b.mappedCanopy||
+    b.shape||b.metadata?.roofShape||b.metadata?.roofMaterial||b.tagged||b.glass||b.colour||b.design==='glass'||b.nearCoat||c.nearbyHandmade||
+    b.metadata?.name||b.metadata?.year||b.metadata?.['building:material']||
+    b.metadata?.use&&!/^(yes|residential|apartments|shop|retail|commercial|terrace)$/.test(b.metadata.use)||
+    b.kind&&!/^(residential|shop|commercial)$/.test(b.kind)||
+    !(b.size>=55&&b.size<=550&&(b.height===5||b.height>=8&&b.height<=27))||
+    b.rim?.length!==1||b.rim[0].length<4||b.rim[0].length>14)return look;
+  const [lat,lon,inside,main,alternate,decks,slopes]=row;
+  const [a,o]=coords(b.x,b.z),x=(o-lon)*111320*Math.cos(lat*Math.PI/180),y=(lat-a)*111320;
+  const d=x*x+y*y;
+  if(!(d>=120**2&&d<=350**2&&inside(x,y)))return look;
+  const wall=look.wallTier===3&&look.districtStyle&&!c.wallTone&&!c.brick&&b.design!=='brick';
+  const roof=look.roofTier===3&&look.roofPattern&&!c.roofTone&&!c.roof&&!b.tile&&!b.nearTile&&
+    !b.roofPhoto&&!b.roofEvidence&&!b.roofWarm&&!b.shape&&!b.roofHeight&&!b.pitchedRoof&&
+    !b.partSlope&&!b.fittings?.length&&!b.metadata?.roofMaterial&&!b.metadata?.roofShape;
+  if(!wall&&!roof)return look;
+  const [facade,coat,trim,glass]=(seed>>>23&7)<3?alternate:main;
+  const pattern={...city,wall:coat,second:coat,facade,trim,glass,
+    deck:decks[seed>>>9&1],slope:slopes[seed>>>18&1]};
+  if(wall){
+    look.coat=inferredFinish(pattern,seed,false,false).wall;
+    look.districtStyle=pattern;
+    look.frame=trim;
+  }
+  if(roof)look.roofPattern=pattern;
+  return look;
+}
+
 function blockFinish(b,look,seed,coords){
   const c=b.streetscape,m=b.metadata;
   if(!c||seed==null||preserved(b)||b.authored||b.campusArt||b.styleInfo||b.profile||
@@ -484,8 +1210,12 @@ function blockFinish(b,look,seed,coords){
   const deck=b.shape?b.shape==='flat':!b.pitched&&(high||c.flat||look.mode==='flat'||b.height>16);
   const i=seed>>>6&3,j=seed>>>13&7;
   const zone=high&&coords&&b.height<220?skylineFamily(coords(b.x,b.z),b):undefined;
-  const areaPattern=c.place&&buildingFinishFor(c.place,seed,b);
-  const pattern=b.size>650&&areaPattern&&mixedRoof(areaPattern)?{...areaPattern,largeDeck:true}:areaPattern;
+  const region=zone==null&&!section&&coords&&c.place&&!c.place.campus&&!c.nearbyHandmade&&
+    !b.claimed&&!b.protected&&!b.plan&&!b.landmark&&!b.metadata?.wikidata&&!b.previewPart&&c.popularRegion;
+  const transfer=region===1?downtownFinish(b,c,coords(b.x,b.z)):
+    region===3&&deck?cbdFinish(b,c,coords):null;
+  const areaPattern=transfer||(c.place&&buildingFinishFor(c.place,seed,b));
+  let pattern=b.size>650&&areaPattern&&mixedRoof(areaPattern)?{...areaPattern,largeDeck:true}:areaPattern;
   // Keep the transfer separate from mapped roof facts. The final roof
   // fitter still checks area, storeys, attachments and corner clearance.
   const mid=b.height>13&&b.height<=22&&b.size>=70&&b.size<=600&&
@@ -511,6 +1241,11 @@ function blockFinish(b,look,seed,coords){
     look.roofHint=terrace||pitch==='deck'?'flat':pitch==='clay'&&
       pattern.facade!=='brick'&&((seed>>>9)&3)!==0?'hip':'gable';
   }
+  const originalPattern=pattern;
+  if(region===5)pattern=gulfCapeFinish(b,coords,pattern);
+  const localFit=region===2&&pattern&&popularFive(b,coords);
+  // Never broaden a regional exclusion just because the cell is near a pin.
+  if(c.stockDeckArea&&(transfer||localFit||pattern!==originalPattern))fittedDecks.add(b);
   const tones=pattern&&inferredFinish(pattern,seed,high,look.roofHint?look.roofHint==='flat':deck);
   const family=zone!=null?cityTones[zone]:high?steel:stone?limestone:c.joinery==='panel'||c.joinery==='screen'?render:null;
 
@@ -521,13 +1256,14 @@ function blockFinish(b,look,seed,coords){
     look.coat=harmonize(local?tones.wall:base,c.wallTone);
     if(local){
       const reference=section?.finish;
-      const style=reference||frontagePattern(pattern,b,seed);
+      const style=reference||localFit||frontagePattern(pattern,b,seed);
+      if(localFit)look.coat=inferredFinish(localFit,seed,high,true).wall;
       look.districtStyle=style;
       look.frame=style.trim;
       if(reference||b.height>=65&&(style.facade==='vertical'||style.facade==='ribbon')&&
          b.design!=='limestone'&&b.design!=='rowhouse'&&!b.residential&&b.kind!=='residential'){
         look.towerSkin=reference?.crown||(style.facade==='vertical'?12:13);
-        look.coat=reference?.wall||shadeTone(pattern.glass,((seed>>>13)&31)-15);
+        look.coat=reference?.wall||shadeTone(localFit?.glass||pattern.glass,((seed>>>13)&31)-15);
       }
     }
     look.frame??=high?'#49565d':stone?'#776f65':'#554e47';
@@ -553,12 +1289,95 @@ function blockFinish(b,look,seed,coords){
     }else if(regional&&!b.shape&&!b.roofHeight&&!b.pitchedRoof&&!b.roofEvidence&&
        !b.fittings?.length&&!c.roof){
       look.roofPattern=pattern;
+      if(localFit&&deck&&!b.pitched&&!m?.roofShape&&(!look.roofHint||look.roofHint==='flat')){
+        look.tile=roofTone(localFit,seed,true);
+        look.roofPattern={...pattern,deck:localFit.deck,largeDeck:true};
+      }
       if(look.roofHint&&look.roofHint!=='flat')look.lowSlope=true;
     }
     look.roofTier=regional||green||c.nearbyHandmade||c.roofTone?3:4;
   }
+  if(region===4)return southFinish(b,look,seed,coords,deck);
+  if(region===6)return marketFront(b,look,seed,coords);
+  if(region>=7)finishStockFront(region-7,b,look,seed,coords,deck);
   return look;
 }
+// Runs after the ordinary stock, campus, tower and skyline family gates.
+// Keep the mapped envelope, existing openings and all sampled finishes.
+function finishStockFront(index,b,look,seed,coords,deck){
+  const c=b.streetscape,m=b.metadata;
+  if(!coords||b.rim?.length!==1||b.coverageTier!=null&&b.coverageTier!==4||
+     b.name||b.owner||b.reserved||b.handmade||b.anchor||b.tagged||b.unknown||
+     b.hidden||b.hide_3d||b.enclave||b.campusGround||b.raisedContext||b.inferred||
+     b.entry||b.mappedEntry||b.mountedFloor||b.floorMapId||b.interiorDoors||
+     b.listing||b.booked||b.residence||b.outlets?.length||b.tenants?.length||
+     b.mappedCanopy||b.mappedPost||b.colonnade||b.steps||b.shared?.size||
+     b.colour||b.glass||b.material||b.tile||b.nearCoat||b.nearTile||b.paletteTile||
+     b.roofEvidence||b.roofPhoto||b.roofWarm||b.shape||b.pitched||b.pitchedRoof||
+     b.partSlope||b.roofHeight!=null||b.roofMaterial||b.fittings?.length||
+     m?.name||m?.year||m?.number||m?.material||m?.wallMaterial||m?.roofMaterial||
+     m?.roofShape||m?.roofColour||m?.['building:material']||m?.['facade:material']||
+     m?.['roof:material']||m?.['roof:colour']||c.wallTone||c.brick||c.old||
+     look.wallTier<3||look.windowTier<3||look.roofTier<3||look.lowSlope||
+     look.skylineFamily!=null||look.roofHint&&look.roofHint!=='flat'||
+     look.mode&&look.mode!=='flat')return;
+  const [north,east,tones,rows]=stockFronts[index];
+  const [lat,lon]=coords(b.x,b.z);
+  const x=(lon-east)*111319.49*Math.cos(north*Math.PI/180),z=(north-lat)*111319.49;
+  if(!(x*x+z*z<=350**2))return;
+  const row=rows.find(([u,v,h,a,n])=>h===b.height&&n===b.rim[0].length&&
+    Math.abs(b.size-a)<=a*.012&&(x-u)**2+(z-v)**2<=4);
+  if(!row)return;
+  let facade,wall,glass,trim,frame,lid;
+  if(index<6){
+    if(c.roofTone||c.roof||m?.use&&!/^(yes|commercial|office|residential|apartments|hotel|shop|retail)$/.test(m.use))return;
+    const [tower,slab,low,pale,dark,pane,edge,lightDeck,darkDeck]=tones;
+    const ring=b.rim[0],tall=b.height>=32;
+    const wide=ring.some(([u,v],j)=>{
+      const [r,t]=ring[(j+1)%ring.length];
+      return (r-u)**2+(t-v)**2>1.65*b.size;
+    });
+    facade=tall?(wide?slab:tower):low;
+    wall=tall&&facade!=='balcony'&&index!==1?pane:(seed>>>10&3)?pale:dark;
+    glass=pane;trim=edge;lid=(seed>>>17&1)?lightDeck:darkDeck;
+  }else if(index<12){
+    if(b.residential||b.kind&&!/^(office|commercial)$/.test(b.kind)||
+       m?.use&&!/^(yes|office|commercial)$/.test(m.use)||
+       b.design&&!/^(urban|glass|masonry|compact)$/.test(b.design))return;
+    const [light,warm,pane,edge,pale,grey,rhythm]=tones;
+    const tall=b.height>=55,broad=b.size>=2200;
+    facade=tall?(broad?'ribbon':rhythm):broad?rhythm:'stone';
+    wall=tall?pane:broad?light:warm;
+    glass=pane;trim=edge;lid=broad||tall?pale:grey;
+  }else if(index<18){
+    if(index===16&&x< -100&&z>200||b.residential||
+       b.kind&&!/^(office|commercial|shop)$/.test(b.kind)||
+       m?.use&&!/^(yes|office|commercial|retail|shop)$/.test(m.use)||
+       b.design&&!/^(urban|compact|masonry|glass)$/.test(b.design))return;
+    const [base,brick,stone,pane,edge,light,dark,wide]=tones;
+    const tall=b.height>=48||b.design==='glass',band=row[5]>=wide&&b.height<=row[5]*3.5;
+    facade=tall?(band?'ribbon':'vertical'):b.height>=23&&band?'ribbon':
+      (seed>>>8&3)===0?(base==='brick'?'stone':'brick'):base;
+    wall=tall?pane:facade==='brick'?brick:stone;
+    glass=pane;trim=edge;
+    if(b.height>=18)lid=(seed>>>13&3)<(index===17?3:2)?light:dark;
+  }else{
+    if(b.kind||b.design==='brick'||m?.use&&m.use!=='yes'||look.roofHint||!look.districtStyle)return;
+    [trim,frame,lid]=tones;
+    glass=frame;facade=row[5];wall=row[6];
+  }
+  look.coat=wall;
+  look.frame=frame||trim;
+  look.districtStyle={...look.districtStyle,facade,wall,glass,trim,frame:look.frame};
+  look.wallTier=look.windowTier=3;
+  look.towerSkin=b.height>=65?(facade==='vertical'?12:facade==='ribbon'?13:undefined):undefined;
+  if(lid&&deck&&!c.roof&&!c.roofTone&&!c.roofs?.length){
+    look.stockDeckTint=lid;
+    look.roofTier=3;
+    if(c.stockDeckArea)fittedDecks.add(b);
+  }
+}
+
 // Estimated surface families for ordinary low-rise roofs. The indexed
 // oblique references describe a mix, not measured frequencies or addresses.
 const sheetMix={
@@ -580,6 +1399,7 @@ function lowRoofTone(pattern,seed){
 }
 // Resolve paint after the real roof fit. A failed pitch fit leaves a deck.
 export function fittedTile(look,seed,deck){
+  if(deck&&look.stockDeckTint)return look.stockDeckTint;
   if(!deck&&look.lowSlope&&look.roofPattern)return lowRoofTone(look.roofPattern,seed);
   return look.roofPattern?roofTone(look.roofPattern,seed,deck):look.tile;
 }
@@ -610,10 +1430,30 @@ export function roofPlant(b,seed){
   }
   if(!inside||clear<35)return;
   const radius=Math.sqrt(clear)-2;
+  // Fit the existing screen to the deck. Campbell Hall's compact plant
+  // and Stanley Hall's long service banks supply the aspect ratios. Keep
+  // the same clearance disk, axis, vertex budget and unmodified roof line.
+  if(b.streetscape?.stockDeckArea&&fittedDecks.has(b)&&!b.name&&!b.metadata?.name&&!b.landmark&&
+     !b.claimed&&!b.plan&&!b.hidden&&!b.streetscape.place?.campus&&!b.listing&&
+     !b.streetscape.roofTone&&!b.streetscape.roof&&!b.pitched&&
+     (b.coverageTier==null||b.coverageTier===4)&&!b.towerSection&&!b.protected&&!b.inferred&&
+     !b.roofPhoto&&!b.roofWarm&&!b.tile&&!b.nearTile&&!b.pitchedRoof&&!b.partSlope&&
+     !b.metadata?.roofShape&&!b.metadata?.['roof:colour']&&!b.houseDistrict&&
+     !b.mountedFloor&&!b.residence&&!b.booked&&!b.steps&&!b.entry&&!b.previewPart&&
+     !b.streetscape.nearbyHandmade&&b.height<220&&b.size<=6000){
+    const elongated=best>b.size*1.55;
+    const aspect=elongated?1.86:b.size>=950?1.28:1.04;
+    const d=Math.min(1.7*radius/Math.hypot(1,aspect),Math.sqrt(b.size*.12/aspect));
+    const h=Math.min(3.56,1.65+d*.17+((seed>>>11)&3)*.12);
+    return {x,z,yaw,w:d*aspect,d,h,
+      side:['#737b7f','#888980','#66757b','#92938d'][(seed>>>15)&3],
+      lid:['#b8bcb9','#c9cbc6','#a5adb0','#bbc1c1'][(seed>>>18)&3],coverageTier:3};
+  }
   return {x,z,yaw,w:radius*1.45,d:radius*.83,h:2.3+((seed>>>11)&3)*.35,
     side:['#737b7f','#888980','#66757b','#92938d'][(seed>>>15)&3],lid:'#c9cbc6',coverageTier:3};
 }
 export function palette(b,style,seed=b.seed,coords){
+  if(b.streetscape?.stockDeckArea)fittedDecks.delete(b);
   const look=b.styleInfo?.stockAcademic?b.styleInfo:basePalette(b,style,seed);
   if(b.size<10&&b.height>=9)return smallFinish(b,look);
   if(b.raisedContext)return raisedFinish(b,look,seed,coords)||look;

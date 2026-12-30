@@ -68,7 +68,7 @@ export function apply(data,frame,key,i,j){
   }})
   lights.sort((a,b)=>a.a-b.a)
   const glazingLines=lights.map(p=>[p.x-p.w/2,0,p.x+p.w/2,0])
-  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:4,source,
+  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:8,source,
     rooms:[room],features,doors:[[0,0,1.7,0]],glazingLines,footprints,obstacles:fixed,furniture:[]}]
   function add(x,z,y,w,t,h,color,hit=false){
     const p={x,z,y,w,t,h,color}
@@ -86,16 +86,31 @@ export function apply(data,frame,key,i,j){
   // https://olli.berkeley.edu/sites/default/files/files/docs/freight_seatingchart_hearingloop.pdf
   // https://wonglogan.com/the-freight-salvage-music-preservation-center
   // Common section fitted to OSM 43155311. Keep the foyer and its active
-  // track. Interior jambs below are fixed open, with no duplicate leaves.
+  // track. The west service link uses a separate pair on its own rail.
+  const linkX=15.875,linkD=27.45,railD=linkD+.16
   const L=-11.94,R=17.85,B=40.64,M=11.3,U=4.3,ceiling=9.55
   const upper={...plans[0],id:'2',floorLabel:'2',y:U,rooms:[],doors:[],features:[],
     footprints:[],glazingLines:[],obstacles:[],furniture:[]}
   const groundPlan=plans[0],glassPanels=[],upholstery=[],chairs=[],supports=[],upperLights=[]
+  groundPlan.doors[0].outdoors=true
+  features[0].id=door.id
   const fits=[L,R].every(x=>[.36,D,24,B].every(d=>within(x,-d)))
   const flight=(x,d)=>fits&&x>=15.25&&x<=R&&d>=3.3&&d<=11.7
   const stepY=d=>U*Math.max(0,Math.min(25,1+Math.floor((d-3.3)/.336)))/25
-  const stageY=(x,d)=>Math.abs(x)<=5.35&&d>=26&&d<32.6?
-    Math.min(.51,.17*(1+Math.floor((d-26)/.4))):0
+  // The hearing-loop diagram shows a short side stair at the rear
+  // of the platform. Its registration to the east wing is fitted.
+  const wingD=30,halfGap=.96,wingSteps=[
+    [-6.27,-5.81,.17],[-5.81,-5.35,.34]]
+  const keyX=-.48,keyD=31.53,benchX=keyX-.57
+  // Shared leading edges avoid rounding the 26.4 m seam down a tread.
+  const apronSteps=[[26,26.4,.17],[26.4,26.8,.34],[26.8,32.6,.51]]
+  const stageY=(x,d)=>{
+    if(Math.abs(x)<=5.35&&d>=26&&d<32.6)
+      for(const [start,end,h] of apronSteps)if(d>=start&&d<end)return h
+    if(Math.abs(d-wingD)<=halfGap)
+      for(const [a,b,h] of wingSteps)if(x>=a&&x<b)return h
+    return 0
+  }
   const levelAt=(x,d,y)=>flight(x,d)?stepY(d):y>U/2?U:fits?stageY(x,d):0
   const findRoom=(f,x,z)=>f.rooms.find(r=>x>=r.x-.00001&&x<=r.x+r.w+.00001&&z>=r.z-.00001&&z<=r.z+r.d+.00001)
   function space(f,key,name,a,b,u,v){
@@ -129,7 +144,7 @@ export function apply(data,frame,key,i,j){
       piece(a,m-.93,f.y,top)
       piece(m-.93,m+.93,f.y+2.63,top)
       for(const k of signs)add(side?line:m+k*.9,side?-m-k*.9:-line,f.y+1.315,
-        side?.21:.06,side?.06:.21,2.63,coal)
+        side?.21:f===groundPlan&&line===linkD?.10:.06,side?.06:.21,2.63,coal)
       f.doors.push([side?line:m,side?-m:-line,side?0:1.8,side?1.8:0])
       a=m+.93
     }
@@ -294,8 +309,36 @@ export function apply(data,frame,key,i,j){
       partition(f,false,B,L,R,[],f===g?U:ceiling,brick)
     }
     partition(u,false,0,L,R,[],ceiling,brick)
-    partition(g,false,D,L,-W,[-10.44])
-    partition(g,false,D,W,M,[10.14])
+    // Return through either foyer without crossing the stage. Same sill,
+    // plan opening and trim limits. Jamb intrados are .87 from center.
+    const entries=[[L,-W,-10.44],[W,M,10.14]]
+    for(const [left,right,x] of entries){
+      partition(g,false,D,left,right,[x])
+      for(const k of signs){
+        // Contact return to the actual reveal instead of the wider block cut.
+        solidPart(g,x+k*.90,D,1.315,.06,.21,2.63)
+        add(x,-D+k*.126,2.585,1.74,.044,.071,fir)
+        add(x,-D+k*.127,2.536,1.62,.033,.019,LANTERN)
+        add(x,-D+k*.18,.005,1.73,.049,.01,brass)
+        for(const hand of signs){
+          const jamb=x+hand*.997
+          for(let n=0;n<3;n++)add(jamb+hand*.049*n,-D+k*.096,1.29,
+            .037,.037+.009*n,2.56,n===1?oak:fir)
+          add(jamb,-D+k*.14,.287,.097,.044,.155,iron)
+          add(jamb,-D+k*.166,.309,.066,.012,.071,LANTERN)
+        }
+      }
+      for(let j=0;j<8;j++)add(x,-D+.119-j*.034,.004,1.73,.018,.008,
+        j%2?iron:'#554742')
+    }
+    // Hard seating facing the doors across the east waiting area.
+    // Keep the line x=-10.44 clear from the lobby turn to the house.
+    for(const x of [-11.39,-10.76,-10.13,-9.50])
+      placeSeat(g,x,.76,0,1,colors[x<-10.5?1:0])
+    for(let j=0;j<14;j++){
+      const d=1.52+j*.284
+      add(L+.124,-d,1.69,.072+(j%3)*.019,.241,3.22,[oak,fir,wallColor][j%3])
+    }
     partition(g,true,13.9,D,12,[8.4])
     partition(u,false,D,L,M)
     partition(u,true,M,0,3.96)
@@ -325,16 +368,109 @@ export function apply(data,frame,key,i,j){
       add(M,-d+t/2,U+1.86,.14,.09,1.8,iron)
     }
     u.glazingLines.push([M,-D,M,-32.6])
+    // Keep the roll-through path between the two corridor openings free.
+    function westWork(production,d){
+      const bench=production?32.18:22.72,dir=production?1:-1
+      const X=production?linkX:16.37,w=production?3.18:2.24
+      solidPart(g,X,bench,.405,w,.64,.81)
+      add(X,-bench,.775,w,.64,.07,fir)
+      add(X,-bench+dir*.32,.767,w,.012,.052,oak)
+      for(const k of signs){
+        add(X+k*(w/2-.12),-bench,.37,.14,.54,.74,iron)
+        add(X+k*(w/2-.12),-bench,.06,.23,.62,.12,coal)
+      }
+      add(X,-bench-dir*.21,.51,w-.24,.075,.19,oak)
+      light(g,linkX,d,3.12)
+      if(production){
+        // Twin near-field workstations. Leave the door-to-door axis open.
+        solidPart(g,17.69,d,1.44,.16,3.46,2.88,dark)
+        for(let i=-8;i<=8;i++)
+          add(17.63,-d+i*.195,1.51,.056,.091,2.49,i%3?oak:fir)
+        for(const k of signs){
+          const x=X+k*.805
+          placeSeat(g,x,30.60,0,1,colors[k<0?0:1])
+          add(x,-32.38,1,.083,.085,.38,iron)
+          add(x,-32.38,1.32,.95,.09,.54,coal)
+          add(x,-32.33,1.32,.88,.012,.47,'#273b43')
+          add(x,-32.065,.844,1.01,.36,.068,dark)
+          for(let i=0;i<8;i++){
+            const u=x+(i-3.5)*.114
+            add(u,-32.06,.882,.019,.244,.009,iron)
+            add(u,-32.06+.042*((i*3)%5-2),.90,.069,.038,.028,i%4?ivory:brick)
+            const h=.05+.039*((i*5+3)%8)
+            add(u,-32.32,1.12+h/2,.059,.009,h,i%3?'#75ba9a':brass)
+          }
+        }
+      }else{
+        placeSeat(g,X,24.51,0,-1,colors[2])
+        add(X,-22.8,.824,1.37,.41,.028,'#335656')
+        for(let i=0;i<5;i++){
+          add(15.94+i*.21,-22.83,.869,.044,.23,.062,iron)
+          add(15.94+i*.21,-22.72,.869,.055,.056,.07,i%2?brass:brick)
+        }
+        // Stand rack, road cases and recessed metal pulls.
+        solidPart(g,17.36,25.91,1.12,.72,2.50,2.24)
+        for(const k of signs)for(const j of signs)
+          add(17.36+k*.333,-25.91+j*1.22,1.12,.054,.06,2.24,iron)
+        for(const h of [.09,2.21])add(17.36,-25.91,h,.72,2.50,.06,oak)
+        for(let i=0;i<6;i++){
+          const u=17.15+i%2*.26,v=24.82+i*.163,h=1.42+.14*(i%4)
+          add(u,-v,.12+h/2,.041,.041,h,iron)
+          add(u,-v,.33,.138,.105,.42,coal)
+          add(u,-v,h+.1,.225,.052,.051,brass)
+        }
+        for(let i=0;i<3;i++){
+          const h=.443+i*.646
+          add(17.36,-26.43,h,.60,1.19,.634,i===1?'#454853':coal)
+          for(const k of signs)add(17.36,-26.43,h+k*.29,.64,1.21,.046,iron)
+          add(17.05,-26.43,h,.021,.32,.145,dark)
+          add(17.03,-26.43,h,.025,.217,.029,brass)
+        }
+      }
+    }
     function furnish(f,x,d,kind){
       const y=f.y
       if(kind==='wc'){
-        f.features.push({id:'wc-'+f.id+'-'+d,kind:'toilet',name:'Restroom',x:x-.42,z:-d,to:[]})
+        f.features.push({id:'wc-'+f.id+'-'+d,kind:'restroom',name:'Restroom',x:x-.42,z:-d,to:[]})
         solidPart(f,x+.9,d+.61,y+.205,.69,.84,.41,ivory)
         add(x+.9,-d-.94,y+.67,.64,.21,.54,cream)
         add(x+.9,-d-.51,y+.415,.42,.41,.018,'#796e62')
         solidPart(f,x+.92,d-.78,y+.437,.72,.76,.874,ivory)
         add(x+.92,-d+.78,y+.88,.46,.52,.025,'#81939b')
         add(x+1.2,-d+.78,y+.99,.06,.065,.24,iron)
+      }else if(kind==='green'||kind==='dressing'){
+        // Keep the doorway axis clear beyond the return. The previous
+        // desk was 1.21 m past the sill, directly across both approaches.
+        const green=kind==='green'
+        solidPart(f,x,40.12,.423,4.48,.72,.846,green?oak:wallColor)
+        add(x,-40.12,.876,4.53,.761,.06,green?iron:fir)
+        for(const k of signs){
+          const work=x+k*1.18
+          placeSeat(f,work,38.03,0,1,green?colors[1]:colors[0])
+          for(let n=-1;n<=1;n++)add(work+n*.66,-39.742,.47,.57,.024,.67,fir)
+          if(green){
+            add(work,-40.14,.91,.59,.36,.024,k<0?dark:ivory)
+            if(k<0){
+              add(work,-40.34,1.05,.046,.05,.28,iron)
+              add(work,-40.26,1.18,.046,.20,.052,iron)
+            }else{
+              add(work,-40.31,1.064,.51,.29,.3,coal)
+              add(work,-40.15,1.064,.41,.026,.205,iron)
+            }
+          }else{
+            add(work,-40.514,1.55,1.71,.057,1.06,'#96a6a2')
+            for(let n=-2;n<=2;n++)
+              add(work+n*.38,-40.44,2.174,.101,.099,.105,LANTERN)
+          }
+        }
+        if(green){
+          solidPart(f,x-2.22,36.96,.76,.699,1.74,1.52,coal)
+          for(let n=-1;n<=1;n++)add(x-1.866,-36.96+n*.52,.97,.047,.41,.69,oak)
+        }else{
+          solidPart(f,x+2.35,36.89,.94,.66,1.81,1.88)
+          add(x+2.35,-36.89,1.87,.67,1.81,.066,iron)
+          for(let n=-3;n<=3;n++)add(x+2.35,-36.89+n*.22,1.08,.57,.169,1.49,colors[(n+3)%3])
+        }
       }else if(kind==='store'){
         solidPart(f,x+.94,d,y+1,.6,2.36,2,coal)
         for(let j=0;j<4;j++){
@@ -369,8 +505,18 @@ export function apply(data,frame,key,i,j){
         const a=start+i*pitch,d=a+pitch/2
         space(f,'side-'+i,list[i],13.9,R,a,a+pitch)
         partition(f,true,13.9,a,a+pitch,[d])
-        if(i||f===u)partition(f,false,a,13.9,R)
-        furnish(f,15.88,d,list[i]==='Restroom'?'wc':list[i]==='Equipment'?'store':'office')
+        if(f===g&&i===3){
+          partition(g,false,linkD,13.9,R,[linkX])
+          // Match trim intrados with real jamb contacts and the closed pair.
+          g.doors[g.doors.length-1]=[linkX,-linkD,1.70,0]
+          for(const k of signs)
+            solidPart(g,linkX+k*.90,linkD,1.315,.10,.21,2.63)
+          add(linkX,-linkD,.003,1.70,.21,.006,brass)
+          add(linkX,-railD,2.655,3.64,.15,.13,iron)
+          add(linkX,-railD-.079,2.655,3.52,.01,.028,brass)
+        }else if(i||f===u)partition(f,false,a,13.9,R)
+        if(f===g&&i>=2)westWork(i===3,d)
+        else furnish(f,15.88,d,list[i]==='Restroom'?'wc':list[i]==='Equipment'?'store':'office')
       }
       partition(f,false,32.6,13.9,R)
       const names=f===g?['Wardrobe','Green room','Dressing room','Instrument store','Loading store']:
@@ -380,7 +526,7 @@ export function apply(data,frame,key,i,j){
         space(f,'rear-'+i,names[i],a,a+w,35.2,B)
         partition(f,false,35.2,a,a+w,[x])
         if(i)partition(f,true,a,35.2,B)
-        furnish(f,x,37.86,i===0||i===4||i===3&&f===g?'store':i===1&&f===g?'green':'office')
+        furnish(f,x,37.86,i===0||i===4||i===3&&f===g?'store':i===1&&f===g?'green':i===2&&f===g?'dressing':'office')
       }
       for(const x of [-8,1,10,16])light(f,x,33.85,f.y+3.17)
       for(const d of [8,13.7,19,24,29])light(f,12.55,d,f.y+3.3)
@@ -400,15 +546,81 @@ export function apply(data,frame,key,i,j){
     light(u,16.48,12.69,7.6)
     for(let i=0;i<4;i++)light(u,-9+i*5.9,5,U+3.15)
     // Bamboo stage with its three shallow front rises. Keep the wings
-    // open around the side rails and reach backstage at both ends.
+    // https://thefreight.org/sound-specs/ · portable stands and clip lights
+    function scoreDesk(x,d,h){
+      solidPart(g,x,d,h+.655,.51,.38,1.31)
+      add(x,-d,h+.026,.42,.35,.052,iron)
+      add(x,-d,h+.55,.031,.031,1.02,iron)
+      add(x,-d,h+.71,.057,.057,.09,brass)
+      add(x,-d,h+1.074,.504,.037,.32,coal)
+      add(x,-d-.051,h+.924,.51,.112,.024,iron)
+      for(const k of signs)add(x+k*.112,-d-.024,h+1.064,.216,.01,.252,ivory)
+      add(x,-d,h+1.253,.018,.022,.10,iron)
+      add(x,-d-.034,h+1.30,.24,.103,.036,coal)
+      add(x,-d-.066,h+1.276,.197,.033,.012,LANTERN)
+    }
+    // West wing setup. Leave the transverse run between both jambs clear.
+    for(const k of signs){
+      const x=9.65+k*.58
+      placeSeat(g,x,28.58,0,-1,colors[k<0?1:0])
+      scoreDesk(x,26.96,0)
+    }
+    light(g,9.65,27.82,3.58)
+    // Wheeled splitter rack against the outside of the stage return.
+    solidPart(g,5.84,28.18,.566,.79,1.04,1.132)
+    for(const k of signs)for(const j of signs)
+      add(5.84+k*.30,-28.18+j*.42,.07,.083,.118,.14,iron)
+    add(5.82,-28.18,.63,.708,1,.98,coal)
+    for(const k of signs)add(5.82,-28.18,.63+k*.476,.74,1.04,.033,iron)
     for(let i=0;i<3;i++){
-      const a=26+i*.4,y=(i+1)*.17
-      deck(-5.35,5.35,a,i===2?32.6:a+.4,y,y,'#ad7143')
+      const h=.948-i*.184
+      add(6.185,-28.18,h,.026,.902,.152,dark)
+      for(let j=0;j<8;j++){
+        const z=-28.18+(j-3.5)*.107
+        add(6.207,z,h,.023,.068,.068,j%2?brass:iron)
+        add(6.222,z,h,.011,.044,.044,coal)
+      }
+    }
+    add(6.18,-28.18,.35,.036,.885,.26,iron)
+    add(6.21,-28.18,.35,.051,.32,.054,coal)
+    // Keep the approach on the existing apron. Guard the exposed side
+    // of the second rise without adding a second set of stage stairs.
+    solidPart(g,5.35,26.4,.745,.093,.8,1.49)
+    for(const d of [26.05,26.45,26.75])
+      add(5.35,-d,.73,.088,.076,1.46,iron)
+    for(const h of [.29,.85,1.46])
+      add(5.35,-26.4,h,.093,.8,.06,h>1?fir:iron)
+    features.push({id:'west-apron',kind:'service',name:'Stage steps',x:4.63,z:-26.4,to:[]})
+    // open around the side rails and reach backstage at both ends.
+    for(const [a,end,y] of apronSteps){
+      deck(-5.35,5.35,a,end,y,y,'#ad7143')
       add(0,-a-.025,y+.003,10.6,.05,.006,brass)
+      add(5.296,-a-.20,y+.32,.018,.163,.064,brass)
+      add(5.284,-a-.20,y+.32,.01,.119,.031,LANTERN)
+      if(end<32.6)add(5.35,-a-.20,(y+.32)/2,.078,.054,y+.32,iron)
     }
     for(let n=0;n<47;n++)add(-5.23+n*.227,-29.71,.513,.012,5.61,.006,oak)
     for(const k of signs){
-      solidPart(g,k*5.35,29.7,.78,.093,5.8,1.56,dark)
+      if(k>0)solidPart(g,5.35,29.7,.78,.093,5.8,1.56,dark)
+      else{
+        for(const [u,v] of [[26.8,wingD-halfGap],[wingD+halfGap,32.6]])
+          solidPart(g,-5.35,(u+v)/2,.78,.093,v-u,1.56,dark)
+        for(const [a,b,h] of wingSteps){
+          deck(a,b,wingD-halfGap,wingD+halfGap,h,h,'#966034')
+          add(a+.024,-wingD,h+.003,.048,1.84,.006,brass)
+        }
+        add(-5.326,-wingD,.518,.048,1.84,.006,brass)
+        g.doors.push([-5.35,-wingD,0,2*halfGap])
+        for(const hand of signs){
+          const d=wingD+hand*(halfGap+.044)
+          solidPart(g,-5.81,d,.638,.92,.088,1.276)
+          for(const x of [-6.225,-5.81,-5.395])add(x,-d,.64,.054,.054,1.28,iron)
+          add(-5.81,-d,1.286,.95,.083,.064,fir)
+          add(-5.81,-d,.696,.95,.057,.045,iron)
+          add(-6.26,-d,.194,.04,.063,.104,LANTERN)
+        }
+        light(g,-8.42,30,3.61)
+      }
       for(let j=0;j<8;j++)add(k*(4.78+.07*j),-31.5,4.13,.087,.45,7.25,j%2?coal:dark)
       solidPart(g,k*3.6,27.62,.72,.76,.45,.42,coal)
     }
@@ -420,23 +632,123 @@ export function apply(data,frame,key,i,j){
       add(x,-28.61,1.24,.026,.026,1.4,iron)
       add(x,-28.61,1.95,.065,.21,.067,coal)
     }
+    // The portable backline riser is equipment, independent of the apron.
+    // https://thefreight.org/sound-specs/
+    const riserX=3.44,riserD=31.56,riserW=6*.3048,riserT=4*.3048
+    const riserTop=.51+.3048
+    solidPart(g,riserX,riserD,.51+.1524,riserW,riserT,.3048,coal)
+    add(riserX,-riserD+riserT/2,.764,riserW,.015,.027,iron)
+    for(const k of signs){
+      const x=riserX+k*.44
+      add(x,-riserD+riserT/2+.011,.647,.18,.024,.066,dark)
+      add(x,-riserD+riserT/2+.029,.647,.134,.013,.016,brass)
+      // Road cases occupy the rear of the deck behind the two combos.
+      solidPart(g,x,31.88,riserTop+.253,.815,.523,.506,dark)
+      for(const h of [.021,.486])add(x,-31.88,riserTop+h,.83,.54,.036,iron)
+      add(x,-31.88,riserTop+.518,.21,.064,.024,coal)
+      const face=31.274-.19
+      solidPart(g,x,31.274,riserTop+.285,.784,.38,.57,coal)
+      add(x,-face+.008,riserTop+.248,.73,.016,.431,'#817768')
+      for(let j=0;j<14;j++)
+        add(x,-face+.019,riserTop+.052+j*.03,.715,.009,.007,'#bbb6a6')
+      add(x,-face+.009,riserTop+.51,.71,.018,.067,iron)
+      for(let j=0;j<7;j++)add(x-.279+j*.071,-face+.024,riserTop+.51,.028,.019,.03,ivory)
+      add(x+.28,-face+.023,riserTop+.51,.027,.017,.026,LANTERN)
+      add(x,-31.274,riserTop+.586,.206,.042,.032,iron)
+    }
+
+    // Closed seven-foot grand. Local +X runs from the player to the tail.
+    const pianoBlack='#1b191c'
+    const piano=(a,b,h,w,t,v,col)=>add(keyX+a,-keyD-b,.51+h,w,t,v,col)
+    solidPart(g,keyX+.17,keyD,1.185,.34,1.55,.214,pianoBlack)
+    // The straight bass side is on the player's left (positive d).
+    const contour=[[.34,.775],[.78,.775],[1.03,.681],[1.30,.438],
+      [1.54,.287],[1.86,.231],[2.01,.165],[2.09,.057],[2.12,-.14]]
+    for(let i=1;i<contour.length;i++){
+      const [a]=contour[i-1],[b,edge]=contour[i],x=(a+b)/2
+      const back=i<7?.775:i===7?.68:.56,t=back+edge,v=(back-edge)/2
+      solidPart(g,keyX+x,keyD+v,1.286,b-a,t,.412,pianoBlack)
+      piano(x,v,1.007,b-a,t,.043,'#302b31')
+      piano(x,-edge,.945,b-a,.007,.009,brass)
+    }
+    for(const [a,b] of [[.24,-.65],[.24,.65],[1.89,.425]]){
+      piano(a,b,.326,.106,.106,.51,pianoBlack)
+      piano(a,b,.053,.102,.102,.106,brass)
+      piano(a,b,.569,.146,.146,.064,pianoBlack)
+    }
+    piano(.27,0,.324,.057,.155,.51,pianoBlack)
+    for(const k of [-1,0,1])piano(.193,k*.053,.083,.15,.029,.022,brass)
+    for(const k of signs)piano(.155,k*.697,.824,.31,.154,.084,pianoBlack)
+    const pitch=1.234/52
+    for(let j=0;j<52;j++){
+      const b=(25.5-j)*pitch
+      piano(.117,b,.797,.222,pitch-.0016,.032,ivory)
+      if(j<51&&[0,2,3,5,6].includes(j%7))
+        piano(.157,b-pitch/2,.825,.141,.013,.025,coal)
+    }
+    piano(.272,0,.846,.084,1.24,.087,pianoBlack)
+    piano(.227,0,.853,.006,.194,.016,brass)
+    solidPart(g,benchX,keyD,.754,.425,.78,.488)
+    add(benchX,-keyD,.946,.425,.78,.104,'#462b25')
+    for(const k of signs)for(const j of signs)
+      add(benchX+k*.168,-keyD+j*.333,.702,.052,.052,.384,pianoBlack)
+    features.push({id:'stage-grand',kind:'service',name:'Grand piano',x:keyX+.45,z:-keyD,to:[]})
+    // Two playing positions keep the microphone bases and d30 clear.
+    for(const k of signs){
+      placeSeat(g,k*1.11,29.10,.51,-1,colors[0])
+      scoreDesk(k*1.92,27.68,.51)
+      const x=k*3.6
+      for(let j=0;j<6;j++)
+        add(x,-27.85,.58+j*.054,.67,.012,.023,iron)
+      for(const side of signs)add(x+side*.346,-27.851,.72,.028,.016,.368,dark)
+    }
     // Fan banks step out from the center aisles. The clear cross aisles
     // are part of the listening room, not extra floor levels.
+    // Movable paired ranks. Keep both ends of every two-row module
+    // on the original pitch, leaving one full-width passage per pair.
+    const rankDepth=i=>23.5-i*1.16-(i%2?.34:0)
+    const enterable=i=>!i||i%2===1
     for(let i=0;i<9;i++){
-      const n=[10,10,11,12,13,15,16,18,18][i],d=23.5-i*1.16
+      const n=[10,10,11,12,13,15,16,18,18][i],d=rankDepth(i)
       for(let j=0;j<n;j++){
         if(i===8&&j>=4&&j<14)continue
-        placeSeat(g,(j-(n-1)/2)*.575,d,0,1,colors[(i+j)%3],!i)
+        placeSeat(g,(j-(n-1)/2)*.575,d,0,1,colors[(i+j)%3],enterable(i))
       }
     }
     for(let j=0;j<4;j++)for(let i=0;i<[18,18,17,16][j];i++)
       placeSeat(g,(i-([18,18,17,16][j]-1)/2)*.575,7.09+j*1.09,0,1,colors[(i+2*j)%3],j===3)
-    solidPart(g,0,14.17,.53,4.52,.81,1.06,coal)
-    for(let j=0;j<24;j++)add(-2.04+j*.176,-14.17,1.08,.052,.54,.04,j%3?iron:cream)
+    // The loop chart identifies the opening between two four-seat
+    // groups. Keep the sound desk in that opening and its approach clear.
+    const consoleD=14.17
+    solidPart(g,0,consoleD,.53,4.52,.81,1.06,coal)
+    add(0,-consoleD,1.072,4.51,.8,.024,iron)
+    for(const k of signs){
+      add(k*2.205,-consoleD,1.09,.09,.82,.07,fir)
+      add(k*1.63,-consoleD-.18,1.27,.093,.085,.38,coal)
+      add(k*1.63,-consoleD-.18,1.48,.68,.094,.44,coal)
+      add(k*1.63,-consoleD-.124,1.48,.61,.025,.36,'#294343')
+      for(let n=0;n<7;n++)add(k*1.63-.24+n*.08,-consoleD-.108,1.39+.013*n,
+        .034,.009,.05+.026*n,n===6?brass:'#81ae93')
+    }
+    for(let j=0;j<24;j++){
+      const x=(j-11.5)*.103
+      add(x,-consoleD+.09,1.094,.025,.31,.021,coal)
+      add(x,-consoleD+.05+.09*Math.cos(j),1.12,.074,.057,.035,cream)
+      for(let n=0;n<3;n++)add(x,-consoleD-.085-n*.086,1.118,.045,.048,.067,[brick,brass,iron][n])
+    }
+    features.push({id:'house-mix',kind:'service',name:'Sound desk',x:0,z:-13.04,to:[]})
+    for(const i of [1,3,5,7]){
+      const aisle=rankDepth(i)+.75
+      for(const k of signs){
+        const x=k*(4.78+.315*i+2.36)
+        add(x,-aisle,.004,.36,.052,.008,brass)
+        add(x,-aisle,.01,.08,.036,.006,LANTERN)
+      }
+    }
     for(const k of signs){
       for(let i=0;i<9;i++){
-        const d=23.52-i*1.16,a=4.78+.315*i
-        for(let j=0;j<5;j++)placeSeat(g,k*(a+j*.59),d,0,1,colors[(i+j)%3],!i)
+        const d=rankDepth(i),a=4.78+.315*i
+        for(let j=0;j<5;j++)placeSeat(g,k*(a+j*.59),d,0,1,colors[(i+j)%3],enterable(i))
       }
       if(k<0)for(let j=0;j<64;j++)add(k<0?L+.14:M-.14,-D-.21-j*.404,6.95,.094,.35,4.49,j%3?oak:fir)
     }
@@ -462,9 +774,13 @@ export function apply(data,frame,key,i,j){
   const feet=()=>origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
   const here=(x,z,y)=>fits&&y>U/2&&findRoom(upper,x,z)?upper:groundPlan
   const leaves=signs.map(k=>({k,x:k*.425,z:.36,y:1.35,w:.85,t:.075,h:2.7,row:[k*.425,0,.36,.85,2.7,.075]}))
+  if(fits)for(const k of signs){
+    const x=linkX+k*.425
+    leaves.push({k,cx:linkX,x,z:-railD,y:1.295,w:.85,t:.075,h:2.59,row:[x,0,-railD,.85,2.59,.075]})
+  }
   const obstacles=fixed.slice()
   let terrain,origin,floor,last=0,mount
-  const slide=(p,f)=>p.k*(.425+.94*f)
+  const slide=(p,f)=>(p.cx??0)+p.k*(.425+.94*f)
   function detach(){
     mount=null
     obstacles.length=fixed.length
@@ -508,12 +824,13 @@ export function apply(data,frame,key,i,j){
     const pos=G.player?.pos,now=performance.now()
     if(!origin||!pos||now-last<4)return
     const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
-    const target=Math.abs(x)<1.98&&Math.abs(z-.36)<3.15&&Math.abs(pos.y-origin.y-floor)<2.5?1:0
+    const nearFloor=Math.abs(pos.y-origin.y-floor)<2.5
     const step=Number.isFinite(last)?Math.min(.1,(now-last)/1000)*3.8:0
     last=now
     const radius=Math.abs(pos.y-origin.y-floor)<2.75?Math.max(.4,G.player?.shape?.r||0)+.01:0
     for(const p of leaves){
       if(!p.hit){attach(p,x,z,radius);continue}
+      const target=nearFloor&&Math.abs(x-(p.cx??0))<1.98&&Math.abs(z-p.z)<3.15?1:0
       if(p.f===target)continue
       const end=slide(p,target)
       // If already touching, allow travel only away from the body.
@@ -557,7 +874,7 @@ export function apply(data,frame,key,i,j){
       const h=y+terrain(X,Z)-floor,f=here(x,z,h),place=findRoom(f,x,z)
       if(!place||z>=-.05||Math.abs(h-levelAt(x,-z,f.y))>2.3)return
       return {name,building:id,plans,id:f.id,room:flight(x,-z)?'Education stair':place.name,x,z,planAngle:-angle,outline:true,obstacles,
-        reviewObstacles:()=>leaves.every(p=>p.node&&p.hit)?fixed.concat(leaves.map(p=>[slide(p,1),0,p.z,.85,2.7,.075])):obstacles}
+        reviewObstacles:()=>leaves.every(p=>p.node&&p.hit)?fixed.concat(leaves.map(p=>[slide(p,1),0,p.z,p.w,p.h,p.t])):obstacles}
     },
     interior(b,{ground,store,offset,solid,parent}){
       terrain=ground
@@ -680,6 +997,7 @@ export function apply(data,frame,key,i,j){
       function makeLeaf(p){
         const node=new T.Group()
         node.position.set(p.x,0,p.z)
+        node.scale.y=p.h/2.7
         root.add(node)
         function pane(x,h,w,height,m){
           const obj=new T.Mesh(geo,m)
@@ -735,6 +1053,19 @@ export function apply(data,frame,key,i,j){
         spot.position.set(...pos)
         root.add(spot)
       }
+      if(fits&&origin){
+        const [a,v]=world(benchX,-keyD)
+        const m=new T.Matrix4().makeRotationY(angle+Math.PI/2)
+        m.scale(new T.Vector3(.78/2.78,.488/.52,1)).setPosition(a,y+.51,v)
+        addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-y-.51)>.72)return false
+          const [u,w]=local(p.x-origin.x,p.z-origin.z)
+          if(G.player?.seat?.bench&&Math.hypot(u-benchX,w+keyD)<.14)return true
+          // Approach from the downstage end, away from the pedal lyre.
+          return Math.abs(u-benchX)<.216&&w+keyD>.84&&w+keyD<1.17
+        }})
+      }
       if(origin)for(const [x,d,h,dir,f] of chairs){
         const [a,v]=world(x,-d)
         const m=new T.Matrix4().makeRotationY(angle+(dir>0?Math.PI:0))
@@ -746,6 +1077,14 @@ export function apply(data,frame,key,i,j){
           if(G.player?.seat?.bench&&Math.hypot(u-x,w+d)<.14)return true
           if(findRoom(f,u,w)!==findRoom(f,x,-d))return false
           const ahead=(-w-d)*dir
+          const house=f===groundPlan&&findRoom(f,x,-d)?.id==='house'
+          if(house){
+            // Only the same gap can select the seat. Preserve the saved
+            // approach for Stand, including at the diagonal bank ends.
+            const margin=Math.max(.40,G.player?.shape?.r||0)+.017
+            return Math.abs(u-x)<.284&&ahead>.255+margin&&
+              ahead<(d>23||d<12?1.19:1.50-.255-margin)
+          }
           return Math.abs(u-x)<.284&&ahead>.65&&ahead<1.19
         }})
       }

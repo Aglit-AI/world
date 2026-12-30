@@ -110,6 +110,21 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
     emit('toast',{text:t('dive.shallow','Too shallow')});
     return null;
   }
+  // Keep Green Island in the existing reef simulation and use its foot
+  // contacts. A normal swim, ascent, sub or neighboring dive removes the gear.
+  const helmet=arrival?.helmet&&dive==='reef'?new T.Group():null;
+  if(helmet){
+    const dome=new T.Mesh(new T.SphereGeometry(.35,24,16),new T.MeshStandardMaterial({
+      color:0xbdecff,roughness:.13,transparent:true,opacity:.23,depthWrite:false}));
+    helmet.add(dome);
+    for(const [y,r] of [[-.24,.267],[.22,.278]]){
+      const band=new T.Mesh(new T.TorusGeometry(r,.034,8,28),new T.MeshStandardMaterial({color:0xffbb32}));
+      band.rotation.x=Math.PI/2;band.position.y=y;helmet.add(band);
+    }
+    const cap=new T.Mesh(new T.SphereGeometry(.278,20,10),new T.MeshStandardMaterial({color:0xffbf42}));
+    cap.scale.y=.42;cap.position.y=.23;helmet.add(cap);
+    helmet.visible=false;world.scene.add(helmet);
+  }
   const [ox,oz]=world.localPoint;
   const follow={x:ox,z:oz},saved=new T.Vector3();
   const map=chart(world,data.depth);
@@ -210,6 +225,13 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
         saved.copy(root.position);
         world.scene.add(root);
         root.position.set(follow.x,feet,follow.z);
+      }
+      if(helmet){
+        helmet.visible=this.walking&&!this.cat&&!this.sub;
+        if(helmet.visible){
+          if(p.hum.headPos)p.hum.headPos(helmet.position);
+          else helmet.position.set(follow.x,feet+1.54,follow.z);
+        }
       }
       try{renderer.render(world.scene,camera);lens.overlay(renderer,camera)}
       finally{if(!this.sub){root.removeFromParent();parent?.add(root);root.position.copy(saved)}}

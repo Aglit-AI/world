@@ -34,14 +34,20 @@ function waterAt(x, z) {
   return null;
 }
 /** What kind of water: decides which fish live there (fish.js). */
-function waterKind(x, z, depth) {
-  if (G.sys.real) return G.sys.real.fishingWater(x, z)?.kind || 'stream';
+function waterKind(x, z, depth, kind) {
+  if (G.sys.real) return kind || 'stream';
   if (Math.hypot(x + 165, z - 205) < 70) return 'lake';            // Mirror Lake
   if (depth > 4) return 'sea';
   const b = biomeAt(x, z);
   return b === 'marsh' ? 'fen' : b === 'badlands' ? 'hot' : b === 'peak' || b === 'crown' ? 'ice' : b === 'highlands' ? 'stream' : 'lake';
 }
-const _spot = { x: 0, y: 0, z: 0, depth: 0 };
+// M Dock is tidal. The ordinary mapped polygon cast mask reports 'lake'
+// even for bay water. Only classify a float already admitted by that mask.
+function atMDock(x, z) {
+  const [lat, lon] = G.sys.real.visitorCoords(x, z);
+  return ((lat - 37.8642526) * 111200) ** 2 + ((lon + 122.315544) * 88000) ** 2 <= 45 ** 2;
+}
+const _spot = { x: 0, y: 0, z: 0, depth: 0, kind: '', marina: false };
 /** The cast spot in front of the hero, or null when there is no water there. */
 function castSpot() {
   const P = G.player, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
@@ -65,6 +71,8 @@ function castSpot() {
           if (dry) return null;
         }
       }
+      _spot.marina = !!G.sys.real && w.kind === 'lake' && atMDock(x, z);
+      _spot.kind = _spot.marina ? 'sea' : waterKind(x, z, w.depth, w.kind);
       _spot.x = x; _spot.z = z; _spot.y = w.y; _spot.depth = w.depth; return _spot;
     }
   }
@@ -155,7 +163,7 @@ const hudHide = () => { if (hud) { hud.style.display = 'none'; hud.classList.rem
 function chooseMethod(){
   const spot=castSpot();
   if(!spot||S.on||document.querySelector('dialog.angler'))return false;
-  if(!FISH_BY_ID.fish_crayfish.water.includes(waterKind(spot.x,spot.z,spot.depth)))return start();
+  if(!FISH_BY_ID.fish_crayfish.water.includes(spot.kind))return start();
   const panel=document.createElement('dialog');
   panel.className='angler';panel.setAttribute('aria-label',t('fish.gear', 'Choose fishing gear'));
   const title = document.createElement('h3');
@@ -196,7 +204,7 @@ function start(trap=false) {
   const sp = castSpot(); if (!sp || S.on) return false;
   if (!trap && G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/craft/)
   const P = G.player;
-  S.on = true; S.phase = 'cast'; S.t = 0; S.x = sp.x; S.y = sp.y; S.z = sp.z; S.water = waterKind(sp.x, sp.z, sp.depth);
+  S.on = true; S.phase = 'cast'; S.t = 0; S.x = sp.x; S.y = sp.y; S.z = sp.z; S.water = sp.kind;
   S.fish = null; S.atkWas = true; S.trap=trap;
   if(trap){
     if(!FISH_BY_ID.fish_crayfish.water.includes(S.water)){S.on=false;return false;}
@@ -327,8 +335,8 @@ export function input(dt) {
   const guest = G.interactables.some(q => q.enabled && Math.abs(q.y - G.player.pos.y) < 2 &&
     Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6 && q.prompt === 'Examine');
   const sp = G.mode === 'play' && !full && !guest ? castSpot() : null;
-  post.enabled=!!sp; post.prompt=sp && FISH_BY_ID.fish_crayfish.water.includes(waterKind(sp.x,sp.z,sp.depth)) ? 'Fish or crab' : 'Cast a line';
-  if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = waters[waterKind(sp.x, sp.z, sp.depth)]; }
+  post.enabled=!!sp; post.prompt=sp && FISH_BY_ID.fish_crayfish.water.includes(sp.kind) ? 'Fish or crab' : 'Cast a line';
+  if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = sp.marina ? 'Berkeley Marina' : waters[sp.kind]; }
 }
 
 /** For checks from the console. */

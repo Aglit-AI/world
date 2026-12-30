@@ -443,11 +443,10 @@ export function apply(data,frame,key,i,j){
               .046,.066,.045,'#daf6fa')
           }
         }
-        // City courtyard photo above, clipped beds and irregular pink clusters:
-        // https://waterandpower.org/M%20Historic%20Photos%20M/Pasadena_City_Hall_Courtyard_2020.jpg
-        // https://www.vmcdn.ca/f/files/victoriatimescolonist/json/2023/11/web1_city-hall-rose-garden.jpg
-        // Silhouettes and palette only. Species and seasonal layout unverified.
-        // Shared cutout atlas: two leafy sprays, flower stems, upright urn blades.
+        // HABS CA-420 p6 and Pasadena-City-Hall-Courtyard.jpg.
+        // Local visual palette only. No individual botanical records.
+        const month=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'America/Los_Angeles'}).format(new Date()))
+        const springBloom=month>=2&&month<=5,summerBloom=month>=5&&month<=9
         const sheet=document.createElement('canvas')
         sheet.width=sheet.height=512
         const ctx=sheet.getContext('2d')
@@ -469,36 +468,44 @@ export function apply(data,frame,key,i,j){
           ctx.save()
           ctx.translate((cell%2)*256,Math.floor(cell/2)*256)
           ctx.beginPath();ctx.rect(4,4,248,248);ctx.clip()
+          // The four sections share the site's existing instanced spray model.
+          function floret(x,y,r,n,c){
+            ctx.fillStyle=c
+            for(let i=0;i<n;i++){
+              const t=i*tau/n
+              ctx.beginPath();ctx.ellipse(x+.48*r*Math.cos(t),y+.48*r*Math.sin(t),.59*r,.41*r,t,0,tau);ctx.fill()
+            }
+            ctx.fillStyle='#ebbf85';ctx.beginPath();ctx.arc(x,y,r*.13,0,tau);ctx.fill()
+          }
           if(cell===3){
-            for(let i=0;i<31;i++){
-              const angle=(random()-.5)*1.92
-              blade(128+(random()-.5)*50,253,angle,(152+random()*93)*(1-.5*Math.abs(angle)),
-                7+random()*9,'#302724',i%3?'#904e45':'#8b994c')
+            for(let i=0;i<48;i++){
+              const w=(random()-.5)*2,dx=w*118,h=215-142*w*w+random()*24
+              ctx.beginPath();ctx.moveTo(125,252)
+              ctx.quadraticCurveTo(124+dx*.54,257-h-105*w*w,128+dx,252-h)
+              ctx.quadraticCurveTo(135+dx*.54,257-h-105*w*w,132,252)
+              ctx.fillStyle=['#462033','#692940','#2c1926','#833947'][i%4];ctx.fill()
             }
           }else{
-            const flowers=cell===2,count=flowers?4:cell===1?13:17
+            const annual=cell===2,broad=cell===1,bare=broad&&(month<3||month===12)
+            const count=annual?9:broad?7:18
             for(let j=0;j<count;j++){
-              const spread=(j+random())/count-.5
-              const sx=128+spread*106,tx=128+spread*(flowers?164:204)
-              const ty=37+Math.abs(spread)*(cell===1?55:114)+random()*(flowers?70:52)
-              ctx.beginPath();ctx.moveTo(sx,254);ctx.lineTo(tx,ty)
-              ctx.strokeStyle='#566235';ctx.lineWidth=flowers?3:4;ctx.stroke()
-              for(let i=0;i<12;i++){
-                const t=(i+random())/12
-                blade(sx+(tx-sx)*t,254+(ty-254)*t,(i%2?1:-1)*(.36+random()),
-                  (flowers?18:26)+random()*22,flowers?9:12+random()*8,
-                  '#243c25',random()<.45?'#72934a':t>.62?'#adb95d':'#54743d')
+              const v=(j+random())/count-.5,x=128+v*190,y=48+v*v*360+random()*37
+              const sx=128+v*63
+              ctx.beginPath();ctx.moveTo(sx,254);ctx.quadraticCurveTo(sx,155,x,y)
+              ctx.strokeStyle=annual?'#557037':'#6e513c';ctx.lineWidth=broad?5:3;ctx.stroke()
+              if(bare)continue
+              for(let i=1;i<=7;i++){
+                const t=i/7,u=sx+(x-sx)*t*t,h=254*(1-t)**2+310*(1-t)*t+y*t*t
+                for(const side of [-1,1])blade(u,h,side*(.68+random()*.8),
+                  (broad?43:annual?26:22)+random()*12,broad?31:annual?14:10,
+                  '#203a22',broad?'#789552':random()<.5?'#618147':'#8f9f59')
               }
-              if(flowers){
-                const size=12+random()*12
-                for(let m=0;m<12;m++){
-                  const angle=m*2.4,r=size*(1-m/13)*.63
-                  ctx.beginPath()
-                  ctx.ellipse(tx+r*Math.cos(angle),ty+r*Math.sin(angle),size*.62,size*.39,angle+1.57,0,tau)
-                  ctx.fillStyle=['#ffddd7','#f29098','#ac4856','#f9b7b4'][m%4]
-                  ctx.fill()
-                }
-                ctx.fillStyle='#ffd785';ctx.beginPath();ctx.arc(tx,ty,size*.14,0,tau);ctx.fill()
+              if(annual&&month>=4&&month<=11)floret(x,y,19,5,j%3?'#ae2440':'#fff5e7')
+              if(!annual&&!broad&&springBloom&&j%3===1)for(let k=-1;k<=1;k++)
+                floret(x+k*11,y+Math.abs(k)*9,11,5,k?'#ed7e96':'#ffdfdd')
+              if(broad&&summerBloom&&j%2)for(let k=0;k<32;k++){
+                const t=k*2.4,d=Math.sqrt(k)*5
+                floret(x+d*Math.cos(t),y+.7*d*Math.sin(t),6,4,['#dcc6df','#eadde4','#d8a9bd'][k%3])
               }
             }
           }
@@ -532,20 +539,21 @@ export function apply(data,frame,key,i,j){
           g.setIndex(indices);g.computeVertexNormals()
           return g
         }
-        const foliage=[],blooms=[],blades=[]
+        const foliage=[],canes=[],blooms=[],blades=[]
         const grade=(x,z)=>(ground(ox+x,oz+Math.sign(z)*28)+.03-Y)*(Math.abs(z)-10)/18
         function plant(x,z,w,h,d){
-          blob(foliage,x,grade(x,z)-.035,z,w,h,d,
-            ['#b1c884','#e4efbc','#9eba86','#f4e8ab'][Math.floor(random()*4)],random()*tau)
+          blob(h>1?canes:foliage,x,grade(x,z)-.035,z,w,h,d,
+            ['#f4f4ed','#f7f5ee','#edf3eb','#fff8ed'][Math.floor(random()*4)],random()*tau)
         }
         for(const k of signs){
           for(let j=0;j<48;j++){
             const x=-14.1+j*.6
-            if(Math.abs(x)<2.2)continue
+            if(Math.abs(x)<2.2||Math.abs(Math.abs(x)-urnX)<.65)continue
             plant(x,k*(10.44+random()*.08),1.03,.57+random()*.19,.97)
           }
           for(let j=0;j<56;j++){
             const x=-15+j*.57
+            if(Math.abs(x)<2.2)continue
             plant(x,k*(12.52+random()*.48),1.42,1.08+.12*Math.sin(x*.87)+random()*.18,1.31)
           }
           for(const x of [-13,-6,6,13])for(let j=0;j<4;j++)
@@ -553,10 +561,11 @@ export function apply(data,frame,key,i,j){
           for(const side of signs)for(let j=0;j<9;j++){
             const center=side*(2.85+j*1.45+random()*.31),front=j%2===0
             for(let n=0;n<3;n++){
-              const x=center+(n-1)*.27,z=k*((front?10.27:12.1)+random()*.19)
+              const x=center+(n-1)*.27,z=k*(10.26+random()*.12)
+              if(Math.abs(Math.abs(x)-urnX)<.65)continue
               const scale=.74+random()*.41
-              blob(blooms,x,grade(x,z)-.02,z,.55*scale,(front ? .84 : 1.28)*scale,.61*scale,
-                ['#fff4ec','#f6abad','#ffdbac'][(j+n)%3],random()*tau)
+              blob(blooms,x,grade(x,z)-.02,z,.55*scale,(front ? .42 : .33)*scale,.61*scale,
+                ['#fff4ec','#fffafa','#fffbee'][(j+n)%3],random()*tau)
             }
           }
         }
@@ -571,9 +580,10 @@ export function apply(data,frame,key,i,j){
         }
         for(const [g,batch,mat] of [
           [own('details',new T.SphereGeometry(.5,9,7)),blobs,leaf],
-          [sprayGeometry('hedge',[0,1,0]),foliage,cutout],
-          [sprayGeometry('flowers',[2,2,2]),blooms,cutout],
-          [sprayGeometry('blades',[3,3,3]),blades,cutout]
+          [sprayGeometry('azalea',[0,0,0]),foliage,cutout],
+          [sprayGeometry('hydrangea',[1,1,1]),canes,cutout],
+          [sprayGeometry('impatiens',[2,2,2]),blooms,cutout],
+          [sprayGeometry('cordyline',[3,3,3]),blades,cutout]
         ]){
           const cluster=new T.InstancedMesh(g,mat,batch.length)
           batch.forEach(([matrix,color],i)=>{cluster.setMatrixAt(i,matrix);cluster.setColorAt(i,color)})

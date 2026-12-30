@@ -234,19 +234,29 @@ function classPlate({x,z,dx,dz,year},ground,{quad}){
 // offsets and mature heights are estimates from the 17 Oct 2025 survey.
 // https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
 function gardens({cells,mask},qx,qz){
-  const fan='fanPalm',date='featherPalm',leaf='tree_round_a';
-  // OSM island rings 30775532,35,40,42 / 34,36,39,41 (June 2025).
-  // East/south centroid and conservative radius, in metres.
-  // North row 8,7,6,5 and south row 4,3,2,1. Keep the church axis clear.
+  // Patel, Inner Quad 2025-10-17 p1. Visual fits only, never survey tags.
+  const fan='fanPalm',date='featherPalm',A='tree_round_a',B='tree_round_b',C='tree_round_c';
+  const forms={
+    robusta:[fan,.84],filifera:[fan,1.12],fortunei:[fan,.65],armata:[fan,.81],
+    canariensis:[date,1.2],butia:[date,.8],
+    flame:[B,.94,'#63934e',true],laurel:[A,.78,'#456d43'],
+    bottle:[C,.68,'#739653'],jacaranda:[A,1.2,'#7b9e5c',true],
+    tuscarora:[C,.52,'#64804e',true],magnolia:[B,.84,'#456638'],
+    camphor:[A,1.19,'#4e804a'],japonica:[C,.46,'#315c3a'],
+    pomegranate:[A,.49,'#819d50',true],discolor:[B,.31,'#7f9b64',true],
+    floss:[A,.93,'#789e5d',true],viburnum:[C,.52,'#50784b'],
+    sasanqua:[C,.45,'#416941']
+  };
+  // OSM 30775532,35,40,42 / 34,36,39,41. North 8–5 then south 4–1.
   const beds=[
-    [-61.24,-32.22,8.34,[[0,-4,fan,17],[2,5,date,12],[-5,1,leaf,6],[5,-1,leaf,5]]],
-    [-18.11,-19.62,8.33,[[-2,4,fan,16],[.5,0,fan,8],[4,-2,leaf,6],[-5,-2,'shrub',2]]],
-    [25.94,-8.51,8.87,[[2,-6,fan,18],[-3,-3,date,14],[3,1,date,13],[-2,5,fan,7],[6,-2,leaf,8]]],
-    [68.5,3.1,8.48,[[-5,3,fan,11],[2,0,fan,17],[-3,-1,fan,16],[-1,-5,date,6],[4,2,leaf,5]]],
-    [-68.62,-2.14,8.35,[[-2,-3,fan,18],[-4,2,fan,15],[5,1,date,13],[2,4,leaf,6]]],
-    [-25.83,8.98,8.45,[[-1,-6,fan,17],[-5,1,date,11],[5,-3,leaf,8],[0,4,'shrub',2]]],
-    [17.79,20.3,8.28,[[0,0,fan,18],[-4,-3,leaf,9],[-4,4,leaf,6],[4,2,leaf,7]]],
-    [61.75,31.47,9.5,[[4,.5,date,13],[-5,-2,date,7],[-1,-5,leaf,5],[5,2,'shrub',2]]]
+    [-61.24,-32.22,8.34,[[0,-4,'robusta',17],[2,5,'canariensis',12],[-3,-2,'flame',8],[-5,2,'laurel',5]]],
+    [-18.11,-19.62,8.33,[[-2,3,'filifera',16],[.5,0,'filifera',8],[4.8,-2,'bottle',6],[3,1.7,'jacaranda',7],[-3,5.6,'tuscarora',4]]],
+    [25.94,-8.51,8.87,[[2,-6,'filifera',18],[-3,-3,'canariensis',14],[3,1,'filifera',13],[-2,5.5,'fortunei',7],[6,-2,'camphor',8],[-3.4,3,'magnolia',6]]],
+    [68.5,3.1,8.48,[[-3,3,'filifera',11],[0,0,'filifera',17],[-5,-1,'filifera',16],[-3,-5,'butia',6],[3,2,'pomegranate',4],[2,-1,'japonica',3]]],
+    [-68.62,-2.14,8.35,[[-2,-3,'filifera',18],[-4,2,'filifera',15],[5,1,'canariensis',13],[2,4,'floss',6],[-3,5,'discolor',2.5]]],
+    [-25.83,8.98,8.45,[[-1,-6,'robusta',17],[-5,1,'canariensis',11],[0,4,'viburnum',3]]],
+    [17.79,20.3,8.28,[[0,0,'filifera',18],[-4,-3,'flame',9],[-3,3,'bottle',6],[4,2,'armata',5]]],
+    [61.75,31.47,9.5,[[4,.5,'canariensis',13],[-5,-2,'butia',7],[-1,-5,'laurel',5],[0,0,'sasanqua',3]]]
   ];
   // The 2025 guide marks lampposts and floodlights alike. Use just
   // the nearest marked position per island to the pedestrian axes
@@ -265,16 +275,16 @@ function gardens({cells,mask},qx,qz){
   }
   const at=(x,z)=>cells.get(Math.floor(x/128)+','+Math.floor(z/128));
   beds.forEach(([u,v,r,plants],i)=>{
-    function add(a,b,kind,height){
+    for(const [a,b,key,height] of plants){
       const x=qx+u+a*cos-b*sin,z=qz+v+a*sin+b*cos;
-      const [lx,lz]=lights[i];
-      if((x-lx)**2+(z-lz)**2<3)return;
-      at(x,z)?.trees.push([x,z,'garden',{kind,height}]);
-    }
-    for(const plant of plants)add(...plant);
-    for(let j=0;j<9;j++){
-      const angle=i*1.4+j*2*Math.PI/9,radius=Math.min(r-1.15,6.6+.7*Math.cos(j*3+i));
-      add(radius*Math.cos(angle),radius*Math.sin(angle),'shrub',.65+.21*((j+i)%4));
+      const [lx,lz]=lights[i],cell=at(x,z);
+      if(!cell?.trees||(x-lx)**2+(z-lz)**2<3)continue;
+      const nearby=new Set([at(x-1.2,z-1.2),at(x+1.2,z-1.2),at(x-1.2,z+1.2),at(x+1.2,z+1.2)]);
+      if([...nearby].some(c=>c?.trees?.some(([tx,tz])=>(tx-x)**2+(tz-z)**2<1.44)))continue;
+      const [kind,spread,tint,deciduous]=forms[key];
+      const rise=(height+.085)/(kind===B?9.18:kind===C?6.76:7.02);
+      cell.trees.push([x,z,'garden',{kind,height,spread,...(tint?{rise,tint}:{}),
+        leaf_cycle:deciduous?'deciduous':'evergreen'}]);
     }
   });
   // The raised edges frame the walk in both directions. Keep the existing
@@ -336,6 +346,62 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
         'smooth',{noGrip:true,tilt:rise,thick:.255}));
     }
     a=b;
+  }
+  // Individual evergreen sprays. Fold along the midrib, then bend
+  // outer blades downward. Clivia has opposed ranks rather than a spiral.
+  // Ponytail, cabbage tree and tree beargrass. Taper the swollen base
+  // separately from the stem. Leave the open bench island untouched.
+  const tuft=[ [4,-3,2.1,.47,1,.025],null,null,null,null,
+    [0,0,3.2,.2,1.12,.052],[0,-4,3.65,.27,1.24,.028],null ][i];
+  if(tuft){
+    const [u,v,h,foot,l,w]=tuft,X=x+u*cos-v*sin,Z=z+u*sin+v*cos,Y=ground(X,Z);
+    const p=(a,d,y,f=0)=>[X+d*Math.cos(a)-f*Math.sin(a),Y+y,Z+d*Math.sin(a)+f*Math.cos(a)];
+    for(let j=0;j<8;j++){
+      const a=j*tau/8,b=(j+1)*tau/8;
+      for(const [lo,hi,d,e] of [[-.12,.54,foot,.15],[.54,h,.15,.105]])
+        quad(p(a,d,lo),p(a,e,hi),p(b,e,hi),p(b,d,lo),j%2?'#897863':'#948475');
+    }
+    if(o&&store){
+      store.add(circleContact(o.x+X,o.z+Z,foot,o.y+Y-.12,o.y+Y+.54,'smooth',{noGrip:true}));
+      store.add(circleContact(o.x+X,o.z+Z,.15,o.y+Y+.54,o.y+Y+h,'smooth',{noGrip:true}));
+    }
+    for(let j=0;j<44;j++){
+      const a=j*2.4,t=j/44,d=l*(1-.62*t),lift=h+l*(.17+.63*t);
+      const tone=j%2?'#69864a':'#849e5a';
+      const left=p(a,d*.57,lift,-w),right=p(a,d*.57,lift,w);
+      tri(p(a,.04,h-.05),right,left,tone);
+      tri(left,right,p(a,d,lift-l*(1-t)*(i===5?.5:1.17)),tone);
+    }
+  }
+  const sprays={
+    aloe:[17,.64,.74,.086,.22,'#64946e','#487854'],
+    agave:[19,.83,1,.122,.04,'#86a7a2','#587e78'],
+    clivia:[10,.46,.54,.054,.29,'#416e39','#34582f'],
+    flax:[14,.72,1.26,.055,.19,'#857751','#625e43'],
+    cycad:[22,.86,.64,.075,.13,'#487047','#284d36']
+  };
+  const groups=[
+    [],[[-4,3,'aloe']],[],[],[[-5,-1,'aloe']],
+    [[4,-3,'agave'],[-5,-2,'flax'],[2,5,'cycad']],
+    [[5,0,'aloe']],[[3,5,'clivia']]
+  ];
+  for(const [u,v,key] of groups[i]){
+    const [count,length,h,w,dip,lit,dark]=sprays[key];
+    for(let k=0;k<3;k++){
+      const px=x+u*cos-v*sin+.58*Math.cos(2.1*k),pz=z+u*sin+v*cos+.58*Math.sin(2.1*k);
+      const base=ground(px,pz),scale=1-.16*k;
+      for(let j=0;j<count;j++){
+        const t=j/count,angle=k+(key==='clivia'?j*Math.PI+.3*t:j*2.4);
+        const c=Math.cos(angle),s=Math.sin(angle),reach=length*(1-.77*t),lift=h*(.55+.45*t);
+        const pt=(d,y,w)=>[px+scale*(d*c-w*s),base+y*scale,pz+scale*(d*s+w*c)];
+        const root=pt(0,-.03,0),fold=pt(reach*.49,lift*.85,0),tip=pt(reach,lift-dip*(1-t),0);
+        for(const side of [-1,1]){
+          const edge=pt(reach*.49,lift*.85-w*.51,w*side),tone=side<0?dark:lit;
+          const left=side<0?edge:fold,right=side<0?fold:edge;
+          tri(root,right,left,tone);tri(left,right,tip,tone);
+        }
+      }
+    }
   }
   if(i!==2)return;
   const y=ground(x,z),seat=.46;

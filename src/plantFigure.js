@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { GATHER, ITEMS } from './data.js';
 import { gardenForm } from './berkeley/gardenForms.js';
-import { gardenShrubs,plantId,inventoryTrees } from './berkeley/plantIdentity.js';
+import { gardenShrubs,plantId,inventoryTrees,thirdEvergreens } from './berkeley/plantIdentity.js';
 export { plantGuide } from './plantNotes.js';
 import { miniature } from './berkeley/miniatures.js';
 
@@ -24,7 +24,7 @@ export function hasPlantFigure(id){
 export async function plantFigure({id,form}) {
   id=plantId(id);
   const inventory=inventoryTrees.get(id);
-  if(inventory?.[0]==='fanPalm')id='Fan palm';
+  if(thirdEvergreens.has(id))return (await import('./berkeley/thirdEvergreens.js')).thirdFigure(T,id,inventory[1],inventory[2]);
   if(id==='Ginkgo')return (await import('./berkeley/ginkgo.js')).ginkgoFigure(T);
   if(id==='London plane')return (await import('./berkeley/planes.js')).planeFigure();
   if(form==='marine'){

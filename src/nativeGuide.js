@@ -280,7 +280,7 @@ export function nativeGuide(host,state,point,openRegion) {
     const lists=new Map(),searchText=new WeakMap();
     async function readList(area,n,signal){
       if(lists.has(n))return lists.get(n);
-      const rows=await listPage(area,n,language,signal);
+      const rows=await listPage(area,n,language,signal,data.checklists?.[area]);
       signal.throwIfAborted();
       if(area==='fin'&&lists.size>=4)lists.delete(lists.keys().next().value);
       lists.set(n,rows);
@@ -339,7 +339,7 @@ export function nativeGuide(host,state,point,openRegion) {
               const {sightingsFor}=await import('./sightingMap.js');
               if(signal.aborted||!locate.isConnected)return;
               const site=cities[keys.indexOf(place.value)];
-              const preferredArea=site?{lat:site[1],lon:site[2]}:point;
+              const preferredArea=site?{key:place.value,lat:site[1],lon:site[2]}:point;
               const sites=plantSites?.map(([i])=>{
                 const [name,lat,lon,radius]=cities[i];
                 const zoom=Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))));

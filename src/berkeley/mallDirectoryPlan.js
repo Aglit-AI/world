@@ -7,7 +7,14 @@ import {fold} from './search.js';
 export function directoryDestination(directory){
   const {city,name,aliases,approach,shops}=directory;
   const key=fold([city,name,...aliases,'mall shopping malls centro comercial',...shops.map(s=>s[1]),...(directory.listings||[]).flatMap(l=>[l.label,...l.names])].join(' '));
-  return {name,key,category:'Malls',loc:approach,resume:true,view:false,directory};
+  const item={name,key,category:'Malls',loc:approach,resume:true,view:false,directory};
+  // Face the Forest Avenue door from the same sidewalk as the authored search route.
+  if(directory.id==='valley'&&Array.isArray(directory.entry)){
+    const south=approach[0]-directory.entry[0];
+    const east=(directory.entry[1]-approach[1])*Math.cos(approach[0]*Math.PI/180);
+    if(Number.isFinite(east)&&Number.isFinite(south)&&(east||south))item.yaw=Math.atan2(east,south);
+  }
+  return item;
 }
 
 // Directory stories describe documented installations, including past ones.
@@ -233,7 +240,7 @@ export function directoryPlan(site,back,query,player){
   add('p',site.id==='q6074378'?t('spectrum.route','You arrive by the fountain. Follow the promenade southeast to Apple.'):
     site.id==='stanford-shopping-apple'?t('garden.appleExtent','Travel starts facing Apple. Two passages beside the displays lead to the service room. The doors are modeled from a historical plan.'):
     garden?t('garden.extent','Outdoor draft · Travel starts south of Apple. The west path is mapped. The pool shortcut and east path remain unverified.'):
-    site.id==='valley'?t('mall.valleyExtent','Travel starts outside. The Level 1 draft includes the north hall and part of the cross passage. Shops, stairs, lifts and other floors are outside the walk.'):
+    site.id==='valley'?t('mall.valleyExtent','Start outside on Forest Avenue. Follow the Level 1 north hall to the junction, turn right and look for Burberry on your left.'):
     t('mall.directoryOnly','Directory only · Travel takes you outside. No connected indoor walk is modeled here.'));
   if(site.visitorMap){
     const guide=add('a',t('mall.visitor','Visitor directory ↗'));

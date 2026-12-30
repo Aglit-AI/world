@@ -19,6 +19,7 @@ import {channel,creekSection} from './creeks.js';
 import {cemeteryAt,cemeteryPlots} from './cemetery.js';
 import {treeClearance} from './treeSpace.js';
 import {inventoryTrees} from './plantIdentity.js';
+import {downtownPlants} from './downtownPlants.js';
 import {plantRadius} from './plants.js';
 import {woodlandBlock} from './visits/pyongyangWoods.js';
 import {hillPlanting} from './visits/moranWoodland.js';
@@ -173,6 +174,21 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     if(alias)row[8]=alias;
     names.push(row);
   }
+  // In these OpenFreeMap tiles, ramp tips precede their
+  // simplified through spans. Require both features before splitting.
+  const joins=column===2621&&row===6333?[
+    // 3946914792 → 288436600
+    {end:-1,tip:[3114,1867],near:[3102,1785],kind:'secondary',a:[3228,1859],b:[3099,1868]}
+  ]:column===14358&&row===6508?[
+    // 1486543042 → 1486542922 and 4083279782 → 280638752
+    {end:-1,tip:[2513,20],near:[2499,63],kind:'motorway',a:[2493,139],b:[2527,-64]},
+    {end:0,tip:[1915,298],near:[2125,314],kind:'motorway',a:[1700,268],b:[2079,321]}
+  ]:column===14358&&row===6506?[
+    // 9133882572 → 3074209172. The second merge (1517984902 →
+    // 2200216622) is between two one-way ramps above layer 1 rail.
+    {end:-1,tip:[12,1421],near:[41,1441],kind:'motorway',a:[553,1677],b:[-64,1385]},
+    {end:-1,tip:[1199,1463],near:[1189,1482],kind:'motorway',a:[1194,1480],b:[1204,1449],layer:2,toRamp:true}
+  ]:null;
   const deck=pedestrianDeck(inside);
   const batches=tileBatches(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
@@ -412,6 +428,19 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         const bridge=!bore&&(tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(+tags.layer>0&&!driveway&&!agoraWalk));
         const layer=bore?-Math.min(6,Math.max(1,Math.abs(Number(tags.layer)||1))):Math.min(4,Math.max(1,+tags.layer||1));
         const route=!preview&&(rail||bridge||bore)?{kind,line:tags.name||tags.ref,service:tags.service,bridge,tunnel:bore,layer,path,length:0,points:[0],stops:[]}:null;
+        // Give the lane network and the deck fitter the same junction.
+        if(joins&&route&&bridge&&!rail&&tags.brunnel==='bridge'&&path.length>=2){
+          const at=([x,z],[a,b])=>Math.abs((x-x0)*4096/span-a)<.5&&Math.abs((z-z0)*4096/span-b)<.5;
+          for(const join of joins){
+            if(+tags.layer!==(join.layer??3)||join.toRamp&&+tags.oneway!==1)continue;
+            if(ramp&&roadClass==='motorway'&&at(path.at(join.end),join.tip)&&
+               at(path.at(join.end===0?1:-2),join.near))join.point=path.at(join.end);
+            if(join.point&&ramp===!!join.toRamp&&roadClass===join.kind){
+              const i=path.findIndex((p,j)=>j>0&&at(path[j-1],join.a)&&at(p,join.b));
+              if(i>0)path.splice(i,0,join.point);
+            }
+          }
+        }
         // Long Bridge, OSM 34218824. Do not match the much steeper
         // Drum Bridge east of the Buddha, or neighbouring park paths.
         if(route&&bridge&&column===2618&&row===6333&&roadClass==='path'&&
@@ -597,6 +626,19 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       return !(d<68&&(h.lift>=4||h.colour==='#706550'));
     });
   }
+  // Fill before matching tenants and parcels, after mapped buildings.
+  const side=Math.ceil(span/2);
+  let pixels,zapopan;
+  if(column>=3484&&column<=3487&&row>=7227&&row<=7230){
+    const local=await import('./zapopan.js').catch(missingScenery);
+    if(signal.aborted)throw signal.reason;
+    if(local){
+      zapopan=local.neighborhood(column,row,x0,z0,span);
+      pixels=await areaMask();
+      await zapopan.fill({pixels,side,area,center,at,surveyedBuilding,
+        pause:()=>performance.now()>=until&&giveTime()});
+    }
+  }
   for(const place of places){
     const {x,z,kind,style:sub,name}=place;
     const i=Math.floor(x/cell),j=Math.floor(z/cell);
@@ -642,7 +684,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
   if(performance.now()>=until)await giveTime();
   // RGB stores vegetation. Alpha marks occupied lots regardless of paint order.
   // Inferred houses reserve transparent pixels in this same tile snapshot.
-  const side=Math.ceil(span/2);
+
   async function areaMask(){
     const mask=document.createElement('canvas');
     mask.width=mask.height=side;
@@ -669,7 +711,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       return ctx.getImageData(0,0,side,side).data;
     }finally{mask.width=mask.height=0}
   }
-  const pixels=vegetation.length||routes.length||fallback?await areaMask():null;
+  pixels??=vegetation.length||routes.length||fallback?await areaMask():null;
   if(performance.now()>=until)await giveTime();
   await infill({cells,places,names,at,owns,campus:surveyedBuilding,x0,z0,side,pixels,areaMask});
   if(inDprk)markHomes(cells);
@@ -701,15 +743,17 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     // footprint, water boundary or mapped grove. Stagger both sides.
     const occupied=new Set();
     for(const data of cells.values())for(const [x,z,dx,dz,w] of data.roads){
-      if(w<7||w>12)continue;
+      const boulevard=zapopan&&w>=7&&w<=14&&zapopan.near(x,z);
+      if(!boulevard&&(w<7||w>12))continue;
       const length=Math.hypot(dx,dz);
       for(const sign of [-1,1]){
         const d=sign*(w*.5+3.6)/length,u=x+dz*d,v=z-dx*d;
         const a=Math.floor((u-x0)/2),b=Math.floor((v-z0)/2);
         if(a<1||b<1||a>=side-1||b>=side-1||campus(u,v))continue;
-        const i=Math.floor(u/12),j=Math.floor(v/12),k=i+','+j;
-        if(occupied.has(k)||pixels[4*(b*side+a)+3]||Math.abs(Math.sin(i*17+j*31))<.48)continue;
-        if(Math.abs(u-i*12-6)>4.5||Math.abs(v-j*12-6)>4.5)continue;
+        const spacing=boulevard?9:12;
+        const i=Math.floor(u/spacing),j=Math.floor(v/spacing),k=i+','+j;
+        if(occupied.has(k)||pixels[4*(b*side+a)+3]||Math.abs(Math.sin(i*17+j*31))<(boulevard?.14:.48))continue;
+        if(Math.abs(u-(i+.5)*spacing)>spacing*.375||Math.abs(v-(j+.5)*spacing)>spacing*.375)continue;
         occupied.add(k);at(u,v).trees.push([u,v,'street']);
       }
     }
@@ -725,7 +769,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       // forest. Alpha reserves roads, water, buildings and infill lots.
       if(fallback&&!pixels[offset+3]&&coverAt(surface,2*a/span,2*b/span)==='woods')coverage=255;
       if(!coverage)continue;
-      const chance=coverage<75?.18:coverage<100?.12:coverage>200?.87:.28+.21*Math.sin(x/38)*Math.cos(z/33);
+      const leafy=coverage>=150&&coverage<=160&&zapopan?.near(x,z);
+      const chance=leafy?.78:coverage<75?.18:coverage<100?.12:coverage>200?.87:.28+.21*Math.sin(x/38)*Math.cos(z/33);
       if(random(seed+8)<chance)at(x,z).trees.push([x,z,coverage>240?'wood':coverage>201?'scrub':coverage>180?'garden':coverage>160?'orchard':'park']);
     }
   }
@@ -1134,8 +1179,21 @@ export function streets(scene,ground,inside,build,refresh,frame){
         [37.769920,-122.389554,'Mediterranean fan palm'], // 190026
         // Curbside sidewalk cutout (5 ft) and yard (6 ft), respectively.
         // Upright yellow-green ginkgo and spreading evergreen live oak.
-        [37.768963,-122.388118,'Ginkgo'],
-        [37.769367,-122.387688,'Southern live oak']
+        [37.768981,-122.387794,'Ginkgo'], // 190575
+        [37.768976,-122.387872,'Ginkgo'], // 190576
+        [37.768972,-122.387949,'Ginkgo'], // 190577
+        [37.768968,-122.388030,'Ginkgo'], // 190578
+        [37.768963,-122.388118,'Ginkgo'], // 190579
+        [37.768946,-122.388374,'Ginkgo'], // 190580
+        [37.768943,-122.388457,'Ginkgo'], // 190581
+        [37.768939,-122.388544,'Ginkgo'], // 190582
+        [37.769640,-122.387721,'Southern live oak'], // 197323
+        [37.769467,-122.387700,'Southern live oak'], // 197324
+        [37.769409,-122.387692,'Southern live oak'], // 197325
+        [37.769367,-122.387688,'Southern live oak'], // 197326
+        [37.769259,-122.387680,'Southern live oak'], // 197327
+        [37.769220,-122.387680,'Southern live oak'], // 197328
+        [37.769143,-122.387670,'Southern live oak'], // 197329
       ]){
         const [x,z]=frame.position(lat,lon),owner=key(x,z);
         const [kind,width,rise,tint,height]=inventoryTrees.get(label);
@@ -1716,6 +1774,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
       t.problem=streetError?.message;
       if(streetError)retry=performance.now()+20000;
       t.raw=t.preview=null;
+      // Regional installations outlive the tile decode. Track this exact
+      // result so a retired job cannot clear a replacement tile's work.
+      if(regional)t.installingArt=result;
       regional?.then(async batch=>{
         const {signal}=t.controller;
         if(batch.done||signal.aborted||t.data!==result)return;
@@ -1743,7 +1804,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
           batch=await batches.next();
           if(!batch.done)await new Promise(resolve=>requestAnimationFrame(resolve));
         }
-      }).catch(error=>{if(!t.controller.signal.aborted)missingScenery(error)});
+      }).catch(error=>{if(!t.controller.signal.aborted)missingScenery(error)})
+        .finally(()=>{if(t.installingArt===result)t.installingArt=null});
       if(t.data.mask.water.length)waterVersion++;
       coverVersion++;maskVersion++;treeVersion++;
       dirty=true;refresh();
@@ -2407,7 +2469,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           const furniture=details.furniture.get(k);
           if(furniture)art.placeFurniture(paths,sites,furniture,houses,inside,treeFits,surface);
           baseCandidates=reuse?previous.baseCandidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);
-          candidates=mergePlanting(baseCandidates,details.planting.get(k));
+          candidates=downtownPlants(frame,mergePlanting(baseCandidates,details.planting.get(k)));
           // Store inferred stems with the block. Late mask checks compare
           // candidates by identity to avoid rebaking an unchanged grove.
           if(!frame.home){
@@ -3039,11 +3101,27 @@ export function streets(scene,ground,inside,build,refresh,frame){
     },
     tunnelMove,passageFloor,get inPassage(){return !!passage},
     leavePassage(){passage=null},
+    // Streets mount one cell per turn. Include the immediate surroundings
+    // even at a cell or tile boundary, without waiting for the whole skyline.
+    sceneryReady(x,z,rev){
+      // Match the nine full-detail cells in follow(). Let the existing
+      // bounded shop, street furniture and planting request finish first.
+      if(details.busy)return false;
+      const {ox,oz,span}=frame;
+      for(const u of [x-cell,x,x+cell])for(const v of [z-cell,z,z+cell]){
+        const tile=tiles.get(tileKey(Math.floor(ox+u/span),Math.floor(oz+v/span)));
+        if(tile?.installingArt)return false;
+        if(!api.landingReady(u,v,rev))return false;
+        const block=blocks.get(key(u,v));
+        if(block&&(block.shops!==details.revision||block.replant||block.facadesDirty||block.artDirty))return false;
+      }
+      return true;
+    },
     landingReady(x,z,rev){
       // Four unrelated mounted blocks do not establish footing here.
       const {ox,oz,span}=frame;
       const t=tiles.get(tileKey(Math.floor(ox+x/span),Math.floor(oz+z/span)));
-      if(!t?.data||t.busy||t.failed)return false;
+      if(!t?.data||t.busy||t.failed||t.preview)return false;
       const k=key(x,z),block=blocks.get(k);
       if(frame.reviewRevision)rev=rev+':'+frame.reviewRevision;
       if(block&&(!block.group.parent||block.rev!==rev||block.passing))return false;

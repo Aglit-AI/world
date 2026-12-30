@@ -47,7 +47,7 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     cookie = r.set.split(';')[0];
     const url = new URL(r.location);
     assert.equal(url.origin, 'https://dev.aglit.ai');
-    const q = provider === 'email' ? url.searchParams : new URL(url.searchParams.get('return_to'), url).searchParams;
+    const q = new URL(url.searchParams.get('return_to'), url).searchParams;
     challenge = q.get('challenge');
     const callback = '/auth/callback?state=' + q.get('state') + (cancel ? '&error=access_denied' : '&code=' + 'x'.repeat(43));
     const result = await call(callback);
@@ -62,6 +62,7 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     }
   }
   assert.equal((await call('/auth/login?provider=apple', {}, 'https://other.example')).code, 403);
+  assert.equal((await call('/auth/login?provider=email', {})).code, 400);
   await login('apple', true);
   assert.equal((await call('/auth/status')).data.signedIn, false);
   const guest = store.create();
@@ -85,7 +86,7 @@ test('Dev login, consent, save recovery and sign-out', async t => {
   assert.equal((await call('/save')).code, 404);
   assert.equal((await call('/save', {}, origin, 'PUT', owner)).code, 409);
   cookie = '';
-  await login('email');
+  await login('google');
   assert.equal((await call('/auth/status')).data.name, named.name);
   assert.equal((await call('/save')).data.body.marker, 42);
   assert.equal((await call('/auth/journey', {fresh:true})).code, 409);
@@ -98,7 +99,7 @@ test('Dev login, consent, save recovery and sign-out', async t => {
   assert.equal((await call('/auth/journey', {fresh:true})).data.journey, true);
   assert.equal((await call('/save')).code, 404);
   player = null;
-  await login('email');
+  await login('google');
   assert.equal((await call('/auth/status')).data.signedIn, false);
   for (let i = 0; i < 6; i++) await call('/auth/logout', {});
   assert.equal((await call('/auth/logout', {})).code, 429);

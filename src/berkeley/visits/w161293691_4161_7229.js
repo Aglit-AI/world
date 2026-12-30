@@ -6,6 +6,12 @@ const W=155,D=152,H=.58,toe=48.5,round=false,high=4,entry=6,axis=63
 
 const layout=[["G","Mil Columnas",0.58,[["Cámara privada",130,81,8,10],["Depósito",138,81,9,10],["Galería norte",39.22,25.7,68.18,19.4],["Galería oriental",107.4,41,22.1,40],["Sala de pilares",129.5,45,25.5,20],["Patio de servicio",129.5,65,18.5,38],["Ala occidental",-60,139,26,12.6],["Columnata oeste",-36.5,26,15.6,125.6]],[[63,45.1,6,0],[95,45.1,6,0],[-27.45,151.6,5,0],[134,91,2,0],[143,91,2,0]]]]
 const bands=[[39.22, 107.4, 25.7, 45.1], [107.4, 129.5, 41, 81], [129.5, 155, 45, 65], [129.5, 148, 65, 103], [-59.94, -33.64, 139, 151.6], [60, 66, 45.1, 48.5], [92, 98, 45.1, 48.5], [-29.95, -24.95, 151.6, 155]]
+// Both approaches run from the stair toe to the outer edge of the paving.
+// Share their corners with draw so the grass mask follows each taper.
+const approaches=[
+  [[60,48.5],[66,48.5],[65,59],[61,59]],
+  [[-29.9,155],[-25,155],[-25.5,166],[-29.5,166]]
+]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {bindVisitSlab} from '../terrain.js'
@@ -77,6 +83,11 @@ export function apply(data,frame,key,i,j){
   const clear=(a,b)=>{
     const [x,z]=local(a,b)
     if(z>=26&&z<=151.6&&abs(x+30.2-2.75*(z-26)/125.6)<6.36)return true
+    for(const [[left,start],[right],[farRight,end],[farLeft]] of approaches){
+      if(z<start||z>end)continue
+      const t=(z-start)/(end-start)
+      if(x>=left+(farLeft-left)*t&&x<=right+(farRight-right)*t)return true
+    }
     return bands.some(([l,r,t,b])=>x>=l&&x<=r&&z>=t&&z<=b)
   }
   if(data.mask){
@@ -268,6 +279,5 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   rubble(138.5,81,17.4,.55,y,1.5)
   for(const [x,w] of [[131.5,3],[138.5,7],[145.5,3]])rubble(x,91,w,.54,y,1.38)
   step(139,103,y)
-  path([[60,48.5],[66,48.5],[65,59],[61,59]])
-  path([[-29.9,155],[-25,155],[-25.5,166],[-29.5,166]])
+  for(const points of approaches)path(points)
 }

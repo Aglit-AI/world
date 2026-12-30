@@ -78,5 +78,60 @@
     {
       "royce_anouk": "Párate entre las placas de acero del Broad y mira hacia arriba. Calqué la franja de cielo en papel vegetal. Encaja justo encima de la puerta de mi proyecto de taller."
     }
+  ],
+  "10": [
+    "art",
+    "https://www.asucla.ucla.edu/art-around-the-union",
+    "Anouk vio Royce Hall dos veces en una tarde. La segunda vez, las torres eran unas líneas diminutas entre las colinas del mural de Judy Baca en Ackerman.",
+    {
+      "royce_anouk": "Dibujé las torres de Royce y luego encontré sus contornos en el vidrio de Ackerman. Puse el dibujo frente a las colinas. Ivo dice que hice las ventanas demasiado grandes.",
+      "powell_ivo": "Anouk me pidió una estampa de las colinas sin las torres. La pusimos sobre su dibujo y las torres se transparentaron. Esa era la idea."
+    }
+  ],
+  "11": [
+    "campus",
+    "https://fowler.ucla.edu/venue-rental/",
+    "Basil citó al grupo bajo el arco central de la terraza Goldenberg del Fowler. Ivo llevó un marco de papel que le mandó Otto desde Stanford.",
+    {
+      "royce_basil": "Nos pusimos bajo los tres arcos de ladrillo del Fowler. Ivo retrocedía para que saliéramos todos. Entonces vi que su cámara era un rectángulo recortado en papel.",
+      "powell_ivo": "Otto me mandó un visor de papel desde Stanford. Dibujé a Basil bajo el arco central y doblé la hoja por las columnas de ladrillo. Ahora los arcos laterales se cierran sobre él como contraventanas."
+    }
+  ],
+  "12": [
+    "art",
+    "https://dailybruin.com/2022/02/11/tour-the-garden-t-e-u-c-l-a-demonstrates-importance-of-sculpture-conservation",
+    "Tomás dibujó la abertura entre los muros de acero junto al Broad. A cada paso, el cielo se estrecha en el papel.",
+    {
+      "broad_tomas": "Estaba calcando ese trocito de cielo cuando Ivo me movió el taburete. Ahora tengo dos dibujos y no sé cuál me gusta más.",
+      "powell_ivo": "Moví el taburete quince centímetros para pasar. Tomás me hizo marcar el sitio en el suelo."
+    }
+  ],
+  "13": [
+    "studio",
+    "https://www.art.ucla.edu/spaces/",
+    "Llegó a Stanford un sobre del Broad con un óvalo recortado en medio de la dirección. Rina lo guardó para la tapa de un libro.",
+    {
+      "broad_tomas": "Rina me pidió un dibujo del cielo que se ve desde la escultura. Recorté la silueta en el sobre. Ahora puede llenarla con su propio cielo.",
+      "royce_anouk": "Hice que Tomás escribiera dos veces la dirección. La primera se fue con el óvalo."
+    }
+  ],
+  "14": [
+    "campus",
+    "https://newsroom.ucla.edu/stories/the-black-experience-reexperienced",
+    "Después de ver The Black Experience en Ackerman, Tomás volvió al taller y puso los nombres de todo el equipo en el frente del grabado de la clase.",
+    {
+      "broad_tomas": "Siete artistas pintaron ese mural. El grabado de la clase solo llevaba mi firma. Volví a buscar las demás.",
+      "powell_ivo": "Tomás trajo el grabado de vuelta al taller. Añadimos una línea entera al pie para los nombres de quienes ayudaron."
+    }
+  ],
+  "15": [
+    "art",
+    "https://newsroom.ucla.edu/dept/faculty/40th-anniversary-of-sculptor-alberto-burri-s-gift-to-ucla",
+    "Frente al muro de Burri, junto a Melnitz, Tomás dibujó una grieta. Cada vez que se dividía, él e Ivo seguían caminos distintos. A Rina le llegaron dos marcapáginas por correo.",
+    {
+      "broad_tomas": "¿Ves esa grieta que se divide cerca del suelo? Dibujé la rama izquierda. Ivo siguió la derecha. Le mandamos los dos dibujos a Rina para su libro.",
+      "powell_ivo": "Tomás me dijo que siguiera una sola grieta por el muro de Burri. Me perdí tres veces. Al dorso del marcapáginas dibujé un mapa de mis desvíos.",
+      "royce_anouk": "Les dije que el muro tenía setecientas piezas de cerámica. Ivo soltó el lápiz y me preguntó cuántas páginas tenía el libro de Rina."
+    }
   ]
 }

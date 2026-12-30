@@ -322,7 +322,7 @@ const draw = dt => {
   }
   if (G.sys.space && !(G.mode === 'menu' && G.menu === 'character')) return G.sys.space.draw(renderer,scene,camera);
   if (G.mode === 'menu' && G.sys.fittingRoom?.draw(renderer)) return;
-  if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer)) return;
+  if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer, stage.renderPortrait)) return;
   const subject = G.mode === 'title' ? G.sys.titlepick?.portraitGroup?.() : null;
   if (G.sys.real?.underwater && (G.mode === 'play' || G.mode === 'menu' || (G.mode === 'dialogue' && G.dialogue.id === 'world_species')))
     return G.sys.real.underwater.draw(renderer,G.mode==='play'?dt:0,stage.render);
@@ -330,6 +330,7 @@ const draw = dt => {
     openingPainted = true;
     // stage.render returns true only after a normal draw, never on a skipped frame.
     ui.releaseArrivalChart?.();
+    G.sys.real?.tours?.capture();
   }
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */

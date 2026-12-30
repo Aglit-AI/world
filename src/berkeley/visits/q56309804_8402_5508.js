@@ -4,6 +4,7 @@
 // Inferred divisions and circulation relative to the pedestrian deck.
 import {handmade,preserved} from '../handmade.js'
 import {installLifts} from '../libraryLifts.js'
+import {addBench} from '../../benches.js'
 import {G} from '../../core.js'
 
 const source='https://uclouvain.be/fr/patrimoine/les-halles-universitaires'
@@ -50,6 +51,11 @@ export function apply(data,frame,key,i,j){
 
 function hallArt(world,local,ring,face,sill){
   const west=ring.findIndex(([x,z],i)=>x< -2&&Math.abs(z)<.6&&ring[(i+1)%ring.length][0]>12)
+  const westSill=west<0?null:(()=>{
+    const [x,z]=ring[west],[u,v]=ring[(west+1)%ring.length]
+    return z-x*(v-z)/(u-x)
+  })()
+  const landing=.75
   const [dx,dz]=world(axis,sill)
   const door={id:id+'-galerie',x:dx,z:dz,length:3,normal:angle,primary:true}
   const parts=[],slabs=[],blocks=[],flights=[]
@@ -65,7 +71,7 @@ function hallArt(world,local,ring,face,sill){
     ['Administration centrale','Archives','Services généraux','Locaux techniques'],['Toiture']
   ]
   const plans=labels.map((_,i)=>({
-    building:id,id:String(i-2),floorLabel:i===2?'RDC':i===7?'Toiture':String(i-2),y:(i-2)*H,revision:4,
+    building:id,id:String(i-2),floorLabel:i===2?'RDC':i===7?'Toiture':String(i-2),y:(i-2)*H,revision:7,
     source,estimated:true,partial:true,trainingEligible:false,mapOrigin:'generated-collision',
     rooms:[],doors:[],features:[],obstacles:[],footprints:[],windows:[],furniture:[]
   }))
@@ -77,6 +83,11 @@ function hallArt(world,local,ring,face,sill){
     blocks.push(row);f.obstacles.push(row)
     f.footprints.push({kind:h>2?'partition':'furniture',points:[
       [x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
+  }
+  const seats=[]
+  function seat(x,z,w,d,y,h,color,facing,approach=facing){
+    part(x,z,w,d,y,h,color,true)
+    seats.push({x,z,w,y,h,facing,approach})
   }
   function slab(x,z,w,d,y,color){
     slabs.push([x+w/2,y-.22,z+d/2,w,.22,d])
@@ -95,7 +106,11 @@ function hallArt(world,local,ring,face,sill){
       room('west','Hall',-2.6,.3,10.6,11.7,'hall')
       room('east','Aile est',60,-35,7,26.5)
       room('rear','Aile nord',38,-43.5,26,8.5)
-      if(!n)f.doors.push([axis-1.5,sill,3,0])
+      if(!n){
+        f.doors.push([axis,sill,3,0])
+        f.features.push({id:door.id,kind:'entrance',publicEntry:true,x:axis,z:sill})
+        slab(axis-1.5,sill,3,landing,y,stone)
+      }
       slab(8,0,52,sill,y,tile)
       slab(-2.5,.35,10.5,11.55,y,tile)
       slab(60,-35,7,26.5,y,tile)
@@ -130,6 +145,13 @@ function hallArt(world,local,ring,face,sill){
       const x=27+2.5*k
       if(n<5&&k===Math.abs(n%2)){
         flights.push({x,n})
+        // Mirror the built treads and both landings in the indoor map.
+        const cx=x+1.25,from=k?-run:0,to=k?0:-run
+        const connectionId=id+'-stair-'+n,upper=plans[index+1]
+        const link={kind:'stairs',id:connectionId,connectionId,x:cx,steps}
+        f.features.push({...link,z:from+(k?-.65:.65),to:[upper.id],
+          flights:[{to:upper.id,runs:[[cx,from,cx,to,2.5,H,steps]]}]})
+        upper.features.push({...link,z:to+(k ? .65:-.65),to:[f.id]})
         for(let j=0;j<steps;j++){
           const z=-run*(k?steps-j:j+1)/steps
           slab(x,z,2.5,run/steps,y+(j+1)*H/steps,stone)
@@ -153,7 +175,7 @@ function hallArt(world,local,ring,face,sill){
         for(const x of [33,42.5,50.5])part(x,-23,.29,24,y,.03,'#e1c672')
         for(const x of [28,46])for(const z of [-15,-22,-29]){
           part(x,z,.58,.58,y,H,stone,true)
-          part(x-1.4,z,2,.6,y,.47,bronze,true)
+          seat(x-1.4,z,2,.6,y,.47,bronze,1)
           part(x,z,3,.27,y+3.35,.12,'#fff5ce')
         }
       }else{
@@ -161,10 +183,10 @@ function hallArt(world,local,ring,face,sill){
           const x=8+13*j
           room('service'+j,title,x,-35,13,24)
           if(j)part(x,-23,.16,24,y,H,stone,true)
-          f.doors.push([x+5.4,-11,2.2,0])
+          f.doors.push([x+6.5,-11,2.2,0])
           for(const a of [2.7,10.3])part(x+a,-11,5.4,.2,y,H,stone,true)
           for(let k=0;k<6;k++)part(x+1.5+2*k,-32,.13,5,y,2.3,stone,true)
-          part(x+6.5,-24,6,.8,y,.54,wood,true)
+          seat(x+6.5,-24,6,.8,y,.54,wood,1)
           part(x+6.5,-18,.3,6,y+3.4,.1,'#ffefc4')
         }
       }
@@ -174,7 +196,7 @@ function hallArt(world,local,ring,face,sill){
       const mid=x+w/2
       room('wing'+j,titles[j+1],x,-35,w,24)
       slab(x,-35,w,24,y,j===1?'#b99373':tile)
-      f.doors.push([mid-1.4,-11,2.8,0])
+      f.doors.push([mid,-11,2.8,0])
       for(const side of [-1,1]){
         const l=w/2-1.4
         part(mid+side*(1.4+l/2),-11,l,.2,y,H,sand,true)
@@ -182,6 +204,28 @@ function hallArt(world,local,ring,face,sill){
       }
       part(mid,-11,2.8,.22,y+2.7,H-2.7,wood)
       if(j)part(x,-23,.2,24,y,H,stone,true)
+      if(!n&&j===1){
+        // Inferred ticket office. Keep the centre aisle open to the
+        // lower counter and a staff passage around both ends.
+        for(const side of [-1,1]){
+          const x=mid+side*4
+          part(x,-24,5,.85,y,1.05,wood,true)
+          part(x,-24,5,.85,y+1.05,.06,stone)
+          for(const a of [-1,1]){
+            part(x+a,-24,.58,.19,y+1.11,.39,bronze)
+            part(x+a,-23.9,.49,.02,y+1.17,.26,'#aec7c8')
+            seat(x+a,-25.75,.58,.58,y,.47,bronze,1,-1)
+          }
+          for(const z of [-15,-18]){
+            seat(x,z,4,.63,y,.46,wood,-1)
+            part(x,z+.26,4,.11,y+.46,.48,wood,true)
+          }
+          part(x,-24,4,.32,y+H-.38,.12,'#fff1c8')
+        }
+        part(mid,-24,3,.85,y,.76,wood,true)
+        part(mid,-24,3,.85,y+.76,.06,stone)
+        continue
+      }
       if(n===2&&j<2){
         // Lehodey's open floor and the Senate's rows of chairs face the dais.
         part(mid,-32,w-2,4,y,.15,wood,true)
@@ -189,8 +233,8 @@ function hallArt(world,local,ring,face,sill){
         for(let k=-6;k<=6;k++)part(mid+k,-34.6,.1,.24,y,H,wood,true)
         if(j===1)for(let r=0;r<5;r++)for(const side of [-1,1])for(let k=0;k<5;k++){
           const px=mid+side*(1.55+k*1.13),pz=-16-r*2.45
-          part(px,pz,.71,.68,y,.46,'#334551',true)
-          part(px,pz+.3,.71,.11,y+.46,.51,'#334551')
+          seat(px,pz,.71,.68,y,.46,'#334551',-1)
+          part(px,pz+.3,.71,.11,y+.46,.51,'#334551',true)
         }
         continue
       }
@@ -199,8 +243,8 @@ function hallArt(world,local,ring,face,sill){
         part(px,pz,4.8,1.45,y,.76,wood,true)
         part(px,pz,4.95,1.56,y+.76,.07,sand)
         for(const q of [-1,1]){
-          part(px+q,pz+1.3,.64,.61,y,.45,bronze,true)
-          part(px+q,pz+1.57,.64,.09,y+.45,.47,bronze)
+          seat(px+q,pz+2.05,.64,.61,y,.45,bronze,-1)
+          part(px+q,pz+2.32,.64,.09,y+.45,.47,bronze,true)
         }
         part(px,pz,.18,2.6,y+H-.32,.07,'#ffe9c6')
       }
@@ -213,8 +257,14 @@ function hallArt(world,local,ring,face,sill){
   }
   // The switchback follows mapped stair way 586589254. The raised
   // entrance is OSM node 2026970880, one storey above the shops.
-  const outside=[],slope=[]
-  const westRuns=[[-4.7,2.9,-5.8,0],[0,-5.8,.27,H/2]]
+  const outside=[],slope=[],plinths=[]
+  // Keep stair tops fixed to their treads while the solid cheeks follow
+  // the outer paving. Keep this above the station ceiling.
+  function support(x,z,w,d,top){
+    part(x,z,w,d,0,top,brick,true)
+    plinths.push({row:parts.at(-1).row,top})
+  }
+  const westRuns=[[-4.7,2.9,-5.8,0],[0,-5.8,-.5,H/2]]
   if(west>=0){
     for(const f of [plans[2],plans[3]]){
       for(const [id,x,z,w,d] of [['place',-5.88,-5.8,2.36,8.7],['palier',-5.88,-8.1,7.06,2.3],['haut',-1.18,-5.8,2.36,6.15]]){
@@ -223,13 +273,18 @@ function hallArt(world,local,ring,face,sill){
         if(f===plans[2])outside.push(room)
       }
     }
-    plans[3].doors.push([-1.2,.27,2.4,0])
+    // The top step ends before the gate. Continue through the wall
+    // to the existing west floor at z=.35 without a slot at the sill.
+    slab(-1.18,-.5,2.36,.85,H,stone)
+    plans[3].doors.push([0,westSill,2.4,0])
+    plans[3].features.push({id:id+'-place',kind:'entrance',publicEntry:true,x:0,z:westSill})
     for(const [x,start,end,y] of westRuns){
       const step=(end-start)/14
       for(let j=0;j<14;j++){
         const z=start+j*step
         slab(x-1.18,Math.min(z,z+step),2.36,Math.abs(step),y+(j+1)*H/28,stone)
         for(const k of [-1,1])part(x+1.15*k,z+step/2,.12,Math.abs(step),y+(j+1)*H/28,1,brick,true)
+        if(y)for(const k of [-1,1])support(x+1.04*k,z+step/2,.28,Math.abs(step),y+(j+1)*H/28-.22)
         if(!y)slope.push({t:(j+1)/14,rows:[slabs.at(-1),...parts.slice(-3).map(p=>p.row)]})
       }
     }
@@ -237,10 +292,34 @@ function hallArt(world,local,ring,face,sill){
     for(const x of [-5.88,1.18])part(x,-6.95,.14,2.3,H/2,1,brick,true)
     part(-2.35,-5.8,2.34,.14,H/2,1,brick,true)
     slab(-5.88,-8.1,7.06,2.3,H/2,stone)
+    support(-2.35,-6.95,7.06,2.3,H/2-.22)
+    // Fourteen treads on the lower run. The sloped side walls carry
+    // the exposed landing without entering the public passage.
+    for(const side of [-1,1]){
+      for(let j=2;j<14;j++){
+        const top=(j+1)*H/28-.22
+        support(-4.7+side*1.04,2.9-(j+.5)*8.7/14,.28,8.7/14,top)
+        plinths.at(-1).t=(j+1)/14
+      }
+    }
     for(const x of [-1.35,1.35])part(x,.16,.25,.52,H,2.8,bronze,true)
-    slabs.push([0,-.5,.23,2.4,H+.5,.25],[0,H+2.75,.23,2.4,4*H-2.75,.25])
-    part(0,-1.1,4,2.9,H+2.8,.21,stone,true)
-    for(let j=0;j<4;j++)part(-1.52+j,-2.32,.055,.055,H+3,5,bronze)
+    slabs.push([0,-.5,westSill,2.4,H+.5,.25],[0,H+2.75,westSill,2.4,4*H-2.75,.25])
+    // Place de l’Université portal and four flagstaffs. Inferred
+    // dimensions from the university’s oblique view across the square.
+    const spring=H+2.15,r=1.52,crown=spring+r+.42
+    for(const side of [-1,1]){
+      support(side*1.78,-2.15,.52,.68,spring)
+      part(side*1.78,-2.15,.52,.68,spring,crown-spring,brick,true)
+      part(side*1.78,-2.15,.56,.72,spring-.12,.12,stone)
+    }
+    for(let j=0;j<24;j++){
+      const x=r*((j+.5)/12-1),y=spring+Math.sqrt(r*r-x*x)
+      part(x,-2.15,r/12+.002,.68,y,crown-y,j%3===1?'#b7835f':brick)
+      slabs.push([x,y,-2.15,r/12,crown-y,.68])
+      part(x,-2.51,r/12,.06,y,.13,j%2?'#975f45':'#a96f4e')
+    }
+    part(0,-1.08,4.12,2.94,crown,.18,stone,true)
+    for(let j=0;j<4;j++)part(-1.5+j,-2.32,.055,.055,crown+.18,5,bronze)
   }
   // Only the three-metre opening is clear at street level.
   slabs.push([axis,2.8,sill,3,5*H-2.8,.32])
@@ -276,7 +355,7 @@ function hallArt(world,local,ring,face,sill){
       const room=outside.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
       if(room){
         const first=room.id==='place',y=first?foot+(H/2-foot)*(2.9-z)/8.7:
-          room.id==='haut'?H/2*(1+Math.min(1,(z+5.8)/6.07)):H/2
+          room.id==='haut'?H/2*(1+Math.min(1,(z+5.8)/5.3)):H/2
         if(Math.abs(h-y)<1.4)return {room,y,f:plans[first?2:3]}
       }
     }
@@ -294,8 +373,9 @@ function hallArt(world,local,ring,face,sill){
     wall(){},
     splitContact(i,wall){
       if(west>=0&&i===west){
-        wall(...world(...ring[i]),...world(-1.2,.22))
-        wall(...world(1.2,.24),...world(...ring[(i+1)%ring.length]))
+        const [xWest,zWest]=ring[i],[uWest,vWest]=ring[(i+1)%ring.length]
+        wall(...world(...ring[i]),...world(-1.2,westSill-1.2*(vWest-zWest)/(uWest-xWest)))
+        wall(...world(1.2,westSill+1.2*(vWest-zWest)/(uWest-xWest)),...world(...ring[(i+1)%ring.length]))
         return true
       }
       if(i!==face)return false
@@ -317,7 +397,7 @@ function hallArt(world,local,ring,face,sill){
       const car=lift?.surface(x,z,null,h)
       if(car!=null)return floor+car
       if(Math.abs(x-axis)<1.65&&z>sill&&z<sill+3&&h<1.7)
-        return floor+(ground(px,pz)-floor)*(z-sill)/3
+        return floor+(ground(px,pz)-floor)*Math.max(0,z-sill-landing)/(3-landing)
       const at=locate(x,z,h)
       if(at)return floor+at.y
     },
@@ -335,12 +415,39 @@ function hallArt(world,local,ring,face,sill){
         rows[0][1]=rows[1][1]=y-.22
         rows[2][1]=rows[3][1]=y
       }
+      for(const {row,top,t} of plinths){
+        const [x,,z,w,,d]=row
+        const cap=t?top+foot*(1-t):top
+        let base=Math.min(-.12,cap-.1)
+        for(const a of [-w/2,w/2])for(const b of [-d/2,d/2])
+          base=Math.min(base,ground(...world(x+a,z+b))-floor-.12)
+        row[1]=Math.max(-1.4,base)
+        row[4]=Math.max(.01,cap-row[1])
+      }
       if(!ctx.store)return
       const {parent,T,store,solid}=ctx
       const root=new T.Group(),[cx,cz]=world(0,0),datum=offset.y+floor
       root.position.set(cx,floor,cz)
       root.rotation.y=angle
       parent.add(root)
+      // Indoor seats belong to the streamed parent. Native Stand restores
+      // the approach point. Stools face the counter but board from behind.
+      const matrix=new T.Matrix4(),scale=new T.Vector3()
+      for(const {x,z,w,y,h,facing,approach} of seats){
+        const [a,b]=world(x,z)
+        // addBench reserves .29 m at each end. Allow .45 for wider spans
+        // and pin single chairs to their centres.
+        matrix.makeRotationY(angle+(facing<0?Math.PI:0))
+        matrix.scale(scale.set(Math.max(.58,w-.32)/2.78,h/.52,1))
+        matrix.setPosition(a,floor+y,b)
+        const ax=offset.x+a,az=offset.z+b
+        addBench(parent,matrix,offset,{get inside(){
+          const p=G.player?.pos
+          if(!p)return false
+          const side=((p.x-ax)*s+(p.z-az)*c)*approach
+          return side>=.36||!!G.player?.seat?.bench&&Math.abs(side)<.2
+        }})
+      }
       parent.userData.forumCut=[...world(27.5,-3.6),c,s,4.5,3.6]
       function box(x,y,z,w,h,d,color){
         const [a,b]=world(x,z)
@@ -414,7 +521,7 @@ function hallArt(world,local,ring,face,sill){
         const bottom=footing(mid-1.2,mid+1.2)
         panel(mid,0,bottom,2.4,H-bottom,.3,brick)
         panel(mid,0,H+2.75,2.4,top-datum-H-2.75,.3,brick)
-        const [a,bz]=world(0,.23)
+        const [a,bz]=world(0,westSill)
         b.doors.push({id:id+'-place',x:a,z:bz,normal:angle+Math.PI,length:2.4,y:datum+H})
         return true
       }

@@ -27,6 +27,7 @@ import { turnSteps, swing } from './look/turnsteps.js';
 import { settle } from './hold/arm.js';
 import { arms, hands, aimWeapon } from './hold/index.js';   // hands, arms and what they hold (hold/HOLD.md)
 
+const reducedIdle = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const PI = Math.PI, TAU = PI * 2, HALF_PI = PI / 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), clamp01 = (x) => clamp(x, 0, 1), lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -252,82 +253,20 @@ function actionData(heroId, anim, type) {
 }
 const _t2 = makePose(), _t3 = makePose();
 
-// One side of a stride, sampled from contact through push-off and recovery.
-// Angles in degrees in the hip, knee and ankle frames. Both sides trace the
-// same arc, half a stride apart, even when the source clip favours one leg.
-const sprintArms = new Float32Array(18);
-const jogThigh = [-43, -34, -11, 14, 25, 15, -9, -36, -58, -66, -62, -51];
-const jogKnee  = [ 23,  34,  27, 12, 23, 54, 81,  91,  81,  61,  40,  26];
-const jogAnkle = [  8, -10, -19, -8,  7, 12,  7,   1,  -7,  -5,   5,  12];
-function strideAngle(keys, phase) {
-  const n = keys.length, u = (phase - Math.floor(phase)) * n;
-  const i = Math.floor(u), t = u - i;
-  const a = keys[(i+n-1)%n], b = keys[i], c = keys[(i+1)%n], d = keys[(i+2)%n];
-  return (b + 0.5*t*((c-a) + t*((2*a-5*b+4*c-d) + t*(3*(b-c)+d-a)))) * Math.PI / 180;
-}
-// Keep touchdown aligned with the jog. At speed the heel folds under
-// the hip earlier, leaving time for a high knee and a downward strike.
-const dashThigh = [-43, -34, -11, 14, 27, 12, -22, -61, -83, -86, -72, -54];
-const dashKnee  = [ 23,  34,  27, 12, 27, 69, 107, 117, 101,  75,  43,  25];
-const dashAnkle = [  8, -10, -19, -8, 10, 21,  15,   6,  -2,  -7,   0,   9];
-function sprintLeg(p, j, phase, side, sprint) {
-  const thigh = lerp(0.84 * strideAngle(jogThigh, phase), strideAngle(dashThigh, phase), sprint);
-  const knee = lerp(0.86 * strideAngle(jogKnee, phase), strideAngle(dashKnee, phase), sprint);
-  euler(p.q[j], thigh, 0, side * 0.035);
-  p.q[j+1].setFromAxisAngle(X, knee);
-  p.q[j+2].setFromAxisAngle(X, lerp(strideAngle(jogAnkle, phase), strideAngle(dashAnkle, phase), sprint));
-}
 /** Walk / jog / sprint mix at `cyc` strides (0 = left heel strike), into T. */
 function sampleGait(sk, cyc, run, sprint, T) {
   const m = sk.moves, W = sk.set.walk;
   if (run < 0.999) sample(m, W, (cyc + 0.03) * m.clips[W].dur, T);
   if (run > 0.001) {
-    runningPose(sk, cyc, sprint);
-    balanceStride(_t2, cyc, sprint);
+    // Ease into the sprint's contact offset without shifting the normal jog.
+    sample(m, 'jog', (cyc + 0.035 * sprint) * m.clips.jog.dur, _t2);
     if (run < 0.999) mixPose(T, _t2, run);
     else copyPose(T, _t2);
   }
-
-}
-// One continuous gait from jog through sprint. Keep both feet on the same
-// contact clock instead of blending clips with different footfall timings.
-function runningPose(sk, cyc, sprint) {
-  const m = sk.moves;
-  // Move through stance more quickly than recovery. The sole then travels
-  // farther per cycle without speeding up the swing of the arms and legs.
-  const step = cyc + (0.039 + 0.005 * sprint) * Math.sin(2 * TAU * (cyc - 0.09));
-  sample(m, 'sprint', (cyc + 0.055) * m.clips.sprint.dur, _t2);
-  // The opposite hand drives forward as each thigh rises. Keep the
-  // elbow close to the ribs and open it slightly behind the body.
-  const drive = (0.68 + 0.62 * sprint) * Math.cos(TAU * (cyc - 0.33 + 0.035 * sprint));
-  sprintArms[ALX] = 0.03 + 0.08 * sprint + 0.69 * drive;
-  sprintArms[ARX] = 0.03 + 0.08 * sprint - 0.69 * drive;
-  sprintArms[ALZ] = sprintArms[ARZ] = 0.16;
-  sprintArms[EL] = 1.36 + 0.23 * drive;
-  sprintArms[ER] = 1.36 - 0.23 * drive;
-  carryArm(sprintArms, true, _t2);
-  carryArm(sprintArms, false, _t2);
-  sprintLeg(_t2, LUL, step, 1, sprint);
-  sprintLeg(_t2, RUL, step + 0.5, -1, sprint);
-  // One compression per footfall. Terrain contact is solved after blending.
-  _t2.hy = 0.968 - (0.026 + 0.01 * sprint) * Math.cos(2 * TAU * (cyc - 0.075));
-}
-// Center the weight over the supporting foot, keeping the gaze level.
-// Drive the trunk from one periodic curve. The old sprint clip twists the
-// two chest bones in the same direction and tilts both shoulders with them.
-function balanceStride(p, cyc, sprint) {
-  const angle = TAU * cyc, weight = Math.sin(angle + 0.37);
-  const swing = Math.cos(angle + 0.56);
-  const pitch = 0.09 + 0.095 * sprint;
-  const twist = swing * (0.19 + 0.065 * sprint);
-  const roll = weight * 0.036;
-  p.hx = weight * 0.011;
-  euler(p.q[HIPS], pitch, -0.042 * swing, -roll, 'YXZ');
-  euler(p.q[SPINE], 0.025, twist * 0.24, roll * 0.65);
-  euler(p.q[CHEST], 0.077, twist * 0.45, roll * 0.35);
-  euler(p.q[UCHEST], 0.025, twist * 0.31, roll * 0.35);
-  euler(p.q[NECK], -pitch * 0.38, -twist * 0.38, -roll * 0.16);
-  euler(p.q[HEAD], -pitch * 0.62 - 0.085, -twist * 0.46, -roll * 0.19);
+  // Retain a little of the jog's relaxed reach even at top speed. The stride
+  // calibration below samples this same mix to keep foot travel in sync.
+  sprint *= 0.88;
+  if (sprint > 0.001) { sample(m, 'sprint', (cyc + 0.055) * m.clips.sprint.dur, _t2); mixPose(T, _t2, sprint); }
 }
 /** Metres this body really covers per stride for a gait mix: the median backward speed of whichever sole is on the ground. */
 function strideLength(sk, run, sprint) {
@@ -379,20 +318,28 @@ function evaluate(sk, dt, move01) {
     // Let the arms hang beside the ribs, with a slight offset and a
     // soft bend at each elbow. Preserve the clip's breathing and weight shift.
     if (!ready) {
-      const breath = Math.sin(t * 1.65);
+      const breath = reducedIdle?.matches ? 0 : Math.sin(t * 1.65);
+      const relaxed = a==='idle' && !armed && !h.inspectPose && !h.gestureHands && !h.carryHands && !h.activity && !reducedIdle?.matches;
       if(G.mode==='title'&&h.titleSelected){
         // The portrait should hold the gaze while the chest breathes.
         for(const i of [HIPS,SPINE,CHEST,UCHEST,NECK,HEAD])T.q[i].slerp(QID,.84);
       }
+      // Counter the chest at the neck so the gaze stays on target.
+      if(relaxed){
+        const roll=.016*Math.sin(t*.82);
+        euler(_arm,-.014*breath,.019,roll);
+        T.q[CHEST].multiply(_arm);
+        T.q[NECK].multiply(_arm.invert());
+      }
       for (const side of [1,-1]) {
         const left = side === 1, hang = left ? HANG_L : HANG_R;
-        T.q[left ? LSH : RSH].identity();
+        T.q[left ? LSH : RSH].setFromAxisAngle(Z,relaxed ? .016+side*.009*breath : 0);
         const spread=sk.humanMesh.geometry.userData.armSpread;
         euler(_arm,.018,0,side*(spread + breath*.016));
         T.q[left ? LUA : RUA].copy(_arm).multiply(hang);
         _fore.setFromAxisAngle(X,left ? -.145 : -.205);
         T.q[left ? LLA : RLA].copy(left ? HANG_LI : HANG_RI).multiply(_fore).multiply(hang);
-        T.q[left ? LHA : RHA].setFromAxisAngle(X,-.84);
+        T.q[left ? LHA : RHA].setFromAxisAngle(X,-.84+(relaxed ? side*.045+.023*Math.sin(t*1.65-.6) : 0));
       }
     }
     // the library idle is a broad guard stance: bring the feet together unless a blade is out

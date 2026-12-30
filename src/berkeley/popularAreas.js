@@ -39,7 +39,8 @@ export const popularAreas=[
   // Liberty Island uses the outdoor viewing route above.
   [40.7527,-73.9772,"New York · Grand Central"],
   [40.7308,-73.9973,"New York · Washington Square"],
-  [40.7484,-73.9857,"New York · Empire State Building"],
+  // Outdoor approaches from © OpenStreetMap contributors, OpenFreeMap 20261227.
+  [40.74933291, -73.98477804, "New York · Empire State Building", "Sights", "ny-empire-state", 217, 120],
   [40.8296,-73.9262,"New York · Yankee Stadium"],
   [40.7498,-73.8455,"New York · Flushing Meadows"],
   [40.5755,-73.98,"New York · Coney Island"],
@@ -50,7 +51,7 @@ export const popularAreas=[
   [47.6205,-122.3493,"Seattle · Space Needle"],
   [38.8893,-77.0502,"Washington DC · Lincoln Memorial"],
   [42.3554,-71.0656,"Boston Common"],
-  [43.6426,-79.3871,"Toronto · CN Tower"],
+  [43.64119912, -79.38637555, "Toronto · CN Tower", "Sights", "toronto-cn-tower", 339, 120],
   [49.2827,-123.1207,"Vancouver"],
   [45.5048,-73.5568,"Montréal · Old Port"],
   [51.1784,-115.5708,"Banff"],
@@ -172,7 +173,7 @@ export const popularAreas=[
   [-18.8792,47.5079,"Antananarivo"],
   [-20.1609,57.5012,"Port Louis"],
   [-22.5609,17.0658,"Windhoek"],
-  [25.1972,55.2744,"Dubai · Burj Khalifa"],
+  [25.19449008, 55.27603657, "Dubai · Burj Khalifa", "Sights", "dubai-burj-khalifa", 331, 124],
   [24.4128,54.475,"Abu Dhabi · Grand Mosque"],
   [25.2854,51.531,"Doha"],
   [23.588,58.3829,"Muscat"],

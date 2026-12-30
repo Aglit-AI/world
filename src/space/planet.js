@@ -9,6 +9,42 @@ const colors=values=>values.map(c=>new T.Color(c));
 const sea=colors(['#203e83',meadow.water.deep,meadow.water.mid,meadow.water.shallow]);
 const land=colors([meadow.foliage[0],meadow.ground[0],highlands.ground[0],highlands.rock[0],PAPER]);
 const dry=colors([meadow.sand[0],meadow.path[0],meadow.rock[0],PAPER]);
+const sandTone=new T.Color();
+
+// Approximate dry regions in geographic space. Each overlapping lobe
+// fades out before its bounds. Longitude is signed across West Africa.
+function dryRegion(x,y,cx,cy,rx,ry,tilt=0){
+  const u=(x-cx)/rx,v=(y-cy-tilt*(x-cx))/ry;
+  return 1-smooth(u*u+v*v,.22,1);
+}
+function dryness(lat,lon,h){
+  // Broad variation fixed to the terrain, independent of camera and zoom.
+  const y=lat+.56*Math.sin(lon*.53+lat*.31)+.28*Math.sin(lon*1.27-lat*.69);
+  if(lon>=-24&&lon<=80){
+    if(y< -4){
+      return Math.max(dryRegion(lon,y,14,-23,4,11,-.9),       // Namib
+        .68*dryRegion(lon,y,22,-24,10,10,.18));             // Kalahari
+    }
+    // Blend west of Greenwich through the Sahel to the Red Sea.
+    const sahara=Math.max(dryRegion(lon,y,-9,23,14,9,.16),
+      dryRegion(lon,y,4,24,17,11,.08),dryRegion(lon,y,18,23,15,11,-.15),
+      dryRegion(lon,y,30,22,12,12,-.1));
+    const horn=dryRegion(lon,y,46,9,10,9,.48);
+    const arabia=Math.max(dryRegion(lon,y,46,23,14,12,-.26),
+      dryRegion(lon,y,56,23,9,8,.18),dryRegion(lon,y,60,31,14,8,-.12)*.75,
+      dryRegion(lon,y,71,27,9,7,.1)*.85);
+    // Temper the dry palette on high ground and along the lower Nile.
+    const river=30.8+.85*Math.sin((lat-22)*.88);
+    const valley=(1-smooth(Math.abs(lon-river),.12,.66))*smooth(lat,20,23)*(1-smooth(lat,30,32));
+    return Math.max(dryRegion(lon,y,84,39,10,5)*.8,
+      Math.max(sahara,horn,arabia)*(1-.65*smooth(h,950,2400))*(1-.58*valley));
+  }
+  if(lon>80)return Math.max(dryRegion(lon,y,131,-25,20,13,.12)*.9,
+    dryRegion(lon,y,84,39,10,5)*.8,dryRegion(lon,y,104,43,16,7,-.12)*.68);
+  return Math.max(dryRegion(lon,y,-113,33,12,10,-.4)*.84,
+    dryRegion(lon,y,-104,29,9,8,.3)*.65,dryRegion(lon,y,-70,-22,4,12,2));
+}
+
 const basalt=colors(['#524f70','#797991','#a7a4b2','#d9d1ca','#fff0db']);
 const rust=colors(['#793745','#b35442','#de8054','#ffb574','#ffda9d']);
 const ice=new T.Color(PAPER);
@@ -23,10 +59,12 @@ function ramp(c,stops,t){
 export function earthColor(c,h,lat,lon){
   if(h<0)return ramp(c,sea,1-Math.sqrt(Math.min(1,-h/6200)));
   const zone=Math.abs(lat);
-  lon=(lon%360+360)%360;
-  const arid=zone>13&&zone<36&&((lon>160&&lon<246)||(lon>290&&lat<0)||(lon<78&&lat>0));
-  ramp(c,arid?dry:land,.06+.16*Math.sin(zone*.043)+.8*Math.pow(h/5100,.7));
-  if(h<75)c.lerp(dry[0],.3);
+  lon=((lon+180)%360+360)%360-180;
+  const arid=dryness(lat,lon,h);
+  const level=.06+.16*Math.sin(zone*.043)+.8*Math.pow(h/5100,.7);
+  ramp(c,land,level);
+  if(arid>0)c.lerp(ramp(sandTone,dry,level),arid);
+  if(h<75)c.lerp(dry[0],.3*(1-smooth(h,0,75)));
   const snowline=4600-4650*smooth(zone,22,lat<0?68:79);
   return c.lerp(ice,smooth(h,snowline-180,snowline+550));
 }

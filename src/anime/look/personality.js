@@ -369,6 +369,24 @@ export function personaPose(sk, O, dt, move01) {
     if (P.near !== near.group.id && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still && P.greet < 0 && P.ew < 0.02) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
   }
   P.near = near?.group.id;
+  // Let the existing gaze track the player through an acknowledgement or reply.
+  const beat = h.chatBeat;
+  if (beat && (still || a === 'talk' || a === 'sit') && !h.atk) {
+    const t = (performance.now() - beat.start) / 1000;
+    if (beat.listening) {
+      const nod = env(t, .76, .28, .48);
+      add(O, HEAD, .14 * nod, 0, .07 * env(t, 2));
+      add(O, CHEST, .055 * nod, 0, 0);
+    } else {
+      const w = env(t, (beat.end - beat.start) / 1000);
+      const accent = Math.max(0, Math.sin(5.4 * t + .4 * Math.sin(t * 3))) * w;
+      add(O, HEAD, .085 * accent - (beat.question ? .07 * w : 0), 0, beat.side * (beat.question ? .15 : .045) * w);
+      add(O, CHEST, .045 * accent, beat.side * .08 * w, 0);
+      if (a !== 'sit' && !armed && !h.heldArms) arm(O, beat.side > 0, .38, -.8, .42, 65 + 17 * accent, .65 * w);
+      if (beat.emphasis) F.happy = Math.max(F.happy || 0, .36 * w);
+      if (beat.question) F.surprised = Math.max(F.surprised || 0, .22 * w);
+    }
+  }
   if (h.lookYaw !== undefined && (still || a === 'talk')) yaw = Math.max(-0.9, Math.min(0.9, h.lookYaw));       // townsfolk look at the player before the body turns (quests.js)
   if (P.greet >= 0) { P.greet += dt; if (P.greet > 1.8 || busy) P.greet = -1; else EMO.wave.fn(O, P.greet, env(P.greet, 1.8, 0.2, 0.4), sk, F); }
   P.look = damp(P.look, P.moment ? 0 : yaw, 4, dt);
@@ -436,6 +454,11 @@ function gaze(sk, P, dt) {
   }
   x = clampTo(x + (free ? E.jx : 0), 0.155);
   y = Math.min(0.035, clampTo(y + (free ? E.jy : 0) - 0.05 * P.sleepy, 0.09));
+  // The shared sculpt pivots its eyes near the centre of the skull.
+  // Limit the title glance so the iris stays inside the visible opening.
+  if(title && h.titleSelected && sk.humanMesh){
+    x*=.32; y*=.35; meet*=.32;
+  }
   const k = 1 - Math.exp(-26 * dt); E.x += (x - E.x) * k; E.y += (y - E.y) * k; E.in += (meet - E.in) * k;
   E.l.quaternion.setFromEuler(_ge.set(-E.y * s, E.x - E.in, 0));
   E.r.quaternion.setFromEuler(_ge.set(-E.y * s, E.x + E.in, 0));

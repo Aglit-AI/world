@@ -693,6 +693,71 @@ function walkMap(ctx,cx,cz){
     for(let j=0;j<3;j++)ctx.fillRect(l,shrineLip(j)-.08,r-l,.08);
     for(const [x,z] of shrineLamps)ctx.fillRect(x-.54,z-.54,1.08,1.08);
   }
+  {
+    const {x,z,half}=reikon;
+    ctx.fillStyle='#99958e';
+    for(const [l,r,a,b] of reikonPads){
+      if(a!==northBank.z){ctx.fillRect(l,a,r-l,b-a);continue}
+      ctx.beginPath();ctx.moveTo(l,bankFace(l));ctx.lineTo(r,bankFace(r));
+      ctx.lineTo(r,b);ctx.lineTo(l,b);ctx.closePath();ctx.fill();
+    }
+    for(const [a,b,h] of reikonTreads){
+      ctx.fillStyle=h>.45?'#90664b':'#b4afa5';
+      ctx.fillRect(x-half,z-b,half*2,b-a);
+      ctx.fillStyle='#625750';ctx.fillRect(x-half,z-a-.045,half*2,.045);
+    }
+    for(const [u,d,w,v,y] of reikonBlocks)if(y<=1.235)
+      ctx.fillRect(x+u-w/2,z-d-v/2,w,v);
+    entryMark(ctx,x,z,0);
+  }
+  {
+    const {x,z,half}=fujio;
+    for(const [a,b] of fujioSteps){
+      ctx.fillStyle='#b9afa4';ctx.fillRect(x-half,z-b,2*half,b-a);
+      ctx.fillStyle='#6f665e';ctx.fillRect(x-half,z-a-.033,2*half,.033);
+    }
+    ctx.fillStyle='#9a3925';
+    for(const [u,d,w,t] of fujioFootprint)ctx.fillRect(x+u-w/2,z-d-t/2,w,t);
+    // Mark the real opening in the rail, never the screened altar.
+    entryMark(ctx,x,z,0);
+  }
+  {
+    ctx.fillStyle='#75675b';
+    ctx.beginPath();
+    for(const [u,v] of [[0,0],[bankLength,0],[bankLength,-northBank.depth],[0,-northBank.depth]])
+      ctx.lineTo(...bankPoint(u,v));
+    ctx.closePath();ctx.fill();
+    const {x,z,half}=kumano;
+    for(const [a,b] of kumanoSteps){
+      ctx.fillStyle='#bbb1a6';ctx.fillRect(x-half,z-b,2*half,b-a);
+      ctx.fillStyle='#70675c';ctx.fillRect(x-half,z-a-.036,2*half,.036);
+    }
+    ctx.fillStyle='#a83e29';
+    for(const [u,d,w,t] of kumanoBlocks)ctx.fillRect(x+u-w/2,z-d-t/2,w,t);
+    entryMark(ctx,x,z,0);
+  }
+  for(const {a,b,l,r,u,v,kind} of uraSections){
+    ctx.fillStyle=kind==='asphalt'?'#646465':kind==='lip'?'#b9aea0':kind==='earth'?'#998472':'#99958e';
+    ctx.beginPath();ctx.moveTo(l,a);ctx.lineTo(r,a);ctx.lineTo(v,b);ctx.lineTo(u,b);ctx.closePath();ctx.fill();
+  }
+  {
+    const [x,z,w,d]=uraCabinet;
+    ctx.fillStyle='#a63f30';ctx.fillRect(x-w/2,z-d/2,w,d);
+  }
+  for(const f of uraSides){
+    ctx.save();ctx.translate(f.cx,f.cz);ctx.rotate(-f.yaw);
+    ctx.fillStyle=f.kind==='timber'?'#604538':'#706761';
+    ctx.fillRect(-f.length/2,-f.depth/2,f.length,f.depth);
+    ctx.restore();
+  }
+  for(const [x,z] of uraPines){
+    ctx.fillStyle='#45633b';ctx.beginPath();ctx.arc(x,z,.65,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle='#ae3924';ctx.fillRect(uraBeacon[0]-.37,uraBeacon[1]-.37,.74,.74);
+  ctx.fillStyle='#524439';ctx.fillRect(uraPole[0]-.205,uraPole[1]-.205,.41,.41);
+  // Open pedestrian wicket at the transverse railing. No shop or street pin.
+  entryMark(ctx,(-89.03-87.31)/2,-64.13,0);
+  entryMark(ctx,(-86.82-83.87)/2,-21.82,0);
   ctx.fillStyle='#8d8985';
   for(const [l,r,a,b] of cyclePads)ctx.fillRect(l,a,r-l,b-a);
   {
@@ -865,6 +930,178 @@ function axisZ(x){
 // Exposed stone, three low rises and the gravel threshold opposite
 // the cycle gate. Width, rise and course lengths estimated from photos.
 const shrineMouth={l:-74.6,r:-67.66,toe:-3.28,run:.39,rise:.125,end:-8.67};
+// 霊魂社, OSM 1119273330, 1263631067/68, 11740352001.
+// https://fushimiinari-guide.com/reikonsha/ March 2021 front, side,
+// rear and curtain. Depth from stone torii toward the screened altar.
+// Porch levels, joinery and clearances are reconstructed, not surveyed.
+const reikon={x:-70.825,z:-15.61,half:.69}
+const reikonRail=.578; // inner face .536 aligns with the upper posts
+const reikonTreads=[
+  [.28,.53,.15],[.53,.78,.30],[.78,1.57,.45],
+  [1.57,1.77,.60],[1.77,1.97,.75],[1.97,2.17,.90],
+  [2.17,2.37,1.05],[2.37,3.12,1.20]
+]
+// 藤尾社. OSM 10236503541 and rail 1263631066, history board
+// 11740352000, stone lantern 10236510264. Positive depth faces north.
+// https://fushimiinari-guide.com/fujiosha/ IMG_7123, 7126, 7120.
+// The opening in the fence leads to the offering shelf. No room beyond.
+// Rise, sill, roof curve and proportions fitted from the frontage views.
+const fujio={x:-75.615,z:-16.13,half:.565};
+const fujioSteps=[[-.09,.15,.14],[.15,.39,.28],[.39,1.15,.42]];
+const fujioRails=[
+  [-1.385,0,-.565,0], [.565,0,1.535,0],
+  [-1.385,0,-1.385,2.68],[1.535,0,1.535,2.68],
+  [-1.385,2.68,1.535,2.68]
+];
+const fujioPosts=[
+  [-1.035,.61,.39,.114,-.2,1.61],
+  [-1.315,-1.1,.68,.68,-.34,1.44]
+];
+const fujioBase=[0,1.74,1.36,1.18,-.36,2.25];
+const fujioFootprint=[fujioBase,...fujioPosts,
+  [0,1.065,.46,.17,.44,1.16],
+  ...fujioRails.map(([a,b,u,v])=>[(a+u)/2,(b+v)/2,Math.abs(u-a)+.094,Math.abs(v-b)+.094,-.22,.69])];
+const fujioCurve=[[.66,2.44],[.98,2.47],[1.28,2.55],[1.53,2.69],
+  [1.76,2.91],[1.93,3.14],[2.07,2.92],[2.26,2.70],[2.51,2.54],[2.74,2.48]];
+// 熊野社. OSM 10236496678, fence 1263631065 and board 11740351999.
+// https://fushimiinari-guide.com/kumanosha/ IMG_7134/35/37/38, March 2021.
+// The opening, rather than the POI centroid, governs both map and steps.
+// Heights, grade at the lip and the proportions of the shelf are inferred.
+const kumano={x:-79.645,z:-16.14,half:.565};
+const kumanoSteps=[[-.10,.14,.13],[.14,.38,.26],[.38,1.19,.39]];
+const kumanoRails=[
+  [-1.365,0,-.565,0],[.565,0,1.515,0],
+  [-1.365,0,-1.365,2.69],[1.515,0,1.515,2.69],
+  [-1.365,2.69,1.515,2.69]
+];
+const kumanoBlocks=[
+  [0,1.77,1.29,1.16,-.36,2.32],
+  [0,1.1,.454,.18,.48,1.15],
+  [-.955,.72,.402,.12,-.22,1.64],
+  ...kumanoRails.map(([a,b,u,v])=>[(a+u)/2,(b+v)/2,Math.abs(u-a)+.094,Math.abs(v-b)+.094,-.2,.69])
+];
+// Rear edge visible from the return. Retaining wall 1119779132 and
+// rail 1119273331. Keep the western end open beside the path.
+const northBank={x:-83.87,z:-21.82,dx:16.21,dz:.19,depth:.72};
+const bankFace=x=>northBank.z+northBank.dz*(x-northBank.x)/northBank.dx;
+const bankLength=Math.hypot(northBank.dx,northBank.dz);
+const bankYaw=-Math.atan2(northBank.dz,northBank.dx);
+const bankPoint=(u,v)=>[northBank.x+u*Math.cos(bankYaw)+v*Math.sin(bankYaw),
+  northBank.z-u*Math.sin(bankYaw)+v*Math.cos(bankYaw)];
+// The north-west passage from Kumano-sha to Shinkomichi.
+// https://fushimiinari-guide.com/kumanosha/ IMG_7142 and 7143.
+// OSM 1119779132, 1133052435, 1133052433 and 297888106.
+// No mapped centreline. Estimate intermediate widths between fixed
+// ends. z, west/east edge, height above gravel, outgoing material.
+const uraStreetZ=x=>-76.10+(x+83.20)*9.23/40.19;
+const uraWay=[
+  [-16.04,-86.82,-83.87,0,'court'],
+  [-21.82,-86.82,-83.87,0,'court'],
+  [-21.82,-86.82,-83.87,.115,'lip'],
+  [-22.16,-86.82,-83.87,.115,'earth'],
+  [-27.45,-87.21,-84.86,0,'earth'],
+  [-59.28,-89.43,-87.08,0,'grit'],
+  [-62.12,-89.57,-87.21,0,'asphalt'],
+  [-64.13,-89.03,-87.31,0,'asphalt'],
+  [-64.90,-89.03,-87.31,0,'earth'],
+  [-64.90,-90.42,-87.31,0,'earth'],
+  [-66.48,-93.64,-87.33,0,'earth'],
+  [-66.48,-93.64,-83.93,0,'earth'],
+  [-74.78,-93.64,-83.93,0,'sett'],
+  [-74.78,-89.42,-87.44,0,'sett'],
+  [-75.61,-89.97,-86.89,0,'sett'],
+  [-76.50,-90.28,-86.58,0,'sett'],
+  [uraStreetZ(-86.58),-90.28,-86.58,0,'sett'],
+  [uraStreetZ(-90.03),-90.28,-90.03,0,'sett']
+];
+const uraSections=uraWay.slice(1).map(([b,u,v,h],i)=>{
+  const [a,l,r,y,kind]=uraWay[i],left=Math.min(l,u),right=Math.max(r,v);
+  const t=z=>Math.min(1,Math.max(0,(a-z)/(a-b)));
+  return {a,b,l,r,u,v,y,h,kind,left,right,
+    low:z=>l+(u-l)*t(z),high:z=>r+(v-r)*t(z),
+    rise:z=>y+(h-y)*t(z)};
+}).filter(q=>q.a>q.b);
+// Localised screen sections. Leave the west corner of the existing
+// granite bank and the pedestrian street clear. Values on opposite
+// sides of the narrow way are paired to the same section endpoints.
+const uraSides=[];
+function uraSide(x,z,u,v,kind,height,depth){
+  const length=Math.hypot(u-x,v-z),yaw=-Math.atan2(v-z,u-x);
+  uraSides.push({x,z,u,v,kind,height,depth,length,yaw,
+    cx:(x+u)/2,cz:(z+v)/2,count:Math.ceil(length/1.64)});
+}
+for(const q of uraSections){
+  const {a,b,l,r,u,v,kind}=q;
+  if(a>=-59.28){
+    if(kind==='grit'){
+      uraSide(l,a,u,b,'wire',1.23,.12);
+      uraSide(r,a,v,b,'pickets',1.28,.17);
+    }else{
+      uraSide(l,a,u,b,'timber',2.06,.16);
+      if(kind!=='court'){
+        // Keep the face on our side of the westernmost mapped
+        // construction corner at −86.12,−45.57.
+        if(a===-27.45)uraSide(r-.15,a,v-.15,b,'plaster',2.12,.20);
+        else if(kind!=='lip')uraSide(r,a-.40,v-.15,b,'stone',1.48,.24);
+      }
+    }
+  }
+}
+// IMG_7143: the mesh stops at the parking strip. A transverse low
+// rail returns west from 1133052433. Its open end faces the shop row.
+// Only the adjacent eight metres. Do not invent a shutter or shop door.
+uraSide(-89.03,-64.13,-97.04,-66.247,'pickets',1.26,.21);
+uraSide(-87.21,-62.12,-87.31,-64.13,'pickets',1.28,.17);
+// Kumano-sha exit, north-facing IMG_7143 (2021-03-14).
+// The courses stop on either side of the crossing. Locations and sizes
+// estimated from the sight line through the rails, not surveyed assets.
+uraSide(-93.64,-74.78,-89.59,-74.78,'curb',.34,.33);
+uraSide(-87.27,-74.78,-83.93,-74.78,'curb',.34,.33);
+const uraPines=[[-86.67,-73.32,5.84],[-85.11,-71.32,6.63],[-84.41,-73.46,5.97]];
+const uraBeacon=[-91.17,-73.93],uraPole=[-89.57,-65.18];
+const uraCabinet=[-82.845,-21.58,.35,.295];
+// Fit the slivers at the sides of each flight and the gravel behind
+// its wider stone base. Both paths meet the same rear strip at -19.25.
+function shelfApron({x,z,half},steps,[,d,w,t],l,r){
+  const toe=z-steps[0][0],front=z-(d-t/2),rear=z-(d+t/2);
+  return [[l,x-half,front,toe],[x+half,r,front,toe],
+    [l,x-w/2,rear,front],[x+w/2,r,rear,front],[l,r,-19.25,rear]];
+}
+const reikonPads=[
+  // Continuous gravel along the outward side of the shrine fences.
+  // End at the retaining face. Leave the upper planted bank untouched.
+  [northBank.x,northBank.x+northBank.dx,northBank.z,-19.25],
+  // Westward gravel fan meets the Fujio cut. Stop short of the narrow
+  // path to Urasando. The shrine itself gets no duplicate ground skin.
+  [-83.87,-77.34,kumano.z+.1,-10.52],
+  ...shelfApron(kumano,kumanoSteps,kumanoBlocks[0],-83.87,-77.34),
+  // Shared gravel apron. Stop at the adjacent pad and omit the stone flight.
+  [-77.34,-74.6,fujio.z+.09,-10.52],
+  ...shelfApron(fujio,fujioSteps,fujioBase,-77.34,-74.6),
+  [-74.6,-67.66,reikon.z-.28,shrineMouth.end],
+  [-74.6,reikon.x-reikon.half,-19.25,reikon.z-.28],
+  [reikon.x+reikon.half,-67.66,-19.25,reikon.z-.28]
+]
+// Local centre, dimensions, bottom and top. Include the open centre
+// between the side fences and the two actual stone gate footings.
+const reikonBlocks=[
+  ...[-1,1].flatMap(k=>[
+    [k*.655,0,.312,.312,-.36,.09],
+    [k*.655,0,.18,.18,.09,2.26],
+    [k*.754,2.035,.128,2.59,-.43,1.275],
+    [k*.754,2.75,.118,1.16,1.7925,1.8775],
+    [k*reikonRail,2.245,.084,1.40,.45,1.722],
+    [k*.69,1.35,.314,.177,2.3515,2.4125],
+    [k*.69,1.35,.207,.158,2.2845,2.3515],
+    [k*.69,1.35,.128,.128,.45,2.56],
+    [k*.60,2.79,.128,.128,1.20,3.14]
+  ]),
+  [0,3.385,1.684,.53,-.4,3.06],
+  [0,3.676,1.696,.052,.44,2.98],
+  [0,3.087,1.09,.066,1.235,2.725],
+  [-1.275,1.01,.43,.11,-.35,1.59],
+  [-3.045,-.65,.68,.68,-.36,.01]
+]
 const shrineLamps=[[-75.56,-5.12],[-68.73,-5.23]];
 const shrineLip=j=>shrineMouth.toe-j*shrineMouth.run;
 function shrineLevel(z,j){
@@ -922,6 +1159,12 @@ export function omoteHard(x,z,r=0){
   const pad=r+.64;
   if(x>=shrineMouth.l-pad&&x<=shrineMouth.r+pad&&
      z>=shrineMouth.end-pad&&z<=axisZ(x)-5.06+pad)return true;
+  if(x>=-93.64-pad&&x<=-83.87+pad&&uraSections.some(q=>z>=q.b-pad&&z<=q.a+pad&&
+     x>=q.low(z)-pad&&x<=q.high(z)+pad))return true;
+  if(Math.abs(x-kumano.x)<=kumano.half+pad&&z>=kumano.z-2.35-pad&&z<=kumano.z+.1+pad)return true;
+  if(Math.abs(x-fujio.x)<=fujio.half+pad&&z>=fujio.z-fujioBase[1]-fujioBase[3]/2-pad&&z<=fujio.z+.09+pad)return true;
+  if(reikonPads.some(([l,u,a,b])=>x>=l-pad&&x<=u+pad&&z>=a-pad&&z<=b+pad)||
+     Math.abs(x-reikon.x)<=reikon.half+pad&&z>=-19.25-pad&&z<=reikon.z+pad)return true;
   if(shrineLamps.some(([a,b])=>Math.abs(x-a)<.63+pad&&Math.abs(z-b)<.63+pad))return true;
   if(cyclePads.some(([l,u,a,b])=>x>=l-pad&&x<=u+pad&&z>=a-pad&&z<=b+pad))return true;
   if(x>=sideEntry.l-.25-pad&&x<=sideEntry.r+.25+pad&&
@@ -966,6 +1209,15 @@ function omoteRings(){
   for(const [x,a,b] of cheeks)rect(x,(a+b)/2,.25,b-a);
   for(const k of [-1,1])rect(...cyclePost(k),.225,.258,cycle.yaw);
   for(const [x,z] of shrineLamps)rect(x,z,1.08,1.08);
+  rect(...bankPoint(bankLength/2,-northBank.depth/2),bankLength,northBank.depth,bankYaw);
+  rect(...uraCabinet);
+  rect(...uraBeacon,.74,.74);
+  rect(...uraPole,.41,.41);
+  for(const [x,z] of uraPines)rect(x,z+.025,.32,.36);
+  for(const f of uraSides)rect(f.cx,f.cz,f.length,f.depth,f.yaw);
+  for(const [u,d,w,h] of kumanoBlocks)rect(kumano.x+u,kumano.z-d,w,h);
+  for(const [u,d,w,h] of fujioFootprint)rect(fujio.x+u,fujio.z-d,w,h);
+  for(const [u,d,w,h,y] of reikonBlocks)if(y<=1.235)rect(reikon.x+u,reikon.z-d,w,h);
   for(const [x,z] of lampPair)rect(x,z,.72,.72);
   for(const [x,z] of grove)rect(x,z,.24,.31);
   for(const [x,z] of stops)rect(x,z,.28,.28);
@@ -1216,6 +1468,70 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
     block(x,.018,z,.85,.036,.85,0x575249);
     save(x,z);
   }
+  // Reuse the terrain anchors and the night-responsive paper material.
+  const uraFirst=runs.length;
+  for(const [x,z,h] of uraPines){
+    drum(x,z,-.38,2.42,.16,.117,0x514233,.11);
+    drum(x,z+.11,2.42,h,.117,.035,0x614935,-.24);
+    for(let j=0;j<6;j++){
+      const k=j%2?1:-1,a=.99-.085*j,b=2.86+(h-3.32)*j/6;
+      const d=z+.11-(b-2.42)*.24/(h-2.42);
+      oval(x+k*a/2,b,d,a*.63,.058,.062,0x554231,k*.4);
+      oval(x+k*a,b+a*.25,d,.71-j*.038,.29,.59,
+        [0x344723,0x415831,0x566338][j%3],k*.14);
+      if(!coarse)oval(x+k*a*.87,b+a*.25+.21,d+.15,.46,.205,.38,0x667840);
+    }
+    oval(x,h,z-.13,.53,.36,.51,0x516931);
+    save(x,z);
+  }
+  {
+    const [x,z]=uraPole;
+    drum(x,z,-.47,8.4,.205,.124,0x594637);
+    for(const y of [1.34,3.46,5.44,6.85,7.99])
+      drum(x,z,y,y+.067,.221-y*.009,.221-y*.009,0x37383a);
+    block(x,7.94,z,1.88,.089,.124,0x625752);
+    for(const k of [-1,1]){
+      block(x+k*.27,6.14,z,.51,.08,.14,0x393838);
+      block(x+k*.414,6.54,z,.394,.72,.39,0x747477);
+      for(const y of [6.23,6.81])block(x+k*.414,y,z,.428,.034,.422,0x424348);
+      for(const y of [8.08,8.19])drum(x+k*.77,z,y-.1,y,.085,.048,0xa89f91);
+    }
+    save(x,z);
+  }
+  const uraGlass=lamp.children[0].clone();
+  {
+    const [x,z]=uraBeacon;
+    block(x,-.13,z,.74,.66,.74,0x807971);
+    block(x,.405,z,.49,.41,.49,0xaaa499);
+    block(x,1.53,z,.185,1.84,.185,scarlet);
+    block(x,2.50,z,.79,.10,.79,shade);
+    for(const k of [-1,1]){
+      for(const j of [-1,1])
+        block(x+k*.282,2.785,z+j*.282,.064,.47,.064,scarlet);
+      block(x+k*.17,2.246,z,.18,.408,.135,scarlet);
+      block(x,2.246,z+k*.17,.135,.408,.18,scarlet);
+      block(x,2.99,z+k*.273,.50,.060,.042,black);
+      block(x+k*.273,2.99,z,.042,.060,.50,black);
+    }
+    block(x,3.075,z,.83,.11,.84,scarlet);
+    for(const k of [-1,1]){
+      const pt=(r,y,t)=>[x+k*r,y,z+t*.55];
+      for(const [a,b,u,v] of [[0,3.55,.33,3.264],[.33,3.264,.66,3.13]]){
+        quad(pt(a,b,-1),pt(a,b,1),pt(u,v,1),pt(u,v,-1),0x393c3a);
+        quad(pt(a,b-.065,-1),pt(a,b-.065,1),pt(u,v-.065,1),pt(u,v-.065,-1),shade);
+        for(const t of [-1,1])
+          quad(pt(a,b,t),pt(u,v,t),pt(u,v-.065,t),pt(a,b-.065,t),0x594b40);
+      }
+      quad(pt(.66,3.13,-1),pt(.66,3.13,1),pt(.66,3.065,1),pt(.66,3.065,-1),black);
+      const d=z+k*.404;
+      tri([x-.33,3.13,d],[x,3.49,d],[x+.33,3.13,d],shade);
+    }
+    block(x,3.56,z,.14,.104,1.15,black);
+    uraGlass.scale.set(.525/.508,.41/.64,.525/.508);
+    uraGlass.position.set(x,2.755,z);
+    west.add(uraGlass);
+    save(x,z);
+  }
   const fittings=collect('omote-stone-and-planting');
   const original=fittings.geometry.attributes.position.array.slice();
   // The flight uses one batch. Shared row boundaries keep the toe
@@ -1304,6 +1620,518 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
     mesh.position.set(x,0,z);
     return mesh;
   });
+  // One static batch. Local -Z leads through the stone torii into
+  // the covered bay. No additional entrance through the blind.
+  const reikonBay=(()=>{
+    const granite=0xb6afa2,ash=0x827c72,cedar=0x81543a,beam=0x573726,
+      bronze=0xb79752,roof=0x493932,trim=0x372a26;
+    const at=(x,y,d,w,h,t,color)=>block(x,y,-d,w,h,t,color);
+    const slope=(a,b,y,v,d,e,t,color)=>{
+      const p=(x,h,z)=>[x,h,-z];
+      const A=p(a,y,d),B=p(b,v,d),C=p(b,v,e),D=p(a,y,e);
+      const down=([x,h,z])=>[x,h-t,z];
+      quad(A,B,C,D,color);quad(down(A),down(D),down(C),down(B),beam);
+      quad(A,down(A),down(B),B,trim);quad(D,C,down(C),down(D),beam);
+      quad(A,D,down(D),down(A),color);quad(B,down(B),down(C),C,color);
+    };
+    // The stone crossbar leaves 1.96 m above the gate centre.
+    for(const k of [-1,1]){
+      const x=k*.655;
+      at(x,-.135,0,.312,.45,.312,ash);
+      drum(x,0,.09,2.26,.092,.078,granite);
+      at(x,2.25,0,.209,.065,.208,ash);
+      at(k*.69,1.505,1.35,.128,2.11,.128,cedar);
+      at(k*.60,2.17,2.79,.128,1.94,.128,beam);
+      at(k*.754,.08,2.035,.128,1.02,2.59,ash);
+      for(let j=0;j<15;j++){
+        const d=.78+j*.18;
+        at(k*.754,.92,d,.084,.71,.099,j%2?0x69574a:0x776658);
+      }
+      at(k*.754,.99,2.035,.114,.082,2.59,beam);
+      at(k*.754,1.835,2.75,.118,.085,1.16,cedar);
+      for(let j=0;j<5;j++){
+        const d=1.60+j*.20;
+        at(k*.754,1.03+j*.13,d,.09,.55,.079,beam);
+        at(k*.754,1.31+j*.13,d,.128,.077,.206,cedar);
+      }
+      at(k*.68,2.55,1.94,.155,.145,1.65,beam);
+      at(k*.68,2.719,1.35,.195,.21,.21,cedar);
+      at(k*.68,2.45,1.35,.24,.105,.245,bronze);
+    }
+    at(0,2.02,0,1.58,.12,.14,granite);
+    at(0,2.1775,0,.115,.195,.12,ash);
+    // Round granite kasagi with end grain and paired dark keys.
+    const arc=(x,i)=>[x,2.368+.093*Math.cos(i*Math.PI/8),.093*Math.sin(i*Math.PI/8)];
+    for(let i=0;i<16;i++){
+      quad(arc(-1.035,i),arc(1.035,i),arc(1.035,i+1),arc(-1.035,i+1),granite);
+      for(const x of [-1.035,1.035])tri([x,2.368,0],arc(x,i),arc(x,i+1),0xa69e90);
+    }
+    for(const k of [-1,1])at(k*.061,2.02,-.086,.024,.072,.044,trim);
+    for(const [a,b,h] of reikonTreads){
+      const stone=h<=.45;
+      const bottom=stone?-.39:h-.15;
+      at(0,(bottom+h-.044)/2,(a+b)/2,2*reikon.half,h-.044-bottom,b-a,stone?ash:beam);
+      at(0,h-.022,(a+b)/2,2*reikon.half,.044,b-a,stone?granite:cedar);
+    }
+    at(0,.03,2.345,1.38,.84,1.55,trim);
+    for(const k of [-1,1]){
+      for(const d of [2.46,2.91])at(k*reikonRail,.75,d,.092,.60,.092,beam);
+      // A pair of cedar stringers, rising with the timber nosings.
+      const x=k*.647;
+      const a=(u,y)=>[x+u,.45+y,-1.57],b=(u,y)=>[x+u,1.05+y,-2.37];
+      for(const u of [-.04,.04])quad(a(u,0),b(u,0),b(u,.15),a(u,.15),cedar);
+      for(const y of [0,.15])quad(a(-.04,y),a(.04,y),b(.04,y),b(-.04,y),beam);
+    }
+    at(0,1.33,3.385,1.64,3.46,.53,beam);
+    at(0,3.08,3.06,1.97,.12,1.26,cedar);
+    for(let j=0;j<10;j++){
+      const y=.71+j*.222,tone=j%2?0x764933:0x805139;
+      at(0,y,3.661,1.53,.211,.022,tone);
+      for(const k of [-1,1])at(k*.831,y,3.385,.022,.211,.53,tone);
+    }
+    for(const k of [-1,1]){
+      at(k*.791,1.71,3.63,.113,2.54,.113,beam);
+      for(const y of [1.203,2.738]){
+        at(k*.848,y,3.385,.046,.098,.634,cedar);
+        oval(k*.875,y,-3.632,.017,.033,.033,bronze);
+        oval(k*.791,y,-3.715,.033,.033,.017,bronze);
+      }
+      if(!coarse)for(let j=0;j<16;j++)
+        at(k*1.038,2.989,2.49+j*.092,.294,.062,.038,beam);
+    }
+    for(const y of [1.203,2.738])at(0,y,3.683,1.696,.098,.038,cedar);
+    // Paired stair returns, fitted inside the original flanking posts.
+    // Heights and rail spacing are photo estimates. No central barrier.
+    for(const k of [-1,1]){
+      const x=k*reikonRail;
+      at(x,.894,1.587,.084,.888,.084,beam);
+      drum(x,-1.587,1.338,1.402,.042,.039,bronze);
+      drum(x,-1.587,1.402,1.422,.041,.028,0xe2b351);
+      oval(x,1.45,-1.587,.036,.038,.036,bronze);
+      for(const d of [2.37,2.903])at(x,1.455,d,.075,.51,.075,beam);
+      for(const h of [1.472,1.722]){
+        const end=h-.54;
+        const pt=(u,d,y)=>[x+u,y,-d];
+        const edge=(u,v)=>{
+          const a=pt(u,1.615,end),b=pt(u,2.37,h);
+          const c=pt(v,2.37,h-.052),e=pt(v,1.615,end-.052);
+          quad(a,b,c,e,beam);
+        };
+        for(const u of [-.029,.029])edge(u,u);
+        for(const dy of [0,-.052])quad(pt(-.029,1.615,end+dy),pt(.029,1.615,end+dy),
+          pt(.029,2.37,h+dy),pt(-.029,2.37,h+dy),dy?beam:cedar);
+        at(x,h-.026,2.654,.058,.052,.568,cedar);
+      }
+      // Mortised crossheads and bronze stud on the underside.
+      at(k*.69,2.382,1.35,.314,.061,.177,beam);
+      at(k*.69,2.318,1.35,.207,.067,.158,cedar);
+      oval(k*.69,2.45,-1.22,.034,.034,.014,0xe1b856);
+    }
+    for(let j=0;j<5;j++){
+      const d=1.57+j*.2,h=.60+j*.15;
+      at(0,h-.022,d-.006,2*(reikonRail-.043),.044,.012,j%2?0x986947:0x90603f);
+    }
+    // Indigo border, bamboo blind, paired cords and tassels.
+    at(0,1.98,3.101,1.09,1.49,.038,0x243354);
+    for(const k of [-1,1]){
+      at(k*.259,1.91,3.073,.483,1.28,.018,0xe3ab4c);
+      if(!coarse)for(let j=0;j<23;j++)at(k*.259,1.31+j*.054,3.059,.478,.007,.009,0xb67e3b);
+      at(k*.266,2.48,3.041,.016,.34,.016,0xa32328);
+      for(const [y,h,tone] of [[2.31,.07,0xf5debf],[2.25,.05,0xbe2b22],[2.16,.13,0x281e26]])
+        drum(k*.266,-3.04,y-h/2,y+h/2,.047,.036,tone);
+    }
+    if(!coarse)for(const k of [-1,1]){
+      for(let j=1;j<6;j++)at(k*(.0175+j*.0805),1.91,3.052,.004,1.277,.004,0x976334);
+      for(let i=0;i<4;i++)for(let j=0;j<8;j++){
+        const a=j*Math.PI/4;
+        oval(k*(.126+.18*i*.65)+.035*Math.cos(a),2.635+.035*Math.sin(a),
+          -3.079,.013,.013,.006,0x152441);
+      }
+    }
+    at(0,2.84,3.06,.24,.28,.068,0xc99453);
+    // Gabled rear and low forward canopy, layered eaves and ridge finials.
+    for(const k of [-1,1]){
+      tri([0,4.03,-3.66],[k*.98,3.05,-3.66],[0,3.05,-3.66],cedar);
+      tri([0,4.03,-2.46],[k*.98,3.05,-2.46],[0,3.05,-2.46],beam);
+      for(let j=0;j<5;j++){
+        const y=t=>4.23-1.36*t+.32*t*t;
+        slope(k*j*.236,k*(j+1)*.236,y(j/5),y((j+1)/5),2.24,3.97,.162,roof);
+      }
+      for(const d of [2.29,3.89])
+        slope(-k*.16,k*.49,4.03,4.73,d,d+.07,.075,bronze);
+    }
+    at(0,4.247,3.105,.14,.104,1.83,trim);
+    for(const d of [2.69,3.12,3.55])at(0,4.34,d,.61,.09,.095,bronze);
+    for(let j=0;j<7;j++){
+      const d=.68+.24*j,h=t=>2.777+.057*t+.006*t*t;
+      const y=h(j),v=h(j+1);
+      const pt=(k,t,l)=>[k*1.16,l,t];
+      const A=pt(-1,-d,y),B=pt(1,-d,y),C=pt(1,-d-.24,v),D=pt(-1,-d-.24,v);
+      const low=([x,l,z])=>[x,l-.145,z];
+      quad(A,B,C,D,j%2?0x554239:roof);quad(low(A),low(D),low(C),low(B),cedar);
+      for(const [u,w] of [[A,D],[B,C]])quad(u,w,low(w),low(u),trim);
+      if(!j)quad(A,B,low(B),low(A),beam);
+    }
+    for(let j=-6;j<=6;j++)at(j*.17,2.614,.78,.06,.064,.32,beam);
+    // History board and the east stone lantern of the adjoining rail.
+    at(-1.275,.46,1.01,.052,1.58,.061,cedar);
+    at(-1.275,1.29,1.01,.43,.53,.09,0xe0cfac);
+    for(const k of [-1,1])slope(-1.275,-1.275+k*.265,1.64,1.55,.93,1.09,.055,cedar);
+    // IMG_5728. Stepped square footing, waisted stone shaft, open
+    // firebox and a pyramidal cap on the return to Fujio.
+    at(-3.045,-.175,-.65,.68,.37,.68,ash);
+    at(-3.045,.08,-.65,.549,.14,.549,granite);
+    drum(-3.045,.65,.15,.76,.194,.105,granite);
+    at(-3.045,.81,-.65,.49,.1,.49,ash);
+    for(const k of [-1,1])for(const j of [-1,1])
+      at(-3.045+k*.158,1,-.65+j*.158,.063,.28,.063,granite);
+    at(-3.045,1.157,-.65,.63,.034,.63,ash);
+    for(const k of [-1,1]){
+      const a=k*.315,b=k*.082;
+      quad([-3.36,1.174,.65+a],[-2.73,1.174,.65+a],
+        [-2.963,1.32,.65+b],[-3.127,1.32,.65+b],ash);
+      quad([-3.045+a,1.174,.335],[-3.045+a,1.174,.965],
+        [-3.045+b,1.32,.732],[-3.045+b,1.32,.568],0x938b81);
+    }
+    at(-3.045,1.33,-.65,.18,.02,.18,granite);
+    oval(-3.045,1.37,.65,.08,.096,.08,granite);
+    return collect('omote-reikonsha');
+  })();
+  function shelfRails(runs,put,red,black){
+    // The front ends stand apart at the actual opening. Use an open
+    // picket interval, black shoes and caps, and two thin rails.
+    const corners=new Set();
+    for(const [a,b,u,v] of runs){
+      const dx=u-a,dz=v-b,n=Math.ceil(Math.hypot(dx,dz)/.21);
+      for(const [y,h,tone] of [[.04,.09,black],[.22,.064,red],[.48,.064,red]])
+        put((a+u)/2,y,(b+v)/2,Math.abs(dx)||.06,h,Math.abs(dz)||.06,tone);
+      for(let j=0;j<=n;j++){
+        const x=a+dx*j/n,d=b+dz*j/n;
+        const key=Math.round(x*1000)+':'+Math.round(d*1000);
+        if(corners.has(key))continue;
+        corners.add(key);
+        const w=(j===0||j===n) ? .094 : .066;
+        put(x,.237,d,w,.754,w,red);
+        put(x,.64,d,w,.052,w,black);
+        const e=w/2;
+        for(const k of [-1,1]){
+          tri([x-e,.666,-d+k*e],[x+e,.666,-d+k*e],[x,.69,-d],black);
+          tri([x+k*e,.666,-d-e],[x+k*e,.666,-d+e],[x,.69,-d],black);
+        }
+      }
+    }
+  }
+  const fujioBay=(()=>{
+    const red=0xd44324,post=0xac3320,black=0x302425,stone=0xb2a397;
+    const plaster=0xffe4d6,brass=0xc99346,lead=0x575354;
+    const put=(x,y,d,w,h,t,tone)=>block(x,y,-d,w,h,t,tone);
+    shelfRails(fujioRails,put,red,black)
+    for(const [a,b,h] of fujioSteps){
+      put(0,(h-.344)/2,(a+b)/2,1.13,h+.256,b-a,0x968678);
+      put(0,h-.022,(a+b)/2,1.13,.044,b-a,stone);
+    }
+    put(0,.028,1.74,1.36,.776,1.18,0x99867a);
+    put(0,.468,1.74,1.23,.104,1.10,stone);
+    put(0,.56,1.74,1.12,.08,1.02,black);
+    put(0,.91,1.74,1.02,.62,.94,plaster);
+    put(0,1.73,1.94,1.02,1.02,.54,plaster);
+    put(0,1.26,1.72,1.13,.08,1.04,red);
+    put(0,2.21,1.73,1.36,.1,1.19,red);
+    put(0,2.318,1.69,1.88,.116,1.94,post);
+    for(const k of [-1,1]){
+      for(const d of [1.27,1.68,2.21]){
+        put(k*.509,1.39,d,.074,1.66,.074,post);
+        for(const y of [1.26,2.21])put(k*.553,y,d,.038,.043,.049,brass);
+      }
+      for(const y of [1.26,2.21])put(k*.51,y,1.74,.084,.078,1.055,red);
+      put(k*.507,1.26,1.188,.051,.051,.032,brass);
+      put(k*.52,2.38,1.63,.095,.067,1.82,red);
+    }
+    // Pale timber offering box, exposed fixings, woven blinds and two
+    // hanging cords. The brass bell has no remote interaction or audio.
+    put(0,.80,1.12,.105,.75,.13,black);
+    put(0,.89,1.065,.46,.54,.17,0xaa9075);
+    for(const k of [-1,1])for(let j=0;j<5;j++)
+      put(k*.209,.67+j*.11,.975,.014,.014,.014,black);
+    put(0,1.685,1.66,.95,.77,.03,0x323451);
+    for(const k of [-1,1]){
+      put(k*.224,1.596,1.636,.405,.54,.016,0xdca548);
+      if(!coarse)for(let j=0;j<14;j++)put(k*.224,1.351+j*.037,1.624,.398,.005,.007,0xb57934);
+      put(k*.197,1.85,1.601,.012,.31,.014,0x922634);
+      for(const [y,h,t] of [[1.701,.05,plaster],[1.658,.036,red],[1.59,.1,black]])
+        drum(k*.197,-1.60,y-h/2,y+h/2,.035,.027,t);
+    }
+    put(0,2.074,1.22,.022,.18,.021,black);
+    oval(0,1.916,-1.22,.094,.103,.094,brass);
+    drum(0,-1.22,1.918,1.94,.104,.104,0xe1ac56);
+    for(const [y,h] of [[1.26,.074],[2.21,.085]]){
+      put(0,y,2.253,1.128,h,.079,post);
+      for(const k of [-1,1]){
+        oval(k*.509,y,-2.295,.033,.032,.013,brass);
+        if(!coarse)oval(k*.509,y,-2.307,.014,.014,.007,0x965432);
+      }
+    }
+    for(let j=-5;j<=5;j++){
+      put(j*.177,2.332,2.644,.046,.059,.169,red);
+      put(j*.177,2.332,2.734,.046,.059,.011,brass);
+    }
+    // Broad, shallow front sweep, shorter rear pitch, tiled crest.
+    for(let i=1;i<fujioCurve.length;i++){
+      const [a,h]=fujioCurve[i-1],[b,v]=fujioCurve[i];
+      const pt=(k,d,y)=>[k*1.08,y,-d];
+      const A=pt(-1,a,h),B=pt(1,a,h),C=pt(1,b,v),D=pt(-1,b,v);
+      const low=([x,y,z])=>[x,y-.102,z];
+      quad(A,B,C,D,i%2?0x493831:0x503d32);
+      quad(low(A),low(D),low(C),low(B),0x773d2d);
+      for(const [p,q] of [[A,D],[B,C]])quad(p,q,low(q),low(p),black);
+      if(i===1)quad(A,B,low(B),low(A),black);
+      if(i===fujioCurve.length-1)quad(D,C,low(C),low(D),black);
+      for(const k of [-1,1])quad([k*.51,2.37,-a],[k*.51,2.37,-b],
+        [k*.51,v-.102,-b],[k*.51,h-.102,-a],plaster);
+    }
+    for(let j=-4;j<=4;j++)put(.204*j,2.34,.705,.037,.041,.047,brass);
+    put(0,3.132,1.93,2.2,.17,.20,lead);
+    if(!coarse)for(let j=-10;j<=10;j++)
+      oval(j*.099,3.15,-2.036,.04,.04,.013,0x777478);
+    put(0,3.232,1.93,2.24,.054,.226,0x787172);
+    if(!coarse)for(let j=-10;j<=10;j++)oval(j*.099,3.15,-1.823,.04,.04,.013,0xa39a91);
+    for(const k of [-1,1])oval(k*1.089,3.153,-1.93,.064,.148,.147,lead);
+    // Western lantern completes the pair with the one at the eastern edge.
+    const lampX=-1.315;
+    put(lampX,-.105,-1.1,.68,.51,.68,0x827c72);
+    drum(lampX,1.1,.15,.76,.194,.105,stone);
+    put(lampX,.81,-1.1,.49,.1,.49,0x827c72);
+    put(lampX,1,-1.1,.33,.28,.33,black);
+    for(const k of [-1,1])for(const j of [-1,1])put(lampX+k*.158,1,-1.1+j*.158,.063,.28,.063,stone);
+    drum(lampX,1.1,1.14,1.32,.415,.09,0x827c72);
+    oval(lampX,1.37,1.1,.08,.096,.08,stone);
+    put(-1.035,.42,.61,.059,1.23,.064,0x73513c);
+    put(-1.035,1.278,.61,.39,.52,.085,0xe2cea8);
+    for(const k of [-1,1]){
+      const x=-1.035,u=x+k*.24;
+      quad([x,1.64,-.52],[u,1.535,-.52],[u,1.535,-.7],[x,1.64,-.7],0x91775e);
+    }
+    return collect('omote-fujiosha');
+  })();
+  // Kumano presents the gable to the walk. Its ridge runs across
+  // Fujio's, with a distinct shallow swept canopy above the bell.
+  const kasuga=[[0,3.31],[.22,3.04],[.44,2.82],[.66,2.66],[.86,2.57],[1.07,2.53]];
+  const bellRoof=d=>2.40+.30*(d-.56)*(d-.56);
+  const kumanoBay=(()=>{
+    const red=0xcf4021,oxide=0xa72e19,black=0x302426,brass=0xdba54f,
+      chalk=0xf5ddd4,bark=0x514534,blue=0x33395b;
+    const put=(x,y,d,w,h,t,tone)=>block(x,y,-d,w,h,t,tone);
+    shelfRails(kumanoRails,put,red,black);
+    for(const [a,b,h] of kumanoSteps){
+      put(0,(h-.341)/2,(a+b)/2,1.13,h+.259,b-a,0x9a8c80);
+      put(0,h-.0205,(a+b)/2,1.13,.041,b-a,0xbeb4a9);
+    }
+    put(0,.015,1.77,1.29,.75,1.16,0xa39687);
+    put(0,.433,1.77,1.18,.086,1.07,0xc8baab);
+    put(0,.518,1.77,1.13,.084,1.03,black);
+    put(0,.87,1.78,1.02,.62,.96,chalk);
+    put(0,1.217,1.75,1.14,.074,1.07,red);
+    put(0,1.783,1.953,1.02,1.058,.615,chalk);
+    for(const k of [-1,1]){
+      for(const d of [1.31,1.65,2.26]){
+        put(k*.508,1.44,d,.083,1.76,.083,red);
+        for(const y of [1.218,2.177])put(k*.558,y,d,.025,.048,.052,brass);
+      }
+      put(k*.513,2.177,1.79,.09,.086,1.104,oxide);
+      put(k*.51,1.217,1.207,.051,.051,.02,brass);
+      put(k*.505,2.256,1.493,.129,.084,.546,oxide);
+    }
+    put(0,2.177,2.263,1.09,.086,.076,red);
+    put(0,1.217,2.304,1.13,.074,.057,oxide);
+    for(const k of [-1,1]){
+      for(const [y,d] of [[1.217,2.337],[2.177,2.306]])
+        oval(k*.508,y,-d,.031,.032,.012,brass);
+      put(k*.563,2.34,2.08,.16,.048,1.18,oxide);
+      for(let j=0;j<9;j++){
+        const d=1.54+j*.133;
+        put(k*.829,2.394,d,.449,.06,.049,red);
+        put(k*1.059,2.394,d,.011,.06,.049,brass);
+      }
+    }
+    put(0,2.177,1.638,1.094,.086,.082,red);
+    put(0,2.269,1.268,1.58,.092,.14,red);
+    // Open rim on the timber offering box, scroll cloth, split blind,
+    // tassels, brass bell and the blue offering vessel on the shelf.
+    put(0,.81,1.1,.454,.054,.18,black);
+    for(const k of [-1,1]){
+      put(k*.213,.996,1.1,.028,.318,.18,0x87715c);
+      put(0,.996,1.1+k*.078,.398,.318,.024,0xad9782);
+    }
+    put(0,.581,1.15,.11,.41,.077,black);
+    put(0,1.692,1.634,.932,.876,.024,blue);
+    for(const k of [-1,1]){
+      put(k*.222,1.594,1.612,.394,.592,.018,0xe3b354);
+      if(!coarse)for(let j=0;j<21;j++)
+        put(k*.222,1.317+.028*j,1.60,.39,.004,.007,0xac763e);
+      put(k*.209,1.923,1.58,.012,.344,.014,oxide);
+      for(const [y,t,h] of [[1.745,chalk,.046],[1.709,red,.026],[1.642,black,.108]])
+        drum(k*.209,-1.58,y-h/2,y+h/2,.034,.026,t);
+      if(!coarse)for(let j=0;j<8;j++)
+        oval(k*.333+.048*Math.cos(j*Math.PI/4),2+.048*Math.sin(j*Math.PI/4),-1.617,.017,.018,.006,0x171b36);
+    }
+    put(0,1.267,1.44,.27,.026,.196,0xdfb671);
+    drum(0,-1.44,1.28,1.402,.041,.04,0x293b90);
+    put(0,1.409,1.44,.08,.014,.08,chalk);
+    put(0,2.145,1.218,.018,.165,.022,black);
+    oval(0,1.962,-1.218,.101,.114,.101,brass);
+    drum(0,-1.218,1.961,1.982,.109,.109,0xffc35c);
+    // Bark roof with moss-darkened courses, vermilion soffit and
+    // a raised ceramic ridge. Front and rear end panels fill the gable.
+    const skin=(A,B,C,D,tone)=>{
+      const low=([x,y,z])=>[x,y-.106,z];
+      quad(A,B,C,D,tone);quad(low(A),low(D),low(C),low(B),oxide);
+      for(const [u,v] of [[A,B],[B,C],[C,D],[D,A]])quad(u,v,low(v),low(u),black);
+    };
+    for(let i=1;i<kasuga.length;i++){
+      const [a,h]=kasuga[i-1],[b,y]=kasuga[i];
+      for(const k of [-1,1]){
+        skin([k*a,h,-1.45],[k*b,y,-1.45],[k*b,y,-2.71],[k*a,h,-2.71],
+          [bark,0x514634,0x41432a,0x46442d,0x54482e,0x473d32][i]);
+        for(const d of [1.65,2.26]){
+          const x=k*Math.min(a,.51),u=k*Math.min(b,.51);
+          if(x!==u)quad([x,2.31,-d],[u,2.31,-d],[u,y-.105,-d],[x,h-.105,-d],chalk);
+        }
+      }
+    }
+    put(0,3.342,2.08,.198,.159,1.38,0x565355);
+    put(0,3.439,2.08,.232,.043,1.42,0x797476);
+    for(const k of [-1,1]){
+      oval(0,3.338, -2.08+k*.69,.131,.151,.069,0x4c4a4c);
+      if(!coarse)for(let i=0;i<16;i++)
+        put(k*.104,3.34+.021*Math.sin(i*Math.PI/2),1.478+i*.08,.018,.038,.081,0x908980);
+    }
+    for(let i=0;i<5;i++){
+      const a=.56+i*.18,b=a+.18;
+      skin([-1.04,bellRoof(a),-a],[1.04,bellRoof(a),-a],
+           [1.04,bellRoof(b),-b],[-1.04,bellRoof(b),-b],bark);
+    }
+    for(let j=-6;j<=6;j++){
+      put(j*.146,2.271,.93,.041,.052,.704,red);
+      put(j*.146,2.271,.571,.041,.052,.014,brass);
+    }
+    // Wooden history board. No invented inscription.
+    put(-.955,.401,.72,.055,1.19,.077,0x755439);
+    put(-.955,1.26,.72,.402,.55,.086,0xe5cfa7);
+    for(const k of [-1,1]){
+      const u=-.955+k*.247;
+      quad([-.955,1.639,-.63],[u,1.532,-.63],[u,1.532,-.81],[-.955,1.639,-.81],0xa78760);
+    }
+    return collect('omote-kumanosha');
+  })();
+  // Course the exposed granite face with staggered joints. The rail sits
+  // on the coping, independent of the walk below. Refit in bank metres.
+  const bankCount=18,course=bankLength/bankCount;
+  const backing=(()=>{
+    const t=northBank.depth;
+    block(bankLength/2,.42,-t/2-.028,bankLength,1.86,t-.056,0x696158);
+    for(let j=0;j<4;j++){
+      const half=j%2 ? .5 : 0;
+      for(let i=0;i<bankCount+(half?1:0);i++){
+        const left=Math.max(0,i-half)*course,right=Math.min(bankCount,i+1-half)*course;
+        block((left+right)/2,.125+j*.35,-.031,right-left-.009,.342,.056,
+          [0x90867a,0x968e80,0x817972,0x8b8174][(i+3*j)%4]);
+      }
+    }
+    for(let i=0;i<bankCount;i++)
+      block((i+.5)*course,1.425,-t/2,course-.006,.15,t,0xb9af9b);
+    block(bankLength/2,1.548,-.405,bankLength,.096,.18,0x37302e);
+    for(const h of [1.755,2.115])block(bankLength/2,h,-.454,bankLength,.077,.071,0xcf4a30);
+    for(let i=0;i<bankCount*3;i++){
+      const x=(i+.5)*course/3;
+      block(x,1.948,-.361,.112,.704,.114,i%3?0xda492f:0xbc3c26);
+      block(x,2.348,-.361,.114,.096,.116,0x362e2b);
+    }
+    const mesh=collect('omote-north-bank');
+    mesh.position.set(northBank.x,0,northBank.z);mesh.rotation.y=bankYaw;
+    return {mesh,rest:mesh.geometry.attributes.position.array.slice()};
+  })();
+  // One shared vertex-colour batch, conformed by panel at each
+  // terrain revision. Local +Z is transverse to the wall.
+  const uraRows=[];
+  for(const f of uraSides){
+    const {length,count,height,depth,kind}=f,w=length/count;
+    for(let j=0;j<count;j++){
+      const mid=(j+.5)*w,top=height;
+      const from=positions.length/3;
+      const metal=0x614c43,iron=0x493932;
+      const open=kind==='pickets'||kind==='wire';
+      const plinth=kind==='stone'?1.39:open ? .23 : .37;
+      if(kind==='curb'){
+        const count=Math.ceil(w/.66);
+        for(let i=0;i<count;i++){
+          const t=j*w+(i+.5)*w/count;
+          block(t,-.099,0,w/count-.004,.722,depth-.018,
+            [0x85817b,0x938e83,0x8e8a80][(i+j)%3]);
+          block(t,.301,0,w/count-.006,.078,depth,0xb6b1a6);
+        }
+      }else{
+      block(mid,(plinth-.46)/2,0,w,plinth+.46,depth,
+        kind==='stone'?0x7c7266:0x80796e);
+      if(kind==='timber'){
+        const n=coarse?4:9;
+        for(let i=0;i<n;i++)
+          block(j*w+(i+.5)*w/n,(top+plinth)/2,0,w/n,top-plinth,.071,
+            [0x624332,0x583928,0x674738,0x55382d][(i+j)%4]);
+        for(const h of [.51,1.56])block(mid,h,.056,w,.075,.038,0x402f26);
+        block(j*w+.047,1.15,0,.084,1.61,.146,0x433329);
+        block(mid,top+.033,0,w,.066,.157,0x3d3029);
+      }else if(kind==='stone'){
+        for(let i=0;i<4;i++){
+          const n=i%2?3:2;
+          for(let k=0;k<n;k++)block(j*w+(k+.5)*w/n,.162+i*.35,-.128,
+            w/n-.012,.336,.025,[0x98917e,0x82796b,0x968874][(i+j+k)%3]);
+        }
+        block(mid,1.435,0,w,.09,.27,0xaea493);
+      }else if(kind==='plaster'){
+        block(mid,(top+plinth)/2,0,w,top-plinth,.153,0xe3ddcd);
+        block(j*w+.045,(top+plinth)/2,0,.087,top-plinth,.194,0xc9c2b0);
+        block(mid,top+.035,0,w,.07,.205,0xb3aea1);
+      }else{
+        block(mid,top-.03,0,w,.06,.067,metal);
+        for(const x of [j*w+.031,(j+1)*w-.031])
+          block(x,(top+plinth)/2,0,.055,top-plinth,.062,iron);
+        if(kind==='pickets'){
+          const n=Math.ceil(w/.16);
+          for(let i=1;i<n;i++)block(j*w+i*w/n,(top+plinth)/2,0,.035,top-plinth,.043,metal);
+        }else if(!coarse){
+          // Thin diagonal strips clipped at all four frame edges.
+          const a=j*w+.055,b=(j+1)*w-.055,h=top-.06-plinth;
+          for(const k of [-1,1])for(let i=-h;i<b-a;i+=.145){
+            const u=Math.max(0,i),v=Math.min(b-a,i+h);
+            if(v-u<.01)continue;
+            const pt=(x,d)=>[a+x,plinth+(k>0?x-i:h-x+i)+d,.009*k];
+            quad(pt(u,0),pt(v,0),pt(v,.011),pt(u,.011),iron);
+          }
+        }
+      }
+      }
+      const to=positions.length/3;
+      const c=Math.cos(f.yaw),s=Math.sin(f.yaw);
+      for(let i=from;i<to;i++){
+        const x=positions[3*i],z=positions[3*i+2];
+        positions[3*i]=f.x+c*x+s*z;positions[3*i+2]=f.z-s*x+c*z;
+      }
+      uraRows.push({f,j,w,from,to});
+    }
+  }
+  const uraWalls=collect('omote-urasando-passage');
+  const uraRest=uraWalls.geometry.attributes.position.array.slice();
+  // IMG_7142, small red safety cabinet on the bank's approach face.
+  // No invented interaction, lettering or duplicated roadway pole.
+  const uraBox=(()=>{
+    block(0,-.083,0,.35,.346,.295,0xb6a38d);
+    block(0,.42,0,.317,.66,.24,0xa42922);
+    block(0,.43,.129,.276,.592,.023,0xc3392a);
+    block(0,.761,0,.35,.022,.286,0x8c2923);
+    block(.098,.433,.15,.019,.108,.024,0xb1a58f);
+    for(const x of [-.118,.118])block(x,.675,.146,.023,.033,.012,0xe8d6b4);
+    return collect('omote-west-cabinet');
+  })();
   const walls=[];
   for(const [x,z,u,v,h,timber] of screens){
     const len=Math.hypot(u-x,v-z),yaw=-Math.atan2(v-z,u-x);
@@ -1350,7 +2178,7 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
   // and x+z lines as roadSurface and terrain.height, keeping the UVs.
   // Grid phase comes from district coordinates, never the floating origin.
   const lift=.087;
-  let paving,phaseX,phaseZ,ends,padEnds,courtCuts;
+  let paving,phaseX,phaseZ,ends,padEnds,courtCuts,gravelCuts,uraCuts;
   function layout(dx,dz){
     const xyz=[],rgb=[],uv=[],tint=new T.Color();
     ends=[0];
@@ -1502,6 +2330,65 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
         courtCuts.push({start,top,sidesAt,stop:xyz.length/3,j,a,b});
       }
     }
+    gravelCuts=[xyz.length/3];
+    for(const [l,r,a,b] of reikonPads){
+      const n=Math.ceil(r-l),m=Math.ceil(b-a);
+      for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+        const u=l+i*(r-l)/n,v=l+(i+1)*(r-l)/n,h=a+(j+1)*(b-a)/m;
+        const tint=[0x928f86,0x959188,0x928f86][(i+j*2)%3];
+        if(j===0&&a===northBank.z){
+          pave([[u+dx,0,bankFace(u)+dz,.04,.04],[u+dx,0,h+dz,.04,.96],
+                [v+dx,0,h+dz,.96,.96],[v+dx,0,bankFace(v)+dz,.96,.04]],0,tint,flat,face);
+        }else strip(u,v,a+j*(b-a)/m,h,tint);
+      }
+      gravelCuts.push(xyz.length/3);
+    }
+    // All ribbons meet edge-to-edge. Crease cuts share the avenue
+    // grid. Use smaller UVs for the sett band at the road mouth.
+    uraCuts=[];
+    for(const q of uraSections){
+      const {a,b,kind}=q,from=xyz.length/3;
+      const n=Math.ceil(a-b),m=kind==='sett'?Math.ceil((q.right-q.left)/.2):
+        kind==='earth'&&q.right-q.left>5?12:kind==='asphalt'?5:3;
+      const tones={court:0x938e85,lip:0xb4a896,earth:0x968069,grit:0x90867a,
+        asphalt:0x646468,walk:0x978e7c,sett:0xada99f};
+      for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+        const pt=(k,f)=>{
+          const z=a+(b-a)*k/n;
+          const fraction=kind==='asphalt'?[0,.023,.053,.36,.69,1][f]:
+            kind==='court'?[0,.143,.50,1][f]:f/m;
+          const x=q.low(z)+(q.high(z)-q.low(z))*fraction;
+          if(kind==='court'&&j===0)return [x+dx,0,z+dz,f*4.0,(z-a)/.097];
+          // One fixed sett grid through the flare and oblique street edge.
+          if(kind==='sett')return [x+dx,0,z+dz,(x+89.42)/.198,(-74.78-z)/.155];
+          return [x+dx,0,z+dz,.04+.92*(f-j),.04+.92*(k-i)];
+        };
+        const tone=kind==='asphalt'&&a>-64.13&&j===1?0xd9d3c3:
+          kind==='lip'?[0xb9aea0,0xc2b6a5,0xb1a899][j]:
+          kind==='court'&&j===0?0x706a63:
+          kind==='earth'&&m===12?[0xa28c72,0xa79075,0xa58e76,0xa28c72][(j*5+i*3)%4]:
+          kind==='earth'&&j===1?0x9f8972:tones[kind];
+        pave([pt(i+1,j),pt(i,j),pt(i,j+1),pt(i+1,j+1)],0,tone,flat,face);
+      }
+      const top=xyz.length/3;
+      if(kind==='lip'){
+        const pt=(x,h)=>[x+dx,0,a+dz,(x-q.l)*.28,h];
+        const cuts=[q.l,q.l+(q.r-q.l)/3,q.l+2*(q.r-q.l)/3,q.r];
+        for(const phase of [dx,dx+dz+a]){
+          const cut=10*Math.ceil((q.l+phase)/10)-phase;
+          if(cut>q.l&&cut<q.r)cuts.push(cut);
+        }
+        cuts.sort((x,y)=>x-y);
+        for(let j=1;j<cuts.length;j++){
+          const u=cuts[j-1],v=cuts[j];
+          if(v-u<.00001)continue;
+          const stoneTone=[0x827c70,0x908777,0x797469][Math.floor(3*((u+v)*.5-q.l)/(q.r-q.l))];
+          face(pt(u,.1),pt(v,.1),pt(v,.9),stoneTone);
+          face(pt(u,.1),pt(v,.9),pt(u,.9),stoneTone);
+        }
+      }
+      uraCuts.push({q,from,top,to:xyz.length/3});
+    }
     if(!paving){
       paving=batch('omote-flagstones',xyz,rgb);
       west.add(paving);
@@ -1539,6 +2426,15 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
     const dx=cx%10,dz=cz%10;
     if(!paving||dx!==phaseX||dz!==phaseZ)layout(dx,dz);
     const grade=(x,z)=>sample(x,z)+lift;
+    function shelfFlight({x,z,half},steps,datum){
+      for(const [a,b,h] of steps)
+        hit(x,z-(a+b)/2,2*half+.00002,b-a+.00002,0,datum-.30,datum+h,{
+          stair:true,footprint(u,v){
+            const d=z-(v-oz);
+            return Math.abs(u-ox-x)<=half&&d>=a-.000001&&d<=b+.000001;
+          }
+        });
+    }
     const p=paving.geometry.attributes.position;
     for(let n=0;n<rows.length-1;n++){
       const l=rows[n],r=rows[n+1],left=axisZ(l),right=axisZ(r);
@@ -1667,6 +2563,136 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
         hit(x,z,1.22,1.22,0,h+1.75,h+2.295);
       });
     }
+    {
+      const {x,z,half}=reikon;
+      const datum=grade(x,z-.28);
+      reikonBay.position.set(x,datum,z);
+      for(const [i,[l,r,a,b]] of reikonPads.entries()){
+        let lo=Infinity,hi=-Infinity;
+        for(let k=gravelCuts[i];k<gravelCuts[i+1];k++){
+          const y=grade(p.getX(k),p.getZ(k));
+          p.setY(k,y);lo=Math.min(lo,y);hi=Math.max(hi,y);
+        }
+        // The default toe pad can otherwise borrow the adjacent uphill
+        // strip at a seam. Match the drawn clipped face after every refit.
+        hit((l+r)/2,(a+b)/2,r-l+.00002,b-a+.00002,0,lo-.16,hi,{
+          stair:true,footprint(u,v){
+            const X=u-ox,Z=v-oz;
+            return X>=l-.000001&&X<=r+.000001&&Z<=b+.000001&&
+              Z>=(a===northBank.z?bankFace(X):a)-.000001;
+          },sampleTop(u,v){return base+grade(u-ox,v-oz)}
+        });
+      }
+      hit(x,z-2.345,2*half,1.55,0,datum-.39,datum+.45,{stair:true});
+      for(const [a,b,h] of reikonTreads){
+        hit(x,z-(a+b)/2,2*half+.00002,b-a+.00002,0,
+          datum+(h<=.45?-.39:h-.15),datum+h,{
+            stair:true,footprint(u,v){
+              const depth=z-(v-oz);
+              return Math.abs(u-ox-x)<=half&&depth>=a-.000001&&depth<=b+.000001;
+            }
+          });
+      }
+      for(const k of [-1,1])for(const d of [2.46,2.91])
+        hit(x+k*reikonRail,z-d,.092,.092,0,datum+.45,datum+1.05);
+      for(const [u,d,w,t,a,b] of reikonBlocks)
+        hit(x+u,z-d,w,t,0,datum+a,datum+b);
+      hit(x,z,1.58,.14,0,datum+1.96,datum+2.08);
+      hit(x,z,.115,.12,0,datum+2.08,datum+2.275);
+      hit(x,z-3.06,1.97,1.26,0,datum+3.02,datum+3.14,{crossbar:true});
+      for(const [w,a,b] of [[.549,.01,.15],[.388,.15,.76],[.49,.76,.86],
+        [.379,.86,1.14],[.63,1.14,1.32],[.18,1.32,1.466]])
+        hit(x-3.045,z+.65,w,w,0,datum+a,datum+b);
+      hit(x,z,2.07,.19,0,datum+2.275,datum+2.461);
+      for(let j=0;j<7;j++){
+        const d=.68+.24*j,h=t=>2.777+.057*t+.006*t*t;
+        hit(x,z-d-.12,2.32,.24,0,datum+h(j)-.145,datum+h(j+1),{
+          sampleTop(u,v){return base+datum+h(j)+(h(j+1)-h(j))*(z+oz-v-d)/.24}
+        });
+      }
+      hit(x,z-3.105,2.36,1.73,0,datum+3.028,datum+4.23,{
+        sampleTop(u){const t=Math.min(1,Math.abs(u-ox-x)/1.18)
+          return base+datum+4.23-1.36*t+.32*t*t}
+      });
+    }
+    {
+      const {x,z,half}=fujio;
+      const datum=grade(x,z+.09);
+      fujioBay.position.set(x,datum,z);
+      shelfFlight(fujio,fujioSteps,datum);
+      for(const [u,d,w,t,a,b] of fujioFootprint)
+        hit(x+u,z-d,w,t,0,datum+a,datum+b);
+      hit(x,z-1.69,1.88,1.94,0,datum+2.26,datum+2.376,{crossbar:true});
+      for(let i=1;i<fujioCurve.length;i++){
+        const [a,h]=fujioCurve[i-1],[b,v]=fujioCurve[i];
+        hit(x,z-(a+b)/2,2.16,b-a,0,datum+Math.min(h,v)-.102,datum+Math.max(h,v),{
+          sampleTop(u,w){return base+datum+h+(v-h)*(z+oz-w-a)/(b-a)}
+        });
+      }
+    }
+    {
+      const {x,z,half}=kumano,datum=grade(x,z+.10);
+      kumanoBay.position.set(x,datum,z);
+      shelfFlight(kumano,kumanoSteps,datum);
+      for(const [u,d,w,t,a,b] of kumanoBlocks)
+        hit(x+u,z-d,w,t,0,datum+a,datum+b);
+      for(let i=1;i<kasuga.length;i++){
+        const [a,h]=kasuga[i-1],[b,y]=kasuga[i];
+        for(const k of [-1,1])hit(x+k*(a+b)/2,z-2.08,b-a,1.26,0,
+          datum+y-.106,datum+h,{sampleTop(u){return base+datum+h+(y-h)*(k*(u-ox-x)-a)/(b-a)}});
+      }
+      for(let j=0;j<5;j++){
+        const a=.56+j*.18,h=bellRoof(a),v=bellRoof(a+.18);
+        hit(x,z-a-.09,2.08,.18,0,datum+h-.155,datum+v,{
+          sampleTop(u,w){return base+datum+h+(v-h)*(z+oz-w-a)/.18}
+        });
+      }
+    }
+    {
+      const p=backing.mesh.geometry.attributes.position;
+      const levels=Array.from({length:bankCount+1},(_,i)=>grade(...bankPoint(i*course,0)));
+      for(let i=0;i<p.count;i++){
+        const u=Math.max(0,Math.min(bankCount,p.getX(i)/course));
+        const j=Math.min(bankCount-1,Math.floor(u));
+        p.setY(i,backing.rest[i*3+1]+levels[j]+(levels[j+1]-levels[j])*(u-j));
+      }
+      refresh(backing.mesh);
+      for(let j=0;j<bankCount;j++){
+        const at=(j+.5)*course,lo=Math.min(levels[j],levels[j+1]),hi=Math.max(levels[j],levels[j+1]);
+        hit(...bankPoint(at,-northBank.depth/2),course,northBank.depth,bankYaw,lo-.51,hi+1.50);
+        hit(...bankPoint(at,-.405),course,.18,bankYaw,lo+1.50,hi+2.396);
+      }
+    }
+    for(const {q,from,top,to} of uraCuts){
+      let lo=Infinity,hi=-Infinity;
+      for(let i=from;i<to;i++){
+        const x=p.getX(i),z=p.getZ(i),corner=(i-top)%6;
+        const y=grade(x,z)+(i>=top&&(corner===0||corner===1||corner===3)?0:q.rise(z));
+        p.setY(i,y);lo=Math.min(lo,y);hi=Math.max(hi,y);
+      }
+      hit((q.left+q.right)/2,(q.a+q.b)/2,q.right-q.left,q.a-q.b,0,lo-.16,hi,{
+        stair:true,footprint(u,v){return u-ox>=q.low(v-oz)&&u-ox<=q.high(v-oz)},
+        sampleTop(u,v){return base+grade(u-ox,v-oz)+q.rise(v-oz)}
+      });
+    }
+    for(const {f,j,w,from,to} of uraRows){
+      const p=uraWalls.geometry.attributes.position;
+      const c=Math.cos(f.yaw),s=Math.sin(f.yaw);
+      const x=f.x+c*j*w,z=f.z-s*j*w;
+      const l=grade(x,z),r=grade(x+c*w,z-s*w);
+      for(let i=from;i<to;i++){
+        const t=Math.min(1,Math.max(0,((p.getX(i)-x)*c-(p.getZ(i)-z)*s)/w));
+        p.setY(i,uraRest[i*3+1]+l+(r-l)*t);
+      }
+      hit(x+c*w/2,z-s*w/2,w,f.depth,f.yaw,Math.min(l,r)-.46,
+          Math.max(l,r)+f.height+(f.kind==='plaster'||f.kind==='timber' ? .07 : 0));
+    }
+    refresh(uraWalls);
+    {
+      const [x,z,w,t]=uraCabinet,y=grade(x,z);
+      uraBox.position.set(x,y,z);
+      hit(x,z,w,t,0,y-.256,y+.772);
+    }
     let first=0;
     const ap=yard.geometry.attributes.position;
     for(const {end,spec} of recesses){
@@ -1715,7 +2741,25 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
       const h=grade(x,z);
       for(;from<end;from++)attr.setY(from,original[3*from+1]+h);
       if(i<stops.length)hit(x,z,.28,.28,0,h-.28,h+.714);
-      else hit(x,z,.24,.31,0,h-.35,h+2.61);
+      else if(i<uraFirst)hit(x,z,.24,.31,0,h-.35,h+2.61);
+      else if(i<uraFirst+uraPines.length){
+        const height=uraPines[i-uraFirst][2];
+        hit(x,z+.025,.32,.36,0,h-.38,h+1.02);
+        hit(x,z+.0825,.28,.326,0,h+1.02,h+2.42);
+        const fork=(2.42+height)/2;
+        hit(x,z+.05,.234,.354,0,h+2.42,h+fork);
+        hit(x,z-.07,.152,.272,0,h+fork,h+height);
+      }else if(i===runs.length-2){
+        hit(x,z,.41,.41,0,h-.47,h+8.4);
+        hit(x,z,1.26,.43,0,h+6.1,h+6.9);
+        hit(x,z,1.88,.13,0,h+7.895,h+7.985);
+      }else{
+        uraGlass.position.y=h+2.755;
+        for(const [w,a,b] of [[.74,-.46,.20],[.49,.20,.61],[.185,.61,2.042],
+            [.52,2.042,2.45],[.79,2.45,2.55],[.63,2.55,3.02],[.83,3.02,3.065]])
+          hit(x,z,w,w,0,h+a,h+b);
+        hit(x,z,1.32,1.15,0,h+3.065,h+3.612);
+      }
     });
     refresh(fittings);
     for(const {mesh,x,z,u,v,h,w,count,yaw,orig} of walls){

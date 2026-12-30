@@ -5,6 +5,7 @@
 // =============================================================================
 import { G, C, heightAt, slopeAt, inWorld } from '../core.js';
 import { buildSlime, makeTrail, SCALE } from './model.js';
+import { landing } from './landing.js';
 import { hopPhase, hopHeight } from './travel.js';
 import { soar, rest as furl } from './soar.js';
 
@@ -29,6 +30,8 @@ function toLine(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx
 
 const FACTS = { near: 1.75, far: 2.7, fight: 5.4, lost: 15, slow: 7 };
 export function makeCompanion(look, host, { scene, mine = false } = {}) {
+  const impact=landing(scene);
+  let peakLift=0;
   const fig = buildSlime(look), trail = makeTrail(scene), hearts = makeTrail(scene), root = fig.root; scene.add(root); trail.set(fig.look.trail, fig.look.body); hearts.set('hearts');
   const s = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, tx: 0, tz: 0, phase: 0, float: 0, hop: 0, sq: 1, stuck: 0, sit: 0, think: 0, pop: 1, born: false, blink: 2, mood: 'calm', moodT: 0, spin: 0, jump: 0, jumpV: 0, idle: 0, shed: 0, side: 1, moving: false, swell: 0, swellV: 0, clock: 0 };
 
@@ -56,14 +59,14 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     fig, s, trail, hearts, get look() { return fig.look; },
     setLook(l) { const v = fig.setLook(l); trail.set(v.trail, v.body); return v; },
     /** Be beside the host at once, with a small pop. */
-    join(quiet) { const h = host(); if (!h) return; s.x = h.x; s.z = h.z; choose(h); s.x = s.tx; s.z = s.tz; s.y = h.air ? h.y + 0.4 : (ledge(s.x,s.z,h)??rest(s.x, s.z)); s.vx = s.vz = 0; s.yaw = h.yaw; s.stuck = 0; s.float = h.air ? 1 : 0; s.pop = quiet ? 1 : 0; s.born = true; s.sit = 0; s.jump = 0; s.jumpV = 0; root.position.set(s.x, s.y, s.z); },
+    join(quiet) { impact.clear();peakLift=0;const h = host(); if (!h) return; s.x = h.x; s.z = h.z; choose(h); s.x = s.tx; s.z = s.tz; s.y = h.air ? h.y + 0.4 : (ledge(s.x,s.z,h)??rest(s.x, s.z)); s.vx = s.vz = 0; s.yaw = h.yaw; s.stuck = 0; s.float = h.air ? 1 : 0; s.pop = quiet ? 1 : 0; s.born = true; s.sit = 0; s.jump = 0; s.jumpV = 0; root.position.set(s.x, s.y, s.z); },
     mood(m, t) { s.mood = m; s.moodT = t; s.idle = 0; },
     jump(v = 3.6) { if (s.jump <= 0.01) s.jumpV = v; s.idle = 0; },
     /** A push on the jelly. */
     wobble(k = 1) { s.swellV -= 7 * k; },
     burst(n = 5, which = hearts) { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random(); which.drop(s.x + Math.sin(a) * 0.42, s.y + s.jump + 0.62 * SCALE * fig.look.size, s.z + Math.cos(a) * 0.42, Math.sin(a) * 0.5, Math.cos(a) * 0.5); } },
     place(x, y, z, yaw) { s.x = x; s.y = y; s.z = z; s.yaw = yaw; s.vx = s.vz = 0; },
-    show(v) { root.visible = v; if (!v) { furl(s); for (const t of [trail, hearts]) t.update(9); } },
+    show(v) { root.visible = v; if (!v) { impact.clear();peakLift=0;furl(s); for (const t of [trail, hearts]) t.update(9); } },
     /** posing: the styler holds it in place and only lets it breathe. */
     update(dt, posing = false) {
       const h = host(); if (!h || !(dt > 0)) return; if (!s.born) me.join(true);
@@ -96,6 +99,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
       }
       // ---- hops: the faster, the longer; the body stretches going up and spreads where it lands
       const run = posing ? 0 : Math.hypot(s.vx, s.vz), onWater = !h.air && wet(s.x, s.z), gait = s.float > 0.5 ? 0 : Math.min(1, run / 1.4); let lift = 0, want = 1;
+      const previousPhase=s.phase;
       if (gait > 0.05 && !onWater) { const p0 = s.phase; s.phase = hopPhase(s.phase,dt,run); const k = s.phase, air = Math.min(1, k / 0.8); lift = hopHeight(k,run); want = 1 + gait * (k > 0.8 ? -0.26 * Math.sin((k - 0.8) / 0.2 * PI) : 0.13 * Math.sin(air * PI)); if (s.phase < p0) s.shed = 9; } else s.phase = 0;
       s.sit = damp(s.sit, !posing && h.still && !s.moving && !h.air ? 1 : 0, 3, dt);
       if (s.jumpV || s.jump > 0) { s.jump += s.jumpV * dt; s.jumpV -= 15 * dt; if (s.jump <= 0) { s.jump = 0; s.jumpV = 0; s.swellV -= 3; } }
@@ -106,6 +110,19 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
       root.position.set(s.x, s.y + 0.015 + (s.bob || 0) + (onWater ? Math.sin(s.clock * 2.1) * 0.035 : 0), s.z); root.rotation.y = s.yaw + turn; root.scale.setScalar(SCALE * size * Math.max(0.02, p)); fig.squash(Math.max(0.6, s.sq + s.swell));
       const up = (lift + s.jump) / (SCALE * size); fig.body.position.y = up; fig.body.rotation.x = (s.lean || 0) - Math.min(0.12, run * 0.012); fig.body.rotation.z = s.roll || 0;
       const high = s.y - rest(s.x, s.z); fig.shadow.visible = high < 1.2 && !onWater; fig.shadow.scale.setScalar(Math.max(0.35, 1 - 0.55 * up));
+      // Only touchdown on a solid surface. Keep the mark behind when
+      // the follower advances, including when a step skips the rest phase.
+      const groundContact=!posing && !onWater && !h.air && s.float<.1 && root.visible;
+      if(!groundContact){peakLift=0;impact.clear();}
+      else{
+        const touched=lift===0 || s.phase<previousPhase;
+        if(touched && s.jump===0 && peakLift>.045){
+          impact.hit(root,Math.min(1,peakLift*1.6));peakLift=0;
+        }
+        peakLift=Math.max(peakLift,lift+s.jump);
+      }
+      const pulse=impact.step(dt);
+      if(pulse)fig.shadow.scale.multiplyScalar(1+.18*pulse);
       // ---- the face
       s.moodT -= dt; if (s.moodT <= 0 && s.mood !== 'calm' && !(asleep && s.idle > 1)) s.mood = 'calm'; s.blink -= dt; if (s.blink < -0.13) s.blink = 1.8 + Math.random() * 4; if (mine && !posing && s.mood === 'calm' && s.idle > (G.env.night > 0.5 ? 14 : 45)) { s.mood = 'sleep'; s.moodT = 1; }
       if (asleep && s.idle <= 0) { s.mood = 'calm'; s.moodT = 0; } fig.setMood(s.mood === 'calm' && s.blink < 0 ? 'blink' : s.mood);
@@ -113,7 +130,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
       s.shed += dt * (h.air ? 1 + hv * 0.2 : 1); if (posing ? s.shed > 0.42 : (run > 1 && s.shed > 5) || (h.air && s.shed > 0.8)) { s.shed = 0; const a = posing ? s.yaw + PI + (Math.random() - 0.5) * 2.4 : s.yaw + PI + (Math.random() - 0.5) * 0.7; trail.drop(s.x + Math.sin(a) * 0.45 * size, s.y + 0.14 + lift * 0.5 + (posing ? 0.25 : 0), s.z + Math.cos(a) * 0.45 * size, Math.sin(a) * 0.45, Math.cos(a) * 0.45); }
       hearts.face(Math.atan2(G.cam.x - s.x, G.cam.z - s.z)); trail.update(dt); hearts.update(dt);
     },
-    dispose() { trail.dispose(); hearts.dispose(); fig.dispose(); },
+    dispose() { impact.dispose();trail.dispose(); hearts.dispose(); fig.dispose(); },
   };
   return me;
 }

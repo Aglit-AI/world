@@ -310,7 +310,16 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     return i<0||i>=W||j<0||j>=H||stones&&surface[j*W+i]>=2?-3:lanes[j*W+i];
   };
-  const flagstones=(x,z)=>onCorySteps(x,z)||belowFloor(x,z)?-3:inside(x,z,true);
+  // Gardner Level A. The terrace supplies solid stone above circulation.
+  // A second path draped on the buried survey cuts the lifts and desk.
+  // Cull only decorative stones under this continuous part of the slab.
+  const flagstones=(x,z)=>{
+    if(x>-109&&x< -85&&z> -73&&z< -50){
+      const dx=x+116.6,dz=z+84.6,u=.96*dx-.28*dz,v=.28*dx+.96*dz;
+      if(u>=3.56&&u<=21&&v>=19.8&&v<=34)return -3;
+    }
+    return onCorySteps(x,z)||belowFloor(x,z)?-3:inside(x,z,true);
+  };
   northCampusWalks(lanes,surface,W,colors.push('#b9b7b1')-1);
   const soil=(x,z,pad=0)=>{
     if(belowFloor(x,z))return false;

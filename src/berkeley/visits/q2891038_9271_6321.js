@@ -14,18 +14,43 @@ function build({block,course,rubble,pick,rand}){
   const pale=['#d6ccb4','#c5ba9e','#afa48c']
   // Three recessed risers and narrow projecting mouldings on the east face.
   for(let j=0;j<3;j++){
-    const x=4.455-j*.31,top=.109*(j+1)
+    const x=4.455-j*.31,top=.112*(j+1)
     for(let i=0;i<3;i++){
       const z=(i-1)*1.215
-      block(x,z,.306,1.203,top+.086,-.086,0,pick(pale),0,.018)
+      block(x,z,.318,1.221,top+.086,-.086,0,pick(pale),0,.018)
       block(x+.15,z,.048,1.197,.032,top-.042,0,'#e0d6c0',0,.007,false)
     }
   }
-  // Sunken center with grass and narrow exposed slabs.
-  for(let i=0;i<10;i++)for(let j=0;j<5;j++){
-    const x=3.2575-i*.815,z=(j-2)*.69
-    const turf=i>1&&rand()<.71
-    block(x,z,.811,.685,.466,-.14,0,turf?pick(['#858547','#929054','#797c3e']):pick(pale),0,.012)
+  // Continuous compacted earth, a worn approach and irregular grass at the
+  // surviving margins. Keep the sole walk surface just below the top riser.
+  block(-.194,0,7.79,3.54,.449,-.14,0,'#a69372',0,.006)
+  const patch=(x,z,w,d,y,turn,tint)=>block(x,z,w,d,.032,y-.032,turn,tint,1,.14,false)
+  const dry=['#b7a27f','#b19b76','#a99069','#c0a77f']
+  const grass=['#82824a','#89884b','#777945','#939052']
+  // A foot-worn pale strip widens into a broken marble apron on the east.
+  patch(.37,-.03,5.86,1.46,.323,.018,dry[0])
+  patch(-1.51,.15,3.76,1.29,.329,-.095,dry[1])
+  for(const [x,z,w,d,r] of [[3.21,-.23,.94,1.52,.017],[3.15,1.05,1.02,.95,-.04],
+      [3.24,-1.31,.84,.51,.031],[2.17,.68,.88,1.04,.07],[2.31,-.58,.69,.81,-.12],
+      [1.66,-1.17,.55,.44,.18],[1.12,.47,.6,.33,-.24],[-.64,-.42,.78,.57,.07]]){
+    block(x,z,w,d,.076,.261,r,pick(pale),0,.144,false)
+  }
+  for(const side of [-1,1]){
+    for(const [x,z,w,d] of [[-3.11,1.09,1.76,1.18],[-1.91,1.32,2.17,.81],
+        [-.42,1.25,2.42,.89],[.81,1.45,1.72,.61],[2.14,1.58,1.26,.29]]){
+      const edge=z*side+rand()*.13-.065
+      patch(x,edge,w,d,.33+rand()*.012,side*(rand()-.5)*.24,pick(grass))
+      for(let i=0;i<9;i++){
+        const a=x+(rand()-.5)*w*.9,b=edge+(rand()-.5)*d*.67
+        patch(a,b,.22+rand()*.51,.11+rand()*.22,.351+rand()*.006,rand()*2,pick(grass))
+        if(i%2===0)for(let k=0;k<3;k++)
+          block(a+k*.031,b,.024,.049,.041+rand()*.086,.335,rand()*3,pick(grass),0,.15,false)
+      }
+    }
+    for(let j=0;j<35;j++){
+      const x=rand()*6.23-3.6,z=side*(.34+rand()*.76),w=.032+rand()**2*.13
+      block(x,z,w,w*.68,.027+rand()*.034,.318,rand()*3,pick(j%3?pale:dry),0,.16,false)
+    }
   }
   for(const side of [-1,1]){
     course(-4.48,side*1.99,3.69,side*1.99,.56,2,.353,site.palette,.19)
@@ -41,7 +66,8 @@ function build({block,course,rubble,pick,rand}){
     block(-4.18,-.91+.35*i,.46,.354,h,.595,.018,pick(pale),0,.041)
   }
   for(let i=0;i<3;i++)block(-2.9+i*1.22,-.74,.93,.57,.16,.303,.03,pick(),0,.072)
-  rubble(-.24,0,9.6,5.29,52)
+  // Keep loose fragments off the eastern stair and landing.
+  for(const side of [-1,1])rubble(-.46,side*2.42,8.41,.47,24)
 }
 export function apply(data,frame,key,i,j){
   excavate(data,frame,i,j,site,build)

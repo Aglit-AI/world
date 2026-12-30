@@ -1,3 +1,4 @@
+import {siamParagon} from './bangkokParagon.js';
 // Partial indoor directories, © OpenStreetMap contributors, ODbL 1.0.
 // https://www.openstreetmap.org/copyright — 2026-12-27 snapshot.
 // Coordinates in lat/lon order. Outlines are building envelopes, not room boundaries.
@@ -1411,4 +1412,5 @@ export const directories=[
 
   ],
  },
+ siamParagon
 ];

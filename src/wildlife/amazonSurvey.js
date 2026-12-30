@@ -1,10 +1,31 @@
-// Aggregate observations only. Keep taxon IDs stable across the two
-// concentric surveys, the regional grid, discovery and saved sightings.
+// Stable taxon IDs across surveys, local checklists and saved sightings.
+// Only the two Amazon circles opt into Amazon-specific habitat rules.
 import {readPage} from '../speciesReader.js';
 import {surveyRows} from './grid.js';
 
 export const amazonSurvey=key=>key==='tiputini'||key==='yasuni';
-let lookup;
+export const faunaSurvey=key=>key?.startsWith('fauna-');
+export function checklistRows(key,signal){
+  return readPage('checklist-'+key.replace('@','cell-')+'.json',signal);
+}
+
+// Keep checklist pages out of surveyRows: a local record alone cannot
+// authorize an encounter. Fetch the reverse index only on a detail lookup.
+let lookup,fauna;
+async function faunaSites(num,signal){
+  try{
+    fauna??=await readPage('fauna-lookup.json',signal);
+    return fauna[num]||[];
+  }catch(error){
+    signal.throwIfAborted();
+    return [];
+  }
+}
+export async function surveySites(num,signal){
+  if(!Number.isSafeInteger(num))return [];
+  const [base,extra]=await Promise.all([amazonSites(num,signal),faunaSites(num,signal)]);
+  return base.concat(extra);
+}
 export async function amazonSites(num,signal){
   if(!globalThis.DecompressionStream||!Number.isSafeInteger(num))return [];
   // Cache the completed, small reverse index, never a caller's abort signal.
@@ -28,9 +49,10 @@ export function amazonRow(record,key){
 }
 
 export async function amazonReference(num,signal){
-  const [site]=await amazonSites(num,signal);
+  const [site]=await surveySites(num,signal);
   if(!site)return;
-  const [key,index]=site;
-  const record=(await surveyRows(key,signal))[index];
+  const [key,index,checklist]=site;
+  const read=checklist?checklistRows:surveyRows;
+  const record=(await read(key,signal))[index];
   if(record?.[0]===num)return amazonRow(record,key);
 }

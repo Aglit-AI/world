@@ -54,6 +54,42 @@ export function apply(data,frame,key,i,j){
     const yaw=Math.atan2(d-z,x-a),c=Math.cos(yaw),s=Math.sin(yaw),u=(x+a)/2,v=(z+d)/2
     const world=(x,z)=>[u+x*c+z*s,v-x*s+z*c]
     const local=(x,z)=>[(x-u)*c-(z-v)*s,(x-u)*s+(z-v)*c]
+    // Rawlings/Patel, Law School walk 2026-01-05 p1. Conditional
+    // silhouettes only. Never move a trunk or infer a Journal identity.
+    const fit=[
+      ...[-17.7,-15.5,-13.3,14.8,16.7,18].map(x=>[x,7.9,'pine_b',14]),
+      [-12.3,32.6],[-12.3,23.4],[15.4,32.6],[15.4,24.3],
+      ...[24.3,33.7].flatMap(x=>[-3.1,-8.6,-14.1].map(z=>[x,z,'elm'])),
+      [-20.1,-15,'magnolia'],[-29.6,-17.2,'ginkgo']
+    ];
+    const matches=[];
+    for(const cell of data.cells.values())for(const row of cell.trees||[]){
+      const [px,pz,habitat]=row;
+      if(habitat!=='mapped'||Math.abs(px-u)>48||Math.abs(pz-v)>48)continue;
+      const [a,d]=local(px,pz);
+      for(const anchor of fit){
+        const delta=Math.hypot(a-anchor[0],d-anchor[1]);
+        if(delta<1.65)matches.push({row,anchor,delta});
+      }
+    }
+    const used=new Set();
+    for(const {row,anchor} of matches.sort((a,b)=>a.delta-b.delta)){
+      if(used.has(row)||used.has(anchor))continue;
+      used.add(row);used.add(anchor);
+      const old=row[3],kind=old?.kind??old,key=anchor[2];
+      if(old?.leaf_cycle||old?.type||old?.label||old?.hedge||old?.spread||old?.drawPine)continue;
+      if(kind!=='tree_round_a'&&!(key==='pine_b'&&['pine_b','needleleaf'].includes(kind)))continue;
+      const info=typeof old==='object'?old:{kind};
+      if(key==='pine_b'){
+        if(info.evergreen===false)continue;
+        row[3]={...info,kind:key,height:info.height??anchor[3],evergreen:true};
+        continue;
+      }
+      const [spread,height,tint]=key==='elm'?[1.06,7,'#729353']:
+        key==='magnolia'?[.65,4,'#749152']:key==='ginkgo'?[.56,9,'#94b84c']:[1.28,12,'#628b52'];
+      row[3]={...info,spread,rise:((info.height??height)+.085)/7.02,tint,
+        evergreen:info.evergreen??(key?false:undefined)};
+    }
     const art=storefront(world,local,yaw,edge,ring.map(p=>local(...p)))
     // bindVisitSlab controls terrain fragments. parks.flowerSite checks
     // roads.surface separately for both new and already seeded flowers.

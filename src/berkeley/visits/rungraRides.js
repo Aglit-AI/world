@@ -39,6 +39,14 @@ export function garden(T,ground){
   return group;
 }
 export function build(T,coarse){
+  const publicEntrances=[],rings=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
+  function outline(l,t,r,b){
+    rings.push([at(l,t),at(r,t),at(r,b),at(l,b)]);
+  }
   const root=new T.Group(),blocks=[],V=T.Vector3,rooms=[],doors=[],features=[],furniture=[];
   root.name='Rungra · Lower amusement plaza';
   root.position.set(1119,0,-881);root.rotation.y=yaw;
@@ -268,8 +276,9 @@ export function build(T,coarse){
   // opening level with the plaza, and provide an entrance to each room.
   function booth(name,x,z,w,d,f,office=false){
     const front=x-f*w/2,rear=x+f*w/2;
+    outline(x-w/2,z-d/2,x+w/2,z+d/2);threshold(front,z,-f*Math.PI/2);
     rooms.push({name,kind:'room',x:x-w/2,z:z-d/2,w,d});
-    doors.push([front,z-1.05,0,2.1]);
+    doors.push([front,z,0,2.1]);
     features.push({id:'door'+rooms.length,kind:'exit',name:'Plaza',x:front,z,outdoors:true,to:[]});
     pad(x,z,w,d,.206,cream);wall(rear,z,.16,d,3.27,pale);
     for(const k of [-1,1]){
@@ -393,7 +402,7 @@ export function build(T,coarse){
     }
     root.add(mesh);
   }
-  const plans=[{id:'1',building:'rungra-rides',revision:1,estimated:true,trainingEligible:false,
+  const plans=[{id:'1',building:'rungra-rides',revision:2,estimated:true,trainingEligible:false,
     source:'https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2019/PK2019-09-OCR.pdf#page=15',
     floorLabel:'Ride plaza',y:0,rooms,furniture,doors,features}];
   function mapAt(e,n,h){
@@ -401,5 +410,5 @@ export function build(T,coarse){
     if(!room||h<root.position.y-.4||h>root.position.y+3.25)return;
     return {name:'Rungra Amusement Park',plans,id:'1',x,z,planAngle:-yaw,room:room.name,orientation:'River to the right',obstacles:[]};
   }
-  return {root,blocks,mapAt,rings:[]};
+  return {root,blocks,publicEntrances,mapAt,rings};
 }

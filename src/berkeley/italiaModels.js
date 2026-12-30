@@ -377,6 +377,15 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     for(let i=1;i<levels.length;i++)grid(n,1,(u,v)=>{const [h,a]=levels[i-1+v];return at(u,a,h)},i===3?wash:c);
     grid(n,1,(u,v)=>v?at(u,r-.031,y-.121):[0,y-.121,0],pool);
     for(let i=0;i<2;i++)grid(n,1,(u,v)=>at(u,r+.092+.183*i+v*.034,y-.114),'#84bcac');
+    if(id==='italia-159395911'){
+      // Opposite edges of the eight-sided rim form four inscribed strips.
+      // Use the shorter radius to keep all corners inside the stone.
+      const radius=Math.min(w,d);
+      for(let j=0;j<4;j++){
+        contact(0,0,2*radius*cos(PI/8),2*radius*sin(PI/8),y+.087,(j+.5)*PI/4);
+      }
+      return;
+    }
     if(id==='italia-52332687'){
       // Inscribed circles tangent to the ellipse at z = d*u. Their
       // centres lie on the long axis. Keep both shoulders off the paving.

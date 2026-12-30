@@ -1,3 +1,4 @@
+import {approachPlanting} from './sproulBotany.js';
 import {doeTerracePlanting} from './doeTerracePlanting.js';
 import {bayShrub,gardenShrubs} from './plantIdentity.js';
 import {besideDurantPlant} from './durantGarden.js';
@@ -58,6 +59,7 @@ function fitTree(x,z,h,n,fits){
 export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
   const terraceShrubs=[];
   const fits=data.treeFits,trees=[],shade=[];
+  const approachBeds=city&&approachPlanting(city,kit,ground,soil,fits);
   // Memorial Glade, west stand. 2009 observation, p. 128:
   // https://escholarship.org/content/qt0v08q5qf/qt0v08q5qf.pdf#page=128
   // https://newsarchive.berkeley.edu/news/berkeleyan/1998/0304/enrichment.html §8
@@ -82,7 +84,8 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
     if(tree){
       const oak=h>=7&&h<=21&&n<.52&&creek.some(([u,v])=>(x-u)**2+(z-v)**2<27*27);
       const west=westStand.has(x+','+z);
-      kit.put(tree.key,x,ground(x,z)-.18,z,yaw,tree.w,tree.h,tree.d,
+      if(!approachBeds?.tree(x,z,tree.h*heights[tree.key],tree.r,yaw))
+        kit.put(tree.key,x,ground(x,z)-.18,z,yaw,tree.w,tree.h,tree.d,
         oak?(n<.25?'#588e54':'#719748'):west?(n<.5?'#4f784e':'#557b54'):tone,
         oak?'Coast live oak':undefined,false,west||oak?true:gladeColor.has(x+','+z)?false:undefined);
       trees.push([x,z,tree.h*heights[tree.key]]);
@@ -93,7 +96,7 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
       if(inside(u,v)>-1.25||!soil(u,v,1.25))continue;
       const size=.55+rand()*.68;
       if(!tree||!fits(u,v,crownRadius.bush*size+.6))continue;
-      if(besideDurantPlant(u,v))continue;
+      if(besideDurantPlant(u,v)||approachBeds?.reserved(u,v))continue;
       const name=bayShrub(u,v,j===0),[mesh,tint,rise]=gardenShrubs.get(name);
       kit.put(mesh,u,ground(u,v)-.13,v,a,size,size*rise,size,tint,name);
       if(u> -125&&u< -90&&v> -101&&v< -70)terraceShrubs.push([u,v,crownRadius.bush*size]);
@@ -114,6 +117,7 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
     trees.push([x,z,tree.h*heights[tree.key]]);
     shade.push({x,z,r:tree.r,s:.56});
   }
+  approachBeds?.finish();
   if(city)doeTerracePlanting(city,data,kit,ground,soil,trees,shade,terraceShrubs,offset);
   data.trees=trees;
   return shade;

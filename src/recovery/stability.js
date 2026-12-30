@@ -39,14 +39,39 @@ function category(error){
   const n=error?.name;
   return ['TypeError','ReferenceError','RangeError','SyntaxError','SecurityError','NetworkError','QuotaExceededError','InvalidStateError','AbortError','Error'].includes(n)?n:'Unknown';
 }
-function send(kind,reason,where,at=phase,release=build,message=reason){
+// Only annotate optional reports. A pending request is context, not a crash cause.
+let reply=null;
+export function replyStage(signal,activity){
+  if(reply?.signal===signal){
+    if(reply.activity!==activity){reply.activity=activity;remember()}
+    return;
+  }
+  if(!build||signal.aborted)return;
+  try{if(localStorage.getItem('world.shareErrors.v2')!=='yes')return}catch{return}
+  reply={signal,activity};
+  remember();
+  signal.addEventListener('abort',()=>endReply(signal),{once:true});
+}
+export function endReply(signal,error){
+  if(reply?.signal!==signal)return;
+  const {activity}=reply;
+  reply=null;
+  remember();
+  if(error&&!signal.aborted){
+    try{
+      const reason=error.name==='TimeoutError'?'TimeoutError':category(error);
+      optionalReport({kind:'npc_reply_error',reason,where:'npc',phase,release:build,activity});
+    }catch{}
+  }
+}
+function send(kind,reason,where,at=phase,release=build,message=reason,activity=reply?.activity){
   if(!release||sent.size>=8)return;
   const signature=kind+reason+where;
   if(sent.has(signature))return;
   sent.add(signature);
   const report={kind,reason,where,phase:at,release};
   deliver({...report,message});
-  optionalReport(report);
+  optionalReport({...report,activity});
 }
 export function exception(error,fallback='runtime',event){
   try{
@@ -86,7 +111,7 @@ function remember(){
   if(!build||closing||window.top!==window)return;
   try{
     if(document.hidden)sessionStorage.removeItem(marker);
-    else sessionStorage.setItem(marker,JSON.stringify({phase,release:build,at:Date.now()}));
+    else sessionStorage.setItem(marker,JSON.stringify({phase,release:build,at:Date.now(),activity:reply?.activity}));
   }catch{}
 }
 let started=false;
@@ -123,7 +148,7 @@ export function startDiagnostics(){
       sessionStorage.removeItem(marker);
       const age=Date.now()-last?.at;
       if(!window.opener&&age>=0&&age<600000&&last?.release)
-        send('play_interrupted',document.wasDiscarded?'Discarded':'UncleanExit','page',last.phase,last.release);
+        send('play_interrupted',document.wasDiscarded?'Discarded':'UncleanExit','page',last.phase,last.release,undefined,last.activity);
     }catch{}
     remember();
     setInterval(remember,60000);

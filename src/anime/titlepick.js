@@ -220,10 +220,9 @@ export function chosen() {
     look: studio?.look, edited: studio?.dirty, fresh: S.fresh, last: S.last?.id };
 }
 
-// Orthographic fitting mirror. Draw the real skinned player directly,
-// with the same material as the world and no scenery or post processing.
+// Orthographic fitting mirror. Keep the selected world finish without drawing scenery.
 const sheet=new OrthographicCamera(-1,1,1,-1,.01,20), clear=new Color();
-function fittingView(renderer){
+function fittingView(renderer, renderPortrait){
   if(!studio?.inspection || !S.shown || box?.style.display==='none')return false;
   const h=S.cast?.find(m=>m.id===S.id)?.h;
   if(!h?.skin?.humanMesh||!h.inspectPose||!h.root.visible)return false;
@@ -252,7 +251,7 @@ function fittingView(renderer){
     renderer.setClearColor(0x818181,1);
     renderer.autoClear=true;
     h.root.updateWorldMatrix(true,true);
-    renderer.render(h.root,sheet);
+    if (!renderPortrait?.(h.root, sheet)) renderer.render(h.root, sheet);
   }finally{renderer.setClearColor(clear,alpha);renderer.autoClear=auto;}
   return true;
 }

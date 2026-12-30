@@ -1,3 +1,4 @@
+import {artDisplayName} from './locality.js';
 import {timeSetting,dateBadge} from './timeSetting.js';
 import { chooseStyle } from './worldStyle.js';
 import {entryMark} from './submaps/entryMark.js';
@@ -10,7 +11,8 @@ import {inWater,flightElevation} from './pet/travel.js';
 import { businessChat, businessPage, closeBusinessView } from './business.js';
 import { dialogueChoice, hudActions, menuFrame, styleButton, stylePicker, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
 import { portrait as fieldPortrait } from './fieldPortrait.js';
-import { t, htmlText as msg, number } from './i18n.js';
+import { recentTeleports } from './teleportHistory.js';
+import { t, htmlText as msg, number, locale } from './i18n.js';
 import { promptLabel, plantLabel, animalLabel } from './fieldLabels.js';
 import { sampleCatalog } from './materials.js';
 import { fieldEntries } from './fieldJournal.js';
@@ -784,7 +786,7 @@ function updateHud(dt) {
     if (hud.focusRef !== f || hud.focusSig !== f.prompt + f.label) {
       hud.focusRef = f; hud.focusSig = f.prompt + f.label;
       setTxt(hud.prVerb, promptLabel(f.prompt || 'Use'));
-      const label = f.kind === 'artwork' ? t('art.' + f.ref + '.name', f.label) :
+      const label = f.kind === 'artwork' ? artDisplayName(f.ref,f.label) :
         f.prompt === 'Pick' || f.prompt === 'Record' || f.prompt === 'Examine' ? plantLabel(f.label) : f.label;
       setTxt(hud.prLabel, label || '');
     }
@@ -1731,7 +1733,7 @@ const MENU_META = {
   privateParty: ['Private party','heart'],
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
-  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], style: ['Style', 'gear'], controls: ['Controls', 'menu'], npcs: ['My NPCs', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
+  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], style: ['Style', 'gear'], time: ['Time', 'clock'], controls: ['Controls', 'menu'], npcs: ['My NPCs', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
   quests: ['Journal', 'quest'], speciesMap: ['Locations', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1741,6 +1743,7 @@ const ACT = {};                  // action name -> fn(arg, element)
 
 /** Open a menu (ids as in G.menu). From play it pauses the world; from the title only 'settings' opens, as an overlay. */
 export function openMenu(id, arg) {
+  if (G.sys.mapTravelLocked && G.mode === 'play') return;
   if (id === 'npcs' && !G.sys.talk?.available()) return;
   if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
@@ -1758,7 +1761,7 @@ export function openMenu(id, arg) {
       || menu.id === 'pause' && id !== 'pause'
       || menu.id === 'quests' && id === 'speciesMap'
       || (menu.id === 'quests' || menu.id === 'art' || menu.id === 'speciesMap') && id === 'map' && arg?.fieldRegion
-      || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['style','controls','character','journey','art','passport','explore','survey'].includes(id));
+      || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['style','controls','journey','art','passport','explore','survey'].includes(id));
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
@@ -1961,7 +1964,6 @@ function useText(use) {
 function partyHeroes() { return G.party.members.slice(); }
 
 // ---- pause ----
-const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
 SCREENS.friends = { custom:true, build:login.showFriends };
 SCREENS.business = { custom:true, build(host) { businessPage(host, menu.arg); } };
 ACT.bizPage = index => {
@@ -1984,7 +1986,8 @@ SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.rea
   }:null); } };
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G,menu.arg?.landmark); } };
-SCREENS.pause = { render: () => mainMenu(!!G.sys.talk?.available()) };
+const menuShowsNPCs = () => !!G.sys.talk?.available();
+SCREENS.pause = { render: () => mainMenu(menuShowsNPCs()) };
 SCREENS.npcs = { custom:true, build(host) {
   G.sys.talk?.roster(host, target => {
     menu.hadLock = false;
@@ -2082,7 +2085,6 @@ ACT.explore=key=>{
 };
 ACT.goto = (arg) => openMenu(arg);
 ACT.villages = () => { resumeGame(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
-ACT.pet = () => { resumeGame(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.save = () => {
   G.sys.real?.remember();
   menu.saveAsked = true; emit('save:request', {manual:true});
@@ -2214,6 +2216,10 @@ ACT.chooseStyle = id => {
   }
   redraw();
 };
+SCREENS.time = {
+  custom: true,
+  build(host) { host.append(timeSetting()); },
+};
 SCREENS.settings = {
   custom: true,
   build(host) {
@@ -2224,12 +2230,6 @@ SCREENS.settings = {
         list.prepend(settingsLink('Friends', msg('menu.privateParty','Private party'), 'privateParty'),
           channelSettings(G.sys.net, !!G.sys.real));
       }
-      const links = el('div', 'set-player pause-actions',
-        '<button class="btn" data-act="goto" data-arg="character">' + menuIcon('Character') + msg('menu.character','Character') + '</button>' +
-        (G.sys.real ? '' : [...extraPanels].map(([id,label]) =>
-          '<button class="btn" data-act="goto" data-arg="' + esc(id) + '">' + esc(label) + '</button>').join('')) +
-        (G.sys.pet ? '<button class="btn" data-act="pet">' + SLIME_IC + msg('settings.slime','Style your slime') + '</button>' : ''));
-      const mods = el('details', 'set-mods', '<summary>Mods <span>' + msg('settings.avatar','Custom avatar') + '</span></summary>');
       const more = el('details', 'world-extra',
         '<summary>' + msg('settings.world','World') + '</summary><div class="pause-actions">' +
         (G.sys.real ? '' : '<button class="btn" data-act="goto" data-arg="explore">' + msg('settings.explore','Explore & build') + '</button>') +
@@ -2240,19 +2240,21 @@ SCREENS.settings = {
         '<button class="btn" data-act="goto" data-arg="art">' + msg('menu.art','Art') + '</button>' +
         '<button class="btn" data-act="goto" data-arg="survey">' + msg('menu.survey','Survey') + '</button>' +
         '<button class="btn" data-act="quit">' + msg('settings.quit','Quit to title') + '</button></div>');
-      if (!G.sys.real) links.insertAdjacentHTML('beforeend',characterTitles());
-      list.prepend(more, links, mods);
-      avatarSettings(mods);
+      if (!G.sys.real) {
+        const panels = [...extraPanels].map(([id,label]) =>
+          '<button class="btn" data-act="goto" data-arg="' + esc(id) + '">' + esc(label) + '</button>').join('');
+        list.prepend(el('div', 'set-player pause-actions', panels + characterTitles()));
+      }
+      list.prepend(more);
     } else list.prepend(el('p', 'fine', msg('settings.character','Open Character to edit your appearance after you press Play.')));
-    const controls = settingsLink('Pad', msg('menu.controls','Controls'), 'controls');
+    if (menu.overlay) list.prepend(settingsLink('Pad', msg('menu.controls','Controls'), 'controls'));
     const account = el('button', 'world-guide-link', menuIcon('Character') + msg('menu.journey','Account') + menuIcon('Next'));
     account.dataset.act = 'journey';
     const smart = el('div', '');
     smart.dataset.smartConvo = '';
-    list.prepend(account, controls, smart);
-    list.insertAdjacentHTML('afterbegin', styleButton());
-    // The calendar can be set before entering Earth, including from the title.
-    list.prepend(timeSetting());
+    // My NPCs takes the Style tile on devices with local conversation support.
+    if (menu.overlay || menuShowsNPCs()) list.insertAdjacentHTML('afterbegin', styleButton());
+    list.prepend(smart, account);
     G.sys.talk?.settings();
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
@@ -2515,7 +2517,7 @@ function closeGuide() {
   releaseGuide?.();
   releaseGuide = null;
 }
-const journalTabs = { quests: 'Quests', animals: 'Animals', plants: 'Plants', foods: 'Foods', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered' };
+const journalTabs = { quests: 'Quests', teleports: 'Teleports', animals: 'Animals', plants: 'Plants', foods: 'Foods', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered' };
 ACT.browseSamples = () => {
   menu.sel.browseSamples = !menu.sel.browseSamples;
   renderMenuBody(true);
@@ -2600,6 +2602,118 @@ SCREENS.quests = { custom: true, build(host) {
   const tabs = host.querySelector('.journal-tabs');
   tabs.scrollLeft = scrollLeft;
   tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if (tab === 'teleports') {
+    const rows = recentTeleports();
+    if (!rows.length) {
+      host.append(el('p','empty',msg('journal.noTeleports','Your last 100 destinations will appear here when you teleport.')));
+      return;
+    }
+    const book = el('div','trip-book'), bar = el('div','trip-search');
+    const search = el('input'), count = el('output'), list = el('div','trip-scroll');
+    search.type = 'search';
+    search.placeholder = t('journal.findTrip','Search places or coordinates');
+    search.setAttribute('aria-label',search.placeholder);
+    bar.append(search,count);
+    book.append(bar,list);
+    host.append(book);
+    const day = new Intl.DateTimeFormat(locale,{dateStyle:'long'});
+    const time = new Intl.DateTimeFormat(locale,{timeStyle:'short'});
+    const today = day.format(Date.now());
+    const fold = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase(locale);
+    const cards = [], pins = [];
+    for (const {name, at, a, b, island} of rows) {
+      const label = name || (island ? t('journal.islandPin','Island pin') : t('journal.pin','Map pin'));
+      const preview = !island && G.sys.real?.map;
+      const row = el(preview ? 'button' : 'div','trip-stop');
+      const main = el('span','trip-copy'), title = el('b'), stamp = el('time');
+      const [place,...context] = label.split(' · ');
+      title.textContent = place;
+      main.append(title);
+      if (context.length) {
+        const area = el('small');
+        area.textContent = context.join(' · ');
+        main.append(area);
+      }
+      const coords = island ? 'X ' + Math.round(a) + ' · Z ' + Math.round(b) : a.toFixed(5) + ', ' + b.toFixed(5);
+      stamp.dateTime = new Date(at).toISOString();
+      stamp.textContent = time.format(at) + '  ·  ' + coords;
+      main.append(stamp);
+      if (!island) {
+        const picture = el('canvas');
+        picture.setAttribute('aria-hidden','true');
+        picture.width = 216;
+        picture.height = 120;
+        const ctx = picture.getContext('2d');
+        const shot = G.sys.real?.tripImage?.(a,b);
+        if (ctx && shot) ctx.drawImage(shot,0,0);
+        else if (ctx) pins.push({ctx,a,b});
+        row.append(picture);
+      }
+      row.append(main);
+      if (preview) {
+        row.append(el('span','trip-arrow',icon('arrow')));
+        row.onclick = () => openMenu('map',{fieldRegion:{locationPreview:{loc:[a,b],name:label,point:true}}});
+      }
+      cards.push({row,date:day.format(at),key:fold(label+' '+coords)});
+    }
+    function filterTrips() {
+      const words = fold(search.value.trim()).split(/\s+/);
+      const visible = cards.filter(card => words.every(word => card.key.includes(word)));
+      count.textContent = number(visible.length) + ' / ' + number(rows.length);
+      list.replaceChildren();
+      let previous;
+      for (const {row,date} of visible) {
+        if (date !== previous) {
+          const heading = el('h3');
+          heading.textContent = date === today ? t('journal.tripToday','Today') : date;
+          list.append(heading);
+          previous = date;
+        }
+        list.append(row);
+      }
+      if (!visible.length) list.append(el('p','empty',msg('journal.noTripMatch','No matching destinations.')));
+      list.scrollTop = 0;
+    }
+    search.oninput = filterTrips;
+    filterTrips();
+    if (pins.length) {
+      // One shared Natural Earth thumbnail for older visits. No new scenery or map tile requests.
+      const controller = new AbortController();
+      releaseGuide = () => controller.abort();
+      const base = el('canvas');
+      base.width = 216;
+      base.height = 120;
+      const map = base.getContext('2d');
+      if (!map) return;
+      function paint(shape) {
+        map.fillStyle = '#a8d1d9';
+        map.fillRect(0,0,216,120);
+        if (shape) {
+          map.save();
+          map.translate(108,60);
+          map.scale(.55,.55);
+          map.fillStyle = '#fff2cf';
+          map.fill(shape,'evenodd');
+          map.restore();
+        }
+        for (const {ctx,a,b} of pins) {
+          ctx.drawImage(base,0,0);
+          ctx.beginPath();
+          ctx.arc(108+b*.55,60-a*.55,6,0,Math.PI*2);
+          ctx.fillStyle = '#b73626';
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+      }
+      paint();
+      import('./journalGlobe.js').then(m => m.land(controller.signal)).then(shape => {
+        if (book.isConnected) paint(shape);
+      }).catch(() => {}); // Names and pins still work offline.
+    }
+    return;
+  }
   if (tab === 'nature' || tab === 'undiscovered') {
     const panel=host.querySelector('.journal-tabs');
     const source=tab==='nature'?import('./nativeGuide.js'):import('./discoveryGuide.js');
@@ -3670,6 +3784,19 @@ function arrivalCloud(side) {
   }
   return cloud;
 }
+// Suppress gameplay only. The simulation, tile queue and render loop must
+// keep advancing throughout the cover and the camera descent.
+function lockMapTravel(state) {
+  G.sys.mapTravelLocked = true;
+  releaseVirtuals();
+  const hud = ui.L.hud, wasInert = hud.inert;
+  hud.inert = true;
+  state.cover.style.pointerEvents = 'auto';
+  state.abort.signal.addEventListener('abort', () => {
+    hud.inert = wasInert;
+    delete G.sys.mapTravelLocked;
+  }, {once:true});
+}
 function endArrival() {
   if (!arrival) return;
   if (arrival.flight && G.sys.travelCamera === arrival.flight) delete G.sys.travelCamera;
@@ -3688,11 +3815,21 @@ function prepareMapTravel(request) {
   cover.className = 'arrival-chart arrival-earth arrival-surface';
   cover.setAttribute('role', 'status');
   const label = document.createElement('strong');
-  label.textContent = request.name || t('world.loadingScenery', 'Loading scenery…');
+  label.textContent = arrivalDestination(request);
   cover.append(document.createElement('b'), label);
   ui.L.world.after(cover);
   const state = arrival = {cover, preparing:true, real:G.sys.real, abort:new AbortController()};
+  lockMapTravel(state);
   request.finish = () => { if (arrival === state) endArrival(); };
+}
+function arrivalDestination(trip,real) {
+  // During admission the player is still at the origin. Only use the
+  // destination's own search result until the world has actually moved.
+  const code = trip.region?.countryCode || real?.arrivalCountry;
+  const flag = /^[A-Z]{2}$/.test(code) ?
+    String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
+  const place = trip.name || real?.mapCity || trip.region?.display?.[0] || trip.region?.[0] || real?.fieldPlace;
+  return flag + (worldLabel(place) || (real ? t('map.pin','Dropped pin') : t('world.loadingScenery','Loading scenery…')));
 }
 function beginArrival(trip) {
   endArrival();
@@ -3711,6 +3848,7 @@ function beginArrival(trip) {
   // Only real departures carry coordinates. Title, restore and reduced
   // motion retain the passive chart. Both paths share the landing deadline.
   function watchLanding(state) {
+    if (trip.fromMap) lockMapTravel(state);
     usedCharts.add(chart);
     state.chart = chart;
     state.watchdog = setTimeout(() => {
@@ -3720,9 +3858,9 @@ function beginArrival(trip) {
   if (chart && (reduced || trip.coldChart || real.arrivalFromTitle ||
       !Number.isFinite(trip.lat) || !Number.isFinite(trip.lon))) {
     const label = document.createElement('strong');
-    label.textContent = cover.getAttribute('aria-label');
+    label.textContent = trip.fromMap ? arrivalDestination(trip,real) : cover.getAttribute('aria-label');
     cover.append(document.createElement('b'),label);
-    watchLanding(arrival = {cover,real,trip,abort:new AbortController()});
+    watchLanding(arrival = {cover,real,trip,label,abort:new AbortController()});
     ui.L.world.after(cover);
     return;
   }
@@ -3736,6 +3874,10 @@ function beginArrival(trip) {
   const label = document.createElement('strong');
   if (real) {
     cover.classList.add('arrival-earth');
+    // The chart can hold the UI update loop while scenery streams.
+    // Give the beacon its destination before the first globe frame.
+    label.textContent = arrivalDestination(trip,real);
+    if (label.textContent) cover.setAttribute('aria-label',label.textContent);
     const credit = document.createElement('a');
     credit.href = 'https://www.openstreetmap.org/copyright';
     credit.target = '_blank';
@@ -3758,6 +3900,7 @@ function beginArrival(trip) {
       state.chart = null;
     };
   }
+  if (!chart && trip.fromMap) lockMapTravel(state);
   ui.L.world.after(cover);
   if (!id || reduced) return;
   cover.classList.add('await-orbit');
@@ -3783,11 +3926,26 @@ function showArrivalScenery() {
     if (real !== a.real || G.mode !== 'play') endArrival();
     return;
   }
+  // Locality can arrive while the chart is holding for scenery. Update
+  // the visible and accessible destination before the chart's early return.
+  if (a.real && a.real === real && !a.flight && (!a.chart || a.trip.fromMap)) {
+    const title = arrivalDestination(a.trip,real);
+    if (a.label.textContent !== title) a.label.textContent = title;
+    if (a.cover.getAttribute('aria-label') !== title) a.cover.setAttribute('aria-label',title);
+  }
   // A map pinch or drag can leave a final delta on the departure frame.
   // Discard only that camera sample. Movement and new gestures still skip.
   const cameraInput = a.sawFrame && (G.intent.lookX || G.intent.lookY || G.intent.zoom);
   a.sawFrame = true;
   if (a.chart) {
+    if (a.trip.fromMap) {
+      // The map journey owns its cover independently of the transient
+      // foot correction. Never release on look, movement or menu input.
+      if (G.mode !== 'play' || real !== a.real || real.underwater ||
+          performance.now() >= a.chart.deadline) return endArrival();
+      releaseArrivalChart = real.arrivalPending ? null : (a.afterDraw || endArrival);
+      return;
+    }
     const it = G.intent, p = G.player;
     if (G.mode !== 'play' || real !== a.real ||
         performance.now() >= a.chart.deadline || real.underwater || G.sys.world?.indoorCamera ||
@@ -3822,11 +3980,10 @@ function showArrivalScenery() {
   // Keep accepting a late globe while the terrain is still loading.
   // Once the destination is ready, never wait on the globe alone past 1.2s.
   if ((!a.real || !pending) && now-a.start > 1200) cover.classList.remove('await-orbit');
-  const code = a.real?.arrivalCountry;
-  const flag = /^[A-Z]{2}$/.test(code) ?
-    String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
-  const title = flag + (worldLabel(name || a.real?.mapCity) || '');
-  if (label.textContent !== title) label.textContent = title;
+  if (!a.real) {
+    const title = worldLabel(name) || '';
+    if (label.textContent !== title) label.textContent = title;
+  }
   if (a.real) {
     if (G.mode !== 'play' || G.sys.space) return endArrival();
     if (a.flight) {
@@ -3834,7 +3991,7 @@ function showArrivalScenery() {
       return;
     }
     if (pending) return;
-    if (reduced || G.player.moving || cameraInput ||
+    if (reduced || (!trip.fromMap && (G.player.moving || cameraInput)) ||
         real.underwater || G.sys.world?.indoorCamera || G.player.ride || G.player.deck) return endArrival();
     // Even a cached destination needs a painted loading cue. The first
     // update can occur in the same long task as the destination change.

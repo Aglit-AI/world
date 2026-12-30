@@ -1,3 +1,10 @@
+import {industrialNorth} from './dogpatchNorth.js';
+import * as T from 'three';
+import {box as contact} from '../climb/solids.js';
+import {thirdStops} from './muniStops.js';
+import {officePair} from './officeLobby.js';
+import {finishBatch} from './sfOfficePanes.js';
+import {surface} from './campusMasonry.js';
 // 1395 22nd St, one complex. © OpenStreetMap contributors ODbL, way
 // 1034697188, entrance 9531523644 and stand nodes 14135813039/14135848380.
 // Min Design, Bruce Damonte views 02/03: https://mindesignco.com/project/22nd-street-building/
@@ -9,6 +16,13 @@ const white='#e5e7e6',steel='#515965',dark='#252e36',wood='#ad642e',yellow='#e7b
 const lights=['#527080','#39586b','#749498','#47697c'];
 export function apply(data,frame,key,i,j){
   if(i!==2621||j!==6333)return;
+  // Informational signs on the sidewalk side of Third, off the tracks.
+  for(const [i,lat,lon] of [[1,37.768182,-122.3890658],[2,37.7642384,-122.3886908],[3,37.7603846,-122.3884068]]){
+    const [x,z]=frame.position(lat,lon);
+    data.cells.get(key(x,z))?.sites.push({kind:'monument',x:x-1.05,z,i,draw:thirdMarker});
+  }
+  bakehouse(data,frame);
+  industrialNorth(data,frame);
   dogpatch(data,frame,key);
   const [a,c]=frame.position(37.7575,-122.3948);
   const matches=[];
@@ -626,4 +640,82 @@ function parkWalk({x,z},ground,{box,quad}){
       }
     }
   }
+}
+
+// Neighbor Bakehouse, 2343 Third. Match the short west storefront of
+// the shared building only. The rest of this block has other tenants.
+// https://www.theinfatuation.com/san-francisco/reviews/neighbor-bakehouse
+function bakehouse(data,frame){
+  const [a,b]=frame.position(37.759657,-122.3881);
+  for(const cell of data.cells.values())for(const h of cell.houses){
+    if(h.lift||h.part||h.authored||h.campusArt||h.model||h.rim.length!==1)continue;
+    const r=h.rim[0];
+    const edge=r.findIndex(([x,z],i)=>{
+      const [u,v]=r[(i+1)%r.length];
+      return Math.hypot(x-a+10.2,z-b-10.1)<.85&&Math.hypot(u-a+10.7,v-b-2.6)<.85;
+    });
+    if(edge<0)continue;
+    const [x,z]=r[edge],[u,v]=r[(edge+1)%r.length];
+    const anchor={x:(x+u)/2,z:(z+v)/2};
+    const name='Neighbor Bakehouse',entryId='sf-neighbor-bakehouse';
+    Object.assign(h,{name,anchor,levels:1,shape:'flat',height:5,pitched:false,tiered:true,unknown:false,
+      colour:'#d3cab7',campusArt:{edge,entryId,approach:3,streetEdges:new Set([edge]),drawElevation:bakeryFront,wall(){}}});
+    if(!data.names.some(([n])=>n===name))data.names.push([name,anchor.x,anchor.z,true]);
+    return;
+  }
+}
+function bakeryFront(b,kit){
+  if(kit.i!==b.campusArt.edge)return false;
+  const {x,z,u,v,l,base,top,quad,signs,parent}=kit,dx=(u-x)/l,dz=(v-z)/l;
+  const {p,band}=surface(x,z,dx,dz,kit),m=l/2,ink='#283633',cream='#efe3cc';
+  const sill=base+.075,head=sill+3.105;
+  const glass=finishBatch(kit,b.campusArt.entryId);
+  for(const [lo,hi] of [[0,m-.96],[m+.96,l]]){
+    const a=(lo+hi)/2;
+    band(a,sill+.27,0,hi-lo,.54,.18,ink);
+    glass.face(lo,p(lo,sill+.54,0),p(lo,head,0),p(hi,head,0),p(hi,sill+.54,0));
+    for(const t of [lo,a,hi])band(t,(sill+head)/2,.015,.085,head-sill,.13,ink);
+  }
+  glass.mount();
+  quad(p(0,base-8,0),p(0,sill,0),p(l,sill,0),p(l,base-8,0),ink);
+  band(m,(head+top)/2,0,l,top-head,.2,cream);
+  band(m,head+.13,.52,l,.14,1.14,ink);
+  band(m,head+.03,1.05,l,.13,.085,'#c99254');
+  const entry={...b.anchor,normal:Math.atan2(dz,-dx),id:b.campusArt.entryId,shopName:b.name,
+    primary:true,unit:true,bakery:true,left:-m+.09,right:m-.09,depth:8.45,tint:ink};
+  b.doors.push(officePair(parent,entry,sill,true));
+  signs.push({name:b.name,theme:{tint:ink},plaque:head+.87,
+    front:{a:entry.x,c:entry.z,nx:dz,nz:-dx,l:5.9}});
+  return true;
+}
+
+function thirdMarker({x,z,i},ground,{box,parent},store,offset){
+  const y=ground(x,z);
+  if(!Number.isFinite(y))return;
+  const paint='#344449',yaw=Math.PI/2-.075;
+  box(x,y+1.54,z,.106,3.08,.106,yaw,paint);
+  box(x,y+.18,z,.25,.36,.25,yaw,paint);
+  box(x,y+2.54,z,1.44,1.04,.1,yaw,paint);
+  if(store&&offset){
+    store.add(contact(x+offset.x,z+offset.z,.13,.13,yaw,offset.y+y,offset.y+y+2.03,'smooth'));
+    store.add(contact(x+offset.x,z+offset.z,.72,.06,yaw,offset.y+y+2.02,offset.y+y+3.06,'smooth'));
+  }
+  if(!parent||typeof document==='undefined')return;
+  const canvas=document.createElement('canvas');canvas.width=560;canvas.height=400;
+  const g=canvas.getContext('2d');
+  g.fillStyle='#f6f4ec';g.fillRect(0,0,560,400);
+  g.fillStyle='#a32d32';g.fillRect(0,0,560,92);
+  g.fillStyle='white';g.font='bold 58px sans-serif';g.fillText('T   Third Street',22,66);
+  g.fillStyle='#19292e';g.font='bold 44px sans-serif';g.fillText(thirdStops[i][2],20,158,520);
+  g.font='32px sans-serif';
+  for(const [j,dir] of [[-1,'Chinatown'],[1,'Sunnydale']]){
+    const v=j<0?228:332;
+    g.fillStyle='#913538';g.fillText(dir,20,v);
+    g.fillStyle='#19292e';g.fillText(thirdStops[i+j][2],20,v+39,520);
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const mat=new T.MeshBasicMaterial({map});
+  mat.addEventListener('dispose',()=>map.dispose());
+  const panel=new T.Mesh(new T.PlaneGeometry(1.39,1),mat);
+  panel.rotation.y=yaw;panel.position.set(x+.056,y+2.54,z+.004);parent.add(panel);
 }

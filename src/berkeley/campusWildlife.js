@@ -287,13 +287,19 @@ function nearby(list,x,z,range,count){
 // Check indoor space along the whole route in every district. The extra
 // tree, step and door checks are specific to the north campus survey.
 export function campusRange(frame,roads,buildings,onSteps,ground){
-  return (q,start,end,pad=.42)=>{
+  return (q,start,end,pad=.42,distributed=false)=>{
     const {x,z,dx,dz}=q;
     const north=frame.home&&x>=-265&&x<=65&&z>=-260&&z<=-60;
     const n=Math.ceil((end-start)/.42)||1;
     for(let i=0;i<=n;i++){
       const t=start+(end-start)*i/n,u=x+dx*t,v=z+dz*t;
       if(roads.indoorHabitat(u,v,ground(u,v),pad))return false;
+      // Survey routes can cross a narrow plaza between their endpoints.
+      // Authored residents retain their dedicated route and door checks.
+      if(distributed){
+        const surface=roads.surface(u,v);
+        if(surface==='hard'||surface==='court'||surface==='water'||roads.fishingWater(u,v,true))return false;
+      }
       if(!north)continue;
       if(!roads.campusTreeFits(u,v,pad)||onSteps(u,v)||
          onSteps(u+dz*pad,v-dx*pad)||onSteps(u-dz*pad,v+dx*pad)||

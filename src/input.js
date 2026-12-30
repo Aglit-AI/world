@@ -426,12 +426,13 @@ export function update(dt) {
     } else lastSprintTap = now;
   }
   it.sprint = it.boost || sprintLatched || (held('sprint') && !consumeDash);
-  if (onFoot && !it.sprint && len > 0) {
-    // Plain WASD and arrows walk. Hold comma to jog. Keep the inner
-    // half of each analog stick for walking, including diagonals.
+  // WASD and arrows jog by default. Comma opts into the same slow
+  // walk as a half-tilted stick without changing sprint or dash.
+  const slowWalk = keyboardMove && keys.Comma;
+  if (onFoot && !it.sprint && len > 0 && (!keyboardMove || slowWalk)) {
     const walk = 1.2 / C.WALK_SPEED;
     const amount = Math.min(1, len);
-    const pace = keyboardMove && !keys.Comma ? walk * amount : amount <= 0.5
+    const pace = slowWalk ? walk * amount : amount <= 0.5
       ? 2 * amount * walk : walk + (2 * amount - 1) * (1 - walk);
     it.moveX *= pace / amount;
     it.moveZ *= pace / amount;
@@ -461,6 +462,14 @@ export function update(dt) {
 
   it.device = lastDevice;
   it.pointerLocked = locked;
+  // Consume every device normally, then discard commands during map travel.
+  // This drains taps and deltas without pausing the world streaming loop.
+  if (G.sys.mapTravelLocked) {
+    clearIntentEdges(it);
+    it.moveX = it.moveZ = it.aimX = it.aimY = it.attackHeldT = 0;
+    it.jumpHeld = it.attackHeld = it.dropHeld = it.sprint = it.boost = false;
+    releaseAll();
+  }
 }
 
 /** Clear the one-frame fields. Called last thing each frame. */

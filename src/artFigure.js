@@ -218,6 +218,25 @@ async function build(entry, kit) {
       return (await import('./berkeley/anthropicOffice.js')).orbital({...site,ring:[]},ground,kit);
     case 'sf-pierpoint-ichiren':
       return (await import('./berkeley/anthropicOffice.js')).ichiren(point,block,(x,z)=>[x,0,z],kit);
+    case 'ucla-black-experience': {
+      const {blackExperience}=await import('./berkeley/ackermanEast.js');
+      return blackExperience(T,parent,0,0,0,true);
+    }
+    case 'ucla-baca-tierra': {
+      const {tierra}=await import('./berkeley/ackermanEast.js');
+      parent.rotation.y=Math.PI;
+      return tierra(T,parent,0,0,0,true);
+    }
+    case 'stanford-lathrop-lasuen': {
+      const {lasuenSculpture}=await import('./berkeley/visits/q18153439_2632_6352.js');
+      parent.rotation.y=-.262;
+      return lasuenSculpture(T,parent,0,0,0);
+    }
+    case 'stanford-sima': {
+      const {carveSima}=await import('./berkeley/visits/mcmurtry_2631_6352.js');
+      parent.rotation.y=-.25846;
+      return carveSima(T,parent,0,0,true);
+    }
     case 'ucla-powell-owl': {
       const {carvePowell}=await import('./berkeley/visits/q4405663_2801_6540.js');
       parent.rotation.y=Math.PI;

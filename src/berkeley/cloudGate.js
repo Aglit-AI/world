@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {G} from '../core.js';
 import {millenniumHall} from './millenniumHall.js';
 import {box as solid} from '../climb/solids.js';
 
@@ -223,8 +224,44 @@ function grainger(x,z,ground,kit,store,offset){
   // The two accessible turns wrap around the sides of the ramp. At the
   // stairs the slab begins exactly at the last riser. No face below a tread.
   function inner(b){return b<flight?toe:b<30?E+3:E}
-  function apronY(a,b){
-    return -rise-finish*(1-T.MathUtils.clamp(Math.min(outer-a,end-b)/blend,0,1));
+  // The adjacent terrain vertices can already be in the DEM transition.
+  // Sample the actual mounted perimeter on each bake, independently north
+  // and south. Hold the six rises, both ramp toes and the roof datum fixed.
+  // The last 4 mm keep the finish clear of coincident flat terrain.
+  const xs=[E,toe,E+3,outer-blend,outer],bs=[0,flight,30,end-blend,end];
+  function subdivide(axis){
+    const out=[axis[0]];
+    for(let i=1;i<axis.length;i++){
+      const l=axis[i-1],r=axis[i],n=Math.ceil((r-l)/1.25);
+      for(let j=1;j<n;j++)out.push(l+(r-l)*j/n);
+      out.push(r);
+    }
+    return out;
+  }
+  const east=subdivide(xs),south=subdivide(bs);
+  const profile=side=>south.map(b=>east.map(a=>{
+    const inset=Math.min(outer-a,end-b);
+    if(inset>=blend)return -rise;
+    const seam=ground(x+a,z+side*b)-base+.004;
+    return T.MathUtils.lerp(seam,-rise,inset/blend);
+  }));
+  const northPad=profile(-1),southPad=profile(1);
+  function cell(axis,q){
+    let lo=0,hi=axis.length-1;
+    while(hi-lo>1){
+      const m=(lo+hi)>>1;
+      if(axis[m]<=q)lo=m;else hi=m;
+    }
+    return lo;
+  }
+  // Match the NW-SE diagonal used by panel in unsigned local coordinates.
+  function apronY(a,b,side){
+    if(a<=outer-blend&&b<=end-blend)return -rise;
+    const i=cell(east,a),j=cell(south,b),pad=side<0?northPad:southPad;
+    const u=(a-east[i])/(east[i+1]-east[i]),v=(b-south[j])/(south[j+1]-south[j]);
+    const tl=pad[j][i],br=pad[j+1][i+1];
+    return v>=u?tl*(1-v)+pad[j+1][i]*(v-u)+br*u:
+      tl*(1-u)+pad[j][i+1]*(u-v)+br*v;
   }
   parent.userData.graingerWalk=(px,pz)=>{
     const a=px-x,b=Math.abs(pz-z);
@@ -247,16 +284,286 @@ function grainger(x,z,ground,kit,store,offset){
     barrier(W+.25,center,.5,D-half,1.06,low);
   }
   const hall=millenniumHall(x+W+.29,z,base,base+low,kit,store,offset,bay);
+  // McCormick Tribune Plaza, west return to the single Millennium Hall
+  // threshold. Retain the 3.8 x 1.7 m level pad and both real leaf sweeps.
+  // SCALA+MANA /millennium-hall; paving modules and tie-in lengths inferred.
+  const sill=hall.door,level=sill.y-base;
+  const lip=1.7,apronHalf=1.9,edgeWidth=D+2.55,reach=4.25;
+  // u west from the door, v south. The last grid row meets the terrain
+  // independently on three sides. Never stack triangles over the level pad.
+  const us=[.10,.31,1,lip,2.55,3.4,reach];
+  // Carry the sill course along both stone wings. Ease to the park
+  // before the end walls stop, then follow grade around each corner.
+  const northSouth=[.95,apronHalf,2.625,3.35];
+  for(let j=4;j<=30;j++)northSouth.push(j*.95);
+  northSouth.push(D-2.55,D-1.7,D-.85,D,D+.85,D+1.7,edgeWidth);
+  const vs=[...northSouth.map(v=>-v).reverse(),0,...northSouth];
+  const elevations=us.map(u=>vs.map(v=>{
+    const fade=Math.min(1,Math.max(0,(u-lip)/(reach-lip),(Math.abs(v)-(D-2.55))/2.55));
+    if(!fade)return level;
+    return T.MathUtils.lerp(level,ground(sill.x-u,sill.z+v)-base+.004,fade);
+  }));
+  const landing=[],joints=[],faces=[],tones=[];
+  for(let i=0;i<us.length;i++)for(let j=0;j<vs.length;j++){
+    const u=us[i],v=vs[j],n=i*vs.length+j;
+    landing.push(sill.x-x-u,elevations[i][j],v);
+    joints.push(u/8.5,(v+apronHalf)/1.9);
+    // Cooler stone at the two grade crossings, on the same triangles.
+    const band=Math.abs(Math.abs(v)-D)<=.86;
+    tones.push(band ? .74:1,band ? .79:1,band ? .83:1);
+    if(i===0||j===0||u<=lip&&Math.abs((v+vs[j-1])/2)<apronHalf)continue;
+    const k=n-vs.length-1;
+    faces.push(k,n-1,n,k,n,k+1);
+  }
+  // PBC Chicago, McCormick Tribune Ice Skating Rink, 200 x 80 ft.
+  // Leave the entire middle free for seasonal use. Inferred offsets.
+  // Three disjoint fields share both end seams with the Hall strip.
+  const innerEnd=D-.85,west=reach+46*.85,insideWest=west-3.4;
+  function course(u0,u1,v0,v1,nu,nv,cross){
+    const axis=(a,b,n)=>Array.from({length:n+1},(_,k)=>k===n?b:a+(b-a)*k/n);
+    const xs=axis(u0,u1,nu),zs=axis(v0,v1,nv);
+    const start=landing.length/3,stride=nv+1,heights=[];
+    for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+      const u=xs[i],v=zs[j],k=start+i*stride+j;
+      const across=cross?u-insideWest:Math.abs(v)-innerEnd;
+      const along=cross?v:u-reach;
+      // Four warm courses, darker granite margins and transverse joint
+      // bands at the Michigan turns. Keep the drain on the Hall side.
+      joints.push((5.1+across)/8.5,along/1.9);
+      const turn=!cross&&u>=insideWest-.001;
+      tones.push(turn ? .78:1,turn ? .82:1,turn ? .87:1);
+      const margin=Math.min(across,3.4-across);
+      const ramp=Math.min(1,Math.max(0,margin/.85),
+        cross?Math.min(v-v0,v1-v)/.85:(u-reach)/.85);
+      const y=ground(sill.x-u,sill.z+v)-base+.004+.018*ramp;
+      heights.push(y);
+      landing.push(sill.x-x-u,y,v);
+      if(i&&j)faces.push(k-stride-1,k-1,k,k-stride-1,k,k-stride);
+    }
+    return (u,v)=>{
+      const i=cell(xs,u),j=cell(zs,v),k=i*stride+j;
+      const r=(u-xs[i])/(xs[i+1]-xs[i]),t=(v-zs[j])/(zs[j+1]-zs[j]);
+      const a=heights[k],b=heights[k+stride],c=heights[k+stride+1],d=heights[k+1];
+      return base+(r>=t?a*(1-r)+b*(r-t)+c*t:a*(1-t)+d*(t-r)+c*r);
+    };
+  }
+  const northRun=course(reach,west,-edgeWidth,-innerEnd,92,4,false);
+  const southRun=course(reach,west,innerEnd,edgeWidth,92,4,false);
+  const westRun=course(insideWest,west,-innerEnd,innerEnd,8,80,true);
+  function rinkReturn(px,pz){
+    const u=sill.x-px,v=pz-sill.z;
+    if(u<=reach||u>west||Math.abs(v)>edgeWidth)return;
+    if(v<=-innerEnd)return northRun(u,v);
+    if(v>=innerEnd)return southRun(u,v);
+    if(u>=insideWest)return westRun(u,v);
+  }
+  // © OpenStreetMap contributors, kerb 765441651, sidewalk 914504810.
+  // Lowered nodes 7131957880 and 258922812 bound this park-side block.
+  // Stop on their landings. Roadway and crosswalk stripes stay street-owned.
+  const avenueEnd=edgeWidth+3.4,northKerb=-51.14,southKerb=53.18;
+  const kerbOffset=v=>v< -9.7?70.77-.70*(v-northKerb)/41.44:
+    v<25.53?70.07-.77*(v+9.7)/35.23:69.30-.59*(v-25.53)/27.65;
+  const rows=[northKerb,northKerb+.65,northKerb+1.3];
+  for(let j=1;j<16;j++)rows.push(northKerb+1.3+(-avenueEnd-northKerb-1.3)*j/16);
+  for(let j=0;j<=8;j++)rows.push(-avenueEnd+j*.85);
+  for(let j=1;j<80;j++)rows.push(-innerEnd+2*innerEnd*j/80);
+  for(let j=0;j<=8;j++)rows.push(innerEnd+j*.85);
+  for(let j=1;j<18;j++)rows.push(avenueEnd+(southKerb-1.3-avenueEnd)*j/18);
+  rows.push(southKerb-1.3,southKerb-.65,southKerb);
+  const curbAt=v=>kerbOffset(v)-(x-sill.x);
+  const fractions=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,.966,1];
+  // Inferred detectable warning modules use a spare part of the same
+  // atlas. Split UVs only. Each triangle still has exactly one top.
+  const warningFaces=[],warningCells=[];
+  function warningTile(k){
+    const w=landing.length/3;
+    const lo=(k-first)%stride===stride-1?721:658;
+    const hi=lo===721?754:721;
+    for(const id of [k-stride-1,k-stride,k,k-1]){
+      landing.push(landing[3*id],landing[3*id+1],landing[3*id+2]);
+      tones.push(1,1,1);
+    }
+    joints.push(lo/1280,.01,hi/1280,.01,hi/1280,.51,lo/1280,.51);
+    warningFaces.push(w,w+1,w+2,w,w+2,w+3);
+  }
+  const stride=fractions.length,first=landing.length/3,heights=[];
+  for(let j=0;j<rows.length;j++){
+    const v=rows[j],span=curbAt(v)-west;
+    const toEnd=Math.min(v-northKerb,southKerb-v);
+    const taper=T.MathUtils.clamp((toEnd-1.3)/4.8,0,1);
+    const corner=Math.abs(v)>=innerEnd&&Math.abs(v)<=edgeWidth;
+    const joint=corner?(v<0?northRun:southRun)(west,v)-base:
+      ground(sill.x-west,sill.z+v)-base+.004;
+    const edgeRise=joint-(ground(sill.x-west,sill.z+v)-base);
+    for(let i=0;i<stride;i++){
+      const f=fractions[i],u=west+span*f,k=first+j*stride+i;
+      // Broad shallow transition on the park side. End tapers hand back
+      // to terrain. Keep the narrow street edge visually distinct.
+      const rise=T.MathUtils.lerp(edgeRise,.004+.096*taper,Math.min(1,f/.5));
+      const y=i?ground(sill.x-u,sill.z+v)-base+rise:joint;
+      heights.push(y);
+      landing.push(sill.x-x-u,y,v);
+      joints.push((5.1+3.4*f)/8.5,(v+innerEnd)/1.9);
+      const entry=Math.abs(v+16.67)<1.6||Math.abs(v-17.72)<1.6;
+      const tint=i>=stride-2 ? .62:corner||entry ? 1:.84;
+      tones.push(tint,tint,tint);
+      if(i&&j){
+        const warning=(j<=2||j>=rows.length-2)&&i>=stride-2;
+        if(!warning)faces.push(k-stride-1,k-stride,k,k-stride-1,k,k-1);
+        else warningCells.push(k);
+      }
+    }
+  }
+  for(const k of warningCells)warningTile(k);
+  faces.push(...warningFaces);
+  // Join the top to grade with a vertical granite face. The low curb
+  // is a step in the surface query, never a climb wall or hidden rail.
+  const rim=landing.length/3;
+  for(let j=0;j<rows.length;j++){
+    const v=rows[j],u=curbAt(v),k=rim+2*j;
+    landing.push(sill.x-x-u,heights[(j+1)*stride-1],v,
+      sill.x-x-u,ground(sill.x-u,sill.z+v)-base-.025,v);
+    joints.push(5.95/8.5,v/1.9,5.82/8.5,v/1.9);
+    tones.push(.63,.64,.65,.38,.39,.4);
+    if(j)faces.push(k-2,k-1,k,k,k-1,k+1);
+  }
+  function avenueAt(px,pz){
+    const u=sill.x-px,v=pz-sill.z;
+    if(u<west||v<northKerb||v>southKerb)return;
+    const j=cell(rows,v),t=(v-rows[j])/(rows[j+1]-rows[j]);
+    const a=curbAt(rows[j])-west,b=curbAt(rows[j+1])-west;
+    const d=u-west,i=cell(fractions,d/((1-t)*a+t*b)),k=j*stride+i;
+    const f=fractions[i],delta=fractions[i+1]-f;
+    if(d>(1-t)*a+t*b)return;
+    // Horizontal widths differ across each trapezoid. Solve for the
+    // vertex weight in metres against the exact emitted diagonal.
+    const dx=d-f*((1-t)*a+t*b);
+    const r=(dx-t*delta*b)/(delta*a);
+    if(r>=0)return base+(1-t-r)*heights[k]+r*heights[k+1]+t*heights[k+stride+1];
+    const q=dx/(delta*b);
+    return base+(1-t)*heights[k]+(t-q)*heights[k+stride]+q*heights[k+stride+1];
+  }
+  const pad=new T.BufferGeometry();
+  pad.setAttribute('position',new T.Float32BufferAttribute(landing,3));
+  pad.setAttribute('uv',new T.Float32BufferAttribute(joints,2));
+  pad.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  pad.setIndex(faces);pad.computeVertexNormals();
+  // Warm honed paving with aggregate, thin dark joints and worn edges.
+  const surface=document.createElement('canvas');
+  surface.width=1280;surface.height=256;
+  const brush=surface.getContext('2d');
+  brush.fillStyle='#766e63';brush.fillRect(0,0,768,256);
+  let grit=42046089;
+  const speck=()=>((grit=(Math.imul(grit,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<6;i++)for(let j=0;j<2;j++){
+    brush.fillStyle='#c9bdab';brush.fillRect(i*128+.45,j*128+.45,127.1,127.1);
+    brush.fillStyle=i===4?'#918c84':i%2===j?'#aea697':'#b0a89b';brush.fillRect(i*128+1,j*128+1,126,126);
+  }
+  for(let i=0;i<16200;i++){
+    brush.fillStyle=speck()<.5?'#423d3324':'#fff5df41';
+    brush.fillRect(768*speck(),256*speck(),1.15,1.15);
+  }
+  // Flush slotted channel at the rink edge. No raised lip or decal.
+  brush.fillStyle='#696b69';brush.fillRect(505,0,14,256);
+  brush.fillStyle='#c2c2ba';brush.fillRect(506,0,1,256);
+  brush.fillStyle='#373b3a';
+  for(let j=0;j<32;j++)brush.fillRect(508,j*8+1,9,4);
+  // Separate atlas panel for the return paths. Honed granite borders,
+  // exposed aggregate centre and narrow brass-coloured dividing fillet.
+  brush.fillStyle='#635f58';brush.fillRect(768,0,512,256);
+  for(let col=0;col<4;col++)for(let row=0;row<2;row++){
+    const l=768+128*col,t=row*128;
+    brush.fillStyle='#d4ccba';brush.fillRect(l+.6,t+.6,126.8,126.8);
+    brush.fillStyle=col===0||col===3?'#8d8b83':row===col-1?'#bab2a3':'#b6ad9f';
+    brush.fillRect(l+1.5,t+1.5,125,125);
+  }
+  for(const l of [896,1152]){
+    brush.fillStyle='#a4885c';brush.fillRect(l-2,0,4,256);
+    brush.fillStyle='#dac59b';brush.fillRect(l-1,0,1,256);
+  }
+  for(let i=0;i<10800;i++){
+    brush.fillStyle=speck()<.5?'#423d3324':'#fff5df41';
+    brush.fillRect(768+512*speck(),256*speck(),1.15,1.15);
+  }
+  // Tactile paving, ochre and raised-dot shading inferred. The Hall
+  // apron ends at texel 640, the return panel starts at 768.
+  brush.fillStyle='#b78a4c';brush.fillRect(650,0,112,256);
+  for(let i=0;i<12;i++)for(let j=0;j<26;j++){
+    const l=662+8*i,t=9+10*j;
+    brush.fillStyle='#865c30';brush.beginPath();brush.arc(l,t,2.9,0,Math.PI*2);brush.fill();
+    brush.fillStyle='#e2b976';brush.beginPath();brush.arc(l-.6,t-.9,2.2,0,Math.PI*2);brush.fill();
+  }
+  const stoneMap=new T.CanvasTexture(surface);
+  stoneMap.wrapS=stoneMap.wrapT=T.RepeatWrapping;
+  stoneMap.anisotropy=4;stoneMap.colorSpace=T.SRGBColorSpace;
+  const landingMat=lighting.receive(new T.MeshLambertMaterial({map:stoneMap,vertexColors:true}));
+  landingMat.addEventListener('dispose',()=>stoneMap.dispose());
+  add('McCormick Tribune Plaza · rink walks',pad,landingMat);
+  // Rink-facing rest stops against solid wing masonry only. Inferred
+  // placement, outside the operable frontage and corner crossing bands.
+  for(const sign of [-1,1])for(const distance of [16.15,24.7]){
+    const v=sign*distance,a=sill.x-x-.82;
+    for(const side of [-1,1]){
+      block(a,level+.17,v+side*1.02,.46,.34,.22,stone);
+      block(a,level+.36,v+side*1.02,.42,.04,.18,iron);
+    }
+    block(a,level+.425,v,.58,.09,2.78,cap);
+    fixed(a,v,.58,2.78,level,level+.47);
+    if(!offset)continue;
+    const access={get inside(){
+      const actor=G.player,p=actor?.pos;
+      if(!p||Math.abs(p.y-offset.y-sill.y)>.24)return false;
+      const along=p.z-offset.z-sill.z-v,front=offset.x+x+a-p.x;
+      if(Math.abs(along)>1.39)return false;
+      if(actor.seat?.bench)return Math.abs(front)<.24;
+      return front>=.34+(actor.shape?.r??.4)&&front<=1.46;
+    }};
+    kit.addBench(parent,new T.Matrix4().makeRotationY(-Math.PI/2)
+      .scale(new T.Vector3(1,.47/.52,1)).setPosition(x+a,sill.y,sill.z+v),offset,access);
+  }
+  const originalFloor=hall.lowerAt;
+  hall.lowerAt=(px,pz)=>{
+    const existing=originalFloor.call(hall,px,pz);
+    // Keep the original probes behind the facade, but sample the new
+    // sloping shoulders ahead of glass instead of the old .31 m margin.
+    const u=sill.x-px,v=pz-sill.z;
+    if(u<us[0]||u>reach||Math.abs(v)>edgeWidth||
+      u<=lip&&Math.abs(v)<=apronHalf||!offset||!G.player?.pos||
+      G.player.pos.y-offset.y>=base-1.95)return existing;
+    const i=cell(us,u),j=cell(vs,v);
+    const r=(u-us[i])/(us[i+1]-us[i]),t=(v-vs[j])/(vs[j+1]-vs[j]);
+    const h=elevations[i],next=elevations[i+1];
+    // Same lower-left to upper-right diagonal as the emitted faces.
+    return base+(r>=t?h[j]*(1-r)+next[j]*(r-t)+next[j+1]*t:
+      h[j]*(1-t)+h[j+1]*(t-r)+next[j+1]*r);
+  };
+  // The Hall belongs to an art block, not a house. Publish one mounted
+  // outside marker in district coordinates. The inside plan already
+  // names this same paired opening at (0,0) on rink level 1.
+  if(store&&offset){
+    const entries=parent.userData.miniDoorways??=[];
+    if(!entries.some(d=>Math.hypot(d.x-sill.x,d.z-sill.z)<.02))
+      entries.push({x:sill.x,z:sill.z,normal:sill.normal,width:sill.length});
+  }
   // Share the mounted study lifecycle without enlarging indoor membership.
   // campusWalk checks the deck and ramp first, then mounted walkAt owners.
   function approach(px,pz){
     const a=px-x,b=Math.abs(pz-z);
-    if(b<=end&&a>=(b===flight?toe:inner(b))&&a<=outer)return base+apronY(a,b);
+    if(b<=end&&a>=(b===flight?toe:inner(b))&&a<=outer)return base+apronY(a,b,pz-z);
   }
-  hall.walkAt=approach;
+  // The outer return can climb above the under-deck feet cutoff.
+  // Its footprint is wholly west of the upper deck and restaurant.
+  hall.walkAt=(px,pz)=>rinkReturn(px,pz)??avenueAt(px,pz)??approach(px,pz);
   hall.outdoorTitleAt=(px,pz,feet)=>{
+    const walk=rinkReturn(px,pz);
+    if(walk!=null&&feet>=walk-.35&&feet<=walk+2.4)return 'McCormick Tribune Plaza';
+    const avenue=avenueAt(px,pz);
+    if(avenue!=null&&feet>=avenue-.35&&feet<=avenue+2.4)return 'Michigan Avenue';
     const h=approach(px,pz);
     if(h!=null&&feet>=h-.35&&feet<=h+2.4)return 'Chase Promenade Central';
+    const u=sill.x-px;
+    if(u>=.31&&u<=reach&&Math.abs(pz-sill.z)<=edgeWidth&&
+      feet>=sill.y-.45&&feet<=sill.y+2.4)return 'McCormick Tribune Plaza';
   };
   if(store&&offset)parent.userData.rinkHall=hall;
 
@@ -267,14 +574,15 @@ function grainger(x,z,ground,kit,store,offset){
     const corners=[[l,n],[l,s],[r,s],[r,n]];
     for(const k of (side===1?[0,1,2,0,2,3]:[0,2,1,0,3,2])){
       const [a,b]=corners[k];
-      vertices.push(a,apronY(a,b),side*b);
+      vertices.push(a,apronY(a,b,side),side*b);
       texels.push((a-E)/6,side*b/6);
     }
   }
   for(const side of [-1,1]){
-    for(const [n,s] of [[0,flight],[flight,30],[30,end-blend],[end-blend,end]]){
-      panel(inner(n),outer-blend,n,s,side);
-      panel(outer-blend,outer,n,s,side);
+    for(let j=0;j<south.length-1;j++){
+      const n=south[j],s=south[j+1],start=inner(n);
+      for(let i=0;i<east.length-1;i++)
+        if(east[i]>=start)panel(east[i],east[i+1],n,s,side);
     }
   }
   const apron=new T.BufferGeometry();
@@ -485,9 +793,20 @@ function grainger(x,z,ground,kit,store,offset){
     fixed(mid,s*(edge+.32),span,.64,0,.47);
     if(offset)for(let n=0;n<4;n++){
       const a=start+(n+.5)*span/4;
+      // Only the plaza side has a standing lane. Never offer the seat
+      // from inside the raised bed or the lower path around an end.
+      const access={get inside(){
+        const actor=G.player,p=actor?.pos;
+        if(!p||Math.abs(p.y-offset.y-base)>.24)return false;
+        const along=p.x-offset.x-x-a;
+        if(Math.abs(along)>span/8)return false;
+        const front=edge+.28-s*(p.z-offset.z-z);
+        if(actor.seat?.bench)return Math.abs(front)<.24;
+        return front>=.30+(actor.shape?.r??.4)&&front<=1.46;
+      }};
       kit.addBench(parent,new T.Matrix4().makeRotationY(s>0?Math.PI:0)
         .scale(new T.Vector3((span/4-.06)/2.78,.47/.52,1))
-        .setPosition(x+a,base,z+s*(edge+.28)),offset);
+        .setPosition(x+a,base,z+s*(edge+.28)),offset,access);
     }
     const depth=back-front,b=s*(back+front)/2;
     block(mid,.19,b,span-.48,.38,depth,0x554436);

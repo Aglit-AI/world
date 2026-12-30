@@ -286,6 +286,23 @@ function crosswalk({x,z,w,ux,uz,markings,paint,tactile,crosswalk:pattern},band){
   if(paint===false||markings==='no')return;
   // Compound OSM markings describe the border and interior separately.
   const styles=markings?.split(';');
+  // OSM dots and dashes run along both sides of the pedestrian path.
+  // Fit whole pairs between kerbs. Pitch and width are visual estimates.
+  if(markings==='dots'||markings==='dashes'){
+    const dots=markings==='dots',size=dots ? .16:.2;
+    const span=w-.5,count=Math.max(1,Math.round(span/(dots ? .72:1.2)));
+    const pitch=span/count,half=dots?size/2:pitch*.27;
+    for(const side of [-1,1]){
+      const u=x+ux*side*(halfWalk-size/2),v=z+uz*side*(halfWalk-size/2);
+      for(let i=0;i<count;i++){
+        const offset=(i+.5)*pitch-span/2;
+        const a=u+uz*offset,b=v-ux*offset;
+        band(a-uz*half,b+ux*half,a+uz*half,b-ux*half,
+          -ux*size,-uz*size,-ux*size,-uz*size,white);
+      }
+    }
+    return;
+  }
   const lines=styles?.includes('lines')||styles?.includes('ladder');
   const split=styles?.includes('zebra:double');
   if(lines){

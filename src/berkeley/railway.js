@@ -362,8 +362,11 @@ export function trains(scene,ground){
       const bias=!platform&&route?.byRun.has(run)?50:0;
       let distance=230,at;
       for(const seg of run.segments){
-        const d=Math.hypot(seg[0]-(nearby?platform.x:x),seg[1]-(nearby?platform.z:z))-bias;
-        if(d<distance){distance=d;at=seg[8]}
+        const [a,b,dx,dz]=seg,u=(nearby?platform.x:x)-a,v=(nearby?platform.z:z)-b;
+        const len=Math.hypot(dx,dz)||1;
+        const t=T.MathUtils.clamp((u*dx+v*dz)/(len*len),-.5,.5);
+        const d=Math.hypot(u-t*dx,v-t*dz)-bias;
+        if(d<distance){distance=d;at=seg[8]+t*len}
       }
       if(at!==undefined){
         const local=nearby&&distance<12;
@@ -380,16 +383,34 @@ export function trains(scene,ground){
         for(const r of candidate.byRun.keys())tried.add(r);
         continue;
       }
-      route=candidate;create(route.kind==='rail');
-      const s=route.byRun.get(run).at+at-run.low;
-      // A station POI can be on another tile, or at the far end of a
-      // long platform. Stop beside the viewpoint on the drawn rail.
-      if(local)route.platform={...platform,s:T.MathUtils.clamp(s,margin,route.length-margin)};
-      station=route.platform||route.stops.filter(p=>p.s>=margin&&p.s<=route.length-margin&&Math.abs(p.s-s)<55)
-        .sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s))[0];
-      position=station?.s??Math.max(margin,Math.min(route.length-margin,s));
+      // A line near the camera is not evidence of passenger service.
+      // Wait for enough connected track on both sides of an actual stop.
+      const big=candidate.kind==='rail',room=1.5*(big?26.18:13.8)+.6;
+      const s=candidate.byRun.get(run).at+at-run.low;
+      const fits=p=>p.s>=room&&p.s<=candidate.length-room;
+      const platformStop=local&&{...platform,s};
+      const origin=platformStop&&fits(platformStop)?platformStop:
+        candidate.stops.filter(p=>fits(p)&&Math.abs(p.s-s)<55)
+          .sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s))[0];
+      if(!origin){
+        if(!candidate.stops.length&&!platform)for(const r of candidate.byRun.keys())tried.add(r);
+        continue;
+      }
+      const part=section(candidate,origin.s),source=part.run.source;
+      if(source.tunnel)continue;
+      if(big&&api.reservedTrack){
+        const at=part.start+part.sign*(origin.s-part.at);
+        const seg=part.run.segments.find(q=>Math.abs(q[8]-at)<=Math.hypot(q[2],q[3])/2+.001);
+        if(!seg)continue;
+        const t=(at-seg[8])/(Math.hypot(seg[2],seg[3])||1);
+        if(api.reservedTrack(seg[0]+t*seg[2],seg[1]+t*seg[3]))continue;
+      }
+      route=candidate;create(big);
+      if(origin===platformStop)route.platform=origin;
+      station=origin;position=origin.s;
+      bodies.length=0;
       direction=position<route.length*.5?1:-1;
-      depart=clock+(local?30:station?18:7)+departureDelay();stop=nextStop();
+      depart=clock+(route.platform?30:18)+departureDelay();stop=nextStop();
       train.visible=true;train.userData.appeared=clock;return;
     }
     route=null;if(train)train.visible=false;

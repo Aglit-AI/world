@@ -35,8 +35,8 @@ export function fauna(roads,ground,origin,blocked,root){
     return surface!=='water'&&surface!=='hard'&&surface!=='snow'&&surface!=='court'&&
       !blocked(x,z)&&roads.clearSite(x,z,.51)&&!roads.indoorHabitat(x,z,ground(x,z),.51);
   }
-  function safe(q,kind){
-    return roads.campusRange(q,-q.reach,q.reach,kind==='butterfly'?.85:.42);
+  function safe(q,kind,distributed=true){
+    return roads.campusRange(q,-q.reach,q.reach,kind==='butterfly'?.85:.42,distributed);
   }
   function settle(p,x,z){
     // Stable small home ranges on a jittered grid. Test both ends before
@@ -67,7 +67,7 @@ export function fauna(roads,ground,origin,blocked,root){
   }
   function update(x,z,animals,campus,home,c){
     if(!root)return;
-    const revision=roads.habitatVersion()+(home&&campus ? roads.waterVersion+roads.maskVersion : 0);
+    const revision=roads.habitatVersion()+roads.waterVersion+roads.coverVersion+(home&&campus?roads.maskVersion:0);
     // Authored residents supplement both survey and live observation pools.
     for(const {id,name,routes} of campusResidents){
       let p=pools.get(id);
@@ -87,7 +87,7 @@ export function fauna(roads,ground,origin,blocked,root){
         pools.set(id,p);
       }
       if(p.revision!==revision){
-        for(const q of p.rows)q.unsafe=!safe(q,p.def.kind);
+        for(const q of p.rows)q.unsafe=!safe(q,p.def.kind,false);
         p.revision=revision;
       }
       p.rate=availability(p.def,c);

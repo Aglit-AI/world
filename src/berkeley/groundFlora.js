@@ -1,10 +1,21 @@
 // Regional vegetation is illustrative. Do not alter mapped plantings, collision or quest plants.
-import {inPuma} from './tiputini.js';
+import {inPuma,puma} from './tiputini.js';
 import {G,hash2} from '../core.js';
 import {plantCalendars,regionalPlants} from './plantCalendar.js';
 import {compactGraphics} from '../quality/index.js';
 import {inArea} from '../wildlife/distribution.js';
 import {illustrate} from '../wildlife/illustration.js';
+
+// Blake Fig. 1 places the Tiputini west and south of Puma. The envelope
+// limits sampling cost. Only a loaded freshwater edge establishes a bank.
+const bankTrees=new Set(['Bactris riparia','Cecropia latiloba','Cecropia membranacea']);
+function tiputiniBank(roads,x,z){
+  for(const [dx,dz] of [[6,0],[-6,0],[0,6],[0,-6]]){
+    const kind=roads.fishingWater(x+dx,z+dz,true);
+    if(kind==='stream'||kind==='lake')return true;
+  }
+  return false;
+}
 
 export function groundFlora(frame,roads,ground,origin,blocked,root){
   const plants=new Set(),max=compactGraphics?1:3;
@@ -58,6 +69,13 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
     const {x,z}=p,r=Math.max(p.r,p.clearance||0);
     if(roads.indoorHabitat(x,z,ground(x,z),r,true)||blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
     if(!['woods','grass','scrub','field'].includes(roads.surface(x,z)))return false;
+    if(p.tiputiniEdge){
+      if(!tiputiniBank(roads,x,z)||roads.surface(x,z)!=='woods')return false;
+      for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]]){
+        const h=ground(x+dx,z+dz);
+        if(!Number.isFinite(h)||Math.abs(h-ground(x,z))>1.2||roads.fishingWater(x+dx,z+dz,true))return false;
+      }
+    }
     // Check the edge of the rendered plant as well as its stem.
     const margin=r+.15;
     if(roads.surface(x-margin,z)==='hard'||roads.surface(x+margin,z)==='hard'||
@@ -91,7 +109,7 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
     p.r=Math.max(.15,(max.x-min.x+max.z-min.z)*.15);
     // Use the rotated crown's enclosing radius for regional path checks,
     // while retaining the original interaction reach at the stem.
-    if(!p.host&&profiles.length)p.clearance=Math.hypot(
+    if(!p.host&&(profiles.length||p.tiputiniEdge))p.clearance=Math.hypot(
       Math.max(Math.abs(min.x),Math.abs(max.x)),Math.max(Math.abs(min.z),Math.abs(max.z)));
     p.height=max.y-min.y;
     if(p.height>4&&roads.surface(p.x,p.z)!=='woods'){drop(p);return}
@@ -150,8 +168,11 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
       // Prefer different regional plants in neighbouring slots, retaining
       // a repeat if it is the only eligible growth form.
       const plot=inPuma(y,w);
+      const east=(w-puma[1])*111313,south=(puma[0]-y)*110574;
+      const station=Math.abs(east)<2100&&south> -1300&&south<2200;
+      const edge=station&&(east< -850||south>900)&&surface==='woods'&&tiputiniBank(roads,u,v);
       const region=!plot&&profiles.length?regionalPlants(profiles,y,w,month):null;
-      const nearby=plot||region?new Set([...plants].map(other=>other.e.num)):null;
+      const nearby=plot||region||edge?new Set([...plants].map(other=>other.e.num)):null;
       // Give a regionally supported species the first available slot.
       // Keep the broad pool for variety and for surfaces without a match.
       const preferLocal=region&&![...nearby].some(num=>region(num));
@@ -165,14 +186,21 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
         if(!weight||/tree/i.test(e.form)&&surface!=='woods')continue;
         // Regional records include cultivated plants and a canopy epiphyte.
         if(plot&&['Alpinia purpurata','Arachis pintoi','Aechmea zebrina','Coffea arabica'].includes(e.name))continue;
+        // Never drop a canopy tank onto the forest floor. Reserve at most
+        // one preferred bank slot, keeping the normal range and growth checks.
+        if(station&&e.amazon&&e.name==='Aechmea zebrina')continue;
+        const riparian=station&&e.amazon&&bankTrees.has(e.name);
+        if(riparian&&!edge&&(plot||e.name==='Bactris riparia'))continue;
         const local=region?.(e.num)||0;
         if(local)weight*=local;
         const draw=-Math.log(Math.max(1e-9,hash2(a,b,e.num)))/weight;
-        const rank=nearby?.has(e.num)?2:preferLocal&&!local?1:0;
+        const priority=edge&&riparian&&![...plants].some(other=>other.tiputiniEdge);
+        const rank=nearby?.has(e.num)?2:priority?-1:preferLocal&&!local?1:0;
         const s=nearby?rank+draw/(1+draw):draw;
         if(s<score){score=s;p.e=e}
       }
       if(!p.e)continue;
+      if(edge&&p.e.amazon&&bankTrees.has(p.e.name))p.tiputiniEdge=true;
       plants.add(p);grow(p).catch(()=>drop(p));
     }
   }

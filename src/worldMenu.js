@@ -19,6 +19,7 @@ const bloom = (color, petals) => '<g stroke="#396657" stroke-width="2"><path d="
     '<ellipse cx="24" cy="9" rx="' + (petals > 7 ? 3.3 : 5) + '" ry="7.5" transform="rotate(' + 360*i/petals + ' 24 17)"/>').join('') +
   '<circle cx="24" cy="17" r="5.7" fill="#efa83c"/></g>';
 const icons={
+Time:'<circle cx="24" cy="24" r="20" fill="#efc16e"/><circle cx="24" cy="24" r="16" fill="#fff9e8"/><path d="M24 8v3m0 26v3M8 24h3m26 0h3M24 15v9l8 5"/><circle cx="24" cy="24" r="2" fill="#d77d48"/>',
 Pencil:'<path d="m9 30-2 11 11-2 24-24-9-9zM28 11l9 9M9 30l9 9" stroke-width="3.5"/>',
 SaveName:'<path d="m8 24 11 11 21-23" stroke-width="4"/>',
 wild_daisy:bloom('#fff', 9), dandelion:bloom('#ffda50', 12),
@@ -110,7 +111,7 @@ export function hudActions() {
 
 export function mainMenu(showNPCs = false) {
   const entries = keys.filter(row => !hudKeys.includes(row));
-  entries.push(showNPCs ? ['My NPCs', 'npcs'] : ['Style', 'style']);
+  entries.push(showNPCs ? ['My NPCs', 'npcs'] : ['Style', 'style'], ['Time', 'time']);
   const tiles = entries.map(([label, action, key]) =>
     '<button type="button" class="world-tile" data-act="launch" data-arg="' + action + '"' +
     (key ? ' aria-keyshortcuts="' + key + '"' : '') + '>' + menuIcon(action === 'npcs' ? 'Character' : label) + msg('menu.' + action, label) +

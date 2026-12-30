@@ -244,7 +244,10 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
         box(...point(a,bottom-1.71,side*(v+.19)),bay-.29,.09,.085,yaw,brass);
       }
     }else if(j)box(x,bottom-H*.27,z,(W-lip)*1.94,H*.57,(D-lip)*1.94,yaw,frame);
-    if(wing||b.taiheAnnex)box(x,bottom-.16,z,2*W-.24,.19,2*D-.24,yaw,frame);
+    // 236453 / 236491. Return the upturned soffit to the actual
+    // bearing plate. The old .28 roof sample could end in open air.
+    const fittedCourt=wing||b.taiheAnnex,seat=.74
+    if(fittedCourt)box(x,bottom-.16,z,2*(W-seat),.19,2*(D-seat),yaw,frame);
     const edge=(side,t,s)=>{
       const u=W+((wing&&!j?drumW:ridge)-W)*s,v=D+((wing&&!j?drumD:0)-D)*s;
       const p=side===0?t*u:side===1?u:side===2?-t*u:-u;
@@ -260,7 +263,14 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
         const row=[];
         for(let r=0;r<=steps;r++)row.push(edge(side,t,r/steps));
         const [a,h,b]=row[0],[i,y,j]=edge(side,t,.28);
-        row.push([a,h-.12,b],[a,h-.31,b],[i,y-.35,j]);
+        if(fittedCourt){
+          // Side corners share the same plan point and plate underside.
+          // Keep every surveyed roof vertex and the climb sampler intact.
+          const U=W-seat,V=D-seat
+          const land=point(side===0?t*U:side===1?U:side===2?-t*U:-U,
+            bottom-.255,side===0?-V:side===1?t*V:side===2?V:-t*V)
+          row.push([a,h-.12,b],[a,h-.31,b],land)
+        }else row.push([a,h-.12,b],[a,h-.31,b],[i,y-.35,j]);
         return row;
       }
       let left=section(-1);
@@ -299,7 +309,23 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
   const bays=b.taiheWing?(l>30?9:3):Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
   at(l/2,wall-.28,l+.28,.54,.54,.18,beam);
   at(l/2,wall-.59,l+.2,.09,.58,.18,brass);
-  at(l/2,base+.19,l+.42,.52,.57,.15,'#b8ab9f');
+  // Only the matched side-court bodies. The existing projecting stone
+  // course ends 70 mm below base. Keep its cap level but seat each bay
+  // on the same local grade as the wall. Leave the entrance course alone.
+  if(b.taiheWing||b.taiheAnnex){
+    const bearing=(t,o)=>ground(x+dx*t+nx*o,z+dz*t+nz*o)
+    for(let i=0;i<bays;i++){
+      const a=i*step-(i===0?.21:0),c=(i+1)*step+(i===bays-1?.21:0)
+      let bottom=base-.07
+      if(typeof ground==='function'&&(!entry||i!==Math.floor(bays/2))){
+        for(const t of [a,(a+c)/2,c])for(const o of [-.135,.435]){
+          const g=bearing(t,o)
+          if(Number.isFinite(g))bottom=Math.min(bottom,g-.02)
+        }
+      }
+      at((a+c)/2,(bottom+base+.45)/2,c-a,base+.45-bottom,.57,.15,'#b8ab9f')
+    }
+  }else at(l/2,base+.19,l+.42,.52,.57,.15,'#b8ab9f');
   for(let i=0;i<=bays;i++){
     const t=i*step;
     at(t,(wall+base)/2,.26,wall-base,.33,.24,timber);

@@ -46,7 +46,7 @@ export const popularSights = [
 
   [51.41636, -116.21347, 'Lakeshore Trail · Lake Louise', 'Trails'],
   [48.56359, -123.47076, 'Butchart Gardens · Brentwood Bay', 'Gardens'],
-  [19.69228, -98.8435, 'Pyramid of the Sun · Teotihuacán', 'Sights'],
+  [19.69182488, -98.84497785, "Pyramid of the Sun · Teotihuacán", "Sights", "teotihuacan-sun", 72, 103],
   [-22.9682, -43.22593, 'Jardim Botânico · Rio de Janeiro', 'Gardens'],
   [-50.47105, -73.0574, 'Perito Moreno Glacier Walk · El Calafate', 'Trails'],
   [51.4791, -0.2928, 'Kew Gardens Palm House · London', 'Gardens'],
@@ -59,10 +59,10 @@ export const popularSights = [
   [31.64278, -8.00306, 'Jardin Majorelle · Marrakesh', 'Gardens'],
   [-33.95808, 18.41661, 'Platteklip Gorge Trail · Cape Town', 'Trails'],
   [12.9499, 77.58714, 'Lalbagh Glass House · Bengaluru', 'Gardens'],
-  [13.41213, 103.8619, 'Angkor Wat · Siem Reap', 'Sights'],
+  [13.41249641, 103.86289716, "Angkor Wat · Siem Reap", "Sights", "siem-reap-angkor-wat", 90, 96],
   [1.282, 103.86394, 'Supertree Grove · Singapore', 'Gardens'],
   [22.23693, 114.24323, 'Dragon’s Back Trail · Hong Kong', 'Trails'],
-  [35.71111, 139.79639, 'Kaminarimon Gate · Tokyo', 'Sights'],
+  [35.71164661, 139.79642576, "Kaminarimon Gate · Tokyo", "Sights", "tokyo-kaminarimon", 183, 100],
   [36.56238, 136.66218, 'Kenroku-en · Kanazawa', 'Gardens'],
   [35.01725, 135.672, 'Arashiyama Bamboo Grove · Kyoto', 'Trails'],
   [-33.89502, 151.27432, 'Bondi to Coogee Walk · Sydney', 'Trails'],
@@ -177,6 +177,36 @@ export const popularSights = [
   [39.063292, 127.251518, "Masikryong Resort · Wonsan · North Korea", "Sights"],
   [41.963371, 128.097572, "Paektu Falls Trail · Mount Paektu · North Korea", "Trails"],
   [41.799227, 128.324134, "Mount Paektu Museum · Samjiyon · North Korea", "Sights"],
+  // Pedestrian viewpoints, © OpenStreetMap contributors via OpenFreeMap
+  // 20261227_080001_pt. Camera heading and tilt in degrees.
+  [41.89042638, 12.4906233, "Colosseum · Rome", "Sights", "rome-colosseum", 100, 103],
+  [41.40309026, 2.1747639, "Sagrada Família · Barcelona", "Sights", "barcelona-sagrada-familia", 330, 116],
+  [52.51635356, 13.37879154, "Brandenburg Gate · Berlin", "Sights", "berlin-brandenburg-gate", 263, 100],
+  [51.50099671, -0.12361199, "Big Ben · London", "Sights", "london-big-ben", 247, 110],
+  [51.50723827, -0.0767502, "Tower Bridge · London", "Sights", "london-tower-bridge", 154, 99],
+  [51.17926321, -1.82479451, "Stonehenge · Wiltshire", "Sights", "wiltshire-stonehenge", 246, 95],
+  [43.72221858, 10.39662798, "Leaning Tower of Pisa · Pisa", "Sights", "pisa-leaning-tower", 358, 109],
+  [50.94131, 6.95676506, "Kölner Dom · Cologne", "Sights", "cologne-cathedral", 90, 110],
+  [41.00812025, 28.97899042, "Hagia Sophia · Istanbul", "Sights", "istanbul-hagia-sophia", 63, 105],
+  [37.97169136, 23.72594213, "Parthenon · Athens", "Sights", "athens-parthenon", 105, 98],
+  [28.55415785, 77.25819024, "Lotus Temple · Delhi", "Sights", "delhi-lotus-temple", 140, 104],
+  [-7.60782552, 110.20464222, "Borobudur · Central Java", "Sights", "java-borobudur", 267, 100],
+  [35.71036347, 139.80808368, "Tokyo Skytree · Tokyo", "Sights", "tokyo-skytree", 98, 125],
+  [25.03279539, 121.56265325, "Taipei 101 · Taipei", "Sights", "taipei-101", 55, 120],
+  [3.15700556, 101.71293381, "Petronas Twin Towers · Kuala Lumpur", "Sights", "kl-petronas-towers", 308, 120],
+  [30.32279021, 35.45211375, "Al-Khazneh · Petra", "Sights", "petra-treasury", 209, 105],
+  [-36.84930329, 174.76327456, "Sky Tower · Auckland", "Sights", "auckland-sky-tower", 314, 120],
+  [30.02999426, 31.26007679, "Mosque of Muhammad Ali · Cairo", "Sights", "cairo-muhammad-ali", 193, 104],
+  [-1.28978093, 36.82255797, "Kenyatta International Convention Centre · Nairobi", "Sights", "nairobi-kicc", 30, 110],
+  [-25.77540695, 28.1758064, "Voortrekker Monument · Pretoria", "Sights", "pretoria-voortrekker", 183, 102],
+  [-13.51697925, -71.97848447, "Catedral del Cusco · Cusco", "Sights", "cusco-cathedral", 40, 99],
+  [-15.79733801, -47.87575185, "Catedral Metropolitana · Brasília", "Sights", "brasilia-cathedral", 170, 102],
+  [-34.6082844, -58.37135472, "Casa Rosada · Buenos Aires", "Sights", "buenos-aires-casa-rosada", 94, 97],
+  [-33.437811, -70.65121963, "Catedral Metropolitana · Santiago", "Sights", "santiago-cathedral", 289, 100],
+  [-0.00217259, -78.45535398, "Mitad del Mundo · Quito", "Sights", "quito-mitad-del-mundo", 270, 101],
+];
+
+export const squareViews=[
   // Outdoor arrival points checked against OpenFreeMap 20261227 (OSM).
   // Heading and tilt frame the view from the square or promenade.
   [50.84672, 4.35248, "Grand Place · Brussels", "Sights", null, 225, 98],
@@ -202,3 +232,4 @@ export const popularSights = [
   [37.79511, -122.39414, "Ferry Building Plaza · San Francisco", "Sights", null, 60, 98],
   [40.7735207, -73.9711336, "Bethesda Terrace · New York", "Sights", null, 335, 98],
 ];
+popularSights.push(...squareViews);

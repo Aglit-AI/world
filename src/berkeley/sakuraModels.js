@@ -205,9 +205,47 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'sakura-lipstick':{
-    frame(0,0,-1.571);
-    B(0,.045,0,3.9,.11,3.1,black);L([-.37,1.98,-.6],[-.23,1.09,-.56],.32,white);Tub([[-.23,1.2,-.56],[.14,.62,-.5],[1.03,.32,-.13],[1.24,.18,.24]],.273,0xff5955);G(28,4,(u,v)=>[1.48-3.18*u,.116,.24+.82*sin(u*2.4)+v*.54*(1-u)],red);L([-1.53,.45,-.47],[-1.31,.45,.28],.35,gold);
-    contact(0,0,3.9,3.1,2.07);
+    // Faret 28. The official photograph shows a straight rear and a
+    // rounded apron on the passage side. Northwest normal estimated
+    // from the trail map and GSI seamlessphoto 18/232590/103207.
+    frame(0,0,-2.24);
+    const rim=t=>[1.75*cos(t),.08+1.25*sin(t)];
+    const slate=0x41454b;
+    B(0,.045,-.735,3.5,.19,1.63,slate);
+    contact(0,-.735,3.5,1.63,.14);
+    for(let i=0;i<24;i++){
+      const [a,b]=rim(i*PI/24),[c,d]=rim((i+1)*PI/24);
+      F([[0,.14,.08],[c,.14,d],[a,.14,b]],slate);
+      F([[a,-.05,b],[a,.14,b],[c,.14,d],[c,-.05,d]],black);
+      const t=(i+.5)*PI/24;
+      const u=1.86*cos(t),v=.08+1.36*sin(t);
+      O(u,.094,v,.092,.09+.024*sin(i*5),.112,[0x769043,0x8eab50,0x526e3e][i%3],0,0,6);
+      L([1.95*cos(i*PI/24),.04,.08+1.45*sin(i*PI/24)],
+        [1.95*cos((i+1)*PI/24),.04,.08+1.45*sin((i+1)*PI/24)],.02,black,.02,5);
+    }
+    for(let i=0;i<6;i++){
+      const z=(i+.5)/6;
+      contact(0,.08+1.25*z,3.5*Math.sqrt(1-z*z),1.25/6,.14);
+    }
+    // Loose cap, with the dark open end facing the pedestrian.
+    L([-1.28,.49,-.76],[-1.12,.49,-.04],.35,0xe2c478,.35,32);
+    L([-1.12,.49,-.04],[-1.118,.49,-.032],.322,shadow,.322,32);
+    contact(-1.2,-.4,.7,.75,.84,.219);
+    L([-.11,1.16,-.6],[-.24,2.024,-.65],.3,0xffebd0,.3,32);
+    L([-.11,1.16,-.6],[-.123,1.245,-.605],.304,0xf6cf9e,.304,32);
+    Tub([[-.11,1.18,-.6],[-.034,.78,-.53],[.29,.519,-.38],
+      [.73,.398,-.19],[.91,.19,.043]],.281,0xff635d,false,16,22);
+    // Close the hollow tube against the painted stroke.
+    O(.91,.19,.043,.282,.282,.282,0xff635d,0,0,16);
+    contact(-.12,-.58,.74,.68,2.07);
+    contact(.31,-.36,.45,.59,.86);
+    contact(.78,-.09,.81,.76,.72);
+    // Broad enamel streak curls forward, thinning to a point.
+    G(32,6,(u,v)=>{
+      const t=u*2.23,r=(.21+.71*sin(PI*u))*(v-.5)*(1-u*u);
+      return [.88-2.40*u*u+r*cos(t),.149+.006*sin(PI*v),
+        .015+(.99-.55*u*u*u)*sin(t)+r*sin(t)];
+    },0xd91432);
     break;
   }
   case 'sakura-armchair':{

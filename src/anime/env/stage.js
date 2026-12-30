@@ -4,6 +4,7 @@
 // and the kit scenery (flora.js, village.js). Every call is safe when something did not load: the caller keeps its old scenery.
 // =============================================================================
 import * as THREE from 'three';
+import { worldStyle } from '../../worldStyle.js';
 import { createLook } from '../look/render.js';
 import { terrainMat, grassField, waterMat, setContact, setFoliageAA } from '../look/cohesion.js';
 import { REGIONS, REGION_IDS, QUALITY, GRASS, lin } from '../look/palette.js';
@@ -76,13 +77,14 @@ export function updateVisible(node) {
   for (let i = 0; i < node.children.length; i++) updateVisible(node.children[i]);
 }
 let earth = false, waterVisible = true;
+export function renderPortrait(root, lens) { return look?.renderPortrait(root, lens); }
 export function render(dt, afterRender, subject = null, opening = false) {
   const d = saver.before(dt);
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
   const started = performance.now();
   // Keep the avatar in the scene for shadow casting, lighting and antialiasing.
-  scene.userData.portraitLight=!!subject?.visible;
+  scene.userData.portraitLight=worldStyle !== 'ink' && worldStyle !== 'paper' && !!subject?.visible;
   try {
     if (look.render(d, earth ? updateVisible : null, null, opening) === false) return;
   } finally {

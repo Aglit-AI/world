@@ -1,3 +1,4 @@
+import {roomContains} from '../submaps/access.js';
 // Playable reception spaces in the game. The façades supply the real sill,
 // address and glass dimensions. Third Street shares the exterior frame.
 import * as T from 'three';
@@ -5,13 +6,13 @@ import {t} from '../i18n.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {Group,PointLight} from 'three';
-import {G} from '../core.js';
+import {G,emit} from '../core.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 
 export function officePair(parent,entry,floor,third){
-  const twin=entry.officeTwin,half=twin?.half??(third ? .96:1.15),height=twin?.height??(third?3.105:3.37);
+  const twin=entry.officeTwin,half=twin?.half??entry.half??(third ? .96:1.15),height=twin?.height??(third?3.105:3.37);
   const axes=twin?[0,twin.v]:[0];
   const frame=third?'#384449':'#bcd1d5',pull=third?'#ccb495':'#fff0cf';
   const pair=new Group();
@@ -44,7 +45,7 @@ export function officePair(parent,entry,floor,third){
   }
   // Visible through the fixed lites even with no pilot visit. The district
   // owns this mesh alongside the two hinges. A visit owns only its contacts.
-  const fitted=entry.shopName?shopRoom(pair,entry,half):third?thirdRooms(pair,entry,half):foundryReception(pair,half,height,axes);
+  const fitted=entry.furnish?entry.furnish(pair,entry,half):entry.shopName?shopRoom(pair,entry,half):third?thirdRooms(pair,entry,half):foundryReception(pair,half,height,axes);
   parent.add(pair);
   {
     const covers=G.sys.rainCovers??=new Map();
@@ -71,7 +72,7 @@ export function officePair(parent,entry,floor,third){
     return reception(origin,floor,site,normal-Math.PI/2,pair,half,height,third,fitted,axes);
   };
   const {campus:privateLinks,...door}=entry;
-  return {...door,length:2*half,officeLobby:true,y:floor,glazedEntry:true,
+  return {...door,length:2*half,officeLobby:true,officeLevels:fitted.officeLevels,y:floor,glazedEntry:true,
     createLobby(origin){
       const own=owner.room(origin);
       const other=campus?.owners.get(fitted.north?'sf-third-1515':'sf-third-1455');
@@ -94,18 +95,25 @@ function connectOffices(mine,other,origin,own,peer){
   for(const q of own.store.all)store.add(q);
   for(const q of peer.store.all)store.add(q);
   const bridgeName=t('third.bridge','Skybridge');
-  const validPeer=(u,v,h)=>u<=0&&peer.contains(u,v)&&h<base+peer.totalHeight;
-  const across=(u,v,h)=>{
-    const x=v,z=-u;
-    return spans.find(p=>Math.abs(h-base-p.y)<2.5&&
-      (mine.fitted.north?Math.abs(x-p.x)<1.55&&z<=0&&z>=p.end:
-        Math.abs(z-p.z)<1.55&&x>=p.start&&x<=p.end));
-  };
+  const validPeer=(u,v,h)=>(peer.extendsRoom(u,v,h)||u<=0&&peer.contains(u,v,h))&&h<base+peer.totalHeight;
+  const across=(u,v,h)=>spans.find(p=>h>=base+p.y-.3&&h<base+p.y+3.65&&
+    (roomContains(p.room,v,-u)||roomContains(p.room,v+.16,-u)||roomContains(p.room,v-.16,-u)||
+      roomContains(p.room,v,-u+.16)||roomContains(p.room,v,-u-.16)));
   let near=0,last=performance.now();
-  return {...own,store,solids:createSolids([store]),totalHeight:Math.max(own.totalHeight,peer.totalHeight),
+  // Seat poses are local to each street entrance. A bridge crossing
+  // retains the original visit and therefore its seat registration frame.
+  const seats=[...own.seats,...peer.seats.map(seat=>{
+    const dx=b.x-a.x+ub*seat.x-vb*seat.z,dz=b.z-a.z+vb*seat.x+ub*seat.z;
+    return {...seat,x:dx*ua+dz*va,z:dz*ua-dx*va,yaw:seat.yaw+b.normal-a.normal};
+  })];
+  return {...own,seats,store,solids:createSolids([store]),totalHeight:Math.max(own.totalHeight,peer.totalHeight),
+    bindShopDoor(place){
+      const a=own.bindShopDoor(place),b=peer.bindShopDoor(place);
+      return ()=>{a();b()};
+    },
     contains(u,v){return own.contains(u,v)&&G.player.pos.y<base+own.totalHeight},
     extendsRoom(u,v,h=G.player.pos.y){
-      if(across(u,v,h))return true;
+      if(own.extendsRoom(u,v,h)||across(u,v,h))return true;
       const [r,s]=remote(u,v);
       return validPeer(r,s,h)||r>0&&r<1.1&&peer.sillDistance(s)<1.1&&h<base+2.76;
     },
@@ -157,15 +165,15 @@ function shopRoom(parent,entry,half){
     blocks.push([-z,y+b/2,x,r,b,a,'smooth']);
   };
   const round=(c,x,y,z,h,r)=>kit.rod(c,[-z,y,x],[-z,y+h,x],r);
-  const source=tea?'https://plenteaus.net/':'https://www.cityfeet.com/cont/listing/1455-1515-3rd-st-san-francisco-ca-94158/cs34612320';
+  const source=entry.bakery?'https://www.theinfatuation.com/san-francisco/reviews/neighbor-bakehouse':entry.unit?'https://rmw.com/projects/uber-hq/':tea?'https://plenteaus.net/':'https://www.cityfeet.com/cont/listing/1455-1515-3rd-st-san-francisco-ca-94158/cs34612320';
   const floor={id:'G',floorLabel:'G',building:entry.id,y:0,revision:1,source,estimated:true,
     rooms:[],doors:[[0,0,half*2,0]],glazingLines:[[left,0,-half,0],[half,0,right,0]],
-    features:[{id:entry.id,kind:'exit',name:'Third Street',x:0,z:0,publicEntry:true,outdoors:true,to:[]}],
+    features:[{id:entry.id,kind:'exit',name:entry.street??'Third Street',x:0,z:0,publicEntry:true,outdoors:true,to:[]}],
     footprints:[],furniture:[],obstacles:[],windows:[]};
   const room=(id,label,x,z,width,depth)=>floor.rooms.push({id,name:label,x,z,w:width,d:depth,kind:'room'});
   const desk=(id,name,x,z)=>floor.features.push({id,name,kind:'desk',x,z,to:[]});
-  const ceiling=tea?4.14:4.68;
-  block(stone,mid,-.16,d/2,w,.16,d);
+  const ceiling=entry.unit?3.85:tea?4.14:4.68;
+  block(entry.unit&&!entry.bakery?null:stone,mid,-.16,d/2,w,.16,d);
   block(milk,mid,ceiling,d/2,w,.15,d);
   for(const side of [left,right]){
     block(tea&&side===left?null:milk,side,0,d/2,.105,ceiling,d);
@@ -178,7 +186,68 @@ function shopRoom(parent,entry,half){
     round('#fff5be',x,ceiling-.12,z,.02,.106);
   }
   const storage=t('third.storage','Storage'),wc=t('third.restroom','Restrooms');
-  if(tea){
+  const menus=[];
+  if(entry.unit){
+    room('front',name,left,0,w,d);
+    const accent=entry.tint,bar=d-1.52,span=w-1.55;
+    block(accent,mid,0,bar,span,.9,.68);
+    v(oak,mid,.94,bar,span+.08,.08,.76);
+    desk('counter',t('third.counter','Counter'),mid,bar);
+    for(const x of [left+.35,right-.35]){
+      block(ink,x,0,1.85,.46,1.34,1.62);
+      for(let k=0;k<3;k++){
+        v(oak,x,.58+k*.4,1.85,.52,.05,1.64);
+        for(let j=0;j<5;j++)v([accent,milk,green,oak][(j+k)%4],x,.74+k*.4,1.25+j*.29,.29,.28,.2);
+      }
+    }
+    const food=entry.bakery;
+    const product=food?t('third.pastry','Croissants · Savory pastries · Morning buns'):[
+      t('third.ceramic','Stoneware cups and small bowls'),
+      t('third.prints','Pocket notebooks and art prints'),
+      t('third.herbs','Potted herbs and succulents'),
+      t('third.teaCase','Loose tea and ceramic canisters')
+    ][entry.display??0];
+    menus.push({id:entry.id+'/display',x:mid,z:bar-.46,y:0,title:name,dish:product,
+      prompt:t('third.inspect','Look at display')});
+    const panes=miniature();
+    panes.surface(1,1,(u,v)=>[.35-bar,1+.55*v,mid+span*(u-.5),'#add4d1'],false);
+    sheet(panes,parent,[{id:entry.id+'/case',first:0,count:6,glass:true,lightSource:false,estimated:true}]);
+    for(let i=0;i<2;i++){
+      const y=1+i*.28;
+      v(milk,mid,y,bar,span,.034,.64);
+      const count=Math.floor(span/.4);
+      for(let j=0;j<count;j++){
+        const x=mid+((j+.5)/count-.5)*span;
+        if(food){
+          for(let k=-2;k<=2;k++)kit.bead(k===0?'#da9046':'#b96b33',-bar+.02*k*k,y+.095,x+k*.062,.126-.014*Math.abs(k),.091-.014*Math.abs(k),.052);
+          if(i)round('#643a2b',x,bar,y+.177,.016,.043);
+        }else if(entry.display===1){
+          for(let k=0;k<3;k++)v(k===1?milk:accent,x,y+.044+k*.056,bar,.3,.046,.39);
+        }else if(entry.display===2){
+          round(oak,x,bar,y+.02,.1,.105);
+          for(const s of [-1,0,1])kit.bead(s?green:'#769148',-bar,y+.16,x+.066*s,.05,.069,.05);
+        }else if(entry.display===3){
+          round(accent,x,bar,y+.02,.18,.108);
+          round('#d5aa60',x,bar,y+.2,.025,.118);
+          v(milk,x,y+.108,bar-.106,.105,.076,.014);
+        }else{
+          round(i?accent:oak,x,bar,y+.02,.14,.13);
+          round(ink,x,bar,y+.16,.006,.102);
+        }
+      }
+    }
+    v(ink,mid,1.58,bar,span,.05,.72);
+    for(const x of [mid-span/2,mid+span/2])v(ink,x,1.29,bar-.35,.04,.59,.04);
+    if(food){
+      for(const x of [left+1.1,right-1.1]){
+        block(ink,x,0,d-.39,1.5,2.3,.71);
+        for(let j=0;j<3;j++){
+          v('#734529',x,.56+j*.64,d-.768,1.22,.4,.06);
+          v(stone,x,.81+j*.64,d-.84,1.24,.047,.08);
+        }
+      }
+    }
+  }else if(tea){
     const order=t('third.order','Order kiosks'),pickup=t('third.pickup','Tea counter');
     room('entry',order,left,0,w,5);room('bar',pickup,left,5,w,6);
     room('tables',t('third.lounge','Lounge'),left,11,w,d-14);
@@ -226,7 +295,7 @@ function shopRoom(parent,entry,half){
     desk('counter',t('third.counter','Counter'),2.1,4.65);
   }
   kit.mesh(parent).userData.detailTier=1;
-  return {blocks,visit(base,floorY){
+  return {blocks,menus,visit(base,floorY){
     const label=(x,z)=>floor.rooms.find(r=>z>=r.z&&z<=r.z+r.d)?.name??name;
     return {dimensions:{depth:d,half:Math.max(-left,right),ceiling},totalHeight:ceiling,
       contains:(u,v)=>u>=-d&&v>=left&&v<=right,sillDistance:Math.abs,
@@ -235,15 +304,34 @@ function shopRoom(parent,entry,half){
   }};
 }
 
+// Shared with the cut in the projecting Third Street soffit.
+export const diningBay={x:.6,z:-14.5*.3048,width:11.2};
 function thirdRooms(parent,entry,half){
   const north=entry.id==='sf-third-1455',building=entry.id;
   const name=north?'1455 Third':'1515 Third';
-  const L=north?-53:-6.75,R=north?entry.corner:entry.campus?.southEdge??66,D=north?28:38;
+  // Project the shell into the entrance frame. The retail setback is
+  // only a ground-floor boundary. Upstairs the glazing follows the lot.
+  const c=Math.cos(entry.normal),s=Math.sin(entry.normal);
+  const outline=entry.campus?.[north?'north':'south']?.map(([x,z])=>
+    [(z-entry.z)*s-(x-entry.x)*c,-(x-entry.x)*s-(z-entry.z)*c]);
+  const xs=outline?.map(p=>p[0]),zs=outline?.map(p=>p[1]);
+  const L=xs?Math.min(...xs):north?-53:-10;
+  const R=xs?Math.max(...xs):north?entry.corner:entry.campus?.southEdge??66;
+  const D=zs?Math.max(...zs):north?29.8:40.5;
+  const front=north?0:diningBay.z;
+  const groundLeft=north?L:-6.75;
+  const returnX=entry.campus?.storefrontTurn??12.1;
+  const recess=5*.3048;
   const levels=Array.from({length:north?11:6},(_,i)=>i?5.005+(i-1)*4.3688:0);
   const links=(entry.campus?.links??[]).map(q=>{
-    const dx=q.x-entry.x,dz=q.z-entry.z,c=Math.cos(entry.normal),s=Math.sin(entry.normal);
-    const x=dz*s-dx*c,z=-dx*s-dz*c;
-    return {i:q.i,x,z,y:levels[q.i],start:R,end:north?2*z:2*x-R};
+    const ring=q.ring.map(([a,b])=>{
+      const dx=a-entry.x,dz=b-entry.z;
+      return [dz*s-dx*c,-dx*s-dz*c];
+    });
+    const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+    const x=Math.min(...xs),z=Math.min(...zs);
+    const room={x,z,w:Math.max(...xs)-x,d:Math.max(...zs)-z,visitRings:[ring]};
+    return {i:q.i,y:levels[q.i],ring,room};
   });
   const plant=levels.length;
   levels.push(north?48.693:27.025,north?53.925:32.525);
@@ -269,7 +357,7 @@ function thirdRooms(parent,entry,half){
   const library=t('third.library','Library'),meeting=t('third.meeting','Meeting room'),stairs=t('third.stairs','Stairs');
   const coffee=t('third.coffee','Coffee bar'),oven=t('third.oven','Pizza oven'),events=t('third.events','Auditorium');
   const kitchen=t('third.kitchen','Kitchen'),lounge=t('third.lounge','Lounge'),wc=t('third.restroom','Restrooms');
-  const plans=levels.map((y,i)=>({building,id:floorId(i),floorLabel:floorId(i),revision:5,
+  const plans=levels.map((y,i)=>({building,id:floorId(i),floorLabel:floorId(i),revision:7,
     y,estimated:true,partial:true,source:'https://rmw.com/projects/uber-hq/',rooms:[],doors:[],features:[],
     footprints:[],furniture:[],windows:[],glazingLines:[],obstacles:[]}));
   // For static furniture, include broad level tops with no authored
@@ -397,10 +485,34 @@ function thirdRooms(parent,entry,half){
     }
   }
   const welcome=t('third.welcome','Visitor check-in'),overlook=t('third.overlook','Dining overlook');
+  const checkIns=[],menus=[];
   function receptionDesks(f){
     const white='#fffefa';
     f.rooms.push({id:'welcome',name:welcome,x:-8,z:3.3,w:11.9,d:3.6,kind:'room'});
-    for(const [j,x] of (north?[-7.45,-2.18,2.65]:[-5.39,-2.4,2.78]).entries()){
+    const stations=north?[-7.45,-2.18,2.65]:[-5.39,-2.4,2.78];
+    for(const x of entry.officeTwin?[entry.officeTwin.v,0]:[0]){
+      draw('#383e40',x,.007,1.27,2.08,.014,2.18);
+      for(let k=0;k<17;k++)draw('#565958',x,.016,.28+k*.124,2.02,.005,.024);
+    }
+    // One small static sign, facing both queues. No per-frame text work.
+    const center=stations[1];
+    draw(steel,center,2.45,4.77,2.38,.63,.085);
+    for(const x of [center-.9,center+.9])draw(steel,x,2.97,4.77,.018,.45,.018);
+    if(typeof document!=='undefined'){
+      const canvas=document.createElement('canvas');
+      canvas.width=768;canvas.height=192;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#f6f3eb';ctx.fillRect(0,0,768,192);
+      ctx.textAlign='center';ctx.fillStyle='#182221';
+      ctx.font='bold 55px sans-serif';ctx.fillText('OpenAI',384,71);
+      ctx.font='59px sans-serif';ctx.fillText(welcome,384,151,718);
+      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+      const sign=new T.Mesh(new T.PlaneGeometry(2.32,.58),new T.MeshBasicMaterial({map}));
+      sign.material.addEventListener('dispose',()=>map.dispose());
+      sign.position.set(-4.722,2.45,center);sign.rotation.y=Math.PI/2;
+      parent.add(sign);
+    }
+    for(const [j,x] of stations.entries()){
       const z=4.95;
       solid('#edece6',x,.08,z,1.94,.87,.78);
       draw(steel,x,.045,z,1.74,.09,.63);
@@ -412,9 +524,20 @@ function thirdRooms(parent,entry,half){
       draw(steel,x+.21,1.052,z,.32,.044,.18);
       draw(steel,x+.21,1.19,z,.049,.27,.044);
       draw('#25343b',x+.21,1.37,z,.62,.38,.06);
+      checkIns.push({x,z:z-.57,id:building+'/check-in/'+j,prompt:welcome});
+      draw('#edf6f4',x+.21,1.37,z-.032,.58,.34,.008);
+      draw('#35796b',x+.21,1.29,z-.038,.28,.065,.006);
+      for(const h of [1.4,1.45])draw('#687f80',x+.21,h,z-.038,.38,.013,.006);
+      draw('#93ebbd',x-.49,1.19,z-.155,.038,.018,.015);
       draw('#98c5c8',x+.21,1.37,z+.032,.58,.34,.008);
       draw('#42494a',x-.6,1.145,z,.38,.23,.3);
-      draw(white,x-.6,1.12,z-.19,.2,.02,.15);
+      draw(steel,x-.6,1.12,z-.155,.23,.028,.014);
+      // The printer feeds a physical pass into its tray on check-in.
+      const badge=new T.Mesh(new T.BoxGeometry(.16,.014,.2),new T.MeshLambertMaterial({color:'#fff8dd'}));
+      badge.position.set(.23-z,1.12,x-.6);
+      badge.visible=false;
+      parent.add(badge);
+      checkIns[j].badge=badge;
       for(let k=0;k<3;k++)draw(k===2?'#6cb3aa':white,x+.77,1.045+k*.026,z-.23,.21,.024,.135);
       f.features.push({id:'check-'+j,name:welcome,kind:'desk',x,z,to:[]});
     }
@@ -426,44 +549,148 @@ function thirdRooms(parent,entry,half){
       }
       solid(steel,x,.82,3.22,.042,.066,1.72);
     }
-    for(let j=0;j<3;j++){
-      const x=north?-.33-j*2.04:-.26-j*2.1;
-      draw('#c29c69',x,3.68,5,.056,1.05,.056);
+    if(!north){
+      // MB2 reception spine, overhead ribbons and a gallery of paper notes.
+      const x=10.9,z=7.35;
+      solid('#cbc9c0',x,0,z,12.19,1.02,.83);
+      draw(white,x,1.054,z,12.27,.068,.93);
+      draw('#968b79',x,.14,z-.42,12.1,.025,.016);
+      for(const side of [-1,1])draw('#978f81',x+2.03*side,.55,z-.419,.012,.92,.015);
+      solid('#2a3535',x,0,z+1.95,12.2,4.65,.17);
+      for(let k=0;k<32;k++){
+        const a=x-5.8+k*.375;
+        const tone=['#aec9c6','#f1d6a1','#e6b19a','#bdb5d8'][k%4];
+        draw(tone,a,3.62,z+1.85,.049,2,.036);
+        draw(tone,a,4.58,5.56,.049,.048,7.42);
+        for(let j=0;j<4;j++){
+          const y=1.26+j*.32+.054*Math.sin(k*7+j);
+          draw(j%2?white:tone,a,y,z+1.846,.264,.238,.018);
+          for(let n=0;n<3;n++)draw('#77766f',a,y+.052-n*.048,z+1.834,.16-.017*((k+j+n)%4),.009,.006);
+        }
+      }
+    }
+    for(const x of stations){
+      draw('#c29c69',x,3.98,5,.056,1.66,.056);
       draw(steel,x,3.15,5,1.88,.07,.21);
       draw(white,x,3.105,5,1.8,.028,.175);
     }
   }
+  const overlookBay=north?{x:-6.5,z:2,width:8}:diningBay;
   function skyTable(f){
-    // The same walk surface continues across the glass. Leave the opaque
-    // floor out here, including the underside seen from reception.
+    const {x:left,z:edge,width}=overlookBay,panels=Math.round(width/1.6);
+    const cx=left+width/2,cz=edge+2.7;
     const glass=miniature(),parts=[],y=f.y;
-    for(let j=0;j<5;j++)for(let k=0;k<3;k++){
-      const x=-6.5+1.6*j,z=2+k*1.8;
+    for(let j=0;j<panels;j++)for(let k=0;k<3;k++){
+      const x=left+1.6*j,z=edge+k*1.8;
       parts.push({id:building+'/overlook/'+j+'/'+k,first:parts.length*6,count:6,collision:'floor',glass:true,lightSource:false,estimated:true});
       glass.surface(1,1,(u,v)=>[-z-v*1.8,y,x+1.6*u,'#96c9d1'],false);
     }
-    solid(null,-2.5,y-.15,4.7,8,.15,5.4,'floor');
+    solid(null,cx,y-.15,cz,width,.15,5.4,'floor');
     sheet(glass,parent,parts).userData.glazing.evidence=building;
-    for(let j=0;j<=5;j++)draw(steel,-6.5+1.6*j,y-.075,4.7,.053,.15,5.4);
-    for(let k=0;k<=3;k++)draw(steel,-2.5,y-.075,2+k*1.8,8,.15,.056);
-    // Long breakfast ledge looking out across Pierpoint, cafe stools and bowls.
-    solid(oak,-2.5,y+1,1.39,8,.082,.59);
-    for(const x of [-6.31,-2.5,1.31])draw(steel,x,y+.5,1.39,.07,1,.51);
-    for(let j=0;j<6;j++){
-      const x=-5.8+j*1.32;
-      rod(steel,x,y,2.22,x,y+.69,2.22,.053);
-      rod(steel,x,y,2.22,x,y+.046,2.22,.24);
-      rod(j%2?blue:'#739789',x,y+.69,2.22,x,y+.8,2.22,.3);
-      solid(null,x,y,2.22,.5,.79,.5);
-      rod(cream,x,y+1.045,1.4,x,y+1.07,1.4,.18);
-      kit.bead('#d89242',-1.4,y+1.114,x,.11,.05,.082);
-      rod(blue,x+.31,y+1.045,1.42,x+.31,y+1.2,1.42,.06);
+    for(let j=0;j<=panels;j++)draw(steel,left+1.6*j,y-.075,cz,.053,.15,5.4);
+    for(let k=0;k<=3;k++)draw(steel,cx,y-.075,edge+k*1.8,width,.15,.056);
+    if(!north)for(const x of [left,left+width])draw('#936244',x,y-.39,cz,.09,.48,5.4);
+    // Black communal table. Keep a continuous glass walking band on
+    // all four sides, with sightlines between the individual chairs.
+    const ink='#131619',rim='#363a3e',china='#fff5de';
+    const halfLength=north?2.09:3.6;
+    solid(ink,cx,y+.721,cz,2*halfLength,.079,1.22);
+    draw(rim,cx,y+.709,cz,2*halfLength-.09,.025,1.15);
+    for(const x of north?[cx-1.32,cx+1.32]:[cx-2.7,cx,cx+2.7]){
+      solid(ink,x,y,cz,.16,.71,.85);
+      draw(rim,x,y+.024,cz,.64,.048,.98);
     }
-    f.rooms.push({id:'overlook',name:overlook,x:-6.5,z:.65,w:8,d:6.75,kind:'room'});
+    function chair(x,z,a){
+      const dx=Math.sin(a),dz=Math.cos(a);
+      const part=(color,h,forward,w,t,d,side=0)=>addBox(color,-z-forward*dz+side*dx,y+h,x+forward*dx+side*dz,d,t,w,0,a);
+      part('#383e3c',.44,0,.51,.09,.49);
+      part(ink,.683,-.224,.5,.39,.05);
+      part('#7c644c',.886,-.224,.5,.018,.055);
+      for(const s of [-.19,.19])for(const f of [-.17,.17])part(ink,.2,f,.036,.4,.036,s);
+      solid(null,x,y,z,.47,.485,.47);
+      seats.push({x:-z,z:x,y,yaw:a-Math.PI/2,width:.54,height:.485});
+      const px=x+dx*.71,pz=z+dz*.71;
+      rod(china,px,y+.802,pz,px,y+.827,pz,.17);
+      kit.bead('#c47a38',-pz,y+.867,px,.084,.046,.108);
+      const mx=px+.263*dz,mz=pz-.263*dx;
+      rod('#95b7a4',mx,y+.801,mz,mx,y+.92,mz,.053);
+      rod('#51352c',mx,y+.92,mz,mx,y+.923,mz,.046);
+    }
+    for(const s of [-1,1]){
+      for(const d of north?[-1.46,-.5,.5,1.46]:[-3,-2,-1,0,1,2,3])chair(cx+d,cz+s*1.02,s>0?Math.PI:0);
+      chair(cx+(halfLength+.43)*s,cz,-s*Math.PI/2);
+    }
+    for(const x of [cx-1,cx,cx+1]){
+      rod('#717667',x,y+.801,cz,x,y+.95,cz,.083);
+      for(const k of [-1,0,1])rod('#4b7257',x,y+.95,cz,x+k*.07,y+1.11-.05*Math.abs(k),cz+.034*k,.024);
+    }
+    f.footprints.push({points:[[cx-halfLength,cz-.61],[cx+halfLength,cz-.61],[cx+halfLength,cz+.61],[cx-halfLength,cz+.61]],kind:'fixture'});
+    f.rooms.push({id:'overlook',name:overlook,x:left,z:edge,w:width,d:5.4,kind:'room'});
   }
   function dining(f){
     const y=f.y;
     hearth(f,3.8,21);
+    // Interpreted rotating menus. Keep a cross-aisle between the
+    // service fronts and the first row of cafe tables.
+    const stalls=[
+      [25,t('third.ramen','Japan · Ramen'),t('third.miso','Miso ramen with sweet corn and scallions'),'#294259'],
+      [34,t('third.tacos','Mexico · Tacos'),t('third.poblano','Roasted poblano tacos with lime and salsa verde'),'#975032'],
+      [43,t('third.dal','India · Dal'),t('third.lentils','Red lentil dal with cumin rice and warm naan'),'#af6c26'],
+      [52,t('third.mezze','Lebanon · Mezze'),t('third.hummus','Hummus, tabbouleh, olives and freshly baked pita'),'#476453']
+    ];
+    for(const [i,[x,title,dish,tint]] of stalls.entries()){
+      const z=1.85,id='menu-'+i;
+      f.features.push({id,name:title,x,z,kind:'desk',to:[]});
+      menus.push({id:building+'/'+id,x,z:z+.56,y,title,dish});
+      counter(f,x,z,5.8);
+      solid(tint,x,y,-.65,5.8,2.18,.18);
+      draw(steel,x,y+2.31,z,5.92,.16,.88);
+      for(const side of [-1,1])draw(steel,x+side*2.72,y+1.67,z-.35,.07,1.22,.07);
+      if(typeof document!=='undefined'){
+        const canvas=document.createElement('canvas');canvas.width=768;canvas.height=96;
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle=tint;ctx.fillRect(0,0,768,96);ctx.fillStyle=cream;
+        ctx.font='bold 56px sans-serif';ctx.textAlign='center';ctx.fillText(title,384,68,733);
+        const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+        const sign=new T.Mesh(new T.PlaneGeometry(4.8,.6),new T.MeshBasicMaterial({map}));
+        sign.material.addEventListener('dispose',()=>map.dispose());
+        sign.rotation.y=-Math.PI/2;sign.position.set(-z-.46,y+2.38,x);parent.add(sign);
+      }
+      if(i===1)draw(steel,x,y+1.12,z,4.9,.08,.83);
+      for(let j=-2;j<=2;j++){
+        const a=x+j*.99,h=y+(i===1?1.16:1.08);
+        const depth=[.27,.035,.33,.12][i];
+        rod([cream,'#f1c178','#b47a4b',cream][i],a,h,z,a,h+depth,z,.34);
+        if(i===2)draw(steel,a,h+.2,z,.87,.045,.08);
+        rod(['#ae683c','#65763d','#e1a03e','#e2c28f'][i],a,h+depth,z,a,h+depth+.016,z,.3);
+        for(let k=-1;k<=1;k++)kit.bead(k?'#658146':'#cd6033',-z+.06*k,h+depth+.05,a+k*.124,.071,.048,.076);
+        if(!i)for(const d of [-.03,.03])rod(oak,a+d,h+.24,z,a+.24+d,h+.58,z-.14,.013);
+      }
+    }
+    // Island between the window table and oak banquettes. Keep the
+    // cross aisle clear from the lift all the way to the glazed edge.
+    const bar=9.8,line=4.85;
+    counter(f,bar,line,6);
+    f.features.push({id:'serving',name:cafe,kind:'desk',x:bar,z:line,to:[]});
+    f.footprints.push({kind:'fixture',points:[[bar-3,line-.5],[bar+3,line-.5],
+      [bar+3,line+.5],[bar-3,line+.5]]});
+    for(const dx of [-2.6,2.6]){
+      lamp(f,bar+dx,line,1.76);
+      for(let k=0;k<8;k++)rod('#faf7f0',bar+dx,y+1.08+k*.031,line,bar+dx,y+1.106+k*.031,line,.224);
+    }
+    const dishes=['#68834d','#d28a3f','#f0d29c','#ba5040','#7d9852'];
+    dishes.forEach((tone,j)=>{
+      const x=bar+(j-2)*.87;
+      draw('#757d7d',x,y+1.115,line,.79,.066,.66);
+      draw('#333d3d',x,y+1.15,line,.72,.016,.6);
+      for(let i=0;i<12;i++)kit.bead(tone,-line+(i%3-1)*.17,y+1.17+.016*Math.cos(i+j),
+        x+(Math.floor(i/3)-1.5)*.16,.099,.075,.096);
+    });
+    for(const x of [bar-2.2,bar+2.2])rod(steel,x,y+1.08,line+.29,x,y+1.77,line+.29,.026);
+    draw(steel,bar,y+1.78,line+.29,4.45,.044,.063);
+    const guard=miniature();
+    guard.surface(1,1,(u,v)=>[-line-.28,y+1.35+.41*v,bar-2.2+4.4*u,'#afdad9'],false);
+    sheet(guard,parent,[{id:building+'/buffet',first:0,count:6,glass:true,lightSource:false,estimated:true}]);
     for(const z of [9,18,27]){
       for(let j=0;j<22;j++){
         const a=Math.PI*(j+.5)/22,x=17+3.6*Math.cos(a),b=z+3.6*Math.sin(a);
@@ -635,21 +862,27 @@ function thirdRooms(parent,entry,half){
     const status=(id,name,x,z)=>f.features.push({id,name,x,z,kind:'desk',to:[]});
     // Stack a return stair and lift on a single core. No horizontal face
     // crosses the cabin or either run, even between distant floors.
+    const edge=i?front:0,left=i?L:groundLeft;
     function plate(y){
+      function fill(a,b,z,Z){
+        if(b>a&&Z>z)slab((a+b)/2,y,(z+Z)/2,b-a,Z-z);
+      }
       if(i===1){
-        slab((L+R)/2,y,1,R-L,2);
-        slab((L+R)/2,y,8.2,R-L,1.6);
-        slab((L-6.5)/2,y,4.7,-6.5-L,5.4);
-        slab((R+1.5)/2,y,4.7,R-1.5,5.4);
+        const {x,z,width}=overlookBay;
+        fill(left,R,edge,z);
+        fill(left,R,z+5.4,9);
+        fill(left,x,z,z+5.4);
+        fill(x+width,R,z,z+5.4);
         skyTable(f);
-      }else slab((L+R)/2,y,4.5,R-L,9);
+      }else fill(left,R,edge,9);
+      if(!i&&!north)fill(returnX,R,-recess,0);
       if(!i&&north){
-        slab((L+R)/2,y,16.65,R-L,3.3);
-        slab((L-5.4)/2,y,23.15,-5.4-L,9.7);
+        slab((left+R)/2,y,16.65,R-left,3.3);
+        slab((L-5.4)/2,y,(D+18.3)/2,-5.4-L,D-18.3);
         wall((R-5.4)/2,y,18.3,R+5.4,h,.1,null);
-        wall(-5.4,y,23.15,.1,h,9.7,null);
-      }else slab((L+R)/2,y,(D+15)/2,R-L,D-15);
-      slab((L-6.6)/2,y,12,-6.6-L,6);
+        wall(-5.4,y,(D+18.3)/2,.1,h,D-18.3,null);
+      }else slab((left+R)/2,y,(D+15)/2,R-left,D-15);
+      slab((left-6.6)/2,y,12,-6.6-left,6);
       slab(-5.1,y,13.275,3,3.45);
       slab((R+3)/2,y,12,R-3,6);
       slab(1.5,y,13.8,3,2.4);
@@ -660,33 +893,32 @@ function thirdRooms(parent,entry,half){
     if(next){
     // Register the clear perimeter as collision only. Glass belongs to the shell.
     const perimeter=(x,y,z,w,h,d)=>wall(x,y,z,w,h,d,null);
-    f.glazingLines.push([L,0,L,D],[L,D,R,D]);
+    f.glazingLines.push([left,edge,left,D],[left,D,R,D]);
     const link=links.find(p=>p.i===i);
     if(link){
-      const {x,z,end}=link;
-      const len=north?-end:end-R;
-      const cx=north?x:R+len/2,cz=north?end/2:z;
-      const w=north?3:len,d=north?len:3;
-      room('bridge',t('third.bridge','Skybridge'),cx-w/2,cz-d/2,w,d,'passage');
-      f.doors.push(north?[x,0,3,0]:[R,z,0,3]);
-      // The north mount owns the span floor, the two rails and their
-      // contacts. Both doorway stores reference those same contacts.
+      const {ring}=link;
+      f.rooms.push({...link.room,id:'bridge',name:t('third.bridge','Skybridge'),kind:'passage'});
+      const ends=north?[ring[0][0],ring[1][0]]:[ring[2][1],ring[3][1]];
+      const lo=Math.min(...ends),hi=Math.max(...ends),middle=(lo+hi)/2;
+      f.doors.push(north?[middle,0,hi-lo,0]:[R,middle,0,hi-lo]);
+      for(const [a,b] of [[0,3],[1,2]])f.glazingLines.push([...ring[a],...ring[b]]);
       if(north){
-        slab(cx,y,cz,w,d);
-        for(const side of [-1,1])wall(cx+side*1.49,y,cz,.09,1.06,d,steel);
-        perimeter((L+x-1.52)/2,y,.05,x-1.52-L,h,.1);
-        perimeter((x+1.52+R)/2,y,.05,R-x-1.52,h,.1);
+        f.glazingLines.push([L,0,lo,0],[hi,0,R,0]);
+        perimeter((L+lo)/2,y,.05,lo-L,h,.1);
+        perimeter((hi+R)/2,y,.05,R-hi,h,.1);
       }else{
-        perimeter(R,y,(z-1.52)/2,.16,h,z-1.52);
-        perimeter(R,y,(D+z+1.52)/2,.16,h,D-z-1.52);
+        f.glazingLines.push([R,edge,R,lo],[R,hi,R,D]);
+        if(lo>edge)perimeter(R,y,(edge+lo)/2,.16,h,lo-edge);
+        perimeter(R,y,(D+hi)/2,.16,h,D-hi);
       }
     }
-    perimeter(L,y,D/2,.16,h,D);
-    if(north||!link)perimeter(R,y,D/2,.16,h,D);
-    perimeter((L+R)/2,y,D,R-L,h,.16);
-    if(i&&!(north&&link))perimeter((L+R)/2,y,.05,R-L,h,.1);
+    perimeter(left,y,(D+edge)/2,.16,h,D-edge);
+    const endEdge=!north&&!i?-recess:edge;
+    if(north||!link)perimeter(R,y,(D+endEdge)/2,.16,h,D-endEdge);
+    perimeter((left+R)/2,y,D,R-left,h,.16);
+    if(i&&!(north&&link))perimeter((left+R)/2,y,edge+.05,R-left,h,.1);
     if(!i){
-      let start=L;
+      let start=left;
       for(const axis of entry.officeTwin?[entry.officeTwin.v,0]:[0]){
         wall((start+axis-half)/2,0,.06,axis-half-start,h,.12,null);
         wall(axis,3.105,.06,2*half,h-3.105,.12,null);
@@ -695,10 +927,15 @@ function thirdRooms(parent,entry,half){
         f.glazingLines.push([start,0,axis-half,0]);
         start=axis+half;
       }
-      f.glazingLines.push([start,0,R,0]);
+      if(!north){
+        perimeter(returnX,y,-recess/2,.12,h,recess);
+        perimeter((returnX+R)/2,y,-recess,R-returnX,h,.12);
+        f.glazingLines.push([start,0,returnX,0],[returnX,0,returnX,-recess],[returnX,-recess,R,-recess]);
+        room('frontage',lobby,returnX,-recess,R-returnX,recess);
+      }else f.glazingLines.push([start,0,R,0]);
     }
-    if(i)f.glazingLines.push([L,0,R,0]);
-    f.glazingLines.push([R,0,R,D]);
+    if(i&&!(north&&link))f.glazingLines.push([left,edge,R,edge]);
+    if(north||!link)f.glazingLines.push([R,endEdge,R,D]);
     }
     room('stair',stairs,-3.6,9,3.6,6,'stairs');
     const stair={id:building+'-stairs',kind:'stairs',name:stairs,x:-1.8,z:9,
@@ -726,6 +963,13 @@ function thirdRooms(parent,entry,half){
     if(i===2)suiteNames[1]=kitchen;
     for(let n=0;n<6;n++)fitSuite(f,A+n*(B-A)/6,D-6.4,(B-A)/6,6.25,suiteNames[n],n);
     if(!i){
+      if(!north){
+        // Keep adjacent tenants independent even when the office is active.
+        for(const [x,z,w,d] of entry.shops??[]){
+          solid(null,x+w/2,0,z+d/2,w,3.86,d);
+          f.footprints.push({kind:'fixture',points:[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]});
+        }
+      }
       room('coffee',coffee,north?-17:9,0,8,8);
       const x=north?-13:13;
       counter(f,x,5,6);status('bar',coffee,x,5);
@@ -741,11 +985,12 @@ function thirdRooms(parent,entry,half){
         const a=k*.068-.9;
         draw(k%3?steel:'#abaea1',21-3*Math.cos(a),2,9+7*Math.sin(a),.19,3.98,.21);
       }
-      room('events',events,x0,1,20,16);
-      solid(walnut,x0+10,0,3,14,.32,3);
-      draw(steel,x0+10,2.06,1.36,8,3.32,.14);
+      const shift=north?0:4;
+      room('events',events,x0,1+shift,20,16);
+      solid(walnut,x0+10,0,3+shift,14,.32,3);
+      draw(steel,x0+10,2.06,1.36+shift,8,3.32,.14);
       for(let k=0;k<5;k++)for(const s of [-1,1]){
-        const a=x0+10+s*4,z=6+k*1.95;
+        const a=x0+10+s*4,z=6+shift+k*1.95;
         solid(blue,a,0,z,5.9,.47,.65);
         draw(walnut,a,.71,z+.29,5.9,.55,.09);
       }
@@ -823,7 +1068,7 @@ function thirdRooms(parent,entry,half){
     if(!i&&north){
       room('main',main,L,0,R-L,18.3);
       room('rear',main,L,18.3,-5.4-L,D-18.3);
-    }else room('main',main,L,0,R-L,D);
+    }else room('main',main,left,edge,R-left,D-edge);
   }
   const circulation=buildCirculation(plans,{slab:tread,wall,covered:(_,r)=>r.id==='bridge'});
   const shaft=new T.Group();
@@ -839,14 +1084,27 @@ function thirdRooms(parent,entry,half){
   const light=new PointLight('#fff1dc',21,8,2);
   light.position.set(-3.6,3.4,0);parent.add(light);
   const closest=y=>plans.reduce((a,b)=>Math.abs(b.y-y)<Math.abs(a.y-y)?b:a);
-  const label=(f,x,z)=>f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)?.name??name;
+  const label=(f,x,z)=>f.rooms.find(r=>roomContains(r,x,z))?.name??name;
   // Each street door can preload its own contact index. Only the active
   // visit owns the moving gates, even if another entrance loads later.
   let activeGates;
   function visit(base,floor,contact){
+    // Contact strips follow each glass side. Use one set for both
+    // entrances. The clipped floor never supports feet over open air.
+    if(north)for(const {ring,room,y} of links){
+      for(const [a,b] of [[0,3],[1,2]]){
+        const [x,z]=ring[a],[X,Z]=ring[b];
+        contact(-(z+Z)/2,y+1.9,(x+X)/2,Math.hypot(X-x,Z-z),3.8,.15,'smooth',Math.atan2(X-x,Z-z));
+      }
+      const {x,z,w,d}=room;
+      contact(-z-d/2,y-.09,x+w/2,d,.18,w,'floor',0,room);
+      contact(-z-d/2,y+3.76,x+w/2,d,.16,w,'smooth',0,room);
+    }
     const bind=lift.prepareBind((x,z)=>contact(-z,1.28,x,.12,2.56,1.57),base);
     return {dimensions:{depth:D,half:Math.max(-L,R),ceiling:H},totalHeight:H,seats,
-      contains:(u,v)=>v>=L&&v<=R&&u>=-D&&!(north&&v> -5.4&&u< -18.3&&G.player.pos.y<base+4.7),sillDistance:v=>entry.officeTwin?Math.min(Math.abs(v),Math.abs(v-entry.officeTwin.v)):Math.abs(v),
+      extendsRoom:(u,v,h=G.player.pos.y)=>!north&&h<base+H&&u>=0&&v<=R&&
+        (h>=base+levels[1]-.22?u<=-front&&v>=L:u<=recess&&v>=returnX),
+      contains:(u,v,h=G.player.pos.y)=>v>=(h<base+4.7?groundLeft:L)&&v<=R&&u>=-D&&!(north&&v> -5.4&&u< -18.3&&h<base+4.7),sillDistance:v=>entry.officeTwin?Math.min(Math.abs(v),Math.abs(v-entry.officeTwin.v)):Math.abs(v),
       floorAt(u,v,h=base){
         const y=h-base,z=-u;
         const car=lift.surface(v,z,undefined,y);
@@ -873,7 +1131,7 @@ function thirdRooms(parent,entry,half){
         return {name,plans,id:f.id,x:v,z:-u,room:label(f,v,-u),outline:true,circulation,liftStops:lift.stops};
       }};
   }
-  return {blocks,mesh,visit,lift,links,north};
+  return {blocks,mesh,visit,lift,links,north,checkIns,menus,officeLevels:Object.fromEntries(plans.map(f=>[f.id,f.y]))};
 }
 
 // Foundry Square IV's photographed lobby, fitted to the existing game bay.
@@ -962,9 +1220,17 @@ function reception(origin,floor,site,yaw,pair,half,height,third,fitted,axes){
   group.rotation.y=yaw;
   group.name=pair.name+' · Lobby';
   const {blocks}=fitted;
-  function contact(u,y,v,w,h,d,kind='smooth'){
+  function contact(u,y,v,w,h,d,kind='smooth',angle=0,region){
     const [a,b]=site(u,v);
-    return store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,base+y-h/2,base+y+h/2,kind,{noGrip:true,fixedDeck:kind==='floor'}));
+    const q=box(origin.x+a,origin.z+b,w/2,d/2,yaw+angle,base+y-h/2,base+y+h/2,kind,{noGrip:true,fixedDeck:kind==='floor'});
+    if(region){
+      const c=q.c,s=q.s;
+      q.footprint=(X,Z)=>roomContains(region,v+(X-q.x)*s+(Z-q.z)*c,-u-(X-q.x)*c+(Z-q.z)*s);
+      // footprint() first rejects against world-aligned extents.
+      const rx=Math.abs(c)*q.hx+Math.abs(s)*q.hz,rz=Math.abs(s)*q.hx+Math.abs(c)*q.hz;
+      q.hx=rx;q.hz=rz;q.c=1;q.s=0;
+    }
+    return store.add(q);
   }
   for(const block of blocks)contact(...block);
   if(!third)contact(-4,-.06,fitted.mid??0,8,.12,fitted.span??8,'floor');
@@ -994,7 +1260,40 @@ function reception(origin,floor,site,yaw,pair,half,height,third,fitted,axes){
     }:{}),
     solids:createSolids([store]),floorAt:()=>floor,sweepEntry:true,
     ...fitted.visit?.(base,floor,contact),
-    setEntranceProgress,bindShopDoor:()=>()=>setEntranceProgress(0),
+    setEntranceProgress,bindShopDoor(place){
+      const posts=(fitted.checkIns??[]).map(desk=>{
+        const [x,z]=site(-desk.z,desk.x);
+        return {id:desk.id,kind:'desk',label:'OpenAI',prompt:desk.prompt,
+          x:origin.x+x,y:base,z:origin.z+z,radius:.34,
+          get enabled(){return !!place.inside&&Math.abs(G.player.pos.y-base)<1.25},
+          use(){
+            const pass=t('third.pass','Visitor pass');
+            for(const post of posts)if(post.kind==='desk')post.prompt=pass;
+            for(const station of fitted.checkIns)station.badge.visible=station===desk;
+            emit('toast',{kind:'info',text:fitted.north?
+              t('third.northPass','OpenAI visitor pass · 1455 Third. Take the elevator to F4 or F6 for the skybridges.'):
+              t('third.southPass','OpenAI visitor pass · 1515 Third. The black table is on the glass floor by the F2 street windows.')});
+            return true;
+          }};
+      });
+      for(const menu of fitted.menus??[]){
+        const [x,z]=site(-menu.z,menu.x);
+        posts.push({id:menu.id,kind:'menu',label:menu.title,prompt:menu.prompt??t('third.menu','Read menu'),
+          x:origin.x+x,y:base+menu.y,z:origin.z+z,radius:menu.prompt ? .32 : 1.35,
+          get enabled(){return !!place.inside&&Math.abs(G.player.pos.y-this.y)<1.25},
+          use(){emit('toast',{kind:'info',text:menu.title+' · '+menu.dish});return true}});
+      }
+      G.interactables.push(...posts);
+      return ()=>{
+        for(const station of fitted.checkIns??[])station.badge.visible=false;
+        for(const post of posts){
+          const i=G.interactables.indexOf(post);
+          if(i>=0)G.interactables.splice(i,1);
+          if(G.focus===post)G.focus=null;
+        }
+        setEntranceProgress(0);
+      };
+    },
     dispose(){fitted.lift?.dispose();group.removeFromParent()}};
 }
 

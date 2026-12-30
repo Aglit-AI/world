@@ -1,6 +1,6 @@
 // Surveyed main span only. Scantlings, paint and bracing are artistic estimates.
 // The source points never enter the generated geometry.
-export async function bridgeStudy(T,coarse=false,plan=null){
+export function bridgeStudy(T,coarse=false,plan=null){
  const f=plan;
  if(f.route!=='suspension')throw Error('No supported bridge fit');
  const y=(c,x)=>c[0]*x*x+c[1]*x+c[2],road=x=>y(f.deck,x),arc=x=>y(f.cable,x);
@@ -33,7 +33,7 @@ export async function bridgeStudy(T,coarse=false,plan=null){
   beam(deck(a,-.8),deck(b,-.8),1.55,w,asphalt);
   for(const s of [-1,1]){
    const z=s*w*.47;
-   for(const h of [-1.2,-8.2,.7])beam(deck(a,h,z),deck(b,h,z),h>0?.64:1.1,.86,h>0?lit:paint);
+   for(const h of (s>0&&f.mountEast?[-1.2,-8.2]:[-1.2,-8.2,.7]))beam(deck(a,h,z),deck(b,h,z),h>0?.64:1.1,.86,h>0?lit:paint);
    if(!coarse)beam(deck(a,-1.2,z),deck(b,-8.2,z),.66,.7,dark);
    if(!coarse)beam(deck(a,-8.2,z),deck(b,-1.2,z),.66,.7,paint);
    if(!coarse)beam(deck(a,-8.2,z),deck(a,.8,z),.8,.83,iron);

@@ -2,6 +2,7 @@ import {catalogForm,catalogSpec,proportions} from './catalogShapes.js';
 import {sculptNormals} from './sculptNormals.js';
 // One mesh for the selected record. Never materialize the catalogue in WebGL.
 import * as T from 'three';
+import {G} from '../core.js';
 import {plantId} from '../berkeley/plantIdentity.js';
 // Retain immutable CPU arrays only. Each viewer owns its GPU buffers,
 // material and animation uniforms, so closing one cannot break another.
@@ -42,15 +43,42 @@ function remember(key,obj){
   used+=bytes;
 }
 
+// The field and Examine use the compact mesh. Keep the Journal still.
+// Install after the cache lookup so each visible bird owns its own pose.
+function toucanPose(obj,longBill){
+  const nod={value:0},unit={value:longBill?.00553:.00445};
+  obj.onBeforeRender=()=>{
+    const t=G.time.playSec*(longBill?1.68:2.25)+obj.id;
+    nod.value=(longBill?.085:.125)*Math.sin(t)*(.5+.5*Math.cos(t*.39));
+  };
+  obj.material.onBeforeCompile=shader=>{
+    shader.uniforms.nod=nod;shader.uniforms.birdUnit=unit;
+    shader.vertexShader='uniform float nod, birdUnit;\n'+shader.vertexShader
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        float tilt=nod*smoothstep(29.,37.,position.y/birdUnit);
+        mat2 turnBill=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+        objectNormal.xy=turnBill*objectNormal.xy;
+      `).replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 neck=vec2(6.,34.)*birdUnit;
+        transformed.xy=turnBill*(position.xy-neck)+neck;
+      `);
+  };
+}
+
 export async function illustrate(row,signal,compact=false){
   if(signal.aborted)return null;
   if(row[4]!=='animal'&&row[4]!=='bird')return build(row,signal,compact);
   const key=JSON.stringify([compact,row[0],row[1],row[4],row[5],row[6],row[7],row[9],
     row.life?.cl,row.life?.aphia,row.life?.shape]);
   const hit=cached(key);
-  if(hit)return hit;
-  const figure=await build(row,signal,compact);
-  if(figure&&!signal.aborted)remember(key,figure.obj);
+  const figure=hit||await build(row,signal,compact);
+  if(figure&&!signal.aborted){
+    if(!hit)remember(key,figure.obj);
+    if(compact&&(row[1]==='Ramphastos tucanus'||row[1]==='Ramphastos vitellinus'))
+      toucanPose(figure.obj,row[1]==='Ramphastos tucanus');
+  }
   return figure;
 }
 

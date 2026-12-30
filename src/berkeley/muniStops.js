@@ -1,6 +1,15 @@
 // SFMTA public stop coordinates, WGS84, retrieved 2026-12-29.
 // Match only visible track. Opposite directions often share one stop.
+  // https://www.sfmta.com/routes/t-third-street • same stop anchors as networkMuni.
+export const thirdStops=[
+    [37.772823,-122.389706,'Mission Rock'],
+    [37.768255,-122.389263,'UCSF / Chase Center'],
+    [37.764257,-122.388865,'UCSF Medical Center / Mariposa'],
+    [37.760385,-122.388558,'20th Street'],
+    [37.755281,-122.388013,'23rd Street']
+  ];
 const services=[
+  ['T Third Street',thirdStops],
   // https://www.sfmta.com/routes/powell-hyde-cable-car
   ["Powell–Hyde Cable Car", [
     [37.806901, -122.421108, "Hyde St & Beach St"],

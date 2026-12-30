@@ -3,6 +3,18 @@ import {N} from './projection.js';
 // Geographic center and pedestrian viewing position are deliberately distinct.
 // Only the mounted mesh supplies the interaction. Routes work before tile load.
 export const outdoorArt={
+  'csula-golden-eagle':{
+    name:'Golden Eagle Statue',title:'Cal State LA · Golden Eagle Statue',
+    place:'California State University, Los Angeles',type:'sculpture',material:'Bronze',
+    model:'csulaEagle',tags:['Cal State LA','CSULA','Main Walkway','Kennedy Library','University Bookstore'],
+    credits:[credit('kenneth-bjorge','sculptor','https://www.calstatela.edu/fpc/projects-completed')],
+    hint:'Follow the Main Walkway between the bookstore and Kennedy Library North.',
+    fact:'Cal State LA unveiled Kenneth Bjorge’s bronze eagle at Homecoming in February 2006. Its wings span seven feet.',
+    source:'https://www.calstatela.edu/fpc/projects-completed',
+    reference:'https://www.calstatela.edu/sites/default/files/eagle_statue.jpg',
+    center:[34.067344,-118.1680275],view:[34.067283,-118.168085],pitch:-.055,
+    height:3.07,radius:.86,inspectionFootprint:[1.22,1.22,0],clearance:0,status:'draft',trainingEligible:false
+  },
   // OSM node 12499406888. The arrival is on the footway north of the work.
   'mcmaster-iron-ring':{
     name:'The Iron Ring',place:'McMaster University · Hamilton, Ontario',type:'sculpture',
@@ -261,6 +273,10 @@ export const attachedStops={
   'berkeley-giannini-harvest':["Agricultural figures at Giannini Hall",[37.87358624,-122.2622332],[37.87361525,-122.26216185],-.66,"Ellah Hays Berkeley harvest agriculture relief"],
   'sf-pierpoint-ichiren':["Ichiren-Bozu",[37.76984745,-122.38911478],[37.769849,-122.389076],-.22,"Masako Miki Pierpoint Lane Mission Bay San Francisco bronze beads"],
   'sf-pierpoint-orbital':["Orbital",[37.76982,-122.387867],[37.769845,-122.387925],-.16,"FUTUREFORMS Pierpoint Lane Mission Bay San Francisco stainless steel"],
+  'ucla-black-experience':['The Black Experience',[34.07041921,-118.44461915],[34.07037546,-118.44461915],-.015,'UCLA Ackerman Union mural Panda Express Afrikan Student Union Marian Brown Neville Garrick Andrea Hill Jane Staulz Joanne Stewart Michael Taylor Helen Singleton'],
+  'ucla-baca-tierra':['La Memoria de la Tierra: UCLA',[34.07067348,-118.44428082],[34.07071859,-118.44428082],-.01,'Judy Judith Baca SPARC UCLA Ackerman Union Wescom Westwood Los Angeles glass mural Toypurina Angela Davis Dolores Huerta'],
+  'stanford-lathrop-lasuen':['Sculpture by Lathrop Library',[37.42924186,-122.16775572],[37.42922660,-122.16781943],.01,'Stanford Lasuen Mall East Asia Library courtyard sculpture escultura'],
+  'stanford-sima':['SIMA',[37.43259707,-122.17170407],[37.43255191,-122.17171911],.15,'Stanford McMurtry Bowes Roth Way Yulia Pinkusevich Sam Cuttriss Gizmo Art Production redwood sculpture bench banco secuoya'],
   'ucla-powell-owl':['Owl of Wisdom',[34.07191233,-118.4421759],[34.07198634,-118.4421759],-.39,'UCLA Powell Library Westwood Los Angeles Dickson Plaza owl relief tympanum God of Light God of Learning'],
   'stanford-memorial-mosaic':["Memorial Church mosaic",[37.427163,-122.17036],[37.427214,-122.170333],-.64,"Stanford Main Quad Antonio Paoletti Salviati Lorenzo Zampato mosaic"]
 };

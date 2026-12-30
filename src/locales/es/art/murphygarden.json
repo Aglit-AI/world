@@ -10,5 +10,35 @@
   "murphygarden-teucla": {
     "hint": "Busca una abertura estrecha en el acero oxidado junto a la plaza de ladrillo del Broad Art Center.",
     "fact": "Entra y mira hacia arriba. El óvalo a tus pies gira al elevarse y enmarca otro óvalo de cielo. Richard Serra pidió que el suelo fuera de granito triturado. El polvo claro deja huellas en el acero oscuro."
+  },
+  "murphygarden-burri-cretto": {
+    "name": "Grande Cretto Nero (Gran grieta negra)",
+    "hint": "Sigue el sendero hacia el norte entre Broad y Macgowan. Al llegar a Melnitz Hall, mira el muro oscuro a la izquierda.",
+    "fact": "Sigue una grieta hasta que se bifurque. Cada borde oscuro pertenece a una pieza distinta de cerámica cocida. Las setecientas piezas viajaron desde Città di Castello, en Italia, para formar este muro."
+  },
+  "murphygarden-matisse-i": {
+    "name": "Bajorrelieve I",
+    "hint": "En el muro de Broad, al norte de la entrada de la galería New Wight, busca el primer panel contando desde el extremo sur.",
+    "fact": "Empieza por el codo levantado. Sigue el giro del hombro hasta el pliegue profundo de la cintura. Un talón se despega de la repisa. Es la primera de cuatro espaldas expuestas juntas aquí en 2020."
+  },
+  "murphygarden-matisse-ii": {
+    "name": "Bajorrelieve II",
+    "hint": "En el muro de Broad, al norte de la entrada de la galería New Wight, busca el segundo panel contando desde el extremo sur.",
+    "fact": "Busca la sombra triangular bajo el codo. Al otro lado todavía se distinguen los dedos uno por uno, pero la curva sobre la cadera se ha convertido en una diagonal marcada."
+  },
+  "murphygarden-matisse-iii": {
+    "name": "Bajorrelieve III",
+    "hint": "En el muro de Broad, al norte de la entrada de la galería New Wight, busca el tercer panel contando desde el extremo sur.",
+    "fact": "Sigue el relieve que desciende de la cabeza hacia la repisa. Divide la espalda en franjas largas. A la izquierda, en el segundo panel, aún se distinguen una pierna doblada y un pie."
+  },
+  "murphygarden-matisse-iv": {
+    "name": "Bajorrelieve IV",
+    "hint": "En el muro de Broad, al norte de la entrada de la galería New Wight, busca el cuarto panel contando desde el extremo sur.",
+    "fact": "Da un paso de lado hasta que la luz roce la franja central. Las formas verticales ocupan casi todo el espacio bajo los hombros. Vuelve a mirar los dedos del primer panel y verás cuánto ha desaparecido."
+  },
+  "murphygarden-moore-three": {
+    "name": "Figura reclinada en dos piezas, n.º 3",
+    "hint": "Sigue los árboles de coral de la terraza norte. Busca dos bronces enfrentados sobre una misma base baja.",
+    "fact": "Mira por el hueco bajo el hombro y da unos pasos de lado. La franja de luz entre los dos bronces cambia de forma con cada paso. El Museo Hammer identifica este ejemplar como el quinto de una edición de siete."
   }
 }

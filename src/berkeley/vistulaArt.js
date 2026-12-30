@@ -729,7 +729,7 @@ export const vistulaArt={
     name:"Tym co za polskość Gdańska",
     artist:"Wawrzyniec Samp, Wiesław Pietroń",
     year:1969,
-    material:"Concrete",
+    material:"Granite",
     type:"sculpture",
     place:"Podwale Staromiejskie, Gdańsk, Poland",
     tags:["axe","relief"],
@@ -742,11 +742,12 @@ export const vistulaArt={
     pitch:-0.0456586,
     radius:4,
     clearance:0,
-    estimatedHeight:5.5,
-    pose:[[-7.7727,2.0496,5.3933],[0.0,3.4729,0.0],55],
+    estimatedHeight:8.3,
+    yaw:-1.32,
+    pose:[[-9.3,2.25,4.7],[0,3.7,0],57],
     mapPoint:"https://www.openstreetmap.org/node/481443497",
     approachSource:"https://www.openstreetmap.org/way/143069468",
-    survey:"OSM point at Podwale Staromiejskie. Path sample 11.9 m away. Overall height and footprint estimated, front aligned to path."
+    survey:"OSM point at Podwale Staromiejskie. Path sample 11.9 m away. Gedanopedia gives axe 6.8 m high and 5.2 m wide. Base, depth and orientation estimated from October 2025 Street View and site photos."
   },
   'vistula-post':{
     model:"vistula",

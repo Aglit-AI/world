@@ -662,6 +662,11 @@ function exitPair(data,world,yaw,plans,dx,dz){
   for(const e of exits){
     const {label,r,L,point,angle,door,h,ring}=e;
     stairOpening(data,ring,door.x,door.z,angle,-r,r,e.lip,L);
+    // Public landings on ways 1335178876 and 1083392180. Use the
+    // matched shelter's axes, not the POI points partway down the stairs.
+    let grade;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const stationTitle='Shibuya Station · '+label;
     for(const [k,page] of plans.entries()){
       region(page,label,label,cornersOf(-r,r,0,L).map(p=>point(...p)),'stairs');
       const [x,d]=point(0,k?L-.22:e.lip);
@@ -671,6 +676,15 @@ function exitPair(data,world,yaw,plans,dx,dz){
     plans[0].features.push({id:door.id,name:label,kind:'exit',outdoors:true,publicEntry:true,x,z:-d,to:[]});
     const art={id:door.id,entryId:door.id,door,approach:1.35,pitch:-.16,wall(){},splitContact(){return true},
       drawElevation(){return true},
+      outdoorTitleAt(x,z,feet){
+        if(!grade)return;
+        const dx=x-door.x,dz=z-door.z;
+        const t=-dx*s-dz*c,l=Math.abs(dx*c-dz*s);
+        // Include the landing and narrow strip alongside the glass.
+        // Keep the road, stairwell and B1 under their own controllers.
+        if(t< -1.8||t>L||l>r+1.25||t>e.lip&&l<r)return;
+        if(Math.abs(feet-grade(x,z))<.85)return stationTitle;
+      },
       blockedAt(x,z){
         const t=-(x-door.x)*Math.sin(angle)-(z-door.z)*Math.cos(angle);
         const l=Math.abs((x-door.x)*Math.cos(angle)-(z-door.z)*Math.sin(angle));
@@ -683,12 +697,13 @@ function exitPair(data,world,yaw,plans,dx,dz){
       interior(b,kit){
         const base=kit.ground.pavingBase??kit.ground;
         const datum=base(dx,dz)+.093;
+        grade=base;
         e.delta=base(door.x,door.z)+.125-datum;
         b.doors.push({...door,y:datum+e.delta});
         drawExit(kit,e,datum,b.base+b.height-datum);
       }
     };
-    Object.assign(h,handmade,{name:'Shibuya Station · '+label,buildingId:door.id,levels:1,height:3.23,
+    Object.assign(h,handmade,{name:stationTitle,buildingId:door.id,levels:1,height:3.23,
       pitched:false,shape:'flat',colour:'#a6aaab',campusArt:art});
   }
   function locate(u,d){

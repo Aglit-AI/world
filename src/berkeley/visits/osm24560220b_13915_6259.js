@@ -20,6 +20,11 @@ export function hardscape(e,n){
 }
 export const probes=[anchor,at(0,8)];
 export function build(T){
+  const publicEntrances=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
   const root=new T.Group(),blocks=[],parts=[],glass=[],leaves=[],furniture=[];
   root.name='Mansu Hill · south walk';root.position.set(anchor[0],0,anchor[1]);root.rotation.y=yaw;
   const lime=0xe4decf,stone=0xb5ab99,frame=0x405558,wood=0x965f3b,oak=0xc49057,metal=0x737d79;
@@ -140,5 +145,6 @@ export function build(T){
     return {name:'Mansu Hill · south walk',plans,id:'1',x,z,planAngle:-yaw,
       room:rooms[x< -2.62?2:x>2.62?1:0].name,orientation:'South walk entrance below',obstacles:[]};
   }
-  return {root,blocks,connect,follow,mapAt,rings:[[[-6.15,-2.82],[6.15,-2.82],[6.15,2.82],[-6.15,2.82]].map(p=>at(...p))]};
+  threshold(0,2.73,0);
+  return {root,blocks,publicEntrances,connect,follow,mapAt,rings:[[[-6.15,-2.82],[6.15,-2.82],[6.15,2.82],[-6.15,2.82]].map(p=>at(...p))]};
 }

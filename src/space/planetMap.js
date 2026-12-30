@@ -108,6 +108,12 @@ export async function arrivalSphere(canvas,id,lat,lon,signal){
     if(!grid)return false;
   }
   if(signal.aborted)return false;
+  if(id==='Earth'){
+    // Render once at the displayed size including the approach zoom.
+    // Bound the software raster cost on high-density and touch screens.
+    const cap=matchMedia('(pointer: coarse)').matches?720:960;
+    canvas.width=canvas.height=clamp(Math.ceil(Math.min(innerWidth,innerHeight)*1.075*devicePixelRatio),448,cap);
+  }
   const chart=planetMap({id},signal,()=>{},grid,true);
   chart.globe(canvas.getContext('2d'),canvas.width,canvas.height,lon*rad,lat*rad,1.18,false);
   return true;
@@ -168,7 +174,8 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
   function globe(ctx,w,h,lon,lat,zoom,drag,small=false){
     const r=Math.min(w,h)*.42*zoom,X=w/2,Y=h/2;
     const sl=Math.sin(lat),cl=Math.cos(lat);
-    const max=small?96:drag?185:425,ratio=Math.min(1,max/Math.max(w,h));
+    const earthArrival=overview&&body.id==='Earth';
+    const max=small?96:drag?185:earthArrival?w:425,ratio=Math.min(1,max/Math.max(w,h));
     const width=Math.ceil(w*ratio),height=Math.ceil(h*ratio),key=[width,height,lon,lat,zoom].join();
     const project=(a,b)=>{
       const c=Math.cos(a),s=Math.sin(a),front=c*Math.cos(b-lon);
@@ -179,6 +186,9 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
       cache=key;image.width=width;image.height=height;
       const pixels=paint.createImageData(width,height),rgb=pixels.data;
       const pigment=new T.Color();
+      // Shade the same continuous surface as the elevation lookup. A
+      // nearest-cell normal produces square highlights along mountain ranges.
+      const slopeAt=(row,col)=>grid[row+(col+719)%720]+grid[Math.max(0,row-720)+col]-2*grid[row+col];
       const co=Math.cos(lon),so=Math.sin(lon);
       for(let j=0;j<height;j++){
         const y=(Y-(j+.5)*h/height)/r;
@@ -196,9 +206,6 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
           let light=.67+.33*z+.13*(y-x);
           if(grid){
             const a=Math.asin(clamp(s,-1,1)),b=lon+Math.atan2(x,cl*z-sl*y);
-            const col=(Math.floor(b*360/Math.PI)%720+720)%720;
-            const row=clamp(Math.floor(180-a*360/Math.PI),0,359),sample=row*720+col;
-            const slope=grid[row*720+(col+719)%720]+grid[Math.max(0,row-1)*720+col]-2*grid[sample];
             if(body.id==='Earth'){
               // Interpolate the half-degree cells across the date line too.
               const u=b/rad*2-.5,v=clamp(179.5-a/rad*2,0,359);
@@ -208,15 +215,19 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
               const h=(grid[top+left]*(1-dx)+grid[top+right]*dx)*(1-dy)
                      +(grid[bottom+left]*(1-dx)+grid[bottom+right]*dx)*dy;
               earthColor(pigment,h,a/rad,b/rad).convertLinearToSRGB();
+              const slope=(slopeAt(top,left)*(1-dx)+slopeAt(top,right)*dx)*(1-dy)
+                         +(slopeAt(bottom,left)*(1-dx)+slopeAt(bottom,right)*dx)*dy;
               light*=clamp(1+slope/12500,.78,1.16);
               const rim=(1-z)**3;
               rgb[k]=255*pigment.r*light+52*rim;
               rgb[k+1]=255*pigment.g*light+115*rim;
               rgb[k+2]=255*pigment.b*light+150*rim;
-              rgb[k+3]=255;
+              rgb[k+3]=earthArrival?255*Math.min(1,z2*r*.5):255;
               continue;
             }
-            light*=clamp(.94+grid[sample]/15900+slope/4400,.42,1.45);
+            const col=(Math.floor(b*360/Math.PI)%720+720)%720;
+            const row=clamp(Math.floor(180-a*360/Math.PI),0,359)*720;
+            light*=clamp(.94+grid[row+col]/15900+slopeAt(row,col)/4400,.42,1.45);
           }else if(bands)light*=.97+.10*Math.sin(s*bands)+.045*Math.cos(s*3*bands);
           rgb[k]=base[0]*light;rgb[k+1]=base[1]*light;rgb[k+2]=base[2]*light;rgb[k+3]=255;
         }

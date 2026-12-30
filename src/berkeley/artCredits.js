@@ -1,6 +1,19 @@
 // Stable contributor IDs span works and cities. A name in the label may
 // also be a patron, a donor, or the subject. Never infer authorship from text.
 const contributors={
+  'marian-brown':{name:'Marian Brown',aliases:[]},
+  'neville-garrick':{name:'Neville Garrick',aliases:[]},
+  'andrea-hill':{name:'Andrea Hill',aliases:[]},
+  'jane-staulz':{name:'Jane Staulz',aliases:[]},
+  'joanne-stewart':{name:'Joanne Stewart',aliases:[]},
+  'michael-taylor':{name:'Michael Taylor',aliases:[]},
+  'helen-singleton':{name:'Helen Singleton',aliases:[]},
+  'judith-baca':{name:'Judith F. Baca',aliases:['Judy Baca','Judith Baca']},
+  'sparc-digital-mural-lab':{name:'SPARC Digital Mural Lab',aliases:['Social and Public Art Resource Center']},
+  'kenneth-bjorge':{name:'Kenneth Bjorge',aliases:[]},
+  'yulia-pinkusevich':{name:'Yulia Pinkusevich',aliases:[]},
+  'sam-cuttriss':{name:'Sam Cuttriss',aliases:[]},
+  'gizmo-art-production':{name:'Gizmo Art Production',aliases:[]},
   'howard-troller':{name:'Howard Troller',aliases:[]},
   'andy-goldsworthy':{name:'Andy Goldsworthy',aliases:[]},
   'larry-bell':{name:'Larry Bell',aliases:[]},
@@ -12,6 +25,8 @@ const contributors={
   'ellsworth-kelly':{name:'Ellsworth Kelly',aliases:[]},
   'richard-serra':{name:'Richard Serra',aliases:[]},
   'auguste-rodin':{name:'Auguste Rodin',aliases:['François Auguste René Rodin']},
+  'aristides-demetrios':{name:'Aristides Demetrios',aliases:['Aris Demetrios']},
+  'deborah-kass':{name:'Deborah Kass'},
   'alexander-calder':{name:'Alexander Calder',aliases:['Sandy Calder']},
   'david-smith':{name:'David Smith',aliases:['Roland David Smith']},
   'alicja-kwade':{name:'Alicja Kwade',aliases:[]},
