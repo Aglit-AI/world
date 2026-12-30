@@ -1,26 +1,29 @@
 # World
 
-**World: Brain rot, slop, anime, memes** is an original open-world action RPG that runs in the browser. You explore a
-hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the dwamps
-that hold up a broken sky.
+Explore real cities, oceans and space, or enter Dwamptopia for the original island adventure. The browser client uses JavaScript modules and three.js directly.
 
-Everything is plain JavaScript modules and three.js. There is no build step.
+## Where to work
 
-## Run it
+| Task | Start here |
+| --- | --- |
+| Change gameplay, characters or buildings | [Web source map](packages/web/src/README.md) |
+| Change the page or its assets | [Web client](packages/web) |
+| Work on iOS or Android | [Mobile](packages/mobile) |
+| Work on macOS or Windows | [Desktop](packages/desktop) |
+| Change multiplayer, accounts or saves | [Server](packages/server) |
+| Change the public address or edge routing | [Infrastructure](packages/infra) |
+| Build native releases | [Release jobs](packages/native) and the [shared Apple project](packages/apple) |
+| Find a design or workflow | [Guides](docs) and [agent instructions](AGENTS.md) |
 
-```bash
-python3 tools/serve.py 8080
-```
+Run `npm start` at the repository root, then open http://127.0.0.1:8080/. Run `npm run check` for the game data, systems, hunts and module checks. Neither command requires an install step.
 
-Then open http://127.0.0.1:8080/ in a browser. The page loads three.js and three-vrm from a CDN, so it needs an internet connection.
-
-World follows the browser’s preferred supported language. See [Localizing World](LOCALIZATION.md) to add messages, translate game content and review coverage.
+World follows the browser’s preferred supported language. See [Localizing World](docs/LOCALIZATION.md) to add messages, translate game content and review coverage.
 
 ### Optional local developer chat
 
 On a trusted development Mac with `~/.local/bin/aglit-staging` signed in, put
 `{"port":8801,"employee":"YOUR_EMPLOYEE_ID"}` in `~/.config/world/aglit.json` outside the checkout.
-Start `node tools/dev-server.mjs --origin http://localhost:8801 --port 8801` and open that exact origin.
+Start `node packages/web/tools/dev-server.mjs --origin http://localhost:8801 --port 8801` and open that exact origin.
 Use a trusted checkout. Local game code can submit work to that employee with your CLI access.
 
 In chat, type `@aglit Fix the doorway in front of me`. Each send starts a private chat with the
@@ -42,7 +45,7 @@ pause and reload controls. Simulation changes require Apply update.
 
 ### Agent controls for local World development
 
-With local developer chat enabled on port 8801, run `node tools/world-control.mjs new`
+With local developer chat enabled on port 8801, run `node packages/web/tools/world-control.mjs new`
 in this checkout on the server computer. Add latitude and longitude as two arguments
 to start in a specific area. Open the returned private URL, including the fragment,
 in a separate Chrome tab. Keep the ID private. Each tab controls only its own
@@ -55,14 +58,14 @@ returned endpoint and the ID as its bearer token. Browser-origin requests to tha
 endpoint are refused. Use the CLI when browser tool registration is unavailable.
 
 ```sh
-node tools/world-control.mjs ID list
-node tools/world-control.mjs ID get_player_state
-node tools/world-control.mjs ID start_play
-node tools/world-control.mjs ID look_at '{"heading":90,"pitch":10}'
-node tools/world-control.mjs ID get_visible_objects '{"radius":60}'
-node tools/world-control.mjs ID capture_view '{}' /tmp/world-review.jpg
-node tools/world-control.mjs ID send_message '{"message":"Checking this entrance"}'
-node tools/world-control.mjs ID get_chat_history
+node packages/web/tools/world-control.mjs ID list
+node packages/web/tools/world-control.mjs ID get_player_state
+node packages/web/tools/world-control.mjs ID start_play
+node packages/web/tools/world-control.mjs ID look_at '{"heading":90,"pitch":10}'
+node packages/web/tools/world-control.mjs ID get_visible_objects '{"radius":60}'
+node packages/web/tools/world-control.mjs ID capture_view '{}' /tmp/world-review.jpg
+node packages/web/tools/world-control.mjs ID send_message '{"message":"Checking this entrance"}'
+node packages/web/tools/world-control.mjs ID get_chat_history
 ```
 
 Wait for the title before pressing Play and for play mode before moving.
@@ -92,20 +95,6 @@ No tool here sends to multiplayer chat.
 | Quest travel, hunt book | `L`, `G` |
 | Quick building (walls, floors, ramps, roofs) | `U` |
 
-## Where things are
-
-[District tasks and the place design workflow](DISTRICTS.md)
-
-| Path | What |
-| --- | --- |
-| `src/` | The game. `main.js` starts it; `data.js` holds all content |
-| `src/anime/` | Hero models, costumes, world art and Veyrhowl, the dawn wolf |
-| [Character guide](CHARACTERS.md) | Clothing, body controls, saved looks, campus outfits, rigging and manual checks |
-| `assets/anime/` | Models, movement clips and textures, with their credits |
-| `CONTRACT.md` | How the modules fit together. Read it before changing code |
-| `HUNT.md`, `SYSTEMS.md` | Designs for beast hunts, building, parrying and music (in progress) |
-| `tools/` | Local server and data checks (`node tools/validate.mjs`) |
-
 ## Credits
 
-The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See the [character guide](CHARACTERS.md#asset-provenance) for model licensing and `assets/anime/CREDITS.txt` for the CC0 motion clips, older avatars, scenery and textures.
+The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See the [character guide](docs/CHARACTERS.md#asset-provenance) for model licensing and `packages/web/assets/anime/CREDITS.txt` for the CC0 motion clips, older avatars, scenery and textures.

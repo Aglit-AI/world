@@ -3,4 +3,4 @@ branches:
   integration: dev-swarm
 checks:
   - name: Game data
-    run: node tools/validate.mjs
+    run: node packages/web/tools/validate.mjs

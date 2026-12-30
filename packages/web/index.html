@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aglit World – Explore Earth and Space in Your Browser</title>
+<meta name="description" content="Walk through real cities, discover wildlife, dive beneath the ocean and fly into space in Aglit World, a 3D exploration game you can play in your browser.">
+<link rel="canonical" href="https://world.aglit.ai/">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aglit World">
+<meta property="og:url" content="https://world.aglit.ai/">
+<meta property="og:title" content="Aglit World – Explore Earth and Space">
+<meta property="og:description" content="Walk through real cities, dive beneath the ocean and fly into space. Play Aglit World in your browser.">
+<meta property="og:image" content="https://world.aglit.ai/assets/world-share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Aglit logo above a glowing blue globe surrounded by golden constellations. The world as we know it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Aglit World – Explore Earth and Space">
+<meta name="twitter:description" content="Walk through real cities, dive beneath the ocean and fly into space. Play Aglit World in your browser.">
+<meta name="twitter:image" content="https://world.aglit.ai/assets/world-share.png">
+<meta name="twitter:image:alt" content="The Aglit logo above a glowing blue globe surrounded by golden constellations. The world as we know it.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Aglit World",
+  "url": "https://world.aglit.ai/",
+  "image": "https://world.aglit.ai/assets/world-share.png",
+  "description": "Walk through real cities, discover wildlife, dive beneath the ocean and fly into space in Aglit World, a 3D exploration game you can play in your browser.",
+  "gamePlatform": "Web browser",
+  "genre": "Exploration"
+}
+</script>
+<link rel="icon" type="image/png" sizes="180x180" href="assets/world-favicon.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="assets/world-favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/aglitica.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#10223e">
+<link rel="preload" as="font" type="font/ttf" href="assets/fonts/Sora-Variable.ttf" crossorigin>
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="src/ui.css">
+<link rel="stylesheet" href="src/ui/entry.css">
+<!-- Begin the shared scenery while the browser discovers the module graph. -->
+<link rel="preload" as="fetch" href="assets/anime/world/world.json" crossorigin>
+<link rel="preload" as="fetch" href="assets/anime/world/world.bin" crossorigin fetchpriority="low">
+<script type="importmap">
+{ "imports": {
+  "three": "./assets/vendor/three/build/three.module.js",
+  "three/addons/": "./assets/vendor/three/examples/jsm/",
+  "@pixiv/three-vrm": "./assets/vendor/three-vrm/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<!-- Everything the interface draws lives in here (src/ui.js). -->
+<div id="ui-root"></div>
+
+<!-- Independent sky animation. The live opening camera controls the reveal. -->
+<div id="boot-screen" role="status" aria-live="polite">
+  <canvas aria-hidden="true"></canvas>
+  <div class="boot-title"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="Aglit"></div>
+  <div class="boot-sub">The world as we know it</div>
+  <div class="boot-card">
+    <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+    <div id="boot-label" class="boot-label">0%</div>
+  </div>
+</div>
+
+<script async src="src/bootSky.js"></script>
+<!-- Boot watchdog: if the game cannot start, say which part failed and offer Reload instead of waiting forever. -->
+<script>
+(function () {
+  function where(u) { u = String(u || ''); var i = u.indexOf('/src/'); return i >= 0 ? u.slice(i + 1).split('?')[0] : ''; }
+  function stuck(text) {
+    var s = document.getElementById('boot-screen');
+    if (!s || s.classList.contains('gone') || document.getElementById('boot-stuck')) return;
+    var d = document.createElement('div');
+    d.id = 'boot-stuck'; d.setAttribute('role', 'alert');
+    var l = document.getElementById('boot-label'); if (l) l.style.display = 'none';   // one message, not two
+    d.style.cssText = 'margin-top:14px;font-size:14px;line-height:1.5;color:#ffe9d6;text-align:center';
+    d.textContent = text + ' ';
+    var b = document.createElement('button');
+    b.textContent = 'Reload'; b.className = 'btn';
+    b.style.cssText = 'margin-left:8px;padding:4px 14px;border-radius:8px;cursor:pointer';
+    b.onclick = function () { location.reload(); };
+    d.appendChild(b);
+    (s.querySelector('.boot-card') || s).appendChild(d);
+  }
+  // WebKit remembers a failed import for the life of the document. Only the
+  // entry script may restart a cold boot. Never replay a deep link or sign-in.
+  var retrying = false;
+  function retryEntry() {
+    var screen = document.getElementById('boot-screen');
+    if (!screen || screen.classList.contains('gone') || location.search || location.hash ||
+        window.top !== window || navigator.onLine === false || document.hidden) return false;
+    if (retrying) return true;
+    try {
+      var key = 'world.lastBootRetry', now = Date.now();
+      if (sessionStorage.getItem(key)) return false;
+      sessionStorage.setItem(key, String(now));
+    } catch (_) { return false; }
+    retrying = true;
+    setTimeout(function () {
+      if (screen.isConnected && !screen.classList.contains('gone')) location.reload();
+    }, 600);
+    return true;
+  }
+  addEventListener('error', function (e) {
+    var t = e.target, el = t && t.tagName === 'SCRIPT', f = el ? '' : where(e.filename);
+    if (el && (t.id !== 'world-entry' || retryEntry())) return;
+    var loadErr = el || (e.error && e.error.name === 'SyntaxError') || /import|export|module/i.test(e.message || '');
+    if (!loadErr) return;   // ordinary runtime errors are the game's to handle
+    var why = el ? 'a game file did not arrive' : (f || 'a game file') + (e.message ? ' (' + e.message + ')' : '');
+    window.__bootErr = window.__bootErr || why;
+    stuck('Some of the game did not load: ' + why + '.');
+  }, true);
+  setTimeout(function () { stuck('This is taking longer than it should.'); }, 45000);
+})();
+</script>
+<!-- No inline handlers: the content policy blocks them. The watchdog above already reports a script that fails to arrive. -->
+<script type="module" src="src/session.js"></script>
+<!-- Dev serves individual modules. Fetch the pinned World graph while main loads.
+     The normal Play path still owns scene creation, recovery and error handling. -->
+<script type="module">
+// Load the shared character data alongside the entry graph. Resolve through
+// the same pinned import map as human.js so this is one request per build.
+const entry = document.getElementById('world-entry').src;
+import(new URL('./characters/mazatModels.js', entry).href).catch(()=>{});
+if (document.getElementById('dev-version') && !new URLSearchParams(location.search).getAll('world').includes('dwamptopia')) {
+  const base=new URL('./berkeley/',document.getElementById('world-entry').src);
+  import(new URL('real.js',base).href).catch(()=>{});
+  import(new URL('surveyAssets.js',base).href).then(m=>m.preload()).catch(()=>{});
+}
+</script>
+<script type="module" src="src/projectControl.js"></script>
+<script type="module" id="world-entry" src="src/main.js"></script>
+</body>
+</html>

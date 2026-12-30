@@ -5,13 +5,13 @@ description: How to design and build characters for World (heroes, villagers, th
 
 # Character design
 
-**Always use World’s character system for every person.** This includes cyclists, scooter and motorcycle riders, drivers, passengers, pedestrians, staff and background crowds at every distance. Use the shared character rig, face, wardrobe and animation pipeline in `src/anime/` and `src/player.js`. Follow the character-design skill. Never bake a person into vehicle or scenery geometry, assemble a blocky or Minecraft-style figure, or substitute a mannequin, sprite or custom low-detail human, even temporarily. For performance, use the character system’s own detail levels, pool characters or show fewer people. Attach people to the actual moving seat or saddle and check hands, feet, posture and window visibility in play.
+**Always use World’s character system for every person.** This includes cyclists, scooter and motorcycle riders, drivers, passengers, pedestrians, staff and background crowds at every distance. Use the shared character rig, face, wardrobe and animation pipeline in `src/characters/` and `src/characters/player.js`. Follow the character-design skill. Never bake a person into vehicle or scenery geometry, assemble a blocky or Minecraft-style figure, or substitute a mannequin, sprite or custom low-detail human, even temporarily. For performance, use the character system’s own detail levels, pool characters or show fewer people. Attach people to the actual moving seat or saddle and check hands, feet, posture and window visibility in play.
 
 The bar: put the new character beside Sorrel and Niv. If a player could tell that somebody else made it, it is not done.
 
 ## What went wrong once
 
-Lucas was added as an NPC with colours only. Every good villager has an entry in `FOLK` in `src/anime/villagers.js`; he had none.
+Lucas was added as an NPC with colours only. Every good villager has an entry in `FOLK` in `src/worlds/dwamptopia/settlements/villagers.js`; he had none.
 The game quietly used the plain fallback figure from `buildHumanoid`, and nobody looked at him beside the others. A second Lucas at
 home was Tock's body with other colours. So:
 
@@ -39,11 +39,11 @@ All of it is our own. Take no name, face, costume, hairstyle combination or embl
 
 | What | Where |
 | --- | --- |
-| Hero set-up: base file, head size, walk, idle | `SETUP` in `src/anime/vrmhero.js` |
-| Hero costumes, hair, eyes, faces | `src/anime/costumes.js` |
-| Villagers: one `FOLK` entry per NPC id | `src/anime/villagers.js` |
-| Cutting cloth from the body | `src/anime/garments.js` |
-| Light, outline and personality | `src/anime/look/` |
+| Hero set-up: base file, head size, walk, idle | `SETUP` in `src/characters/vrmhero.js` |
+| Hero costumes, hair, eyes, faces | `src/characters/costumes.js` |
+| Villagers: one `FOLK` entry per NPC id | `src/worlds/dwamptopia/settlements/villagers.js` |
+| Cutting cloth from the body | `src/characters/garments.js` |
+| Light, outline and personality | `src/characters/look/` |
 
 - **Villager:** add `FOLK[<npc id>]`: `base` (F, M, G or S), `head`, `hair`, `lower`, `len`, `sleeve`, `front`, `motif`, then the pieces
   that make the outline (`hat`, `hood`, `cape`, `apron`, `beard`, `pack`, `scarf`). The id must match the one in `NPCS` exactly.
@@ -92,7 +92,7 @@ them until the anime body is ready. If it fails, log which character and why.
 ## 5. Look at it, honestly
 
 Take pictures in the running game. The Dev server does not serve `tools/` folders, so paste the helper into the page's console tool
-(`src/anime/tools/costume-game.js` makes contact sheets). Villagers have coarser versions for distance: set `skin.lods[0]` before a
+(`src/characters/tools/costume-game.js` makes contact sheets). Villagers have coarser versions for distance: set `skin.lods[0]` before a
 close-up, or you will chase jagged edges no player sees. Compare day and evening, front and three-quarter:
 
 1. Beside Sorrel and Niv, in the same light and at the same distance.

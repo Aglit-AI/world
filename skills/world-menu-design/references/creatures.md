@@ -2,7 +2,7 @@
 
 ## How to add an entry
 
-Look up the stable ID from `src/fieldJournal.js` in `creatureGuide(entry)` from `src/creatureGuide.js`. Keep these fields independent of the saved name, chosen language and location of discovery.
+Look up the stable ID from `src/journal/fieldJournal.js` in `creatureGuide(entry)` from `src/journal/creatureGuide.js`. Keep these fields independent of the saved name, chosen language and location of discovery.
 
 - Give a wild species its accepted scientific name, a short habitat label and one or two sentences describing a visible field mark or behavior. Check the identification against `src/wildlife/nativeSpecies.js`. Retain legacy save keys if a classification changes.
 - Use supported survey areas for mapped animals. Include a reference for each additional checklist or authored site. Never infer a distribution from an example pin, a player's recording or a named animal's route.
@@ -43,7 +43,7 @@ The regions below identify which part of a species' range each example represent
 
 - See Animal Diversity Web for [domestic cats](https://animaldiversity.org/accounts/Felis_catus/) and [dogs](https://animaldiversity.org/accounts/Canis_lupus_familiaris/) and the [USDA agricultural thesaurus](https://lod.nal.usda.gov/nalt-core/en/page/?anylang=on&clang=en&uri=https%3A%2F%2Flod.nal.usda.gov%2Fnalt%2F42224) for chickens.
 - A generic bee belongs to *Anthophila*. See the [Oxford University Museum of Natural History](https://oumnh.ox.ac.uk/wonderful-diversity-bees) and [US Geological Survey](https://www.usgs.gov/faqs/what-role-native-bees-united-states). Named campus birds are identified only as *Aves*. The generic crayfish entry uses the broader [infraorder Astacidea](https://www.ncbi.nlm.nih.gov/mesh?term=Astacoidea).
-- Match companion IDs to `src/berkeley/campusPets.js` and `src/strays/rules.js`. Fishing targets use `src/fishing/fish.js`. Island wildlife supplies its own journal lines and biome IDs through `G.sys.wildlife.kinds()`.
+- Match companion IDs to `src/worlds/earth/regions/us/berkeley/campusPets.js` and `src/worlds/dwamptopia/settlements/strays/rules.js`. Fishing targets use `src/mechanics/fishing/fish.js`. Island wildlife supplies its own journal lines and biome IDs through `G.sys.wildlife.kinds()`.
 
 ### Possible Locations
 

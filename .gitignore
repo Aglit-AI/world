@@ -1,9 +1,9 @@
 .DS_Store
 ._*
 node_modules/
-cloudflare/world-address/.wrangler/
+packages/infra/cloudflare/world-address/.wrangler/
 *.log
-tools/_*/
+packages/web/tools/_*/
 dist/
 .aglit/surface.json
 .aglit/release.env
@@ -18,4 +18,4 @@ dist/
 .dev.vars
 .dev.vars.*
 .wrangler/
-!tools/ship/ship.env.example
+!packages/web/tools/ship/ship.env.example

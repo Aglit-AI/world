@@ -1,0 +1,29 @@
+version: 1
+name: World iOS
+watch:
+  - /packages/native/release.mjs
+  - /packages/native/version.json
+  - /packages/web/tools/ship/apple.sh
+  - /packages/web/tools/ship/apple-upload.mjs
+  - /packages/web/tools/ship/WorldIcons.swift
+  - /packages/web/assets/world-favicon.svg
+  - /packages/apple
+  - /packages/mobile/ios
+stages:
+  - id: check
+    name: Verify release inputs
+    workingDirectory: .
+    command: node packages/native/release.mjs ios check
+    employeeId: 39469cef-b153-4de8-8975-ef881ec5c4ee
+  - id: sign
+    name: Archive and sign iPhone and iPad
+    manualApproval: true
+    workingDirectory: .
+    command: node packages/native/release.mjs ios sign
+    employeeId: 39469cef-b153-4de8-8975-ef881ec5c4ee
+  - id: upload
+    name: Upload to TestFlight
+    manualApproval: true
+    workingDirectory: .
+    command: node packages/native/release.mjs ios upload
+    employeeId: 39469cef-b153-4de8-8975-ef881ec5c4ee

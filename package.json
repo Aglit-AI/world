@@ -1,6 +1,13 @@
 {
-  "name": "lumenreach",
+  "name": "world",
   "private": true,
   "type": "module",
-  "description": "No build step. This file only tells Node (used by tools/) that .js files are ES modules."
+  "description": "World game and platform clients",
+  "imports": {
+    "#game/*": "./packages/web/src/*"
+  },
+  "scripts": {
+    "start": "python3 packages/web/tools/serve.py 8080",
+    "check": "cd packages/web && node tools/validate.mjs && node tools/validate-systems.mjs && node tools/validate-hunt.mjs && node tools/check/modules.mjs"
+  }
 }

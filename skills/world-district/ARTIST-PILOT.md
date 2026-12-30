@@ -30,7 +30,7 @@ Reuse a construction method when the observed elements repeat. Keep the dimensio
 | Towers and roofs | A roof section, tile layout or arch profile | Different silhouettes, counts, pitches, ornaments and junctions on each side |
 | Floors | Repeated structural grid and service cores where supported | Every level’s measured deviations, room boundaries, door swings, circulation, furnishings and map labels |
 
-Inspect existing helpers in `src/worlds/earth/architecture/facades.js`, `wallDetail.js`, `parts.js` and `timberHall.js` before adding a new one. Start with a local helper. Extract shared code only when a second verified use demonstrates the same construction rule. Preserve authored protection flags and bespoke geometry.
+Inspect existing helpers in `src/buildings/architecture/facades.js`, `wallDetail.js`, `parts.js` and `timberHall.js` before adding a new one. Start with a local helper. Extract shared code only when a second verified use demonstrates the same construction rule. Preserve authored protection flags and bespoke geometry.
 
 **Example — Royce Hall.** Share the arch profile. Specify three upper openings on the west tower and two on the east. Verify each silhouette from the court and each return from an oblique view. The guide can explain the asymmetry in one line.
 

@@ -1,0 +1,26 @@
+version: 1
+name: World macOS
+watch:
+  - /packages/native/release.mjs
+  - /packages/native/version.json
+  - /packages/web/tools/ship/apple.sh
+  - /packages/web/tools/ship/apple-upload.mjs
+  - /packages/web/tools/ship/WorldIcons.swift
+  - /packages/web/assets/world-favicon.svg
+  - /packages/apple
+  - /packages/desktop/macos
+stages:
+  - id: check
+    name: Verify release inputs
+    workingDirectory: .
+    command: node packages/native/release.mjs macos check
+  - id: sign
+    name: Sign universal Mac installer
+    manualApproval: true
+    workingDirectory: .
+    command: node packages/native/release.mjs macos sign
+  - id: upload
+    name: Upload to TestFlight
+    manualApproval: true
+    workingDirectory: .
+    command: node packages/native/release.mjs macos upload
