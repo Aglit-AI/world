@@ -192,5 +192,23 @@
     ],
     "observation": "From 47.615647,-122.339875 looking east to 47.615647,-122.3395 the door was centered. Walking through switched the map to Garden F1 with stairs to F2 and elevator labels F2–F4. Backing out restored the outdoor map. Upper floor travel unverified.",
     "next": "Compare actual stair and elevator landings against floor labels from the west approach."
+  },
+  {
+    "id": "q48596158",
+    "name": "Amazon Spheres",
+    "scope": "Stair and elevator alignment",
+    "path": "src/berkeley/visits/q48596158_2624_5721.js",
+    "blob": "32571c76fbebecbe3e403cda246d417fa1fca744",
+    "date": "2026-12-30",
+    "method": "Separate Solo stair and elevator walks on the same site module",
+    "lines": [
+      511,
+      553,
+      560,
+      614,
+      668
+    ],
+    "observation": "Stair start 47.615592,-122.339633 facing north. All three flights worked both ways. Elevator approach 47.615709,-122.339607 facing north. Rode F1 to F4 then F3, F2 and F1. Both paths gave Garden 105 ft, Coffee 121 ft, Nest 138 ft and Upper overlook 154 ft. Indoor maps matched the stair landings and both terminal elevator exits. These are game elevations only.",
+    "next": "Exit and re-enter at Coffee and Nest. Check the return path to each stair and compare it with the indoor map."
   }
 ]
