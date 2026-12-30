@@ -1,3 +1,4 @@
+import {stockForm} from '../regions/stockForms.js';
 import {regionalTrim} from './regionalTrim.js';
 import * as T from 'three';
 import {preserved} from '../districts/handmade.js';
@@ -221,6 +222,18 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
     put(l/2,wall-.12,l+.13,screen?.12:.19,cornice?.58:.44,.1,screen?slate:nearLobby?paper:trim);
     put(l/2,wall-.29,l+.06,cornice?.17:.12,cornice?.36:.24,.1,plasterFront?trim:slate);
   }
+  // Use only the street-facing edge. Keep trim above pedestrian height,
+  // clear of party walls and glazing. At most four extra boxes per front.
+  const form=stockSkin&&local&&treatment&&!kp&&!jp&&!north&&!b.shared?.size&&
+    b.outerEdge&&b.edgeIndex!=null&&(b.front?.i??b.entryEdge)===b.edgeIndex&&l>=5&&height>=5&&stockForm(b,localPaint);
+  const frontage=form?.frontage;
+  if(frontage==='eaves'){
+    put(l/2,wall-.17,l+.22,.14,1.08,.38,slate);
+    put(l/2,wall-.29,l+.15,.11,.15,.83,trim);
+  }else if(frontage==='bands'&&floor>=2.7&&!belt){
+    for(let k=1;k<Math.min(rows,5);k++)put(l/2,base+k*floor-.14,l,.15,.48,.18,trim);
+  }
+  let framed=false,shades=0;
   // Architectural lines belong to the whole elevation, not each pane.
   if(!kp&&lobby&&l>4&&!b.lift&&ordinary){
     if(belt){
@@ -503,6 +516,20 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
         else if(screen&&k>0&&!(compact&&lobby&&k<2))put(t,high+.105,Math.min(step,w+.38),.115,.48,offset+.13,slate);
         else if(detail)put(t,low-.095,Math.min(step,w+detail.overhang),plasterFront?.17:.115,detail.sill,offset+.04,detail.accent==='light'?paper:trim);
         else put(t,low-.095,w+(cornice?.41:.26),plasterFront?.17:.115,.29,offset+.04,trim);
+        if(frontage&&k>0&&high-base>3.3&&!bay&&!ribbon&&!spandrel&&!screen&&w<step-.5){
+          if(frontage==='shades'&&shades<4&&k===1){
+            put(t,high+.16,w+.42,.1,.86,offset+.36,slate);
+            shades++;
+          }else if(frontage==='bays'&&!framed&&j===Math.floor(cols/2)){
+            for(const side of [-1,1])put(t+side*(w/2+.1),cy,.16,h+.16,.46,offset+.16,trim);
+            put(t,high+.12,w+.4,.14,.56,offset+.19,trim);
+            put(t,low-.18,w+.4,.12,.56,offset+.19,slate);
+            framed=true;
+          }else if(frontage==='pilasters'&&!framed&&!classical){
+            for(const side of [-1,1])put(t+side*(w/2+.13),cy,.19,h+.27,.36,offset+.12,sillTone);
+            framed=true;
+          }
+        }
         if(brick||timber||classical)put(t,high+.12,w+.31,.15,.22,offset,sillTone);
         if(!kp&&ordinary&&lobby&&!bay&&k<5){
           if(walkup&&k>0&&j%2===0&&w>1.1){

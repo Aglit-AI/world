@@ -1,5 +1,7 @@
 # Earth city directory
 
+[Browse city architecture defaults](FORMS.md) to change inferred roof shapes and street facades.
+
 Choose a city, then use a stop to inspect the surrounding street. These are starting points for work. The [Popular registry](../districts/popularRegistry.js) owns arrivals and the [tile index](../districts/visitIndex.js) owns visit modules.
 
 Search the area ID before adding local code. Keep an existing site's implementation in place. For parallel work, claim distinct sites or streets and agree on where the blocks meet. Follow the [shared art, water and species rules](../../../../../../AGENTS.md#shared-systems-for-every-earth-site). A folder does not indicate a completed tier.

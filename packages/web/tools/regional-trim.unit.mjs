@@ -57,3 +57,40 @@ for(const [lat,lon] of [[51.51,-.12],[5.56,-.2],[35.68,139.76],[40.71,-74.01],[2
   const look=palette(b,0,b.seed,()=>[lat,lon]);
   assert.ok(regionalTrim(look.districtStyle?.name,b.seed,b),place.city?.name);
 }
+
+const {cityForms}=await import('../src/worlds/earth/regions/cityForms.js');
+const {streetRoof}=await import('../src/worlds/earth/districts/heritage.js');
+const {stockForm,roofChoice}=await import('../src/worlds/earth/regions/stockForms.js');
+const families=new Set(),shapes=new Set(),used=new Set();
+for(const [name,form] of cityForms){
+  assert.ok(cities.includes(JSON.stringify(name)),name);
+  const building={size:120,height:10,levels:3,x:6,z:5,rim:[[[0,0],[12,0],[12,10],[0,10]]]};
+  for(const seed of [1,9,353,902,-33,23177]){
+    const hint=roofChoice(form,seed,false);
+    const roof=streetRoof(building,'simple',hint);
+    assert.equal(roof?.kind,hint,name);
+    shapes.add(hint);
+  }
+  for(const flags of [{protected:true},{authored:true},{name:'Museum'},{coverageTier:2},{reviewedShell:true}]){
+    assert.equal(stockForm({...building,...flags},{name}),undefined);
+  }
+  const edge={front:{i:1},outerEdge:true};
+  const local=draw(name,'plain',edge),plain=draw(name,'plain');
+  assert.deepEqual(local.glass,plain.glass);
+  assert.deepEqual(local.sheet,plain.sheet);
+  const added=local.boxes.length-plain.boxes.length;
+  assert.ok(added>=0&&added<=4,name);
+  if(added)families.add(form.frontage);
+  for(const box of local.boxes)assert.ok(box.slice(0,7).every(Number.isFinite),name);
+}
+for(const [,y,x,name] of cities.matchAll(/^\s*\[\s*([\d.-]+),\s*([\d.-]+),\s*"([^"]+)"/gm)){
+  const place=districtLook(+y,+x);
+  const b={size:120,height:10,levels:3,x:6,z:5,seed:887,streetscape:{place},rim:[[[0,0],[12,0],[12,10],[0,10]]]};
+  const look=palette(b,0,b.seed,()=>[+y,+x]);
+  if(look.districtStyle?.name===name&&stockForm(b,look.districtStyle))used.add(name);
+}
+console.log(cityForms.size,'records,',used.size,'centre matches',families,shapes);
+assert.equal(families.size,5);
+assert.equal(shapes.size,3);
+assert.ok(used.size>300);
+for(const [name] of groups)assert.ok(stockForm({},{name}),name);
