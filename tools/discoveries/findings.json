@@ -138,5 +138,21 @@
     "observation": "The Amazon Campus arrival faces the north side of the panel. A flat green rectangle is visible through the shell from the arrival and on approach. The 380 modeled fern clusters sit on the south side. The horticulture reference confirms the living wall but does not establish north-face planting.",
     "next": "Compare the same approach and interior reverse. Preserve the existing planted side and confirm rear construction from side views before claiming surveyed detail.",
     "reference": "https://www.aboutamazon.com/news/sustainability/bringing-the-spheres-green-walls-to-life"
+  },
+  {
+    "id": "q48596158",
+    "name": "Amazon Spheres",
+    "scope": "North approach after panel regrouping",
+    "path": "src/berkeley/visits/q48596158_2624_5721.js",
+    "blob": "32571c76fbebecbe3e403cda246d417fa1fca744",
+    "date": "2026-12-30",
+    "method": "Solo approach and photographic comparison",
+    "lines": [
+      1039,
+      1051
+    ],
+    "observation": "Broad bands show through the glazing near Dandelion but the wall still reads flat from the street. The 2020-02-01 Seventh and Lenora view is oblique and obscured by reflections. Interior photo 15 shows planting beside a curved glass railing but lacks a shared bearing. The reverse finish remains unknown.",
+    "next": "Register https://wowowhome.com/architecture/the-spheres-in-the-new-amazon-headquarters/ photo 15 against a plan or identifiable corner before changing the exposed face.",
+    "reference": "https://commons.wikimedia.org/wiki/File:Amazon_Spheres_at_night_from_7th_and_Lenora.jpg"
   }
 ]
