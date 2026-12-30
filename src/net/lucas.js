@@ -9,11 +9,14 @@ import { locationForFeedback } from '../survey.js';
 const post=(path,body,ms=10000)=>fetch(path,{method:'POST',credentials:'same-origin',
   headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(ms)});
 
-async function answer(text, nearby, report) {
+const thanks = "Only thank the player for their feedback and say we'll work on it. One sentence. No advice or deadlines.";
+const guide = "Answer briefly. Never claim to perform actions. For help, give one clear next step. If unsure, ask a short question. Don't invent game features.";
+
+async function answer(text, instruction, nearby, timeoutMs) {
   if (!available()) return;
   try {
-    const result = await generate('You are Lucas, a friendly World guide. Give a brief, family-friendly answer in the player’s language. Never claim to perform actions.\n' +
-      JSON.stringify({ nearby, report, text }));
+    const result = await generate('You are Lucas, a friendly World game guide. Reply in the player’s language. Keep it family-friendly. ' +
+      instruction + '\n' + JSON.stringify({ nearby, text }), timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined);
     return cleanMessage(result.slice(0, 420));
   } catch { /* Feedback receipts work without AI. */ }
 }
@@ -47,7 +50,7 @@ export async function askLucas(G,text,waypoints,notify,place=locationForFeedback
   const feedback = /\b(?:feedback|suggestions?|i wish|i(?:['’]d| would) (?:like|love) (?:it if|to see)|it would be (?:great|nice|cool)|you should|we need|please consider|sugerencias?|me gustaría|sería genial)\b/i.test(text)
     || /^(?:i (?:really )?(?:love|like|dislike|hate)|me encanta|me gusta|no me gusta)\s/i.test(text);
   if (!report && !feedback && !explicitFeedback) {
-    const result = await answer(text, nearby, false);
+    const result = await answer(text, guide, nearby);
     notify('Lucas · ' + (result || t('talk.failed', 'No reply. Try again.')));
     return;
   }
@@ -57,6 +60,11 @@ export async function askLucas(G,text,waypoints,notify,place=locationForFeedback
     .then(async r=>r.status===201&&(await r.json()).saved===true).catch(()=>false);
   const saved=await save;
   if(!saved)throw Error('Survey save unconfirmed');
+  // An @Lucas mention is saved even when the player is just asking for help.
+  const knownFeedback = report || feedback;
+  const instruction = knownFeedback ? thanks : 'For game feedback: ' + thanks + ' Otherwise: ' + guide;
+  const result = await answer(text, instruction, knownFeedback ? undefined : nearby, 10000);
+  if (result) return notify('Lucas · ' + result);
   notify('Lucas · ' + acknowledgments[nextReply]());
   // The initial index is uniform. Pick one of the other receipts each time.
   nextReply = (nextReply + 1 + Math.floor(Math.random() * (acknowledgments.length - 1))) % acknowledgments.length;
