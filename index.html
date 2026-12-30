@@ -108,6 +108,7 @@ if (document.getElementById('dev-version') && !new URLSearchParams(location.sear
   import(new URL('surveyAssets.js',base).href).then(m=>m.preload()).catch(()=>{});
 }
 </script>
+<script type="module" src="src/projectControl.js"></script>
 <script type="module" id="world-entry" src="src/main.js"></script>
 </body>
 </html>
