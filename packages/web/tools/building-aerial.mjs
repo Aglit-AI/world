@@ -5,7 +5,7 @@ import {registerHooks} from 'node:module';
 const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.url).href;
 registerHooks({resolve(spec,context,next){return spec==='three'?{url:three,shortCircuit:true}:next(spec,context)}});
 const {Group}=await import('three');
-const {skyline}=await import('../src/berkeley/skyline.js');
+const {skyline}=await import('../src/worlds/earth/districts/skyline.js');
 const {previewFinishes}=await import('../src/buildings/architecture/architecture.js');
 const {projection}=await import('../src/worlds/earth/geography/projection.js');
 const {roofColours}=await import('../src/buildings/architecture/roofs/roofPatch.js');

@@ -1,7 +1,7 @@
 import {cityHeaders} from '../../../session.js';
 // Coordinates are from the game map. Never request device location.
-import {localCalendar,selected} from '../../../berkeley/calendar.js';
-import {sceneTime} from '../../../berkeley/astronomy.js';
+import {localCalendar,selected} from '../districts/calendar.js';
+import {sceneTime} from '../districts/astronomy.js';
 import timeZoneAt from '../../../../assets/vendor/tz-lookup.js';
 // Amount of sky covered, separate from visibility and precipitation.
 // Nearby US station reports describe each cloud layer by its coverage.

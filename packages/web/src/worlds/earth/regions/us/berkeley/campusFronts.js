@@ -1,12 +1,12 @@
 import {wheelerPortal} from './campusMap.js';
-import {wheelerPair} from '../../../../../berkeley/wheelerSouth.js';
-import {koretDoor} from '../../../../../berkeley/koretDoor.js';
+import {wheelerPair} from '../../../districts/wheelerSouth.js';
+import {koretDoor} from '../../../districts/koretDoor.js';
 import * as T from 'three';
 import {box as doorContact} from '../../../../../mechanics/climb/solids.js';
-import {gladeBays,doeScale} from '../../../../../berkeley/doePlan.js';
-import {moffittFront} from '../../../../../berkeley/moffittDoors.js';
-import {eastAsian} from '../../../../../berkeley/eastAsian.js';
-import {koretApproachDetail} from '../../../../../berkeley/koretApproachDetail.js';
+import {gladeBays,doeScale} from '../../../districts/doePlan.js';
+import {moffittFront} from '../../../districts/moffittDoors.js';
+import {eastAsian} from '../../../districts/eastAsian.js';
+import {koretApproachDetail} from '../../../districts/koretApproachDetail.js';
 // End indices are exclusive, following the surveyed exterior in model.json.
 // Keep a run of collinear survey edges together so bays don't restart mid-window.
 const fronts=new Map([

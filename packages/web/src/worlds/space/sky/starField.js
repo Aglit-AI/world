@@ -3,7 +3,7 @@ import {PC,LY,AU,xyz,data,dispose} from '../objects/models.js';
 import {identifyRemnant} from '../astronomy/stellarCatalog.js';
 import {figures} from '../objects/figures.js';
 import {starPaint,radiusOf,stellarSize} from './sky.js';
-import {asset} from '../../../berkeley/surveyAssets.js';
+import {asset} from '../../earth/districts/surveyAssets.js';
 
 const {clamp,smoothstep}=T.MathUtils;
 const white=new T.Color(0xffffff),orange=new T.Color(0xff884c);

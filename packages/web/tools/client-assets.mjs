@@ -42,7 +42,7 @@ export function staticUpload(versions, current, count) {
     // Prefer one rule for an identical species directory. If a species
     // file changed, keep sharing only the individually verified families.
     stems.unshift('assets/species/');
-    stems.push('assets/space/', 'src/berkeley/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
+    stems.push('assets/space/', 'src/worlds/earth/districts/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
     const shared = [];
     for (const stem of stems) {
       if (shared.some(parent => stem.startsWith(parent))) continue;

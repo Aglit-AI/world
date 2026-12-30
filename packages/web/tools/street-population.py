@@ -1,4 +1,4 @@
-"""Rebuild with python3 tools/street-population.py <cities500.zip> <density.json> <codes.json> > src/berkeley/streetPopulation.js
+"""Rebuild with python3 tools/street-population.py <cities500.zip> <density.json> <codes.json> > src/worlds/earth/districts/streetPopulation.js
 https://download.geonames.org/export/dump/cities500.zip
 https://api.worldbank.org/v2/country/all/indicator/EN.POP.DNST?date=2023&format=json&per_page=400
 https://api.worldbank.org/v2/country?format=json&per_page=400

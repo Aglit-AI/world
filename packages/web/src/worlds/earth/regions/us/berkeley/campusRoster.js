@@ -1,6 +1,6 @@
 // Plain descriptions shared with the NPC conversation service.
 import {t} from '../../../../../i18n.js';
-import {classmates} from '../../../../../berkeley/classmates.js';
+import {classmates} from '../../../districts/classmates.js';
 export const DISC_COURT=[[-155,-109],[-146,-117],[-137,-109],[-142,-102],[-151,-102]];
 export const DISC_PASS=2.65;
 // Opposite lawns beside the diagonal footpath. Offsets are relative to the net.

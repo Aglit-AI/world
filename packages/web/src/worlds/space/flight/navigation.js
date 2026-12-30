@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {sceneTime} from '../../../berkeley/astronomy.js';
+import {sceneTime} from '../../earth/districts/astronomy.js';
 import {LY,position} from '../objects/models.js';
 import {radiusOf} from '../sky/sky.js';
 import {photosphere,envelope} from '../sky/cloudDeck.js';

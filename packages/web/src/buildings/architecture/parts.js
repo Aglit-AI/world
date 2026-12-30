@@ -1,4 +1,4 @@
-import {stacksSurface} from '../../berkeley/stacksSurface.js';
+import {stacksSurface} from '../../worlds/earth/districts/stacksSurface.js';
 // Vector tiles often dissolve a building relation into several independently
 // coloured polygons. Reassemble only where the geometry supports a shared
 // structure. Never force a city's style onto unrelated nearby buildings.

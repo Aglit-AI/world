@@ -6,7 +6,7 @@ import re
 import subprocess
 import sys
 
-folder = Path('src/berkeley')
+folder = Path('src/worlds/earth/districts')
 vendor = Path('assets/vendor')
 anime = Path('assets/anime')
 kit = anime / 'world'
@@ -18,7 +18,7 @@ def encoded(path):
     return base64.b64encode(path.read_bytes()).decode('ascii')
 
 bundle = subprocess.check_output([
-    'esbuild', 'src/berkeley/view.js', '--bundle', '--minify', '--target=safari16',
+    'esbuild', 'src/worlds/earth/districts/view.js', '--bundle', '--minify', '--target=safari16',
     '--alias:three/addons=./assets/vendor/three/examples/jsm',
     '--alias:three=./assets/vendor/three/build/three.module.js',
     '--alias:@pixiv/three-vrm=./assets/vendor/three-vrm/three-vrm.module.min.js',

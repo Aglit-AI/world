@@ -19,8 +19,8 @@ export function inlineHashes(html) {
 
 /** The full policy string. frame: exact origins that may show the game in a frame, besides this one. */
 export function policy(root, frame = [], campus = false, publicWorld = false) {
-  if (campus && !existsSync(path.join(root, 'src/berkeley/index.html'))) campus = false;
-  const hashes = inlineHashes(readFileSync(path.join(root, campus ? 'src/berkeley/index.html' : 'index.html'), 'utf8'));
+  if (campus && !existsSync(path.join(root, 'src/worlds/earth/districts/index.html'))) campus = false;
+  const hashes = inlineHashes(readFileSync(path.join(root, campus ? 'src/worlds/earth/districts/index.html' : 'index.html'), 'utf8'));
   return [
     "default-src 'self'",
     "script-src 'self' " + hashes.join(' '),

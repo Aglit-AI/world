@@ -3,7 +3,7 @@ import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } 
 import { QUEST_ORDER, QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from '../worlds/dwamptopia/content/data.js';
 import { account, dreamSelected } from '../account.js';
 import { t } from '../i18n.js';
-import { locationKey } from '../berkeley/atlas.js';
+import { locationKey } from '../worlds/earth/districts/atlas.js';
 import { HUNT_SLATE } from '../worlds/dwamptopia/creatures/huntdata.js';
 
 function node(tag, text) {

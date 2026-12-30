@@ -3,8 +3,8 @@
 // Preserve the tile rings, contacts, entrances of other owners and shop names.
 import {G} from '../../../../../core.js'
 import {t} from '../../../../../i18n.js'
-import {bindVisitSlab} from '../../../../../berkeley/terrain.js'
-import {handmade} from '../../../../../berkeley/handmade.js'
+import {bindVisitSlab} from '../../../districts/terrain.js'
+import {handmade} from '../../../districts/handmade.js'
 
 // district.box culls untagged thin details beyond the block's trim radius.
 // Keep full-height curtain strips, mullions and continuous floor bands.

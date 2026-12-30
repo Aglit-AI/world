@@ -131,7 +131,7 @@
 const entry = document.getElementById('world-entry').src;
 import(new URL('./characters/mazatModels.js', entry).href).catch(()=>{});
 if (document.getElementById('dev-version') && !new URLSearchParams(location.search).getAll('world').includes('dwamptopia')) {
-  const base=new URL('./berkeley/',document.getElementById('world-entry').src);
+  const base=new URL('./worlds/earth/districts/',document.getElementById('world-entry').src);
   import(new URL('real.js',base).href).catch(()=>{});
   import(new URL('surveyAssets.js',base).href).then(m=>m.preload()).catch(()=>{});
 }

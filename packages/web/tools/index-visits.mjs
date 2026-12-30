@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
-const root=fileURLToPath(new URL('../src/berkeley/',import.meta.url));
+const root=fileURLToPath(new URL('../src/worlds/earth/districts/',import.meta.url));
 const dir=path.join(root,'visits'),index=path.join(root,'visitIndex.js');
 const lock=path.join(root,'.visit-index.lock');
 const tmp=path.join(root,'.visit-index-'+randomUUID()+'.tmp');

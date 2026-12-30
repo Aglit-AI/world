@@ -1,9 +1,9 @@
 import {t, htmlText, locale, localize} from '../i18n.js';
-import {artDirectory,browseArt,searchArt} from '../berkeley/artLibrary.js';
-import {artTerms} from '../berkeley/artCredits.js';
-import {locationKey} from '../berkeley/atlas.js';
+import {artDirectory,browseArt,searchArt} from '../worlds/earth/districts/artLibrary.js';
+import {artTerms} from '../worlds/earth/districts/artCredits.js';
+import {locationKey} from '../worlds/earth/districts/atlas.js';
 import {emit} from '../core.js';
-import {artSketch} from '../berkeley/artThumbnail.js';
+import {artSketch} from '../worlds/earth/districts/artThumbnail.js';
 
 // One stamp per catalog ID, even for series with several viewing points.
 // Match Passport's account and guest boundaries without evicting place stamps.

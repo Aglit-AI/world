@@ -10,7 +10,7 @@ import { fishDetails, plantLabel } from './fieldLabels.js';
 import { animalFlag, companionNames, journalId, journalName } from './animalIdentity.js';
 import { food } from '../worlds/earth/food/foodRegistry.js';
 import { recordedArt } from './artCollection.js';
-import { artworks } from '../berkeley/publicArt.js';
+import { artworks } from '../worlds/earth/districts/publicArt.js';
 
 export { animalFlag };
 export const fieldPlace = () => G.sys.real ? text(G.sys.real.fieldPlace) : BIOMES[G.env.biome]?.name || '';

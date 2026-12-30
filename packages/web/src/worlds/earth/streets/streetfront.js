@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {preserved} from '../../../berkeley/handmade.js';
+import {preserved} from '../districts/handmade.js';
 import {strips} from '../../../buildings/architecture/glassOpenings.js';
 import {windowRows} from '../../../buildings/architecture/facades.js';
 

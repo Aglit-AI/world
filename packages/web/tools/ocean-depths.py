@@ -1,7 +1,7 @@
 """Summarize sampled OBIS depths offline. Do not interpret as preferred depth or limits."""
 import glob,json,subprocess,urllib.parse,time,sys,os
 from pathlib import Path
-base=Path('src/berkeley/dives')
+base=Path('src/worlds/earth/districts/dives')
 cache=Path(sys.argv[1])
 names={s['species'] for f in base.glob('[a-z]*.json') for k in ['schools','pool'] for s in json.load(open(f)).get(k,[])}
 for name in sorted(names):

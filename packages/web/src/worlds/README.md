@@ -24,7 +24,7 @@ Start at dwamptopia/index.js. Keep new Dream-only assets in assets/worlds/dwampt
 
 Keep the Dream entry and roster out of default page preloads. Some common systems still import Dream data directly. Folder placement alone does not guarantee lazy loading.
 
-The Earth runtime and tile-indexed visits still live in src/berkeley. Find individual places by title or tile suffix under src/berkeley/visits. Keep tools/index-visits.mjs and generated indexes aligned. Dive entry points and survey files remain under src/berkeley/dives. Space still enters via src/worlds/space/index.js. Preserve artist-owned in-progress files.
+The [district runtime](earth/districts/) loads Earth locations by tile. Find individual places by title or tile suffix under src/worlds/earth/districts/visits. Keep tools/index-visits.mjs and generated indexes aligned. Dive entry points and survey files remain under src/worlds/earth/districts/dives. Space still enters via src/worlds/space/index.js. Preserve artist-owned in-progress files.
 
 Use G.sys.real.water.at(x,z), depthAt(x,z) and contact(x,z,feetY) for mapped water in World metres. Keep bridges independent of the water below. See [shared water](../../../../skills/world-district/SKILL.md#shared-water).
 

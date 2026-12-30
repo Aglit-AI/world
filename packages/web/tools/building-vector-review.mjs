@@ -5,14 +5,14 @@ import {registerHooks} from 'node:module';
 import {setTimeout as wait} from 'node:timers/promises';
 const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.url).href;
 registerHooks({resolve(spec,context,next){return spec==='three'?{url:three,shortCircuit:true}:next(spec,context)}});
-const {decodeTile}=await import('../src/berkeley/vector.js');
-const {metres,applyFinishes,architecturalTags}=await import('../src/berkeley/attributes.js');
+const {decodeTile}=await import('../src/worlds/earth/districts/vector.js');
+const {metres,applyFinishes,architecturalTags}=await import('../src/worlds/earth/districts/attributes.js');
 const {projection}=await import('../src/worlds/earth/geography/projection.js');
 const {previewFinishes,palette}=await import('../src/buildings/architecture/architecture.js');
-const {neighborhoodGrid,gridPosition}=await import('../src/berkeley/neighborhoodGrid.js');
+const {neighborhoodGrid,gridPosition}=await import('../src/worlds/earth/districts/neighborhoodGrid.js');
 const {inflateSync}=await import('node:zlib');
-const readPack=id=>inflateSync(readFileSync(new URL('../src/berkeley/heightGrid/'+id+'.bin',import.meta.url)));
-const {estimateHeights}=await import('../src/berkeley/heightEstimates.js');
+const readPack=id=>inflateSync(readFileSync(new URL('../src/worlds/earth/districts/heightGrid/'+id+'.bin',import.meta.url)));
+const {estimateHeights}=await import('../src/worlds/earth/districts/heightEstimates.js');
 const {reviewedShells}=await import('../src/buildings/architecture/houseDistricts.js');
 const src=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const dest=new URL('../vector-review-v1/',src);
@@ -29,7 +29,7 @@ for(const a of [...read('areas'),...read('settlements')]){
  tiles.get(a.key).places.push(...a.places);
 }
 const inventory=[],pairs=[];
-const {railView}=await import('../src/berkeley/skyline.js');
+const {railView}=await import('../src/worlds/earth/districts/skyline.js');
 const views=process.argv.includes('--views');
 for(const {key,x:ox,y:oz,places} of tiles.values()){
  if(views&&!['London','Beijing','Berlin','Auckland','Dubai','Johannesburg','Hong Kong','Buenos Aires','Bengaluru','Cape Town','Chicago','Helsinki','Denver','Istanbul','Singapore','Tokyo','Seoul','Paris','Toronto','Warsaw','Kuala Lumpur','Amsterdam','San Francisco','Bangkok','New York','Sydney','Moscow','Mexico City','São Paulo','Jakarta','Taipei','Shanghai','Shenzhen','Barcelona','Madrid','Stockholm','Dublin','Edinburgh','Vancouver','Hamburg'].includes(places[0].name))continue;

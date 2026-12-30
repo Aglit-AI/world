@@ -1,17 +1,17 @@
-import {thirdStops} from '../../../berkeley/muniStops.js';
-import {bumpApology} from '../../../berkeley/bumpApology.js';
-import {selected} from '../../../berkeley/calendar.js';
+import {thirdStops} from '../districts/muniStops.js';
+import {bumpApology} from '../districts/bumpApology.js';
+import {selected} from '../districts/calendar.js';
 import {cityHeaders} from '../../../session.js';
-import {nearbyLines,metroMenu,boardPrompt} from '../../../berkeley/metroService.js';
+import {nearbyLines,metroMenu,boardPrompt} from '../districts/metroService.js';
 import {greeting,driverName} from './traffic/trafficCulture.js';
 import {vehicles,narrow} from './roadVehicles.js';
-import {busDoor,busPoint,walkBus} from '../../../berkeley/busRide.js';
+import {busDoor,busPoint,walkBus} from '../districts/busRide.js';
 import { choice } from '../../../net/choice.js';
 import * as T from 'three';
 import {G,on,emit} from '../../../core.js';
 import {t,locale} from '../../../i18n.js';
-import {walkCabin,doorPath} from '../../../berkeley/cabin.js';
-import {authored} from '../../../berkeley/search.js';
+import {walkCabin,doorPath} from '../districts/cabin.js';
+import {authored} from '../districts/search.js';
 
 // GTFS adds passenger stop and route names. The map supplies track geometry.
 // A missing timetable never blocks the scene or prevents boarding.

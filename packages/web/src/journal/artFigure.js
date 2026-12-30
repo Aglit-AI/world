@@ -1,8 +1,8 @@
 // One self-contained miniature. The original builders run at a level origin,
 // with no collision store, street cells, Record anchors or live scene meshes.
 import * as T from 'three';
-import { artworks } from '../berkeley/publicArt.js';
-import { sculpture } from '../berkeley/artGeometry.js';
+import { artworks } from '../worlds/earth/districts/publicArt.js';
+import { sculpture } from '../worlds/earth/districts/artGeometry.js';
 
 const ground = () => 0;
 const point = (x,y,z) => [x,y,z];
@@ -44,7 +44,7 @@ async function originalSizes(entry,model) {
   if (entry.sizes) return entry.sizes;
   if (model!=='andesco'||!entry.destination?.center) return {};
   const [{localArtBatches},{projection}]=await Promise.all([
-    import('../berkeley/artLibrary.js'),import('../worlds/earth/geography/projection.js')
+    import('../worlds/earth/districts/artLibrary.js'),import('../worlds/earth/geography/projection.js')
   ]);
   const frame=projection();
   frame.center(...entry.destination.center);
@@ -63,7 +63,7 @@ async function regional(entry,kit) {
   const model = packs.has(entry.model) ? entry.model : cities.get(prefix) || prefix;
   if (!packs.has(model)) return;
   const [pack,sizes] = await Promise.all([
-    import('../berkeley/'+model+'Models.js'),originalSizes(entry,model)
+    import('../worlds/earth/districts/'+model+'Models.js'),originalSizes(entry,model)
   ]);
   const draw=pack[model];
   const eye = entry.pose?.[0];
@@ -76,52 +76,52 @@ async function regional(entry,kit) {
 async function build(entry, kit) {
   const { id } = entry;
   if(id?.startsWith('anderson-2014-1-')){
-    const {andersonFigure}=await import('../berkeley/visits/anderson_2631_6352.js');
+    const {andersonFigure}=await import('../worlds/earth/districts/visits/anderson_2631_6352.js');
     return andersonFigure(id,{...kit,T});
   }
   if(['dc-washington-houdon','dc-washington-lee','dc-washington-shure','dc-washington-shield'].includes(id)){
-    const {lobbyFigure}=await import('../berkeley/washingtonLobby.js');
+    const {lobbyFigure}=await import('../worlds/earth/districts/washingtonLobby.js');
     return lobbyFigure(id,kit.parent);
   }
   if(id==='nmnh-waterhole'){
-    const {waterholeFigure}=await import('../berkeley/rotunda.js');
+    const {waterholeFigure}=await import('../worlds/earth/districts/rotunda.js');
     return waterholeFigure(kit.parent);
   }
   if(id==='moore-vaults'||id==='moore-galleries'){
-    const {mooreFigure}=await import('../berkeley/mooreLobby.js');
+    const {mooreFigure}=await import('../worlds/earth/districts/mooreLobby.js');
     return mooreFigure(id,kit.parent);
   }
   if (['inv779','inv142','inv147','inv570','inv138','inv146','inv752','inv750','inv742','inv148','inv748','inv137','inv402','inv818','inv139','rf2110','inv125'].includes(id)) {
-    const {paintingFigure}=await import('../berkeley/denon.js');
+    const {paintingFigure}=await import('../worlds/earth/districts/denon.js');
     return paintingFigure(id,kit.parent);
   }
   if (!Object.hasOwn(artworks,id)) return regional(entry,kit);
   const work = artworks[id], site = {id,x:0,z:0,work,preview:true};
   const {parent,quad,block} = kit;
   if (work.existing) {
-    const { monument } = await import('../berkeley/monument.js');
+    const { monument } = await import('../worlds/earth/districts/monument.js');
     return monument(work.existing,0,0,ground,kit);
   }
   if (work.model) {
-    const draw = work.model==='bean' ? (await import('../berkeley/cloudGate.js')).cloudGate
-      : work.model==='liberty' ? (await import('../berkeley/liberty.js')).liberty
-      : work.model==='wall' ? (await import('../berkeley/mutianyu.js')).mutianyu
-      : work.model==='pyramid' ? (await import('../berkeley/giza.js')).giza
-      : (await import('../berkeley/outdoorModels.js')).draw;
+    const draw = work.model==='bean' ? (await import('../worlds/earth/districts/cloudGate.js')).cloudGate
+      : work.model==='liberty' ? (await import('../worlds/earth/districts/liberty.js')).liberty
+      : work.model==='wall' ? (await import('../worlds/earth/districts/mutianyu.js')).mutianyu
+      : work.model==='pyramid' ? (await import('../worlds/earth/districts/giza.js')).giza
+      : (await import('../worlds/earth/districts/outdoorModels.js')).draw;
     return draw(site,ground,kit);
   }
   switch (id) {
     case 'berkeley-campanile': {
-      const { campanile } = await import('../berkeley/campanile.js');
+      const { campanile } = await import('../worlds/earth/districts/campanile.js');
       // Just the seven footprint vertices from the campus survey.
       const rim=[[[6.5,3.5],[-3.7,6.3],[-6.4,-3.6],[-4.1,-4.2],[-1.5,-4.9],[1.1,-5.6],[3.8,-6.3]]];
       return campanile({base:0,rim},{...kit,ground,stoneFace:quad,preview:true});
     }
     case 'berkeley-ludwig':
     case 'berkeley-sather-reliefs':
-      return (await import('../berkeley/sproulLandmarks.js')).sproulFigure(parent,id);
+      return (await import('../worlds/earth/districts/sproulLandmarks.js')).sproulFigure(parent,id);
     case 'taihedian-sundial': {
-      const {taiheDial}=await import('../berkeley/reviewed/pavilions.js');
+      const {taiheDial}=await import('../worlds/earth/districts/reviewed/pavilions.js');
       const angle=-.02646;
       parent.rotation.y=-angle;
       function emit(g,t,x,y,z){
@@ -137,19 +137,19 @@ async function build(entry, kit) {
         0,{T,box:block,emit},0,0);
     }
     case 'berkeley-1877-sundial':
-      return (await import('../berkeley/sundial.js')).sundialFigure(parent);
+      return (await import('../worlds/earth/districts/sundial.js')).sundialFigure(parent);
     case 'berkeley-doe-athena':
-      return (await import('../berkeley/doeAthena.js')).doeAthena(parent);
+      return (await import('../worlds/earth/districts/doeAthena.js')).doeAthena(parent);
     case 'berkeley-monmouth':
-      return (await import('../berkeley/monmouth.js')).monmouthFigure(parent);
+      return (await import('../worlds/earth/districts/monmouth.js')).monmouthFigure(parent);
     case 'berkeley-mitchell':
       // The bronze basin faces north, away from the default viewer.
       parent.rotation.y = Math.PI;
-      return (await import('../berkeley/mitchell.js')).mitchellFigure(parent);
+      return (await import('../worlds/earth/districts/mitchell.js')).mitchellFigure(parent);
     case 'berkeley-rondo-ii':
-      return (await import('../berkeley/northside.js')).rondoPool(parent);
+      return (await import('../worlds/earth/districts/northside.js')).rondoPool(parent);
     case 'berkeley-glade-seals': {
-      const canvas = (await import('../berkeley/northside.js')).gladeSealCanvas();
+      const canvas = (await import('../worlds/earth/districts/northside.js')).gladeSealCanvas();
       if (!canvas) return;
       // Mount one of the original inlays upright in a solid bronze setting.
       const map = new T.CanvasTexture(canvas);
@@ -161,12 +161,12 @@ async function build(entry, kit) {
       return;
     }
     case 'berkeley-durant-lions': {
-      const { durantCarvings } = await import('../berkeley/durantArt.js');
+      const { durantCarvings } = await import('../worlds/earth/districts/durantArt.js');
       const {guardian} = durantCarvings({...kit,point,grade:ground,contact(){}});
       return guardian(1);
     }
     case 'berkeley-giannini-harvest': {
-      const { harvest } = await import('../berkeley/gianniniArt.js');
+      const { harvest } = await import('../worlds/earth/districts/gianniniArt.js');
       function stroke(x,y,u,v,z,w,color) {
         const k=.5*w/Math.hypot(u-x,v-y),dx=(v-y)*k,dy=(x-u)*k;
         quad([x+dx,y+dy,z],[u+dx,v+dy,z],[u-dx,v-dy,z],[x-dx,y-dy,z],color);
@@ -174,71 +174,71 @@ async function build(entry, kit) {
       return harvest(0,0,{point,slab:block,quad,stroke});
     }
     case 'berkeley-pelican-capitals': {
-      const { pelican } = await import('../berkeley/anthonyArt.js');
+      const { pelican } = await import('../worlds/earth/districts/anthonyArt.js');
       block(0,-.22,.1,.19,.44,.23,0x573327);
       block(0,.07,.16,.43,.14,.36,0x573327);
       return pelican(block,0,0);
     }
     case 'seoul-geunjeongjeon-dapdo': {
-      const {phoenixStone}=await import('../berkeley/reviewed/seoulPlan.js');
+      const {phoenixStone}=await import('../worlds/earth/districts/reviewed/seoulPlan.js');
       const stone=phoenixStone(T);
       stone.rotation.x=1.04;
       parent.add(stone);
       return;
     }
     case 'shibuya-hachiko': {
-      const {hachikoFigure}=await import('../berkeley/visits/q62124995_14549_6452.js');
+      const {hachikoFigure}=await import('../worlds/earth/districts/visits/q62124995_14549_6452.js');
       return hachikoFigure(kit);
     }
     case 'miyamasu-kobayashi':
     case 'miyamasu-1906':
     case 'miyamasu-udagawa': {
-      const {westFigure}=await import('../berkeley/visits/q106852577_14550_6452.js');
+      const {westFigure}=await import('../worlds/earth/districts/visits/q106852577_14550_6452.js');
       return westFigure(id,kit);
     }
     case 'miyamasu-basho-stone': {
-      const {bashoFigure}=await import('../berkeley/visits/q106852577_14550_6452.js');
+      const {bashoFigure}=await import('../worlds/earth/districts/visits/q106852577_14550_6452.js');
       return bashoFigure(kit);
     }
     case 'miyamasu-meiji-marker': {
-      const {meijiFigure}=await import('../berkeley/visits/q106852577_14550_6452.js');
+      const {meijiFigure}=await import('../worlds/earth/districts/visits/q106852577_14550_6452.js');
       return meijiFigure(kit);
     }
     case 'miyamasu-mitake-wolves': {
-      const {wolfPairFigure}=await import('../berkeley/visits/q106852577_14550_6452.js');
+      const {wolfPairFigure}=await import('../worlds/earth/districts/visits/q106852577_14550_6452.js');
       return wolfPairFigure(kit);
     }
     case 'kyoto-romon-foxes': {
-      const {gateFoxes}=await import('../berkeley/reviewed/fushimi.js');
+      const {gateFoxes}=await import('../worlds/earth/districts/reviewed/fushimi.js');
       parent.rotation.y=Math.PI/2;
       gateFoxes(kit);
       return;
     }
     case 'sf-pierpoint-orbital':
-      return (await import('../berkeley/anthropicOffice.js')).orbital({...site,ring:[]},ground,kit);
+      return (await import('../worlds/earth/districts/anthropicOffice.js')).orbital({...site,ring:[]},ground,kit);
     case 'sf-pierpoint-ichiren':
-      return (await import('../berkeley/anthropicOffice.js')).ichiren(point,block,(x,z)=>[x,0,z],kit);
+      return (await import('../worlds/earth/districts/anthropicOffice.js')).ichiren(point,block,(x,z)=>[x,0,z],kit);
     case 'ucla-black-experience': {
-      const {blackExperience}=await import('../berkeley/ackermanEast.js');
+      const {blackExperience}=await import('../worlds/earth/districts/ackermanEast.js');
       return blackExperience(T,parent,0,0,0,true);
     }
     case 'ucla-baca-tierra': {
-      const {tierra}=await import('../berkeley/ackermanEast.js');
+      const {tierra}=await import('../worlds/earth/districts/ackermanEast.js');
       parent.rotation.y=Math.PI;
       return tierra(T,parent,0,0,0,true);
     }
     case 'stanford-lathrop-lasuen': {
-      const {lasuenSculpture}=await import('../berkeley/visits/q18153439_2632_6352.js');
+      const {lasuenSculpture}=await import('../worlds/earth/districts/visits/q18153439_2632_6352.js');
       parent.rotation.y=-.262;
       return lasuenSculpture(T,parent,0,0,0);
     }
     case 'stanford-sima': {
-      const {carveSima}=await import('../berkeley/visits/mcmurtry_2631_6352.js');
+      const {carveSima}=await import('../worlds/earth/districts/visits/mcmurtry_2631_6352.js');
       parent.rotation.y=-.25846;
       return carveSima(T,parent,0,0,true);
     }
     case 'ucla-powell-owl': {
-      const {carvePowell}=await import('../berkeley/visits/q4405663_2801_6540.js');
+      const {carvePowell}=await import('../worlds/earth/districts/visits/q4405663_2801_6540.js');
       parent.rotation.y=Math.PI;
       return carvePowell(T,parent,true);
     }
@@ -257,12 +257,12 @@ async function build(entry, kit) {
 
 export async function artFigure(entry) {
   if(entry.id?.startsWith('summit-')){
-    const {summitFigure}=await import('../berkeley/summitArt.js');
+    const {summitFigure}=await import('../worlds/earth/districts/summitArt.js');
     const figure=summitFigure(entry.id);
     if(figure)return figure;
   }
   if(entry.id==='everest-ochre'||entry.id==='everest-pack'){
-    const {memorialFigure}=await import('../berkeley/everest.js');
+    const {memorialFigure}=await import('../worlds/earth/districts/everest.js');
     return memorialFigure(entry.id);
   }
   const obj = new T.Group(), kit = workshop(obj);

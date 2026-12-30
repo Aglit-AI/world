@@ -151,7 +151,7 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
   }
   if (id === 'campus_bee') {
     const THREE = await import('three');
-    const { bee } = await import('../berkeley/parks.js');
+    const { bee } = await import('../worlds/earth/districts/parks.js');
     const obj = new THREE.Group(), mesh = bee().mesh(obj);
     obj.scale.setScalar(5);
     return { obj, free(){ mesh.geometry.dispose(); mesh.material.dispose(); } };

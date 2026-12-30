@@ -5,7 +5,7 @@ const view=new URLSearchParams(location.search).get('view')||'front';
 async function review(){
   if(!['https://world.dev.aglit.ai','http://localhost:8801'].includes(location.origin))return;
   if(['lobby-plan','balcony-plan'].includes(view)&&new URLSearchParams(location.search).get('hall')==='cantor'){
-    const {lobbyStudy}=await import('./berkeley/cantorLobby.js');
+    const {lobbyStudy}=await import('./worlds/earth/districts/cantorLobby.js');
     const {indoorMap}=await import('./maps/indoorMap.js');
     const study=lobbyStudy((a,d)=>[a,-d],1,0);
     const upper=view==='balcony-plan';
@@ -42,7 +42,7 @@ async function review(){
   const night={value:hall==='stanford'&&new URLSearchParams(location.search).get('time')==='night'?1:0};
   let target,span,nx,nz,height;
   if(hall==='cantor'){
-    const {cantorFront,lobbyNotch}=await import('./berkeley/cantorLobby.js');
+    const {cantorFront,lobbyNotch}=await import('./worlds/earth/districts/cantorLobby.js');
     const b={doors:[],campusArt:{edge:2}};
     const coat='#d6bd96';
     const ring=[[-12.95,0],...lobbyNotch((a,d)=>[a,-d]),[12.95,0]];
@@ -167,7 +167,7 @@ async function review(){
   }else{
     const [{campusFront,campusStyle},campus]=await Promise.all([
       import('./worlds/earth/regions/us/berkeley/campusFronts.js'),
-      fetch(new URL('./berkeley/model.json',import.meta.url),{credentials:'omit'}).then(r=>r.json())
+      fetch(new URL('./worlds/earth/districts/model.json',import.meta.url),{credentials:'omit'}).then(r=>r.json())
     ]);
     const b=campus.buildings.find(b=>b.name===name);
     b.styleInfo=campusStyle(b,{});b.doors=[];b.landing=b.base;

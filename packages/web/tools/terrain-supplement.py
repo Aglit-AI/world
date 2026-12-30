@@ -52,7 +52,7 @@ def atomic(file,data):
 
 def main():
     root=Path(__file__).resolve().parents[1]
-    src=root/'src/berkeley'
+    src=root/'src/worlds/earth/districts'
     index=root/'src/worlds/earth/geography/terrainLayers.js'
     old=index.read_text()
     layers=json.loads(old.split('terrainLayers=')[1].split(';')[0])

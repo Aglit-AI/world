@@ -39,7 +39,7 @@ async function readEpicenters(){
       globalThis[key]=events[key].bind(events);
       installed.push(key);
     }
-    const {popularEpicenters}=await import('../src/berkeley/atlas.js?epicenters');
+    const {popularEpicenters}=await import('../src/worlds/earth/districts/atlas.js?epicenters');
     return await popularEpicenters();
   }finally{
     hooks?.deregister();
@@ -47,7 +47,7 @@ async function readEpicenters(){
   }
 }
 async function audit(){
-  const {detailedAreas}=await import('../src/berkeley/detailedAreas.js');
+  const {detailedAreas}=await import('../src/worlds/earth/districts/detailedAreas.js');
   const {stops}=await readEpicenters();
   const authored=rows.filter(r=>r.status==='Authored · map checked');
   const review=rows.filter(r=>r.status.includes('review'));
@@ -189,8 +189,8 @@ if(op==='artist-queue'||op==='artist-lore'||op==='artist-hints'){
   artistBriefs();
 }else if(op==='epicenters'){
   // Read-only inventory. Never claim, dispatch or overwrite a held plan.
-  const {visitTiles}=await import('../src/berkeley/visitIndex.js');
-  const {canonical}=await import('../src/berkeley/popularRegistry.js');
+  const {visitTiles}=await import('../src/worlds/earth/districts/visitIndex.js');
+  const {canonical}=await import('../src/worlds/earth/districts/popularRegistry.js');
   const {before,stops,ids,omitted,merged}=await readEpicenters();
   const modules=[...new Set(Object.values(visitTiles).flat())].sort();
   const unresolved=modules.filter(f=>!ids.has(canonical(f.replace(/_\d+_\d+\.js$/,''))));

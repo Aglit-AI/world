@@ -745,7 +745,7 @@ async function boot(hot) {
   let openingReady;
   const warmWorld = !dreamSelected && !hotData;
   if (warmWorld) {
-    import('./berkeley/surveyAssets.js').then(m => m.preload()).catch(() => {});
+    import('./worlds/earth/districts/surveyAssets.js').then(m => m.preload()).catch(() => {});
     // Start the same cached district job used by Play. Wait only for the shared
     // model kit so the roofs reuse its decoded textures. Activation still waits
     // for the player, handlers and collision system, even on a very fast click.

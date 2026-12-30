@@ -1,7 +1,7 @@
 
 // Tier 1 describes authorship, independent of whether a guest visit passed.
 // Use real installation points. A travel point is often across the street.
-import {outdoorArt,attachedStops} from '../src/berkeley/outdoorArt.js';
+import {outdoorArt,attachedStops} from '../src/worlds/earth/districts/outdoorArt.js';
 const unit=2**31;
 function position([lat,lon]){
  const x=Math.round((lon+180)/360*unit);

@@ -1,4 +1,4 @@
-import {preserved} from '../../../berkeley/handmade.js';
+import {preserved} from '../../../worlds/earth/districts/handmade.js';
 
 // A photograph can supply roof paint without owning the shell, the wall
 // material, a roof shape, or a room. Share only the paint across distances.

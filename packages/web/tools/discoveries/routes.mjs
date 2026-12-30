@@ -17,7 +17,7 @@ const head=git('rev-parse','HEAD').trim();
 const files=new Map(git('ls-tree','-r',head,'src').trim().split('\n').map(row=>{
   const [meta,path]=row.split('\t');return [path,meta.split(' ')[2]];
 }));
-const changed=new Set(git('diff','--name-only',head,'--','src').trim().split('\n'));
+const changed=new Set(git('diff','--relative','--name-only',head,'--','src').trim().split('\n'));
 const three=new URL('../../assets/vendor/three/build/three.module.js',import.meta.url).href;
 const hooks=registerHooks({
   resolve(id,ctx,next){return next(id==='three'?three:id,ctx)},
@@ -26,7 +26,7 @@ const hooks=registerHooks({
       const path=relative(root,fileURLToPath(url));
       if(path.startsWith('src/')){
         if(!files.has(path))throw Error('Untracked input '+path);
-        if(changed.has(path))return {shortCircuit:true,format:'module',source:git('show',head+':'+path)};
+        if(changed.has(path))return {shortCircuit:true,format:'module',source:git('show',head+':./'+path)};
       }
     }
     return next(url,ctx);
@@ -34,27 +34,27 @@ const hooks=registerHooks({
 });
 const events=new EventTarget();
 for(const key of ['addEventListener','removeEventListener'])globalThis[key]??=events[key].bind(events);
-const {popularEpicenters}=await import('../../src/berkeley/atlas.js');
-const {canonical}=await import('../../src/berkeley/popularRegistry.js');
-const {visitTiles}=await import('../../src/berkeley/visitIndex.js');
+const {popularEpicenters}=await import('../../src/worlds/earth/districts/atlas.js');
+const {canonical}=await import('../../src/worlds/earth/districts/popularRegistry.js');
+const {visitTiles}=await import('../../src/worlds/earth/districts/visitIndex.js');
 const {ids,stops}=await popularEpicenters();
 hooks.deregister();
 const alias=new Map(stops.map(p=>[p,[]]));
 for(const [id,p] of ids)alias.get(p).push(id);
 const visits=new Set(Object.values(visitTiles).flat());
 if(!publish){
-  for(const path of git('ls-files','--others','--exclude-standard','src/berkeley/visits').trim().split('\n')){
-    if(/^src\/berkeley\/visits\/[a-zA-Z0-9_-]+\.js$/.test(path)){
+  for(const path of git('ls-files','--others','--exclude-standard','src/worlds/earth/districts/visits').trim().split('\n')){
+    if(/^src\/worlds\/earth\/districts\/visits\/[a-zA-Z0-9_-]+\.js$/.test(path)){
       files.set(path,null);changed.add(path);
     }
   }
 }
 const index=new Map(), rows=[];
 for(const [path,hash] of files){
-  const match=path.match(/^src\/berkeley\/visits\/([^/]+)\.js$/);
+  const match=path.match(/^src\/worlds\/earth\/districts\/visits\/([^/]+)\.js$/);
   if(!match)continue;
   const file=match[1]+'.js', key=canonical(match[1].replace(/_\d+_\d+$/,''));
-  const source=publish&&changed.has(path)?git('show',head+':'+path):readFileSync(join(root,path),'utf8');
+  const source=publish&&changed.has(path)?git('show',head+':./'+path):readFileSync(join(root,path),'utf8');
   const refs=[],uncertainty=[],topics={};
   const labels={
     openings:/glass|glaz|window|jamb|threshold|door/i,

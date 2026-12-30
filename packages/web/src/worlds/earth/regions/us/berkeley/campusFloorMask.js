@@ -1,9 +1,9 @@
 // map-ref: cal-evans-west. The roof well ends above F8, over enclosed
 // lower floors. Reuse the district's shell fit without mounting the rooms.
-import {coversJacobs,jacobsCutout} from '../../../../../berkeley/jacobsPlan.js';
-import {unionSite,unionYaw} from '../../../../../berkeley/sproulFootprints.js';
-import {dining,unionDoor} from '../../../../../berkeley/mlkPlan.js';
-import {evansFaces} from '../../../../../berkeley/fittedHall.js';
+import {coversJacobs,jacobsCutout} from '../../../districts/jacobsPlan.js';
+import {unionSite,unionYaw} from '../../../districts/sproulFootprints.js';
+import {dining,unionDoor} from '../../../districts/mlkPlan.js';
+import {evansFaces} from '../../../districts/fittedHall.js';
 
 const sillX=-20.80146,sillZ=-168.67765,c=.96177,s=.273857;
 const {west,east,side,bay}=evansFaces();

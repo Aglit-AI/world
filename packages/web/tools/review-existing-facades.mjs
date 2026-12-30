@@ -7,7 +7,7 @@ const args = process.argv.slice(2);
 if (args.length !== 0 && args.length !== 2)
   throw Error('Usage: node tools/review-existing-facades.mjs [decisions.json candidate.json]');
 const read = path => JSON.parse(readFileSync(path,'utf8'));
-const data = file => read(new URL('../src/berkeley/'+file+'.json', import.meta.url));
+const data = file => read(new URL('../src/worlds/earth/districts/'+file+'.json', import.meta.url));
 const facades = data('generatedFacades');
 const buildings = data('model').buildings;
 const components = new Map();

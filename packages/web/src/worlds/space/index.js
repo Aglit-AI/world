@@ -35,7 +35,7 @@ import {regionalSky,starRow,siriusB} from './sky/starField.js';
 import {starDetail} from './astronomy/stellarCatalog.js';
 import {firmament,radiusOf,horizon,starPaint} from './sky/sky.js';
 import {INK} from '../../characters/look/palette.js';
-import {sceneTime,useOrbitSky} from '../../berkeley/astronomy.js';
+import {sceneTime,useOrbitSky} from '../earth/districts/astronomy.js';
 import {PC,LY,AU,xyz,solar,position,sightline,projectGlobe,orient,data,globe,dispose} from './objects/models.js';
 
 // Once flight is loaded the ground sky uses the identical topocentric

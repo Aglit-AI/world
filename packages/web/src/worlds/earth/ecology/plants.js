@@ -1,5 +1,5 @@
 import {bayShrub,gardenShrubs,treeKind,thirdEvergreens} from './plantIdentity.js';
-import {crownRadius} from '../../../berkeley/crown.js';
+import {crownRadius} from '../districts/crown.js';
 
 // The caller supplies the species groups observed near this tile. Only
 // mapped habitat and those groups affect the mix. No per-frame objects.

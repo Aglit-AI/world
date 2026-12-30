@@ -1,9 +1,9 @@
 // Run after refreshing the private aerial sample inventory. Write only
 // derived colors and opaque footprint identifiers to the game directory.
 import {readFileSync,writeFileSync,mkdirSync,renameSync} from 'node:fs';
-import {roofKey,readPaint,providers} from '../src/berkeley/roofArchive.js';
+import {roofKey,readPaint,providers} from '../src/worlds/earth/districts/roofArchive.js';
 const root=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
-const dest=new URL('../src/berkeley/roofColors/',import.meta.url);
+const dest=new URL('../src/worlds/earth/districts/roofColors/',import.meta.url);
 const load=f=>JSON.parse(readFileSync(new URL(f,root)));
 function save(file,data){
   const target=new URL(file,dest);

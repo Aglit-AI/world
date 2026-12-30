@@ -1,7 +1,7 @@
 // Draw measured negative elevations only. Cache decoded tiles for this map
 // session, and defer reads until panning stops. No gameplay frame work.
 import {shortDistance} from '../../../distance.js';
-import {loadDepth} from '../../../berkeley/dives/bathymetry.js';
+import {loadDepth} from '../../earth/districts/dives/bathymetry.js';
 export function contours(canvas,signal){
   const ctx=canvas.getContext('2d'),cache=new Map();
   let pending,timer,previous;

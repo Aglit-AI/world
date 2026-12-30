@@ -72,16 +72,16 @@ export function inspectDoor({plans,obstacles,slabs,entry}){
 }
 
 async function starr(){
-  const {starrPlans:plans,starrDeck,starrEntryFit,starrPerimeter,heights}=await load('src/berkeley/starrPlan.js');
-  const facade=read('src/berkeley/eastAsian.js');
-  read('src/berkeley/starrFloors.js');
-  read('src/berkeley/libraryWing.js');
+  const {starrPlans:plans,starrDeck,starrEntryFit,starrPerimeter,heights}=await load('src/worlds/earth/districts/starrPlan.js');
+  const facade=read('src/worlds/earth/districts/eastAsian.js');
+  read('src/worlds/earth/districts/starrFloors.js');
+  read('src/worlds/earth/districts/libraryWing.js');
   // No renderer or evaluated source. Bind the specific portal and surveyed
   // plane to reviewed adapters. A changed adapter needs a new inspection.
   for(const [path,digest] of Object.entries({
-  "src/berkeley/eastAsian.js": "62320ecb9c75baff4e681132609d8e55be0123e4da292f9005402699ea71b357",
-  "src/berkeley/starrFloors.js": "603c0adccbbe1cba0f7c7149d82fb22d1518b59b5600ad38d342b21a7fa4ee26",
-  "src/berkeley/libraryWing.js": "db9eb18499263c09e7d5acfaf2c3d877d2e7c93112200cfe62b4742d7d55ff24"
+  "src/worlds/earth/districts/eastAsian.js": "62320ecb9c75baff4e681132609d8e55be0123e4da292f9005402699ea71b357",
+  "src/worlds/earth/districts/starrFloors.js": "603c0adccbbe1cba0f7c7149d82fb22d1518b59b5600ad38d342b21a7fa4ee26",
+  "src/worlds/earth/districts/libraryWing.js": "db9eb18499263c09e7d5acfaf2c3d877d2e7c93112200cfe62b4742d7d55ff24"
 }))
     if(files[path]!==digest)throw Error('Recheck authored frame adapter for '+path);
   const obstacles=[],slabs=[];

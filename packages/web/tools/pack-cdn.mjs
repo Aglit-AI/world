@@ -63,8 +63,8 @@ await writeFile(path.join(out, framePage), frameHtml);
 await mkdir(path.join(out, 'src/legal'), { recursive: true });
 for (const name of pages) {
   let content = await readFile(path.join(root, name));
-  if (name === 'src/legal/terms.html' && versions.get(current).some(f=>f.name==='src/berkeley/odbl.bin')) {
-    content = Buffer.from(content.toString().replace('href="../berkeley/odbl.bin"', 'href="'+current+'/src/berkeley/odbl.bin"'));
+  if (name === 'src/legal/terms.html' && versions.get(current).some(f=>f.name==='src/worlds/earth/districts/odbl.bin')) {
+    content = Buffer.from(content.toString().replace('href="../worlds/earth/districts/odbl.bin"', 'href="'+current+'/src/worlds/earth/districts/odbl.bin"'));
   }
   bytes += content.length;
   await writeFile(path.join(out, name), content);

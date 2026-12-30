@@ -1,6 +1,6 @@
 import {Group} from 'three';
 import {G} from '../core.js';
-import {miniature} from '../berkeley/miniatures.js';
+import {miniature} from '../worlds/earth/districts/miniatures.js';
 
 function cannon(){
   const a=miniature(true),gold='#f9ac38',blue='#263966';

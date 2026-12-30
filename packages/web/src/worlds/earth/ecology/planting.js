@@ -1,5 +1,5 @@
 import {mappedName} from './plantIdentity.js';
-import {mappedPalm} from '../../../berkeley/palms.js';
+import {mappedPalm} from '../districts/palms.js';
 
 // Append to the existing [bbox] attribute request. Limit points separately
 // so a long hedge cannot crowd out individually surveyed trees.

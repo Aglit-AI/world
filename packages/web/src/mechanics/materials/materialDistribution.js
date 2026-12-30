@@ -1,4 +1,4 @@
-import {summitSamples} from '../../berkeley/summitSites.js';
+import {summitSamples} from '../../worlds/earth/districts/summitSites.js';
 import { inArea } from '../../wildlife/distribution.js';
 
 // The file declares the ID order. Three mask words cover up to 96 materials.

@@ -2,10 +2,10 @@
 // harvests, trees, shrubs, palms and the district's low vegetation.
 import * as T from 'three';
 import { GATHER, ITEMS } from '../worlds/dwamptopia/content/data.js';
-import { gardenForm } from '../berkeley/gardenForms.js';
+import { gardenForm } from '../worlds/earth/districts/gardenForms.js';
 import { gardenShrubs,plantId,inventoryTrees,thirdEvergreens } from '../worlds/earth/ecology/plantIdentity.js';
 export { plantGuide } from './plantNotes.js';
-import { miniature } from '../berkeley/miniatures.js';
+import { miniature } from '../worlds/earth/districts/miniatures.js';
 
 const trees = new Map([
   ...gardenShrubs,
@@ -24,9 +24,9 @@ export function hasPlantFigure(id){
 export async function plantFigure({id,form}) {
   id=plantId(id);
   const inventory=inventoryTrees.get(id);
-  if(thirdEvergreens.has(id))return (await import('../berkeley/thirdEvergreens.js')).thirdFigure(T,id,inventory[1],inventory[2]);
-  if(id==='Ginkgo')return (await import('../berkeley/ginkgo.js')).ginkgoFigure(T);
-  if(id==='London plane')return (await import('../berkeley/planes.js')).planeFigure();
+  if(thirdEvergreens.has(id))return (await import('../worlds/earth/districts/thirdEvergreens.js')).thirdFigure(T,id,inventory[1],inventory[2]);
+  if(id==='Ginkgo')return (await import('../worlds/earth/districts/ginkgo.js')).ginkgoFigure(T);
+  if(id==='London plane')return (await import('../worlds/earth/districts/planes.js')).planeFigure();
   if(form==='marine'){
     const {marineByName}=await import('../worlds/ocean/life/marineLife.js');
     const spec=marineByName.get(id);
@@ -62,12 +62,12 @@ export async function plantFigure({id,form}) {
     return {obj:tree,free(){ for(const part of tree.children) part.material.dispose(); }};
   }
   if (id === 'Fan palm' || id === 'Feather palm') {
-    const { palmShape,palmPaint } = await import('../berkeley/palms.js');
+    const { palmShape,palmPaint } = await import('../worlds/earth/districts/palms.js');
     const palm = new T.Mesh(palmShape(id==='Fan palm',0),palmPaint());
     return {obj:palm,free(){palm.geometry.dispose();palm.material.map.dispose();palm.material.dispose();}};
   }
   if (id === 'Wild Daisy' || id === 'Dandelion') {
-    const { flower } = await import('../berkeley/parks.js');
+    const { flower } = await import('../worlds/earth/districts/parks.js');
     flower(id === 'Wild Daisy').mesh(obj);
   } else if (lower.has(id)) {
     const { plant } = await import('../worlds/earth/ecology/plants.js');
