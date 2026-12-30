@@ -719,6 +719,8 @@ export const G = {
   projectiles: [],              // live projectiles (combat.js; fx.js renders)
   npcs: [],                     // live NPC entities (quests.js)
   interactables: [],            // live interactables (quests.js)
+  focusChoices: [],             // in-range World actions in HUD order
+  pendingChoice: null,          // displayed action requested before the next frame
   focus: null,                  // interactable currently offered to the player (quests.js) or null
   strikeTargets: [],            // things hero attacks can hit besides enemies (quests.js owns; combat.js tests) - see CONTRACT
   dialogue: { active: false, id: null, npcId: null, index: 0, speaker: '', name: '', color: '#ffffff', text: '', choices: null },

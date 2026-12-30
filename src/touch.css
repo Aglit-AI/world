@@ -274,6 +274,11 @@ html.exploring-earth .tc-drop { --col: 2.18; --row: 0; }
 /* Reuse the desktop interaction prompt next to the character. Keep the
    gold verb and localized subject, with a full tap target and no keycap. */
 html.tc-on #ui-root .hud-prompt kbd { display: none; }
+html.tc-on #ui-root .hud-choices {
+  --offset: clamp(18px, 5vw, 50px);
+  left: calc(50% + var(--offset)); top: 55%; gap: 0;
+  max-width: min(232px, calc(50vw - var(--offset) - var(--tc-sr) - 10px));
+}
 html.tc-on #ui-root .hud-prompt {
   --prompt-offset: clamp(18px, 5vw, 50px);
   --prompt-y: 55%;
@@ -294,6 +299,9 @@ html.tc-on #ui-root .hud-prompt .pr-label:empty { display: none; }
 
 html.tc-on #ui-root .hud-prompt:is(.down,:active) { scale: .96; }
 @media (orientation: landscape) and (max-height: 410px) {
+  html.tc-on #ui-root .hud-choices {
+    top: 65%; left: 50%; transform: translate(-50%, -50%); max-width: min(210px, 35vw);
+  }
   html.tc-on #ui-root .hud-prompt {
     --prompt-y: 71%; left: 50%; transform: translate(-50%, -50%);
     max-width: min(210px, 35vw);
