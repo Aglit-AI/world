@@ -187,7 +187,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const jp=localPaint?.japan,north=localPaint?.northLane;
   const detail=stockSkin&&local&&treatment&&
     !context.nearbyHandmade&&!b.plan&&!b.claimed&&!b.landmark&&!b.metadata?.wikidata&&
-    !kp&&!jp&&!north&&height>=4&&l>=3&&regionalTrim(localPaint.name,seed);
+    !kp&&!jp&&!north&&height>=4&&l>=3&&regionalTrim(localPaint.name,seed,b);
   if(kp){
     // Pale corner returns and projecting concrete coping. Restrict the
     // second belt to apartment blocks, leaving low roof edges legible.
