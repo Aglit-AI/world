@@ -1,0 +1,71 @@
+# Santiago
+
+[Earth city directory](../../)
+
+| Open in World Dev | Area ID |
+| --- | --- |
+| [Patricio Mekis](https://world.dev.aglit.ai/?start=-33.4406352,-70.6473344) | `chileno-mekis` |
+| [Diego Barros Arana](https://world.dev.aglit.ai/?start=-33.4425329,-70.64617) | `chileno-barros` |
+| [José Victorino Lastarria](https://world.dev.aglit.ai/?start=-33.4400968,-70.6443287) | `chileno-lastarria` |
+| [Arturo Prat Chacón](https://world.dev.aglit.ai/?start=-33.4002087,-70.6015987) | `chileno-prat` |
+| [Bernardo O'Higgins Riquelme](https://world.dev.aglit.ai/?start=-33.4006064,-70.6015439) | `chileno-ohiggins` |
+| [Pedro de Valdivia](https://world.dev.aglit.ai/?start=-33.4373855,-70.6500128) | `chileno-valdivia` |
+| [Totem](https://world.dev.aglit.ai/?start=-33.398202,-70.602672) | `chileno-totem` |
+| [Bosque nativo](https://world.dev.aglit.ai/?start=-33.3992276,-70.6029086) | `chileno-bosque` |
+| [Torre de Babel](https://world.dev.aglit.ai/?start=-33.3969822,-70.6021341) | `chileno-babel` |
+| [Ave Fénix](https://world.dev.aglit.ai/?start=-33.3971849,-70.6022658) | `chileno-fenix` |
+| [Lemucura II](https://world.dev.aglit.ai/?start=-33.3971374,-70.6022169) | `chileno-lemucura` |
+| [Volare](https://world.dev.aglit.ai/?start=-33.3970124,-70.6020746) | `chileno-volare` |
+| [Unidos en la Gloria y en la Muerte](https://world.dev.aglit.ai/?start=-33.4353841,-70.6433155) | `chileno-icarus` |
+| [Monumento a la Libertad Americana](https://world.dev.aglit.ai/?start=-33.4377303,-70.6504638) | `chileno-libertad` |
+| [A los pueblos indígenas](https://world.dev.aglit.ai/?start=-33.4383863,-70.6508658) | `chileno-pueblos` |
+| [Raúl Silva Henríquez](https://world.dev.aglit.ai/?start=-33.438049,-70.6511839) | `chileno-silva` |
+| [Fuente Alemana](https://world.dev.aglit.ai/?start=-33.4367624,-70.6364289) | `chileno-alemana` |
+| [Monumento al Genio de la Libertad](https://world.dev.aglit.ai/?start=-33.4366223,-70.6349387) | `chileno-genio` |
+| [José María Caro](https://world.dev.aglit.ai/?start=-33.4378996,-70.6512062) | `chileno-caro` |
+| [Raza Chilena](https://world.dev.aglit.ai/?start=-33.4394728,-70.6439184) | `chileno-raza` |
+| [Obelisco al Presidente Balmaceda](https://world.dev.aglit.ai/?start=-33.4364771,-70.632892) | `chileno-balmaceda` |
+| [General Bartolomé Mitre](https://world.dev.aglit.ai/?start=-33.435201,-70.6415692) | `chileno-mitre` |
+| [Casa Colorada](https://world.dev.aglit.ai/?start=-33.4382357,-70.6492791) | `sight-4976-9808-2742-1575` |
+| [Museo Nacional de Bomberos de Chile](https://world.dev.aglit.ai/?start=-33.4405215,-70.6315832) | `sight-4977-9808-1998-2019` |
+| [Teatro Mori](https://world.dev.aglit.ai/?start=-33.3983533,-70.6011406) | `sight-4978-9806-3484-779` |
+| [Museo de la Merced](https://world.dev.aglit.ai/?start=-33.4392194,-70.6469734) | `sight-4976-9808-3214-1585` |
+| [Centro Cultural Gabriela Mistral](https://world.dev.aglit.ai/?start=-33.4392288,-70.6404223) | `sight-4977-9808-403-1758` |
+| [Museo Colonial](https://world.dev.aglit.ai/?start=-33.4431498,-70.6477949) | `sight-4976-9808-3025-2718` |
+| [Fundación Museo Guerra del Pacífico Domingo de Toro Herrera](https://world.dev.aglit.ai/?start=-33.4449205,-70.6625809) | `sight-4976-9808-169-2994` |
+| [Museum of Precolombian Art](https://world.dev.aglit.ai/?start=-33.4388592,-70.6525263) | `sight-4976-9808-2212-1694` |
+| [Monumento a los Héroes de La Concepción](https://world.dev.aglit.ai/?start=-33.4459776,-70.6591672) | `sight-4976-9808-887-3235` |
+| [Espaço Cultural Thiago de Mello](https://world.dev.aglit.ai/?start=-33.4463793,-70.6595081) | `sight-4976-9808-860-3386` |
+| [Casona Cultural UTEM](https://world.dev.aglit.ai/?start=-33.4474998,-70.6596109) | `sight-4976-9808-902-3515` |
+| [Palacio Versailles](https://world.dev.aglit.ai/?start=-33.4421282,-70.6800063) | `sight-4975-9808-1015-2389` |
+| [Chilean National Museum of Natural History](https://world.dev.aglit.ai/?start=-33.4415649,-70.6818098) | `sight-4975-9808-801-2366` |
+| [Museo de Ciencia y Tecnología](https://world.dev.aglit.ai/?start=-33.4402827,-70.6833261) | `sight-4975-9808-457-1931` |
+| [Azares](https://world.dev.aglit.ai/?start=-33.4411488,-70.6662351) | `sight-4975-9808-3694-2218` |
+| [Centro de Extención Balmaceda Arte Joven](https://world.dev.aglit.ai/?start=-33.439374,-70.6811777) | `sight-4975-9808-870-1791` |
+| [Catedral Metropolitana · Santiago](https://world.dev.aglit.ai/?start=-33.437811,-70.65121963) | `santiago-cathedral` |
+| [Percepción](https://world.dev.aglit.ai/?start=-33.3945564,-70.6014438) | `chileno-percepcion` |
+| [Alazul](https://world.dev.aglit.ai/?start=-33.3948325,-70.6015844) | `chileno-alazul` |
+| [Paseante II](https://world.dev.aglit.ai/?start=-33.3951156,-70.6017898) | `chileno-paseante` |
+| [Monumento al General René Schneider Chereau](https://world.dev.aglit.ai/?start=-33.4047744,-70.5855489) | `chileno-schneider` |
+| [Monumento a Rodó](https://world.dev.aglit.ai/?start=-33.430976,-70.6244449) | `chileno-rodo` |
+| [Mano abierta](https://world.dev.aglit.ai/?start=-33.4203873,-70.6134854) | `chileno-mano-abierta` |
+| [José Martí](https://world.dev.aglit.ai/?start=-33.4430627,-70.672907) | `chileno-marti` |
+| [Monumento al Roto Chileno](https://world.dev.aglit.ai/?start=-33.4376105,-70.6739782) | `chileno-roto` |
+| [Salvador Allende Gossens](https://world.dev.aglit.ai/?start=-33.4420783,-70.6534341) | `chileno-allende` |
+| [Patricio Aylwin](https://world.dev.aglit.ai/?start=-33.4436101,-70.6535052) | `chileno-aylwin` |
+| [Monumento al Bombero Voluntario](https://world.dev.aglit.ai/?start=-33.4353569,-70.6445771) | `chileno-bombero` |
+| [Caballo](https://world.dev.aglit.ai/?start=-33.4349684,-70.6448271) | `chileno-caballo` |
+| [Caupolicán](https://world.dev.aglit.ai/?start=-33.4409532,-70.6439874) | `chileno-caupolican` |
+| [Las Educadoras](https://world.dev.aglit.ai/?start=-33.4458291,-70.6583879) | `chileno-educadoras` |
+| [Eduardo Frei Montalva](https://world.dev.aglit.ai/?start=-33.4417465,-70.6545122) | `chileno-frei` |
+| [Ramón Freire](https://world.dev.aglit.ai/?start=-33.4451013,-70.6563998) | `chileno-freire` |
+| [Gisela (Tributo de gratitud del pueblo alemán)](https://world.dev.aglit.ai/?start=-33.4409689,-70.6423507) | `chileno-gisela` |
+| [Camilo Henríquez](https://world.dev.aglit.ai/?start=-33.4469829,-70.6529995) | `chileno-henriquez` |
+| [Jorge Alessandri Rodríguez](https://world.dev.aglit.ai/?start=-33.4416441,-70.6535718) | `chileno-jorge-alessandri` |
+| [Manuel Magallanes Moure](https://world.dev.aglit.ai/?start=-33.4340209,-70.6472313) | `chileno-moure` |
+| [Diego Portales](https://world.dev.aglit.ai/?start=-33.4412907,-70.6540642) | `chileno-portales` |
+| [General José de San Martín](https://world.dev.aglit.ai/?start=-33.4447724,-70.6542844) | `chileno-san-martin` |
+| [Fermín Vivaceta](https://world.dev.aglit.ai/?start=-33.4422893,-70.6432092) | `chileno-vivaceta` |
+| [Presidente Pedro Aguirre Cerda](https://world.dev.aglit.ai/?start=-33.4513696,-70.6523298) | `chileno-aguirre` |
+| [Alonso de Ercilla](https://world.dev.aglit.ai/?start=-33.4569989,-70.6604762) | `chileno-ercilla` |
+| [Recabarren](https://world.dev.aglit.ai/?start=-33.4516251,-70.6506553) | `chileno-recabarren` |

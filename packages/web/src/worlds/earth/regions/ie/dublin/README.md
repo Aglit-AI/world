@@ -1,0 +1,71 @@
+# Dublin
+
+[Earth city directory](../../)
+
+| Open in World Dev | Area ID |
+| --- | --- |
+| [William Smith O'Brien](https://world.dev.aglit.ai/?start=53.3481842,-6.2595538) | `hibernia-obrien` |
+| [James Joyce](https://world.dev.aglit.ai/?start=53.34986856,-6.25979186) | `dub-joyce` |
+| [Matt Talbot Memorial](https://world.dev.aglit.ai/?start=53.3473871,-6.2514421) | `hibernia-talbot` |
+| [Spire of Dublin](https://world.dev.aglit.ai/?start=53.34970516,-6.26022297) | `dub-spire` |
+| [Thomas Moore](https://world.dev.aglit.ai/?start=53.3452108,-6.2589497) | `hibernia-moore` |
+| [Oscar Wilde Memorial](https://world.dev.aglit.ai/?start=53.34077775,-6.25050331) | `dub-wilde` |
+| [Father Theobald Mathew](https://world.dev.aglit.ai/?start=53.3506471,-6.2603444) | `hibernia-mathew` |
+| [Luke Kelly](https://world.dev.aglit.ai/?start=53.35029303,-6.24048211) | `dub-luke-kelly` |
+| [Sir John Gray](https://world.dev.aglit.ai/?start=53.348572,-6.2597307) | `hibernia-gray` |
+| [Henry Grattan](https://world.dev.aglit.ai/?start=53.3444462,-6.2597845) | `hibernia-grattan` |
+| [Famine Memorial](https://world.dev.aglit.ai/?start=53.3479964,-6.2499318) | `hibernia-famine` |
+| [Countess Markievicz](https://world.dev.aglit.ai/?start=53.3459534,-6.2543404) | `hibernia-countess` |
+| [The Linesman](https://world.dev.aglit.ai/?start=53.3469008,-6.2492044) | `hibernia-linesman` |
+| [Molly Malone](https://world.dev.aglit.ai/?start=53.3436871,-6.2609833) | `hibernia-molly` |
+| [Parnell Monument](https://world.dev.aglit.ai/?start=53.3525701,-6.2615629) | `hibernia-parnell` |
+| [Meeting Place](https://world.dev.aglit.ai/?start=53.3467433,-6.2633247) | `hibernia-meeting-place` |
+| [Bernardo O'Higgins](https://world.dev.aglit.ai/?start=53.3403408,-6.2490844) | `hibernia-ohiggins` |
+| [Joker’s Chair](https://world.dev.aglit.ai/?start=53.3398927,-6.2489945) | `hibernia-jokers-chair` |
+| [Phil Lynott](https://world.dev.aglit.ai/?start=53.34126,-6.2607634) | `hibernia-lynott` |
+| [Tribute Head II](https://world.dev.aglit.ai/?start=53.3396375,-6.2483738) | `hibernia-tribute` |
+| [Patrick Kavanagh](https://world.dev.aglit.ai/?start=53.3336089,-6.2478486) | `hibernia-kavanagh` |
+| [Michael Collins Bust](https://world.dev.aglit.ai/?start=53.3396932,-6.2473242) | `hibernia-collins` |
+| [The National Wax Museum Plus](https://world.dev.aglit.ai/?start=53.3466463,-6.2589657) | `sight-7907-5310-614-3318` |
+| [National Museum of Ireland, Archaeology](https://world.dev.aglit.ai/?start=53.3405884,-6.2552816) | `sight-7907-5311-1350-1173` |
+| [EPIC The Irish Emigration Museum](https://world.dev.aglit.ai/?start=53.3479983,-6.2478987) | `sight-7907-5310-2652-2762` |
+| [Little Museum of Dublin](https://world.dev.aglit.ai/?start=53.3394278,-6.2582744) | `sight-7907-5311-711-1391` |
+| [Jeanie Johnston](https://world.dev.aglit.ai/?start=53.3477702,-6.2462828) | `sight-7907-5310-2896-2964` |
+| [Zoology Museum](https://world.dev.aglit.ai/?start=53.3430743,-6.2523542) | `sight-7907-5311-1945-262` |
+| [James Joyce Centre](https://world.dev.aglit.ai/?start=53.3541936,-6.2601949) | `sight-7907-5310-417-912` |
+| [National Museum of Ireland, Merrion Street](https://world.dev.aglit.ai/?start=53.3396884,-6.2531197) | `sight-7907-5311-1652-1280` |
+| [Illusion Museum Dublin](https://world.dev.aglit.ai/?start=53.3444472,-6.261239) | `sight-7907-5310-47-4052` |
+| [Museum of Literature Ireland](https://world.dev.aglit.ai/?start=53.3368409,-6.2602168) | `sight-7907-5311-333-2249` |
+| [O'Connell Monument](https://world.dev.aglit.ai/?start=53.3478604,-6.2593625) | `sight-7907-5310-534-2935` |
+| [Irish Architectural Archive](https://world.dev.aglit.ai/?start=53.3388994,-6.2471989) | `sight-7907-5311-2866-1653` |
+| [Cúchulainn](https://world.dev.aglit.ai/?start=53.3497312,-6.2605526) | `sight-7907-5310-311-2414` |
+| [Thomas M. Kettle](https://world.dev.aglit.ai/?start=53.3381317,-6.2580872) | `sight-7907-5311-731-1849` |
+| [Father Mathew monument](https://world.dev.aglit.ai/?start=53.3511789,-6.2608391) | `sight-7907-5310-258-1893` |
+| [Wolfe Tone](https://world.dev.aglit.ai/?start=53.338396,-6.2564188) | `sight-7907-5311-1119-1751` |
+| [National Museum of Ireland, Collins Barracks](https://world.dev.aglit.ai/?start=53.3478551,-6.2884417) | `sight-7905-5310-3235-2668` |
+| [Axis Arts Centre and Theatre](https://world.dev.aglit.ai/?start=53.3960067,-6.2629509) | `sight-7906-5307-3964-191` |
+| [Temple Bar Gallery](https://world.dev.aglit.ai/?start=53.345591,-6.2633423) | `sight-7906-5310-3835-3585` |
+| [St Audoen’s Church](https://world.dev.aglit.ai/?start=53.3435277,-6.2742917) | `sight-7906-5311-1885-95` |
+| [Gallery 4](https://world.dev.aglit.ai/?start=53.3319366,-6.2156141) | `sight-7909-5311-432-3807` |
+| [Monument of Remembrance](https://world.dev.aglit.ai/?start=53.3539378,-6.3005527) | `sight-7905-5310-882-1082` |
+| [The Irish Rock 'n' Roll Museum Experience](https://world.dev.aglit.ai/?start=53.3450118,-6.2641834) | `sight-7906-5310-3678-3767` |
+| [Dublinia](https://world.dev.aglit.ai/?start=53.3435884,-6.2715952) | `sight-7906-5311-2267-236` |
+| [World of Illusion](https://world.dev.aglit.ai/?start=53.3443219,-6.2627582) | `sight-7906-5310-4038-3959` |
+| [Special Olympics](https://world.dev.aglit.ai/?start=53.3422987,-6.2670082) | `sight-7906-5311-3210-583` |
+| [14 Henrietta Street](https://world.dev.aglit.ai/?start=53.3525429,-6.2699631) | `sight-7906-5310-2614-1487` |
+| [Hen's Teeth](https://world.dev.aglit.ai/?start=53.3367651,-6.2754303) | `sight-7906-5311-1684-2227` |
+| [Old Jameson Distillery](https://world.dev.aglit.ai/?start=53.3484187,-6.2774152) | `sight-7906-5310-1324-2808` |
+| [SteamBox](https://world.dev.aglit.ai/?start=53.3414121,-6.2822088) | `sight-7906-5311-297-764` |
+| [Olympia Theatre](https://world.dev.aglit.ai/?start=53.3441114,-6.2661923) | `sight-7906-5310-3378-3916` |
+| [Smock Alley Theatre](https://world.dev.aglit.ai/?start=53.3448063,-6.2693685) | `sight-7906-5310-2812-3838` |
+| [Wood Quay Amphitheatre](https://world.dev.aglit.ai/?start=53.3445149,-6.2712152) | `sight-7906-5310-2458-3966` |
+| [Project Arts Centre](https://world.dev.aglit.ai/?start=53.3448512,-6.2656027) | `sight-7906-5310-3328-3797` |
+| [Irish Writers Centre](https://world.dev.aglit.ai/?start=53.3541187,-6.2639293) | `sight-7906-5310-3732-860` |
+| [Liam Mellows](https://world.dev.aglit.ai/?start=53.3956536,-6.3061084) | `hibernia-mellows` |
+| [Misneach](https://world.dev.aglit.ai/?start=53.3932529,-6.2632741) | `hibernia-misneach` |
+| [Wind Sail](https://world.dev.aglit.ai/?start=53.362683,-6.2209499) | `hibernia-wind-sail` |
+| [Clontarf Moai](https://world.dev.aglit.ai/?start=53.35834216,-6.19528251) | `dub-moai` |
+| [Anna Livia](https://world.dev.aglit.ai/?start=53.3476586,-6.2903443) | `hibernia-anna-livia` |
+| [Liberty Bell](https://world.dev.aglit.ai/?start=53.3400037,-6.2703576) | `hibernia-liberty-bell` |
+| [W. B. Yeats](https://world.dev.aglit.ai/?start=53.331917,-6.2150116) | `hibernia-yeats` |
+| [Richard Crosbie](https://world.dev.aglit.ai/?start=53.3265446,-6.2534274) | `hibernia-crosbie` |
