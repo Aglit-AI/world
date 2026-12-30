@@ -47,11 +47,11 @@ export function visit(spec,build){
   function wall(x,z,w,d,y,h,r=0){
    walls.push({x,z,w,d,y,h,r})
   }
-  function deck(x,z,w,d,y,r=0,thick=.18){
-   surfaces.push({x,z,w,d,y,r,thick})
+  function deck(x,z,w,d,y,r=0,thick=.18,step=false){
+   surfaces.push({x,z,w,d,y,r,thick,step})
   }
-  function stair(x,z,w,d,y,r,t,thick=.22){
-   deck(x,z,w,d,y,r,thick)
+  function stair(x,z,w,d,y,r,t,thick=.22,step=true){
+   deck(x,z,w,d,y,r,thick,step)
    box(x,y-thick/2,z,w,thick,d,t,r)
   }
   function band(x,z,y,h,r,R,t,n=32,inner=false){
@@ -109,7 +109,8 @@ export function visit(spec,build){
     if(!offset||!store)return
     for(const p of [...surfaces,...walls]){
      const [x,z]=world(p.x,p.z),y=Y+offset.y+p.y
-     store.add(solid(x+offset.x,z+offset.z,p.w/2,p.d/2,angle+p.r,y-(p.thick||0),y+(p.h||0),p.h?'smooth':'roof',{noGrip:true,stair:!!p.thick}))
+     store.add(solid(x+offset.x,z+offset.z,p.w/2,p.d/2,angle+p.r,y-(p.thick||0),y+(p.h||0),p.h?'wall':'roof',
+       p.step?{noGrip:true,stair:true}:{masonry:true}))
     }
    },
    drawElevation(h,{i,box,quad}){

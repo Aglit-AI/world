@@ -126,6 +126,8 @@ html.tc-on .hud-prompt { min-height: 44px; }
 
 /* menus, map, building and dialogue: every control a thumb can hit */
 html.tc-on .L-menu button, html.tc-on .L-modal button, html.tc-on .L-dialogue button, html.tc-on .L-title button { min-height: 44px; }
+/* Map pins already extend their tap area with ::before. */
+html.tc-on .atlas button.atlas-pin { min-height: 0; }
 html.tc-on .L-menu button.seg, html.tc-on .L-menu .menu-x, html.tc-on .L-menu [data-close], html.tc-on .L-menu .tab { min-width: 44px; }
 html.tc-on .L-menu, html.tc-on .L-modal, html.tc-on .L-dialogue, html.tc-on .L-title {
   padding: var(--tc-st) var(--tc-sr) var(--tc-sb) var(--tc-sl); box-sizing: border-box;
@@ -279,16 +281,19 @@ html.tc-on #ui-root .hud-choices {
   left: calc(50% + var(--offset)); top: 55%; gap: 0;
   max-width: min(232px, calc(50vw - var(--offset) - var(--tc-sr) - 10px));
 }
-html.tc-on #ui-root .hud-prompt {
+html.tc-on #ui-root .L-hud > .hud-prompt {
   --prompt-offset: clamp(18px, 5vw, 50px);
   --prompt-y: 55%;
   left: calc(50% + var(--prompt-offset)); top: var(--prompt-y);
   transform: translateY(-50%); width: max-content;
   max-width: min(232px, calc(50vw - var(--prompt-offset) - var(--tc-sr) - 10px));
+  touch-action: manipulation;
+}
+html.tc-on #ui-root .hud-prompt {
   min-height: 44px; padding: 2px 10px !important; gap: 5px;
   border: 6px solid transparent; border-left: 0; border-right: 0;
   background-clip: padding-box !important; box-shadow: inset 0 0 0 1px #ffe2a147;
-  font: 500 13px/1.16 var(--f-body); touch-action: manipulation;
+  font: 500 13px/1.16 var(--f-body);
 }
 html.tc-on #ui-root .hud-prompt .pr-verb { flex: none; }
 html.tc-on #ui-root .hud-prompt .pr-label {
@@ -302,7 +307,7 @@ html.tc-on #ui-root .hud-prompt:is(.down,:active) { scale: .96; }
   html.tc-on #ui-root .hud-choices {
     top: 65%; left: 50%; transform: translate(-50%, -50%); max-width: min(210px, 35vw);
   }
-  html.tc-on #ui-root .hud-prompt {
+  html.tc-on #ui-root .L-hud > .hud-prompt {
     --prompt-y: 71%; left: 50%; transform: translate(-50%, -50%);
     max-width: min(210px, 35vw);
   }

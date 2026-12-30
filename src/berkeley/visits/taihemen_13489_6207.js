@@ -140,11 +140,54 @@ function tread(z){
 }
 
 function passage(world,local){
+  // A rejected tile must never redirect live hinges to a detached store.
+  const staged=new WeakMap(),seed=build()
+  let live=null
+  return {...seed,
+    tickEntry(){live?.tickEntry?.()},
+    blockedAt(x,z){return (live||seed).blockedAt(x,z)},
+    walkAt(x,z){return live?.walkAt(x,z)},
+    mapAt(x,z,h){return live?.mapAt(x,z,h)},
+    interior(host,ctx){
+      const parent=ctx.parent,next=build(live?.angles())
+      staged.set(parent,next)
+      next.interior(host,ctx)
+      const accept=()=>{
+        if(parent.parent&&staged.get(parent)===next&&ctx.store)live=next
+      }
+      const retire=()=>{
+        if(live===next)live=null
+        if(staged.get(parent)===next)staged.delete(parent)
+        parent.removeEventListener('added',accept)
+        parent.removeEventListener('removed',retire)
+      }
+      parent.addEventListener('added',accept)
+      parent.addEventListener('removed',retire)
+      accept()
+    },
+    drawElevation(host,ctx){
+      let view=staged.get(ctx.parent)
+      if(!view){
+        // A facade preview skips interior(). Prepare its own elevation
+        // without registering player contacts or activating a second map.
+        view=build(live?.angles())
+        view.interior(host,{})
+        staged.set(ctx.parent,view)
+      }
+      return view.drawElevation(host,ctx)
+    }
+  }
+  function build(turns=[]){
+    return gateModel(world,local,turns)
+  }
+}
+
+function gateModel(world,local,turns){
   const [dx,dz]=world(lanes[1],half)
   const door={x:dx,z:dz,normal:angle,length:opening,primary:true}
   const features=[],doors=[],footprints=[],obstacles=[],pieces=[],blocks=[]
   const room={id:'gate',name:'Covered gate passage',kind:'hall',x:-24,z:-half,w:48,d:2*half}
-  const plans=[{building:id,id:'G',floorLabel:'G',revision:2,y:level,partial:true,estimated:true,
+  const plans=[{building:id,id:'G',floorLabel:'G',revision:3,y:0,partial:true,estimated:true,
     source:'https://img.dpm.org.cn/static/themes/image/xf/map3.jpg',
     rooms:[room],features,doors,footprints,windows:[],furniture:[]}]
   function add(x,z,w,d,lo,hi,color,hit=false){
@@ -232,18 +275,28 @@ function passage(world,local){
   }
 
   let floor,origin,last=0
+  const opened=obstacles.slice()
+  let hinge=0
   const leaves=lanes.flatMap(lane=>sides.map(side=>{
     const polygon={kind:'partition',points:[]}
     // Connection analysis uses the clear aperture at full travel. Live
     // footprints and contacts use the current rotation, including stops.
     const open=transform(lane,side,Math.PI/2)
-    obstacles.push([open.x,sill,open.z,depth,leafHeight,blade])
+    opened.push([open.x,sill,open.z,depth,leafHeight,blade])
+    const obstacle=[0,sill,0,blade,leafHeight,depth]
+    obstacles.push(obstacle)
     footprints.push(polygon)
-    return {lane,side,polygon,turn:0}
+    return {lane,side,polygon,obstacle,turn:turns[hinge++]??0}
   }))
+  function reviewObstacles(){
+    return leaves.every(p=>p.solid&&p.mesh?.parent?.parent)?opened:obstacles
+  }
   function pose(p){
     const {a,co,si,x,z}=transform(p.lane,p.side,p.turn),h=blade/2,r=depth/2
     p.x=x;p.z=z;p.co=co;p.si=si
+    p.obstacle[0]=x;p.obstacle[2]=z
+    p.obstacle[3]=blade*Math.abs(co)+depth*Math.abs(si)
+    p.obstacle[5]=blade*Math.abs(si)+depth*Math.abs(co)
     const [u,v]=world(x,z)
     if(p.mesh){
       p.mesh.position.set(u,floor+sill+leafHeight/2,v)
@@ -281,8 +334,20 @@ function passage(world,local){
     const player=G.player?.pos
     if(!origin||!player||floor==null)return
     const now=performance.now()
-    if(now-last<4)return
     const [x,z]=local(player.x-origin.x,player.z-origin.z)
+    // Guest placement may follow the tile bind in the same frame. Clear
+    // an occupied sill before throttling, including both tips at the seam.
+    if(Math.abs(z)<1.1&&Math.abs(player.y-origin.y-floor)<3.2){
+      const r=(G.player.shape?.r??C.HERO_RADIUS)+.08
+      for(const p of leaves){
+        if(p.turn===Math.PI/2||gap(p,x,z)>=r)continue
+        if(gap(transform(p.lane,p.side,Math.PI/2),x,z)<r)continue
+        p.turn=Math.PI/2
+        pose(p)
+        p.mesh?.updateMatrixWorld(true)
+      }
+    }
+    if(now-last<4)return
     const step=Math.min(.08,(now-last)/1000)*3.5
     last=now
     for(const p of leaves){
@@ -302,7 +367,7 @@ function passage(world,local){
     floorMapBounds:{minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)},
     components:[{id:'painted-wood',glass:false,lightSource:false},{id:'marble',glass:false,lightSource:false}],
     wall(){},roof(){return null},splitContact(){return true},
-    blockedAt(px,pz){
+    tickEntry:update,blockedAt(px,pz){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>29||Math.abs(z)>27)return false
       update()
@@ -321,8 +386,9 @@ function passage(world,local){
       if(floor==null||Math.abs(x)>=24||Math.abs(z)>=half||y<level-.36||y>level+3.4)return
       update()
       if(blocked(x,z))return
-      return {name,id:'G',room:room.name,plans,x,z,planAngle:-angle,obstacles,outline:true}
+      return {name,id:'G',room:room.name,plans,x,z,planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
+    angles:()=>leaves.map(p=>p.turn),
     interior(b,{store,solid,offset}){
       floor=b.base;origin=offset
       if(!store)return
@@ -331,7 +397,19 @@ function passage(world,local){
         store.add(solid(offset.x+x,offset.z+z,p.w/2,p.d/2,angle,
           offset.y+floor+p.lo,offset.y+floor+p.hi,'wall',{noGrip:true}))
       }
+      const player=G.player?.pos
       for(const p of leaves){
+        // A cold bind can occur with the avatar inside a doorway.
+        // Place each leaf clear before registering its first contact.
+        p.solid=null
+        if(player&&Math.abs(player.y-offset.y-floor)<3.2){
+          const [a,b]=local(player.x-offset.x,player.z-offset.z)
+          const radius=(G.player.shape?.r??C.HERO_RADIUS)+.05
+          if(gap(p,a,b)<radius)for(let i=90;i>=0;i--){
+            const turn=i*Math.PI/180
+            if(gap(transform(p.lane,p.side,turn),a,b)>=radius){p.turn=turn;break}
+          }
+        }
         pose(p)
         const [x,z]=world(p.x,p.z)
         p.solid=store.add(solid(offset.x+x,offset.z+z,blade/2,depth/2,angle-p.side*p.turn,

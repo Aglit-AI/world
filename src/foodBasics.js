@@ -31,6 +31,33 @@ function plate(form,{root,oval,disk,hoop,loaf,add,cream,teal,gold}){
   root.userData.pitch=.59;
   root.userData.center=.38;
   switch(form){
+    case 'popcorn':{
+      root.userData.center=.75;
+      disk(cream,0,.71,0,.65,1.2,.47);
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        add(new T.CylinderGeometry(.654,.474,1.19,5,1,true,a,Math.PI/12),red,0,.71,0);
+      }
+      hoop(cream,0,1.308,0,.646,.033);
+      disk(0xffda75,0,1.302,0,.618,.04);
+      spots(46,(x,z,i)=>{
+        const h=1.34+.21*(1-x*x-z*z)+.034*Math.cos(i*5);
+        oval(i%3?0xffe7a2:0xffca54,x*.58,h,z*.58,.112,.091,.102);
+        oval(cream,x*.58+.052,h+.044,z*.58-.027,.079,.082,.08);
+      });
+      break;
+    }
+    case 'corn-dog':{
+      loaf(0xf1ca8c,-.77,.29,0,.95,.06,.087);
+      disk(0xd5832b,.22,.33,0,.233,1.27).rotation.z=Math.PI/2;
+      for(const x of [-.415,.855])oval(0xd5832b,x,.33,0,.207,.233,.233);
+      for(let i=0;i<44;i++){
+        const z=.118*Math.sin(i*.56);
+        oval(0xffcd28,-.426+i*.031,.336+Math.sqrt(.233**2-z*z),z,.034,.029,.051);
+      }
+      sauce(.36,.67);
+      break;
+    }
     case 'hamburger':case 'cheeseburger':case 'double-cheeseburger':{
       const count=form==='double-cheeseburger'?2:1;
       oval(bread,0,.29,0,.81,.174,.81);

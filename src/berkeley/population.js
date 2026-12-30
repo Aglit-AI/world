@@ -96,6 +96,12 @@ export function population(frame,roads,ground,origin,blocked,root){
       if(!options.has(meta.site))options.set(meta.site,[]);
       const candidate={...e,...meta,curve:rhythm(e)};
       options.get(meta.site).push(candidate);
+      // Ocean Beach winter roosts include dry sand above the swash.
+      // https://www.nps.gov/goga/planyourvisit/oceanbeach.htm
+      if(e.cl==='Aves'&&['Anarhynchus nivosus','Charadrius nivosus','Calidris alba','Larus occidentalis'].includes(e.name)){
+        if(!options.has('oceanBeach'))options.set('oceanBeach',[]);
+        options.get('oceanBeach').push({...candidate,site:'oceanBeach'});
+      }
       const margin=margins.get(e.num);
       if(margin&&margin[0]===e.name){
         const places=e.places.filter(p=>p.city?.[0]==='Berkeley'&&p.weight>1&&p.months?.length===12);
@@ -123,6 +129,18 @@ export function population(frame,roads,ground,origin,blocked,root){
   // The outer margin of a garden is useful, the paved path next to it isn't.
   function localSites(x,z,close=false){
     const sites=terrain(roads,x,z);
+    // Sample only the open strand north of Sloat. No extra roll at
+    // the waterline, no inland sand patches or dune vegetation.
+    if(!close&&sites.includes('dry')&&roads.surface(x,z)==='sand'){
+      const [lat,lon]=frame.coords(x,z);
+      if(lat>37.73536&&lat<37.765&&lon< -122.5072&&lon> -122.516&&
+         roads.fishingWater(x-100,z,true)==='ocean'){
+        // Exposed sand isn't inland reptile habitat. Preserve the
+        // existing waterline candidates and never duplicate their draw.
+        sites.splice(sites.indexOf('dry'),1);
+        if(!sites.includes('bank')&&table.has('oceanBeach'))sites.push('oceanBeach');
+      }
+    }
     if(!sites.includes('green')||!table.has('pondEdge')&&!table.has('gardenHover')&&!table.has('gardenBee'))
       return close?[]:sites;
     const height=ground(x,z)+96;
@@ -184,7 +202,7 @@ export function population(frame,roads,ground,origin,blocked,root){
   }
   function fits(q){
     const {x,z,dx,dz,e,span}=q;
-    const margin=margins.get(e.num)?.[1]===e.site;
+    const margin=margins.get(e.num)?.[1]===e.site||e.site==='oceanBeach'||e.site==='dry';
     if(!(margin?localSites(x,z,e.site==='gardenBee'):terrain(roads,x,z)).includes(e.site))return false;
     const ceiling=newtCeiling.get(e.name);
     if(ceiling!=null&&!margin&&!newtBank(roads,x,z,ground(x,z),ceiling))return false;

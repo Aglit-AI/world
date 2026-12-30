@@ -3,6 +3,9 @@
 // https://royal.khs.go.kr/ROYAL/contents/R701000000.do
 // https://waks.aks.ac.kr/rsh/dir/rview.aspx?dataID=AKS-2013-CKD-1240001_DIC%4000003086&rshID=AKS-2013-CKD-1240001
 import {G} from '../../core.js'
+import {placeLanguage} from '../../i18n.js'
+const english=placeLanguage==='en'
+const gallery=english?'Haenggak Gallery':'행각'
 import {handmade} from '../handmade.js'
 
 const id='sajeongjeon-haenggak-170199470',angle=.04011,C=Math.cos(angle),S=Math.sin(angle)
@@ -64,7 +67,7 @@ export function apply(data,frame,key,i,j){
     },
     wall(host,ctx){(staged.get(host)||live||seed).wall(host,ctx)}
   }
-  Object.assign(b,handmade,{name:'행각 · Haenggak',campusArt:art,anchor:art.door,height:5.27,unknown:false,
+  Object.assign(b,handmade,{name:english?gallery:'행각 · Haenggak',campusArt:art,anchor:art.door,height:5.27,unknown:false,
     pitched:false,shape:'flat',colour:'#bba98d',tile:'#393d41'})
 }
 
@@ -73,7 +76,7 @@ function rangeArt(world,local,saved){
   const [x,z]=world(-47.81,-48)
   const door={x,z,id:id+'-west',length:2.96,normal:Math.PI/2-angle,primary:true}
   const source='https://waks.aks.ac.kr/rsh/dir/rview.aspx?dataID=AKS-2013-CKD-1240001_DIC%4000003086&rshID=AKS-2013-CKD-1240001'
-  const plan={building:id,id:'G',floorLabel:'1F',revision:3,rooms,features,obstacles,
+  const plan={building:id,id:'G',floorLabel:'1F',revision:5,rooms,features,obstacles,
     windows:[],footprints:[],doors:[],furniture:[],y:0}
   const plans=[plan]
   const red='#8a382c',slate='#414549',pine='#3d6755',stone='#c4b8a4',plaster='#d6c9ac'
@@ -118,7 +121,11 @@ function rangeArt(world,local,saved){
       const along=dx*p.du+dz*p.dv,across=dx*p.nx+dz*p.nz
       const pad=feet==null||Math.abs(feet-p.y)<2.75?radius:0
       const f=previous.get(p.key)??(clearance(along,across,0,0)<pad?1:0)
-      return clearance(along,across,.72*f,.72*f)<pad?null:f
+      if(clearance(along,across,.72*f,.72*f)>=pad)return f
+      // A saved slide may predate the final spawn. Fit a safe endpoint
+      // before attaching either panel, including its handle and map row.
+      if(clearance(along,across,.72,.72)>=pad)return 1
+      return clearance(along,across,0,0)>=pad?0:null
     }
     for(let i=0;i<panels.length;i+=2){
       const a=panels[i],b=panels[i+1]
@@ -139,6 +146,10 @@ function rangeArt(world,local,saved){
       const along=dx*p.du+dz*p.dv,across=dx*p.nx+dz*p.nz
       const pad=feet==null||Math.abs(feet-p.y)<2.75?radius:0
       const target=pad&&Math.abs(along)<1.34&&Math.abs(across)<2.35?1:0
+      if(target&&clearance(along,across,.72*p.slide,.72*p.slide)<pad&&
+         clearance(along,across,.72,.72)>=pad){
+        pose(p,1);dirty=true;return
+      }
       if(p.slide===target||!step)return
       const start=.72*p.slide,end=.72*target
       // Check the full remaining sweep, even on the first frame after a
@@ -294,7 +305,7 @@ function rangeArt(world,local,saved){
         const entry=k===slot
         if(start){
           const [u,v]=pos(l+count*bay/2,0),[W,D]=size(count*bay,2*wall)
-          const label=vertical?(axis<0?'서행각':'동행각'):'행각'
+          const label=vertical?(english?(axis<0?'West Gallery':'East Gallery'):(axis<0?'서행각':'동행각')):(english?'Palace records store':'문서고')
           rooms.push({id:'range-'+rooms.length,x:u-W/2,z:v-D/2,w:W,d:D,name:label+' '+(rooms.length+1),kind:'room',level:y+.27,
             estimated:true,confidence:'low',source,trainingEligible:false,
             provenance:'Historic room types documented. Bay divisions, interior use and entry positions inferred.'})
@@ -314,6 +325,31 @@ function rangeArt(world,local,saved){
           add(t,-wall+.59,1.47,.7,y+.91,y+.98,'#573a2c')
           add(t,-wall+.245,.12,.025,y+.73,y+.94,'#a38a57')
         }
+        // AKS Sajeongjeon: the gate range was storage, probably for
+        // palace records and books. Reconstructed furniture, not a
+        // surveyed inventory. Keep the centre and all sliding bays free.
+        if(!vertical&&!start&&k===last-1){
+          const q=-wall+.58,base=y+.27
+          const rack=(u,v,w,d,h,r,col)=>add(t+u,q+v,w,d,base+h,base+h+r,col)
+          const width=1.96,depth=.68,height=1.68
+          const [x,z]=pos(t,q)
+          contacts.push({x,z,w:width,d:depth,lo:base,hi:base+height})
+          obstacles.push([x,0,z,width,height,depth])
+          plan.footprints.push({kind:'furniture',points:[[-1,-1],[1,-1],[1,1],[-1,1]]
+            .map(([a,b])=>[x+a*width/2,z+b*depth/2])})
+          rack(0,-.315,1.84,.05,0,height,'#54332a')
+          for(const side of [-1,1])rack(side*.95,0,.06,depth,0,height,'#704129')
+          for(let j=0;j<=4;j++)rack(0,.025,1.84,.63,j*.405,.06,'#895432')
+          for(let j=0;j<4;j++){
+            for(let i=-1;i<=1;i++){
+              if((k+i+j)%5===0)continue
+              const u=i*.59,f=.06+j*.405,h=.13+.036*((j+k+i)%4)
+              rack(u,.037,.49,.48,f,h,'#deca97')
+              rack(u,.037,.51,.49,f+h,.018,['#344e59','#854333','#806834'][(j+i+k)%3])
+              rack(u,.29,.105,.026,f,h+.018,'#b99b65')
+            }
+          }
+        }
         add(t,-wall,bay,.17,y+.21,y+3.06,plaster,true)
         add(t,-wall-.1,bay,.09,y+.43,y+.58,'#814935')
         if(!entry)add(t,wall,bay,.16,y+.21,y+.65,red,true)
@@ -325,7 +361,7 @@ function rangeArt(world,local,saved){
           const level=y+.27
           doors.push({x:a,z:b,y:level,id:key,length:1.4,normal})
           plan.doors.push([du,dv,...size(1.4,0)])
-          features.push({id:key,kind:'exit',name:'마당',x:du,z:dv,outdoors:true,publicEntry:true,to:[]})
+          features.push({id:key,kind:'exit',name:english?'Courtyard':'마당',x:du,z:dv,outdoors:true,publicEntry:true,to:[]})
           const [u,v]=pos(t,wall)
           for(const side of [-1,1]){
             const sideWidth=bay/2-.7
@@ -348,6 +384,7 @@ function rangeArt(world,local,saved){
             contacts[contacts.length-1].step=true
           }
         }else{
+          plan.windows.push([...pos(t,wall),...size(bay-.26,0)])
           add(t,wall,bay,.1,y+.65,y+2.64,'#aca88b',true)
           for(let v=-3;v<=3;v++)add(t+v*bay/8,wall+.066,.048,.046,y+.65,y+2.64,pine)
           add(t,wall+.083,bay,.038,y+1.72,y+1.79,'#365547')
@@ -357,7 +394,7 @@ function rangeArt(world,local,saved){
   }
   function build(sample){
     ground=sample
-    panels.length=stairs.length=partitions.length=features.length=plan.doors.length=0
+    panels.length=stairs.length=partitions.length=features.length=plan.windows.length=plan.doors.length=0
     obstacles.length=plan.footprints.length=spans.length=floors.length=rooms.length=doors.length=contacts.length=pieces.length=roof.length=0
     row(true,-51,3.92,1,[-116.7,-100.55,-97.35,-49.6,-46.4,-41.73])
     row(true,47.78,3.93,-1,[-119.4,-43.25])
@@ -435,6 +472,6 @@ function rangeArt(world,local,saved){
       if(!ground)return
       const [x,z]=local(px,pz),room=roomAt(x,z)
       if(!room||Math.abs(feet+ground(door.x,door.z)-room.level)>.6)return
-      return {name:'행각',plans,id:'G',room:room.name,x,z,planAngle:angle,obstacles,reviewObstacles,outline:true}
+      return {name:gallery,plans,id:'G',room:room.name,x,z,planAngle:angle,obstacles,reviewObstacles,outline:true}
     }}
 }

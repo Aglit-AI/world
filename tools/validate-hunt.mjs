@@ -28,7 +28,7 @@ const glyphs = new Set([...src('ui.js').matchAll(/(?:^|[\s,{])([a-z][A-Za-z]*): 
 const iconOk = (where, i) => { if (!glyphs.has(i)) E(where + ': unknown icon ' + i); };
 for (const e of EL) if (!H.TOLLS[e]) E('no toll for ' + e);
 const PASSIVES = { procHit: ['chance', 'cd', 'scale', 'radius', 'element'], nthHit: ['n', 'scale', 'radius', 'element'], afterSkill: ['dur', 'stats'], afterUlt: ['dur', 'stats'], onReaction: ['dur', 'stats'], onSwitchIn: ['dur', 'stats'], lowHp: ['below', 'stats'], highHp: ['above', 'stats'], stat: ['always'] };
-const combat = src('combat.js') + src('core.js');
+const combat = src('worlds/dwamptopia/battles/combat.js') + src('core.js');
 for (const k in PASSIVES) if (k !== 'stat' && !combat.includes("'" + k + "'")) E('combat.js / core.js do not implement passive ' + k);
 
 // ---------------------------------------------------------------- places
@@ -165,7 +165,7 @@ for (const id in H.MODIFIERS) for (const t of H.MODIFIERS[id].set.tools || []) i
 { const input = src('input.js'); for (const k in H.HUNT_KEYS) { const c = H.HUNT_KEYS[k]; const m = new RegExp("(case|===) *'" + c + "'|" + c + ": *'").exec(input); if (m && c !== 'Tab') W('key ' + c + ' appears in input.js: ' + m[0]); } }
 for (const id in H.HUNT_MUSIC) { const c = H.HUNT_MUSIC[id]; if (D.MUSIC_CUES[id] !== c || !D.SCALES[c.scale]) E('music cue ' + id); }
 // names that must never appear (other games' vocabulary)
-{ const t = src('huntdata.js').toLowerCase(); for (const b of ['wyvern', 'palico', 'felyne', 'scoutfl', 'astera', 'elder dragon', 'zenny', 'hunter rank', 'charge blade', 'switch axe', 'insect glaive', 'hunting horn', 'gunlance', 'whetstone', 'mega potion', 'shock trap', 'flash pod', 'dung', 'rathal', 'monster hunter', 'poogie', 'plunderblade']) if (t.includes(b) && b !== 'whetstone') E('forbidden word in huntdata: ' + b); }
+{ const t = src('worlds/dwamptopia/creatures/huntdata.js').toLowerCase(); for (const b of ['wyvern', 'palico', 'felyne', 'scoutfl', 'astera', 'elder dragon', 'zenny', 'hunter rank', 'charge blade', 'switch axe', 'insect glaive', 'hunting horn', 'gunlance', 'whetstone', 'mega potion', 'shock trap', 'flash pod', 'dung', 'rathal', 'monster hunter', 'poogie', 'plunderblade']) if (t.includes(b) && b !== 'whetstone') E('forbidden word in huntdata: ' + b); }
 
 // ---------------------------------------------------------------- registration + save round trip
 if (Object.keys(D.ITEMS).length !== itemsBefore + Object.keys(H.HUNT_ITEMS).length || Object.keys(D.WEAPONS).length !== weaponsBefore + 28) E('registration counts');

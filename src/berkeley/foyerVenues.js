@@ -2,14 +2,15 @@
 // behind a real, named primary entrance. Keep reviewed shells independent.
 import * as T from 'three';
 import {box} from '../climb/solids.js';
+import {gymSlab,trackGymSlab} from './campusFloorMask.js';
 import {entryInside,fitEntry} from './entryFit.js';
 import {winding} from './shops.js';
 import {chemistryEntry} from './chemistryRooms.js';
 import {arrivals} from './westArrivals.js';
 
-export function campusArrival(b,style,ground){
+export function campusArrival(b,style,ground,gymEast=false){
   const p=style?.berkeley,slot=p?.slot;
-  let i=p?.main,j=i+1,vertex;
+  let i=gymEast?13:p?.main,j=i+1,vertex;
   const edge=b.campusArt?.edgeHall&&b.campusArt.id;
   if(style?.lab==='Latimer Hall'){i=6;j=7}
   else if(style?.lab==='Pimentel Hall'){i=0;j=1}
@@ -19,7 +20,7 @@ export function campusArrival(b,style,ground){
   else if(style?.anthony){i=2;j=3}
   else if(style?.giannini){i=8;j=10;vertex=9}
   else if(style?.west==='wellman'){i=7;j=9}
-  else if(![19,35,36,38,47,94,120].includes(slot))return;
+  else if(![4,19,35,36,38,47,94,120].includes(slot))return;
   const ring=b.rim[0];
   if(b.outlets?.length||b.mountedFloor||b.campusArt&&!edge||b.model||!ring[i])return;
   const [a,c]=ring[i],[u,v]=ring[j%ring.length],length=Math.hypot(u-a,v-c);
@@ -47,7 +48,7 @@ export function campusArrival(b,style,ground){
     if(east&&Math.hypot(x-(slot===94?320.75:304.55),z-(slot===94?-22.35:33.55))>=.85)return;
     const depth=west?west[5]:Math.min(fit.depth,10),half=west?west[4]:Math.min(fit.best,4);
     const ceiling=west?3.55+west[6]*.16:3.3;
-    if(depth<5.25||(!west&&!east&&slot!==47&&!style.anthony&&!style.north))return;
+    if(depth<5.25||(!west&&!east&&slot!==4&&slot!==47&&!style.anthony&&!style.north))return;
     if(west)for(let d=.25;d<=depth+.25;d+=.25)
       for(const t of [-half,0,half])if(!inside(-Math.min(depth,d),t))return;
     room={name,depth,half,ceiling,async create(origin,floor,at,yaw){
@@ -60,11 +61,15 @@ export function campusArrival(b,style,ground){
         return eastArrival(origin,floor,at,yaw,name,depth,half*2,ceiling,true);
       }
       const {inferredRoom}=await import('./inferredRoom.js');
-      return inferredRoom(origin,floor,at,yaw,name,{depth,width:half*2,ceiling,kind:'academic'});
+      const fitted=inferredRoom(origin,floor,at,yaw,name,{depth,width:half*2,ceiling,kind:'academic'});
+      if(slot===4&&!gymEast)trackGymSlab(fitted.group);
+      return fitted;
     }};
   }
   door.id=style?.lab?'campus-slot-'+(i===6?18:20)+'/arrival':edge?'campus-edge-'+edge:style.north?'cal-north-gate-south':style.anthony?'cal-pelican-south':
     style.giannini?'cal-giannini-main':style.west?'cal-wellman-north':'campus-slot-'+slot+'/arrival';
+  if(gymEast){door.id="campus-slot-4/east";door.primary=false;door.side="East entrance"}
+  else if(slot===4)gymSlab(door,room.half,room.depth);
   door.campusRoom={...room,permanentArrival:true};
   door.arrivalContacts=[];
   door.cut={x:mx,z:mz,nx,nz,w:2.4,lo:y,hi:y+2.76};

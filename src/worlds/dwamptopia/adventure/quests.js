@@ -1902,6 +1902,7 @@ function pickFocus() {
   if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
   let speaker = null, speakerScore = Infinity;
+  let aimedGuide = null, guideScore = Infinity;
   for (let i = 0; i < near.length + (bench ? 1 : 0); i++) {
     const it = i === near.length ? bench : near[i];
     if (!it.enabled || it.kind === 'mount') continue;
@@ -1910,6 +1911,16 @@ function pickFocus() {
     if(it.kind==='npc'&&it.ref?.def?.guideVisible?.()===false)continue;
     let score = Math.max(0, d - it.radius);
     if (d > 0.5) score += Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) * 0.9;
+    // Flowers at the player's feet can score zero. Use the camera so a
+    // stationary player can switch between a guide and the plant by turning.
+    if (G.sys.real && it.kind === 'npc' && d < 2.3 && Math.abs(it.y - p.y) < 1.3 &&
+        (it.ref?.def?.routine?.pedestrian || it.ref?.def?.localGuide)) {
+      const angle = Math.abs(angleDelta(G.cam.yaw, Math.atan2(dx, dz)));
+      if (angle < .52 && d + angle < guideScore) {
+        aimedGuide = it;
+        guideScore = d + angle;
+      }
+    }
     // Artworks with a wide footprint follow the player at distance
     // zero. Allow a nearby visitor we're facing to win that tie, but
     // preserve normal focus for seats, lifts and unrelated actions.
@@ -1927,6 +1938,7 @@ function pickFocus() {
     if (G.sys.real) choices.push(it);
     if (score < bs) { bs = score; best = it; }
   }
+  if (best?.id === 'world_plant' && aimedGuide) best = aimedGuide;
   if (best?.kind === 'artwork' && speaker &&
       (speaker.ref.def.routine?.artVisitor || best.ref === 'berkeley-campanile')) best = speaker;
   const ride = G.sys.mount?.ridePrompt();

@@ -21,6 +21,18 @@ export function esplanade(city,data,ground,offset){
     return u>=-11&&u<=12.5&&(v>19&&v<63||v>97&&v<143)&&data.treeFits(x,z,2.2);
   });
   trees.push(...sproul);
+  // Campanile Way and the Wheeler–Durant walk. Row-level identification:
+  // https://news.berkeley.edu/2011/12/14/campus-tree-pollarding/
+  // Prefer campus.json trunks. Fill gaps only at aligned low canopy
+  // samples in model.json, keeping the taller lawn trees and door walks.
+  const corridor=new Set(['-173.7,70.1','-170.9,79.8','-166,89.2',
+    '-132.6,33.4','-130,44.1','-118.1,40.9']);
+  const canopy=new Set(['-192,52','-204,56','-191,62','-201,66','-188,73','-183,85']);
+  for(const [points,anchors] of [[survey,corridor],[data.trees,canopy]]){
+    for(const [x,z] of points){
+      if(anchors.has(x+','+z)&&data.treeFits(x,z,3.2))trees.push([x,z]);
+    }
+  }
   data.pollards=trees.map(([x,z])=>[x,z,3.5]);
   // The two registered monuments remain visible even on a treeless survey.
   if(trees.length)data.trees=data.trees.filter(p=>!inRows(p)&&!trees.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<4.8));

@@ -1,5 +1,5 @@
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {premium,isPremium,priceCents} from '../src/pet/catalog.js';
+import {premium,isPremium,petsFree,priceCents} from '../src/pet/catalog.js';
 
 // The offline game host never needs a Stripe API key. A random purchase reference
 // connects a hosted Payment Link to a signed-in player without sending their name.
@@ -71,7 +71,7 @@ async function signed(req,secret){
 }
 export function petShop({store,accountOf,origin,live,env=process.env}){
   const config=settings(env,live),db=store.petPurchases;
-  const list=player=>player?db.list(player,live):[];
+  const list=player=>petsFree?Object.keys(premium):player?db.list(player,live):[];
   async function handle(req,res){
     const send=(code,obj={})=>{
       res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
@@ -101,7 +101,7 @@ export function petShop({store,accountOf,origin,live,env=process.env}){
     if(!player)return send(401);
     const owned=list(player);
     if(req.method==='GET'&&req.url==='/pet-shop')
-      return send(200,{owned,available:config?[...config.links.keys()]:[],owner:store.journeyOwner(player)});
+      return send(200,{owned,available:!petsFree&&config?[...config.links.keys()]:[],owner:store.journeyOwner(player)});
     if(req.method!=='POST'||req.headers.origin!==origin||
       req.headers['x-journey-owner']!==store.journeyOwner(player))return send(403);
     const pet=/^\/pet-shop\/checkout\/([a-z_]+)$/.exec(req.url)?.[1];

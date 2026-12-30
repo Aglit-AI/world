@@ -1,5 +1,6 @@
 // Dev serves immutable snapshots. Follow the published revision chain so a
 // CSS or model update cannot mask a simultaneous gameplay change.
+import {shimmer} from './worldShimmer.js';
 import {drawingEntries,installDrawings} from './berkeley/previewParts.js';
 const poolFile='berkeley/memorialPool.js',seatFile='berkeley/poolSeats.js';
 const renderers=new Map([
@@ -238,6 +239,7 @@ export function watch(state,G){
   const initial=new URL(import.meta.url).pathname.split('/')[2];
   if(!/^[a-f0-9]{10}$/.test(initial))return;
   state.initial=initial;
+  state.shimmer=roots=>shimmer(roots,G.three.camera);
   const info=new URLSearchParams(location.search).get('dev')==='1'?buildBadge(initial):null;
   info?.(null,'checking');
   // The initial request and every update use the exact published snapshot.

@@ -80,6 +80,23 @@ export function creekSection(q,survey,emit){
   else{part(0,lo);part(hi,1)}
 }
 
+// Intersect the actual mitred ribbon, including its clipped ends. The
+// station and lateral coordinate are the same ones used by movingWater.
+// No sounding is implied by a centreline. Use a shallow parabolic section
+// with alternating pools and riffles. Only wider rivers allow swimming.
+export function sectionDepth(q,x,z){
+  const {a,b,width}=q;
+  if(q.covered||Math.abs(q.x-x)>10+width||Math.abs(q.z-z)>10+width)return 0;
+  const u=x-a[0],v=z-a[1],dx=b[0]-a[0],dz=b[1]-a[1];
+  const start=v*a[2]-u*a[3],end=(dz-v)*b[2]-(dx-u)*b[3];
+  if(start<0||end<0||start+end<1e-8)return 0;
+  const t=start/(start+end),length=Math.hypot(dx,dz);
+  const side=2*(u*dz-v*dx)/(length*width);
+  if(Math.abs(side)>=1)return 0;
+  const station=a[4]+t*(b[4]-a[4]);
+  return Math.min(q.river?2.4:.95,width*(q.river?.2:.1))*(.81+.19*Math.sin(station*.31))*(1-side*side);
+}
+
 let material;
 const clock={value:0};
 function movingWater(){
@@ -97,13 +114,17 @@ function movingWater(){
       vec4 wave=texture2D(currentTile,uvFlow-vec2(t*.125,0.));
       vec4 eddy=texture2D(currentTile,uvFlow*vec2(1.63,1.13)-vec2(t*.1875,t*.015625));
       float bank=abs(x)+.062*(wave.r-.5)+.042*(eddy.g-.5);
-      float shallows=smoothstep(.28,.96,bank);
+      float section=(.81+.19*sin(s*.31))*max(0.,1.-bank*bank);
+      float shallows=1.-smoothstep(.04,.9,section);
       vec3 pool=mix(vec3(.022,.196,.314),vec3(.098,.474,.457),shallows);
       float glint=smoothstep(1.31,1.76,wave.r+eddy.g);
       float lace=wave.b*(.25+.75*eddy.r);
       pool*=.84+.21*wave.r+.12*eddy.r;
       pool+=vec3(.47,.67,.7)*(.59*glint+.22*lace+smoothstep(.72,.94,bank)*(.18+.39*eddy.g));
-      float gravel=texture2D(currentTile,uvFlow*2.2).a;
+      // A stationary gravel bed with a moving refracted highlight.
+      float gravel=texture2D(currentTile,uvFlow*2.2+.018*(wave.rg-.5)).a;
+      pool=mix(pool,vec3(.16,.22,.16)*(.42+gravel),.18+.48*shallows);
+      pool+=vec3(.36,.54,.56)*glint*(1.-section)*.45;
       diffuseColor.rgb=mix(pool,vec3(.12,.18,.142)*(.45+gravel),smoothstep(.89,1.,bank));
     `);
   };
@@ -118,7 +139,7 @@ export function streams(parent,sites,ground,step=10){
     const a=x+nx*side,b=z+nz*side;
     return [a,ground(a,b)+.032,b,s,side];
   };
-  for(const q of sites)if(q.kind==='creek'){
+  for(const q of sites)if(q.kind==='creek'&&!q.covered){
     const {a,b}=q;
     pave([point(a,-1),point(a,1),point(b,1),point(b,-1)],.032,null,ground,face,0,step);
   }

@@ -175,13 +175,13 @@ export function sculpt(p,coarse=false,bare=false){
    }
   })
  }
- function eaves(w,d,lo,hi,paint,gable,hollow){
+ function eaves(w,d,lo,hi,paint,gable,hollow,seat){
   const A=w/2,B=d/2,h=hi-lo;
-  // Taihedian only. The west/east skirt and long slopes share the same
+  // The west/east skirt and long slopes share the same
   // upper wall. Carry its actual corners into the current roof frame.
   // The upper hip has a slightly different centre and yaw from the skirt.
-  const core=p.taihe&&p.parts[3].b;
-  const bearing=core&&(hollow?p.parts[1].b:core);
+  const core=seat?.core||(p.taihe&&p.parts[3].b);
+  const bearing=seat?.bearing||(core&&(hollow?p.parts[1].b:core));
   const axis=new T.Vector3(0,1,0);
   function wallEdge(rect,q,t,y){
    const [x,z,width,depth,angle]=rect;
@@ -365,6 +365,7 @@ export function sculpt(p,coarse=false,bare=false){
     if(v.m==='metal'&&!v.s)rh=0;
     const e=top-rh;
     oriented(v.b);
+    if(p.seoul&&v.seoulStone&&v.roundShaft){drum(0,0,lo,top,w/2,w/2,wall,16);continue}
     if(v.taiheMember||v.seoulStone){
      box(0,(lo+top)/2,0,w,top-lo,d,wall);
      continue
@@ -487,7 +488,10 @@ export function sculpt(p,coarse=false,bare=false){
      for(const sign of [-1,1])emit(new T.BoxGeometry(w+.25,.36,Math.hypot(rh,d*.5)+.2),roof,0,e+rh*.5,sign*d*.25,sign*Math.atan2(rh,d*.5));
      const tri=new T.Shape([new T.Vector2(-d*.5,0),new T.Vector2(0,rh),new T.Vector2(d*.5,0)]);
      emit(new T.ExtrudeGeometry(tri,{depth:w,bevelEnabled:false}),wall,-w*.5,e,0,0,PI/2)
-    }else if(rh>.1&&temple)eaves(w,d,e,top,roof,v.s==='hipped-and-gabled',v.s==='mansard');
+    }else if(rh>.1&&temple){
+     const seat=p.seoul&&v.seat;
+     eaves(w,d,e,seat?seat.top:top,roof,v.s==='hipped-and-gabled',v.s==='mansard',seat);
+    }
     else if(v.s==='pyramidal'||v.s==='cone')drum(0,0,e,top,(w+d)*.25,.10,roof,v.s==='cone'?12:4);
     else if(v.s==='skillion'&&rh>0){
      const a=(v.a||0)*PI/180-v.b[4];

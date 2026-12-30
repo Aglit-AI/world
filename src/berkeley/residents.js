@@ -8,7 +8,7 @@ import {libraryStudents} from './libraryStudents.js';
 import {inKorea,localPerson,localStops} from './koreaResidents.js';
 import {visitorVoice,campusVoice} from './monumentTalk.js';
 import {locale} from '../i18n.js';
-import {NPCS,DIALOGUES,QUESTS} from '../data.js';
+import {NPCS,DIALOGUES,QUESTS,SHOPS} from '../data.js';
 import {disposeTree} from '../toon.js';
 import {dressStudent} from './studentLooks.js';
 import {compactGraphics} from '../quality/index.js';
@@ -737,7 +737,7 @@ function lapPoint(out,x,z,[run,radius],distance){
   out.angle=angle+(back?Math.PI:0);
   return out;
 }
-function walkLap(id,x,z,lane,origin,ground,clear,roads){
+function walkLap(id,x,z,lane,origin,ground,clear,roads,lift=.133){
   const [,,speed,start]=lane,point={};
   let travelled=start,direction=1,checked=0,generation,retry=0,stopped=false;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===id;
@@ -770,7 +770,7 @@ function walkLap(id,x,z,lane,origin,ground,clear,roads){
       n._it.z=n.z=origin.z+b;
       const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
       if(dx*dx+dz*dz>115*115&&!paused)return;
-      n._it.y=n.y=origin.y+ground(a,b)+.133;
+      n._it.y=n.y=origin.y+ground(a,b)+lift;
       const face=paused?Math.atan2(dx,dz):angle+(direction<0?Math.PI:0);
       const turn=face-n.yaw;
       n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
@@ -944,7 +944,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     const sketch=p.sketch&&[.34,.68,1.02,1.36,1.7,2.04].every(d=>
       roads.clearSite(x,z+d,.48)&&clear(x,z+d));
     const routine=sketch?artWalk({x,z,du:0,dv:2.04,npc:p,site:{x:cx,z:cz-20},seed:hashStr(id)},origin,ground):
-      p.walk?walkLap(id,laneX,laneZ,p.walk,origin,ground,clear,roads):{
+      p.walk?walkLap(id,laneX,laneZ,p.walk,origin,ground,clear,roads,p.walkLift):{
       pedestrian:true,
       distantStanding:!chair && indoorY==null,
       move(n){
@@ -979,7 +979,15 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       def.floorId=p.floorId;
       def.guideVisible=()=>cast.get(id)===def&&Math.abs(G.player.pos.y-origin.y-indoorY)<1.35;
     }
-    if(p.replies){
+    if(p.counter){
+      const {shop,order,leave}=p.counter;
+      SHOPS[shop.id]={...shop,keeper:id};
+      def.shop=shop.id;
+      routine.ownDialogue=true;
+      DIALOGUES[id]={lines:[[id,line[0]]],choices:[
+        {text:order,actions:[['openShop',shop.id]]},{text:leave}
+      ]};
+    }else if(p.replies){
       routine.ownDialogue=true;
       def.replyIds=[];
       DIALOGUES[id]={lines:[[id,line[0]]],choices:p.replies.map(({key,text,answer})=>{
@@ -1011,6 +1019,9 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     if(winner!==school)reset();
     if(!winner)return;
     if(winner.thirdStreet)capacity=reserve(winner.people.length);
+    // Reclaim only anonymous distant slots on arrival. Never churn
+    // the street pool for an obstructed visitor post on every update.
+    if(winner.palaceCourt&&winner!==school)capacity=reserve(Math.min(winner.people.length,limit-1));
     for(const [id,def] of cast){
       if(!def.floorBuilding)continue;
       if(def.officePost){

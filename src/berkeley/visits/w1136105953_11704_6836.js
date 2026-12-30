@@ -130,7 +130,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   function deck(x,z,w,d,h,bottom,color){
     block(x,(bottom+h)/2,z,w,h-bottom,d,color)
-    hit(x,z,w===.75 ? .54 : w,d-.26,bottom,h)
+    hit(x,z,w===.75 ? .54 : w,d-.26,bottom,h,0,{noGrip:false,masonry:true})
     walk.push((a,b)=>{
       return abs(a-x)<=w/2&&abs(b-z)<=d/2?h:null
     })
@@ -182,7 +182,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   const buff='#dec199',red='#a85e46',trim='#edd9ae',dark='#635548',moss='#77745c'
   function wall(x,z,w,d,y,h,c){
     block(x,y+h/2,z,w,h,d,c)
-    hit(x,z,w,d,y,y+h)
+    hit(x,z,w,d,y,y+h,0,{noGrip:false,masonry:true})
   }
   // Pointed archivolts. Local u follows the facade and v is the face offset.
   function bay(x,z,y,w,h,t,col){

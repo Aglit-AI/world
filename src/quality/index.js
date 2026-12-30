@@ -46,7 +46,11 @@ function tune() {
 
   // Keep the interface at native resolution. Let the 3D scene shed pixels on
   // sustained slow frames instead of forcing the same canvas at the last two steps.
-  stage.tune(compactGraphics ? { ...s, ratio: Math.min(1.5, s.ratio), msaa: 0 } : nativeTitle ? { ...s, scale: 1 } : s);
+  // A steady frame rate can still keep a phone GPU saturated. Bound the
+  // canvas and post-processing passes even when frames arrive on time.
+  const phoneAuto = handheld && G.settings.fps === 'auto' && !Q.held;
+  const maxRatio = phoneAuto ? (Q.step === LAST ? 0.95 : 1.05) : 1.5;
+  stage.tune(compactGraphics ? { ...s, ratio: Math.min(maxRatio, s.ratio), msaa: 0 } : nativeTitle ? { ...s, scale: 1 } : s);
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
 }
 function apply(step, why) {
@@ -197,7 +201,7 @@ function stationary(t){
     Object.assign(view,{x,y,z,yaw,pitch,dist});
     stillSince=t;
   }
-  return t-stillSince>12000;
+  return t-stillSince > (handheld ? 4000 : 12000);
 }
 
 /** Before a picture. Returns the seconds to draw for, or -1 to leave the last picture standing this time. */
@@ -209,10 +213,14 @@ export function before(dt) {
   const idle = stationary(t);
   if(idle!==resting){ resting=idle; slowWindows=stableFrom=0; clearWindow(); redraw(); }
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
-    const wait = Math.max(pace(t)[1], idle ? 2000/autoRate : 0); if (wait && t - lastDraw < wait - 4) return -1;
+    const wait = Math.max(pace(t)[1], idle ? (handheld ? 3000 : 2000)/autoRate : 0); if (wait && t - lastDraw < wait - 4) return -1;
   }
   const shown = lastDraw < 0 ? 0 : t - lastDraw; lastDraw = t; drawnN++;
-  if (s.shadow > 1 && drawnN % s.shadow === 0) renderer.shadowMap.needsUpdate = true;
+  // Explicit invalidations (including a moved sun or camera target) still
+  // draw immediately. Only space out the periodic refresh during play.
+  const shadowEvery = handheld && !Q.held && G.settings.fps === 'auto' && G.mode === 'play' && !idle
+    ? Math.max(5, s.shadow) : s.shadow;
+  if (shadowEvery > 1 && drawnN % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   if (G.mode === 'play' && !away && !idle && shown > 4 && document.hasFocus()) {
     if (shown >= 80) pressureUntil = t + 3500;
     gaps.push(shown); span += shown; if (gaps.length >= WINDOW || (gaps.length >= 8 && span > 2500)) judge();      // the slowest computers must not wait longest
@@ -241,6 +249,7 @@ export function attach(s) {
   on('player:teleport', resetSample);
   on('settings:changed', e => {
     if (e?.key === 'fps') {
+      if (handheld && !Q.held) tune();
       autoRate=defaultAutoRate;
       slowWindows=stableFrom=retryAt=Q.good=Q.late=0;
       retryDelay=30000;
@@ -267,7 +276,7 @@ export function attach(s) {
     },
     get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, targetFps: Math.min(rateLimit(),requestedCap,currentStep().skip>1?30:Infinity), gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
     /** Hold one step (0 = full picture), or let it choose again with hold(). */
-    hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); },
+    hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); else if (handheld) tune(); },
     small: (v) => release.small(v), releaseHidden: () => release.sweep(true), releaseAll: release.asleep, wake: release.awake,
     report: (n) => report(renderer, scene, stage.look, n), cost: (n) => cost(stage.look, (k) => window.__dbg.step(k), n),
   };

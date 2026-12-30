@@ -214,6 +214,10 @@ export function reviewedSites(G,root,origin,district){
     }else if(plan.parts){
       for(const part of plan.parts){
         const [x,z,w,d,theta]=part.b,[bottom,top]=part.y;
+        if(plan.seoul&&part.roundShaft){
+          solids.add(round(cx+x+origin.x,cz+z+origin.z,w/2,y+bottom,y+top,'wall',{noGrip:true}));
+          continue;
+        }
         // The Taihedian reveal, fixed leaves and visitor rail are
         // structural even when thinner than ordinary decorative trim.
         if((w<1||d<1)&&!part.taiheMember&&!part.seoulStone&&!(plan.taihe&&part.stair))continue;

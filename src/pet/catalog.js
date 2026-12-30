@@ -5,4 +5,6 @@ export const premium = Object.freeze({
   star_kirin: {name:'Star Kirin',colors:['#72ddd0','#245088']},
 });
 export const isPremium=id=>typeof id==='string'&&Object.hasOwn(premium,id);
+// Temporary access for all players. Keep the receipt price for pending payments.
+export const petsFree=true;
 export const priceCents=500;

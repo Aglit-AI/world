@@ -34,17 +34,22 @@ export function busSigns(scene,blocks,ground){
   function update(x,z,stops,now,generation){
     if(now<after)return near;
     after=now+550;
-    if(last&&last.generation===generation&&last.stops===stops&&Math.hypot(last.x-x,last.z-z)<2)return near;
-    last={generation,stops,x,z};
-    near=[];
-    for(const block of blocks.values())for(const p of block.busPosts){
-      const d=(p.x-x)**2+(p.z-z)**2;
-      if(d<65**2)near.push({p,d,lines:routes(p,stops)});
+    if(!last||last.generation!==generation||last.stops!==stops||Math.hypot(last.x-x,last.z-z)>=2){
+      near=[];
+      for(const block of blocks.values())for(const p of block.busPosts){
+        const d=(p.x-x)**2+(p.z-z)**2;
+        if(d<65**2)near.push({p,d,lines:routes(p,stops)});
+      }
+      // Custom flags already display their lines. Retain them in nearby stop queries.
+      const signs=near.filter(s=>s.lines.length&&!s.p.hasRouteFlag).sort((a,b)=>a.d-b.d).slice(0,12)
+        .sort((a,b)=>a.p.x-b.p.x||a.p.z-b.p.z);
+      last={generation,stops,x,z,signs};
     }
-    const signs=near.filter(s=>s.lines.length).sort((a,b)=>a.d-b.d).slice(0,12)
-      .sort((a,b)=>a.p.x-b.p.x||a.p.z-b.p.z);
+    // Terrain can settle after a pole streams in, even for a stationary viewer.
+    const {signs}=last;
     if(!signs.length){if(mesh)mesh.visible=false;signature='';return near}
-    const key=JSON.stringify(signs.map(({p,lines})=>[p.x,p.z,p.ux,p.uz,lines]));
+    for(const sign of signs)sign.y=ground(sign.p.x,sign.p.z);
+    const key=JSON.stringify(signs.map(({p,lines,y})=>[p.x,p.z,p.ux,p.uz,lines,Math.round(y*100)]));
     if(key===signature)return near;
     if(!mesh){
       const canvas=document.createElement('canvas');
@@ -64,8 +69,8 @@ export function busSigns(scene,blocks,ground){
     const {position,uv}=mesh.geometry.attributes;
     const ctx=context;
     let i=0;
-    for(const [index,{p,lines}] of signs.entries()){
-      const {x,z,ux,uz}=p,y=ground(x,z);
+    for(const [index,{p,lines,y}] of signs.entries()){
+      const {x,z,ux,uz}=p;
       if(!Number.isFinite(y))continue;
       const a=index%4*128,b=Math.floor(index/4)*160;
       ctx.fillStyle='#2358a3';ctx.fillRect(a,b,128,160);

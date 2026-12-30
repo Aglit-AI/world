@@ -66,18 +66,25 @@ function chicagoBed(){
     -11.9,-8.9,-1.9,-0.9,-0.9,-1.9,3.1,-4.9,-7.9,-0.6,0.1,1.1,2.3,3.5,4.7,5.7,6.4,6.8,7.1,7.3,7.4,7.6,7.7,7.8,8,8.1,8.2,8.3,8.4,8.5,8.6,8.7,8.8,8.9,8.9,9,9.1,9.2,9.2,9.3,9.3,
   ];
 }
-export async function openWater(loc,name,cancel,previous,arrival=false,fresh=false){
+const soundingsChicago=chicagoBed();
+export function lakeSounding(lat,lon){
+  const u=20+(lon+87.5975)*1200,v=20+(41.8825-lat)*1200;
+  if(u<0||v<0||u>=40||v>=40)return;
+  const k=Math.floor(v)*41+Math.floor(u),f=u%1,g=v%1,d=soundingsChicago;
+  return (d[k]*(1-f)+d[k+1]*f)*(1-g)+(d[k+41]*(1-f)+d[k+42]*f)*g;
+}
+export async function openWater(loc,name,cancel,previous,arrival=false,fresh=false,inland=null){
   const [lat,lon]=loc;
   const signal=AbortSignal.any([cancel,AbortSignal.timeout(12000)]);
   const limit=previous?2.8:3.8;
-  const match=fresh?['chicago-lake','Lake Michigan',41.8825,-87.5975]:diveSites.find(([, ,a,b])=>Math.abs(lat-a)*240<limit&&Math.abs(lon-b)*240<limit);
+  const match=inland?null:fresh?['chicago-lake','Lake Michigan',41.8825,-87.5975]:diveSites.find(([, ,a,b])=>Math.abs(lat-a)*240<limit&&Math.abs(lon-b)*240<limit);
   const start={...G.player.pos};
   const [dive,title,a,b]=match||[null,name,lat,lon];
   // Vary mobile animals between visits. Keep a single seed while swimming
   // across adjacent bathymetry patches, including a return to the same bay.
   const seed=previous?.seed??Math.floor(Math.random()*2147483647);
-  const site={dive,name:title,loc:[a,b],continuous:true,seed,dolphinCat,fresh};
-  const [data,regional,grid,survey]=fresh?[{depth:chicagoBed(),schools:[]},[],null,null]:await Promise.all([
+  const site={dive,name:title,loc:[a,b],continuous:true,seed,dolphinCat,fresh,inland};
+  const [data,regional,grid,survey]=fresh?[{depth:inland?[]:soundingsChicago,schools:[]},[],null,null]:await Promise.all([
     dive?tile(dive,signal):soundings(loc,signal).then(depth=>({depth,schools:[]})),
     schoolsHere(lat,lon,signal).catch(()=>[]),
     bottomGrid(signal,site.loc).catch(()=>null),surveyed(site.loc,signal,dive)
@@ -101,7 +108,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
     data.schools.unshift(featured);
   }
   signal.throwIfAborted();
-  if(!(fresh?[41*41]:[81,65*65]).includes(data.depth.length)||!data.depth.every(Number.isFinite))throw Error('Missing bathymetry');
+  if(!inland&&(!(fresh?[41*41]:[81,65*65]).includes(data.depth.length)||!data.depth.every(Number.isFinite)))throw Error('Missing bathymetry');
   if(!fresh)data.depth=refineDepth(data.depth,site.loc,survey);
   // Optional offshore inference must never delay arrival or change the chart.
   const world=ocean(T,data,site,matchMedia('(pointer:coarse)').matches||innerWidth<720);
@@ -127,7 +134,8 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
   }
   const [ox,oz]=world.localPoint;
   const follow={x:ox,z:oz},saved=new T.Vector3();
-  const map=chart(world,data.depth);
+  // Inferred depths must never be painted as chart soundings.
+  const map=inland?null:chart(world,data.depth);
   let floor=world.sounding(...world.point),surfaced=false;
   const roaming=new AbortController();
   if(!dive&&floor>500){
@@ -149,7 +157,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
   const lens=waterline(T);
   let stroke=previous||arrival?0:1.35,upstroke=0;
   return {
-    seed,visibleFromCamera:world.visibleFromCamera,
+    seed,inferred:!!inland,fresh,marineGrid:survey,visibleFromCamera:world.visibleFromCamera,
     subjects(visit){
       eye.set(follow.x,-world.depth,follow.z);
       world.subjects((point,row,pet,length,bottom)=>visit(point,row,length,world.camera,eye,
@@ -178,7 +186,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
       world.setDepth(from.swimDepth,from.walking,false,motion.speed);
       this.sub=from.sub;this.cat=from.cat;
     },
-    mini(ctx,size){map(ctx,size,G.cam.yaw)},
+    mini(ctx,size){map?.(ctx,size,G.cam.yaw)},
     draw(renderer,dt,renderSurface){
       const {player:p,cam,intent}=G;
       const camera=world.camera,live=G.three.camera;

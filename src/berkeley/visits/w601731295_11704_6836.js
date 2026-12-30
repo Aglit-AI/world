@@ -67,6 +67,9 @@ export const apply=visit({id:'w601731295',name:'Tomb of Mohammad Quli Khan',lat:
    deck(v*S,v*C,w,.585,H,t,.25)
    b(0,H-.154,v,w,.26,.585,j%4?warm:'#ccae88')
   }
+  // Include masonry above recesses in the grip up to the underside of
+  // each roof slab. Keep the west stair opening clear.
+  const roofSlab=i!==6&&i!==5
   // Outer arch panels and alternating blocked diagonal recesses.
   for(const side of [-1,1]){
    b(side*2.31,H+3.53,6.47,1.24,7.06,1.04,paint())
@@ -76,12 +79,12 @@ export const apply=visit({id:'w601731295',name:'Tomb of Mohammad Quli Khan',lat:
     b(side*u,H+3.34,7.036,w,6.68,.096,col)
    }
    b(side*1.28,H+2.86,5.78,.79,5.72,.52,white)
-   hit(side*1.28,5.78,.79,.52,H,5.72)
+   hit(side*1.28,5.78,.79,.52,H,roofSlab?top-H-.22:5.72)
   }
   const open=i%2===0
   if(!open){
    b(0,H+3.12,5.84,1.79,6.24,.49,warm)
-   hit(0,5.84,1.79,.49,H,6.24)
+   hit(0,5.84,1.79,.49,H,roofSlab?top-H-.22:6.24)
    b(0,H+2,6.11,.88,1.23,.08,umber)
    b(0,H+2,6.16,.66,1.02,.04,cream)
   }else{
@@ -114,9 +117,10 @@ export const apply=visit({id:'w601731295',name:'Tomb of Mohammad Quli Khan',lat:
    b(0,H+5.881,3.38,1.886,2.439,.46,cream)
    for(const y of [4.94,5.48,5.75,6.87])b(0,H+y,3.15,6.22,.093,.139,blue)
   }
-  if(i!==6&&i!==5){
+  if(roofSlab){
    const u=5.58
-   stair(S*u,C*u,4.72,2.9,top,t,warm)
+   // Broad roof slabs above the arches also serve as climb landings.
+   stair(S*u,C*u,4.72,2.9,top,t,warm,.22,false)
   }
  }
  // Western stair to the parapet. Its turn runs through the west-wall passage.

@@ -926,7 +926,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     chase.draw(renderer,camera.aspect,pose,dt,riding?bear:null,rider,glow,terrain.body?.color,glow?toStar:undefined);
   }
   G.sys.space={
-    input,close,returnToWorld,linkView,checkpoint,mini:atlas.mini,
+    input,close,returnToWorld,linkView,checkpoint,mini:atlas.mini,camera,
     surveyPoint(){
       // Preserve simulation axes in km. Body-relative offsets retain surface
       // detail that can be lost when adding a distant star's position.

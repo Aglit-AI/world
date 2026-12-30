@@ -16,6 +16,7 @@ export const solids = createSolids([land]);
 export function addSource(src) { if (!solids.sources.includes(src)) solids.sources.push(src); return src; }
 
 const P = G.player, body = { x: 0, y: 0, z: 0, yaw: 0 }, i = { wx: 0, wz: 0, wm: 0, mx: 0, mz: 0, base: '', vx: 0, vz: 0, vy: 0, jump: false, drop: false, t: 0, hands: true, breath: 1 };
+let vaultLanding = 0;
 let saidAt = -99, said = '', mover = null, giant = null, hands = null, name = null, lastY = 0, pace = 0, S = null;
 function say(text) { const t = G.time.now; if (t - saidAt < (text === said ? 6 : 1.5)) return; saidAt = t; said = text; emit('toast', { text, kind: 'info' }); }
 const carrying = () => { const c = G.sys.carry; return !!(c && c.state && c.state()); };
@@ -23,6 +24,7 @@ const ON_FEET = { ground: 1, dash: 1, action: 1 };
 
 /** Before the steps of player.js. true: this frame's place is already decided. */
 function step(dt, act, s, wx, wz, wm) {
+  vaultLanding = s.base === 'air' ? Math.max(0,vaultLanding-dt) : 0;
   S = s; const p = P.pos, v = P.vel, free = !P.deck && !P.seat && !s.dead && !s.stunned;
   P.stepUp = ON_FEET[s.base] ? CLIMB.step : CLIMB.air; name = null;
   if (!mover) return false;
@@ -44,7 +46,11 @@ function step(dt, act, s, wx, wz, wm) {
   i.hands = !P.ride && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (G.sys.real || s.base === 'glide' || s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
   // A thick pedestal can sit immediately behind a gallery wall. Walking
   // into that wall must not start an automatic exterior climb.
-  i.walkUp = G.sys.real && !G.sys.real.inMonument ? Math.max(0.4, P.shape?.r || 0) : 0;
+  i.jumpFlight = s.base === 'air' && s.jumped;
+  i.monument = !!G.sys.real?.inMonument;
+  i.walkUp = G.sys.real ? Math.max(0.4, P.shape?.r || 0) : 0;
+  i.terrain = i.walkUp && !i.monument && s.base === 'ground' && !P.shape && s.landLockT <= 0 &&
+    !G.sys.real.stairFooting?.(p.x,p.z) && !G.sys.real.supportedWalk?.(p.x,p.z,p.y);
   i.wx = wx; i.wz = wz; i.wm = wm; i.mx = act.moveX || 0; i.mz = act.moveZ || 0; i.base = s.base; i.vx = v.x; i.vz = v.z; i.vy = v.y; i.jump = !!act.jump; i.drop = !!act.drop; i.t = s.baseT; i.breath = s.exhausted ? 0 : P.stamina;
   if (s.base === 'glide') {
     if (!s.flyHit || !i.hands || i.drop || act.attack || i.breath <= 0) return false;
@@ -62,8 +68,9 @@ function step(dt, act, s, wx, wz, wm) {
   if (!was) { P.sprinting = false; s.jumpBufT = 0; s.hop = 0; s.stowT = 0.001; P.action = null; }
   v.x = (body.x - p.x) / dt; v.y = (body.y - p.y) / dt; v.z = (body.z - p.z) / dt; p.x = body.x; p.y = body.y; p.z = body.z; P.yaw = body.yaw; P.fallStart = p.y;
   if (r.cost) { P.stamina = Math.max(0, P.stamina - r.cost * (s.costMul || 1)); }
-  if (s.base !== r.base) { s.base = r.base; s.baseT = 0; }
+  if (s.base !== r.base) { s.base = r.base; s.baseT = 0; s.waterFrom = s.waterY; s.shoreLift = 0; }
   s.jumped = false; s.coyoteT = 0; s.climbSpeed = r.speed || 0; name = r.done ? null : r.anim; P.grounded = false;
+  if (was === 'vault' && r.done && r.base === 'air') vaultLanding = .55;
   if (r.done && r.jumped) s.climbCdT = 0.45;
   if (r.done) { v.x = r.vx; v.y = r.vy; v.z = r.vz; s.graceT = Math.max(s.graceT, 0.2); s.holdLatch = true; s.jumped = !!r.jumped; s.jumpBufT = 0; if (r.base === 'ground') P.grounded = true; else P.airTime = 0; if (r.vy === 0 && r.base === 'air') s.climbCdT = 0.4; }
   return true;
@@ -86,11 +93,18 @@ export function init() {
     return solids.floor(x, z, y + (turn ? Math.min(.23, P.stepUp) : P.stepUp), turn ? .001 : .3,
       G.sys.real && !P.ride && !i.drop && (P.grounded || P.vel.y <= 0) ? y : -Infinity);
   });
-  P.climb = { step, late, strike: giant.strike, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
+  P.climb = { step, late, strike: giant.strike, get rise() { return mover.rise; }, get poseTime() { return mover.poseTime; }, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
   import('./hands.js').then((m) => { hands = m; }).catch((err) => console.warn('[climb] hands', err));
+  // Cushion short vaults without adding a movement lock. The normal
+  // landing system owns harder impacts, rolls and surface effects.
+  on('player:land', ({speed}) => {
+    if (vaultLanding > 0 && S && speed > 2 && speed <= 8 && !P.ride)
+      S.landAnimT = Math.max(S.landAnimT,.09+.01*speed);
+    vaultLanding = 0;
+  });
   on('enemy:attack', ({ enemy, phase }) => { if (phase === 'strike') giant.strike(enemy); });
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'dead') giant.stop(); });
-  on('player:teleport', () => { mover.stop(); giant.stop(); lastY = P.pos.y; });
+  on('player:teleport', () => { vaultLanding = 0; mover.stop(); giant.stop(); lastY = P.pos.y; });
 }
 /** For the checks and the Try things panel. */
 export const debug = () => ({ move: mover && mover.now, floor: solids.floor(P.pos.x, P.pos.z, P.pos.y + 0.1), solids: land.all.length, sources: solids.sources.length });

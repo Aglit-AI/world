@@ -877,7 +877,7 @@ function refreshSlow(heroId) {
   setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (!!G.sys.real?.underwater || G.player.state === 'climb' || G.player.state === 'glide'));
   const wet=G.sys.real&&(G.player.state==='swim'||G.sys.real.underwater);
   const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
-  const elevation=G.sys.space?.elevation??(land&&G.player.ride?.space?flightElevation(G):undefined);
+  const elevation=G.sys.space?.elevation??(land ? (G.player.ride?.space ? flightElevation(G) : land.playerElevation()) : undefined);
   landReadings(hud,land,elevation);
   setCls(hud.skyTime.parentElement,'sky-water',wet&&!G.sys.space);
   if (G.sys.space && !G.sys.space.earthMap) {
@@ -905,7 +905,10 @@ function refreshSlow(heroId) {
   if(hud.bearing){hud.bearing.remove();hud.bearing=null;hud.skyTime.title=''}
   if(wet){
     const depth=Math.round((G.sys.real.underwater?.depth||0)*10)/10;
-    const elevation=(depth?'−':'')+shortDistance(depth,1);
+    // The dive simulation measures down from the local waterline.
+    const level=G.sys.real.waterColumn()?.surface??0;
+    const metres=Math.round((level-depth)*10)/10;
+    const elevation=(metres<0?'−':'')+shortDistance(Math.abs(metres),1);
     const name=G.sys.real.waterLabel();
     if(hud.skySig!=='sea'){
       hud.skySig='sea';

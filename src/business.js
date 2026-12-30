@@ -12,7 +12,7 @@ const symbols={
   door:'M2 21h20M5 21V5l10-2v18M15 6h4v15m-8-8h.5'
 };
 
-const nodes=new Map(branches.map(b=>[b.node,b]));
+const nodes=new Map(branches.filter(b=>b.node!=null).map(b=>[b.node,b]));
 function findBranch(name,info,coords){
   const exact=nodes.get(Number(info.node));
   if(exact)return exact;
@@ -71,6 +71,7 @@ function isFoodVenue(info){
 
 export function storefront(name,enter,inferred,info={},coords) {
   const record=findBranch(name,info,coords);
+  if(record?.displayName)name=record.displayName;
   const examples=!record?.loadItems&&isFoodVenue(info);
   const country=examples?G.sys.real?.arrivalCountry:null;
   const loadItems=record?.loadItems||(examples?()=>loadExamples().then(m=>m.examples(name,info,country,coords)):null);

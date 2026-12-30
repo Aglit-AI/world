@@ -1,5 +1,6 @@
 // Dulcisinfundo, © OpenStreetMap contributors w182516425. Table in a niche,
 // saffron and table settings per restaurant. Upper residence and work rooms inferred.
+import {bindVisitSlab} from '../terrain.js'
 import {mount} from '../tuscanVisit.js'
 import {G} from '../../core.js'
 const s=-.3721,c=Math.sqrt(1-s*s)
@@ -64,6 +65,11 @@ export function apply(data,frame,key,i,j){
   mount({cells:new Map([[0,{houses}]])},frame,site,layout,(T,root)=>draw(T,root,g))
   for(const h of houses)if(h.campusArt?.id===site.id&&h.campusArt.plans.length===1){
     h.levels=2
+    const drawElevation=h.campusArt.drawElevation
+    h.campusArt.drawElevation=(house,kit)=>{
+      g.group=kit.parent
+      return drawElevation(house,kit)
+    }
     adapt(h.campusArt,frame,g)
   }
 }
@@ -107,6 +113,8 @@ function adapt(art,frame,g){
   }
   art.interior=(h,kit)=>{
     base(h,{...kit,store:null})
+    g.ground=kit.ground
+    g.axes=[X,Z,c,-s]
     floor=kit.ground(art.door.x,art.door.z)+.05
     const house=h.doors.find(d=>Math.abs(local(d.x,d.z)[0]+7.165)<.1)
     if(house){
@@ -150,6 +158,15 @@ function slabs(k,add){
 function draw(T,root,g){
 
 
+  // Mask the uphill underlay only under the dining rooms and service wing.
+  // Bands stay inside the concave footprint and leave Via degli Innocenti intact.
+  if(g.axes){
+    const release=bindVisitSlab(g.ground,g.group,g.axes,[[-10.36,12.37,1.05,11.75],[-6.67,2.85,11.75,21.98]])
+    g.group.addEventListener('removed',function retire(){
+      release?.()
+      this.removeEventListener('removed',retire)
+    })
+  }
   let seed=425
   const parts=[],p=new T.Object3D()
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

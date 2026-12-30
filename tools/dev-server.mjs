@@ -10,6 +10,8 @@
 // http://localhost:<port>: a Dev server that others reach never runs it. /health says under "voice" whether they work, and if not why.
 // Never make this public: it shows work nobody has reviewed. It listens on this computer only (127.0.0.1) and refuses requests that
 // arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
+import { worldControl } from './world-mcp.mjs';
+import { localAgent } from './local-agent.mjs';
 import { fieldInference } from './field-inference.mjs';
 import { busFeed } from '../server/bus-feed.mjs';
 import { aircraft } from '../server/aircraft.mjs';
@@ -43,7 +45,9 @@ const files = staticHandler(root), funnel = (req) => req.headers['tailscale-funn
 const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
 
 // The small label on the title and loading screen, Dev only: which version this page has, how old it is, and whether a newer one waits.
-const badge = `<div id="dev-version" hidden title="Dev version of this page. Click to load the newest good version." style="position:fixed;left:8px;bottom:6px;z-index:2147483000;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:1px 8px;border-radius:9px;cursor:pointer;user-select:none"></div>
+const agent = own ? localAgent(origin, port, root) : null;
+const controls = agent && port === 8801 ? worldControl(origin) : null;
+const badge = `<div id="dev-version"${agent ? ' data-local-agent data-revision="__ID__"' : ''} hidden title="Dev version of this page. Click to load the newest good version." style="position:fixed;left:8px;bottom:6px;z-index:2147483000;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:1px 8px;border-radius:9px;cursor:pointer;user-select:none"></div>
 <script>(()=>{const id='__ID__',at=__AT__,el=document.getElementById('dev-version');let note='',expired=false;
 const age=()=>{const m=Math.round((Date.now()-at)/60000);return m<1?'just made':m<90?m+' min old':Math.round(m/60)+' h old'};
 const seen=(e)=>{if(!e||!e.getClientRects().length)return false;const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>0};
@@ -228,6 +232,37 @@ async function regionalPlan(req,res){
 }
 let shop,accountOf;
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
+  if (/^\/dev\/world-(?:agent|client\.mjs|tools\.mjs|tab|mcp)(?:\?|$)/.test(req.url)) {
+    if (!controls || funnel(req)) return res.writeHead(404).end();
+    return controls(req,res);
+  }
+  if (req.url === '/dev/aglit') {
+    if (!own && origin === 'https://world.dev.aglit.ai' && data && !funnel(req)) {
+      // The Dev host opts in outside the checkout. Never forward
+      // cookies, caller-supplied headers, destination URLs or CLI arguments.
+      const h=req.headers, deny=code=>res.writeHead(code,{'Cache-Control':'no-store'}).end();
+      if(req.method!=='POST'||h.host!==new URL(origin).host||h.origin!==origin||
+         h['sec-fetch-site']!=='same-origin'||h['content-type']!=='application/json'||
+         h['x-world-agent']!=='1')return deny(403);
+      try{
+        if(readFileSync(path.join(data,'world-agent-access.txt'),'utf8').trim()!=='dev-visitors')return deny(403);
+      }catch{return deny(403)}
+      const upstream=http.request({hostname:'127.0.0.1',port:8801,path:'/dev/aglit',method:'POST',
+        headers:{Host:'localhost:8801',Origin:'http://localhost:8801','Sec-Fetch-Site':'same-origin',
+          'Content-Type':'application/json','X-World-Agent':'1'}},reply=>{
+        res.writeHead(reply.statusCode,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store',
+          'X-Accel-Buffering':'no','X-Content-Type-Options':'nosniff'});
+        res.flushHeaders();
+        reply.on('error',()=>res.destroy()).pipe(res);
+      });
+      upstream.on('error',()=>{if(!res.destroyed)res.headersSent?res.destroy():deny(502)});
+      res.once('close',()=>upstream.destroy());
+      req.on('error',()=>upstream.destroy()).pipe(upstream);
+      return;
+    }
+    if (!agent || funnel(req)) return res.writeHead(404).end();
+    return agent(req, res);
+  }
   if(req.url.startsWith('/dev/wtw-regions/'))return regionalPlan(req,res);
   // Also guard previous Dev snapshots that contained originalTiles.
   if(!own||req.headers.host!==new URL(origin).host||req.socket.remoteAddress!=='127.0.0.1'){
@@ -314,7 +349,7 @@ server.listen(port, '127.0.0.1', () => console.log(stamp() + ' World (work in pr
 // dev.sh relaunches the server as soon as a quiet, valid server edit is ready,
 // even during active play or voice. Keep serving the last good graph on errors.
 // Client-only changes still go through the independent version manager.
-const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs','tools/check/revision-cache.mjs'];
+const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/world-client.mjs', 'tools/check/modules.mjs', 'tools/check/versions.mjs','tools/check/revision-cache.mjs'];
 const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
 // Keep validation on the full graph. Without --data, this launcher never
 // opens the store. It only calls attach from index and exactOrigin from
@@ -337,7 +372,8 @@ setInterval(() => {
     serverHeld = null;
     return;
   }
-  if (s === first || now - quietSince < 5000) return;
+  // A server fix requested from chat must not cut off its own final reply.
+  if (s === first || now - quietSince < 5000 || agent?.busy()) return;
   if (s !== checkedSig) {
     const next = closure(root, starts), fresh = checkFiles(next, { scope: () => true }).filter((p) => !before.has(p.key));
     for (const [rel, text] of next) if (text === undefined && watched.get(rel) !== undefined) fresh.push({ file: rel, line: 0, msg: 'is missing', key: rel + ' | missing' });

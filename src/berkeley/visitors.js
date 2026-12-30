@@ -135,7 +135,554 @@ function thirdWalk(id,name,offset,color,message,phase=1){
     ['#bd7657','#855039','#edb58d'][phase%3],['bun','messy','short'][phase%3],
     '#39302e',color,[phase%2?'satchel':'backpack'],message),walk:[8,.53,1.06,phase]};
 }
+// Fictional visitors. Keep the stair axes clear. The host system checks
+// each post against current roads, walk support and solid contacts.
+// royal.khs.go.kr/ROYAL/contents/R701000000.do • dpm.org.cn/explore/building/236439.html
+function courtyard(prefix,place,lat,lon,notes){
+  const positions=[[-5,-4],[6,-7],[-8,-5],[9,-9],[-12,-13],[14,-15],[-16,-14],[17,-16],[-11,4],[9,3],[-15,6],[14,5],[-20,-7],[21,-6]];
+  // Keep the rank stones and ascent lanes free while distributing
+  // the court group along the full northward approach.
+  if(prefix==='geunjeongcourt')positions.splice(0,8,
+    [-4,-4],[2,-7],[-5,-23],[3,-26],[-14,-33],[11,-36],[-17,-14],[17,-16]);
+  return {place,lat,lon,localOnly:true,palaceCourt:true,people:notes.map(([name,title,hello,detail],i)=>{
+    const [x,z]=positions[i];
+    const p=guide(prefix+'_'+i,name,title,x,z,i%3?'F':'M',1.59+i%6*.045,
+      ['#c18c67','#ad7657','#e1ac84','#986344'][i%4],['short','bun','long','short','long'][i%5],
+      i%3?'#251d20':'#46352a',['#264f65','#894447','#235e51','#825c37','#504a76'][i%5],
+      i%2?['backpack']:['glasses'],hello,detail);
+    // Keep the central view and the two lines of stone rank markers clear.
+    // The palace surfaces already include the height of the paving.
+    if((i>=4&&i<=7)||i>=12){
+      p.walk=[i>=12?11:7,.54,.82+(i%4)*.095,(i*3.81)%16];
+      p.walkLift=0;
+    }else p.fixedPost=true;
+    return {...p,replies:[{key:'more',text:'Tell me more.',answer:1},{text:'Enjoy your visit.'}]};
+  })};
+}
+// Fictional docents on the public sides of the exhibit rails.
+// https://www.sfzoo.org/daily-animal-experiences/
+// https://www.sfzoo.org/animals-exhibits/a-to-z/magellanic-penguin/
+// https://www.sfzoo.org/animals-exhibits/a-to-z/chilean-flamingo/
+function zooDocent(person,lines,questions){
+  const es=locale.startsWith('es'),pick=pair=>pair[es?1:0];
+  const [id,name,x,z,base,height,skin,hair,extras]=person;
+  return {...guide(id,name,es?'Guía del zoológico':'Zoo docent',x,z,base,height,skin,hair,
+    '#392d29','#34684e',extras,...lines.map(pick)),facing:.2,trim:'#e6bd69',fixedPost:true,
+    replies:[...questions.map((q,i)=>({key:'ask'+i,text:pick(q),answer:i+1})),
+      {text:es?'¡Gracias!':'Thanks!'}]};
+}
+// Fictional passenger, set back from the door approach at stop 16434.
+// https://www.sfmta.com/stops/skyline-blvd-sloat-blvd-16434
+// https://www.sfmta.com/routes/18-46th-avenue
+// https://www.sfmta.com/routes/58-lake-merced
+function skylinePassenger(){
+  const es=locale.startsWith('es');
+  const rider=guide('skyline_ren','Ren',es?'Pasajero de Muni':'Muni rider',0,0,'M',1.72,
+    '#a97454','short','#28222b','#b34f2e',['backpack'],
+    es?'Yo espero el 18. ¿Vas a Stonestown o a Daly City?':'I’m waiting for the 18. Are you headed to Stonestown or Daly City?',
+    es?'Aquí el 18 va a Stonestown. La siguiente parada es Lake Merced y Lakeshore.':'The 18 here goes to Stonestown. Lake Merced and Lakeshore is the next stop.',
+    es?'Busca el 58 hacia Daly City. Pasa por la estación de BART de Daly City.':'Look for the 58 toward Daly City. It stops at Daly City BART.',
+    es?'Esta es la parada 16434. Fíjate en el destino porque el 58 del otro lado va a Stonestown.':'This is stop 16434. Check the destination. The 58 on the other side goes to Stonestown.');
+  return {...rider,fixedPost:true,facing:1.12,trim:'#f3ca86',replies:[
+    {key:'mall',text:'Stonestown',answer:1},
+    {key:'bart',text:'Daly City BART',answer:2},
+    {key:'stop',text:es?'¿Qué parada es?':'Which stop is this?',answer:3},
+    {text:es?'¡Gracias!':'Thanks!'}
+  ]};
+}
+// Fictional birder. Species references in flamingoLake.js.
+function mercedBirder(){
+  const es=locale.startsWith('es');
+  const person=guide('merced_sol','Sol',es?'Observadora de aves':'Birdwatcher',0,0,'F',1.68,
+    '#965c3f','short','#28222b','#407165',['backpack','glasses'],
+    es?'En invierno busco achichiliques occidentales. ¿Quieres saber cómo reconocerlos?':'I look for western grebes here in winter. Want to know how to spot one?',
+    es?'Busca la coronilla oscura y el pico largo y amarillo.':'Look for a dark cap and a long, pointed yellow bill.',
+    es?'En invierno vienen al lago Merced. Muchos crían en lagos más grandes del interior.':'They spend winters here on Lake Merced. Many breed on larger lakes inland.',
+    es?'Busca las gallaretas americanas al este, junto a la orilla arenosa. Tienen el pico blanco y crían en este lago.':'Look east along the sandy bank for American coots. They have white bills and breed here on the lake.');
+  return {...person,fixedPost:true,facing:2.9,replies:[
+    {key:'id',text:es?'¿Cómo los identifico?':'How can I tell?',answer:1},
+    {key:'when',text:es?'¿Cuándo vienen?':'When do they visit?',answer:2},
+    {key:'coot',text:es?'¿Qué otras aves hay?':'What else lives here?',answer:3},
+    {text:es?'¡Gracias!':'Thanks!'}]};
+}
 export const visitorGroups=[
+  {place:'North Lake Merced',lat:37.726858,lon:-122.500159,people:[mercedBirder()]},
+  {place:'Skyline & Sloat',lat:37.733583,lon:-122.497057,people:[skylinePassenger()]},
+  // Fictional guide. https://www.sfzoo.org/animals-exhibits/a-to-z/chacoan-peccary/
+  {place:'Chacoan peccary',lat:37.732538,lon:-122.49977,people:[
+    zooDocent(['sfzoo_rosa','Rosa',0,0,'F',1.7,'#a46b49','short',['glasses']],[
+      ['Watch the snout. That Chacoan peccary is rolling a cactus pad!',
+       '¡Mira el hocico! Ese pecarí del Chaco está haciendo rodar una penca de cactus.'],
+      ['Rolling the pad knocks off the spines. A clever way to get a snack!',
+       'Al rodar, la penca pierde las espinas. ¡Qué manera de preparar la merienda!'],
+      ['They live in the Gran Chaco of South America. Their stiff hair protects them in thorny scrub.',
+       'Viven en el Gran Chaco de Sudamérica. Su pelo duro los protege de los arbustos espinosos.']
+    ],[['Why roll it?','¿Por qué la hace rodar?'],['Where do they live?','¿Dónde viven?']])
+  ]},
+  // Fictional guide. https://www.sfzoo.org/animals-exhibits/a-to-z/grizzly-bear/
+  {place:'Hearst Grizzly Gulch',lat:37.732772,lon:-122.498704,people:[
+    zooDocent(['sfzoo_nell','Nell',0,0,'F',1.68,'#985f45','short',['glasses']],[
+      ['Meet Kachina and Kiona. The sisters came here from Montana in 2004.',
+       'Te presento a Kachina y Kiona. Las hermanas llegaron de Montana en 2004.'],
+      ['Look just behind their heads. That hump is muscle. It helps them dig for roots.',
+       'Mira detrás de la cabeza. Esa joroba es músculo. Les ayuda a desenterrar raíces.'],
+      ['They were orphaned as cubs and kept finding food near people. The zoo gave them a home.',
+       'Quedaron huérfanas de pequeñas y buscaban comida cerca de la gente. El zoológico las acogió.']
+    ],[['What’s that hump?','¿Qué es esa joroba?'],['Why did they come here?','¿Por qué vinieron?']])
+  ]},
+  // Fictional guide. https://www.sfzoo.org/animals-exhibits/a-to-z/pink-backed-pelican/
+  {place:'Eagle Island',lat:37.732704,lon:-122.499353,people:[
+    zooDocent(['sfzoo_jules','Jules',0,0,'M',1.74,'#a76b48','short',['glasses']],[
+      ['Watch the pink-backed pelicans near the island. See one dip its bill?',
+       'Mira los pelícanos rosados junto a la isla. ¿Ves cómo meten el pico en el agua?'],
+      ['The pouch scoops up fish and water. Out goes the water, then down goes the whole fish!',
+       'La bolsa recoge peces y agua. ¡Primero sale el agua y luego se tragan el pez entero!'],
+      ['Look up! These pelicans build their nests in trees.',
+       '¡Mira arriba! Estos pelícanos hacen sus nidos en los árboles.']
+    ],[['How do they eat?','¿Cómo comen?'],['Where do they nest?','¿Dónde anidan?']])
+  ]},
+  // Fictional docent. See zooBongo.js for the zoo species account.
+  {place:'Eastern mountain bongo',lat:37.731421,lon:-122.502467,people:[
+    zooDocent(['sfzoo_ines','Inés',0,0,'F',1.71,'#955f44','short',['glasses']],[
+      ['See the white stripes? These are eastern mountain bongos. Watch those big ears!',
+       '¿Ves las rayas blancas? Son bongos de montaña. ¡Mira esas orejas!'],
+      ['Both males and females have horns. Look how they spiral back over the ears.',
+       'Tanto los machos como las hembras tienen cuernos. Fíjate cómo se curvan hacia atrás en espiral.'],
+      ['They live in mountain forests in Kenya. They’re critically endangered.',
+       'Viven en bosques de montaña en Kenia. Están en peligro crítico de extinción.']
+    ],[['Which ones have horns?','¿Cuáles tienen cuernos?'],['Where do they live?','¿Dónde viven?']])
+  ]},
+  // Fictional guide to the former hippo exhibit.
+  // https://cincinnatizoo.org/wp-content/uploads/2023/01/CZBG_AnnualReport_2021-22.pdf#page=11
+  {place:'Hippo pool',lat:37.731526,lon:-122.501374,people:[
+    zooDocent(['sfzoo_cam','Cam',.55,.31,'M',1.76,'#9a6645','short',['glasses']],[
+      ['Ever heard of Bruce the hippo? In Cincinnati they call him Tucker.',
+       '¿Has oído hablar de Bruce el hipopótamo? En Cincinnati lo llaman Tucker.'],
+      ['He flew from San Francisco to Cincinnati in 2021. Imagine unloading a two-ton passenger!',
+       'Voló de San Francisco a Cincinnati en 2021. ¡Imagínate bajar a un pasajero de dos toneladas!'],
+      ['His keepers wanted him to join a group of hippos. In Cincinnati he met Bibi and Fiona.',
+       'Sus cuidadores querían que viviera con otros hipopótamos. En Cincinnati conoció a Bibi y a Fiona.']
+    ],[['How did he get there?','¿Cómo llegó allí?'],['Why did he move?','¿Por qué se mudó?']])
+  ]},
+  // Fictional docent. https://www.sfzoo.org/animals-exhibits/a-to-z/snow-leopard/
+  {place:'Snow Leopard Expedition',lat:37.732075,lon:-122.501201,people:[
+    zooDocent(['sfzoo_emi','Emi',-3.2,6.1,'F',1.65,'#986549','ponytail',['glasses']],[
+      ['Watch the tail as the snow leopard turns on the ledge.',
+       'Mira la cola cuando el leopardo de las nieves gira en la cornisa.'],
+      ['It can be as long as the cat’s body. It helps the leopard balance on steep rocks.',
+       'Puede ser tan larga como el cuerpo del felino. Le ayuda a mantener el equilibrio en las rocas escarpadas.'],
+      ['Look away for a moment and try to find the cat again. Those spots blend in with the rocks.',
+       'Mira hacia otro lado un momento y trata de encontrarlo de nuevo. Las manchas se confunden con las rocas.']
+    ],[['Why such a long tail?','¿Por qué tiene la cola tan larga?'],['Why the spots?','¿Por qué tiene manchas?']])
+  ]},
+  // Fictional docent. https://www.sfzoo.org/greenies-conservation-corner/
+  {place:'Greenie’s Conservation Corner',lat:37.732257,lon:-122.502666,people:[
+    {...zooDocent(['sfzoo_sol','Sol',-2.75,2.85,'F',1.72,'#9e6444','ponytail',['glasses']],[
+      ['That little green cottage has a story. And some of our animals eat what we grow here.',
+       'Esa casita verde tiene su historia. Y algunos de nuestros animales comen lo que cultivamos aquí.'],
+      ['It’s a shelter from the 1906 earthquake. Look for the barrel that collects rain from the roof.',
+       'Es un refugio del terremoto de 1906. Busca el barril que recoge la lluvia del techo.'],
+      ['Chard, squash and fava beans are a few of our crops. The black tubes drip water right by the roots.',
+       'Cultivamos acelgas, calabazas y habas. Los tubos negros riegan por goteo junto a las raíces.'],
+      ['Look inside the worm farm. Worms break down fruit and vegetable scraps into compost.',
+       'Mira dentro del lombricario. Las lombrices transforman restos de frutas y verduras en abono.']
+    ],[['How old is the cottage?','¿De cuándo es la casita?'],['What grows here?','¿Qué cultivan aquí?'],['What do the worms eat?','¿Qué comen las lombrices?']]),fixedPost:false}
+  ]},
+  // Fictional docent. https://www.sfzoo.org/animals-exhibits/a-to-z/mandrill/
+  {place:'Mandrill',lat:37.73249,lon:-122.503728,people:[
+    zooDocent(['sfzoo_mara','Mara',3.7,5.25,'F',1.68,'#955d43','bun',['glasses']],[
+      ['Watch the mandrills eat. Some of that food might be saved for later.',
+       'Mira cómo comen los mandriles. Puede que guarden algo para después.'],
+      ['They have pouches inside their cheeks. They can carry food away and eat it somewhere else.',
+       'Tienen bolsas dentro de las mejillas. Pueden llevarse la comida y comérsela en otro lugar.'],
+      ['The bright colors help males signal their rank. Look for the blue ridges beside the nose.',
+       'Los colores vivos ayudan a los machos a mostrar su rango. Fíjate en las crestas azules junto a la nariz.']
+    ],[['Where do they store it?','¿Dónde la guardan?'],['Why the bright colors?','¿Por qué esos colores?']])
+  ]},
+  // Fictional docent. https://www.sfzoo.org/sf-zoos-last-african-lions-to-move-to-colorado-sanctuary/
+  {place:'Lion House',lat:37.731921,lon:-122.501704,people:[
+    zooDocent(['sfzoo_omar','Omar',-3.7,6.15,'M',1.74,'#895738','short',['glasses']],[
+      ['Meet Jasiri and Marvella. You might hear the keepers call her Lulu.',
+       'Te presento a Jasiri y Marvella. A veces los cuidadores la llaman Lulu.'],
+      ['Jasiri was born here in 2015. Marvella came from Kansas in 2023.',
+       'Jasiri nació aquí en 2015. Marvella llegó de Kansas en 2023.'],
+      ['The Lion House dates to the 1940s. It was a Works Progress Administration project.',
+       'La Casa de los Leones data de los años cuarenta. Fue un proyecto de la Works Progress Administration.']
+    ],[['Were they born here?','¿Nacieron aquí?'],['How old is the building?','¿Cuántos años tiene el edificio?']])
+  ]},
+  // Fictional docent. https://www.sfzoo.org/animals-exhibits/a-to-z/eastern-black-rhinoceros/
+  {place:'Black Rhino',lat:37.731396,lon:-122.501678,people:[
+    {...zooDocent(['sfzoo_zuri','Zuri',-4,-7,'F',1.73,'#75442e','bun',['satchel']],[
+      ['Watch the upper lip when the rhino reaches for a twig.',
+       'Fíjate en el labio superior cuando el rinoceronte alcanza una ramita.'],
+      ['That pointed lip strips leaves off branches. Acacia is on the menu here.',
+       'Con ese labio puntiagudo arranca hojas de las ramas. Aquí come acacia.'],
+      ['Look just behind the long horn. This rhino has a smaller second horn, unlike the one by Penguin Island.',
+       'Mira detrás del cuerno largo. Este rinoceronte tiene un segundo cuerno más pequeño, a diferencia del que está cerca de la Isla de los Pingüinos.']
+    ],[['What does it eat?','¿Qué come?'],['How many horns?','¿Cuántos cuernos tiene?']]),facing:3.14}
+  ]},
+  // Fictional docent. https://www.sfzoo.org/animals-exhibits/a-to-z/greater-one-horned-rhinoceros/
+  {place:'Asian Rhino',lat:37.732704,lon:-122.502097,people:[
+    {...zooDocent(['sfzoo_jai','Jai',-3.6,5.95,'M',1.76,'#995d42','short',['glasses']],[
+      ['See those folds over Gauhati’s shoulders? They look like armor.',
+       '¿Ves los pliegues sobre los hombros de Gauhati? Parecen una armadura.'],
+      ['He rubs his horn on rocks. That wears it down as it grows.',
+       'Frota el cuerno contra las rocas. Así lo desgasta a medida que crece.'],
+      ['That flexible upper lip can grab a bunch of grass. Watch it move as he chews.',
+       'Con ese labio superior flexible puede agarrar un manojo de hierba. Mira cómo se mueve al masticar.']
+    ],[['Why the rocks?','¿Para qué sirven las rocas?'],['How does he eat?','¿Cómo come?']]),facing:0}
+  ]},
+  // Fictional docent. https://www.sfzoo.org/animals-exhibits/a-to-z/ring-tailed-lemur/
+  {place:'Lipman Family Lemur Forest',lat:37.73299,lon:-122.504203,people:[
+    {...zooDocent(['sfzoo_ada','Ada',-5,5.45,'F',1.7,'#995d42','ponytail',['satchel']],[
+      ['Can you count the rings on a moving tail? Try following just the black ones.',
+       '¿Puedes contar los anillos de una cola en movimiento? Intenta contar solo los negros.'],
+      ['Most ring-tailed lemurs have thirteen black rings and thirteen white ones.',
+       'La mayoría de los lémures de cola anillada tienen trece anillos negros y trece blancos.'],
+      ['Those gray platforms are heated. On cool days the lemurs gather there to stay warm.',
+       'Las plataformas grises tienen calefacción. Los días frescos, los lémures se juntan allí para entrar en calor.']
+    ],[['How many rings?','¿Cuántos anillos?'],['Why sit up there?','¿Por qué se sientan ahí?']]),facing:-1.6}
+  ]},
+  // Fictional docent. https://www.sfzoo.org/wp-content/uploads/2026/03/Sensory-Guide.pdf#page=20
+  {place:'Family Farm',lat:37.734656,lon:-122.504776,people:[
+    {...zooDocent(['sfzoo_bea','Bea',4.4,-2,'F',1.63,'#976548','bun',['glasses']],[
+      ['See the brushes by the gate? The sheep and goats get a little help with their coats.',
+       '¿Ves los cepillos junto a la puerta? Nos ayudan a cuidar el pelaje de las ovejas y las cabras.'],
+      ['Look for the fluffy wool. Those two are sheep. The goats have much shorter coats.',
+       'Fíjate en la lana esponjosa. Esas dos son ovejas. Las cabras tienen el pelo más corto.']
+    ],[['Which are the sheep?','¿Cuáles son las ovejas?']]),facing:1.57}
+  ]},
+  // Fictional guide at the depot plaza. https://www.sfzoo.org/about-the-zoo/history/
+  {place:'Little Puffer Depot',lat:37.733295,lon:-122.500272,people:[
+    // https://www.sfzoo.org/dining-shopping/ — use existing game foods and Glint.
+    {...guide('sfzoo_nia','Nia',locale.startsWith('es')?'Encargada de la cafetería':'Café attendant',
+      23,20,'F',1.69,'#975738','bun','#392d29','#a94432',[],
+      locale.startsWith('es')?'¿Te apetece un pan plano? Hay mesas junto al tren.':'Hungry? We have flatbread at the counter and picnic tables by the train.'),
+      fixedPost:true,facing:-.7,counter:{
+        order:locale.startsWith('es')?'Ver el menú':'Order from The Station Café',
+        leave:locale.startsWith('es')?'Ahora no, gracias.':'No thanks.',
+        shop:{id:'sfzoo_station',name:'The Station Café',stock:[
+          {item:'wardens_flatbread',price:40,stock:6},
+          {item:'fen_lotus_tea',price:120,stock:4}
+        ]}
+      }},
+    {...zooDocent(['sfzoo_luis','Luis',0,0,'M',1.74,'#ab6e4b','short',['satchel']],[
+      ['Little Puffer is a nickname. Want to guess how long the original name was?',
+       'Little Puffer es un apodo. ¿Te imaginas lo largo que era el nombre original?'],
+      ['The Fleishhacker Playfield Limited! The little steam train came back in 1998 after almost twenty years in storage.',
+       '¡Fleishhacker Playfield Limited! El tren de vapor volvió en 1998 tras casi veinte años guardado.'],
+      ['Cobby was a chimpanzee here at the zoo. The railway named a locomotive after him.',
+       'Cobby era un chimpancé que vivía en el zoológico. Una de las locomotoras lleva su nombre.']
+    ],[['What was the original name?','¿Cómo se llamaba?'],['Who was Cobby?','¿Quién era Cobby?']]),facing:2.8}
+  ]},
+  // Fictional docent. https://www.sfzoo.org/animals-exhibits/a-to-z/waldrapp-ibis/
+  {place:'African Aviary',lat:37.731822,lon:-122.504635,people:[
+    zooDocent(['sfzoo_rosa','Rosa',0,0,'F',1.65,'#975738','ponytail',['glasses']],[
+      ['Those are Waldrapp ibises. Look at the red bill on the bird nearest you. See how the tip bends down?',
+       'Son ibis eremitas. Mira el pico rojo del ave más cercana. ¿Ves cómo se curva hacia abajo?'],
+      ['The tip is sensitive enough to find tiny insects in soil or water. Then the ibis plucks them out.',
+       'La punta es muy sensible. Con ella el ibis detecta insectos diminutos en la tierra o el agua y los atrapa.'],
+      ['The feathers look black at first. Watch for flashes of green, violet and blue as the light changes.',
+       'A primera vista las plumas parecen negras. Al cambiar la luz se ven reflejos verdes, violetas y azules.']
+    ],[['What does that bill do?','¿Para qué sirve ese pico?'],['What color are their feathers?','¿De qué color son sus plumas?']])
+  ]},
+  {place:'San Francisco Zoo & Gardens',lat:37.732891,lon:-122.502488,people:[
+    zooDocent(['sfzoo_ines','Inés',61,56,'F',1.68,'#bd7955','bun',['glasses']],[
+      ['Pick a penguin on the island. Can you follow the white stripe around its face?',
+       'Elige un pingüino de la isla. ¿Puedes seguir la franja blanca que le rodea la cara?'],
+      ['On a Magellanic penguin, the stripe runs from the eyes under the chin. Look lower for the dark band across the chest.',
+       'En el pingüino de Magallanes, la franja va desde los ojos hasta debajo del pico. Más abajo verás una banda negra en el pecho.'],
+      ['Watch a swimmer turn. Those short wings work like paddles underwater.',
+       'Fíjate en uno que esté nadando cuando gire. Sus alas cortas funcionan como remos bajo el agua.']
+    ],[['Which penguins are these?','¿Qué pingüinos son?'],['How do they swim?','¿Cómo nadan?']]),
+    zooDocent(['sfzoo_teo','Teo',-70,-60,'M',1.76,'#94593f','curly',['satchel']],[
+      ['Watch the flamingo with its head down. See how its bill sweeps from side to side?',
+       'Mira al flamenco que tiene la cabeza agachada. ¿Ves cómo mueve el pico de lado a lado?'],
+      ['It turns its bill upside down. Its tongue pumps water through tiny filters that catch food.',
+       'Pone el pico al revés. Con la lengua bombea agua a través de unos filtros diminutos que atrapan el alimento.'],
+      ['Look for gray legs with rosy joints. Chilean flamingos have paler feathers than many of their relatives.',
+       'Busca las patas grises con articulaciones rosadas. Las plumas del flamenco chileno son más pálidas que las de muchos de sus parientes.']
+    ],[['What is it doing?','¿Qué hace?'],['How do I recognize this species?','¿Cómo reconozco esta especie?']])
+  ]},
+  courtyard('taiheterrace','Supreme Harmony terrace',39.9154232515,116.3908301990,[
+    ['Hui','Museum visitor','See the bronze vessels on each side?','They held water for fighting fires around the timber halls.'],
+    ['Liang','Visitor','The court looks different from up here.','Turn around. The gate across the paving marks the other end of this court.'],
+    ['Wen','Architecture student','I count eleven bays across the front.','Count the spaces between columns, starting at either corner.'],
+    ['Ping','Visitor','I followed the gilded edges up the roof.','Look at the tiny figures on the corners where the tiles turn up.'],
+    ['Tao','Visitor','The central steps look different from the others.','The carving down the middle is why I used the stair beside it.'],
+    ['An','Visitor','The next two halls are on the same raised base.','Central Harmony is the small square one with a single roof peak.'],
+    ['Fei','Photographer','I am waiting for the light to reach the gold details.','A little sunlight makes the painted beams under the eaves stand out.'],
+    ['Jing','Visitor','See the tall red doors?','I am looking through the central opening for the throne.']
+  ]),
+  // Fictional visitors at axial z=-88, on the shared stone deck.
+  // Palace Museum 236464 and 236434. Keep the through path open.
+  courtyard('baoheterrace','Central Harmony north terrace',39.9166861,116.3907866,[
+    ['Mei','Visitor','I followed the marble rail north.','The three great halls share this raised terrace.'],
+    ['Han','Student','How many roof peaks did you count?','Look back at Central Harmony. Its four slopes meet at one gilded finial.'],
+    ['Shan','Visitor','The last hall had a second use.','The final palace examinations took place in Preserving Harmony.'],
+    ['Yue','Visitor','I was looking for the smaller hall.','The emperor rested in Central Harmony before the great ceremonies.'],
+    ['Qiao','Visitor','Look up at the far roof.','The gables at either end distinguish Preserving Harmony from the hall to the south.'],
+    ['Bo','Architecture student','I count nine bays across.','The Hall of Supreme Harmony has eleven.'],
+    ['Xue','Visitor','I am looking for the throne.','The open space in front is clearer because the builders left out a row of columns.'],
+    ['Yan','Visitor','I came to see the dragon carvings.','The largest carved stone lies behind the Hall of Preserving Harmony.']
+  ]),
+  courtyard('taihecourt','Hall of Supreme Harmony',39.91425453,116.39096754,[
+    ['Wei','Architecture student','Can you count the roofs from here?','Two lines of eaves belong to one great hall. Follow the corners up.'],
+    ['Lin','Photographer','I’m waiting for the shadows to reach the steps.','They bring the relief on the central stone out better than sunlight does.'],
+    ['Rui','Visitor','Those little shapes along the roof are animals.','Look along the sloping ridge. This hall has ten beasts in a row.'],
+    ['Jun','History reader','I used to think this was where the emperor slept.','This hall was for state ceremonies. The living quarters are farther north.'],
+    ['Mei','Sketcher','I started my drawing at the bottom.','Three tiers of pale stone give me the scale for the timber above.'],
+    ['Yun','Visitor','Have you seen the carp?','The city released ornamental red carp into the Inner Golden Water River.'],
+    ['Bo','Woodworker','I came to look under the eaves.','Watch how the brackets spread out from the tops of the columns.'],
+    ['Yan','Visitor','The little square hall is hard to see from here.','It sits between Supreme Harmony and Preserving Harmony on the same terrace.'],
+    ['Shu','Student','The gate behind us shares the name of the hall.','Men means gate. Dian means hall. That helped me read the map.'],
+    ['Han','Visitor','The central stone looks like a ramp.','Look for carved dragons there. I take the stairs beside it.'],
+    ['Ning','Illustrator','My page is mostly empty.','I’m trying to show how big this court is by drawing just one person in it.'],
+    ['Qiao','Visitor','Did you cross the river on your way in?','Five stone bridges lead across it between Meridian Gate and the next court.'],
+    ['Chen','Visitor','I’m following the center line north.','The last of the three halls is Preserving Harmony. Palace examinations were held there.'],
+    ['Lan','Ceramics student','Can you see where the roof catches the light?','The yellow glaze looks almost gold from this angle.']
+  ]),
+  courtyard('geunjeongcourt','Geunjeongjeon Hall',37.578015,126.976990,[
+    ['Minho','Visitor','See those short stone markers?','Officials stood according to rank for ceremonies in the court.'],
+    ['Sora','Painter','Look in the shade under the roof.','The colored painting on the timbers is called dancheong.'],
+    ['Yuna','Visitor','I’m heading west to the pond.','Gyeonghoeru was a banquet pavilion. Its upper floor rests on 48 stone pillars.'],
+    ['Jiho','Student','The name of this hall is advice.','Geunjeong means diligence in governing.'],
+    ['Jin','Visitor','There are animals on the stone terrace.','Look along the balustrade for the carved guardians.'],
+    ['Ara','Photographer','I’m trying to frame the peak above the roof.','Back up toward the gate to get more of the mountain into view.'],
+    ['Joon','History reader','This courtyard was a formal audience space.','Coronations took place at Geunjeongjeon.'],
+    ['Hana','Visitor','I went looking for the king’s office.','Sajeongjeon is behind the throne hall. It was used for daily government business.'],
+    ['Sua','Sketcher','The flat stones make a wonderful pattern.','I draw the joints first to get the perspective of the courtyard.'],
+    ['Dae','Visitor','I’m looking for a painted sun and moon.','They appear on the screen behind the throne with five peaks.'],
+    ['Nari','Visitor','I nearly missed the bridge on my way in.','Yeongjegyo crosses the palace stream south of this court.'],
+    ['Bora','Visitor','Have you looked up inside the hall?','Golden dragons decorate the ceiling above the throne.'],
+    ['Junseo','Woodworker','I keep losing count of the brackets.','Follow one column upward and watch how it carries the eaves.'],
+    ['Mina','Visitor','The queen’s quarters are farther north.','Look for Gyotaejeon beyond Gangnyeongjeon.']
+  ]),
+  // Fictional shopkeeper discussing an original ceramic display.
+  {place:'Dimitra',lat:37.97617684,lon:23.72504532,building:'w784803674',people:[
+    {...guide('gift_elli','Elli',t('gift.role','Shopkeeper'),1.147,1.96,'F',1.67,
+      '#ab7353','bun','#342a26','#39566a',['glasses'],
+      t('gift.intro','Find the little pots with two handles. I borrowed that shape from an amphora.'),
+      t('gift.more','The handles gave people a grip when they moved heavy jars of olive oil and wine. Look how narrow the neck is beside the belly.')),
+      floorBuilding:'w784803674',floorId:'PT',facing:2.84,trim:'#dfb678',
+      replies:[{key:'pots',text:t('gift.ask','Why two handles?'),answer:1},{text:t('gift.bye','Thanks, Elli.')}]}
+  ]},
+  // A fictional guide. The museum credits the Christodoulopoulos family.
+  {place:'Olivium Museum',lat:37.97626353,lon:23.72543963,building:'w854166488',people:[
+    {...guide('olivium_niki','Niki',t('olivium.role','Museum guide'),-1.46,-3.42,'F',1.64,
+      '#a97352','bun','#392a26','#44533b',['glasses'],
+      t('olivium.intro','See the stone wheels on the left? They crush olives into paste. On the right, a screw press squeezes the paste between stacked mats.'),
+      t('olivium.family','The Christodoulopoulos family has grown olives in Arcadia for three generations. Upstairs, look for the blue tasting cups beside the olive grove.')),
+      floorBuilding:'w854166488',floorId:'PT',facing:-.67,trim:'#dfb678',
+      replies:[{key:'family',text:t('olivium.ask','Who brought this collection together?'),answer:1},{text:t('olivium.bye','Thanks, Niki.')}]}
+  ]},
+  // Fictional shopkeeper. Hanging strands and work materials after photographs.
+  {place:'To Chantradiko',lat:37.97622548,lon:23.72503994,building:'w854166479',people:[
+    {...guide('if_maro','Maro',t('if_maro.role','Bead maker'),.794,-3.34,'F',1.65,
+      '#ab7955','bun','#392a26','#27605c',['glasses'],
+      t('if_maro.intro','Look up at the loops of beads and the tassels. A set of Greek worry beads is called a komboloi.'),
+      t('if_maro.more','Leave a little space on the cord. That gap lets you slide the beads through your fingers one by one.')),
+      floorBuilding:'w854166479',floorId:'PT',facing:.53,trim:'#dfb678',
+      replies:[{key:'gap',text:t('if_maro.ask','Why leave that gap?'),answer:1},{text:t('if_maro.bye','Thanks, Maro.')}]}
+  ]},
+  // Fictional record clerk. History from the shop's official About page.
+  {place:'Zaharias Records',lat:37.97621282,lon:23.72489507,building:'w854166510',people:[
+    {...guide('if_kleio','Kleio',t('if_kleio.role','Record clerk'),-1.93,-3.76,'F',1.65,
+      '#ab7155','bun','#392a26','#233450',['glasses'],
+      t('if_kleio.arcade','Start with the white bins by the window. Zaharias Vrelianakis opened his first shop a few doors away at number 24 in 1989.'),
+      t('if_kleio.more','He moved here to the arcade at number 20. The collection grew into three sections. Head past the singles to find the CDs.')),
+      floorBuilding:'w854166510',floorId:'PT',facing:-.62,trim:'#dfb678',
+      replies:[{key:'move',text:t('if_kleio.ask','How did the shop end up here?'),answer:1},{text:t('if_kleio.bye','Thanks, Kleio.')}]}
+  ]},
+  // Fictional jeweller on Ifestou.
+  {place:'Aphrodite Jewellery',lat:37.97616417,lon:23.72450885,building:'w852515805',people:[
+    {...guide('if_iris','Iris',t('if_iris.role','Jeweller'),-1.29,1.84,'F',1.69,
+      '#a67355','bun','#392a26','#722c42',['glasses'],
+      t('if_iris.chain','Look at the pendants in the window. Each little blue centre sits inside a gold frame.'),
+      t('if_iris.bezel','That rim is a bezel. A jeweller presses its edge over the stone to keep it in place.')),
+      floorBuilding:'w852515805',floorId:'PT',facing:3.05,trim:'#dfb678',
+      replies:[{key:'rim',text:t('if_iris.ask','What holds it there?'),answer:1},{text:t('if_iris.bye','Thanks, Iris.')}]}
+  ]},
+  // Fictional Ifestou shopkeepers.
+  {place:'Anastasiadis Optica Stores',lat:37.97618106,lon:23.72435872,building:'w852515802',people:[
+    {...guide('if_optica','Rena',t('if_optica.role','Frame fitter'),-1.28,1.95,'F',1.68,
+      '#b6805e','bun','#392a26','#224658',['glasses'],
+      t('if_optica.intro','Look down the back room for my rows of little E shapes. They point in different directions.'),
+      t('if_optica.more','You can point the same way as the open side. A tumbling E chart works even when the reader does not know the alphabet.')),
+      floorBuilding:'w852515802',floorId:'PT',facing:3.02,trim:'#dfb678',
+      replies:[{key:'learn',text:t('if_optica.ask','Why turn them?'),answer:1},{text:t('if_optica.bye','Thanks, Rena.')}]}
+  ]},
+  {place:'Ginger',lat:37.9761895,lon:23.72430237,building:'w852515800',people:[
+    {...guide('if_ginger','Panos',t('if_ginger.role','Juice maker'),1.14,1.95,'M',1.68,
+      '#b6805e','short','#392a26','#527844',['glasses'],
+      t('if_ginger.intro','See the fruit trays across from the presses? The scent of a lemon starts in the rind.'),
+      t('if_ginger.more','Roll a lemon on the counter and smell your hand. The scent comes from tiny oil glands in its peel.')),
+      floorBuilding:'w852515800',floorId:'PT',facing:3.02,trim:'#dfb678',
+      replies:[{key:'learn',text:t('if_ginger.ask','Where does that smell come from?'),answer:1},{text:t('if_ginger.bye','Thanks, Panos.')}]}
+  ]},
+  // Fictional server in the photograph-based Stone dining room.
+  {place:'Stone',lat:37.97594566,lon:23.7242049,building:'w852515778',people:[
+    {...guide('adrianou_dora','Dora',t('adrianou.role','Server'),1.75,-1.57,'F',1.64,
+      '#b17a55','bun','#392a26','#497151',['glasses'],
+      t('adrianou.water','Can you see the water falling into the long pool? Follow the steps on the left and you can look down into the court.'),
+      t('adrianou.tile','Up there, look for four dark petals on the tiles. Stand back and the little flowers come together in long rows.')),
+      floorBuilding:'w852515778',floorId:'PT',facing:-.31,trim:'#dfb678',
+      replies:[{key:'tile',text:t('adrianou.ask','What else is upstairs?'),answer:1},{text:t('adrianou.bye','Thanks, Dora.')}]}
+  ]},
+  // Fictional café host. Dining photographs from E-restaurants.
+  {place:'Dioskouroi',lat:37.97587237,lon:23.7246403,building:'w852515807',people:[
+    {...guide('dios_mira','Mira',t('dios.role','Café host'),1.67,-2.83,'F',1.67,
+      '#bb7d5c','bun','#392a26','#365a6c',['glasses'],
+      t('dios.clock','Look past the flower vases for the tall clock. The brass disc below its face is the bob of a pendulum.'),
+      t('dios.time','A longer pendulum takes more time to swing back and forth. Clockmakers can adjust the rate by raising or lowering the bob.')),
+      floorBuilding:'w852515807',floorId:'PT',facing:-.31,trim:'#dfb678',
+      replies:[{key:'time',text:t('dios.ask','Why does its height matter?'),answer:1},{text:t('dios.bye','Thanks, Mira.')}]}
+  ]},
+  // Fictional server. Dia Tauta restaurant history and gallery.
+  {place:'Dia Tauta',lat:37.9759079,lon:23.7245186,building:'w852515803',people:[
+    {...guide('dia_aliki','Aliki',t('dia.role','Server'),-.18,-1.56,'F',1.66,
+      '#b68362','bun','#432820','#365e50',['glasses'],
+      t('dia.music','Look between the stones and the wooden shelves. There is a little stringed instrument on the wall above the tables.'),
+      t('dia.arch','The ironwork in the arch spreads out like a fan. Those thin bars let light reach the back tables.')),
+      floorBuilding:'w852515803',floorId:'PT',facing:-.14,trim:'#d89b63',
+      replies:[{key:'arch',text:t('dia.ask','What do you see over the door?'),answer:1},{text:t('dia.bye','Thank you, Aliki.')}]}
+  ]},
+  // Fictional shop staff. Adrianou storefronts, gelato and cone photographs.
+  {place:'DaVinci Gelato & Oggi',lat:37.9757063,lon:23.7250676,building:'w223578279',people:[
+    {...guide('gel_fani','Fani',t('gel.role','Gelato maker'),-0.46,0.61,'F',1.66,
+      '#be815b','bun','#54312a','#604333',['glasses'],
+      t('gel.rims','Look along the tops of the cones. Each rim has its own finish. Some are dipped in chocolate and some rolled in chopped nuts.'),
+      t('gel.clock','That clock is shaped like a pocket watch. The old photographs show it hanging above the white tiles.')),
+      floorBuilding:'w223578279',floorId:'PT',facing:2.44,trim:'#dfa764',
+      replies:[{key:'clock',text:t('gel.ask','What is on the wall?'),answer:1},{text:t('gel.bye','Thanks, Fani.')}]},
+    {...guide('oggi_demi','Demi',t('oggi.role','Shop assistant'),-4.71,-0.23,'F',1.62,
+      '#bc855b','bun','#322724','#315766',[],
+      t('oggi.stone','Step back into the street and look above the doors. Four carved brackets hold up the stone balcony.'),
+      t('oggi.iron','The diagonal bars repeat across the railing to form a row of diamonds.')),
+      floorBuilding:'w223578279',floorId:'PT',facing:-2.73,trim:'#c19c62',
+      replies:[{key:'rail',text:t('oggi.ask','What pattern is on it?'),answer:1},{text:t('oggi.bye','Thanks, Demi.')}]}
+  ]},
+  // Fictional hosts. Adrianou restaurant histories, photos and menus.
+  {place:'Maiandros',lat:37.97571592,lon:23.72539404,building:'w784609432',people:[
+    {...guide('maia_lida','Lida',t('maia.role','Café host'),1.99,-2.61,'F',1.68,
+      '#c99166','bun','#422718','#664452',['glasses'],
+      t('maia.intro','See the line turning back on itself at the threshold? That pattern is the Greek key. Our café takes its name from those turns.'),
+      t('maia.detail','Think of a river bending across a plain. The restaurant links the design to the bends of the Meander River.')),
+      floorBuilding:'w784609432',floorId:'PT',facing:-0.62,trim:'#dfb377',
+      replies:[{key:'detail',text:t('maia.ask','Why does it bend?'),answer:1},{text:t('maia.bye','Thank you, Lida.')}]}
+  ]},
+  {place:'Efcharis',lat:37.97569688,lon:23.72547449,building:'w784609431',people:[
+    {...guide('efch_maro','Maro',t('efch.role','Pastry cook'),-0.10,-3.24,'F',1.59,
+      '#bd835c','bun','#422718','#374f69',[],
+      t('efch.intro','We have made sweets in this nineteenth-century building since 1995. Find the tray by the kitchen and look at the layers.'),
+      t('efch.detail','Baklava stacks thin sheets of pastry and nuts. Galaktoboureko has a custard centre.')),
+      floorBuilding:'w784609431',floorId:'PT',facing:0.4,trim:'#dfb377',
+      replies:[{key:'detail',text:t('efch.ask','What is inside the pastry?'),answer:1},{text:t('efch.bye','Thank you, Maro.')}]}
+  ]},
+  {place:'Kotili',lat:37.97575396,lon:23.72520358,building:'w402885235',people:[
+    {...guide('koti_nefeli','Nefeli',t('koti.role','Courtyard host'),1.75,-2.76,'F',1.72,
+      '#cc936f','bun','#422718','#586540',[],
+      t('koti.intro','Come under the branches. The tables here sit between the tree and the light wooden canopy.'),
+      t('koti.detail','Our plates to share include feta and a platter of seafood. Look for the small red herb pots on the tables.')),
+      floorBuilding:'w402885235',floorId:'PT',facing:-0.62,trim:'#dfb377',
+      replies:[{key:'detail',text:t('koti.ask','What do you serve?'),answer:1},{text:t('koti.bye','Thank you, Nefeli.')}]}
+  ]},
+  // Fictional host. Athens venue plan and interior photography, 2019.
+  {place:'Hard Rock Cafe Athens',lat:37.97568212,lon:23.72528672,building:'w223578260',people:[
+    {...guide('adrianou_tina','Tina',t('adrianou.role','Dining room host'),-1.84,2.19,'F',1.68,
+      '#bb8460','bun','#4a2d20','#524166',['glasses'],
+      t('adrianou.tree','Look for the tree in the dining courtyard. The glass overhead lets daylight reach the tables even under the balcony.'),
+      t('adrianou.records','Upstairs the framed records hang between the stone piers. Notice how long the dining room runs along Adrianou Street.')),
+      floorBuilding:'w223578260',floorId:'PT',facing:2.78,trim:'#efa758',
+      replies:[{key:'records',text:t('adrianou.ask','What is upstairs?'),answer:1},{text:t('adrianou.bye','Thanks, Tina.')}]}
+  ]},
+  // Fictional chorister. Religious Greece, Panagia Grigorousa, Plaka.
+  {place:'Panagia Grigorousa',lat:37.97473671,lon:23.72588585,building:'w841670215',people:[
+    {...guide('grigorousa_reni','Reni',t('grigorousa.role','Chorister'),3.28,1.92,'F',1.65,
+      '#c98d64','bun','#44302b','#78414a',['glasses'],
+      t('grigorousa.icon','The flowered shrine on your right holds an icon brought by refugees from Asia Minor. It was given to the church in 1945.'),
+      t('grigorousa.paint','Look up the side walls. Demetrios Pelekasis, a painter from Zakynthos, combined Byzantine and Western traditions here.')),
+      floorBuilding:'w841670215',floorId:'PT',facing:-1.92,trim:'#dfad62',
+      replies:[{key:'paint',text:t('grigorousa.ask','Who painted the walls?'),answer:1},{text:t('grigorousa.bye','Thank you, Reni.')}]}
+  ]},
+  // Fictional guide. Encyclopaedia Romana, west propylon inscription.
+  {place:'Gate of Athena Archegetis',lat:37.97453362,lon:23.72552391,building:'w815455437',people:[
+    {...guide('archegetis_melia','Melia',t('archegetis.role','Site interpreter'),2.83,1.65,'F',1.63,
+      '#b67f56','bun','#33251e','#2b686a',['satchel'],
+      t('archegetis.names','Look above the four columns. The inscription says the people dedicated this gate to Athena. The name Archegetis means leader.'),
+      t('archegetis.gifts','Julius Caesar and later Augustus gave money for this entrance to the marketplace.')),
+      floorBuilding:'w815455437',floorId:'PT',facing:-1.92,trim:'#d8ae68',
+      replies:[{key:'money',text:t('archegetis.ask','Who paid for it?'),answer:1},{text:t('archegetis.bye','Thank you, Melia.')}]}
+  ]},
+  // Fictional educator. Aberdeen collection ABDUA:9733, carved wood bread stamp.
+  {place:'Museum of Modern Greek Culture · Faith and worship',lat:37.97506046,lon:23.72532151,building:'w1553268573',people:[
+    {...guide('mnep_dora','Dora',t('mnep.dora.role','Gallery educator'),1.28,-2.94,'F',1.64,
+      '#c6936c','bun','#39291f','#5d455d',['glasses'],
+      t('mnep.dora.loaf','See the round carving beside the loaf? Press a wooden stamp into soft dough before baking and the raised parts leave a hollow.'),
+      t('mnep.dora.athos','Monks on Mount Athos carved a stamp like this for church bread. It survives in a collection in Aberdeen.')),
+      floorBuilding:'w1553268573',floorId:'PT',facing:-.37,trim:'#ca995f',
+      replies:[{key:'athos',text:t('mnep.dora.ask','Who made the stamp?'),answer:1},{text:t('mnep.dora.bye','Thank you, Dora.')}]}
+  ]},
+  // Fictional drafter. SADAS-PEA headquarters photos, Vrysakiou 15.
+  {place:'SADAS Architects’ House',lat:37.9749884,lon:23.7245936,building:'w223577105',people:[
+    {...guide('sadas_panos','Panos',t('sadas.guide','Architectural drafter'),-2.37,4.06,'M',1.74,
+      '#ba825b','short','#493323','#44646d',['glasses'],
+      t('sadas.count','Try sketching the house from the corner. The long wall has three shutters in a row. Turn the corner and count two pairs on the short side.'),
+      t('sadas.glass','The glass panels above the iron stair bring daylight to the landing. Try drawing the grid before you draw the reflections.')),
+      floorBuilding:'w223577105',floorId:'PT',facing:.6,trim:'#dcad60',
+      replies:[{key:'glass',text:t('sadas.ask','How do I draw the landing?'),answer:1},{text:t('sadas.bye','Thanks, Panos.')}]}
+  ]},
+  // Fictional printmaker. Artfix photographs of the charcoal studies and courtyard ensemble.
+  {place:'Vryssaki Arts Centre',lat:37.9747267,lon:23.7245617,building:'w223577127',people:[
+    {...guide('vry_niki','Niki',t('vry.guide','Printmaker'),.47,-1.30,'F',1.65,
+      '#b67d58','bun','#3a211b','#9b4b37',['glasses'],
+      t('vry.lines','Look at the charcoal heads on the right. Follow the line from ear to chin. Where could you lift your pencil and still see the face?'),
+      t('vry.music','Past the café the chairs face each other for music. Upstairs they all face the same way for films.')),
+      floorBuilding:'w223577127',floorId:'PT',facing:-1.8,trim:'#dcb766',
+      replies:[{key:'music',text:t('vry.ask','What happens in the courtyard?'),answer:1},{text:t('vry.bye','Thanks, Niki.')}]}
+  ]},
+  // Fictional museum interpreter. MNEP, The Monument, Monastiraki.
+  {place:'Tzistarakis Mosque',lat:37.97596,lon:23.726,building:'w729674900',people:[
+    {...guide('tzami_iro','Iro',t('tzami.guide','Museum interpreter'),.62,-3.55,'F',1.66,
+      '#c78a62','bun','#312521','#355e67',['satchel'],
+      t('tzami.history','This mosque was built in 1759. The museum that opened here in 1918 collected Greek handicrafts.'),
+      t('tzami.niche','Look at the prayer niche. The small stepped shapes above it form a honeycomb.')),
+      floorBuilding:'w729674900',floorId:'1',facing:-1.82,trim:'#d2ad68',
+      replies:[{key:'niche',text:t('tzami.ask','Where is the honeycomb?'),answer:1},{text:t('tzami.bye','Thank you, Iro.')}]}
+  ]},
+  // Fictional choir member. National Opera programme on Papadiamantis at Agios Elissaios.
+  {place:'Church of Agios Elissaios',lat:37.97520635,lon:23.72522495,building:'w1553268572',people:[
+    {...guide('elissaios_elli','Elli',t('elissaios.choir','Choir member'),3.06,-.61,'F',1.62,
+      '#b57853','bun','#332b26','#743945',['glasses'],
+      t('elissaios.vigils','Those wooden stands are for the singers. The writer Alexandros Papadiamantis used to chant here during all-night vigils.'),
+      t('elissaios.threshold','The church was rebuilt. The marble threshold and altar survived.')),
+      floorBuilding:'w1553268572',floorId:'PT',facing:-1.38,trim:'#bd994c',
+      replies:[{key:'survival',text:t('elissaios.ask','What survived?'),answer:1},{text:t('elissaios.bye','Thank you, Elli.')}]}
+  ]},
+  // Fictional gallery staff. Museum visitor plan and English family brochure.
+  {place:'Museum of Modern Greek Culture',lat:37.9753608,lon:23.7248683,building:'w1553268575',people:[
+    {...guide('mnep_kyra','Kyra',t('mnep.educator','Museum educator'),-1.02,-2.66,'F',1.66,
+      '#b67750','bun','#312420','#8d4532',['glasses'],
+      t('mnep.birds','See the slender rods under those birds? A puppeteer moves them behind a bright screen. The audience sees the shadows.'),
+      t('mnep.more','This gallery brings together shadow theatre, festivals and the old coffeehouses.')),
+      floorBuilding:'w1553268575',floorId:'PT',facing:1.17,trim:'#d3b16b',
+      replies:[{key:'more',text:t('mnep.ask','What else was popular?'),answer:1},{text:t('mnep.bye','Thanks, Kyra.')}]}
+  ]},
+  {place:'Museum of Modern Greek Culture · Working lives',lat:37.9752148,lon:23.7248844,building:'w711636958',people:[
+    {...guide('mnep_aris','Aris',t('mnep.craft','Toolmaker'),1.19,4.16,'M',1.73,
+      '#cc915f','short','#42302b','#2a635c',[],
+      t('mnep.pitchfork','Look for the fork with five tines. The spaces between them let loose soil fall away as you lift the straw.')),
+      floorBuilding:'w711636958',floorId:'PT',facing:3.14,trim:'#b8bfa9'}
+  ]},
+  // Fictional local guide. Archaeological Bulletin 26 (1971), pp.63–64, and EFA 21238.
+  {place:'Ruined Church of Saint Thomas',lat:37.975323,lon:23.724734,building:'n10261377109',people:[
+    {...guide('thomas_dafni','Dafni',t('thomas.guide','Local historian'),-2.84,1.07,'F',1.65,
+      '#b07751','bun','#392f23','#405970',['satchel'],
+      t('thomas.older','The mosaic under the nave belonged to an earlier building. The first basilica was built over it.'),
+      t('thomas.arc','Look beyond the middle curve. The wider arc underneath belonged to an earlier sanctuary.')),
+      floorBuilding:'n10261377109',floorId:'PT',facing:-2,trim:'#be995e',
+      replies:[{key:'arc',text:t('thomas.ask','Why are there two curves?'),answer:1},{text:t('thomas.bye','Thanks, Dafni.')}]}
+  ]},
   // Fictional docent by the nave, clear of the east oratory and west doors.
   // Municipal museum: https://sangimignanomusei.it/luogo/chiesa-di-san-lorenzo-in-ponte/
   {place:'San Lorenzo in Ponte',lat:43.467608689292135,lon:11.04513460021045,building:'w182516432',people:[

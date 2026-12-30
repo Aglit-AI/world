@@ -447,6 +447,54 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
   campusSpirit(student,circuit,frame);
   installSproulSigns();
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
+  // Mining Circle's outer footway, campus.json (© OpenStreetMap
+  // contributors, ODbL). Leave the pool steps free for art visitors.
+  const mining=circuit([[102.5,-181.7],[101.6,-188.6],[98.8,-195],[94.2,-201],
+    [88.3,-205.6],[81.4,-208.6],[73.9,-209.7],[66.5,-208.9],[57.9,-205.3],
+    [51,-199.2],[46.3,-191.3],[44.3,-182.3],[45.3,-173.1],[47.4,-167.5],
+    [50.7,-162.5],[54.9,-158.3],[59.9,-155],[65.4,-152.8],[71.4,-151.8],
+    [76.6,-151.9],[81.6,-152.9],[87.5,-155.3],[92.8,-159],[97,-163.8],
+    [100.2,-169.3],[102,-175.4]]);
+  // https://dac.berkeley.edu/wayfinding/campus-buildings/stanley-hall
+  // https://news.berkeley.edu/2013/07/11/an-illusion-floats-on-mining-circle-pool/
+  student('Yuna','Berkeley student','walk',102.5,-181.7,0,'#b85435','ponytail',['satchel'],
+    [studentText('cal.walk.yuna.1','I keep trying to sketch the rings in the pool. Every time the wind picks up, the reflections change.')],0,
+    {route:mining,base:'F',ownDialogue:true,place:'Hearst Mining Circle',search:'Yuna · Hearst Mining Circle'});
+  student('Corin','Berkeley student','walk',44.3,-182.3,0,'#256660','curly',['backpack'],
+    [studentText('cal.walk.corin.1','Heading to Stanley? The entrance faces the pool. The ramp is just south of the stairs.')],86,
+    {route:mining,base:'M',ownDialogue:true,place:'Hearst Mining Circle',search:'Corin · Hearst Mining Circle'});
+  // Dwinelle to the Alumni House junction, campus.json footway.
+  // Centre the single walker between the rails. ground() applies deck lift.
+  const fork=pairedWalk([[-263.2,205.3],[-261,214.1],[-260.5,217.1],
+    [-259.3,228.7],[-258.4,237.4],[-257.7,242.9]],clock(),'Strawberry Creek, UC Berkeley');
+  student('Renata','Berkeley student','walk',-263.2,205.3,0,'#346778','braid',['backpack'],
+    [studentText('cal.walk.renata.1','I take this bridge after class. Turn west on the far bank and the creek path takes you toward Alumni House.')],-10,
+    {...fork(.1),base:'F',search:'Renata · Strawberry Creek'});
+  // West gym footway, campus.json. Keep the entry apron clear.
+  // https://pe.berkeley.edu/rentals/hearst-memorial-gymnasium-north-pool-deck
+  const gymWalk=pairedWalk([[18.5,264],[21.3,272.9],[24.4,283.1],[32.1,308.3],
+    [35,317.7],[39.7,332.8]],clock(),'Hearst Memorial Gymnasium');
+  student('Tobin','Berkeley student','walk',24.4,283.1,0,'#2a697c','curly',['backpack'],
+    [studentText('cal.walk.tobin.1','You can see the Campanile from the north pool deck. I use it to check the time between laps.')],-21,
+    {...gymWalk(-.45),base:'M',search:'Tobin · Hearst Gym'});
+  // Scenic Avenue to the library apron. Stay back from the live doors.
+  // https://gtu.edu/academics/flora-lamson-hewlett-library
+  const libraryWalk=pairedWalk([[-388.4,-381.6],[-380.4,-382.8]],clock(),'Scenic Avenue');
+  student('Nell','Library visitor','walk',-388.4,-381.6,0,'#885043','bun',['satchel'],
+    [studentText('cal.walk.nell.1','The skylight inspired the Graduate Theological Union logo. Now I see it every time I pick up a library book.')],-3,
+    {...libraryWalk(.6),base:'F',search:'Nell · Hewlett Library'});
+  // South sidewalk of Virginia Street, west of the Euclid 65 stop.
+  // https://www.actransit.org/stop/55314
+  const virginiaWalk=pairedWalk([[-357,-614.8],[-337,-618],[-331,-619]],clock(),'Virginia Street');
+  student('Orla','Northside commuter','walk',-337,-618,0,'#bb6333','curly',['backpack'],
+    [studentText('cal.walk.orla.1','I catch the 65 downtown. Turn right at Euclid and the stop is just past the corner.')],-12,
+    {...virginiaWalk(.5),base:'F',search:'Orla · Virginia Street'});
+  // West sidewalk between the Ridge crossing and the Euclid sandwich counter.
+  // https://www.ghebanhmirolls.com/
+  const euclidWalk=pairedWalk([[-226.6,-428],[-224,-412.6]],clock(),'Euclid Avenue');
+  student('Luz','Northside student','walk',-226,-425,0,'#40756c','bun',['satchel'],
+    [studentText('cal.walk.luz.1','My study group meets outside The Campus Store. I usually sneak next door for a bánh mì and coffee first.')],-5,
+    {...euclidWalk(.5),base:'F',search:'Luz · Euclid Avenue'});
   return {
     follow,arrive,resetBerth,
     // Keep fixed destinations on the map without exposing student positions.

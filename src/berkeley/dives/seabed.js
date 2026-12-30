@@ -13,10 +13,11 @@ export function seabedWindow(T,site,bottom,reef){
   const ledge=['epr','davidson','kelp','lostcity'].includes(site.dive);
   const [lat,lon]=site.loc;
   const east=lon*111195*Math.cos(lat*Math.PI/180),south=-lat*111195;
-  let left,top;
+  let left,top,version;
   function center(x,z){
     const a=Math.round(x/14)*14-width/2,b=Math.round(z/14)*14-width/2;
-    if(a===left&&b===top)return;
+    if(a===left&&b===top&&version===site.inland?.version)return;
+    version=site.inland?.version;
     left=a;top=b;
     for(let j=0;j<=side;j++)for(let i=0;i<=side;i++){
       const px=a+i*step,pz=b+j*step,k=i+j*stride,d=bottom(px,pz);

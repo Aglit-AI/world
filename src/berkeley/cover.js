@@ -183,9 +183,12 @@ export function coverBuilder(x0,z0,span,packIce=false,tileId){
       return;
     }
     if(kind==='water'){
-      const type=tags.class;
+      // Some providers use a generic water class and put the body type
+      // in a separate tag. Do not infer open water from a wetland alone.
+      const type=tags.water||tags.class;
       waterNames.set(paths,tags.name||tags['name:en']);
-      waters.set(paths,/^(ocean|sea)$/.test(type)?'ocean':/^(river|canal|stream)$/.test(type)?'stream':/^(lake|reservoir|pond)$/.test(type)?'lake':null);
+      waters.set(paths,/^(ocean|sea)$/.test(type)?'ocean':/^(river|riverbank|canal|stream|ditch|drain)$/.test(type)?'stream':
+        /^(lake|reservoir|pond|oxbow|lagoon|basin|water)$/.test(type)||(!type&&layer==='water')?'lake':null);
     }
     if(kind)layers[ids.indexOf(kind)].push(paths);
   }

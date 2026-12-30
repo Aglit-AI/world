@@ -31,7 +31,9 @@ const plans=[
   // https://polisci.berkeley.edu/political-science-cal
   // https://ofew.berkeley.edu/your-first-week-senate-faculty-member
   [0,'Dwinelle Hall',-246.2,149.3,37,27,[9,20],3.6,3.7,'triple',0xe8e0ce,0xb06346],
-  [4,'Hearst Memorial Gymnasium',80.3,274.1,30,20,[6],5.45,6.1,'grille',0xeee6d6,0x998478],
+  // West entrance, estimated on the survey return south of the joint.
+  // https://odac.berkeley.edu/wayfinding/campus-buildings/hearst-memorial-gymnasium
+  [4,'Hearst Memorial Gymnasium',80.3,274.1,30,29,[],5.45,6.1,'grille',0xeee6d6,0x998478],
   [6,'Bauer Wurster Hall',267.2,164.9,38,4,[0],4.3,3.9,'brise',0xb1ada3,0x838282],
   [7,'Social Sciences Building',-11,215.8,25,9,[13,23],3.65,3.85,'sash',0xe2d5bc,0xa6563d],
   [24,'California Hall',-223.1,19.6,5,1,[0],3.74,4.65,'lintel',0xd4ccba,0xb95239],
@@ -220,7 +222,8 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
   // The west path reaches the joint between segments 1 and 2, not the
   // midpoint of segment 1. The visitor module owns that portal and south.
   const cal=id===24&&b.californiaVisitor;
-  const primary=i===p.main,door=!cal&&(primary||p.side.includes(i));
+  const east=id===4&&i===13&&b.gymEast;
+  const primary=i===p.main,door=!cal&&(primary||east||p.side.includes(i));
   const classic=['stone','mining','grille','lintel','garden','triple','sash'].includes(k);
   const timber=['logs','portico','craft','shingle'].includes(k);
   const frame=timber?oak:k==='haas'?0x355552:classic?bronze:iron;
@@ -238,7 +241,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
   if(portal){
     const [X,,Z]=at(0,0,0);
     const h=Math.min(2.6,H-.85);
-    if(!primary||!b.arrivalDoor){
+    if(!east&&(!primary||!b.arrivalDoor)){
       b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
       const count=triple?3:k==='auditorium'&&width>4?2:1;
       const span=width/count;

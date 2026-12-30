@@ -3,6 +3,8 @@ name: world-district
 description: Epicenter Expansion Skill. Improve an existing area in World from images, mapped footprints, grade, architecture and local species. Use for campus, city, road, terrain, landmark, wildlife or Lucas report work around every registered place.
 ---
 
+**Route assignments.** Follow [connected building batches](CONNECTED-BATCHES.md). Share research across three to five adjacent sites, preserve local exceptions and verify each property independently.
+
 **First priority for every building — working glass and entrances.** Apply this to new builds, revisits, batch assignments and reviews. For area repairs such as Pyongyang’s Mansudae approach (North Korea), check each building with its original owner. Fix failed sightlines and blocked thresholds before decorative work. Keep required source checks, ownership and QA holds in force.
 
 - Always model actual glazing as glass, including windows, curtain walls, sidelights, transoms and glazed door leaves. Use the shared glass material on separate panes and record each component in `materials.json`. A tag alone, a painted rectangle or a reflection texture is insufficient. Cut through opaque backing behind clear panes and show real room depth. Preserve documented tint, frosting, opaque panels and solid doors. Record real-world access privately without locking playable rooms. Flag uncertain materials for review.
@@ -14,6 +16,17 @@ Use the [internal building coverage rubric](COVERAGE.md) for every building revi
 **Whole-building coverage (Allen, 2026-12-28).** Build every floor, room and connection, including private, restricted, staff, service, mechanical, basement and roof spaces. Infer missing layouts from the best available evidence. Include them in playable geometry and both maps with normal room names. Keep sources, confidence and real-world access information internal. Never omit, lock, add warnings or show Estimated or Plan Only because a space is private or inferred. Public route checks are a subset of coverage. Recheck earlier public-only passes as partial. Verify gameplay and factual accuracy separately.
 
 # Epicenter Expansion Skill
+
+[Proposed artist-led pilot](ARTIST-PILOT.md) compares coordination costs while preserving the coverage rubric. It is inactive and does not change current assignments.
+
+## Shared water
+
+For new, resumed and delegated work near water, use the [Water object](../../src/berkeley/inlandWater.js) exposed by [World](../../src/berkeley/real.js). Preserve handmade sites and use the same mapped banks or channel sections for rendering, map coverage, terrain and contact. Extend shared coverage through its owner when a site is missing. Avoid duplicate planes, invisible floors and private movement or splash rules.
+
+- Query `G.sys.real.water.at(worldX, worldZ)` in World metres. Convert district coordinates first. A missing column means no registered water here. A column with `depth === null` has unknown depth. `depthAt(x,z)` alone cannot distinguish those cases.
+- Read `surface` and `bottom` as elevations and `depth` as metres down from the surface. Keep `depthSource` values `survey`, `marine-grid`, `inferred` and `missing` distinct. Never label inferred depth as measured or use a marine grid to fill inland gaps.
+- Use `water.contact(x,z,feetY)` for surface effects at the local water height. Reuse the existing wade, swim and dive controls and respect `canSwim`, `canDive` and controller support checks. Water below a bridge must remain accessible while the deck stays dry.
+- On World Dev Solo compare the visible banks and map on arrival and after loading. Check footstep ripples in shallows, swim and dive where allowed, surface and walk out. Where relevant cross the deck and swim below. Record gaps with coordinates, depth source and Dev revision in the existing handoff.
 
 ## Living streets and floor plans at every tier
 

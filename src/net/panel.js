@@ -292,7 +292,9 @@ function suggestNearby(input) {
   if (!match) return;
   const prefix = match[3].toLowerCase();
   const seen = new Set();
-  for (const { name } of nearbyPeople()) {
+  const people = nearbyPeople();
+  if (!match[1].trim() && localAgentEnabled()) people.unshift({ name: 'Aglit' });
+  for (const { name } of people) {
     if (!name.toLowerCase().startsWith(prefix) || seen.has(name)) continue;
     seen.add(name);
     const pick = button('@' + name, 'quiet', () => {
@@ -333,7 +335,82 @@ async function askNeighbor(input, direct) {
   }
 }
 
+let agentRequest = null;
+const sharedAgent = location.origin === 'https://world.dev.aglit.ai' &&
+  !!document.getElementById('dev-version');
+function localAgentEnabled() {
+  if (sharedAgent) return true;
+  return window === window.top && location.hostname === 'localhost' && location.protocol === 'http:' &&
+    !!document.querySelector('#dev-version[data-local-agent]');
+}
+
+async function askAgent(input, message) {
+  if (!message || agentRequest) return;
+  const request = agentRequest = new AbortController();
+  let label;
+  try {
+    const camera = G.sys.space?.camera ?? G.three.camera;
+    const place = locationForFeedback(G);
+    const view = {
+      place, map: sharedView(G),
+      // Space renders relative to the observer. Supply its simulation coordinates in km.
+      position: G.sys.space ? [place.x, place.y, place.z] :
+        camera.getWorldPosition(camera.position.clone()).toArray(),
+      direction: camera.getWorldDirection(camera.position.clone()).toArray(),
+      fov: camera.fov, aspect: camera.aspect,
+      version: document.getElementById('dev-version').dataset.revision || import.meta.url.split('/v/')[1]?.split('/')[0]
+    };
+    input.value = '';
+    closeTalk();
+    const response = await fetch('/dev/aglit', {
+      credentials: 'same-origin', referrerPolicy: 'no-referrer',
+      method: 'POST', signal: request.signal, redirect: 'error',
+      headers: { 'Content-Type': 'application/json', 'X-World-Agent': '1' },
+      body: JSON.stringify({ message, view })
+    });
+    if ([401,403,409,502].includes(response.status)) {
+      if (!input.value) input.value = '@aglit ' + message;
+      if (response.status === 401) return line('Sign in to World Dev to message Aglit.');
+      if (response.status === 403) return line('The World Dev host has disabled Aglit chat.');
+      if (response.status === 502) return line('The Staging connection failed. Check Aglit before retrying.');
+      return line('Aglit is still working on another request.');
+    }
+    if (!response.ok || !response.body) throw Error();
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done || request.signal.aborted) throw Error();
+      buffer += value;
+      const rows = buffer.split('\n');
+      buffer = rows.pop();
+      for (const row of rows) {
+        const event = JSON.parse(row);
+        if (event.final && label) {
+          label.textContent = chatText('chat.agentFinal', 'Aglit · Final reply') + ': ';
+          showHistory();
+          return;
+        }
+        if (typeof event.text !== 'string') throw Error();
+        label = el('b', 'net-mention', 'Aglit: ');
+        push(el('div', 'net-private', null, [label, document.createTextNode(event.text)]));
+      }
+    }
+  } catch {
+    if (sharedAgent && !request.signal.aborted && !label) {
+      line('Couldn’t confirm delivery. Check your Staging chat before retrying.');
+    } else if (!request.signal.aborted) line(chatText('chat.agentError', 'Couldn’t confirm the reply. Check Aglit before resending.'));
+  } finally {
+    request.abort();
+    if (agentRequest === request) agentRequest = null;
+    syncSendButton();
+  }
+}
+
 function draftRecipient(text) {
+  if (heldDraft === null && /^@aglit(?=$|[\s,:])/i.test(text.trim()) && localAgentEnabled()) {
+    return { agent: true, name: 'Aglit', body: text.trim().slice(6).replace(/^[,:]?\s*/, '') };
+  }
   const normalized = text.trim().replace(/\s+/g, ' ');
   const recipient = mention(normalized);
   // Tagged players and Lucas always keep their existing routes.
@@ -368,10 +445,25 @@ function syncSendButton() {
   const send = talk.querySelector('.net-send');
   const text = talk.firstChild.value.trim();
   const to = draftRecipient(text);
-  send.disabled = !text || ((to?.guide || to?.npc) && !to.body);
+  send.disabled = !text || (to?.agent && (!to.body || !!agentRequest)) || ((to?.guide || to?.npc) && !to.body);
   return send;
 }
+let agentHintSend = null, bearingDirection;
+function updateAgentHint(send) {
+  let hint = chatText('chat.agentHint', 'Private to Aglit · Includes your game location and camera view');
+  const camera = G.three?.camera;
+  if (!G.sys.space && camera) {
+    const { x, z } = camera.getWorldDirection(bearingDirection ??= camera.position.clone());
+    if (Math.hypot(x, z) > 1e-6) {
+      const degrees = Math.round(Math.atan2(x, -z) * 180 / Math.PI);
+      hint += ' · ' + String((degrees + 360) % 360).padStart(3, '0') + '°';
+    }
+  }
+  if (send.title !== hint) send.title = hint;
+  if (talk.lastChild.textContent !== hint) talk.lastChild.textContent = hint;
+}
 function aim() {
+  agentHintSend = null;
   const input = talk.firstChild, direct = draftRecipient(input.value);
   const live = net.live && net.status === 'on', guest = live && !net.canBroadcast;
   suggestNearby(input);
@@ -392,6 +484,11 @@ function aim() {
       : reportPlace || direct?.guide && heldDraft === null
         ? 'Private feedback to the World team · Includes your game location'
         : 'Private to Lucas');
+    return;
+  }
+  if (direct?.agent) {
+    agentHintSend = send;
+    updateAgentHint(send);
     return;
   }
   if (direct?.npc) {
@@ -467,6 +564,7 @@ function sendText() {
     if (direct) return line('Only Lucas can reply here. Close this box to message a player.');
     return guideQuestion(input, input.value.trim());
   }
+  if (direct?.agent) return askAgent(input, direct.body);
   if (direct?.npc) return askNeighbor(input, direct);
   if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat.'));
   if (!direct && net.live && !net.canBroadcast) {
@@ -558,6 +656,8 @@ export function refresh() {
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
+    agentRequest?.abort();
+    agentRequest = null;
     nearbyRequest?.abort();
     nearbyRequest = null;
     G.sys.talk?.resetNearby();
@@ -869,6 +969,7 @@ const updateArrival = arrivalChat(G, text => {
 });
 let welcomed = false;
 export function update(dt) {
+  if (composing && agentHintSend) updateAgentHint(agentHintSend);
   if (G.mode === 'title') welcomed = false;
   if (!welcomed && G.mode === 'play' && !G.sys.enteringWorld && !G.uiHold &&
       !talk.hidden && !document.hidden && !G.sys.real?.capturePreview) {

@@ -682,6 +682,9 @@ export function arrivals(frame,roads,list,points,show,feet){
     let best=null,score=Infinity;
     function consider(name,id,d,r,penalty=0){
       if(frame.home&&undergroundName(name))return;
+      // The gate's major POI radius reaches Geunjeongjeon's south
+      // porch. Keep its arrival cue near the passage on either side.
+      if(d>12&&/^(사정문|Sajeongmun(?: Gate)?)$/i.test(name))return;
       if(d>r||id===candidate?.id||id===displayed?.id||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
       if(d+penalty<score){score=d+penalty;best={name,id,x,z,r}}
     }

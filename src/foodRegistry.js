@@ -4,6 +4,8 @@ import {families,recipe,recipes,words,baseFoods} from './foodCatalog.js';
 import {t} from './i18n.js';
 
 const labels={
+  popcorn:['Popcorn','popcorn/plain/none'],
+  cornDog:['Corn dog','corn-dog/plain/none'],
   cheese:['Cheese slice','pizza'],
   pepperoni:['Pepperoni slice','pepperoni'],
   veggie:['Veggie slice','veggie'],

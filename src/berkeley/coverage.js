@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 import {roofTiles} from './roofTiles.js';
 import {undergroundName} from './campusMap.js';
 import {t} from '../i18n.js';
@@ -115,7 +116,8 @@ export function supplement(frame,refresh){
     return ways;
   }
   function enrich(h){
-    if(h.detailTier===1||h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
+    if(preserved(h)||h.authored||h.reviewedShell||h.edited||h.profile||h.styleInfo||h.coverageTier===2||
+       h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
        h.surveyHeight||h.size<12||h.rim.length!==1||h.rim[0].length>64)return h;
     let match;
     for(let i=Math.floor((h.x-1)/32);i<=Math.floor((h.x+1)/32);i++)

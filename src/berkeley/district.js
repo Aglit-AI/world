@@ -12,9 +12,11 @@ import {wallWithGlass} from './glassOpenings.js';
 import {creekHost,creekEdge} from './creeksideEast.js';
 import {preserved} from './handmade.js';
 import {universityPark} from './usc.js';
-import {scenicHost,scenicEdge} from './hewlettScenic.js';
+import {scenicHost,scenicEdge,scenicFinish} from './hewlettScenic.js';
 import {universitySetback,universityPortal} from './university1995.js';
 import {californiaHall} from './californiaHall.js';
+import {gymPools} from './gymPools.js';
+import {gymTerrace} from './gymTerrace.js';
 import {berkeleyStyle,berkeleyWall} from './berkeleyTen.js';
 import {durantStyle,durantHall} from './durantArt.js';
 import {philosophyStyle,philosophyArt} from './philosophyArt.js';
@@ -114,7 +116,7 @@ export async function createDistrict(world,gl,fetchAsset,redraw,offset){
 // Load the optional renderer alongside the survey. Its data never gates Play.
 const localDev=!!offset&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
   !!document.getElementById('dev-version');
-const preview=localDev&&globalThis.worldPreview;
+const preview=(localDev||(offset&&globalThis.worldPreview?.sharedPreview))&&globalThis.worldPreview;
 const {
   buildingStyle,windowRows,facade,streetfront,measuredShell,wallFinish,
   palette,heritage,heritageRoof,heritageWall,hallRoof,hallWall,
@@ -323,6 +325,14 @@ for(const point of points){
   // Preserve the searchable point, but never project it onto a street wall.
   // https://bds.berkeley.edu/vlsb/rental
   if(listing?.node===4121837397)continue;
+  // The address point at 1804 Euclid has no trade tags in places.json.
+  // Preserve the adjacent GHÉ counter at 1814 and the existing search point.
+  // https://www.loc8nearme.com/california/berkeley/campus-store/2355926/
+  if(!listing&&name==='The Campus Store'&&Math.hypot(x+230.4,z+424.9)<1){
+    const host=surfaceHalls.find(h=>Math.hypot(h.x+243.1,h.z+416.6)<1);
+    if(host)tenant(host,{x,z,name,kind:'market',style:'convenience'});
+    continue;
+  }
   const kind=listing?(listing.amenity==='cafe'?'cafe':'restaurant'):null;
   const style=listing?.amenity==='ice_cream'?'ice_cream':listing?.cuisine?.split(';')[0];
   const theme=recipe(kind,style,name);if(!theme)continue;
@@ -401,6 +411,14 @@ for(const h of list){
     }
   }
   if(h.styleInfo?.spec?.[0]==='wheeler')h.front=wheelerFront(h.rim[0]);
+  if(h.styleInfo?.berkeley?.slot===4&&h.arrivalDoor){
+    h.detailTier=1;
+    // The signed east entrance faces the service walk. Estimate its
+    // station on the long recessed face, keeping west as the main arrival.
+    h.gymEast=campusArrival(h,h.styleInfo,ground,true);
+    gymTerrace(city,h,ground,offset);
+    city.userData.gymPools=gymPools(city,h,ground);
+  }
   if(h.styleInfo?.durant){h.detailTier=1;h.protected=true}
   if(offset&&h.styleInfo?.berkeley?.slot===24&&!h.campusArt&&!h.model&&!h.authored&&!h.protected&&!h.outlets?.length){
     h.detailTier=1;h.protected=true;h.californiaVisitor=true;
@@ -414,7 +432,7 @@ for(const h of list){
 let live=null,visualOnly=false,field=null;
 if(facadeModule){
   try{
-    const {liveFacades}=localDev?await facadeModule:
+    const {liveFacades}=preview?await facadeModule:
       await Promise.race([facadeModule,new Promise(resolve=>setTimeout(()=>resolve({}),800))]);
     const hud=localDev?(await hudModule).modelHud:null;
     if(liveFacades)live=liveFacades(list,styles,architecture,(source,staged)=>{
@@ -1020,6 +1038,19 @@ for(const original of source){
   const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
   const civic=['library','museum','school'].includes(b.kind);
   const outlets=b.townsend?[]:b.outlets||[];
+  // Seoul's Bukchon guide (2024, p.52) shows charcoal giwa. Only
+  // replace an unsupported stock roof choice in the Gahoe walking core.
+  // No identification of individual houses as hanok, no facade override.
+  const bukchon=home&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&!reviewed&&!academic&&!preserved(b)&&
+    !b.campusArt&&!b.authored&&!b.model&&!b.part&&!b.profile&&!b.edited&&!b.tiered&&
+    !b.east&&!b.kind&&!b.name&&!b.levels&&!b.styleInfo&&!b.surveyHeight&&
+    !b.tile&&!b.nearTile&&!b.roofPhoto&&!b.roofEvidence&&!b.roofWarm&&!b.paletteTile&&
+    !b.metadata?.architecture&&!b.metadata?.roofMaterial&&!b.metadata?.roofShape&&
+    !b.metadata?.use&&!b.shape&&!b.roofHeight&&!b.pitchedRoof&&!b.fittings?.length&&
+    !b.streetscape?.roof&&!b.streetscape?.roofTone&&!b.streetscape?.flat&&
+    b.unknown&&b.size>=38&&b.size<320&&b.height<=8&&b.rim.length===1&&
+    (b.detailTier==null||b.detailTier===4)&&(b.coverageTier==null||b.coverageTier===4)&&
+    geoCoords&&(([lat,lon])=>lat>37.5829&&lat<37.5842&&lon>126.983&&lon<126.98555)(geoCoords(b.x,b.z));
   const simplePart=b.part||index<0&&!b.model&&b.size<10&&!b.outlets?.length;
   b.heritage=index<0&&!simplePart&&!b.east&&!b.campusArt?heritage(b):null;
   let gallery;
@@ -1058,7 +1089,7 @@ for(const original of source){
   const flank=index<0&&!simplePart&&!gallery&&!reviewed&&!academic&&!preserved(b)&&
     (!generated||generated.estimated)&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&inariHome(b);
   let form=index<0&&!simplePart&&!gallery&&!reviewed&&!generated&&!academic&&!preserved(b)&&
-    !hasPlan(b)&&streetRoof(b,mode,flank?undefined:look.roofHint);
+    !hasPlan(b)&&streetRoof(b,mode,bukchon?'hip':flank?undefined:look.roofHint);
   // Only the stepped JR range may prefer the triangulated ridge to
   // procedural wings. Keep the wing fallback if the rise cannot fit.
   const wrapJR=flank?.wrapReturn&&home&&mode==='simple'&&!generated;
@@ -1080,6 +1111,10 @@ for(const original of source){
       if(rise>=.45&&rows(h-rise)===rows(h))form={...roof,rise};
     }
   }
+  // A rectangular fit can use a low hip. Leave concave footprints
+  // on their true perimeter rather than extruding speculative gable wings.
+  if(bukchon&&!generated&&!b.heritage&&!form&&mode==='simple'&&b.rim[0].length>4)mode='flat';
+  if(bukchon&&!form?.slope&&form?.kind==='hip')form={...form,rise:Math.min(form.rise,form.d*.32)};
   if(form)mode=form.kind==='flat'?'flat':'street';
   if(home&&mode==='simple'&&!b.shape&&!b.roofHeight&&!b.profile&&!b.campusArt&&
      !b.authored&&!reviewed&&rim.length===1&&!roofs.coversHome(b))mode='flat';
@@ -1129,7 +1164,7 @@ for(const original of source){
     index<0&&!simplePart&&pref.design==='auto'&&!hasPlan(b)&&look.districtStyle;
   const localPaint=regional?.shellOnly?undefined:regional||stockStyle||undefined;
   const coat=surveyed?surveyed.wall:b.colour||b.east?.wall||regional?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
-  const tile=surveyed?surveyed.roof:pref.tiles||b.tile||b.roofPhoto?.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||regional?.tile||fittedTile(look,b.seed,mode==='flat'||form?.kind==='setback')||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
+  const tile=surveyed?surveyed.roof:pref.tiles||b.tile||b.roofPhoto?.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||(bukchon&&!surveyed&&!b.heritage?['#52575b','#595c60','#64666a','#555960'][style]:null)||regional?.tile||fittedTile(look,b.seed,mode==='flat'||form?.kind==='setback')||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
   const frame=regional?.frame||look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
   const finish=surveyed?.finish??localPaint?.finish??wallFinish(b,academic,index>=0&&survey.attributes?.[b.name]),startShell=g.v.length/3;
@@ -1243,6 +1278,11 @@ for(const original of source){
     }
   }
   const arrival=reviewed?.arrivalDoor||((automaticDesign||b.campusArt?.edgeHall)&&b.arrivalDoor);
+  const gymEast=arrival&&b.gymEast;
+  if(gymEast){
+    b.doors.push(gymEast);
+    if(!visualOnly)mountArrival(gymEast,parent,offset,offset&&(parent.userData.climb??=createStore()));
+  }
   if(arrival){
     b.doors.push(arrival);
     if(!visualOnly)mountArrival(arrival,parent,offset,offset&&(parent.userData.climb??=createStore()));
@@ -1288,7 +1328,7 @@ for(const original of source){
     }else for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       if(shell?.returns.has(n))continue;
-      const portal=arrival||(n===2||n===3?b.physicsDoors?.[0]:n===12||n===13?b.physicsDoors?.[1]:null);
+      const portal=gymEast&&n===13?gymEast:arrival||(n===2||n===3?b.physicsDoors?.[0]:n===12||n===13?b.physicsDoors?.[1]:null);
       if(portal&&ring===rim[0]){
         const {x:a,z:c,nx,nz,w,lo,hi}=portal.cut;
         const dx=u-x,dz=v-z,len=Math.hypot(dx,dz);
@@ -1415,6 +1455,7 @@ for(const original of source){
   // Project each aperture onto each actual segment, not its nearest midpoint.
   const southCuts=academic?.berkeley?.kind==='mining'?[]:null;
   if(arrival)openings.push(arrival.cut);
+  if(gymEast)openings.push(gymEast.cut);
   if(valleyEntry)openings.push(...valleyEntry.holes);
   if(glade)openings.push(glade.opening);
   if(cal)openings.push(...cal.holes);
@@ -1698,6 +1739,13 @@ for(const original of source){
           if(!scenic&&!academic.spec)entry.glazedEntry=true;
           if(scenic&&nx<-.95)Object.assign(entry,{id:'hewlett-scenic-r2',y,estimated:true,primary:true});
           b.doors.push(entry);
+          if(scenic){
+            scenicFinish(at,l,y,width);
+            signs.push({name:'FLORA LAMSON HEWLETT LIBRARY',engraved:true,light:true,
+              theme:{tint:'#19364e'},plaque:y+3.045,projection:.838,letterHeight:.32,
+              front:{a:entry.x,c:entry.z,nx,nz,l:width-.14}});
+            return;
+          }
           if(!b.name||academic.spec||b.front?.i!==i)return;
           signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
             front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
@@ -1898,6 +1946,32 @@ for(const original of source){
       w:2.34,lo:door.havilandSill,hi:door.havilandSill+2.78});
   }
   openPanes(g,paneStart,trimStart,boxStart,walls,glazedBay);
+  // Estimated window counters at 1804 and 1814 Euclid. Keep a clear
+  // central aisle and leave the shared shell and collision surfaces intact.
+  if(Math.hypot(b.x+243.1,b.z+416.6)<1)for(const shop of outlets){
+    const market=shop.name==='The Campus Store';
+    if(!market&&shop.listing?.node!==318886226)continue;
+    const {a,c,nx,nz,l,yaw}=shop.front,y=ground(a,c);
+    const width=Math.min(l-.6,7.4),span=width/2-.96;
+    if(span<1||shop.eave-y<3.6)continue;
+    const piece=(u,v,d,w,h,t,color)=>box(a+nz*u+nx*d,y+v,c-nx*u+nz*d,w,h,t,yaw,color);
+    const colors=market?['#b35d41','#daa451','#65967e','#eee1af']:['#f1dfae','#c78443','#e5b864'];
+    piece(0,.04,-1.25,width,.13,3.5,'#9e8068');
+    for(const side of [-1,1]){
+      const center=side*(.81+span/2);
+      piece(center,1.52,-.67,span,2.94,.22,market?'#334953':'#755447');
+      piece(center,.63,-.09,span,.87,1,market?'#435765':'#885038');
+      for(let j=0;j<(market?3:1);j++){
+        const v=1.1+j*.49;
+        piece(center,v,-.08,span,.09,1,'#eac48e');
+        for(let i=0;i<5;i++){
+          const h=market?.24+.07*((i+j)%3):.18;
+          piece(center+(i-2)*span*.19,v+.05+h/2,.09,span*.15,h,.3,colors[(i+j)%colors.length]);
+        }
+      }
+      if(!market)piece(center,2.14,-.48,span*.8,.73,.1,'#23443a');
+    }
+  }
   if(index<0&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&
      !surveyed&&!reviewed&&!simplePart&&!gallery&&!academic&&!temple&&!shrine&&!civic&&
      !outlets.length&&b.unknown&&b.size<=210&&b.size>=48)
@@ -2108,6 +2182,16 @@ if(court){
   court.draw(city,box,LANTERN,offset,city.userData.climb);
 }
 const garden={...data,trees,entries,treeFits,surveyTrees:survey.trees,onSteps,edgeGrassHalls:edgeShells};
+// Connect the west portal to the mapped path by Hearst Field Annex.
+const gym=list.find(h=>h.styleInfo?.berkeley?.slot===4);
+if(gym?.arrivalDoor){
+  const {arrivalDoor:west,gymEast:east}=gym;
+  garden.paths=[...data.paths,[4.3,[[west.x,west.z],[26.52,290.1]]]];
+  if(east)garden.paths.push([3.1,[[east.x,east.z],[134.5,249.7]]]);
+}
+// Scenic Avenue arrival. Project the existing doorway to the mapped
+// street, keeping the ornamental planting clear of its pedestrian link.
+if(list.some(scenicHost))garden.paths=[...garden.paths,[3.6,[[-377.7,-383.2],[-392.2,-381]]]];
 const slacklines=esplanade(city,garden,surface,offset);
   // Keep the indoor work at the recorded south wall, with the interaction
   // on the public approach. There is no painting on the exterior facade.
@@ -2147,7 +2231,8 @@ const m=pavementMaterial(T,halfColors);
 const towerGround=campanileSteps(city,ground,offset,garden,m);
 const gladeSill=doeHost?.entry.gladePair;
 const walkingGround=(x,z,treads=false)=>california?.walk(x,z)??campusGrade(x,z,treads);
-const campusGrade=(x,z,treads)=>gladeSill&&gladeSill.passage(x,z)?doeHost.landing:
+const campusGrade=(x,z,treads)=>frame.home&&city.userData.gymPools?.(x,z)?city.userData.gymPools(x,z).y:
+  gladeSill&&gladeSill.passage(x,z)?doeHost.landing:
   clinicHost?.entry?.gladePair?.passage(x,z)?clinicHost.landing:
   southHost?.entry.gladePair?.passage(x,z)?southHost.landing:
   engineeringHost?.entry.gladePair?.passage(x,z)?engineeringHost.landing:
@@ -2194,7 +2279,7 @@ function redrawHall(){
     architecture.add(...meshes);
     authored.set(b,{used,meshes});
     release(old.meshes);
-    swapped(preview,'hall',b.name,old.meshes[0]?.uuid,meshes[0].uuid,id);
+    swapped(preview,'hall',b.name,old.meshes[0]?.uuid,meshes[0].uuid,id,meshes);
     gl.shadowMap.needsUpdate=true;
   }catch(error){
     release(stage.children.slice());
@@ -2568,7 +2653,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
            :climbBox(a,b,width/2,depth/2,yaw,offset.y+lo,offset.y+top,kind,{material}));
        }
      }
-   }else recreation(site,{box,quad,tri,put:roofs.put,ground,inside});
+   }else recreation(site,{box,quad,tri,put:roofs.put,ground,inside,frame});
  }
  roadEnd?.(9);
  const shells=universityPark(houses.filter(h=>!frame.surveyCovers?.(h)),frame,inside)

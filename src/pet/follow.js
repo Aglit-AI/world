@@ -3,6 +3,7 @@
 // makeCompanion(look, host): a slime that keeps somebody company. host() -> { x, y, z, yaw, vx, vz, air, still, fight, slot? }: the hero of this
 // game, or a friend's figure. It has no body in the rules of the game: nothing can hit it, it blocks nobody and it does no damage.
 // =============================================================================
+import { solids } from '../climb/index.js';
 import { G, C, heightAt, slopeAt, inWorld } from '../core.js';
 import { buildSlime, makeTrail, SCALE } from './model.js';
 import { landing } from './landing.js';
@@ -43,15 +44,25 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     const t = G.focus; return !!(t && t.kind !== 'pet' && t.prompt !== 'Uplift' && Math.hypot(t.x - x, t.z - z) < room + 0.45);
   }
   /** Choose where to be: beside the hero as the camera sees it, on the side it is already on, on open ground. */
-  function choose(h) {
-    const ring = h.fight ? FACTS.fight : (FACTS.near + FACTS.far) / 2 * (0.85 + 0.15 * fig.look.size), cam = mine ? G.cam.yaw : h.yaw, now = Math.atan2(s.x - h.x, s.z - h.z); let best = 1e9, bx = 0, bz = 0;
+  function choose(h, joining = false) {
+    // A clear landing across a fence is still unreachable from the host.
+    function blocked(x,z) {
+      if (!joining || h.air) return false;
+      // Sample full wall widths, including the seams between glass panels.
+      const steps = Math.ceil(Math.hypot(x-h.x,z-h.z)/.12);
+      for(let i=1;i<=steps;i++){
+        if(solids.at(h.x+(x-h.x)*i/steps,h.z+(z-h.z)*i/steps,h.y+.32)) return true;
+      }
+      return false;
+    }
+    const ring = h.fight ? FACTS.fight : (FACTS.near + FACTS.far) / 2 * (0.85 + 0.15 * fig.look.size), cam = mine ? G.cam.yaw : h.yaw, now = Math.atan2(s.x - h.x, s.z - h.z); let best = 1e9, bx = h.x, bz = h.z;
     const roof=ledge(h.x,h.z,h)!==null;
     if(roof){bx=h.x;bz=h.z;best=20;}
     for (let i = 0; i < 16; i++) {
       const a = cam + i / 16 * TAU, r = ring * (i % 2 ? 1 : 0.9), x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r, beside = Math.abs(Math.sin(a - cam)), ahead = Math.cos(a - cam);
       if(roof&&ledge(x,z,h)===null)continue;
       let cost = (1 - beside) * 2.2 + Math.abs(wrap(a - now)) * 0.55 + (ahead < -0.1 ? 0.6 : 0); if (inWay(x, z, h)) cost += 6; if (!roof&&!free(x, z)) cost += 8; else if (Math.abs(rest(x, z) - h.y) > 1.6) cost += 4; if (wet(x, z)) cost += 1.5;
-      if (cost < best) { best = cost; bx = x; bz = z; }
+      if (cost < best && !blocked(x,z)) { best = cost; bx = x; bz = z; }
     }
     s.tx = bx; s.tz = bz; return best < 8;
   }
@@ -59,7 +70,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     fig, s, trail, hearts, get look() { return fig.look; },
     setLook(l) { const v = fig.setLook(l); trail.set(v.trail, v.body); return v; },
     /** Be beside the host at once, with a small pop. */
-    join(quiet) { impact.clear();peakLift=0;const h = host(); if (!h) return; s.x = h.x; s.z = h.z; choose(h); s.x = s.tx; s.z = s.tz; s.y = h.air ? h.y + 0.4 : (ledge(s.x,s.z,h)??rest(s.x, s.z)); s.vx = s.vz = 0; s.yaw = h.yaw; s.stuck = 0; s.float = h.air ? 1 : 0; s.pop = quiet ? 1 : 0; s.born = true; s.sit = 0; s.jump = 0; s.jumpV = 0; root.position.set(s.x, s.y, s.z); },
+    join(quiet) { impact.clear();peakLift=0;const h = host(); if (!h) return; s.x = h.x; s.z = h.z; choose(h, true); s.x = s.tx; s.z = s.tz; s.y = h.air ? h.y + 0.4 : (ledge(s.x,s.z,h)??rest(s.x, s.z)); s.vx = s.vz = 0; s.yaw = h.yaw; s.stuck = 0; s.float = h.air ? 1 : 0; s.pop = quiet ? 1 : 0; s.born = true; s.sit = 0; s.jump = 0; s.jumpV = 0; root.position.set(s.x, s.y, s.z); },
     mood(m, t) { s.mood = m; s.moodT = t; s.idle = 0; },
     jump(v = 3.6) { if (s.jump <= 0.01) s.jumpV = v; s.idle = 0; },
     /** A push on the jelly. */
@@ -89,7 +100,16 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
             if(ledge(x0,z0,h)===null){me.join(true);return;}
             nx=x0;nz=z0;s.vx=s.vz=0;s.tx=h.x;s.tz=h.z;s.think=0;
           }
-          if (s.moving && w && w.resolveCircle) { const q = w.resolveCircle(nx, nz, 0.3, _r, roof?h.y+.1:undefined) || _r; nx = q.x; nz = q.z; } s.x = nx; s.z = nz;
+          if (G.sys.real && !roof && !h.air && (nx !== x0 || nz !== z0)) {
+            // Sweep from the companion's own position, including the last
+            // coasting steps after arrival. An endpoint may be past a rail.
+            const q = solids.resolve(nx, nz, .3, rest(x0, z0) + .2, _r, s, true);
+            nx = q.x; nz = q.z;
+          } else if (s.moving && w && w.resolveCircle) {
+            const q = w.resolveCircle(nx, nz, .3, _r, roof ? h.y + .1 : undefined) || _r;
+            nx = q.x; nz = q.z;
+          }
+          s.x = nx; s.z = nz;
           // held up by a wall or a cliff: a moment of trying, then it is simply there
           if (s.moving && speed > 1 && Math.hypot(s.x - x0, s.z - z0) < speed * dt * 0.35) s.stuck += dt; else s.stuck = Math.max(0, s.stuck - dt); if (s.stuck > 0.7) { if (d > 4) { me.join(); return; } s.stuck = 0; s.moving = false; }
           const deck = ledge(s.x,s.z,h) ?? (h.y - heightAt(h.x, h.z) > 0.5 && d < 2.6 ? h.y : -99), ground = Math.max(rest(s.x, s.z), deck); s.y = s.float > 0.02 ? Math.max(ground, damp(s.y, ground, 7, dt)) : damp(s.y, ground, 26, dt);

@@ -1,3 +1,17 @@
+import {grizzlies} from './zooGulch.js';
+import {mountainBongos,peccaries} from './zooBongo.js';
+import {snowLeopard} from './zooSnowLeopard.js';
+import {gardenMotion} from './zooGarden.js';
+import {mandrills} from './zooMandrills.js';
+import {lions} from './zooLions.js';
+import {rhino} from './zooRhino.js';
+import {otterRiver} from './zooPools.js';
+import {lemurTroop} from './zooLemurs.js';
+import {flock} from './zooFarm.js';
+import {zooBurrows} from './zooBurrows.js';
+import {zooSavanna} from './zooSavanna.js';
+import {penguinIsland} from './penguinIsland.js';
+import {flamingoLake,eagleLake,mercedGrebes,mercedCoots} from './flamingoLake.js';
 import {buildingStory} from './guide.js';
 import {prepareTower,towerStory} from './monumentTalk.js';
 // Every query describes the simulated location, never the device's location.
@@ -44,6 +58,26 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
   let towerReady=false;
   let next=0,queryAt=0,callAt=0,last='',source=null;
   const facts=[],animals=new Map(),wildlife=preview?null:fauna(roads,ground,origin,blocked,root);
+  let basking=false;
+  const blackRhino=!preview&&root?rhino(frame,ground,root,true):null;
+  const garden=!preview&&root?gardenMotion(frame,ground,root):null;
+  const troop=!preview&&root?mandrills(frame,ground,root):null;
+  const leopard=!preview&&root?snowLeopard(frame,ground,root):null;
+  const pride=!preview&&root?lions(frame,ground,root):null;
+  const gauhati=!preview&&root?rhino(frame,ground,root):null;
+  const otters=!preview&&root?otterRiver(frame,ground,root):null;
+  const lemurs=!preview&&root?lemurTroop(frame,ground,root):null;
+  const farm=!preview&&root?flock(frame,ground,root):null;
+  const burrows=!preview&&root?zooBurrows(frame,ground,root):null;
+  const bears=!preview&&root?grizzlies(frame,ground,root):null;
+  const chaco=!preview&&root?peccaries(frame,ground,root):null;
+  const bongos=!preview&&root?mountainBongos(frame,ground,root):null;
+  const savanna=!preview&&root?zooSavanna(frame,ground,root):null;
+  const penguins=!preview&&root?penguinIsland(frame,ground,root):null;
+  const coots=!preview&&root?mercedCoots(frame,ground,root):null;
+  const merced=!preview&&root?mercedGrebes(frame,ground,root):null;
+  const eagle=!preview&&root?eagleLake(frame,ground,root):null;
+  const lake=!preview&&root?flamingoLake(frame,ground,root):null;
   const residents=preview?null:population(frame,roads,ground,origin,blocked,root);
   const noLiveAnimals=new Map();
   let animal,request,covered,lookupMonth,failed=false;
@@ -143,6 +177,30 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
   }
   function follow(x,z){
     const now=performance.now();
+    blackRhino?.follow(x,z,G.time.playSec);
+    garden?.follow(x,z,G.time.playSec);
+    troop?.follow(x,z,G.time.playSec);
+    leopard?.follow(x,z,G.time.playSec);
+    pride?.follow(x,z,G.time.playSec);
+    gauhati?.follow(x,z,G.time.playSec);
+    otters?.follow(x,z,G.time.playSec);
+    lemurs?.follow(x,z,G.time.playSec,basking);
+    farm?.follow(x,z,G.time.playSec);
+    burrows?.follow(x,z,G.time.playSec);
+    bears?.follow(x,z,G.time.playSec);
+    chaco?.follow(x,z,G.time.playSec);
+    bongos?.follow(x,z,G.time.playSec);
+    savanna?.follow(x,z,G.time.playSec);
+    penguins?.follow(x,z,G.time.playSec);
+    coots?.follow(x,z,G.time.playSec);
+    // November through March approximates the western grebe winter visit.
+    if(merced){
+      const month=Math.floor(G.sys.real?.climate?.monthPosition??new Date().getUTCMonth());
+      if(month>=10||month<=2)merced.follow(x,z,G.time.playSec);
+      else merced.reset();
+    }
+    eagle?.follow(x,z,G.time.playSec);
+    lake?.follow(x,z,G.time.playSec);
     const familiar=wildlife?.animate(x,z,G.time.playSec);
     const nearby=residents?.animate(x,z,G.time.playSec);
     animal=nearby&&(!familiar||(x-nearby.labelX)**2+(z-nearby.labelZ)**2<
@@ -154,6 +212,7 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const survey=residents?.update(x,z,lat,lon,onCampus,now);
     const live=survey===null||residents?.fallback;
     const sky=conditions(G.sys.real,G.time.hours);
+    basking=sky.altitude>8&&sky.rain===0;
     let supplement;
     if(!preview&&!live&&globalThis.DecompressionStream&&!navigator.connection?.saveData){
       // Keep one supplementary request. Rotate an underserved group only
@@ -203,5 +262,5 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     if(story?.url)source=story;
     return story?.text;
   }
-  return {follow,fact,hideFlights:residents?.hideFlights,nearPlants:visit=>residents?.nearPlants(visit),get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){residents?.reset();wildlife?.reset();animal=null;request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
+  return {follow,fact,hideFlights(){blackRhino?.hide();garden?.hide();troop?.hide();leopard?.hide();pride?.hide();gauhati?.hide();otters?.hide();lemurs?.hide();farm?.hide();burrows?.hide();bears?.hide();chaco?.hide();bongos?.hide();savanna?.hide();penguins?.hide();coots?.hide();merced?.hide();eagle?.hide();lake?.hide();residents?.hideFlights()},nearPlants:visit=>residents?.nearPlants(visit),get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){blackRhino?.reset();garden?.reset();troop?.reset();leopard?.reset();pride?.reset();gauhati?.reset();otters?.reset();lemurs?.reset();farm?.reset();burrows?.reset();bears?.reset();chaco?.reset();bongos?.reset();savanna?.reset();penguins?.reset();coots?.reset();merced?.reset();eagle?.reset();lake?.reset();residents?.reset();wildlife?.reset();animal=null;request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
 }

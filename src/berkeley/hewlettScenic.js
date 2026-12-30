@@ -11,6 +11,22 @@ export function scenicEdge(h,ring,i){
     Math.abs(Math.hypot(x-a,z-b)-43.5)<.2;
 }
 
+// Scenic elevation: timber panels, blue structure, pale fascia lettering.
+// https://api.drum.lib.umd.edu/server/api/core/bitstreams/1581926b-6a73-4fdb-a961-c8fc17180d9f/content#page=45
+// Spacing estimated around the existing glazed pair. Keep the sill clear.
+export function scenicFinish(at,length,y,width){
+  const center=length/2,blue='#244969';
+  at(center,y+3.045,width+.32,.57,blue,1.65);
+  at(center,y+3.39,width+.8,.12,'#beb6a9',2.08);
+  for(const side of [-1,1]){
+    at(center+side*(width/2-.16),y+1.36,.21,2.72,blue,1.49);
+    for(let j=0;j<7;j++){
+      const d=center+side*(1.36+j*.176);
+      at(d,y+1.39,.164,2.66,j%2?'#995636':'#ad6a41',1.08);
+    }
+  }
+}
+
 // https://www.gtu.edu/library/information/hours-and-directions checked 2026-12-27.
 // Berkeley building hours only. No access inferred from chat or SFTS hours.
 let pacific,lastMinute,open=false;

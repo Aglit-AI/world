@@ -38,7 +38,51 @@ const codeOf=p=>String(p.countrycode||p.country_code||countryCodes[p.country]||'
 const cityName=(name,code)=>name&&code?t('city.'+code+'.'+name,name):name;
 
 // Choose display names without changing feature IDs or physical street signs.
+const palaceLabels=new Map(Object.entries({
+  断虹桥:'Broken Rainbow Bridge',十八槐:'Eighteen Scholar Trees',慈宁宫花园:'Garden of the Palace of Compassion and Tranquility',
+  西华门:'West Prosperity Gate',东华门:'East Prosperity Gate',左翼门:'Left Wing Gate',右翼门:'Right Wing Gate',
+  半壁桥:'Banbi Bridge',冰窖:'Ice Cellar',冰窖咖啡店:'Ice Cellar Café',故宫餐厅:'Palace Museum Restaurant',
+  내소주방:'Naesojubang Royal Kitchen',아미산굴뚝:'Chimneys of Amisan',향원지:'Hyangwonji Pond',
+  '집옥재 일원':'Jibokjae Library Complex',대은암천:'Daeeunamcheon Stream',경회지:'Gyeonghoeji Pond',
+  경복궁역:'Gyeongbokgung Station',행각:'Haenggak Gallery',월대:'Woldae Terrace',
+  故宫博物院:'Palace Museum',紫禁城:'Forbidden City',故宫:'Forbidden City',体仁阁:'Tiren Pavilion',弘义阁:'Hongyi Pavilion',
+  贞度门:'Zhendu Gate',昭德门:'Zhaode Gate',太和门:'Gate of Supreme Harmony',太和殿:'Hall of Supreme Harmony',
+  中和殿:'Hall of Central Harmony',保和殿:'Hall of Preserving Harmony',中左门:'Central Left Gate',中右门:'Central Right Gate',
+  武英殿:'Hall of Martial Valor',文华殿:'Hall of Literary Glory',午门:'Meridian Gate',内金水河:'Inner Golden Water River',
+  内金水桥:'Inner Golden Water Bridges',金水河:'Golden Water River',乾清门:'Gate of Heavenly Purity',乾清宫:'Palace of Heavenly Purity',
+  坤宁宫:'Palace of Earthly Tranquility',交泰殿:'Hall of Union',御花园:'Imperial Garden',神武门:'Gate of Divine Prowess',
+  경복궁:'Gyeongbokgung Palace',근정전:'Geunjeongjeon Hall',근정문:'Geunjeongmun Gate',광화문:'Gwanghwamun Gate',
+  수정전:'Sujeongjeon Hall',경회루:'Gyeonghoeru Pavilion',사정전:'Sajeongjeon Hall',사정문:'Sajeongmun Gate',
+  흥례문:'Heungnyemun Gate',자선당:'Jaseondang Hall',비현각:'Bihyeongak Hall',동궁:'East Palace',교태전:'Gyotaejeon Hall',
+  강녕전:'Gangnyeongjeon Hall',영제교:'Yeongjegyo Bridge',금천:'Geumcheon Stream',향원정:'Hyangwonjeong Pavilion',
+  국립민속박물관:'National Folk Museum of Korea',국립고궁박물관:'National Palace Museum of Korea'
+}));
+// Supplemental palace POIs can bypass the vector tile name reader.
+// Translate only the atlas presentation, never the player's discovery ID.
+const courtNames=new Map(Object.entries({
+  'forbidden city':'Forbidden City',公共厕所:'Public toilets',纪念品商店:'Gift shop',珍宝馆售票处:'Treasure Gallery ticket office',
+  后左门:'Rear Left Gate',后右门:'Rear Right Gate',左翼门:'Left Wing Gate',右翼门:'Right Wing Gate',
+  右门:'Right Gate',左门:'Left Gate',月华门:'Moonlight Gate',日精门:'Sunlight Gate',
+  隆宗门:'Longzong Gate',景运门:'Jingyun Gate',履顺门:'Lüshun Gate',南群房:'South Range',
+  吉祥门:'Jixiang Gate',锡庆门:'Xiqing Gate',如意门:'Ruyi Gate',
+  寿安宫:'Palace of Longevity and Peace',钟表馆:'Clock and Watch Gallery',养心殿:'Hall of Mental Cultivation',
+  东六宫:'Six Eastern Palaces',西六宫:'Six Western Palaces',慈宁宫:'Palace of Compassion and Tranquility',
+  寿康宫:'Palace of Longevity and Health',奉先殿:'Hall of Ancestral Worship',宁寿宫:'Palace of Tranquil Longevity',
+  협생문:'Hyeopsaengmun Gate',용성문:'Yongseongmun Gate',영추문:'Yeongchumun Gate',건춘문:'Geonchunmun Gate',
+  신무문:'Sinmumun Gate',광화문광장:'Gwanghwamun Square',천추전:'Cheonchujeon Hall',만춘전:'Manchunjeon Hall',
+  함원전:'Hamwonjeon Hall',흥복전:'Heungbokjeon Hall',자경전:'Jagyeongjeon Hall',건청궁:'Geoncheonggung Palace',
+  집옥재:'Jibokjae Library',화장실:'Toilets',매표소:'Ticket office',기념품점:'Gift shop'
+}));
+export function palaceMapLabel(text,lat,lon){
+  if(placeLanguage!=='en'||typeof text!=='string'||
+    !(lat>39.906&&lat<39.925&&lon>116.38&&lon<116.401||
+      lat>37.572&&lat<37.586&&lon>126.967&&lon<126.987))return text;
+  const parts=text.split('·').map(p=>p.trim());
+  if(!parts.some(p=>courtNames.has(p)||palaceLabels.has(p)))return text;
+  return [...new Set(parts.map(p=>courtNames.get(p)||palaceLabels.get(p)||p))].join(' · ');
+}
 export function mapName(tags){
+  if(placeLanguage==='en'&&palaceLabels.has(tags.name))return palaceLabels.get(tags.name);
   return tags['name:'+language]||tags['name_'+language]||tags['name:en']||tags.name_en||
     tags.name||tags.name_int||tags.brand;
 }
@@ -48,6 +92,7 @@ const eastern=/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u;
 const latin=s=>typeof s==='string'&&!eastern.test(s)&&/\p{Script=Latin}/u.test(s);
 export function arrivalAlias(tags,mapped){
   const raw=tags.name;
+  if(placeLanguage==='en'&&palaceLabels.has(raw))return [raw,palaceLabels.get(raw)];
   if(!raw)return;
   if(!eastern.test(raw)){
     const label=tags['name:'+placeLanguage]||tags['name_'+placeLanguage]||
@@ -98,6 +143,17 @@ export function artDisplayName(id,name){
 }
 export function arrivalText(text,aliases,lat,lon,jp){
   if(!text)return text;
+  const local=palaceMapLabel(text,lat,lon);
+  if(local!==text)return local;
+  if(placeLanguage==='en'&&text.includes('·')&&
+    (lat>39.906&&lat<39.925&&lon>116.38&&lon<116.401||
+     lat>37.572&&lat<37.586&&lon>126.967&&lon<126.987)){
+    const parts=text.split('·').map(p=>p.trim());
+    if(parts.some(p=>palaceLabels.has(p))){
+      const names=parts.map(p=>palaceLabels.get(p)||aliases.get(p)||p);
+      return [...new Set(names)].join(' · ');
+    }
+  }
   const mapped=aliases.get(text);
   if(placeLanguage==='ja'||placeLanguage==='zh')return mapped||text;
   if(!eastern.test(text)){
@@ -139,7 +195,7 @@ export function placeParts(p){
   // only in short labels. Uji, Kyoto Prefecture must keep both names.
   const same=city&&state&&(root(city)===root(state)||code==='JP'&&
     root(city).replace(/( city|市)$/,'')===root(state).replace(/( prefecture|府|県|都)$/,''));
-  const title=settlement?cityName(p.name,code):p.name;
+  const title=settlement?cityName(p.name,code):language==='en'?mapName(p):p.name;
   return {title,city:cityName(city,code),state:same?'':state,country};
 }
 export function shortPlace(values,exclude=''){

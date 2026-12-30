@@ -1533,7 +1533,7 @@ const ANIMS = {
   poke: { attack: true }, throw: { attack: true }, pull: { attack: true },      // a spear's own (spears/)
 };
 
-for (const k in POSES) ANIMS[k] = { loop: true, blend: 0.09, fn: (h, t, p) => POSES[k](t, p, CHN, h.moveAmt) };   // vault, hang, pull (climb/)
+for (const k in POSES) ANIMS[k] = { loop: true, blend: 0.09, fn: (h, t, p) => POSES[k](h === P.hum ? (P.climb?.poseTime ?? t) : t, p, CHN, h.moveAmt, h === P.hum ? P.climb?.rise : undefined) };   // vault, hang, pull (climb/)
 
 function attackDef(h, name) {
   const set = ATTACKS[h.wtype] || ATTACKS.sword;
@@ -2267,7 +2267,8 @@ function stepFly(dt, act) {
     }
   }
   p.x = nx; p.z = nz;
-  if(drive&&ny<=0&&v.y<0&&!act.jumpHeld&&(gh< -C.SWIM_DEPTH||G.sys.real?.oceanAt?.(nx,nz))){
+  if (!act.jumpHeld && touchWater(nx, nz, ny, gh)) return;
+  if(drive&&ny<=0&&v.y<0&&!act.jumpHeld&&(deepIslandWater(gh)||G.sys.real?.oceanAt?.(nx,nz))){
     // Cross the mean waterline only once. Ground and dive share the
     // camera while the mounted boom retracts and the swimmer surfaces.
     p.y=0;P.fallStart=0;enterSwim(true);return;
@@ -2288,15 +2289,32 @@ function startGlide() {
   if (P.vel.y < -7) P.vel.y = -7;                    // the kite catches the fall
   if (S.active) setStowed(S.active, true);
 }
+// World renders water on the local height field. The island instead
+// uses a fixed sea plane above a submerged floor. Keep decks walkable.
+function deepIslandWater(floor) {
+  return !G.sys.real && floor < -C.SWIM_DEPTH;
+}
+function mappedWater(x, z, feet) {
+  return !P.ride && !P.seat && !P.deck && G.sys.real?.oceanAt?.(x, z) && !onDeck(x, z, feet);
+}
+function touchWater(x, z, ny, floor) {
+  const p = P.pos;
+  if (ny > floor || P.vel.y > 0 || !mappedWater(x, z, p.y)) return false;
+  p.x = x; p.z = z; p.y = floor;
+  enterSwim(P.vel.y < -2);
+  return true;
+}
 function enterSwim(splash) {
   dropAction(true);
   const p = P.pos;
-  if (splash) { EV_POS.x = p.x; EV_POS.y = 0; EV_POS.z = p.z; emit('player:splash', EV_POS); }
+  P.airTime = 0; P.fallStart = p.y;
+  S.landAnimT = S.landLockT = S.rollT = S.coyoteT = 0;
+  if (splash) { EV_POS.x = p.x; EV_POS.y = G.sys.real ? p.y + G.sys.real.waveAt(p.x, p.z) : 0; EV_POS.z = p.z; emit('player:splash', EV_POS); }
   setBase('swim');
   P.grounded = false; P.sprinting = false;
   S.sliding = false; S.jumped = false; S.jumpBufT = 0;
   P.vel.y = 0; P.vel.x *= 0.5; P.vel.z *= 0.5;
-  if (p.y < FLOAT_Y - 0.6) p.y = FLOAT_Y - 0.6;
+  if (!G.sys.real && p.y < FLOAT_Y - 0.6) p.y = FLOAT_Y - 0.6;
   if (S.active) setStowed(S.active, true);
 }
 function land(gh, speed, plunge) {
@@ -2311,7 +2329,7 @@ function land(gh, speed, plunge) {
   // Only disembark on the airborne → grounded transition. Mounting a
   // rocket on the launch pad must leave it ready to take off.
   if(P.ride?.rocket)leaveRocket(true);
-  const wet = gh < -0.3;
+  const wet = !G.sys.real && gh < -0.3;
   EV_LAND.speed = speed; EV_LAND.hard = speed > 15;
   emit('player:land', EV_LAND);
   if (wet && speed > 5) { EV_POS.x = p.x; EV_POS.y = 0; EV_POS.z = p.z; emit('player:splash', EV_POS); }
@@ -2368,7 +2386,7 @@ function stepGround(dt, act) {
     S.resumeUntil = 0;
   }
   const p = P.pos, v = P.vel;
-  if (!P.ride && !P.seat && !P.deck && G.sys.real?.oceanAt?.(p.x,p.z) && !onDeck(p.x,p.z,p.y)) {
+  if (mappedWater(p.x, p.z, p.y)) {
     // A deliberate stride gets a small push-off. Skip it on arrival, after
     // landing from a jump, or while turning back before the feet have settled.
     const stride = S.baseT > .24 && wishMag > .1 ? smoothstep(1, C.SPRINT_SPEED, P.speed) : 0;
@@ -2399,13 +2417,14 @@ function stepGround(dt, act) {
   const skiing=G.sys.real?.ski?.glide(dt,wishX*wishMag,wishZ*wishMag);
   const sprint = !skiing && act.sprint && wishMag > 0.2 && !S.exhausted && P.stamina > 0;
   P.sprinting = sprint;
-  if (sprint) spend(C.COST_SPRINT * dt);
+  if (sprint && (!G.sys.real || P.speed > .25)) spend(C.COST_SPRINT * dt);
   let maxSp = (sprint ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul;
   // The Cat Horse beats unboosted flight on open ground, without speeding
   // up swimming or jumping. Stay within the shared movement budget.
   if (P.ride?.gallop) maxSp = Math.min(27, (sprint ? 26.7 : 14) * S.moveMul / P.rideMul);
   const gh0 = floorOf(p.x, p.z, p.y);
-  if (gh0 < 0) maxSp *= 1 - 0.4 * clamp01(-gh0 / C.SWIM_DEPTH);                   // wading
+  const wading=G.sys.real?G.sys.real.wadingDepth?.(p.x,p.z,p.y):-gh0;
+  if (wading > 0) maxSp *= 1 - 0.4 * clamp01(wading / C.SWIM_DEPTH);                   // wading
   if (S.landLockT > 0) maxSp *= 0.2;
   if (S.rollT > 0) maxSp = Math.max(maxSp, Math.hypot(v.x, v.z));                // a roll carries its speed through
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
@@ -2432,7 +2451,7 @@ function stepGround(dt, act) {
   } else S.pushT = 0;
   if (p.y - gh > S.movedD * 1.6 + (P.climb ? 0.42 : 0.04)) { v.y = 0; leaveGround(); }                 // walked off an edge
   else { p.y = gh; v.y = 0; P.grounded = true; }
-  if (gh < -C.SWIM_DEPTH) enterSwim(false);
+  if (deepIslandWater(gh)) enterSwim(false);
 }
 
 function stepDash(dt, act) {
@@ -2451,10 +2470,10 @@ function stepDash(dt, act) {
   let gh;
   for (let i = 0; i < slices; i++) {
     gh = groundMove(dt / slices, v.x, v.z);
-    if (i + 1 === slices || gh < -C.SWIM_DEPTH || p.y - gh > S.movedD * 1.6 + 0.04) break;
+    if (i + 1 === slices || deepIslandWater(gh) || p.y - gh > S.movedD * 1.6 + 0.04) break;
     p.y = gh;
   }
-  if (gh < -C.SWIM_DEPTH) { p.y = Math.min(p.y, FLOAT_Y + 0.3); enterSwim(true); return; }
+  if (deepIslandWater(gh)) { p.y = Math.min(p.y, FLOAT_Y + 0.3); enterSwim(true); return; }
   if (p.y - gh > S.movedD * 1.6 + 0.04) {
     const sp = Math.hypot(v.x, v.z), cap = C.SPRINT_SPEED * 1.15;
     if (sp > cap) { v.x *= cap / sp; v.z *= cap / sp; }
@@ -2462,6 +2481,7 @@ function stepDash(dt, act) {
     return;
   }
   p.y = gh; P.grounded = true;
+  if (mappedWater(p.x, p.z, p.y)) { enterSwim(true); return; }
   if (S.jumpBufT > 0) {                                  // dash-jump keeps a good part of the burst
     const sp = Math.hypot(v.x, v.z), cap = C.SPRINT_SPEED * 1.15;
     if (sp > cap) { v.x *= cap / sp; v.z *= cap / sp; }
@@ -2548,7 +2568,8 @@ function stepAir(dt, act) {
     if(surface>gh){land(surface,-v.y,plunge);return;}
   }
   // carry/: crate tops (TEAMS.md)
-  if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
+  if (touchWater(nx, nz, ny, gh)) return;
+  if (deepIslandWater(gh) && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
     p.x = nx; p.z = nz; p.y = ny;
     enterSwim(sp > 4);
@@ -2626,7 +2647,8 @@ function stepGlide(dt, act) {
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
   if (v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
   const gh = floorOf(nx, nz, p.y);
-  if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
+  if (touchWater(nx, nz, ny, gh)) return;
+  if (deepIslandWater(gh) && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
   const sl = onDeck(nx, nz, p.y) ? 0 : footingSlope(nx, nz);
   p.x = nx; p.z = nz;
@@ -2701,7 +2723,7 @@ function stepClimb(dt, act) {
     p.x = _mv.x; p.z = _mv.z; p.y = ny;
   } else { v.x = 0; v.y = 0; v.z = 0; p.y = heightAt(p.x, p.z); }
   S.climbSpeed = ml * speed;
-  if (p.y <= FLOAT_Y && heightAt(p.x, p.z) < -C.SWIM_DEPTH) enterSwim(false);
+  if (p.y <= FLOAT_Y && deepIslandWater(heightAt(p.x, p.z))) enterSwim(false);
 }
 
 function stepSwim(dt, act) {
@@ -2738,7 +2760,13 @@ function stepSwim(dt, act) {
     }
     steer(vx,vz,(sea?.sub?42:sea?.cat?30:wishMag>.01?13:6)*dt);
     if(wishMag>.05&&Math.hypot(vx,vz)>.01)P.yaw=dampAngle(P.yaw,Math.atan2(vx,vz),6,dt);
-    p.y=groundMove(dt,v.x,v.z);
+    const floor = groundMove(dt,v.x,v.z);
+    // A shore can end at a retaining wall. Keep falling off a drop
+    // instead of planting the feet on the lower bank in one frame.
+    if (p.y - floor > S.movedD * 1.6 + .42 && !G.sys.real.oceanAt(p.x,p.z)) {
+      leaveGround(); return;
+    }
+    p.y = floor;
     v.y=0; P.fallStart=p.y; S.jumpBufT=0;
     if(P.ride||!G.sys.real.oceanAt(p.x,p.z)||onDeck(p.x,p.z,p.y)){
       setBase('ground');P.grounded=true;S.graceT=.4;
@@ -2786,7 +2814,7 @@ function stepAction(dt, act) {
   if (tx !== 0 || tz !== 0) {
     if (floorOf(p.x + tx * dt, p.z + tz * dt, p.y) > p.y - 1.4) {
       const gh = groundMove(dt, tx, tz);
-      if (gh < -C.SWIM_DEPTH) { enterSwim(true); return; }
+      if (deepIslandWater(gh)) { enterSwim(true); return; }
       p.y = gh;
     }
   } else p.y = floorOf(p.x, p.z, p.y);
@@ -2933,7 +2961,7 @@ export function update(dt) {
   if (S.base !== 'ground' && S.base !== 'swim') P.sprinting = false;
 
   // --- stamina
-  const busy = S.base === 'climb' || S.base === 'glide' || S.base === 'swim' || S.base === 'dash' || P.sprinting;
+  const busy = S.base === 'climb' || S.base === 'glide' || S.base === 'swim' || S.base === 'dash' || (P.sprinting && (!G.sys.real || P.speed > .25));
   if (!busy && P.staminaLockT <= 0 && P.stamina < P.maxStamina) {
     P.stamina = Math.min(P.maxStamina, P.stamina + C.STAMINA_REGEN * (hasStatus('soaked') ? 0.5 : 1) * dt);
   }
@@ -3026,7 +3054,11 @@ export function update(dt) {
   S.bank = damp(S.bank, clamp(-S.yawRate * 0.045 * run, -0.3, 0.3), 8, dt);
   S.mvAcc = damp(S.mvAcc || 0, run > 0 ? (P.speed - (S.mvSp0 ?? P.speed)) / dt : 0, 6, dt); S.mvSp0 = P.speed;   // lean into runs (src/move/)
   S.tilt = damp(S.tilt, S.base === 'climb' ? P.climb && P.climb.on ? 0 : clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : runLean(run, S.mvAcc), 10, dt);
-  const floatOffset=S.base!=='swim'||G.sys.real?.underwater?.walking?0:G.sys.real?
+  // In the shallows place the rig on the inferred or surveyed bottom.
+  // Keep the same surface controller as swimming, including deck support.
+  const wade=S.base==='ground'&&P.grounded&&!P.ride&&!P.deck&&!P.seat?
+    G.sys.real?.wadingDepth?.(p.x,p.z,p.y)||0:0;
+  const floatOffset=wade?-Math.min(wade,-FLOAT_Y):S.base!=='swim'||G.sys.real?.underwater?.walking?0:G.sys.real?
     FLOAT_Y + G.sys.real.waveAt(p.x,p.z) : Math.sin(G.time.now * 2.1)*.035;
   // Match the descent to the swim crossfade. Only the rig leaves the ground,
   // so steering, dive input and the camera remain live throughout the arc.
@@ -3036,7 +3068,7 @@ export function update(dt) {
   S.waterY = lerp(S.waterFrom, floatOffset, smoothstep(start, start + settle, S.baseT));
   if (push) {
     const t = clamp01(S.baseT / .32);
-    S.waterY += S.shoreLift * 4 * t * (1 - t);
+    S.waterY += S.shoreLift * 16 * t * t * (1 - t) * (1 - t);
   }
   h.root.position.set(p.x,p.y+S.hopVis+S.waterY,p.z);
   if(P.rocketExit!=null){
@@ -3058,8 +3090,12 @@ export function update(dt) {
   h.motion.turn = S.yawRate;
   updateHumanoid(h, dt, sp01);
   if (h.stepped && S.base === 'ground' && P.speed > 0.5) {
-    EV_STEP.surface = onDeck(p.x, p.z, p.y) ? 'stone' : surfaceAt(p.x, p.z); EV_STEP.sprint = P.sprinting;
-    EV_STEP.x = p.x; EV_STEP.y = p.y; EV_STEP.z = p.z;
+    const deck=onDeck(p.x,p.z,p.y);
+    const water=!deck&&!P.ride&&!P.seat&&!P.deck&&G.sys.real?.waterContact?.(p.x,p.z,p.y);
+    EV_STEP.surface=deck?'stone':water?'water':surfaceAt(p.x,p.z);
+    EV_STEP.sprint=P.sprinting;
+    EV_STEP.x=p.x;EV_STEP.y=water?.surface??p.y;EV_STEP.z=p.z;
+    EV_STEP.waterDepth=water?.depth??0;
     emit('player:footstep', EV_STEP);
   }
   refreshLabel();
@@ -3083,7 +3119,7 @@ export function teleport(x, z, yaw, indoorLanding, savedFeet) {
   // Multi-storey contacts select the surface using the hero's current feet.
   if (restoring) p.y = savedFeet;
   const floor = indoors ? indoorLanding.floorY : restoring ? floorOf(x, z, savedFeet) : heightAt(x, z);
-  const gh = restoring ? Math.max(savedFeet, floor) : floor, deep = !indoors && gh < -C.SWIM_DEPTH;
+  const gh = restoring ? Math.max(savedFeet, floor) : floor, deep = !indoors && deepIslandWater(gh);
   if (restoring && !deep && gh > floor + .04) S.resumeUntil = performance.now() + 10000;
   p.x = x; p.z = z; p.y = deep ? FLOAT_Y : gh;
   v.x = 0; v.y = 0; v.z = 0;
@@ -3721,7 +3757,7 @@ function onGameStart() {
   P.heroId = HEROES[id] ? id : 'sorrel';
   P.maxStamina = maxStamina();
   P.stamina = clamp(Number.isFinite(P.stamina) ? P.stamina : P.maxStamina, 0, P.maxStamina);
-  const p = P.pos, gh = heightAt(p.x, p.z), deep = gh < -C.SWIM_DEPTH;
+  const p = P.pos, gh = heightAt(p.x, p.z), deep = deepIslandWater(gh);
   p.y = deep ? FLOAT_Y : gh;
   P.grounded = !deep; P.fallStart = p.y;
   S.waterY = S.waterFrom = S.shoreLift = 0;

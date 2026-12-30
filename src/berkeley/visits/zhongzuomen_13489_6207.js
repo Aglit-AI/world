@@ -166,10 +166,53 @@ export function apply(data,frame,key,i,j){
 }
 
 function gate(world,local,cx,cz){
+  // A rejected tile must never redirect live hinges to a detached store.
+  const staged=new WeakMap(),seed=build()
+  let live=null
+  return {...seed,
+    tickEntry(){live?.tickEntry?.()},
+    blockedAt(x,z){return (live||seed).blockedAt(x,z)},
+    walkAt(x,z){return live?.walkAt(x,z)},
+    mapAt(x,z,h){return live?.mapAt(x,z,h)},
+    interior(host,ctx){
+      const parent=ctx.parent,next=build(live?.angles())
+      staged.set(parent,next)
+      next.interior(host,ctx)
+      const accept=()=>{
+        if(parent.parent&&staged.get(parent)===next&&ctx.store)live=next
+      }
+      const retire=()=>{
+        if(live===next)live=null
+        if(staged.get(parent)===next)staged.delete(parent)
+        parent.removeEventListener('added',accept)
+        parent.removeEventListener('removed',retire)
+      }
+      parent.addEventListener('added',accept)
+      parent.addEventListener('removed',retire)
+      accept()
+    },
+    drawElevation(host,ctx){
+      let view=staged.get(ctx.parent)
+      if(!view){
+        // A facade preview skips interior(). Prepare its own elevation
+        // without registering player contacts or activating a second map.
+        view=build(live?.angles())
+        view.interior(host,{ground:live?.terrain()??(()=>host.base)})
+        staged.set(ctx.parent,view)
+      }
+      return view.drawElevation(host,ctx)
+    }
+  }
+  function build(turns=[]){
+    return gateModel(world,local,cx,cz,turns)
+  }
+}
+
+function gateModel(world,local,cx,cz,turns){
   const [dx,dz]=world(0,end),door={id:id+'-south',x:dx,z:dz,normal:yaw,length:5.2,primary:true}
   const pieces=[],solids=[],obstacles=[],features=[],footprints=[],doors=[[0,0,5.2,0]]
   const room={id:'passage',name:'Covered passage',kind:'hall',x:-half,z:-end,w:2*half,d:2*end}
-  const plans=[{id:'G',building:id,floorLabel:'G',revision:3,estimated:true,y:0,
+  const plans=[{id:'G',building:id,floorLabel:'G',revision:4,estimated:true,y:0,
     source:'https://img.dpm.org.cn/static/themes/image/xf/map3.jpg',
     rooms:[room],doors,features,footprints,windows:[],furniture:[]}]
   function add(x,z,w,d,lo,hi,t,hit=false){
@@ -243,6 +286,7 @@ function gate(world,local,cx,cz){
   }
   let floor,ground,origin,last=0
   const opened=obstacles.slice()
+  let hinge=0
   const leaves=lanes.flatMap(lane=>sides.map(side=>{
     const polygon={kind:'partition',points:[]}
     // Connection analysis uses the clear aperture at full travel. Live
@@ -252,7 +296,7 @@ function gate(world,local,cx,cz){
     const obstacle=[0,sill,0,blade,leafHeight,depth]
     obstacles.push(obstacle)
     footprints.push(polygon)
-    return {lane,side,polygon,obstacle,turn:0}
+    return {lane,side,polygon,obstacle,turn:turns[hinge++]??0}
   }))
   function reviewObstacles(){
     return leaves.every(p=>p.solid&&p.mesh?.parent?.parent)?opened:obstacles
@@ -302,8 +346,20 @@ function gate(world,local,cx,cz){
     const player=G.player?.pos
     if(!origin||!player||floor==null)return
     const now=performance.now()
-    if(now-last<4)return
     const [x,z]=local(player.x-origin.x,player.z-origin.z)
+    // Guest placement may follow the tile bind in the same frame. Clear
+    // an occupied sill before throttling, including both tips at the seam.
+    if(Math.abs(z)<1.1&&Math.abs(player.y-origin.y-floor)<3.2){
+      const r=(G.player.shape?.r??C.HERO_RADIUS)+.08
+      for(const p of leaves){
+        if(p.turn===Math.PI/2||gap(p,x,z)>=r)continue
+        if(gap(transform(p.lane,p.side,Math.PI/2),x,z)<r)continue
+        p.turn=Math.PI/2
+        pose(p)
+        p.mesh?.updateMatrixWorld(true)
+      }
+    }
+    if(now-last<4)return
     const step=Math.min(.08,(now-last)/1000)*3.5
     last=now
     for(const p of leaves){
@@ -313,11 +369,25 @@ function gate(world,local,cx,cz){
     }
   }
   for(const p of leaves)pose(p)
+  // Four exposed edges of the two approaches are independent of the
+  // hall anchor. Sample both sides of each paving joint on this bake.
+  const cuts=[-radius,-radius+.4,-4.78,-.72,0,.72,4.78,radius-.4,radius]
+  const toes=new Map()
+  function bakeToe(){
+    for(const k of sides)toes.set(k,cuts.map(x=>ground(...world(x,k*toe))+.025))
+  }
   function top(x,z){
     const d=Math.abs(z)
     if(d<=landing)return floor
-    const edge=ground(...world(0,Math.sign(z)*toe))+.055
-    return floor+(edge-floor)*Math.min(1,(d-landing)/(toe-landing))
+    const edge=toes.get(Math.sign(z))
+    if(!edge)return floor
+    const f=Math.min(32,(d-landing)*32/(toe-landing)),j=Math.min(31,Math.floor(f)),v=f-j
+    let i=0
+    while(i<cuts.length-2&&x>cuts[i+1])i++
+    const u=Math.max(0,Math.min(1,(x-cuts[i])/(cuts[i+1]-cuts[i])))
+    // Across each row use the same near-left to far-right diagonal as the mesh.
+    const a=(edge[i]-floor)/32,b=(edge[i+1]-floor)/32
+    return floor+j*((1-u)*a+u*b)+Math.min(u,v)*b+Math.max(0,v-u)*a
   }
   const paved=(x,z)=>Math.abs(z)<=landing?Math.abs(x)<=half:Math.abs(z)<=toe&&Math.abs(x)<=radius
   const blocked=(x,z)=>leaves.some(p=>gap(p,x,z)===0)||solids.some(p=>p.lo<2&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
@@ -339,11 +409,26 @@ function gate(world,local,cx,cz){
         Math.abs(h+ground(dx,dz)-floor)>2.5)return
       return {id:'G',name,room:room.name,plans,x,z,obstacles,reviewObstacles,planAngle:-yaw,outline:true}
     },
+    terrain:()=>ground,
+    angles:()=>leaves.map(p=>p.turn),
     interior(b,{ground:g,store,solid,offset}){
-      ground=g;floor=b.base+rise;origin=offset
+      ground=g;floor=b.base+rise;origin=offset;bakeToe()
       for(const p of leaves){p.solid=null;p.mesh=null}
       if(!store)return
+      const player=G.player?.pos
       for(const p of leaves){
+        if(player&&Math.abs(player.y-offset.y-floor)<3.2){
+          const [x,z]=local(player.x-offset.x,player.z-offset.z)
+          const r=(G.player.shape?.r??C.HERO_RADIUS)+.05
+          if(gap(p,x,z)<r){
+            // On a reload inside the threshold, start with the furthest
+            // open nonintersecting pose and register it before first draw.
+            for(let n=90;n>=0;n--){
+              const turn=n*Math.PI/180
+              if(gap(transform(p.lane,p.side,turn),x,z)>=r){p.turn=turn;break}
+            }
+          }
+        }
         pose(p)
         const [x,z]=world(p.x,p.z)
         p.solid=store.add(solid(offset.x+x,offset.z+z,blade/2,depth/2,angle-p.side*p.turn,
@@ -360,8 +445,15 @@ function gate(world,local,cx,cz){
         const mid=k*(toe+landing)/2
         const sampleTop=(X,Z)=>offset.y+top(...local(X-offset.x,Z-offset.z))
         hit(0,mid,2*radius,toe-landing,-Infinity,floor,'roof',{sampleTop})
-        for(const side of sides)hit(side*(radius-.2),mid,.4,toe-landing,-Infinity,floor+1,'wall',
-          {sampleTop:(X,Z)=>sampleTop(X,Z)+1})
+        for(const side of sides){
+          const x=side*(radius-.2)
+          hit(x,mid,.4,toe-landing,-Infinity,floor+1,'wall',
+            {sampleTop:(X,Z)=>sampleTop(X,Z)+1})
+          for(let n=0;n<32;n++)if(n%4===0||n===31){
+            const z=k*(n===31?toe-.24:landing+n*(toe-landing)/32+.24),h=top(x,z)
+            hit(x,z,.29,.29,h+.97,h+1.23)
+          }
+        }
       }
     },
     drawElevation(b,{i,box,quad,parent,T}){
@@ -387,39 +479,56 @@ function gate(world,local,cx,cz){
           const edge=radius-.4
           const row=(l,r,t)=>{
             const q=[pt(l,a),pt(l,f),pt(r,f),pt(r,a)]
-            quad(...(k<0?q.reverse():q),t)
+            quad(...(k<0?[q[0],q[3],q[2],q[1]]:q),t)
           }
           // Separate pale flagstone margins and staggered centre slabs.
           // Each joint follows the same continuous top() as the walker.
-          const seam=n%2 ? .72:-.72
-          row(-edge,-4.78,white)
-          row(-4.78,seam,n%2?'#aba69b':'#b8b4a9')
-          row(seam,4.78,n%3?'#b5b0a4':'#aeaa9e')
-          row(4.78,edge,white)
+          for(let j=1;j<cuts.length-2;j++){
+            const seam=n%2?.72:-.72
+            row(cuts[j],cuts[j+1],j===1||j===cuts.length-3?white:
+              cuts[j]<seam?(n%2?'#aba69b':'#b8b4a9'):(n%3?'#b5b0a4':'#aeaa9e'))
+          }
           for(const side of sides){
             const l=side*edge,r=side*radius
             for(const h of [0,.86]){
               const t=h?1:.24
               strip(l,r,a,f,t)
-              for(const u of [l,r])quad(pt(u,a,h),pt(u,f,h),pt(u,f,t),pt(u,a,t),white)
+              for(const u of [l,r]){
+                const face=[pt(u,a,h),pt(u,f,h),pt(u,f,t),pt(u,a,t)]
+                if(u===l?k*side<0:k*side>0)face.reverse()
+                quad(...face,u===l?ash:white)
+              }
               if(h)strip(l,r,a,f,h)
               if(!n||n===31){
                 const e=n?f:a
-                quad(pt(l,e,h),pt(r,e,h),pt(r,e,t),pt(l,e,t),white)
+                const endFace=[pt(l,e,h),pt(r,e,h),pt(r,e,t),pt(l,e,t)]
+                if(n?k*side<0:k*side>0)endFace.reverse()
+                quad(...endFace,white)
               }
             }
             if(n%4===0||n===31){
               const d=n===31?f-.24:a+.24
-              box(...pt((l+r)/2,d,.55),.32,.62,.32,yaw,white)
-              box(...pt((l+r)/2,d,1.115),.29,.23,.29,yaw,white)
+              // Socket the vertical support into both sloping faces.
+              box(...pt((l+r)/2,d,.55),.32,.7,.32,yaw,white)
+              for(const [w,h,t,col] of [[.29,.97,.085,ash],[.24,1.055,.055,white],
+                [.29,1.11,.075,white],[.22,1.185,.045,'#e9e1d3']])
+                box(...pt((l+r)/2,d,h+t/2),w,t,w,yaw,col)
             }
           }
         }
-        const e=pt(0,toe)[1]
-        quad(pt(-radius,toe),pt(radius,toe),at(radius,e-.5,k*toe),at(-radius,e-.5,k*toe),ash)
-        for(const edge of [-radius,radius]){
-          const last=pt(edge,toe)
-          quad(pt(edge,landing),last,at(edge,last[1]-.5,k*toe),at(edge,b.base-.45,k*landing),ash)
+        for(let i=1;i<cuts.length;i++){
+          const a=cuts[i-1],f=cuts[i]
+          const face=[pt(a,toe),pt(f,toe),pt(f,toe,-.45),pt(a,toe,-.45)]
+          quad(...(k>0?face.reverse():face),ash)
+        }
+        for(const side of sides){
+          const x=side*radius
+          for(let n=0;n<32;n++){
+            const a=landing+n*length/32,f=a+length/32
+            const base=d=>at(x,Math.min(ground(...world(x,k*d)),top(x,k*d))-.45,k*d)
+            const face=[pt(x,a),pt(x,f),base(f),base(a)]
+            quad(...(side*k<0?face.reverse():face),n%2?ash:'#b7ab98')
+          }
         }
       }
       const geo=gateLeaf(T)
@@ -430,6 +539,7 @@ function gate(world,local,cx,cz){
         parent.add(p.mesh)
         pose(p)
       }
+      if(!origin)return true
       const root=new T.Group()
       root.position.set(cx,y,cz);root.rotation.y=yaw
       parent.add(root)

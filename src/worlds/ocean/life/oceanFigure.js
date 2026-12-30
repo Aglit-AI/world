@@ -56,7 +56,9 @@ export function oceanFigure(T,kind,id,spec){
   // Never change measured overall length or an individually sculpted record.
   const variant=spec?.regional&&spec.row?.[4]==='animal'?proportions(spec.row[1]):null;
   const shell=[0xa55535,0xad7048,0x79516c,0x995338,0x716789][id%5];
-  if(kind==='bird'&&byAphia.has(spec.row.life?.aphia)){
+  if(kind==='bird'&&spec?.shoreProfile){
+    seabirdForm(spec.shoreProfile,{face,oval,tube});
+  }else if(kind==='bird'&&byAphia.has(spec.row.life?.aphia)){
     seabirdForm(byAphia.get(spec.row.life.aphia),{face,oval,tube});
   }else if(kind==='krill'){
     // Compact segmented body, tail fan, dark eyes and paired antennae.

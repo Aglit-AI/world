@@ -9,6 +9,114 @@ import {openTaiheBay} from './reviewed/taihedian.js';
 export function palaceFrame(frame,x,z){
   const [a,b]=frame.position(39.9158956,116.3908139);
   if(Math.abs(x-a)<600&&Math.abs(z-b)<800)return {a,b};
+  const [u,v]=frame.position(37.5785445,126.9769904);
+  if(Math.abs(x-u)<300&&Math.abs(z-v)<300)return {a:u,b:v,seoul:true};
+}
+// KHS course R701000000, Geunjeongjeon, Sajeongjeon and Donggung.
+// OFM 13970/6344. Restrict to anonymous, ground-based map components
+// in the palace core. A large enclosing range is not a multi-storey block.
+// The court registration, colours and 0.04011 turn follow seoulPlan.js.
+// Ridge heights are estimates. Never reshape a courtyard into a rectangle.
+// Palace inventory in the OFM tile frame. The lots around the west pond
+// and Donggung include holes. Keep the exact rings, including both courts.
+// https://royal.khs.go.kr/ROYAL/contents/R701000000.do
+// https://encykorea.aks.ac.kr/Article/E0002438 (7 x 5 bays, 48 columns).
+// Roof rises and beam widths are local estimates. Retain the 8 m mapped
+// body of the pavilion and fit the gable above its timber bearing line.
+export function seoulRanges(cells,x0,z0,span,row){
+  const table=new Map([
+    ['3308,4055 3311,3975 3387,3978 3385,4058','pond'],
+    ['3316,117 3317,88 3374,90 3373,119','sujeong'],
+    ['3752,180 3670,177 3674,64 3756,67','court'],
+    ['3824,144 3764,142 3767,68 3837,70 3832,198 3823,198 3824,170 3763,168 3763,155 3824,157','court'],
+    ['3697,101 3697,82 3733,83 3733,102','hall'],
+    ['3783,102 3783,86 3820,87 3820,103','hall'],
+    ['3519,95 3520,66 3564,67 3562,97','hall'],
+    ['3461,84 3462,66 3491,68 3491,85','hall'],
+    ['3590,89 3590,72 3622,73 3621,90','hall']
+  ]);
+  const unit=span/4096;
+  for(const {houses} of cells.values())for(const h of houses){
+    if(Math.abs((h.x-x0)/unit-3550)>300||Math.abs((h.z-z0)/unit-(row===6343?4016:108))>100||
+       h.authored||h.protected||h.edited||h.part||h.steps||h.model||h.profile||h.campusArt||
+       h.levels||h.lift||h.shape||h.roofHeight||h.entryId||h.surveyHeight||h.measured||h.tile||
+       h.detailTier!=null&&h.detailTier!==4||h.coverageTier!=null&&h.coverageTier!==4)continue;
+    const role=table.get(h.rim[0].map(([x,z])=>Math.round((x-x0)/unit)+','+Math.round((z-z0)/unit)).join(' '));
+    if(!role)continue;
+    const pond=role==='pond',court=role==='court';
+    if(pond?row!==6343||h.height!==8:row!==6344||!h.unknown)continue;
+    const art={wall(b,ctx){hallWall(b,{...ctx,sign:ctx.courtyard?-1:1,entry:false})}};
+    if(court)art.innerRingArt={wall:art.wall};
+    Object.assign(h,{east:{imperial:true,korean:true,hall:!court,gallery:court,flat:court},
+      colour:h.colour||'#994538',tile:'#464d57',pitched:false,unknown:false,
+      height:pond?8:court?5.2:role==='sujeong'?10.2:8.25,
+      roofHeight:pond||court?0:role==='sujeong'?4.45:3.6,
+      campusArt:pond?pondHall(h):art});
+  }
+}
+
+function pondHall(h){
+  const [a,b,c,d]=h.rim[0],yaw=Math.atan2(b[1]-c[1],c[0]-b[0]);
+  const C=Math.cos(yaw),S=Math.sin(yaw),w=Math.hypot(c[0]-b[0],c[1]-b[1])/2,
+    depth=Math.hypot(a[0]-b[0],a[1]-b[1])/2;
+  const world=(u,y,v)=>[h.x+u*C+v*S,y,h.z+v*C-u*S];
+  const pillars=[];
+  for(let i=0;i<8;i++)for(let j=0;j<6;j++)
+    pillars.push(world((i/3.5-1)*(w-.38),0,(j/2.5-1)*(depth-.38)));
+  return {wall(){},drawElevation:()=>true,splitContact:()=>true,
+    blockedAt(x,z){return pillars.some(([u,,v])=>Math.abs((x-u)*C-(z-v)*S)<.34&&Math.abs((x-u)*S+(z-v)*C)<.34)},
+    roof(b,y,kit){return zhenduRoof(world,w,depth,y,6.4,b.tile,kit,h.x,h.z,yaw,true)},
+    interior(b,{box,ground,solid,store,offset}){
+      const y=b.base,t=y+3.95;
+      for(const [x,,z] of pillars){
+        const low=Math.min(y,ground(x,z))-.18;
+        box(x,(low+t)/2,z,.68,t-low,.68,yaw,'#c2bab0');
+        box(x,y+5.98,z,.49,4.04,.49,yaw,'#944139');
+        box(x,y+7.52,z,1.22,.58,1.22,yaw,'#346857');
+        if(store)store.add(solid(x+offset.x,z+offset.z,.34,.34,yaw,low+offset.y,y+8+offset.y,'wall',{noGrip:true}));
+      }
+      box(h.x,t,h.z,w*2,.42,depth*2,yaw,'#65372d');
+      if(store)store.add(solid(h.x+offset.x,h.z+offset.z,w,depth,yaw,t-.21+offset.y,t+.21+offset.y,'roof'));
+      for(const k of [-1,1]){
+        for(const [rise,tint] of [[4.95,'#994235'],[7.68,'#326454']]){
+          const ht=rise>6?.55:.13;
+          box(...world(0,y+rise,k*(depth-.35)),2*w,ht,.28,yaw,tint);
+          box(...world(k*(w-.35),y+rise,0),.28,ht,2*depth,yaw,tint);
+        }
+        for(let i=1;i<56;i++)box(...world((i/28-1)*(w-.35),y+4.53,k*(depth-.35)),.085,.85,.085,yaw,'#903d32');
+        for(let j=1;j<40;j++)box(...world(k*(w-.35),y+4.53,(j/20-1)*(depth-.35)),.085,.85,.085,yaw,'#903d32');
+      }
+    }};
+}
+
+function seoulCourt(h,{a,b}){
+  if(!h.unknown||h.lift||h.anchor||h.tiered||h.profile||h.steps||h.part||
+     h.model||h.campusArt||h.authored||h.surveyHeight||h.measured||h.edited||
+     h.protected||h.styleInfo||h.entryId||h.draw||h.stepped||h.colonnade||
+     h.kind||h.levels||h.shape||h.roofHeight||h.roofPhoto||h.roofEvidence||
+     h.inferred||h.glass||h.tile||h.outlets?.length||h.tenants?.length||
+     h.size<12||h.size>4800||h.metadata?.year>=1900||h.metadata?.['building:material']||
+     h.metadata?.roofMaterial||h.metadata?.architecture||h.metadata?.use&&
+     !/^(palace|yes|temple|historic|gatehouse|pavilion)$/.test(h.metadata.use)||
+     h.detailTier!=null&&h.detailTier!==4||h.coverageTier!=null&&h.coverageTier!==4)return;
+  let l=Infinity,r=-Infinity,n=Infinity,f=-Infinity;
+  for(const [x,z] of h.rim[0]){
+    const u=(x-a)*.999196+(z-b)*.0401,v=(z-b)*.999196-(x-a)*.0401;
+    if(u< -117||u>142||v< -110||v>97)return;
+    l=Math.min(l,u);r=Math.max(r,u);n=Math.min(n,v);f=Math.max(f,v);
+  }
+  if(l> -21&&r<21&&n> -17&&f<17||l> -12&&r<12&&n>83&&f<99)return;
+  const short=Math.min(r-l,f-n),long=Math.max(r-l,f-n);
+  if(short<2||long>114)return;
+  const range=h.rim.length>1||h.size<.93*short*long||h.rim[0].length!==4;
+  const gallery=range||long>short*3.3;
+  h.design=gallery?'court':'hall';
+  h.east={imperial:true,korean:true,hall:!gallery,gallery,flat:range,
+    wall:'#a44c40',roof:'#454854'};
+  h.height=range?4.85:Math.min(10.8,3.75+.36*short);
+  delete h.estimate;
+  if(!range)h.roofHeight=Math.min(4.5,.33*short);
+  return true;
 }
 function palaceFit(h,{a,b}){
   const m=h.metadata,ring=h.rim[0];
@@ -63,9 +171,24 @@ function palaceFit(h,{a,b}){
 // The same features also contain unrelated rings elsewhere in the palace.
 export function taiheWings(cells,x0,z0,span){
   const unit=span/4096;
+
   function key(ring){return ring.map(([x,z])=>x+','+z).sort().join(';')}
+  // OFM 20261227 13489/6207. Connected stone courses exceed the
+  // 115 m building cutoff. Retain every surface, hole and contact.
+  const beds={
+    '3:28':[[448,2618],[234,2558],[153,2446],[155,2340],[358,2358],[442,2435],[451,2602]],
+    '6:20':[[180,2627],[240,2432],[170,2340],[358,2358],[428,2425],[437,2619]],
+    '9:20':[[193,2627],[253,2420],[181,2340],[358,2358],[417,2415],[426,2619]],
+    '3:12':[[154,2335],[149,2267],[438,2260],[436,2325],[169,2282]],
+    '6:8':[[170,2334],[169,2282],[424,2276],[425,2325],[180,2293]],
+    '9:8':[[181,2334],[180,2293],[414,2288],[357,2327],[242,2301]]
+  };
   const records=new Map();
   for(const {houses} of cells.values())for(const h of houses){
+    const anchors=beds[h.height+':'+h.rim[0].length];
+    if(anchors&&!h.lift&&!h.model&&!h.campusArt&&!h.edited&&!h.authored&&
+       h.colour?.toLowerCase?.()==='#b4a995'&&anchors.every(([a,b])=>h.rim[0].some(
+         ([x,z])=>Math.abs((x-x0)/unit-a)<.45&&Math.abs((z-z0)/unit-b)<.45)))h.palaceBed=h.height;
     if((Math.abs((h.z-z0)/unit-2790)>120&&Math.abs((h.z-z0)/unit-2625)>8)||h.rim.length!==1||h.rim[0].length!==4||h.authored||h.campusArt||
        h.edited||h.model||h.part||h.inferred||h.profile||h.levels||h.shape||h.unknown)continue;
     const ring=h.rim[0].map(([x,z])=>[Math.round((x-x0)/unit),Math.round((z-z0)/unit)]);
@@ -128,6 +251,610 @@ export function taiheWings(cells,x0,z0,span){
       [[531,2781],[576,2780],[580,2883],[535,2884]],
       [[539,2789],[569,2788],[572,2875],[542,2876]],
       [[535,2785],[572,2784],[575,2878],[539,2880]]);
+  zhenduCourt(cells,x0,z0,unit);
+}
+
+// OFM 20261227_080001_pt 14/13489/6207. Palace Museum 236439,
+// west of Taihemen: Zhendu Gate, the two links and the SW corner.
+// Match each roof facet as well as its supporting body. Height alone
+// is not an identity: a single tile feature spans many palace roofs.
+function zhenduCourt(cells,x0,z0,unit){
+  const index=new Map(),stone='#c5baaa',red='#a5392c',tile='#d99538';
+  const key=(lo,hi,points)=>lo+'/'+hi+'/'+points.sort().join(' ');
+  for(const {houses} of cells.values())for(const h of houses){
+    if(Math.abs((h.z-z0)/unit-2720)>480||Math.abs((h.x-x0)/unit-320)>300||
+       h.rim.length!==1||h.rim[0].length>5)continue;
+    const points=h.rim[0].map(([x,z])=>Math.round((x-x0)/unit)+','+Math.round((z-z0)/unit));
+    const k=key(h.lift,h.height,points);
+    const owned=h.edited||h.authored||h.campusArt||h.protected||h.model||h.profile||
+      h.detailTier===0||h.detailTier===1||h.coverageTier===0||h.coverageTier===1||h.part||h.steps||h.colonnade||h.reviewedShell||h.inferred||h.draw||h.entryId;
+    index.set(k,owned||index.has(k)?null:{houses,h});
+  }
+  function group(rows,fit){
+    const list=rows.map(([lo,hi,pts])=>index.get(key(lo,hi,pts.split(' '))));
+    if(!list.every(Boolean)||new Set(list).size!==list.length)return;
+    if(list.some(({h,houses})=>!houses.includes(h)))return;
+    const keep=fit(...list.map(q=>q.h));
+    for(const {houses,h} of list)if(!keep.includes(h))houses.splice(houses.indexOf(h),1);
+  }
+  const base=(h,anchor,top,art={})=>Object.assign(h,{anchor,height:top,unknown:false,
+    pitched:false,tiered:true,colour:stone,tile:stone,design:'court',
+    east:{imperial:true,flat:true,plinth:true},campusArt:{wall(){},...art}});
+  function timber(h,anchor,lo,eave,hi,role){
+    const gate=role==='gate',tower=role==='tower';
+    Object.assign(h,{anchor,lift:lo,height:hi,roofHeight:hi-eave,tiered:true,unknown:false,
+      pitched:false,design:'hall',colour:red,tile,zhendu:role,
+      east:{imperial:true,hall:gate||tower,gallery:!gate&&!tower,wall:red,roof:tile},
+      campusArt:gate?zhenduPortal(h):{wall(b,ctx){hallWall(b,{...ctx,sign:1,entry:false})}}});
+  }
+  group([
+    [0,5,'159,3049 210,3047 212,3095 160,3096'],
+    [0,13,'159,3055 210,3054 211,3088 160,3090'],
+    [0,5,'173,3096 197,3095 198,3132 174,3133'],
+    [0,5,'171,3048 170,3011 195,3011 196,3048'],
+    [13,16,'205,3061 214,3052 215,3090 206,3082'],
+    [13,16,'165,3062 156,3053 214,3052 205,3061'],
+    [13,16,'157,3092 156,3053 165,3062 165,3083'],
+    [13,16,'206,3082 215,3090 157,3092 165,3083'],
+    [16,21,'165,3062 205,3061 206,3082 165,3083']
+  ],sideGate);
+  // Zhaode Gate. DPM 236439 identifies the east and west companions.
+  // The two mapped stair axes meet a footway. Use the west section as
+  // an estimate, but register every footing and skirt independently.
+  group([
+    [0,5,'435,3041 486,3040 488,3087 437,3088'],
+    [0,13,'436,3047 487,3046 488,3080 437,3082'],
+    [0,5,'449,3088 474,3087 475,3124 450,3125'],
+    [0,5,'448,3041 447,3004 471,3003 472,3040'],
+    [13,16,'482,3053 490,3044 491,3082 482,3074'],
+    [13,16,'441,3054 432,3045 490,3044 482,3053'],
+    [13,16,'433,3084 432,3045 441,3054 442,3075'],
+    [13,16,'482,3074 491,3082 433,3084 442,3075'],
+    [16,21,'441,3054 482,3053 482,3074 442,3075']
+  ],sideGate);
+  // Houyoumen / Houzuomen and the paired corner towers north of
+  // Zhonghedian. OFM 13489/6207 20261227. Keep the north gate survey
+  // independent from the Zhendu rise. Exact exterior signatures only.
+  for(const [top,pts] of [
+    [17,'181,2340 181,2334 243,2332 243,2338'],[14,'170,2340 170,2334 181,2334 181,2340'],
+    [11,'155,2340 154,2335 170,2334 170,2340'],[11,'151,2340 151,2335 154,2335 155,2340'],
+    [17,'358,2333 357,2327 415,2325 415,2331'],[14,'415,2331 415,2325 425,2325 425,2331'],
+    [11,'425,2331 425,2325 436,2325 436,2331'],[11,'436,2331 436,2325 439,2325 439,2331']
+  ])group([[0,top,pts]],h=>{h.taiheScreen=top;return [h]});
+  group([
+    [0,5,'99,2314 150,2312 151,2360 100,2361'],
+    [0,13,'99,2320 150,2319 151,2353 100,2355'],
+    [0,5,'112,2361 137,2360 138,2397 113,2398'],
+    [0,5,'111,2313 110,2276 135,2276 136,2313'],
+    [13,16,'105,2327 96,2318 154,2317 145,2326'],
+    [13,16,'97,2357 96,2318 105,2327 105,2348'],
+    [13,16,'146,2347 155,2355 97,2357 105,2348'],
+    [13,16,'145,2326 154,2317 155,2355 146,2347'],
+    [16,21,'105,2327 145,2326 146,2347 105,2348']
+  ],rearGate);
+  group([
+    [0,5,'439,2300 490,2299 491,2346 440,2348'],
+    [0,13,'439,2307 490,2305 491,2340 440,2341'],
+    [0,5,'452,2347 477,2347 478,2384 453,2384'],
+    [0,5,'451,2300 450,2263 474,2262 475,2299'],
+    [13,16,'436,2343 435,2305 444,2313 445,2334'],
+    [13,16,'444,2313 435,2305 493,2303 485,2312'],
+    [13,16,'485,2333 494,2342 436,2343 445,2334'],
+    [13,16,'485,2312 493,2303 494,2342 485,2333'],
+    [16,21,'444,2313 485,2312 485,2333 445,2334']
+  ],rearGate);
+  function rearGate(deck,gate,south,north){
+    const anchor={x:deck.x,z:deck.z};
+    base(deck,anchor,5,{splitContact:()=>true,blockedAt:()=>false});
+    timber(gate,anchor,5,12.55,21,'gate');
+    for(const h of [south,north]){
+      base(h,anchor,5,zhenduSlope(h===south?1:-1,deck.rim[0],h.rim[0]));
+      h.steps={flight(b,{ground}){return b.finishSlope(ground)}};
+    }
+    return [deck,gate,south,north];
+  }
+  function sideGate(deck,gate,south,north){
+    const anchor={x:deck.x,z:deck.z};
+    // Wang Puzi, DPM T00018: 16.16 minus 12.94 on the gate,
+    // 12.08 minus 9.52 on the links. OFM 5 is a placeholder.
+    base(deck,anchor,3.22,{splitContact:()=>true,blockedAt:()=>false});
+    timber(gate,anchor,3.22,10.77,16.16,'gate');
+    for(const h of [south,north]){
+      const sign=h===south?1:-1;
+      base(h,anchor,3.22,zhenduSlope(sign,deck.rim[0],h.rim[0]));
+      h.steps={flight(b,{ground}){return b.finishSlope(ground)}};
+    }
+    return [deck,gate,south,north];
+  }
+  // Taihemen's double eaves (DPM 236439). Only join the nine elevated
+  // roof polygons. The fitted visit below owns the doors and 15 m ceiling.
+  group([
+    [17,29,'280,3083 279,3056 367,3053 368,3080'],
+    [15,17,'367,3053 279,3056 263,3041 382,3038'],
+    [15,17,'263,3041 279,3056 280,3083 265,3099 264,3060'],
+    [15,17,'265,3099 280,3083 368,3080 384,3095 338,3096'],
+    [15,17,'368,3080 367,3053 382,3038 384,3095'],
+    [21,25,'269,3048 374,3044 367,3053 279,3056'],
+    [21,25,'271,3093 269,3048 279,3056 280,3083'],
+    [21,25,'280,3083 368,3080 376,3089 271,3093'],
+    [21,25,'368,3080 367,3053 374,3044 376,3089']
+  ],h=>{
+    const rim=[[[263,3041],[382,3038],[384,3095],[265,3099]]
+      .map(([x,z])=>[x0+x*unit,z0+z*unit])];
+    Object.assign(h,{lift:15,height:15.1,unknown:false,tiered:true,pitched:false,
+      tile,colour:red,anchor:{x:x0+322.5*unit,z:z0+3068.5*unit},
+      campusArt:{wall(){},drawElevation(){return true},splitContact:()=>true,blockedAt:()=>false,
+        roof(b,cap,kit){
+          return hallRoof({rim,size:119*58*unit*unit,taiheCrown:true,
+            east:{imperial:true,hall:true}},cap-.1,14,tile,kit);
+        }}});
+    return [h];
+  });
+  // West return to Taihemen. The same ring is a pedestrian stair in
+  // the transport layer. Project its head onto the podium's west edge.
+  group([[0,7,'263,3100 244,3101 244,3094 263,3094']],h=>sideStair(h,1));
+  group([
+    [0,7,'385,3093 385,3087 400,3087 400,3093']
+  ],h=>sideStair(h,-1));
+  function sideStair(h,sign){
+    const rotate=([x,z])=>[z,-x],ring=h.rim[0].map(rotate);
+    const deck=[[263,3103],[261,3039],[384,3035],[386,3100]]
+      .map(([x,z])=>rotate([x0+x*unit,z0+z*unit]));
+    base(h,{x:x0+323.5*unit,z:z0+3069.25*unit},3.6,zhenduSlope(sign,deck,ring,true));
+    h.rim=[ring.map(([u,v])=>[-v,u])];
+    h.steps={flight(b,{ground}){return b.finishSlope(ground)}};
+    return [h];
+  }
+  // The long gallery returning north from the SW corner has a single
+  // tiled roof. Its four skirts and cap must match as one assembly.
+  group([
+    [0,3,'71,3058 68,2918 101,2917 102,3057'],
+    [0,7,'70,2927 93,2927 95,3040 72,3041'],
+    [7,9,'66,2922 96,2921 88,2931 74,2932'],
+    [7,9,'99,3045 91,3036 88,2931 96,2921'],
+    [7,9,'69,3046 66,2922 74,2932 77,3036'],
+    [7,9,'69,3046 77,3036 91,3036 99,3045 76,3046'],
+    [9,14,'74,2932 88,2931 91,3036 77,3036']
+  ],(deck,body)=>{
+    const anchor={x:body.x,z:body.z};
+    base(deck,anchor,2);
+    timber(body,anchor,2,7,14,'west');
+    for(const pts of ['101,3013 101,3001 114,3001 114,3013','101,2950 113,2950 113,2961 101,2962'])
+      group([[0,3,pts]],h=>[base(h,anchor,2)]);
+    return [deck,body];
+  });
+  group([
+    [0,4,'71,3058 113,3056 114,3098 72,3099'],
+    [0,12,'77,3094 76,3062 108,3061 109,3093'],
+    [0,15,'77,3063 107,3063 108,3092 78,3093'],
+    [15,17,'79,3065 71,3058 113,3056 105,3064'],
+    [15,17,'72,3099 71,3058 79,3065 80,3091'],
+    [15,17,'80,3091 106,3090 114,3098 72,3099'],
+    [15,17,'106,3090 105,3064 113,3056 114,3098'],
+    [0,18,'79,3065 105,3064 106,3090 80,3091'],
+    [18,20,'102,3068 83,3069 76,3062 108,3061'],
+    [18,20,'77,3094 76,3062 83,3069 83,3086'],
+    [18,20,'77,3094 83,3086 102,3086 109,3093'],
+    [18,20,'102,3086 102,3068 108,3061 109,3093'],
+    [20,25,'83,3069 102,3068 102,3086 83,3086']
+  ],cornerTower);
+  group([
+    [0,4,'540,3039 581,3038 583,3079 541,3080'],
+    [0,12,'545,3075 545,3043 577,3042 578,3075'],
+    [0,15,'546,3045 576,3044 577,3073 547,3074'],
+    [15,17,'575,3071 574,3046 581,3038 583,3079'],
+    [15,17,'548,3046 540,3039 581,3038 574,3046'],
+    [15,17,'541,3080 540,3039 548,3046 549,3072'],
+    [15,17,'549,3072 575,3071 583,3079 541,3080'],
+    [0,18,'548,3046 574,3046 575,3071 549,3072'],
+    [18,20,'571,3067 571,3050 577,3042 578,3075'],
+    [18,20,'571,3050 551,3050 545,3043 577,3042'],
+    [18,20,'545,3075 552,3068 571,3067 578,3075'],
+    [18,20,'545,3075 545,3043 551,3050 552,3068'],
+    [20,25,'551,3050 571,3050 571,3067 552,3068']
+  ],cornerTower);
+  // Two northern counterparts. Require every skirt and the cap,
+  // otherwise leave even the projected podium unchanged.
+  group([
+    [0,4,'39,2320 80,2319 81,2360 40,2361'],
+    [0,12,'44,2357 44,2324 76,2324 77,2356'],
+    [0,15,'45,2326 75,2325 75,2354 46,2355'],
+    [15,17,'40,2361 39,2320 47,2328 48,2353'],
+    [15,17,'48,2353 74,2353 81,2360 40,2361'],
+    [15,17,'47,2328 39,2320 80,2319 73,2327'],
+    [15,17,'74,2353 73,2327 80,2319 81,2360'],
+    [0,18,'47,2328 73,2327 74,2353 48,2353'],
+    [18,20,'44,2357 51,2349 70,2349 77,2356'],
+    [18,20,'44,2357 44,2324 50,2331 51,2349'],
+    [18,20,'70,2331 50,2331 44,2324 76,2324'],
+    [18,20,'70,2349 70,2331 76,2324 77,2356'],
+    [20,25,'50,2331 70,2331 70,2349 51,2349']
+  ],cornerTower);
+  group([
+    [0,4,'512,2303 554,2302 555,2343 513,2344'],
+    [0,12,'518,2339 517,2307 549,2306 550,2339'],
+    [0,15,'518,2308 548,2308 549,2337 519,2338'],
+    [15,17,'547,2335 546,2310 554,2302 555,2343'],
+    [15,17,'520,2310 512,2303 554,2302 546,2310'],
+    [15,17,'513,2344 512,2303 520,2310 521,2336'],
+    [15,17,'521,2336 547,2335 555,2343 513,2344'],
+    [0,18,'520,2310 546,2310 547,2335 521,2336'],
+    [18,20,'543,2331 543,2313 549,2306 550,2339'],
+    [18,20,'543,2313 524,2314 517,2307 549,2306'],
+    [18,20,'518,2339 524,2332 543,2331 550,2339'],
+    [18,20,'518,2339 517,2307 524,2314 524,2332'],
+    [20,25,'524,2314 543,2313 543,2331 524,2332']
+  ],cornerTower);
+  function cornerTower(deck,tower){
+    const anchor={x:deck.x,z:deck.z};
+    base(deck,anchor,4);
+    timber(tower,anchor,4,12,25,'tower');
+    return [deck,tower];
+  }
+  group([
+    [0,4,'385,3083 384,3054 432,3052 433,3082'],
+    [0,9,'433,3072 433,3075 385,3076 384,3059 433,3057'],
+    [0,4,'433,3082 432,3052 436,3052 437,3082'],
+    [0,9,'433,3075 433,3057 436,3057 436,3075'],
+    [9,10,'433,3060 432,3055 436,3055 436,3060'],
+    [9,10,'384,3062 384,3056 432,3055 433,3060'],
+    [9,10,'385,3080 385,3073 433,3072 433,3079'],
+    [9,10,'433,3072 433,3060 436,3060 436,3072'],
+    [9,10,'436,3072 436,3078 433,3079 433,3072'],
+    [10,15,'385,3073 384,3062 433,3060 433,3072'],
+    [0,4,'384,3083 383,3054 384,3054 385,3083'],
+    [0,9,'375,3077 375,3059 384,3059 385,3076'],
+    [9,10,'384,3062 375,3062 375,3057 384,3056'],
+    [9,10,'375,3080 375,3074 385,3073 385,3080'],
+    [10,15,'375,3074 375,3062 384,3062 385,3073']
+  ],link);
+  group([
+    [0,4,'491,3078 490,3048 540,3047 541,3077'],
+    [0,9,'491,3071 490,3054 541,3053 541,3070'],
+    [0,4,'491,3078 488,3078 487,3048 490,3048'],
+    [0,9,'487,3072 487,3054 490,3054 491,3071'],
+    [0,9,'545,3070 541,3070 541,3053 545,3053'],
+    [9,10,'545,3055 541,3055 540,3050 545,3050'],
+    [9,10,'490,3057 487,3057 487,3051 490,3051'],
+    [9,10,'490,3057 490,3051 540,3050 541,3055'],
+    [9,10,'487,3069 487,3057 490,3057 491,3068'],
+    [9,10,'491,3074 491,3068 541,3067 541,3073'],
+    [9,10,'488,3075 487,3069 491,3068 491,3074'],
+    [9,10,'545,3073 541,3073 541,3067 545,3067'],
+    [10,15,'541,3067 541,3055 545,3055 545,3067'],
+    [10,15,'491,3068 490,3057 541,3055 541,3067']
+  ],link);
+  group([
+    [0,3,'540,3039 535,2899 571,2898 574,3038'],
+    [0,7,'547,2908 570,2907 573,3021 550,3021'],
+    [0,3,'537,2944 518,2945 518,2932 536,2932'],
+    [0,3,'539,2995 520,2996 520,2985 538,2984'],
+    [7,9,'543,2903 574,2902 566,2912 552,2912'],
+    [7,9,'576,3026 568,3016 566,2912 574,2902'],
+    [7,9,'546,3027 554,3017 568,3016 576,3026 570,3026'],
+    [7,9,'546,3027 543,2903 552,2912 554,3017'],
+    [9,14,'552,2912 566,2912 568,3016 554,3017']
+  ],(deck,body,a,b)=>{
+    const anchor={x:body.x,z:body.z};
+    for(const stone of [deck,a,b])base(stone,anchor,2);
+    timber(body,anchor,2,7,14,'east');
+    return [deck,body,a,b];
+  });
+  // OSM pedestrian terraces and transverse steps. The hall is already
+  // assembled above. Share its grade without cutting the hall perimeter.
+  function wingApproach(deck,flight,body){
+    if(!body.taiheWing)return [deck,flight,body];
+    const sign=body.taiheWing==='east'?1:-1,anchor={x:body.x,z:body.z};
+    const rotate=([x,z])=>[z,-x],ring=flight.rim[0].map(rotate);
+    base(deck,anchor,4,{splitContact:()=>true,blockedAt:()=>false});
+    base(flight,anchor,4,zhenduSlope(sign,deck.rim[0].map(rotate),ring,true));
+    flight.rim=[ring.map(([u,v])=>[-v,u])];
+    flight.steps={flight(b,{ground}){return b.finishSlope(ground)}};
+    body.anchor=anchor;body.lift=4;
+    body.east={hall:true,imperial:true,flat:false,wall:red,roof:tile};
+    body.campusArt={wall(b,ctx){hallWall(b,{...ctx,sign:1,entry:false})}};
+    return [deck,flight,body];
+  }
+  group([
+    [0,4,'522,2900 517,2762 579,2760 584,2897'],
+    [0,4,'520,2837 488,2839 488,2824 519,2823'],
+    [0,27.8,'533,2783 574,2782 578,2881 537,2882']
+  ],wingApproach);
+  group([
+    [0,4,'53,2919 48,2781 107,2779 111,2916'],
+    [0,4,'109,2854 109,2840 133,2839 133,2853'],
+    [0,27.8,'57,2803 98,2801 101,2900 60,2901']
+  ],wingApproach);
+  // The two 148 m ranges beside the three halls exceed palaceFit's
+  // ordinary span. OFM 13489/6207, match the podium and body together.
+  // Keep the mapped ridge elevation and use the local gallery section.
+  function range(deck,body){
+    const anchor={x:deck.x,z:deck.z};
+    base(deck,anchor,2);
+    timber(body,anchor,2,9,15,'range');
+    return [deck,body];
+  }
+  group([
+    [0,3,'39,2365 82,2364 90,2687 48,2688'],
+    [0,15,'48,2688 39,2365 69,2365 77,2687']
+  ],range);
+  group([
+    [0,3,'515,2349 550,2348 561,2672 526,2673'],
+    [0,15,'533,2673 522,2349 550,2348 561,2672']
+  ],range);
+  // Short returns to the Central Left and Central Right gates. The
+  // neighbouring visits own the gates themselves and both stair pairs.
+  group([
+    [0,4,'506,2633 505,2607 523,2606 524,2632'],
+    [0,9,'506,2627 506,2612 524,2611 524,2626'],
+    [0,4,'524,2632 523,2606 531,2606 531,2632'],
+    [0,4,'506,2633 503,2633 502,2607 505,2607'],
+    [0,9,'524,2626 524,2611 531,2611 531,2626'],
+    [0,9,'503,2627 502,2612 506,2612 506,2627'],
+    [9,10,'524,2614 506,2615 506,2609 523,2609'],
+    [9,10,'523,2609 531,2608 531,2614 524,2614'],
+    [9,10,'524,2629 506,2630 506,2623 524,2623'],
+    [9,10,'524,2629 524,2623 531,2623 531,2629'],
+    [9,10,'506,2630 503,2630 503,2624 506,2623'],
+    [9,10,'506,2623 503,2624 502,2615 506,2615'],
+    [9,10,'502,2615 502,2609 506,2609 506,2615'],
+    [10,15,'524,2623 524,2614 531,2614 531,2623'],
+    [10,15,'506,2623 506,2615 524,2614 524,2623']
+  ],link);
+  group([
+    [0,4,'106,2647 89,2648 88,2621 106,2621'],
+    [0,9,'89,2641 88,2627 106,2626 106,2640'],
+    [0,4,'89,2648 76,2648 76,2622 88,2621'],
+    [0,4,'106,2647 106,2621 109,2621 110,2647'],
+    [0,9,'76,2641 76,2627 88,2627 89,2641'],
+    [0,9,'106,2640 106,2626 109,2626 110,2640'],
+    [9,10,'89,2644 76,2644 76,2639 89,2638'],
+    [9,10,'76,2630 76,2624 88,2624 89,2630'],
+    [9,10,'88,2624 106,2623 106,2629 89,2630'],
+    [9,10,'106,2638 106,2629 109,2629 110,2638'],
+    [9,10,'106,2644 89,2644 89,2638 106,2638'],
+    [9,10,'106,2623 109,2623 109,2629 106,2629'],
+    [10,15,'89,2638 76,2639 76,2630 89,2630'],
+    [10,15,'89,2638 89,2630 106,2629 106,2638']
+  ],link);
+  // Houzuomen and Houyoumen: the last short roof sections between
+  // the gate piers and corner towers (OFM 14/13489/6207, 20261227).
+  // Each outer pier lands on the adjoining tower deck. Carry only
+  // the surveyed inner deck return. Section estimated from south links.
+  group([
+    [0,4,'494,2338 493,2312 513,2311 513,2338'],
+    [0,9,'494,2332 494,2316 513,2316 513,2332'],
+    [0,4,'494,2338 491,2338 490,2312 493,2312'],
+    [0,9,'494,2332 490,2332 490,2317 494,2316'],
+    [0,9,'513,2332 513,2316 517,2316 517,2332'],
+    [9,10,'494,2335 491,2335 490,2329 494,2329'],
+    [9,10,'490,2329 490,2320 494,2320 494,2329'],
+    [9,10,'494,2320 490,2320 490,2313 494,2313'],
+    [9,10,'494,2320 494,2313 513,2313 513,2319'],
+    [9,10,'513,2319 513,2313 517,2313 517,2319'],
+    [9,10,'513,2335 494,2335 494,2329 513,2328'],
+    [9,10,'513,2335 513,2328 517,2328 517,2335'],
+    [10,15,'494,2329 494,2320 513,2319 513,2328'],
+    [10,15,'513,2328 513,2319 517,2319 517,2328']
+  ],link);
+  group([
+    [0,4,'81,2354 80,2324 96,2323 97,2353'],
+    [0,9,'81,2348 81,2329 96,2329 97,2348'],
+    [0,4,'97,2353 96,2323 99,2323 100,2353'],
+    [0,9,'97,2348 96,2329 99,2329 100,2347'],
+    [0,9,'81,2348 77,2348 76,2329 81,2329'],
+    [9,10,'96,2345 96,2331 100,2331 100,2345'],
+    [9,10,'97,2351 96,2345 100,2345 100,2350'],
+    [9,10,'81,2351 81,2346 96,2345 97,2351'],
+    [9,10,'77,2346 81,2346 81,2351 77,2351'],
+    [9,10,'81,2326 81,2331 76,2332 76,2326'],
+    [9,10,'96,2331 81,2331 81,2326 96,2326'],
+    [9,10,'96,2331 96,2326 99,2326 100,2331'],
+    [10,15,'81,2346 77,2346 76,2332 81,2331'],
+    [10,15,'81,2346 81,2331 96,2331 96,2345']
+  ],link);
+  function link(deck,body,...parts){
+    const anchor={x:deck.x,z:deck.z},keep=[deck,body];
+    base(deck,anchor,2.56);
+    timber(body,anchor,2.56,7.56,12.08,'link');
+    // Fitted roof runs to the party walls, including the end piers.
+    body.zhenduEnds=parts.filter(h=>!h.lift&&h.height===9).flatMap(h=>h.rim[0]);
+    // Keep the original narrow end returns as solid piers. The old
+    // 9–10 m strips and raised slabs are replaced by the fitted hip.
+    for(const h of parts)if(!h.lift){
+      base(h,anchor,h.height===9?7.56:2.56);
+      if(h.height===9)h.colour=red;
+      keep.push(h);
+    }
+    return keep;
+  }
+  group([
+    [0,4,'157,3090 113,3091 113,3061 156,3060'],
+    [0,9,'113,3085 113,3067 156,3066 157,3084'],
+    [0,4,'157,3090 156,3060 159,3060 160,3090'],
+    [0,9,'160,3067 160,3083 157,3084 156,3066 160,3066'],
+    [0,9,'108,3069 108,3067 113,3067 113,3085 109,3085'],
+    [9,10,'160,3067 156,3068 156,3063 160,3063'],
+    [9,10,'156,3068 113,3069 113,3065 156,3063'],
+    [9,10,'108,3069 108,3065 113,3065 113,3069'],
+    [9,10,'109,3087 109,3083 113,3082 113,3087'],
+    [9,10,'113,3087 113,3082 157,3081 157,3086'],
+    [9,10,'157,3081 156,3068 160,3067 160,3081'],
+    [9,10,'160,3086 157,3086 157,3081 160,3081'],
+    [10,15,'109,3083 108,3069 113,3069 113,3082'],
+    [10,15,'113,3082 113,3069 156,3068 157,3081']
+  ],link);
+  group([
+    [0,4,'215,3088 214,3059 262,3058 262,3087'],
+    [0,9,'215,3083 214,3064 262,3063 262,3082'],
+    [0,4,'215,3088 211,3088 211,3083 211,3059 214,3059'],
+    [0,9,'215,3083 211,3083 211,3064 214,3064'],
+    [9,10,'214,3067 211,3067 211,3061 214,3061'],
+    [9,10,'214,3061 262,3060 262,3066 214,3067'],
+    [9,10,'215,3085 215,3080 262,3079 262,3084'],
+    [9,10,'211,3080 211,3067 214,3067 215,3080'],
+    [9,10,'211,3085 211,3080 215,3080 215,3085'],
+    [10,15,'215,3080 214,3067 262,3066 262,3079'],
+    [0,4,'263,3058 264,3084 264,3087 262,3087 262,3058'],
+    [0,9,'270,3066 271,3082 262,3082 262,3063 270,3063'],
+    [9,10,'262,3066 262,3060 270,3060 270,3066'],
+    [9,10,'271,3084 262,3084 262,3079 270,3079'],
+    [10,15,'262,3079 262,3066 270,3066 270,3079']
+  ],link);
+  group([
+    // streets.js floors the two 1 m stone footprints to 3 on decode.
+    [0,3,'107,3227 77,3227 74,3101 104,3101'],
+    [0,3,'105,3161 105,3148 124,3147 124,3160'],
+    [0,7,'83,3227 80,3101 100,3101 104,3227'],
+    [0,11,'87,3227 84,3101 96,3101 100,3227'],
+    [7,8,'83,3227 80,3101 84,3101 87,3227'],
+    [7,8,'100,3227 96,3101 100,3101 104,3227']
+  ],(deck,apron,h)=>{
+    const anchor={x:h.x,z:h.z};
+    base(deck,anchor,1);
+    base(apron,anchor,1);
+    timber(h,anchor,1,7,11,'west');
+    return [deck,apron,h];
+  });
+}
+
+// The south approach has a mapped steps centreline. Fit both flights.
+// Join their heads to the actual quantized podium edge. The stair hook
+// provides terrain at the toe after roof() supplies the drawing kit.
+function zhenduSlope(sign,deck,ring,side=false){
+  const edge=(ring,side)=>[...ring].sort((a,b)=>side*(b[1]-a[1])).slice(0,2).sort((a,b)=>a[0]-b[0]);
+  const [p,q]=edge(deck,sign);
+  const at=x=>p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]);
+  for(const point of edge(ring,-sign))point[1]=at(point[0]);
+  return {wall(){},blockedAt:()=>false,splitContact:()=>true,
+    roof(b,top,{quad}){
+      const [l,r]=edge(ring,-sign),[u,v]=edge(ring,sign);
+      b.finishSlope=ground=>{
+        delete b.finishSlope;
+        const sample=([a,b])=>side?ground(-b,a):ground(a,b);
+        const left=sample(u),right=sample(v);
+        const mix=(a,b,t)=>a+(b-a)*t;
+        const count=20;
+        const point=(t,k,level=t)=>[mix(mix(l[0],u[0],t),mix(r[0],v[0],t),k),
+          mix(top,mix(left,right,k),level),mix(mix(l[1],u[1],t),mix(r[1],v[1],t),k)];
+        const drop=a=>[a[0],Math.min(left,right,b.base)-1,a[2]];
+        const emit=side?([a,y,b])=>[-b,y,a]:q=>q;
+        const panel=(a,c,d,e,t)=>sign>0?quad(emit(a),emit(c),emit(d),emit(e),t):quad(e,d,c,a,t);
+        for(let i=0;i<count;i++){
+          const t=i/count,next=(i+1)/count;
+          for(const [lo,hi] of [[0,.045],[.045,.955],[.955,1]]){
+            panel(point(t,lo),point(next,lo,t),point(next,hi,t),point(t,hi),
+              lo===.045?(i%2?'#c5bba8':'#d0c6b4'):'#ede1cd');
+            panel(point(next,lo,t),point(next,lo),point(next,hi),point(next,hi,t),'#aba18f');
+          }
+          for(const k of [0,1]){
+            const a=point(k?next:t,k,t),c=point(k?t:next,k,t);
+            panel(a,drop(a),drop(c),c,'#b7ab98');
+          }
+        }
+        const clamp=t=>Math.min(1,Math.max(0,t));
+        return (x,z)=>{
+          if(side)[x,z]=[z,-x];
+          let k=clamp((x-l[0])/(r[0]-l[0])),t=0;
+          for(let j=0;j<3;j++){
+            const head=mix(l[1],r[1],k);
+            t=clamp((z-head)/(mix(u[1],v[1],k)-head));
+            const a=mix(l[0],u[0],t);
+            k=clamp((x-a)/(mix(r[0],v[0],t)-a));
+          }
+          return mix(top,mix(left,right,k),Math.floor(t*count)/count);
+        };
+      };
+      return null;
+    }};
+}
+
+// DPM T00070 p.1. Single xieshan roof: the ends stop rising
+// at the mapped 16 m break. A vertical gable closes each end.
+function zhenduRoof(point,w,d,y,rise,tile,{box,tri,quad},x,z,yaw,korean=false){
+  const W=w+1.12,D=d+1.1,g=W*.70,e=D*.56,H=rise*3/8;
+  const corner=(u,v)=>.66*Math.max(0,Math.abs(u)/W+Math.abs(v)/D-1.44)**2/.3136;
+  function height(u,v){
+    const t=Math.min((W-Math.abs(u))/(W-g),(D-Math.abs(v))/(D-e));
+    if(t<1-1e-7)return y+H*Math.max(0,t)+corner(u,v);
+    return y+rise-(rise-H)*Math.abs(v)/e;
+  }
+  const rim=(u,v)=>point(u,y+corner(u,v),v);
+  const ridge=k=>point(k*g,y+rise,0);
+  const knee=(k,j)=>point(k*g,y+H,j*e);
+  const frame=korean?'#366955':'#933026',gold=korean?'#626874':'#f1b54d';
+  box(x,y-.12,z,2*w,.24,2*d,yaw,'#703424');
+  for(const k of [-1,1]){
+    for(const end of [false,true]){
+      const panel=(a,b,c,d,t)=>(end?k<0:k>0)?quad(a,b,c,d,t):quad(d,c,b,a,t);
+      const outer=t=>end?rim(k*W,t*D):rim(t*W,k*D);
+      const inner=t=>point((end?k:t)*g,y+H,(end?t:k)*e);
+      const seat=t=>point((end?k:t)*w,y-.24,(end?t:k)*d);
+      const below=([a,b,c])=>[a,b-.24,c];
+      for(let j=0;j<8;j++){
+        const a=j/4-1,b=a+.25,A=outer(a),B=outer(b);
+        panel(A,B,inner(b),inner(a),tile);
+        panel(A,below(A),below(B),B,gold);
+        panel(below(A),seat(a),seat(b),below(B),frame);
+      }
+    }
+    quad(knee(-k,k),knee(k,k),ridge(k),ridge(-k),tile);
+    tri(knee(k,k),knee(k,-k),ridge(k),frame,true);
+    box(...point(k*g,y+H,0),.26,.23,2*e+.25,yaw,gold);
+  }
+  box(...point(0,y+rise,0),2*g+.56,.32,.4,yaw,gold);
+  return {x,z,yaw,w:W,d:D,top:y+rise,height};
+}
+
+// One open central passage. Same local frame for piers and contacts.
+function zhenduPortal(h){
+  const ring=[...h.rim[0]].sort((a,b)=>a[1]-b[1]);
+  const [a,b]=ring.slice(0,2).sort((a,b)=>a[0]-b[0]);
+  const yaw=Math.atan2(a[1]-b[1],b[0]-a[0]),c=Math.cos(yaw),s=Math.sin(yaw);
+  const W=20.13/2,D=13.25/2;
+  const world=(x,z)=>[h.x+x*c+z*s,h.z+z*c-x*s];
+  h.rim=[[world(-W,-D),world(W,-D),world(W,D),world(-W,D)]];
+  h.size=4*W*D;
+  const span=W/3,parts=[],solid=[];
+  function add(x,z,w,d,l,r,t,hit=false){
+    l*=7.55/8;r*=7.55/8;
+    const [u,v]=world(x,z),p={u,v,w,d,l,r,t};
+    parts.push(p);
+    if(hit)solid.push(p);
+  }
+  const red='#9d3124',green='#1b5a56',gold='#d7a54b';
+  for(const k of [-1,1]){
+    add(k*(W+span)/2,0,W-span,1.12,0,6.4,red,true);
+    for(const f of [-1,1]){
+      for(const x of [span+.27,W-.32]){
+        add(k*x,f*(D-.48),.64,.64,0,.42,'#d2c6b3',true);
+        add(k*x,f*(D-.48),.5,.5,.42,7.46,red,true);
+        add(k*x,f*(D-.48),1.14,1.12,6.72,7.24,green);
+        add(k*x,f*(D-.48),1.36,1.28,7.24,7.45,gold);
+      }
+      add(k*(span+.18),f*1.5,.36,3,0,5.86,'#7f2519',true);
+      for(let i=0;i<6;i++)add(k*(span+.45+i*(W-span-.9)/5),f*.61,.10,.1,.2,6.4,'#7e241f');
+    }
+    add(0,k*(D-.48),2*W,.72,7.45,8,green);
+    add(0,k*(D-.48),2*W,.81,7.46,7.56,gold);
+    add(k*(W-.32),0,.64,2*D-1.68,7.45,8,green);
+    add(0,k*.6,2*W,.15,6.35,6.50,gold);
+  }
+  add(0,0,2*W,1.12,6.4,7.82,green);
+  add(0,0,2*W,2*D,7.82,8,'#65382d');
+  return {wall(){},splitContact:()=>true,
+    blockedAt(x,z){return solid.some(({u,v,w,d})=>
+      Math.abs((x-u)*c-(z-v)*s)<w/2&&Math.abs((x-u)*s+(z-v)*c)<d/2)},
+    interior(b,{solid:box,offset,store}){
+      if(store)for(const p of solid)
+        store.add(box(offset.x+p.u,offset.z+p.v,p.w/2,p.d/2,yaw,
+          offset.y+b.base+p.l,offset.y+b.base+p.r,'wall',{noGrip:true}));
+    },
+    drawElevation(b,{i,box}){
+      if(i===0)for(const p of parts)
+        box(p.u,b.base+(p.l+p.r)/2,p.v,p.w,p.r-p.l,p.d,yaw,p.t);
+      return true;
+    }};
 }
 
 export function tradition(h,nearby,court){
@@ -137,6 +864,12 @@ export function tradition(h,nearby,court){
     h.roofHeight=h.taiheAnnex?6:16.8;
     return h;
   }
+  if(h.palaceBed===h.height&&h.palaceBed&&!h.lift&&!h.edited&&!h.authored&&
+     !h.model&&!h.campusArt&&!h.profile&&!h.steps&&!h.entryId&&!h.tenants?.length&&!h.outlets?.length){
+    h.design='court';
+    h.east={imperial:true,flat:true,plinth:true,wall:'#b4a995',roof:'#b4a995'};
+    return h;
+  }
   if(court&&h.taiheScreen&&h.height===h.taiheScreen&&!h.lift&&!h.part&&!h.profile&&
      !h.campusArt&&!h.authored&&!h.model&&!h.edited&&!h.outlets?.length&&!h.tenants?.length){
     // trim suppresses hallWall's invented pane cuts. The normal
@@ -144,7 +877,7 @@ export function tradition(h,nearby,court){
     h.east={hall:false,imperial:true,flat:true,trim:true,wall:'#a5392c',roof:'#dc963a'};
     return h;
   }
-  if(court&&palaceFit(h,court))return h;
+  if(court&&(court.seoul?seoulCourt(h,court):palaceFit(h,court)))return h;
   if(h.tiered||h.authored||h.campusArt||h.profile||h.surveyHeight||h.detailTier===1)return h;
   if(h.part||h.lift||h.model||h.stepped||h.size<28||h.size>6500)return h;
   const m=h.metadata;
@@ -179,6 +912,24 @@ export function tradition(h,nearby,court){
 }
 
 export function hallRoof(b,y,rise,tint,{tri,quad,box}){
+  // Stepped fire walls. Fit coping to the four surveyed corners.
+  if(b.taiheScreen&&b.east.trim&&b.rim[0].length===4){
+    const sorted=[...b.rim[0]].sort((p,q)=>p[0]-q[0]);
+    const end=i=>{
+      const [[x,z],[u,v]]=sorted.slice(i,i+2).sort((a,c)=>a[1]-c[1]);
+      return (k,h)=>[(x+u)/2+k*(u-x)*.59,y+h,(z+v)/2+k*(v-z)*.59];
+    };
+    const west=end(0),east=end(2);
+    for(const k of [-1,1]){
+      const a=k>0?west:east,c=k>0?east:west;
+      quad(a(k,.1),c(k,.1),c(0,.57),a(0,.57),'#dc963a');
+      quad(a(k,-.14),c(k,-.14),c(k,.1),a(k,.1),'#ae6623');
+      quad(a(k,-.14),a(0,-.14),c(0,-.14),c(k,-.14),'#8f572c');
+      quad(a(k,-.14),a(k,.1),a(0,.57),a(0,-.14),'#c07f31');
+      quad(c(k,-.14),c(0,-.14),c(0,.57),c(k,.1),'#c07f31');
+    }
+    return true;
+  }
   if(b.east.flat)return;
   const ring=b.rim[0];
   if(b.rim.length>1||rise<.58)return;
@@ -187,23 +938,26 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
     const [u,v]=ring[(i+1)%ring.length],l=Math.hypot(x-u,z-v);
     if(l>len){len=l;dx=(u-x)/l;dz=(v-z)/l}
   });
-  const X=ring.map(([x,z])=>x*dx+z*dz),Z=ring.map(([x,z])=>z*dx-x*dz);
+  const span=b.zhenduEnds?ring.concat(b.zhenduEnds):ring;
+  const X=span.map(([x,z])=>x*dx+z*dz),Z=ring.map(([x,z])=>z*dx-x*dz);
   let w=(Math.max(...X)-Math.min(...X))/2,d=(Math.max(...Z)-Math.min(...Z))/2;
   const a=Math.min(...X)+w,c=Math.min(...Z)+d,x=a*dx-c*dz,z=a*dz+c*dx;
-  if(b.size<w*d*3.05||Math.min(w,d)<1.6)return;
+  if(!b.zhenduEnds&&b.size<w*d*3.05||Math.min(w,d)<1.6)return;
   if(w<d){[w,d]=[d,w];[dx,dz]=[-dz,dx]}
   const {hall,pavilion,japanese,imperial}=b.east,lip=Math.min(d*.31,imperial?(hall?1.12:.48):hall?1.65:.68);
   const yaw=-Math.atan2(dz,dx),brass=hall?'#f2c06a':'#9e9ea3',frame=japanese?'#503730':hall?'#8d3031':'#554341';
   // A single inferred hip spans each 8–14 m crown. No intermediate gallery.
   const tiers=b.taiheAnnex?1:hall&&rise>4.8?pavilion&&rise>7?3:2:1;
   const point=(u,h,v)=>[x+dx*u-dz*v,h,z+dz*u+dx*v];
+  if(b.zhendu==='gate')return zhenduRoof(point,w,d,y,rise,tint,{box,tri,quad},x,z,yaw);
   const face=(a,b,c,d)=>{tri(a,b,c,tint,true);tri(c,d,a,tint,true)};
   const sections=[];
   for(let j=0;j<tiers;j++){
     // Palace Museum 236453 / 236491. 23.8 m above the mapped 4 m base.
     // The two side pavilions carry a second storey, not a hovering
     // building. The measured upper hip is approximately 43 × 17 m.
-    const wing=b.taiheWing,drumW=w-2.65,drumD=d-2.4;
+    const corner=b.zhendu==='tower',wing=b.taiheWing||corner||b.taiheCrown;
+    const drumW=corner?w*.66:b.taiheCrown?w*88/119:w-2.65,drumD=corner?d*.66:b.taiheCrown?d*27/58:d-2.4;
     const k=1-j*.18,W=wing&&j?drumW+1.45:w*k+lip,D=wing&&j?drumD+1.45:d*k+lip;
     const bottom=y+(wing?j*8:j*rise/tiers),H=wing?(j?rise-8:3):rise/tiers;
     const ridge=b.shape==='gabled'&&imperial?W*.98:pavilion&&W/D<1.45?0:Math.max(0,W-D*(hall?.82:.32));
@@ -219,12 +973,12 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
       // 24 square posts carry the upper eave from the gallery. Seven
       // front bays, each subdivided into four leaves. The back is boarded.
       const u=drumW-.95,v=drumD-1.14;
-      const side=(b.taiheWing==='west'?-1:1)*Math.sign(dz);
+      const side=corner||b.taiheCrown?1:(b.taiheWing==='west'?-1:1)*Math.sign(dz);
       box(x,bottom-2.56,z,2*u,5.10,2*v,yaw,frame);
       box(x,bottom-5.14,z,2*drumW+.48,.32,2*drumD+.48,yaw,'#64322a');
       for(const sign of [-1,1]){
-        for(let i=0;i<10;i++){
-          const a=(i/4.5-1)*drumW;
+        for(let i=0;i<=(corner?3:9);i++){
+          const a=(i/(corner?1.5:4.5)-1)*drumW;
           box(...point(a,bottom-2.53,sign*drumD),.25,5.06,.25,yaw,frame);
           box(...point(a,bottom-.45,sign*drumD),.63,.48,.64,yaw,'#246566');
         }
@@ -235,8 +989,8 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
           box(...point(sign*drumW,bottom+h,0),.14,.15,2*drumD-.18,yaw,frame);
         }
       }
-      const bay=2*u/7;
-      for(let i=-3;i<=3;i++){
+      const half=corner?1:3,bay=2*u/(2*half+1);
+      for(let i=-half;i<=half;i++){
         const a=i*bay;
         box(...point(a,bottom-2.49,side*(v+.04)),bay-.33,3.5,.11,yaw,'#332b26');
         for(let k=-1;k<=1;k++)
@@ -246,7 +1000,7 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
     }else if(j)box(x,bottom-H*.27,z,(W-lip)*1.94,H*.57,(D-lip)*1.94,yaw,frame);
     // 236453 / 236491. Return the upturned soffit to the actual
     // bearing plate. The old .28 roof sample could end in open air.
-    const fittedCourt=wing||b.taiheAnnex,seat=.74
+    const fittedCourt=wing||b.taiheAnnex||b.zhendu,seat=.74
     if(fittedCourt)box(x,bottom-.16,z,2*(W-seat),.19,2*(D-seat),yaw,frame);
     const edge=(side,t,s)=>{
       const u=W+((wing&&!j?drumW:ridge)-W)*s,v=D+((wing&&!j?drumD:0)-D)*s;
@@ -300,13 +1054,13 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
 export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
   if(l<2.7||wall-base<1.8)return;
   const {hall,japanese}=b.east,dx=(u-x)/l,dz=(v-z)/l,nx=sign*dz,nz=-sign*dx,yaw=-Math.atan2(dz,dx);
-  const timber=japanese?'#452d28':hall?'#a4322c':'#713e32',brass=hall?'#eab653':'#b69c7f';
-  const beam=hall&&!japanese?'#246566':'#3f4147';
+  const timber=b.east.korean?'#963a32':japanese?'#452d28':hall?'#a4322c':'#713e32',brass=hall?'#eab653':'#b69c7f';
+  const beam=b.east.korean?'#366955':hall&&!japanese?'#246566':'#3f4147';
   const at=(t,y,w,h,d,o,c,role)=>box(x+dx*t+nx*o,y,z+dz*t+nz*o,w,h,d,yaw,c,role);
   if(b.east.plinth||b.east.trim)return;
   const imperial=b.east.imperial;
   const pitch=imperial?(b.east.gallery?3.25:4.6):hall?3.75:3;
-  const bays=b.taiheWing?(l>30?9:3):Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
+  const bays=b.zhendu==='range'?Math.max(3,Math.round(l/3.65)):b.taiheWing?(l>30?9:3):Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
   at(l/2,wall-.28,l+.28,.54,.54,.18,beam);
   at(l/2,wall-.59,l+.2,.09,.58,.18,brass);
   // Only the matched side-court bodies. The existing projecting stone
@@ -317,7 +1071,7 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
     for(let i=0;i<bays;i++){
       const a=i*step-(i===0?.21:0),c=(i+1)*step+(i===bays-1?.21:0)
       let bottom=base-.07
-      if(typeof ground==='function'&&(!entry||i!==Math.floor(bays/2))){
+      if(!b.taiheWing&&typeof ground==='function'&&(!entry||i!==Math.floor(bays/2))){
         for(const t of [a,(a+c)/2,c])for(const o of [-.135,.435]){
           const g=bearing(t,o)
           if(Number.isFinite(g))bottom=Math.min(bottom,g-.02)
@@ -346,6 +1100,13 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
       // Solid lower rail, dark lattice and a green bracket over each post.
       // Avoid adding a second projecting window kit to the courtyard.
       const sill=low+(high-low)*.24;
+      if(b.zhendu||b.taiheWing){
+        // Dark recessed timber screens, not modern openPanes glazing.
+        at(mid,(high+sill)/2,width,high-sill,.08,.075,'#382729');
+        for(let j=-2;j<=2;j++)at(mid+j*width/5,(high+sill)/2,.055,high-sill,.07,.15,timber);
+        for(const f of [0,.5,1])at(mid,sill+f*(high-sill),width+.08,.075,.08,.15,timber);
+        continue;
+      }
       at(mid,(high+sill)/2,width,high-sill,.1,.085,b.glass||'#3c3532','pane');
       at(mid,sill,width+.08,.12,.18,.15,timber);
       at(mid,(sill+high)/2,.065,high-sill,.09,.17,timber);

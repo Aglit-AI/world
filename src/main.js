@@ -42,10 +42,11 @@ if(guestQA){
   }
 }
 // Mark an isolated hosted guest as read only without enabling live reload.
-// The loopback Dev server alone offers the preview watcher.
+// Keep pinned captures and isolated hosted guests on their original build.
 if(guestQA)globalThis.worldPreview={revision:0,guestQA:true,economyQA};
-if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')){
-  if(!guestQA)globalThis.worldPreview={revision:0};
+const sharedPreview=location.origin==='https://world.dev.aglit.ai'&&!guestQA&&!sessionQuery.has('qaVersion');
+if((sharedPreview||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&document.getElementById('dev-version')){
+  if(!guestQA)globalThis.worldPreview={revision:0,sharedPreview};
   if(!sessionQuery.has('qaVersion'))
     import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
   else if(sessionQuery.get('dev')==='1')

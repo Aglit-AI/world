@@ -212,6 +212,17 @@ export async function buildingWays(tx,tz,frame,signal){
   try{
     const batches=tileBatches(data,x0,z0,span,(layer,type,tags,paths)=>{
       if(layer!=='building'||type!==3||tags.is_underground||!tags.id||+tags.min_height>=2)return;
+      // Zhendu Gate, open paving at the south stair. This unmeasured
+      // detection at tile (204,3143) extruded a glass cabin in the court.
+      if(tx===13489&&tz===6207&&[
+         '7550c446-d3ff-4c61-af19-0199a3e4fe8f',
+         // Supreme Harmony open court and terrace toe, no mapped buildings.
+         '31583df0-3535-4b88-b158-ad0edaa00772',
+         '27d92771-4091-4753-9822-7fd6631e5493',
+         'b296920e-af68-4819-8110-3df93cdb521f'
+       ].includes(tags.id)&&
+         tags['@geometry_source']==='doi:10.5281/zenodo.8174931'&&!tags['@name']&&
+         !(tags.height>0)&&!(tags.num_floors>0))return;
       // This unmeasured Microsoft outline encloses the surveyed Barbaros
       // Monument (OSM 269479694). Keep adjacent buildings and future surveys.
       if(tx===9512&&tz===6140&&tags.id==='a94748c8-51d6-4052-a54c-1c78fad4f3a5'&&

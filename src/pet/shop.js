@@ -1,13 +1,14 @@
 import {account} from '../account.js';
-import {isPremium} from './catalog.js';
+import {isPremium,petsFree} from './catalog.js';
 
 let owner='',owned=new Set(),request;
 const identity=()=>account.state==='in'?account.who:'';
-export const ownsPet=id=>!!owner&&identity()===owner&&owned.has(id);
+export const ownsPet=id=>petsFree?isPremium(id):!!owner&&identity()===owner&&owned.has(id);
 
 // Purchases live outside player-editable journey data. A reply for a previous
 // account must never populate the current account's stable.
 export async function refreshPets(){
+  if(petsFree)return false;
   const who=identity();
   if(!who){owner='';owned.clear();return false}
   if(request?.who===who)return request.result;
@@ -28,6 +29,7 @@ export async function refreshPets(){
 }
 
 export async function checkout(id){
+  if(petsFree)return {owned:ownsPet(id)};
   const who=identity();
   if(!who)return {signIn:true};
   if(!isPremium(id)||ownsPet(id))return {owned:ownsPet(id)};

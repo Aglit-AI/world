@@ -1,3 +1,4 @@
+import {diveMinimum} from '../inlandWater.js';
 import {G} from '../../core.js';
 import {seabedWindow} from './seabed.js';
 import {outcrops} from './outcrops.js';
@@ -44,6 +45,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
   const clamp=T.MathUtils.clamp;
   const stride=Math.sqrt(depth.length),scaleGrid=(stride-1)/8;
   function bottom(x,z){
+    if(site.inland)return site.inland.depth(x,z);
     const u=clamp(x/dx+4,0,7.99999)*scaleGrid,v=clamp(z/dz+4,0,7.99999)*scaleGrid;
     const i=Math.floor(u)+stride*Math.floor(v),f=u%1;
     return T.MathUtils.lerp(T.MathUtils.lerp(depth[i],depth[i+1],f),
@@ -242,7 +244,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
   }
   let x=0,z=0,y=0,yaw=0,pitch=0,time=0,pilot=false,thrust=0,strafe=0,lift=0;
   let mode='dive',hero=null,height=0;
-  const minDepth=4.4,clearance=2.55,footOffset=1;
+  const minDepth=diveMinimum,clearance=2.55,footOffset=1;
   let walking=false,footDepthMix=0;
   // Positive-down support depth. Resolve the same triangles and nearby rock
   // proxies used by the benthic residents, never the coarser chart surface.

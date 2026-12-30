@@ -341,9 +341,9 @@ export function markings(strokes,band){
         paintGuides(s.walks.guides,band);
         paintedWalks=true;
       }
-      if(w<5)continue;
+      if(w<5&&!s.road?.bikeDivider)continue;
       const [x,z,a,b]=s,road=s.road;
-      if(!road||s.deck||w<7&&!road.ramp||road.surface==='unpaved')continue;
+      if(!road||s.deck||w<7&&!road.ramp&&!road.bikeDivider||road.surface==='unpaved')continue;
       if(s.stops)for(const stop of s.stops){
         if(!stop.unpainted)stopPaint(stop,band);
       }
@@ -364,6 +364,24 @@ export function markings(strokes,band){
           band(x0+(x1-x0)*lo,z0+(z1-z0)*lo,x0+(x1-x0)*hi,z0+(z1-z0)*hi,
             (u+(r-u)*lo)*width,(v+(t-v)*lo)*width,(u+(r-u)*hi)*width,(v+(t-v)*hi)*width,color);
         });
+      }
+      if(road.bikeDivider){
+        const start=s.distance-l/2;
+        for(let d=Math.floor(start/4)*4;d<start+l;d+=4){
+          stripe(0,yellow,.11,Math.max(lo,(d-start)/l),Math.min(hi,(d+1.85-start)/l));
+          if(d%24!==0||d-start<1||start+l-d<1)continue;
+          // Paired chevrons, each on the right of its direction of travel.
+          for(const dir of [-1,1]){
+            const cx=x+(d-s.distance)*a/l-dir*nx*w*.25;
+            const cz=z+(d-s.distance)*b/l-dir*nz*w*.25;
+            for(const side of [-1,1]){
+              const dx=dir*a/l*.68+side*nx*.27,dz=dir*b/l*.68+side*nz*.27;
+              const tipX=cx+dir*a/l*.34,tipZ=cz+dir*b/l*.34;
+              band(tipX-dx,tipZ-dz,tipX,tipZ,dz*.16,-dx*.16,dz*.16,-dx*.16,white);
+            }
+          }
+        }
+        continue;
       }
       if(w>7||road.ramp)for(const sign of [-1,1])stripe(sign*(w/2-.32),white,.16);
       const center=road.region?.whiteCenter?white:yellow;

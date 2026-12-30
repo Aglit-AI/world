@@ -1,6 +1,7 @@
 import {finishGrades} from './finishGrades.js';
-import {popularTile,terrainLayer} from './popularGeography.js';
+import {popularTile,terrainLayer,prioritizeArrival} from './popularGeography.js';
 import * as tileCache from './localTileCache.js';
+import {surfacePatch} from './inlandWater.js';
 import {waterPatch,lowerWater} from './waterRelief.js';
 import {machuPicchu,overlookGround,mountainGround} from './machuPicchu.js';
 import {floorCutout} from './campusFloorMask.js';
@@ -572,7 +573,28 @@ export function terrain(world,survey,invalidate,frame,lighting){
   // Keep the signed DEM for the map. Only the walkable mesh stops at sea level.
   const surfaceValue=(data,index)=>Math.max(-96,data[index]);
   const iran=iranRelief(frame);
+  let patch,patchVersion;
+  function waterDEM(x,z){
+    const u=frame.ox+x/frame.span,v=frame.oz+z/frame.span;
+    const i=Math.floor(u),j=Math.floor(v),data=tiles.get(tileKey(i,j))?.data;
+    if(!data||j<packEnd)return;
+    const a=(u-i)*256-.5,b=(v-j)*256-.5,c=Math.floor(a),r=Math.floor(b);
+    const k=c+256*r,f=a-c,g=b-r;
+    if(c<0||r<0||c>=255||r>=255){
+      const at=(x,z)=>{
+        const neighbour=tiles.get(tileKey(i+(x>>8),j+(z>>8)))?.data;
+        return neighbour?surfaceValue(neighbour,(x&255)+256*(z&255)):NaN;
+      };
+      return (1-g)*((1-f)*at(c,r)+f*at(c+1,r))+g*((1-f)*at(c,r+1)+f*at(c+1,r+1));
+    }
+    return (1-g)*((1-f)*surfaceValue(data,k)+f*surfaceValue(data,k+1))+
+      g*((1-f)*surfaceValue(data,k+256)+f*surfaceValue(data,k+257));
+  }
   function sample(x,z){
+    const y=terrainSample(x,z);
+    return patch?patch(x,z,y):y;
+  }
+  function terrainSample(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
     if(edge<=0)return survey(x,z);
     const {span,ox,oz}=frame;
@@ -1318,6 +1340,21 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const d=Math.hypot(Math.max(0,Math.abs(x)-59),Math.max(0,-43-z,z-101));
       if(d<49)y=T.MathUtils.lerp(surfaceValue(tile,19*256+220),y,T.MathUtils.smoothstep(d,14.2,49));
     }
+    // Sajeongjeon gallery 170199470 crosses the north tile seam.
+    // Terrarium (221,3) 51.7 m includes the palace roofs. The old
+    // feather put a 12 m grade change across 35 m of occupied paving.
+    // Carry the measured court datum through the threshold with a
+    // gentle estimated rise. Use identical coordinates on both tiles.
+    if(i===13970&&(j===6344||j===6343)&&a>204&&a<238){
+      const e=(a-220.663174)*7.57222,n=(b+256*(j-6344)-12.260780)*7.57222;
+      const u=.999196*e+.04010*n,v=.999196*n-.04010*e;
+      if(v< -51){
+        const d=Math.hypot(Math.max(0,Math.abs(u)-63),Math.max(0,-129-v));
+        const mix=(1-T.MathUtils.smoothstep(d,0,48))*T.MathUtils.smoothstep(-v,51,57);
+        const grade=39.22265625-96+.73*T.MathUtils.smoothstep(-v,55,68);
+        if(mix>0)y=T.MathUtils.lerp(y,Math.min(y,grade),mix);
+      }
+    }
     if(i===14371&&j===6491&&tile)y=inariGround(a,b,y);
     if(i===14549&&j===6452&&tile)y=shibuyaGround(a,b,y);
     // Gran Caverna. Level the supported earthen platform under the
@@ -1541,6 +1578,9 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const across=east*c+south*s,along=south*c-east*s;
       // Carry the same foundation through the upper terrace neck.
       const distance=Math.min(
+        // The side galleries and both stair decks rise from this same paved court.
+        // Exclude roof returns from the substrate, taper before the river.
+        2*Math.hypot(Math.max(0,Math.abs(Math.abs(across)-109)-29),Math.max(0,-108-along,along-156)),
         Math.hypot(Math.max(0,Math.abs(across)-81),Math.max(0,-36-along,along-104)),
         Math.hypot(Math.max(0,Math.abs(across+1.25)-32),Math.max(0,-93-along,along+22)),
         // Baohedian apron and porch share this substrate and 10 m cell margin.
@@ -1562,15 +1602,24 @@ export function terrain(world,survey,invalidate,frame,lighting){
     // Taihemen, between the two existing court corrections. Take the
     // open-court datums on this tile, not the building returns. The
     // 10 m terrain triangles under both flights share the gate datum.
-    if(i===13489&&j===6207&&tile){
+    if(i===13489&&j===6207){
       const x=(u-13489.075263715557)*1876.039027-6.75;
       const z=(v-6207.634535002883)*1876.039027-215.15;
       const edge=Math.hypot(Math.max(0,Math.abs(x)-41),Math.max(0,Math.abs(z)-41));
-      if(edge<37){
+      if(tile&&edge<37){
         const north=surfaceValue(tile,174*256+20),south=surfaceValue(tile,206*256+20);
         const datum=(north+south)/2;
         const grade=T.MathUtils.lerp(datum,z<0?north:south,T.MathUtils.smoothstep(Math.abs(z),41,78));
         y=T.MathUtils.lerp(grade,y,T.MathUtils.smoothstep(edge,0,37));
+      }
+      // Carry the court grade through the side gates (x -75.2..75.6,
+      // z -30.2..29.4). Stop the extra blend before the southern bank,
+      // leaving a full 10 m interpolation cell beyond the last change.
+      if(Math.abs(x)<109&&z>-68&&z<39){
+        const across=1-T.MathUtils.smoothstep(Math.abs(x),86,109);
+        const along=1-T.MathUtils.smoothstep(Math.abs(z),z<0?41:30,z<0?68:39);
+        const court=tile?(surfaceValue(tile,174*256+20)+surfaceValue(tile,206*256+20))/2:palaceY;
+        y=T.MathUtils.lerp(y,court,across*along);
       }
     }
     // Place de l’Université and Rue des Wallons share the top of the slab.
@@ -1805,6 +1854,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(intersects(t.i,t.j,reach))visible=true;
     }
     if(visible){
+      patchVersion=undefined;
       const focus=tiles.get(arrivalTile);
       update={row:0,first:focus?.data&&!focus.published?focus:null};
       invalidate();
@@ -2079,6 +2129,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   // height queries, streaming, and walking over the tunnel unchanged.
   let belowKumnung=false;
   function follow(x,z,mapArrival=false){
+    if(!tiles.size)prioritizeArrival(Math.floor(frame.ox+x/frame.span),Math.floor(frame.oz+z/frame.span));
     arrivalTile=mapArrival?tileKey(Math.floor(frame.ox+x/frame.span),Math.floor(frame.oz+z/frame.span)):undefined;
     let inside=false;
     if(streets?.belowSurface){
@@ -2092,6 +2143,16 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     const a=Math.round(x/step)*step,b=Math.round(z/step)*step;
     water.follow(x,z,a,b,streets);
+    if(streets&&(patchVersion!==streets.waterVersion||changed||cx!==a||cz!==b)){
+      const previous=patch;
+      patch=surfacePatch(frame,streets,a,b,waterDEM);
+      if((patch||previous)&&patchVersion!==streets.waterVersion&&!changed){
+        // Publish normals, contact and streets together on the existing budget.
+        if(update)update.row=0;
+        else update={row:0};
+      }
+      patchVersion=streets.waterVersion;
+    }
     const now=performance.now();
     if(update){
       if(!changed&&cx===a&&cz===b){
@@ -2169,7 +2230,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   function reset(){
     if(belowKumnung){land.root.visible=true;belowKumnung=false}
     fields?.dispose();fields=null;
-    water.reset();
+    water.reset();patch=patchVersion=undefined;
     clearTimeout(settle);
     for(const t of tiles.values())t.abort.abort();
     arrivalTile=undefined;tiles.clear();changed=true;revision++;retry=0;row=0;update=null;

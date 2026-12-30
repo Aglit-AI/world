@@ -56,38 +56,83 @@ function finish(T,stone,earth=false){
   let seed=81973;
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   g.fillStyle=stone?'#514d40':earth?'#ad9874':'#8a994e';g.fillRect(0,0,512,256);
+  let bumpMap=null;
   if(stone){
-    let y=0;
+    // Wrap each course independently. Keep colour and relief on the same
+    // weathered edge so the joint shadows follow the sun on both faces.
+    const relief=document.createElement('canvas');
+    relief.width=512;relief.height=256;
+    const ctx=relief.getContext('2d'),height=ctx.createImageData(512,256);
+    const paint=g.createImageData(512,256),tau=2*Math.PI;
+    let top=0;
     for(const h of [30,38,31,27,34,33,29,34]){
-      for(let x=0;x<512;){
-        let w=28+Math.floor(rnd()*58);
-        if(x+w>488)w=512-x;
-        const light=40+Math.floor(25*rnd());
-        g.fillStyle='hsl('+(33+25*rnd())+' 10% '+light+'%)';
-        g.strokeStyle='rgba(39,34,21,.45)';
-        g.beginPath();g.moveTo(x+1,y+3+rnd()*5);
-        g.lineTo(x+6,y+1);g.lineTo(x+w-4,y+rnd()*3);
-        g.lineTo(x+w-1,y+5);g.lineTo(x+w-1,y+h-6);
-        g.lineTo(x+w-7,y+h-1);g.lineTo(x+4,y+h-2);
-        g.lineTo(x+1,y+h-5);g.closePath();g.fill();g.stroke();
-        x+=w;
+      const shift=Math.floor(rnd()*512);
+      for(let start=0;start<512;){
+        let w=25+Math.floor(rnd()*62);
+        if(start+w>490)w=512-start;
+        const tone=110+55*rnd(),warm=12*rnd()-5,tilt=rnd()-.5;
+        const corners=Array.from({length:4},()=>3+9*rnd());
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const i=(start+x+shift)&511,j=top+y,k=4*(512*j+i);
+          const dx=Math.min(x+.5,w-x-.5),dy=Math.min(y+.5,h-y-.5);
+          const chip=corners[+(x>w/2)+2*(y>h/2)];
+          const edge=Math.min(dx,dy,(dx+dy-chip)*.71)+rnd()*.92;
+          const bevel=Math.min(1,Math.max(0,(edge-1)/4));
+          const grain=9*Math.sin(i*tau/32+j*tau/16)+14*(rnd()-.5);
+          const face=tone+grain+tilt*22*(x/w-.5);
+          const light=edge<1.5?61+grain:face*(.67+.33*bevel);
+          paint.data[k]=light+warm;
+          paint.data[k+1]=light;
+          paint.data[k+2]=light-5-warm;
+          height.data[k]=height.data[k+1]=height.data[k+2]=35+bevel*(147+grain+25*tilt*(y/h-.5));
+          paint.data[k+3]=height.data[k+3]=255;
+        }
+        start+=w;
       }
-      y+=h;
+      top+=h;
     }
-  }
-  // Weathering follows the bedding of the granite. A periodic displacement
-  // bends the joints together, without gaps between neighbouring stones.
-  if(stone){
-    const src=g.getImageData(0,0,512,256).data,dst=g.createImageData(512,256);
-    const tau=2*Math.PI;
+    const dst=g.createImageData(512,256),depth=ctx.createImageData(512,256);
     for(let j=0;j<256;j++)for(let i=0;i<512;i++){
       const u=i*tau/512,v=j*tau/256;
       const x=(i+Math.round(3*Math.sin(v*5+u*3)+1.6*Math.sin(v*13-u*8)))&511;
       const y=(j+Math.round(4*Math.cos(u*6+v*2)+2*Math.sin(u*15-v*3)+rnd()))&255;
       const k=(j*512+i)*4,from=(y*512+x)*4;
-      for(let n=0;n<4;n++)dst.data[k+n]=src[from+n];
+      for(let n=0;n<4;n++){
+        dst.data[k+n]=paint.data[from+n];
+        depth.data[k+n]=height.data[from+n];
+      }
     }
     g.putImageData(dst,0,0);
+    ctx.putImageData(depth,0,0);
+    bumpMap=new T.CanvasTexture(relief);
+    bumpMap.wrapS=bumpMap.wrapT=T.RepeatWrapping;
+  }
+  if(!stone){
+    // Periodic patches of worn turf and packed soil. Wrap the flecks at
+    // both borders so long landings don't show a rectangular tile edge.
+    const pixels=g.getImageData(0,0,512,256),tau=2*Math.PI;
+    for(let j=0;j<256;j++)for(let i=0;i<512;i++){
+      const u=tau*i/512,v=tau*j/256,k=(j*512+i)*4;
+      const patch=Math.sin(2*u+v+Math.cos(3*v))+.7*Math.cos(3*u-4*v+Math.sin(7*u))
+        +.45*Math.sin(9*u+5*v+Math.cos(13*v))+.27*Math.sin(23*u-12*v);
+      const shade=(earth?6:9)*patch;
+      pixels.data[k]+=shade*(earth?1:1.55);
+      pixels.data[k+1]+=shade;
+      pixels.data[k+2]+=shade*.55;
+    }
+    g.putImageData(pixels,0,0);
+    for(let i=0;i<(earth?950:4200);i++){
+      const x=rnd()*512,y=rnd()*256,w=1+3*rnd(),h=earth?w*.64:2+4*rnd();
+      const lean=earth?0:(rnd()-.5)*4;
+      g.fillStyle=earth?(rnd()<.5?'#59463164':'#ead5ac85'):(rnd()<.5?'#45562555':'#d5cc784a');
+      for(const a of [x,x<4?x+512:x-512])for(const b of [y,y-256]){
+        if(a< -5||a>516||b< -6)continue;
+        g.beginPath();g.moveTo(a,b);g.lineTo(a+w,b+h*.42);
+        g.lineTo(a+lean,b+h);
+        if(earth)g.lineTo(a-w*.25,b+h*.6);
+        g.closePath();g.fill();
+      }
+    }
   }
   for(let i=0;i<7000;i++){
     g.fillStyle=rnd()<.5?'rgba(53,62,25,.17)':'rgba(235,225,163,.14)';
@@ -101,7 +146,7 @@ function finish(T,stone,earth=false){
   g.putImageData(pixels,0,0);
   const map=new T.CanvasTexture(c);
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
-  return new T.MeshStandardMaterial({map,roughness:.96,side:T.DoubleSide,vertexColors:true});
+  return new T.MeshStandardMaterial({map,bumpMap,bumpScale:.035,roughness:.96,side:T.DoubleSide,vertexColors:true});
 }
 
 function path(points){
@@ -908,7 +953,7 @@ export function terraces(T,world,X,Z,base,cavern=false){
   },dispose(){
     world.remove(group);
     for(const mesh of group.children){
-      mesh.geometry.dispose();mesh.material.map.dispose();mesh.material.dispose();
+      mesh.geometry.dispose();mesh.material.map.dispose();mesh.material.bumpMap?.dispose();mesh.material.dispose();
     }
   }};
 }

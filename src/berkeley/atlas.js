@@ -17,7 +17,7 @@ import {artDirectory,browseArt,searchArt,asDestination,localArtBatches} from './
 import {fold,landmarks,worldwide,authored,songMatches,shibuya,bund} from './search.js';
 import {coveragePanel} from './coverage.js';
 import * as coverageData from './coverage.js';
-import {siteLabel,siteBanner,region as localityRegion,placeParts,shortPlace} from '../locality.js';
+import {palaceMapLabel,siteLabel,siteBanner,region as localityRegion,placeParts,shortPlace} from '../locality.js';
 import {detailedAreas} from './detailedAreas.js';
 import {monumentCities} from './popularMonuments.js';
 import {popularAreas,officePlaces,popularSights,uclouvain,mcmaster} from './popularAreas.js';
@@ -349,6 +349,33 @@ const districtStops=monumentWalks.length?[
   ["visit-q1349784","Athens · City Eleusinion",[37.973596,23.724661],[37.973557,23.724868],-0.14,[["G",[[-11.9,-21.7,9.4,12.3,"North enclosure"],[-11.9,-6.3,4,5.5,"Propylon"],[-7.9,-6.3,10.9,11.9,"Temple"],[-7.9,5.6,10.9,6.5,"Temple porch"],[3,-6.3,9.3,18.4,"Votive terrace"],[-11.9,12.1,23.7,17.8,"Sacred court"],[-9.1,29.9,20.9,7.4,"South stoa"]]]],"visit-q24204674"],
   ["visit-q2253987","Chichén Itzá · El Caracol",[20.67937344,-88.57114078],[20.67929991,-88.5709335],-0.17,[["Plataforma",[[-36,-29,82,52,"Explanada"]]],["Galerías",[[-12,-12,24,24,"Terraza"],[-7.6,-7.6,15.2,15.2,"Galería exterior","round"],[-4.74,-4.74,9.48,9.48,"Galería interior","round"]]],["Observatorio",[[-2.58,-2.58,5.16,5.16,"Cámara de observación","round"]]]],"visit-w49475779"],
   ["visit-w49475779","Chichén Itzá · Templo de los Tableros Esculpidos",[20.67867791,-88.57081866],[20.6785488,-88.57053278],-0.1,[["Columnata",[[-8.2,-3,16.4,10.5,"Sala de columnas"],[-4.3,7.5,8.6,2.4,"Pasaje abovedado"]]],["Plataforma",[[-8.5,-3,17,9.9,"Azotea"],[-3.3,6.9,6.6,3.1,"Escalinata"]]],["Templo",[[-6.25,-16.6,12.5,4,"Santuario"],[-6.25,-12,12.5,3.9,"Pórtico"],[-8.5,-8.1,17,5.1,"Atrio"]]]],"visit-q2253987"],
+  ["visit-w223577105","Athens · SADAS Architects’ House",[37.9749307,23.724483],[37.97492404,23.724646],-0.12,[["G",[[-1.4,-7.35,2.8,7.35,"Entrance court"],[-5,-7.35,3.6,7.35,"Drawing workshop"],[-8.7,-7.35,3.7,7.35,"Reading room"],[-11.93,-7.35,3.23,3.6,"Print archive"],[-11.93,-3.75,3.23,3.75,"Staff kitchen"]]],["1",[[-1.4,-7.35,2.8,7.35,"Iron stair"],[-3.2,-7.35,1.8,7.35,"Glazed landing"],[-8.65,-7.35,5.45,7.35,"Council chamber"],[-11.93,-7.35,3.28,3.6,"Secretariat"],[-11.93,-3.75,3.28,3.75,"Director’s office"]]]],"visit-w223577127"],
+  ["visit-w223577127","Athens · Vryssaki Arts Centre",[37.97475248,23.72448798],[37.9747435,23.72460728],-0.13,[["G",[[-5,-7,2.5,7,"Stair hall"],[-2.5,-7,7.5,7,"Exhibition gallery"],[-5,-10.6,10,3.6,"Café"],[-9,-10.6,4,3.6,"Kitchen"],[-13,-10.6,4,3.6,"Staff room"],[-1.7,-15.8,6.7,5.2,"Music courtyard"],[-1.7,-18.5,3.3,2.7,"Instrument store"],[1.6,-18.5,3.4,2.7,"Dressing room"]]],["1",[[-5,-7,2.5,7,"Stair hall"],[-2.5,-7,7.5,7,"Screening room"],[-5,-10.6,10,3.6,"Upper foyer"],[-9,-10.6,4,3.6,"Living room"],[-13,-10.6,4,3.6,"Bedroom"],[2.74,-15.8,2.26,5.2,"Roof terrace"],[1.6,-18.5,3.4,2.7,"Office"],[-1.7,-18.5,3.3,2.7,"Studio"]]]],"visit-w729674900"],
+  ["visit-w729674900","Athens · Tzistarakis Mosque",[37.97605199,23.72587295],[37.97596898,23.72602279],-0.15,[["G",[[-5.6,-3.66,11.2,3.66,"Market arcade"],[-6.32,-9.87,6.32,6.21,"Ceramics shop"],[0,-9.87,6.32,6.21,"Museum office"],[-6.32,-16.61,6.32,6.74,"Collection store"],[0,-16.61,6.32,6.74,"Staff workshop"],[-1.48,0,2.96,6.38,"Square stair"]]],["1",[[-5.6,-3.66,11.2,3.66,"Portico"],[-6.32,-13.28,2.64,9.62,"Gallery stair"],[-3.68,-13.28,7.36,9.62,"Museum history"],[3.68,-13.28,2.64,9.62,"Ceramics"],[-6.32,-16.61,12.64,3.33,"Mihrab"]]],["2",[[-6.32,-15,2.76,3.66,"Gallery landing"],[-4.05,-11.34,1.45,7.12,"Upper gallery"],[-2.6,-6.28,8.85,2.06,"Balcony"]]]],"visit-w1553268572"],
+  ["visit-w1553268572","Athens · Church of Agios Elissaios",[37.9752106,23.725198],[37.97519,23.725306],-0.16,[["PT",[[-2.69,-1.96,5.38,1.96,"Marble threshold"],[-2.69,-5.66,5.38,3.7,"Nave"],[-2.69,-7.38,1.66,1.72,"North choir"],[-1.03,-7.38,2.06,1.72,"Solea"],[1.03,-7.38,1.66,1.72,"Cantor’s stand"],[-2.69,-9.28,1.53,1.9,"Prothesis"],[-1.16,-10.77,2.32,3.39,"Sanctuary"],[1.16,-9.28,1.53,1.9,"Diaconicon"]]]],"visit-w1553268578"],
+  ["visit-w1553268573","Athens · Faith and worship · Museum of Modern Greek Culture",[37.9750314,23.725318],[37.97509623,23.72532583],-0.15,[["PT",[[-4.72,-3.145,9.879999999999999,3.145,"Rituals and customs"],[-4.72,-6.29,9.879999999999999,3.145,"Bread stamps"],[-4.72,-10.18,4.72,3.8899999999999997,"Sacristy collection"],[0,-10.18,5.16,3.8899999999999997,"Paper conservation"],[2.82,-12.04,4.3,1.86,"Print storage"]]]],"visit-w1553268578"],
+  ["visit-w223578262","Athens · Folk traditions · Museum of Modern Greek Culture",[37.97504005,23.72522239],[37.97510451,23.72523418],-0.15,[["PT",[[-3.32,-3.21,6.699999999999999,3.21,"Family observances"],[-3.32,-6.42,6.699999999999999,3.21,"Festival lamps"],[-3.32,-10.44,3.32,4.02,"Workshop"],[0,-10.44,3.38,4.02,"Staff office"]]]],"visit-w1553268578"],
+  ["visit-w1553268571","Athens · Kitchen crafts · Museum of Modern Greek Culture",[37.97545092,23.72509737],[37.97551383,23.72511874],-0.15,[["PT",[[-3.73,-4.605,7.529999999999999,4.605,"The hearth"],[-3.73,-9.21,7.529999999999999,4.605,"Bread making"],[-3.73,-13.84,3.73,4.629999999999999,"Utensil store"],[0,-13.84,3.8,4.629999999999999,"Staff kitchen"]]]],"visit-w1553268578"],
+  ["visit-w815455437","Athens · Gate of Athena Archegetis",[37.97450535,23.72565882],[37.9745267,23.72555695],0.12,[["PT",[[-5.46,-1.71,10.92,1.71,"Doric portico"],[-5.46,-4.17,3.58,2.46,"North anta"],[1.88,-4.17,3.58,2.46,"South anta"],[-1.88,-8.76,3.76,7.05,"Market passage"]]]],"visit-w841745682"],
+  ["visit-w841745682","Athens · Roman Agora Ticket Office",[37.97466948,23.72558957],[37.97472482,23.72561017],-0.17,[["PT",[[-4.1,-2.15,8.2,2.15,"Visitor hall"],[-4.1,-4.78,4.1,2.63,"Ticket counter"],[0,-4.78,4.1,2.63,"Site orientation"],[-4.1,-7.76,4.1,2.98,"Staff office"],[0,-7.76,4.1,2.98,"Supply room"]]]],"visit-w815455437"],
+  ["visit-w841670215","Athens · Panagia Grigorousa",[37.97474049,23.72586485],[37.97472333,23.72596379],-0.12,[["G",[[-7.6,-2.1,2.48,2.1,"North bell porch"],[-5.12,-4.2,10.12,4.2,"Narthex"],[5,-2.1,2.27,2.1,"South bell porch"],[-7.6,-10.8,2.48,8.7,"Choir stair"],[-5.12,-10.8,2.4,6.6,"Candle aisle"],[-2.72,-10.8,5.44,6.6,"Nave"],[2.72,-10.8,2.28,6.6,"Pilgrimage icon"],[5,-10.8,2.27,8.7,"South aisle"],[-7.6,-14.55,14.87,3.75,"Crossing"],[-7.6,-18.4,4.72,3.85,"Sacristy"],[-2.88,-18.4,5.76,3.85,"Sanctuary"],[2.88,-18.4,4.39,3.85,"Vesting room"],[-1.67,-19.82,3.34,1.42,"Central apse"],[-5.95,-19.55,2.05,1.15,"Linen store"],[3.19,-19.57,1.9,1.17,"Service apse"]]],["1",[[-7.6,-2.1,2.48,2.1,"North bell chamber"],[-5.12,-4.2,10.12,4.2,"Choir gallery"],[5,-4.2,2.27,4.2,"South bell chamber"],[-7.6,-10.8,2.48,8.7,"Stair landing"],[-5.12,-10.8,1.65,6.6,"Gallery passage"]]]],"visit-w815455437"],
+  ["visit-w223578260","Athens · Hard Rock Cafe",[37.97571141,23.72529777],[37.97563734,23.72526986],-0.115,[["G",[[-13.22,-13.8,2.1,13.8,"Side passage"],[-11.12,-5.62,9.57,5.62,"Rock Shop"],[-11.12,-10.6,3.23,4.98,"Apparel"],[-2.1,-4,4,4,"Reception"],[1.9,-5.96,11.32,5.96,"Adrianou lounge"],[-7.89,-10.6,4.7,4.98,"Atrium"],[-11.12,-13.8,7.93,3.2,"Courtyard dining"],[-3.19,-13.8,1.64,8.18,"Service aisle"],[-1.55,-10.8,2.1,6.8,"Stair"],[0.55,-5.96,1.35,1.96,"Lounge passage"],[-1.55,-12.56,2.1,1.76,"Staff landing"],[-13.22,-19.05,3.82,5.25,"Bar preparation"],[-9.4,-19.05,7.54,5.25,"Bar"]]],["1",[[-13.22,-5.62,26.44,5.62,"Dining hall"],[-13.22,-11.6,2.1,5.98,"West stair hall"],[-11.12,-7.94,3.22,2.32,"Washrooms"],[-11.12,-11.6,3.22,3.66,"Office"],[-3.5,-10.8,1.95,5.18,"Service station"],[-3.5,-12.56,4.05,1.76,"Upper landing"],[-13.22,-13.8,9.72,2.2,"Balcony"],[-3.5,-13.8,1.64,1.24,"Pantry"],[-13.22,-19.05,3.5,5.25,"Goods store"],[-9.72,-19.05,4.52,5.25,"Kitchen"],[-5.2,-19.05,3.34,5.25,"Cold room"]]]],"visit-w1553268578"],
+  ["visit-w784609432","Athens · Maiandros",[37.97568898,23.72538424],[37.97575141,23.72540695],-0.135,[["G",[[-3.16,-2.02,6.56,2.02,"Adrianou café"],[-3.16,-9.43,1.99,7.41,"Stair hall"],[-1.17,-6.14,4.57,4.12,"Stone dining room"],[-1.17,-9.43,4.57,3.29,"Coffee bar"],[-2.91,-13.31,3.18,3.88,"Pantry"],[0.27,-13.31,3.13,3.88,"Kitchen"]]],["1",[[-3.16,-2.02,6.56,2.02,"Balcony room"],[-3.16,-9.43,1.99,7.41,"Upper landing"],[-1.17,-9.43,4.57,7.41,"Private dining"],[-2.91,-13.31,3.18,3.88,"Office"],[0.27,-13.31,3.13,3.88,"Staff room"]]]],"visit-w784609431"],
+  ["visit-w784609431","Athens · Efcharis",[37.97567012,23.7254639],[37.97573212,23.72548844],-0.135,[["G",[[-3.71,-5.79,7.42,5.79,"Table room"],[-3.71,-10.47,5.3,4.68,"Wine alcove"],[1.59,-14.78,2.12,8.99,"Back stair"],[-3.71,-14.78,5.3,4.31,"Pastry counter"],[-3.71,-19.58,3.71,4.8,"Hot kitchen"],[0,-19.58,3.71,4.8,"Pastry kitchen"]]],["1",[[-3.71,-5.79,7.42,5.79,"Street salon"],[-3.71,-11.37,5.3,5.58,"Dining gallery"],[1.59,-14.78,2.12,8.99,"Landing"],[-3.71,-14.78,5.3,3.41,"Service passage"],[-3.71,-19.58,3.71,4.8,"Staff changing room"],[0,-19.58,3.71,4.8,"Office"]]]],"visit-w402885235"],
+  ["visit-w402885235","Athens · Kotili",[37.97572654,23.72519626],[37.9757901,23.72521322],-0.135,[["G",[[-4.01,-3.72,8.55,3.72,"Garden tables"],[-4.01,-8.84,8.55,5.12,"Courtyard"],[-4.01,-12.84,4.01,4,"Kitchen"],[0,-12.84,4.54,4,"Plating room"],[4.54,-12.84,1.69,4,"Staff store"]]]],"visit-w784609432"],
+  ["visit-w223578279","Athens · DaVinci Gelato & Oggi",[37.97575086,23.7250906],[37.97568483,23.72506906],-0.14,[["G",[[-8.18,-8.94,2.04,8.94,"Gelateria stair"],[-6.14,-4.18,6.14,4.18,"DaVinci Gelato"],[-6.14,-8.94,6.14,4.76,"Cone counter"],[-8.18,-13.06,4.09,4.12,"Cold room"],[-4.09,-13.06,4.09,4.12,"Gelato kitchen"],[0,-4.18,6.14,4.18,"Oggi"],[0,-8.94,6.14,4.76,"Cosmetics aisles"],[6.14,-8.94,2.04,8.94,"Shop stair"],[0,-13.06,4.09,4.12,"Receiving"],[4.09,-13.06,4.09,4.12,"Stockroom"]]],["1",[[-8.18,-8.94,2.04,8.94,"East landing"],[-6.14,-4.18,6.14,4.18,"Sitting room"],[-6.14,-8.94,6.14,4.76,"Dining room"],[-8.18,-13.06,4.09,4.12,"Bedroom"],[-4.09,-13.06,4.09,4.12,"Kitchen"],[0,-4.18,6.14,4.18,"Balcony room"],[0,-8.94,6.14,4.76,"Office"],[6.14,-8.94,2.04,8.94,"West landing"],[0,-13.06,4.09,4.12,"Staff room"],[4.09,-13.06,4.09,4.12,"Washroom"]]]],"visit-w402885235"],
+  ["visit-w852515803","Athens · Dia Tauta",[37.97586773,23.72448863],[37.97594043,23.72450909],-0.155,[["G",[[-4,-4.2,8,4.2,"Marble tables"],[-4,-8.35,2.2,4.15,"Music wall"],[-1.8,-8.35,3.6,4.15,"Dining room"],[1.8,-11.1,2.2,6.9,"Stair hall"],[-4,-11.1,5.8,2.75,"Bottle shelves"],[-4,-15,4,3.9,"Cold kitchen"],[0,-15,4,3.9,"Grill"],[0.16,-18.69,3.84,3.69,"Staff room"]]],["1",[[-4,-4.2,8,4.2,"Adrianou balcony"],[-4,-11.1,5.8,6.9,"Private dining room"],[1.8,-11.1,2.2,6.9,"Upper landing"],[-4,-15,4,3.9,"Office"],[0,-15,4,3.9,"Pantry"],[0.16,-18.69,3.84,3.69,"Linen store"]]]],"visit-w784609432"],
+  ["visit-w852515807","Athens · Dioskouroi",[37.97586007,23.72463708],[37.97591635,23.72465185],-0.155,[["G",[[-7,-10.44,2.42,10.44,"Apartment stair"],[-4.58,-4.29,8.23,4.29,"Dioskouroi café"],[3.65,-4.29,2.75,4.29,"Window tables"],[-4.58,-10.44,4.08,6.15,"Wine counter"],[-0.5,-10.44,5,6.15,"Clock room"],[-7,-16.1,4.3,5.66,"Kitchen"],[-2.7,-16.1,4,5.66,"Plating room"],[1.3,-16.1,2.2,5.66,"Staff room"],[-7,-18.23,2.6,2.13,"Cold store"]]],["1",[[-7,-10.44,2.42,10.44,"Stair landing"],[-4.58,-4.29,8.23,4.29,"Living room"],[3.65,-4.29,2.75,4.29,"Reading nook"],[-4.58,-10.44,4.08,6.15,"Kitchen and dining"],[-0.5,-10.44,5,6.15,"Hall"],[-7,-16.1,4.3,5.66,"Main bedroom"],[-2.7,-16.1,4,5.66,"Guest bedroom"],[1.3,-16.1,2.2,5.66,"Bathroom"],[-7,-18.23,2.6,2.13,"Wardrobe"]]]],"visit-w852515803"],
+  ["visit-w852515778","Athens · Stone & 33 Adrianou",[37.97591668,23.72419756],[37.9759897,23.72421607],-0.15,[["G",[[-6,-9,2.2,9,"Gallery stairs"],[-3.8,-4.2,6.1,4.2,"Stone dining room"],[-3.8,-9,6.1,4.8,"Fountain court"],[2.3,-2.5,3.7,2.5,"33 All Day"],[2.3,-4.2,3.7,1.7,"33 service bar"],[-6,-13,4.5,4,"Kitchen"],[-6,-17,2.3,4,"Pantry"],[-3.7,-17,2.2,4,"Staff room"]]],["1",[[-6,-9,2.2,9,"Stair gallery"],[-3.8,-4.2,6.1,4.2,"Adrianou salon"],[-3.8,-9,2.4,4.8,"Fountain overlook"],[2.3,-4.2,3.7,4.2,"Private dining"],[-6,-12,4.5,3,"Landing"],[-6,-17,2.5,5,"Bedroom"],[-3.5,-14.5,2,2.5,"Kitchenette"],[-3.5,-17,2,2.5,"Bath"]]]],"visit-w852515807"],
+  ["visit-w852515802","Athens · Anastasiadis Optica Stores",[37.97620498,23.72436377],[37.97613675,23.72434937],-0.15,[["G",[[-2.78,-3.72,5.63,3.72,"Frame gallery"],[-2.35,-7.2,3.07,3.48,"Fitting salon"],[0.72,-7.2,2.45,3.48,"Adjustments"],[-1.28,-11.6,2.47,4.4,"Private consultation"],[1.19,-11.6,2.22,4.4,"Staff workshop"]]]],"visit-w852515778"],
+  ["visit-w852515800","Athens · Ginger on Ifestou",[37.97621318,23.72430903],[37.97614565,23.72429004],-0.15,[["G",[[-2.1,-3.9,4.2,3.9,"Ginger"],[-2,-7,2.43,3.1,"Juice counter"],[0.43,-7,1.55,3.1,"Preparation"],[-1.86,-9.4,3.8,2.4,"Cold store"],[-1.83,-11.54,3.76,2.14,"Staff room"]]]],"visit-w852515802"],
+  ["visit-w852515805","Athens · Aphrodite Jewellery",[37.97618827,23.72451393],[37.97611986,23.7244995],-0.15,[["G",[[-5.7,-5.6,3.86,5.6,"Bracelets and rings"],[-1.84,-5.6,3.68,5.6,"Aphrodite"],[1.84,-5.6,3.86,5.6,"Necklace gallery"],[-5.8,-8.6,3.8,3,"Private fitting"],[-2,-8.6,3.8,3,"Jeweller’s bench"],[1.8,-8.47,2.85,2.87,"Staff room"]]]],"visit-w852515802"],
+  ["visit-w854166510","Athens · Zaharias Records",[37.97618587,23.72489507],[37.97626672,23.72489507],-0.15,[["G",[[-6,-13,4.85,13,"Zaharias Records"],[-1.15,-20,2.3,20,"Ifestou arcade"],[1.15,-10.5,4.78,10.5,"Zaharias café"],[1.15,-15.8,4.7,5.3,"Café kitchen"],[1.15,-20,4.65,4.2,"Coffee store"],[-5,-20,3.85,7,"Singles and cassettes"],[-4.8,-29,4.8,9,"CD gallery"],[0,-29,5.56,9,"Listening room"],[-4.14,-35,5.21,6,"Grading bench"],[1.07,-35,4.45,6,"Private office"],[-3.76,-41.6,4.81,6.6,"Sleeve archive"],[1.05,-41.6,4.51,6.6,"Staff room"]]]],"visit-w852515805"],
+  ["visit-w854166479","Athens · To Chantradiko",[37.97619853,23.72503994],[37.97627938,23.72503994],-0.15,[["G",[[-1.85,-6,3.7,6,"To Chantradiko"],[-1.85,-11.8,3.86,5.8,"Gemstone cases"],[-1.85,-15.7,3.96,3.9,"Silver findings"],[-1.85,-19.4,4,3.7,"Stringing studio"],[-1.85,-22.5,4.11,3.1,"Stockroom"],[-1.85,-25.6,4.12,3.1,"Staff room"]]]],"visit-w854166510"],
+  ["visit-w854166488","Athens · Olivium Museum",[37.9762341,23.72544413],[37.97631704,23.72543144],-0.15,[["G",[[-5.6,-5,3.5,5,"Hephaestus"],[-2.1,-5,4.2,5,"Olivium Museum"],[2.1,-5,4.07,5,"Oreades"],[-4.88,-12.4,3.7,7.4,"Olive mill"],[-1.18,-12.4,2.36,7.4,"Gallery stair"],[1.18,-12.4,6.07,7.4,"Press gallery"],[-4.45,-14.8,11.88,2.4,"Oil shop"],[-4.12,-18.35,3.58,3.55,"Conservation workshop"],[-0.54,-18.35,4.4,3.55,"Collection store"],[3.86,-18.35,4,3.55,"Staff room"]]],["1",[[-5.34,-5.95,11.4,5.95,"Tasting room"],[-4.9,-12.4,3.72,6.45,"Olive grove gallery"],[1.18,-12.4,6.08,6.45,"Event hall"],[-4.31,-14.8,11.93,2.4,"Upper landing"],[-4.12,-18.35,3.58,3.55,"Private office"],[-0.54,-18.35,4.4,3.55,"Catering kitchen"],[3.86,-18.35,4,3.55,"Washroom"]]]],"visit-w854166479"],
+  ["visit-w784803674","Athens · Dimitra",[37.97620366,23.72504192],[37.97612321,23.72505211],-0.15,[["G",[[-4.55,-5.25,3.11,5.25,"Ceramics"],[-1.44,-5.25,2.88,5.25,"Dimitra"],[1.44,-5.25,3.16,5.25,"Textiles"],[-4.33,-10.15,4.33,4.9,"Postcards and prints"],[0,-10.15,4.53,4.9,"Wrapping counter"],[-4.16,-14,4.16,3.85,"Workshop"],[0,-14,3.88,3.85,"Stockroom"],[-4,-16.6,4,2.6,"Private office"],[0,-18.61,2.96,4.61,"Staff room"]]]],"visit-w854166479"],
+  ["visit-w1553268578","Athens · Museum of Modern Greek Culture",[37.97525055,23.72550082],[37.97528196,23.72541504],-0.17,[["PT",[[-7.15,-4.205,14.02,4.205,"Areos entrance"],[-7.15,-8.41,14.02,4.205,"Visitor information"],[-7.54,-11.73,5.54,3.32,"Ticket office"],[2,-11.73,4.74,3.32,"Staff room"],[-2,-11.98,4,3.57,"Courtyard passage"]]]],"visit-n10261377109"],
+  ["visit-n10261377109","Athens · Ruined Church of Saint Thomas",[37.975323,23.724612],[37.975323,23.724734],0.17,[["PT",[[-7,-3.92,2.3,7.84,"Narthex"],[-4.7,-1.91,7.6,3.82,"Mosaic nave"],[-4.7,-3.92,7.6,2.01,"North aisle"],[-4.7,1.91,7.6,2.01,"South aisle"],[2.9,-3.92,2.98,2.01,"Prothesis"],[2.9,-1.91,4.04,3.82,"Sanctuary"],[2.9,1.91,2.98,2.01,"Diaconicon"]]]],"visit-q20379066"],
   ["visit-q20379066","Athens · Poros Building (Desmoterion)",[37.973967,23.721025],[37.9737683,23.7211566],0.25,[["PT",[[-20,-1.4,10,3.1,"North gate"],[-10,-1.4,16.7,3.1,"Passage"],[6.7,-10,12.9,15.8,"Rear court"],[-20,1.7,5.4,5.3,"Bath"],[-14.6,1.7,5.3,5.3,"Suite"],[-9.3,1.7,5.3,5.3,"West room I"],[-4,1.7,5.3,5.3,"West room II"],[1.3,1.7,5.4,5.3,"West room III"],[-10,-7.3,5.6,5.9,"East room I"],[-4.4,-8.2,5.5,6.8,"East room II"],[1.1,-9.1,5.6,7.7,"East room III"],[-16,-7.4,6,6,"Wing vestibule"],[-21,-7.4,5,6,"Service room"],[-21,-12.5,5,5.1,"Storage"],[-16,-12.5,6,5.1,"Back room"]]]],"visit-n5561171721"],
   ["visit-n5561171721","Athens · Great Drain",[37.975149,23.722365],[37.9751546,23.7223154],0.25,[["PT",[[-1.92,-9.6,3.84,7.26,"North channel"],[-1.92,-2.34,3.84,4.68,"Stone crossing"],[-1.92,2.34,3.84,7.26,"South channel"]]]],"visit-w383426707"],
   ["visit-w383426707","Athens · Civic Offices",[37.974826,23.722315],[37.97475,23.722347],.25,[["PT",[[-10.9,1.04,5.31,3.57,"West office"],[-5.59,-1.14,6.21,5.75,"Central office"],[.62,-1.14,10.15,5.75,"East office"],[3.17,-5.59,7.6,3.2,"Porch"],[-.66,-2.39,11.43,1.25,"Standards"]]]],"visit-q3082673"],
@@ -693,8 +720,8 @@ for(const [city,id,name,loc,look,pitch] of [
   ["jaipur","recent-alberthall","Albert Hall Museum",[26.91166319,75.81995913],[26.91168823,75.81984154],-0.08],
   ["davis","recent-mondavi","Mondavi Center · Jackson Hall",[38.53441284,-121.74855675],[38.5343738,-121.74878094],-0.08],
   ["boston","recent-w24677646","Boston Common Visitor Information Center",[42.3553717,-71.0636988],[42.3554141,-71.0637954],-0.08],
-  ["beijing","recent-zhonghedian","Hall of Central Harmony · 中和殿",[39.9163908,116.39090519],[39.91638854,116.39079396],-0.08],
-  ["beijing","recent-baohedian","Hall of Preserving Harmony · 保和殿",[39.916847344,116.390774614],[39.917026941,116.390768417],-0.14],
+  ["beijing","recent-zhonghedian","Hall of Central Harmony · 中和殿",[39.91647722,116.39095727],[39.91647480,116.39083785],-0.08],
+  ["beijing","recent-baohedian","Hall of Preserving Harmony · 保和殿",[39.91684849,116.39083120],[39.91699217,116.39082624],-0.14],
   ["mountain-view","recent-google-store","Google Store · West Entrance",[37.42176075,-122.08077525],[37.4217445,-122.0807166],-0.12],
   ["chandigarh","recent-archchd","Chandigarh Architecture Museum",[30.74832213,76.78674124],[30.74822719,76.78682035],-0.08],
   ["kyoto","recent-heisei","Kyoto National Museum · Heisei Chishinkan",[34.99021366,135.77254757],[34.99033958,135.77255504],-0.08],
@@ -1424,8 +1451,14 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
   }
   const near=names.map(([name,x,z,major,type,title,entry,artId,work])=>({name,major,type,title,poiClass:type==='poi'||type==='shop'||type==='place'?artId:undefined,artId:type==='artwork'?artId:undefined,tags:type==='artwork'?fold(entry):'',entry:type==='entrance'||type==='campus'?entry:null,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z),...(type==='artwork'&&work?asDestination([artId,work]):{})})).sort((a,b)=>a.d-b.d).filter(p=>{
+    const rawKey=fold(p.name);
+    if(!p.artId){
+      p.name=palaceMapLabel(p.name,...p.loc);
+      if(p.title)p.title=palaceMapLabel(p.title,...p.loc);
+      if(rawKey!==fold(p.name))p.tags=(p.tags||'')+' '+rawKey;
+    }
     const key=p.key=fold(p.name);
-    const alias=localAliases.get(key),titleAlias=p.title&&localAliases.get(fold(p.title));
+    const alias=localAliases.get(rawKey)||localAliases.get(key),titleAlias=p.title&&localAliases.get(fold(p.title));
     if((alias&&sameArtPin(p,alias))||(titleAlias&&sameArtPin(p,titleAlias)))return false;
     const matches=locations.get(key)||[];
     // Two named works can be neighbours. Keep distinct art IDs selectable.
@@ -1918,7 +1951,51 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   // The Denon arrival faces the gallery door, away from the glass pyramid.
   drafts([destinations.find(p=>p.buildingId==='louvre-court'),...galleries,station]);
-  const areaCenters=popularOrder();
+  // Keep original approaches, targets and pitch. This is an editorial set
+  // of walkable starts, independent of the full work inventory or tier grades.
+  const allCenters=popularOrder();
+  const luckyIds=[
+    'uc-berkeley','huzhou-qiusong','amazon-spheres','stanford',
+    'beijing','seoul','kyoto-fushimi','machu-picchu',
+    'chichen-itza-castillo','delhi-qutb-minar','giza','ucla',
+    'wellesley','caltech','tokyo-akihabara','paris-louvre'
+  ];
+  // Keep the random draw on its established cameras while new districts
+  // receive arrival checks. Two museum approaches live in recentWalks.
+  const featuredIds=[...luckyIds,
+    'visit-q1014472','uc-davis','athens-hephaisteion','jerusalem-jaffa-gate',
+    'deccan-102878289','straits-cenotaph','chicago-cloud-gate','istanbul-109874498',
+    'dc-mall','italia-1280727034','italia-52332687','recent-q915603',
+    'fynbos-ct4','recent-nezaccu','ny-ground-zero','sf-mission-bay',
+    'ny-liberty','pyongyang-mansudae','savanna-169866122','carioca-368659554',
+    'fuzhou-wuyi','tiputini-puma','mcmaster-university','cern-globe',
+    'valley','visit-q16893814','csula-golden-eagle-bookstore-west',
+    'visit-q5568357','reviewed-bridge','tokyo-shibuya-crossing',
+    'ube-2259','shanghai-bund','palm-beach-mar-a-lago',
+    'flanders-1002007279',
+    'taipei-liberty-square','kaohsiung-pier-2','taichung-theater-plaza',
+    'perth-cenotaph','mountain-view','visit-versailles',
+    'siam-paragon','visit-cirrusdenver','recent-archchd',
+    'redwood-city','q6074378','visit-itishelsinki',
+    'visit-canberracentre','q56309804','visit-q7659840',
+    'boston-embrace','recent-q1956181','visit-perisurmx',
+    'sakura-fruit','hangang-bloom','pacific-two-figures',
+    'lima-rodriguez','slovenia-valvasor','chileno-mekis',
+    'andesco-pensamiento','pld-fontaine-monumentale','fairmount-three-discs',
+    'slovakia-sviecky','hanse-naturmaschine','hibernia-obrien',
+    'euro-rectangles','jacaranda-4985408721','bohemia-babies',
+    'maguey-12219201574','jacaranda-6579501095','iberia-cascada',
+    'ube-548','bohemia-svetla','slovakia-milenium',
+    'andes-12015931365','gre-273','prairie-sunform',
+    'andes-4429989003','bohemia-courage','concourse-drawn',
+    'fjord-2527030644','clyde-arthur','vistula-duke',
+    'adria-matos','baltica-87182656',
+    'recent-heisei','recent-pasacity','oslo-ace-of-diamonds'
+  ];
+  const byArea=new Map(allCenters.map(stop=>[stop.areaId,stop]));
+  const featuredCenters=featuredIds.map(id=>byArea.get(id)??recentRoute(id)).filter(Boolean);
+  const areaCenters=devAtlas&&!range&&featuredCenters.length>1?featuredCenters:allCenters;
+  const luckyCenters=areaCenters===allCenters?allCenters:luckyIds.map(id=>byArea.get(id)).filter(Boolean);
   let recentButton;
   if(devMap&&recentDeck.length){
     recentButton=document.createElement('button');
@@ -1987,26 +2064,40 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   const randomTravel=$('.atlas-random');
   randomTravel.hidden=!!range;
   randomTravel.disabled=!areaCenters.length;
+  if(areaCenters!==allCenters){
+    const all=document.createElement('option');
+    all.value='all-places';all.textContent=t('map.all','All places');
+    filter.options[0].after(all);
+  }
   let partial=devAtlas&&!range;
   if(partial)popularEpicenters().then(({stops})=>{
     if(!view.isConnected)return;
     // Keep already visible cards in place while the remaining pages load.
-    const active=new Set(areaCenters.map(p=>p.areaId));
-    for(const stop of stops)if(!active.has(stop.areaId))areaCenters.push(stop);
+    const active=new Set(allCenters.map(p=>p.areaId));
+    // Append catalog-only arrivals so the current page stays in place.
+    const visibleCount=collection.length;
+    for(const stop of stops)if(!active.has(stop.areaId)){
+      allCenters.push(stop);
+      byArea.set(stop.areaId,stop);
+    }
+    if(areaCenters===featuredCenters){
+      const shown=new Set(featuredCenters.map(stop=>stop.areaId));
+      for(const id of featuredIds)if(!shown.has(id)&&byArea.has(id))featuredCenters.push(byArea.get(id));
+    }
     partial=false;
     randomTravel.disabled=!areaCenters.length;
-    if(collection!==areaCenters||!deckOpen||input.value.trim())return;
-    lastPage=Math.max(0,Math.ceil(areaCenters.length/pageSize)-1);
+    if((collection!==allCenters&&collection!==areaCenters)||(!deckOpen&&!categoryOpen)||input.value.trim())return;
+    lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
     if(selected)return;
     pages.hidden=lastPage===0;
     next.disabled=page===lastPage;
     number.textContent=formatNumber(page+1)+' / '+formatNumber(lastPage+1);
-    if((page+1)*pageSize>active.size)local();
+    if(collection.length>visibleCount&&(page+1)*pageSize>visibleCount)local();
   }).catch(error=>console.warn('[atlas] additional arrivals unavailable',error));
   randomTravel.onclick=()=>{
     if(range||travel.disabled||randomTravel.disabled||!areaCenters.length||!view.isConnected)return;
     cancelSearch();
-    const pick=luckyStop(areaCenters,frame.coords(px,pz),partial);
+    const pick=luckyStop(luckyCenters,frame.coords(px,pz),partial&&areaCenters===allCenters);
     selected=pick;
     depart(pick);
   };
@@ -2027,7 +2118,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   filter.onchange=()=>{
     if(!filter.value)return browse(true);
     categoryOpen=true;deckOpen=false;input.value='';
-    collection=filter.value==='Malls'?malls:destinations.filter(p=>!filter.value||p.category===filter.value);
+    collection=filter.value==='all-places'?allCenters:filter.value==='Malls'?malls:destinations.filter(p=>!filter.value||p.category===filter.value);
     if(filter.value==='Campuses')collection=campuses.concat(collection);
     if(filter.value==='Sights')collection=[...galleries,...collection];
     if(filter.value==='Underwater')collection=collection.concat(seafloor);

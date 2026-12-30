@@ -1,4 +1,4 @@
-import {entryMark} from '../../submaps/entryMark.js'
+
 export const baoHD=(()=>{
 // 保和殿 · Hall of Preserving Harmony, Beijing. Reviewed 2026-12-28.
 // https://www.dpm.org.cn/explore/building/236434.html (9 by 5 bays, 29.5 m,
@@ -59,8 +59,9 @@ function baoSurface(u,v){
       return floor+(i+1)*.16
   }
   if(Math.abs(x)<=26&&Math.abs(z)<=lip)return floor
-  if(v> -83||z<front)return
-  if(Math.abs(x)>26)return u> -54.5&&u<51.5&&v> -119.5?deck:undefined
+  if(v> -83)return
+  if(Math.abs(x)>26)return u>=-55&&u<=52&&v>=-120?deck:undefined
+  if(z<front)return
   if(z<=lip)return floor
   if(z<lip+4*run&&flights.some(a=>Math.abs(x-a)<1.94))
     return floor-Math.floor((z-lip)/run)*.18
@@ -219,9 +220,14 @@ function addBao(add,contact){
     for(const h of [.28,1.12])B(x,guardZ,bay,guardDepth,h-.07,h+.07,dark,true)
     for(let j=-8;j<=8;j++)B(x+j*bay/17,guardZ,.073,.12,0,1.12,red,true)
   }
-  for(const k of signs)B(k*1.4,12.93,.1,.1,7.76,ceiling,dark)
-  B(0,12.93,3.7,.28,5.76,7.76,gold)
-  B(0,13.12,3.46,.1,5.88,7.64,blue)
+  // DPM s5efedbfa06745.jpg and the front elevation above. The
+  // vertical name board occupies the reveal BETWEEN the two eaves.
+  B(0,8.49,1.78,.26,11.05,12.99,'#914b32')
+  B(0,8.665,1.32,.09,11.17,12.87,'#1f4095')
+  for(const k of signs){
+    B(k*.775,8.66,.21,.08,11.1,12.96,'#b47753')
+    B(k*.76,8.315,.18,.43,11.77,11.87,dark)
+  }
   // Dark burnished tile floor, coffered bay beams and throne dais.
   B(0,0,46.4,27,ceiling,8.04,dark,true)
   // Baohedian only. Palace Museum 236434 and interior pgFXua5sp2QCug.
@@ -275,20 +281,29 @@ function addBao(add,contact){
     {id:'ceremonial',name:'Hall of Preserving Harmony',kind:'hall',x:-partition,z:-front,w:partition*2,d:front*2},
     {id:'east-warm',name:'East warm chamber',kind:'room',x:partition,z:-front,w:half-partition,d:front*2}
   ]
-  const plans=[{building:id,id:'G',floorLabel:'G',y:0,estimated:true,revision:1,
+  const plans=[{building:id,id:'G',floorLabel:'G',y:0,estimated:true,revision:2,
     source:'https://www.dpm.org.cn/explore/building/236434.html',
-    rooms,obstacles,footprints,furniture:[],windows:[],
+    // Keep the room selection order separate from the southern
+    // ascent. The top platform starts at +1.15 - 4 * .29.
+    rooms:[...rooms,{id:'bao-flight',kind:'stairs',name:'Throne dais steps',
+      x:-3.98,z:-.01,w:7.96,d:1.16}],obstacles,footprints,furniture:[],windows:[],
     doors:[[bay,front,gate-guardDepth,0],...signs.map(k=>[k*partition,0,0,opening-.52])],
-    features:[{id:'bao-east-bay',kind:'exit',name:'South gallery · Central Harmony',
+    features:[{id:'bao-dais',kind:'stairs',name:'Throne dais',steps:5,estimated:true,x:0,z:1.65,to:[],
+      sameFloorFlight:{lower:{floor:'G',x:0,z:1.65},upper:{floor:'G',x:0,z:-.51}}},
+      {id:'bao-east-bay',kind:'exit',name:'South gallery · Central Harmony',
       x:bay,z:front,outdoors:true,to:[]}]}]
   function mapAt(u,v,h,angle){
     const x=u-ox,z=v-oz
     if(!Number.isFinite(x+z+h)||h<floor-.25||h>floor+3.35||
       Math.abs(x)>half||Math.abs(z)>front)return
     const room=rooms[x< -partition?0:x>partition?2:1]
-    return {name,id:'G',room:room.name,x,z,plans,obstacles,planAngle:angle,outline:true}
+    return {name,id:'G',room:room.name,x,z,plans,obstacles,planAngle:angle,outline:true,
+      flightHeight:(_,a,b)=>(baoSurface(ox+a,oz+b)??floor)-floor}
   }
   function weather(root,T,G,point,angle){
+    const [u,v]=point(ox+bay,oz+front)
+    ;(root.userData.publicEntrances??=[]).push({id:'bao-east-bay',atlasName:name,
+      side:'South gallery',approach:2.7,x:u,z:v,normal:-angle,length:gate-guardDepth})
     const cover=new T.Group(),[x,z]=point(ox,oz)
     cover.position.set(x,floor,z)
     cover.rotation.y=-angle
@@ -333,6 +348,22 @@ function ceremonialDisplay({T,emit,box,drum}){
   }
   function knob(x,y,z,w,h,d,t){
     emit(new T.SphereGeometry(1,9,6).scale(w,h,d),t,ox+x,floor+y,oz+z)
+  }
+  // https://img.dpm.org.cn/Uploads/Picture/2020/07/03/s5efedbfa06745.jpg
+  // Original stroke paths, top to bottom 保和殿. Same relief batch
+  // as the inner tablet so native fonts are not a dependency.
+  const titlePaths=[
+    ['5,1 3,5 0,8','3,5 3,15','6,1 7,6 14,6 15,1 6,1','5,9 16,9','10,6 10,15 8,14','10,9 7,13 5,14','11,9 15,14'],
+    ['8,1 5,2 1,3','5,2 5,15 3,14','0,6 9,6','5,6 3,10 0,13','5,7 8,10','9,5 10,13 15,13 16,5 9,5'],
+    ['1,2 8,2 8,5 2,5','2,2 2,9 1,13 0,15','4,6 4,12','7,6 7,12','2,8 8,8','2,12 9,12','4,12 2,15','6,12 8,15','9,6 10,4 10,1 14,1 14,5 16,5','9,7 15,7 13,11 9,15','10,8 12,12 16,15']
+  ]
+  titlePaths.forEach((paths,i)=>{
+    for(const path of paths)stroke(0,12.54-i*.52,8.713,.041,shine,
+      path.split(' ').map(p=>{const [u,v]=p.split(',').map(Number);return [(u-8)*.024,(8-v)*.024]}))
+  })
+  for(const k of signs){
+    for(let j=-3;j<=3;j++)knob(k*.87,12.02+j*.24,8.59,.112,.145,.091,'#a76446')
+    for(const y of [11.18,12.86])stroke(k*.78,y,8.704,.044,'#e6ad70',[[k*.13,.09],[0,.05],[-k*.04,0],[0,-.05],[k*.06,0]])
   }
   // Five shallow steps. The platform extends beyond the outer cylinders.
   for(let i=0;i<5;i++){
@@ -615,7 +646,7 @@ function walkMap(ctx){
   ctx.fillRect(-1.5*bay,guardZ-guardDepth/2,2.5*bay-gate/2,guardDepth)
   ctx.fillRect(bay+gate/2,guardZ-guardDepth/2,(bay-gate)/2,guardDepth)
   for(const k of signs)ctx.fillRect(bay+k*gate/2-guardDepth/2,guardZ-guardDepth/2-gate/2,guardDepth,gate/2)
-  entryMark(ctx,bay,front,0,1)
+
   for(let i=0;i<=9;i++)ctx.fillRect(-half+i*bay-.5,11.95,1,1)
   ctx.restore()
 }

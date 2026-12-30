@@ -1,5 +1,5 @@
 import {G} from '../../core.js'
-import {entryMark} from '../../submaps/entryMark.js'
+
 import {baoHD} from './baohd.js'
 // 中和殿 · Beijing, inspected 2026-12-28. Same reviewed origin as Taihe Dian.
 // https://www.dpm.org.cn/explore/building/236464.html (3x3 bays, galleries,
@@ -445,20 +445,31 @@ export function central(parts){
     ctx.save()
     ctx.translate(x,z)
     ctx.rotate(angle)
-    // Same rotated upper courses as the contacts. Stop the wings north
-    // of the lateral walls. The Bao apron starts exactly at z = -83.
+    // Paint the full stone bearing. Repaint the two solid screen returns
+    // above it, preserving the separate gate approaches.
     ctx.fillStyle='#e1d7c4'
     for(const p of courses){
-      const north=p.z-p.d/2,south=Math.min(5,p.z+p.d/2)
+      const north=p.z-p.d/2,south=p.z+p.d/2
       if(south>north)ctx.fillRect(p.x-p.w/2,north,p.w,south-north)
     }
     for(const [u,v,length,side,fence] of mapRails){
       ctx.fillStyle=fence?'#773520':'#827663'
       if(side){
-        const north=v-length/2,south=Math.min(5,v+length/2)
+        const north=v-length/2,south=v+length/2
         if(south>north)ctx.fillRect(u-.21,north,.42,south-north)
       }else if(fence)ctx.fillRect(u-length/2,v-.11,length,.22)
       else ctx.fillRect(u-length/2,v-.21,length,.42)
+    }
+    // OFM 14/13489/6207, same corner coordinates as taiheWings.
+    ctx.fillStyle='#893c30'
+    for(const row of [[[382,2625],[382,2620],[451,2618],[452,2623]],
+                      [[164,2631],[164,2627],[236,2626],[236,2629]]]){
+      ctx.beginPath()
+      for(const [u,v] of row){
+        const e=(u/4096-.075263715557)*1876.039027,n=(v/4096-.634535002883)*1876.039027
+        ctx.lineTo(e*c+n*s,n*c-e*s)
+      }
+      ctx.closePath();ctx.fill()
     }
     baoHD.walkMap(ctx)
     ctx.fillStyle='#827663'
@@ -504,7 +515,7 @@ export function central(parts){
       ctx.rotate(e.a)
       ctx.fillStyle='#dfd4bd'
       ctx.fillRect(-e.width/2,-1.2,e.width,2.4)
-      entryMark(ctx,0,0,0,1)
+
       ctx.restore()
     }
     ctx.restore()
@@ -574,6 +585,9 @@ export function central(parts){
       if(x< -22.28&&Math.abs(z-westZ)>=halfFlight-.36)return
       return deck
     }
+    // Both 19.59 m shoulders carry a continuous slab south of the
+    // screens too. This is floor only. The wall solids remain in place.
+    if(Math.abs(x)>=33.41&&Math.abs(x)<=53&&z>=5&&z<=19.825)return deck
     // A continuous return inside the west rail, including the joint
     // between the rear course and the long wing at z=-19.825.
     if((x>=-52.28&&x< -16&&z>=-32&&z<=-23)||
@@ -618,6 +632,11 @@ export function central(parts){
       if(!Number.isFinite(x+z+h)||h<y-.25||h>y+3||
           Math.abs(x)>8||z< -8||z>8)return
       return {id:'G',name,room:name,plans,x,z,obstacles,planAngle:angle,outline:true}
+    }
+    for(const e of exits){
+      const [x,z]=point(ox+e.x,oz+e.z)
+      ;(root.userData.publicEntrances??=[]).push({id:'zhonghedian-'+exits.indexOf(e),
+        atlasName:name,side:e.name,approach:2.4,x,z,normal:-angle-e.a,length:e.width})
     }
     const middle=root.userData.mapAt
     if(bao){
@@ -957,7 +976,7 @@ function cloudStone({T,emit},pieces){
     }
     if(shape==='southFold'){
       for(const k of signs){
-        const plane=(u,v,h)=>[x+k*(w/2-.012+h),lo+v,z-k*u]
+        const plane=(u,v,h=0)=>[x+k*(w/2-.012+h),lo+v,z-k*u]
         const bar=(a,b)=>cut(plane,[a,b],.012,.015,wood,red)
         // The diagonal lattice stopped 30 mm shy of both stiles and
         // 20 mm shy of the rails. Seat it in a narrow red perimeter

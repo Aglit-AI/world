@@ -11,7 +11,7 @@ import { streamLighting } from './streamLighting.js';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook, worldStyle } from './hooks.js';
 import { onRestored } from '../../daylight/restored.js';
-import { compactGraphics } from '../../quality/index.js';
+import { compactGraphics, handheld } from '../../quality/index.js';
 import { keepShadows, sort } from '../../daylight/shadows.js';   // still scenery and moving figures in one shadow map
 
 // Compiled into the existing composite pass. Only the chosen finish runs.
@@ -285,7 +285,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   sun.name = 'look.sun'; ambient.name = 'look.ambient'; sun.castShadow = true;
   // The stationary cache blits depth and colour to the live map. Size both
   // together, preserving the camera bounds, light and filtering on mobile.
-  const shadowSize = compactGraphics ? Math.min(1280, SHADOW.map) : SHADOW.map;
+  const shadowSize = compactGraphics ? Math.min(handheld ? 896 : 1280, SHADOW.map) : SHADOW.map;
   // World scenery casts on layer 0. Include the cache's shadow-only layer
   // in the same draw without exposing it to the eye camera.
   let nativeShadow = renderer.shadowMap.render, worldPass = false;
@@ -411,7 +411,9 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
       M.composite.uniforms.inkDepth.value = sceneRT.depthTexture;
     } else if (msaa) renderer.properties.get(sceneRT).__ignoreDepthValues = true;
     if (fxaa) ldrRT = target(canvasW, canvasH, { type: THREE.UnsignedByteType });
-    for (let i = 0, a = w, b = h; i < Q.bloomLevels; i++) { a = Math.max(1, a >> 1); b = Math.max(1, b >> 1); downs.push(small(a, b)); if (i < Q.bloomLevels - 1) ups.push(small(a, b)); }
+    // Keep nearby highlights on small screens without the wide halo passes.
+    const levels = handheld ? Math.min(2, Q.bloomLevels) : Q.bloomLevels;
+    for (let i = 0, a = w, b = h; i < levels; i++) { a = Math.max(1, a >> 1); b = Math.max(1, b >> 1); downs.push(small(a, b)); if (i < levels - 1) ups.push(small(a, b)); }
     stats.scale = scale; stats.msaa = msaa; stats.pixels = w * h;
   }
   function draw(mat, to) { quad.material = mat; renderer.setRenderTarget(to); renderer.render(stage, flat); }

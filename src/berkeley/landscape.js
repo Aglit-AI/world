@@ -1,3 +1,5 @@
+import {miniature} from './miniatures.js';
+import {box as railBox,createStore} from '../climb/solids.js';
 import {surveySlabs} from './terrain.js';
 import {belowFloor,floorCutout} from './campusFloorMask.js';
 import {northCampusWalks} from './northCampusWalks.js';
@@ -14,7 +16,7 @@ import {memorialPool} from './memorialPool.js';
 import {previewPool,mountPoolSeats} from './poolPreview.js';
 import {poolSeats} from './poolSeats.js';
 import {unionX,unionZ,unionYaw,unionRim,unionSite} from './sproulFootprints.js';
-import {channel,streams,creekSection,insideCreekSurvey} from './creeks.js';
+import {channel,streams,creekSection,insideCreekSurvey,sectionDepth} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
 import { busyFrames } from '../quality/index.js';
@@ -168,7 +170,7 @@ function cedar(){
   return texture;
 }
 
-function crossings(city,paths,creeks,ground,wet){
+function crossings(city,paths,creeks,ground,wet,offset){
   const pos=[],uv=[],centres=[];
   function face(...points){
     for(const p of points){pos.push(p[0],p[1],p[2]);uv.push(p[3],p[4])}
@@ -183,6 +185,33 @@ function crossings(city,paths,creeks,ground,wet){
       const a=x+dx*t*span+dz*s*half,b=z+dz*t*span-dx*s*half;
       return [a,ground(a,b)+.07+.21*(1-t*t),b,(s+1)/2,(t+1)/2*repeats];
     };
+    // Dwinelle–Alumni House footway, campus.json path across the South
+    // Fork. Timber rails inferred from campus creek crossings, not a
+    // measured railing survey. Retain the mapped width and arched lift.
+    // https://www.sfgate.com/file/100/68/10068-UC-Berkeley-Campus-Master-Plan_2022.pdf#page=41
+    if(Math.hypot(x+260,z-221.8)<1.6){
+      const art=miniature(),yaw=Math.atan2(dx,dz),n=Math.ceil(span*2/1.55);
+      const store=offset&&(city.userData.climb??=createStore());
+      for(const side of [-1,1]){
+        let prev;
+        for(let i=0;i<=n;i++){
+          const [u,y,v]=pt(side,2*i/n-1);
+          art.box('#72492f',u,y+.43,v,.14,1.34,.14,0,yaw);
+          art.box('#ac8053',u,y+1.11,v,.17,.045,.17,0,yaw);
+          if(prev){
+            const [a,b,c]=prev,len=Math.hypot(u-a,v-c);
+            for(const h of [.16,.55,1.02]){
+              const col=h===1.02?'#b18255':'#835a39';
+              art.rod(col,[a,b+h,c],[u,y+h,v],h===1.02?.075:.05);
+            }
+            if(store)store.add(railBox(offset.x+(a+u)/2,offset.z+(c+v)/2,.073,len/2+.01,
+              yaw,offset.y+Math.min(y,b)-.12,offset.y+b+1.1,'wall',{tilt:y-b,thick:1.26}));
+          }
+          prev=[u,y,v];
+        }
+      }
+      art.mesh(city).name='Strawberry Creek · Dwinelle footbridge';
+    }
     // A shallow arch with a continuous walkable top. Keep the two ends at
     // path grade and extend the fascia down past the water on both sides.
     const drop=p=>[p[0],p[1]-.34,p[2],p[3],p[4]-.16];
@@ -293,8 +322,16 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     return i>=0&&i<W&&j>=0&&j<H&&surface[j*W+i]===2;
   };
-  const lift=crossings(city,data.paths,creeks,heightAt,wet);
-  city.userData.creek={wet,lift};
+  const lift=crossings(city,data.paths,creeks,heightAt,wet,offset);
+  // Probe the small fixed survey only after the half-metre mask hits.
+  // Never let the underlying channel wet a footbridge or paved crossing.
+  function depth(x,z){
+    if(!wet(x,z)||lift(x,z))return 0;
+    let d=0;
+    for(const q of creeks)d=Math.max(d,sectionDepth(q,x,z));
+    return d;
+  }
+  city.userData.creek={wet,lift,depth,sections:creeks};
   // Adapt the landing to the width and heading of the actual entrance.
   for(const {a,c,nx,nz,l} of data.entries){
     const half=Math.min(10,l*.4),depth=Math.min(9,half+2);
@@ -322,7 +359,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   };
   northCampusWalks(lanes,surface,W,colors.push('#b9b7b1')-1);
   const soil=(x,z,pad=0)=>{
-    if(belowFloor(x,z))return false;
+    if(city.userData.gymPools?.(x,z)||belowFloor(x,z))return false;
     // Mining Circle basin and its coping, Alameda County 2021 returns.
     if((x-75.01)**2+(z+180.55)**2<(9.15+pad)**2)return false;
     // Class of 1877 sundial in esplanade.js. Cover the rotated slab and rounded ends.
@@ -503,6 +540,13 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     }
     if(a<=-78&&a+100>=-201.2&&b<=-69.5&&b+100>=-163.3){
       ctx.fillStyle='#f00';ctx.fill(glade);ctx.fillStyle='#000';
+    }
+    // The sloping shield lawn inside Mining Circle. Approximate the
+    // 2.1 m loop by its inscribed ellipse. Soil still cuts out the basin.
+    // https://capitalstrategies.berkeley.edu/sites/default/files/2004_-_landscape_master_plan.pdf#page=43
+    if(a<=103&&a+100>=44&&b<=-151&&b+100>=-210){
+      ctx.beginPath();ctx.ellipse(73.4,-180.8,29.1,28.9,0,0,Math.PI*2);
+      ctx.fillStyle='#f00';ctx.fill();ctx.fillStyle='#000';
     }
     if(a<=-205&&a+100>=-214&&b<=-108&&b+100>=-117){
       const path=preview?pool():pool;

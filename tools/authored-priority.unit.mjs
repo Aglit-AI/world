@@ -17,6 +17,19 @@ const bulk=house(119,2,18,16,{source:'Overture'});
 const inferred=house(117,1,7,8,{inferred:true});
 const attached=house(138,0,6,20);
 const courtyard=house(126,7,4,4);
+{
+  const anchor={x:10,z:10},owner={houses:[house(0,0,20,20,{authored:true})]};
+  const podium=house(0,0,20,20,{anchor,tiered:true});
+  const upper=house(3,3,14,14,{anchor,tiered:true,lift:12});
+  const deck=house(3,3,14,14,{lift:12});
+  const row={houses:[upper,podium,deck]};
+  assert.deepEqual(authoredParts([row,owner],inside).get(row).houses,[deck]);
+  assert.equal(authoredParts([row],inside).size,0);
+  for(const extra of [{authored:true},{mappedCanopy:true},{coverageTier:2},{rim:[rect(9,3,18,14)]}]){
+    const mixed={houses:[podium,{...upper,...extra}]};
+    assert.equal(authoredParts([owner,mixed],inside).size,0);
+  }
+}
 const bridge=house(120,0,12,18,{lift:5});
 const part=house(120,0,2,2,{part:'post'});
 const street={houses:[bulk,inferred,attached,courtyard,bridge,part]};

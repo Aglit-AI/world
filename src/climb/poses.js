@@ -7,12 +7,26 @@ const s01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
 
 export const POSES = {
   /** One hand on the top, both knees tucked and swung past it. */
-  vault(t, p, C) {
-    const up = s01(0, 0.12, t), out = s01(0.2, 0.38, t), tuck = up * (1 - out);
-    p[C.alx] = mix(0.5, 1.0, up) - out * 1.2; p[C.el] = mix(0.7, 0.12, up); p[C.alz] = 0.22;           // the leaning arm: straight down on the stone, then left behind
-    p[C.arx] = mix(0.2, 0.9, up); p[C.arz] = 0.25 + 0.75 * up; p[C.er] = 0.6;                           // the other one keeps the balance
-    p[C.llx] = 0.3 + 1.15 * tuck; p[C.kl] = 0.4 + 1.35 * tuck; p[C.lrx] = 0.1 + 1.5 * tuck + 0.5 * out; p[C.kr] = 0.4 + 1.1 * tuck; p[C.llz] = 0.1 + 0.25 * tuck; p[C.lrz] = 0.3 * tuck;
-    p[C.brx] = 0.42 * up - 0.3 * out; p[C.brz] = 0.24 * tuck; p[C.hrx] = -0.3 * up;
+  vault(t, p, C, moving, rise=1) {
+    const high = s01(.42,1.42,rise), tuck = .62+.38*high;
+    const t0 = t/.38, load = s01(0,.2,t0), release = s01(.46,.88,t0);
+    const swing = load*(1-release), lead = s01(.06,.38,t0)*(1-s01(.54,.93,t0));
+    const trail = s01(.17,.49,t0)*(1-s01(.69,1,t0));
+    p[C.alx] = .36 + .67*load - 1.29*release;
+    p[C.el] = .2 + .74*(1-load) + .35*release;
+    p[C.alz] = .17 + .14*swing;
+    p[C.arx] = .16 - .64*swing + .54*release;
+    p[C.arz] = .22 + .93*swing; p[C.er] = .55;
+    p[C.llx] = .12 + 1.4*trail*tuck - .35*release; p[C.kl] = .25 + 1.67*trail*tuck;
+    p[C.lrx] = .2 + 1.65*lead*tuck + .28*release; p[C.kr] = .26 + 1.39*lead*tuck;
+    p[C.llz] = .08 + .29*trail; p[C.lrz] = .08 + .32*lead;
+    p[C.brx] = .08 + (.32+.24*high)*swing; p[C.brz] = .29*swing;
+    p[C.trx] = .2*swing; p[C.hrz] = -.15*swing;
+    p[C.bry] = -.32*lead; p[C.try] = .46*lead; p[C.hry] = -.14*lead;
+    p[C.hrx] = -.39*swing;
+    // Load the planted arm, then unfold the leading leg for touchdown.
+    p[C.by] = -.09*load*(1-s01(.18,.39,t0)) - (.14+.19*high)*lead - .06*trail;
+    p[C.bz] = -.075*load*(1-release);
   },
   /** Both hands over the edge, feet against the face; the hips sway a little. */
   hang(t, p, C, moving) {
@@ -22,10 +36,26 @@ export const POSES = {
     p[C.brx] = -0.06; p[C.brz] = w * 0.03; p[C.hrx] = -0.42;
   },
   /** Elbows come over, the hands push down, one knee goes up onto the edge. */
-  pull(t, p, C) {
-    const up = s01(0.02, 0.26, t), knee = s01(0.24, 0.42, t), stand = s01(0.42, 0.6, t);
-    p[C.alx] = mix(2.95, 0.75, up) - 0.6 * stand; p[C.arx] = p[C.alx]; p[C.el] = mix(0.25, 1.7, s01(0, 0.16, t)) - 1.5 * s01(0.18, 0.34, t); p[C.er] = p[C.el]; p[C.alz] = 0.2 + 0.25 * up * (1 - stand); p[C.arz] = p[C.alz];
-    p[C.llx] = mix(0.5, 1.75, knee) * (1 - stand); p[C.kl] = mix(0.9, 1.9, knee) * (1 - stand); p[C.lrx] = mix(0.2, -0.35, knee) * (1 - stand); p[C.kr] = mix(0.7, 0.35, knee) * (1 - stand);
-    p[C.brx] = mix(0, 0.62, up) * (1 - stand); p[C.by] = -0.1 * knee * (1 - stand); p[C.hrx] = mix(-0.4, -0.25, up) * (1 - stand);
+  pull(t, p, C, moving, rise=1.85) {
+    const f=t/.6, high=s01(.95,1.9,rise);
+    const catchEdge=s01(0,.18,f), drive=s01(.17,.57,f), press=s01(.43,.73,f);
+    const lead=s01(.27,.65,f), trail=s01(.58,.85,f), stand=s01(.76,1,f);
+    const shift=lead*(1-stand), weight=drive*(1-stand);
+    // Hands meet the lip at shoulder height on a low ledge, overhead
+    // on a high one. Draw the elbows back as the chest passes the hands.
+    const reach=mix(1.15,2.85,high);
+    p[C.alx]=p[C.arx]=mix(reach, .61, drive)-.86*press+.34*stand;
+    p[C.el]=p[C.er]=.24+.93*catchEdge*(1-press)+.22*stand;
+    p[C.alz]=.19+.24*weight; p[C.arz]=.19+.32*weight;
+    p[C.llx]=(.27+1.72*lead)*(1-stand);
+    p[C.kl]=(.54+1.36*lead)*(1-stand);
+    p[C.lrx]=(.36-.69*drive+1.39*trail)*(1-stand);
+    p[C.kr]=(.56-.32*drive+1.32*trail)*(1-stand);
+    p[C.llz]=.09+.28*shift; p[C.lrz]=.09+.13*weight;
+    p[C.brx]=.12*(1-stand)+.48*weight; p[C.trx]=.17*weight;
+    p[C.bry]=-.29*shift; p[C.try]=.38*shift;
+    p[C.brz]=-.12*shift; p[C.hrx]=-.28*(1-stand)-.25*weight;
+    p[C.by]=-.06*catchEdge*(1-drive)-.24*shift-.11*trail*(1-stand);
+    p[C.bz]=-.09*(1-press);
   },
 };

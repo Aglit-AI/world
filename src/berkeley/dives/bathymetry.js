@@ -1,3 +1,4 @@
+import {depthTile} from '../popularGeography.js';
 import {readPage} from '../../speciesReader.js';
 // Mapzen Terrarium, the same elevation source as World terrain. Preserve
 // negative heights here. Dives and the zoomed map share the submerged part of the grid.
@@ -49,9 +50,19 @@ export async function soundings([lat,lon],signal){
   return grid;
 }
 export async function loadDepth(key,signal,level=9){
-  const response=await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+level+'/'+key+'.png',{signal});
-  if(!response.ok)throw Error('Depth tile '+response.status);
-  const image=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none'});
+  const id=level+'/'+key;
+  const packed=await depthTile(id,signal);
+  if(signal?.aborted)throw signal.reason;
+  let image;
+  if(packed){
+    try{image=await createImageBitmap(new Blob([packed],{type:'image/png'}),{colorSpaceConversion:'none'})}
+    catch(error){if(signal?.aborted)throw error}
+  }
+  if(!image){
+    const response=await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+id+'.png',{signal});
+    if(!response.ok)throw Error('Depth tile '+response.status);
+    image=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none'});
+  }
   try{
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=256;

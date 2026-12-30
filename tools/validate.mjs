@@ -35,17 +35,17 @@ for (const id in D.DIALOGUES) { const d = D.DIALOGUES[id]; for (const [s, t] of 
   for (const c of d.choices || []) { if (c.goto && !D.DIALOGUES[c.goto]) E('dialogue goto ' + id + ' ' + c.goto); checkActions('dialogue ' + id, c.actions); } }
 for (const id in D.NPCS) { const n = D.NPCS[id]; for (const t of n.talk) if (!D.DIALOGUES[t.dialogue]) E('npc talk dialogue ' + id + ' ' + t.dialogue); if (n.shop && !D.SHOPS[n.shop]) E('npc shop ' + id); if (n.hero && !D.HEROES[n.hero]) E('npc hero ' + id); if (!n.hero && !n.model) E('npc model ' + id); if (H(n.x, n.z) < 0.3) E('npc underwater ' + id); }
 // anime bodies: every named character (NPCS in data.js, or added later with NPCS.<id> = { … } anywhere in src) needs a FOLK entry in
-// src/anime/villagers.js or its own registerVillager('<id>', …); otherwise the game shows the plain fallback figure (skills/character-design).
+// src/worlds/dwamptopia/settlements/villagers.js or its own registerVillager('<id>', …); otherwise the game shows the plain fallback figure (skills/character-design).
 { const fs = await import('node:fs'), path = await import('node:path'), url = await import('node:url'), root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
   const files = [], walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) files.push(p); } }; walk(path.join(root, 'src'));
-  const vil = fs.readFileSync(path.join(root, 'src/anime/villagers.js'), 'utf8'), folk = (vil.match(/const FOLK = \{([\s\S]*?)\n\};/) || [])[1] || '', bodied = new Set();
+  const vil = fs.readFileSync(path.join(root, 'src/worlds/dwamptopia/settlements/villagers.js'), 'utf8'), folk = (vil.match(/const FOLK = \{([\s\S]*?)\n\};/) || [])[1] || '', bodied = new Set();
   for (const m of folk.matchAll(/^\s{2}([a-z0-9_]+):\s*\{/gm)) bodied.add(m[1]);
   const named = new Map(); for (const id in D.NPCS) if (!D.NPCS[id].hero) named.set(id, 'src/data.js');
   for (const f of files) { const s = fs.readFileSync(f, 'utf8'), rel = path.relative(root, f);
     for (const m of s.matchAll(/registerVillager\(\s*['"]([a-z0-9_]+)['"]/g)) bodied.add(m[1]);
     for (const m of s.matchAll(/\bNPCS\.([a-z0-9_]+)\s*=\s*\{([\s\S]{0,400})/g)) if (!/\bhero\s*:/.test(m[2].split(/\n\s*\};/)[0])) named.set(m[1], rel); }
-  if (!bodied.size) E('anime bodies: could not read FOLK in src/anime/villagers.js');
-  for (const [id, where] of named) if (!bodied.has(id)) E('npc ' + id + ' (' + where + ') has no anime body: add FOLK.' + id + ' in src/anime/villagers.js or registerVillager(\'' + id + '\', …)'); }
+  if (!bodied.size) E('anime bodies: could not read FOLK in src/worlds/dwamptopia/settlements/villagers.js');
+  for (const [id, where] of named) if (!bodied.has(id)) E('npc ' + id + ' (' + where + ') has no anime body: add FOLK.' + id + ' in src/worlds/dwamptopia/settlements/villagers.js or registerVillager(\'' + id + '\', …)'); }
 // quests
 const usedDialogues = new Set();
 for (const id of D.QUEST_ORDER) if (!D.QUESTS[id]) E('QUEST_ORDER ' + id);
