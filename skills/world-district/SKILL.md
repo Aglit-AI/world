@@ -3,6 +3,8 @@ name: world-district
 description: Epicenter Expansion Skill. Improve an existing area in World from images, mapped footprints, grade, architecture and local species. Use for campus, city, road, terrain, landmark, wildlife or Lucas report work around every registered place.
 ---
 
+**Route assignments.** Follow [connected building batches](CONNECTED-BATCHES.md). Share research across three to five adjacent sites, preserve local exceptions and verify each property independently.
+
 **First priority for every building — working glass and entrances.** Apply this to new builds, revisits, batch assignments and reviews. For area repairs such as Pyongyang’s Mansudae approach (North Korea), check each building with its original owner. Fix failed sightlines and blocked thresholds before decorative work. Keep required source checks, ownership and QA holds in force.
 
 - Always model actual glazing as glass, including windows, curtain walls, sidelights, transoms and glazed door leaves. Use the shared glass material on separate panes and record each component in `materials.json`. A tag alone, a painted rectangle or a reflection texture is insufficient. Cut through opaque backing behind clear panes and show real room depth. Preserve documented tint, frosting, opaque panels and solid doors. Record real-world access privately without locking playable rooms. Flag uncertain materials for review.

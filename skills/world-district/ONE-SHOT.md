@@ -1,5 +1,7 @@
 # Epicenter Expansion Skill
 
+**Route assignments.** Follow [connected building batches](CONNECTED-BATCHES.md). Share research across three to five adjacent sites, preserve local exceptions and verify each property independently.
+
 **Default expansion priority — visible streets first.** Assign most new work to connected Tier 3, 2 and 1 exteriors around Popular arrivals. Turn around at the spawn, fix the weakest facing block and walk both sides to the next corner and back. Infer floor plans now from window rows, storeys, doors, stairs and landings. Stage detailed interior construction after the exterior pass. Preserve working interiors, mapped openings, glass, collision, lights, terrain and authored detail. Repair regressions immediately. Keep the same owner, building ID, coordinates and evidence for the later interior pass. Whole-building instructions below apply to explicit building assignments and eventual completion. They do not gate an exterior delivery.
 
 **First priority for every building — working glass and entrances.** Apply this to new builds, revisits, batch assignments and reviews. For area repairs such as Pyongyang’s Mansudae approach (North Korea), check each building with its original owner. Fix failed sightlines and blocked thresholds before decorative work. Keep required source checks, ownership and QA holds in force.
