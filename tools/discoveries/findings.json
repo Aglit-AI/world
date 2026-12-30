@@ -1,0 +1,122 @@
+[
+  {
+    "id": "q48596158",
+    "name": "Amazon Spheres",
+    "scope": "Entrance and floor maps",
+    "path": "src/berkeley/visits/q48596158_2624_5721.js",
+    "blob": "2086071e2a3c10357f628151cc1cda83fdc7e98d",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      3,
+      7,
+      506,
+      507,
+      513,
+      825
+    ],
+    "observation": "The plaza opening is 3.30 m on the map. The leaf predicate alone reaches 3.40 m. Check fixed jambs and both swing states before changing collision. The four floor records are partial estimates.",
+    "next": "Walk the jamb edges on both sides. Obtain aligned floor plans before certifying interiors."
+  },
+  {
+    "id": "q21015905",
+    "name": "Doppler",
+    "scope": "Facade",
+    "path": "src/berkeley/visits/q21015905_2624_5721.js",
+    "blob": "3f3645256a17416710ca8c47b725bab43a3575c5",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      1,
+      2,
+      3
+    ],
+    "observation": "The stainless returns and offsets are photo estimates. Preserve the different returns instead of inheriting a neighboring tower grid.",
+    "next": "Confirm offsets against a dimensioned elevation and oblique side views."
+  },
+  {
+    "id": "q21015906",
+    "name": "Day 1",
+    "scope": "Reception",
+    "path": "src/berkeley/visits/q21015906_2624_5721.js",
+    "blob": "64ceb7a17d8409a987616f0801d576dc1735c8f8",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "observation": "The source distinguishes reception from the imagined playable interior beyond it. The two proposal sheets have different dates.",
+    "next": "Compare an as-built plan with both proposal sheets and record deviations."
+  },
+  {
+    "id": "w379950576",
+    "name": "Amazon Meeting Center",
+    "scope": "Grounding",
+    "path": "src/berkeley/visits/w379950576_2624_5721.js",
+    "blob": "fc4b5564de67387bfc82b5d81e73b8133d89fa99",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      1,
+      2,
+      3
+    ],
+    "observation": "The planted field and rear service strip have distinct levels. The listed venue imagery dates to 2019.",
+    "next": "Check both ground contacts and measure each service threshold separately."
+  },
+  {
+    "id": "n1038392885",
+    "name": "Metcalfe Guest House",
+    "scope": "Gallery lights",
+    "path": "src/berkeley/visits/n1038392885_11704_6836.js",
+    "blob": "a8b78444c1d7947deafe99a70b8837b01b64ba58",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      1,
+      2,
+      119,
+      200,
+      252,
+      279,
+      285
+    ],
+    "observation": "Colored boxes and backing geometry sit along the gallery walls. The conservation report is a lead for identifying real openings. Transmission and exact bay count remain unconfirmed.",
+    "next": "Distinguish blind recesses from transparent lights on both faces before cutting any opening."
+  },
+  {
+    "id": "w1136105953",
+    "name": "Metcalfe Boat House",
+    "scope": "Water access",
+    "path": "src/berkeley/visits/w1136105953_11704_6836.js",
+    "blob": "cd460b74985a5526152f92d1bfe012dc5655fc18",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      1,
+      2,
+      3
+    ],
+    "observation": "The model references two mapped ways. The low-water walk and roof access are reconstructions, not measurements.",
+    "next": "Check stair contact against the local water surface and review the two mapped ways together."
+  },
+  {
+    "id": "n12285047834",
+    "name": "Chaumukha Darwaza",
+    "scope": "Side passages",
+    "path": "src/berkeley/visits/n12285047834_11704_6836.js",
+    "blob": "9b74e533dc0ac9d7fdf2d3b041576af27fc16c79",
+    "date": "2026-12-30",
+    "method": "source inspection",
+    "lines": [
+      1,
+      2,
+      3
+    ],
+    "observation": "Chambers, rise, stair arrangement and axis are inferred. Preserve the two side passages independently of the main approach.",
+    "next": "Survey both landings and walk the turn through each side door in both directions."
+  }
+]
