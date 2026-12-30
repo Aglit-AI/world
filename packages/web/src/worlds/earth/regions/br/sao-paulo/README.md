@@ -1,0 +1,73 @@
+# São Paulo
+
+[Earth city directory](../../)
+
+| Open in World Dev | Area ID |
+| --- | --- |
+| [A Menina e o Bezerro](https://world.dev.aglit.ai/?start=-23.54144919,-46.64534707) | `jacaranda-5057375121` |
+| [Luiz Gama](https://world.dev.aglit.ai/?start=-23.54130296,-46.64530078) | `jacaranda-5057371022` |
+| [Amor Materno](https://world.dev.aglit.ai/?start=-23.5416588,-46.6454272) | `jacaranda-5057371222` |
+| [Augusto de Prima Porta](https://world.dev.aglit.ai/?start=-23.54009251,-46.64534775) | `jacaranda-5062372722` |
+| [Depois do Banho](https://world.dev.aglit.ai/?start=-23.54096748,-46.64519459) | `jacaranda-5062364124` |
+| [Obelisco do Piques](https://world.dev.aglit.ai/?start=-23.5476473,-46.63981024) | `jacaranda-4690414591` |
+| [Camões](https://world.dev.aglit.ai/?start=-23.54778848,-46.64214608) | `jacaranda-4983985823` |
+| [Fauno](https://world.dev.aglit.ai/?start=-23.56214867,-46.6569104) | `jacaranda-2081876309` |
+| [Joaquim Eugênio de Lima](https://world.dev.aglit.ai/?start=-23.56194794,-46.65667349) | `jacaranda-2081876311` |
+| [Aretuza](https://world.dev.aglit.ai/?start=-23.56210997,-46.6572723) | `jacaranda-9223973118` |
+| [Mário de Andrade](https://world.dev.aglit.ai/?start=-23.54772039,-46.64174789) | `jacaranda-4983985824` |
+| [Monumento ao Anhanguera](https://world.dev.aglit.ai/?start=-23.56179943,-46.65629436) | `jacaranda-4272498210` |
+| [Fonte Monumental](https://world.dev.aglit.ai/?start=-23.54050411,-46.64296152) | `jacaranda-751061171` |
+| [Monumento à Mãe Preta](https://world.dev.aglit.ai/?start=-23.54290171,-46.63826548) | `jacaranda-2087120718` |
+| [Monumento a Carlos Gomes](https://world.dev.aglit.ai/?start=-23.5456994,-46.63828925) | `jacaranda-512188051` |
+| [Teatro Renaissance](https://world.dev.aglit.ai/?start=-23.5582438,-46.6619396) | `sight-6068-9295-1499-3010` |
+| [Gazeta Theatre](https://world.dev.aglit.ai/?start=-23.5653398,-46.6515455) | `sight-6068-9296-3462-260` |
+| [Aquário do Centro](https://world.dev.aglit.ai/?start=-23.5486854,-46.6398865) | `sight-6069-9295-1399-1001` |
+| [CONJUNTO NACIONAL](https://world.dev.aglit.ai/?start=-23.5585214,-46.6599929) | `sight-6068-9295-1792-3045` |
+| [Teatro Jaraguá](https://world.dev.aglit.ai/?start=-23.5483252,-46.6433734) | `sight-6069-9295-887-942` |
+| [Teatro Italia Bandeirante](https://world.dev.aglit.ai/?start=-23.5451975,-46.643545) | `sight-6069-9295-797-313` |
+| [Monument to Ramos de Azevedo](https://world.dev.aglit.ai/?start=-23.5571817,-46.7335707) | `sight-6065-9295-297-2681` |
+| [Casa das Rosas](https://world.dev.aglit.ai/?start=-23.5711143,-46.6453555) | `sight-6069-9296-517-1446` |
+| [Busto](https://world.dev.aglit.ai/?start=-23.5619832,-46.7199269) | `sight-6065-9295-2923-3628` |
+| [Santa Catarina (de Siena)](https://world.dev.aglit.ai/?start=-23.569299,-46.6463104) | `sight-6069-9296-321-1112` |
+| [Anfiteatro da Geografia](https://world.dev.aglit.ai/?start=-23.5627973,-46.7228744) | `sight-6065-9295-2374-3931` |
+| [Centro Cultural São Paulo](https://world.dev.aglit.ai/?start=-23.5713666,-46.6399036) | `sight-6069-9296-1480-1537` |
+| [Auditório Milton Santos](https://world.dev.aglit.ai/?start=-23.5634121,-46.7226715) | `sight-6065-9295-2364-4019` |
+| [Sesc Avenida Paulista](https://world.dev.aglit.ai/?start=-23.57051,-46.6455485) | `sight-6069-9296-421-1356` |
+| [Centro Cultural Camargo Guarnieri](https://world.dev.aglit.ai/?start=-23.5579381,-46.7204815) | `sight-6065-9295-2780-2868` |
+| [Japan House São Paulo](https://world.dev.aglit.ai/?start=-23.570699,-46.6447145) | `sight-6069-9296-638-1370` |
+| [Teatro Laboratório](https://world.dev.aglit.ai/?start=-23.5578131,-46.7244501) | `sight-6065-9295-2164-2862` |
+| [Santos Dumont e o 14-Bis](https://world.dev.aglit.ai/?start=-23.51431038,-46.62923605) | `jacaranda-2355019428` |
+| [Mão](https://world.dev.aglit.ai/?start=-23.52715987,-46.66534571) | `jacaranda-3273658965` |
+| [O Índio e o Tamanduá](https://world.dev.aglit.ai/?start=-23.5348647,-46.65391539) | `jacaranda-4987268785` |
+| [Monumento a Duque de Caxias](https://world.dev.aglit.ai/?start=-23.53640614,-46.64351483) | `jacaranda-203621976` |
+| [Índio Caçador](https://world.dev.aglit.ai/?start=-23.54257894,-46.64310606) | `jacaranda-4985408721` |
+| [Giuseppe Garibaldi](https://world.dev.aglit.ai/?start=-23.53378108,-46.63556675) | `jacaranda-555852184` |
+| [Marco da Eterna Amizade entre Brasil e Japão](https://world.dev.aglit.ai/?start=-23.56284351,-46.72075869) | `jacaranda-4041217309` |
+| [Mãe](https://world.dev.aglit.ai/?start=-23.5453333,-46.65907356) | `jacaranda-11835618019` |
+| [Emigrantes](https://world.dev.aglit.ai/?start=-23.54598381,-46.65867438) | `jacaranda-11837431621` |
+| [Leão lutando com uma serpente](https://world.dev.aglit.ai/?start=-23.5455612,-46.6580096) | `jacaranda-11837431625` |
+| [Veado lutando contra três tigres](https://world.dev.aglit.ai/?start=-23.5462011,-46.6581643) | `jacaranda-14175819850` |
+| [Milon de Crotona](https://world.dev.aglit.ai/?start=-23.54482177,-46.65929266) | `jacaranda-14175826434` |
+| [Marco Zero de São Paulo](https://world.dev.aglit.ai/?start=-23.55037401,-46.63393199) | `jacaranda-2135983920` |
+| [Glória Imortal aos Fundadores de São Paulo](https://world.dev.aglit.ai/?start=-23.54810766,-46.63314534) | `jacaranda-2157624155` |
+| [Condor](https://world.dev.aglit.ai/?start=-23.5507936,-46.63289605) | `jacaranda-3375718988` |
+| [Apóstolo Paulo](https://world.dev.aglit.ai/?start=-23.55010364,-46.63380217) | `jacaranda-4897257221` |
+| [Marco da Paz](https://world.dev.aglit.ai/?start=-23.5477789,-46.6330362) | `jacaranda-5034585047` |
+| [Diálogo](https://world.dev.aglit.ai/?start=-23.5511547,-46.6333893) | `jacaranda-6579410093` |
+| [Totem da Sé](https://world.dev.aglit.ai/?start=-23.55084728,-46.6338793) | `jacaranda-6579434757` |
+| [Emblema de São Paulo](https://world.dev.aglit.ai/?start=-23.5501814,-46.6328924) | `jacaranda-6579435978` |
+| [Voo](https://world.dev.aglit.ai/?start=-23.55062687,-46.63243976) | `jacaranda-6579436729` |
+| [Satélite](https://world.dev.aglit.ai/?start=-23.55172369,-46.63268177) | `jacaranda-6579476726` |
+| [Espaço Cósmico](https://world.dev.aglit.ai/?start=-23.55118967,-46.63301694) | `jacaranda-6579491944` |
+| [Abertura](https://world.dev.aglit.ai/?start=-23.55033602,-46.63319841) | `jacaranda-6579501095` |
+| [Monumento a Anchieta](https://world.dev.aglit.ai/?start=-23.5496611,-46.6335731) | `jacaranda-6585818830` |
+| [Armando de Salles Oliveira](https://world.dev.aglit.ai/?start=-23.56490232,-46.71306114) | `jacaranda-3019231196` |
+| [Monumento às Bandeiras](https://world.dev.aglit.ai/?start=-23.57988456,-46.66045354) | `jacaranda-1068372310` |
+| [Mahatma Gandhi](https://world.dev.aglit.ai/?start=-23.58152866,-46.65779915) | `jacaranda-11010811427` |
+| [Pedro Álvares Cabral](https://world.dev.aglit.ai/?start=-23.58179021,-46.65849966) | `jacaranda-125450967` |
+| [Monumento aos Mortos e Desaparecidos Políticos](https://world.dev.aglit.ai/?start=-23.58270858,-46.65728202) | `jacaranda-13093132331` |
+| [Monumento aos 80 Anos da Imigração Japonesa](https://world.dev.aglit.ai/?start=-23.5706376,-46.6403302) | `jacaranda-4640796824` |
+| [Baleia B32](https://world.dev.aglit.ai/?start=-23.58960809,-46.68209492) | `jacaranda-12516719210` |
+| [Obelisco Mausoléu aos Heróis de 32](https://world.dev.aglit.ai/?start=-23.58494134,-46.65503058) | `jacaranda-125450979` |
+| [Leão](https://world.dev.aglit.ai/?start=-23.59017565,-46.65690462) | `jacaranda-14277418188` |
+| [Borba Gato](https://world.dev.aglit.ai/?start=-23.6329784,-46.6926212) | `jacaranda-4647546583` |

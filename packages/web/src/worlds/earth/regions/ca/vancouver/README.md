@@ -1,0 +1,71 @@
+# Vancouver
+
+[Earth city directory](../../)
+
+| Open in World Dev | Area ID |
+| --- | --- |
+| [A Rock Divided](https://world.dev.aglit.ai/?start=49.28986393,-123.13092877) | `van-638` |
+| [The Drop](https://world.dev.aglit.ai/?start=49.2893661,-123.11425264) | `van-438` |
+| [Solo](https://world.dev.aglit.ai/?start=49.2932591,-123.13393745) | `van-27` |
+| [LightShed](https://world.dev.aglit.ai/?start=49.29134508,-123.12332868) | `van-404` |
+| [Roedde House Museum](https://world.dev.aglit.ai/?start=49.2867766,-123.1321371) | `sight-2588-5606-485-2732` |
+| [2010 Winter Olympics cauldron](https://world.dev.aglit.ai/?start=49.2891919,-123.1176232) | `sight-2588-5606-3189-2033` |
+| [PAL Studio Theatre](https://world.dev.aglit.ai/?start=49.2910884,-123.1299822) | `sight-2588-5606-858-1509` |
+| [Chali Rosso](https://world.dev.aglit.ai/?start=49.2849151,-123.1162941) | `sight-2588-5606-3348-3326` |
+| [Bill Reid Gallery of Northwest Coast Art](https://world.dev.aglit.ai/?start=49.2844119,-123.1195009) | `sight-2588-5606-2858-3400` |
+| [Museum of Vancouver](https://world.dev.aglit.ai/?start=49.2760263,-123.1443572) | `sight-2587-5607-2258-1655` |
+| [Engine 374 Pavilion](https://world.dev.aglit.ai/?start=49.2739456,-123.1210247) | `sight-2588-5607-2519-2411` |
+| [Vancouver City Hall](https://world.dev.aglit.ai/?start=49.2604881,-123.1144747) | `sight-2588-5608-3733-2071` |
+| [Jewish Museum and Archives of BC](https://world.dev.aglit.ai/?start=49.2284037,-123.1167006) | `sight-2588-5610-3206-2908` |
+| [Chinatown Storytelling Centre](https://world.dev.aglit.ai/?start=49.2804909,-123.1012025) | `sight-2589-5607-2239-527` |
+| [Mount Pleasant Brewery Creek](https://world.dev.aglit.ai/?start=49.2637486,-123.0999234) | `sight-2589-5608-2403-1206` |
+| [City of Vancouver Archives](https://world.dev.aglit.ai/?start=49.2760771,-123.1423509) | `sight-2587-5607-2617-1761` |
+| [Cambie Bridge Ring Gear Monument](https://world.dev.aglit.ai/?start=49.2744003,-123.1168109) | `sight-2588-5607-3308-2242` |
+| [Free Little Art Gallery](https://world.dev.aglit.ai/?start=49.2356825,-123.1158388) | `sight-2588-5610-3422-838` |
+| [Chinese Cultural Centre Museum](https://world.dev.aglit.ai/?start=49.2797531,-123.1022264) | `sight-2589-5607-1911-680` |
+| [Omaha Studios](https://world.dev.aglit.ai/?start=49.2624129,-123.1029053) | `sight-2589-5608-1905-1448` |
+| [AIDS Memorial](https://world.dev.aglit.ai/?start=49.2812968,-123.1403607) | `sight-2587-5607-3056-192` |
+| [Orpheum](https://world.dev.aglit.ai/?start=49.2798915,-123.1199545) | `sight-2588-5607-2693-569` |
+| [Chinese Canadian Museum](https://world.dev.aglit.ai/?start=49.2803769,-123.1032029) | `sight-2589-5607-1783-445` |
+| [Western Front Society](https://world.dev.aglit.ai/?start=49.2637238,-123.0985036) | `sight-2589-5608-2630-1126` |
+| [The Improv Centre](https://world.dev.aglit.ai/?start=49.2710143,-123.1361175) | `sight-2587-5607-3811-3241` |
+| [The Centre For Performing Arts](https://world.dev.aglit.ai/?start=49.2800337,-123.1162258) | `sight-2588-5607-3405-580` |
+| [British Columbia Sports Hall of Fame](https://world.dev.aglit.ai/?start=49.2779057,-123.1119454) | `sight-2589-5607-65-1342` |
+| [Aurora Digitalis](https://world.dev.aglit.ai/?start=49.2668923,-123.0967201) | `sight-2589-5608-2988-308` |
+| [Waterfront Theatre](https://world.dev.aglit.ai/?start=49.2701057,-123.1353568) | `sight-2587-5607-3937-3453` |
+| [ANNEX](https://world.dev.aglit.ai/?start=49.2806126,-123.1191927) | `sight-2588-5607-2855-465` |
+| [International Village Globe](https://world.dev.aglit.ai/?start=49.2798795,-123.1087482) | `sight-2589-5607-807-654` |
+| [Bard on the Beach](https://world.dev.aglit.ai/?start=49.2762608,-123.1424904) | `sight-2587-5607-2718-1570` |
+| [Frankie's Jazz Club](https://world.dev.aglit.ai/?start=49.2780446,-123.1134712) | `sight-2588-5607-3981-1125` |
+| [Rogers Arena](https://world.dev.aglit.ai/?start=49.2785059,-123.108936) | `sight-2589-5607-718-1209` |
+| [The Post at 750](https://world.dev.aglit.ai/?start=49.2791586,-123.1151211) | `sight-2588-5607-3744-962` |
+| [Shanghai Alley Bell](https://world.dev.aglit.ai/?start=49.280016,-123.10583) | `sight-2589-5607-1411-622` |
+| [Canadian Music Centre in BC](https://world.dev.aglit.ai/?start=49.2783782,-123.1279356) | `sight-2588-5607-1318-1102` |
+| [Chinatown Memorial Monument](https://world.dev.aglit.ai/?start=49.2794805,-123.1017959) | `sight-2589-5607-2003-759` |
+| [Contemporary Art Gallery](https://world.dev.aglit.ai/?start=49.2781238,-123.1211167) | `sight-2588-5607-2532-1103` |
+| [Survivor's Totem Pole](https://world.dev.aglit.ai/?start=49.2816012,-123.1044996) | `sight-2589-5607-1535-109` |
+| [The Dance Centre](https://world.dev.aglit.ai/?start=49.2768195,-123.1258778) | `sight-2588-5607-1696-1477` |
+| [BMO Theatre Centre](https://world.dev.aglit.ai/?start=49.2701649,-123.1078751) | `sight-2589-5607-871-3438` |
+| [Arts Umbrella](https://world.dev.aglit.ai/?start=49.2705458,-123.1333634) | `sight-2588-5607-274-3363` |
+| [China Cloud](https://world.dev.aglit.ai/?start=49.2801173,-123.0998908) | `sight-2589-5607-2483-610` |
+| [The Space Art Gallery](https://world.dev.aglit.ai/?start=49.2767235,-123.1212331) | `sight-2588-5607-2627-1642` |
+| [Open Studios Event Space](https://world.dev.aglit.ai/?start=49.2691352,-123.0991007) | `sight-2589-5607-2599-3760` |
+| [Rickshaw Theatre](https://world.dev.aglit.ai/?start=49.2814274,-123.0983556) | `sight-2589-5607-2689-297` |
+| [45 West](https://world.dev.aglit.ai/?start=49.2817321,-123.1062564) | `sight-2589-5607-1233-53` |
+| [Benjamin Lumb Art House](https://world.dev.aglit.ai/?start=49.2820352,-123.1070638) | `sight-2589-5607-944-51` |
+| [Or Gallery](https://world.dev.aglit.ai/?start=49.2814673,-123.1118102) | `sight-2589-5607-119-186` |
+| [Gastown Steam Clock](https://world.dev.aglit.ai/?start=49.2842299,-123.1087609) | `sight-2589-5606-728-3455` |
+| [Goldcorp Centre for the Arts](https://world.dev.aglit.ai/?start=49.2826234,-123.1078239) | `sight-2589-5606-878-3963` |
+| [Inukshuk](https://world.dev.aglit.ai/?start=49.28434288,-123.14360491) | `van-172` |
+| [George Cunningham Memorial Sundial](https://world.dev.aglit.ai/?start=49.28731203,-123.14258246) | `van-3` |
+| [Home + Away](https://world.dev.aglit.ai/?start=49.28335305,-123.03413852) | `van-604` |
+| [Gate to the Northwest Passage](https://world.dev.aglit.ai/?start=49.27805514,-123.14493646) | `van-110` |
+| [GRANtable](https://world.dev.aglit.ai/?start=49.27520302,-123.13199016) | `van-281` |
+| [Time Top](https://world.dev.aglit.ai/?start=49.2726539,-123.11586977) | `van-358` |
+| [The Birds](https://world.dev.aglit.ai/?start=49.27132514,-123.10637423) | `van-456` |
+| [Centennial Rocket](https://world.dev.aglit.ai/?start=49.2660171,-123.11540206) | `van-178` |
+| [Memento (Poodle)](https://world.dev.aglit.ai/?start=49.25498193,-123.10127529) | `van-530` |
+| [Sundial](https://world.dev.aglit.ai/?start=49.23884405,-123.13073776) | `van-297` |
+| [Whereness](https://world.dev.aglit.ai/?start=49.22487403,-123.11719802) | `van-667` |
+| [Bicycle Wheel](https://world.dev.aglit.ai/?start=49.23721107,-123.101839) | `van-229` |
+| [Horizons](https://world.dev.aglit.ai/?start=49.21037012,-123.08786125) | `van-188` |

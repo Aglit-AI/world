@@ -1,0 +1,72 @@
+# Warsaw
+
+[Earth city directory](../../)
+
+| Open in World Dev | Area ID |
+| --- | --- |
+| [Pomnik Małego Powstańca](https://world.dev.aglit.ai/?start=52.2492463,21.0095392) | `vistula-insurgent` |
+| [Pomnik Bohaterów Warszawy](https://world.dev.aglit.ai/?start=52.2457019,21.0095262) | `vistula-nike` |
+| [Pomnik Adama Mickiewicza](https://world.dev.aglit.ai/?start=52.2437792,21.0151198) | `vistula-mickiewicz` |
+| [Pomnik Bolesława Prusa](https://world.dev.aglit.ai/?start=52.2416755,21.0163275) | `vistula-prus` |
+| [Adam Mickiewicz Museum of Literature in Warsaw](https://world.dev.aglit.ai/?start=52.2501614,21.0119726) | `sight-9148-5393-1217-1365` |
+| [Museum of the Warsaw Archdiocese](https://world.dev.aglit.ai/?start=52.2486825,21.0137397) | `sight-9148-5393-1514-1824` |
+| [Museum of Illusion](https://world.dev.aglit.ai/?start=52.2495886,21.0119111) | `sight-9148-5393-1085-1605` |
+| [Muzeum Cechu Rzemiosł Skórzanych](https://world.dev.aglit.ai/?start=52.2494562,21.0105457) | `sight-9148-5393-856-1505` |
+| [Museum of Dollhouses, Games and Toys](https://world.dev.aglit.ai/?start=52.2481728,21.0102582) | `sight-9148-5393-751-1994` |
+| [Zamek Królewski w Warszawie](https://world.dev.aglit.ai/?start=52.2477459,21.0139532) | `sight-9148-5393-1547-2175` |
+| [Museum of Artisanry and Precision Crafts](https://world.dev.aglit.ai/?start=52.2484231,21.0109502) | `sight-9148-5393-918-1891` |
+| [Powstanie Warszawskie - Spragnieni Wolności](https://world.dev.aglit.ai/?start=52.2491044,21.0064304) | `sight-9148-5393-123-1661` |
+| [Pawiak](https://world.dev.aglit.ai/?start=52.2462933,20.9902257) | `sight-9147-5393-1291-2509` |
+| [Train Muzeum](https://world.dev.aglit.ai/?start=52.2255847,20.9853888) | `sight-9147-5395-167-670` |
+| [National Museum in Warsaw](https://world.dev.aglit.ai/?start=52.2318687,21.0248682) | `sight-9148-5394-3525-2911` |
+| [Pontiseum](https://world.dev.aglit.ai/?start=52.240044,21.0309809) | `sight-9149-5394-522-364` |
+| [Legia Warsaw Museum](https://world.dev.aglit.ai/?start=52.2214547,21.0404481) | `sight-9149-5395-2397-1960` |
+| [Polin Museum of the History of Polish Jews](https://world.dev.aglit.ai/?start=52.2493919,20.9937036) | `sight-9147-5393-1729-1625` |
+| [Waterworks and Sewerage Museum](https://world.dev.aglit.ai/?start=52.2234783,20.9944739) | `sight-9147-5395-1960-1491` |
+| [NBP Money Centre](https://world.dev.aglit.ai/?start=52.2362178,21.0143564) | `sight-9148-5394-1640-1541` |
+| [Asia and Pacific Museum](https://world.dev.aglit.ai/?start=52.2334297,21.0365483) | `sight-9149-5394-1679-2392` |
+| [Agrykola Stadium](https://world.dev.aglit.ai/?start=52.2205708,21.0349471) | `sight-9149-5395-1199-2196` |
+| [Jewish Historical Institute](https://world.dev.aglit.ai/?start=52.2448047,21.0027766) | `sight-9147-5393-3520-3161` |
+| [Muzeum Andrzeja Struga](https://world.dev.aglit.ai/?start=52.21782,21.0052945) | `sight-9147-5395-4020-3095` |
+| [Frederic Chopin Museum](https://world.dev.aglit.ai/?start=52.2363148,21.0230051) | `sight-9148-5394-3180-1456` |
+| [Ateneum Theatre](https://world.dev.aglit.ai/?start=52.2375067,21.0327327) | `sight-9149-5394-946-1236` |
+| [Teatr Stanisławowski (Królewski)](https://world.dev.aglit.ai/?start=52.21659,21.0307825) | `sight-9149-5395-482-3391` |
+| [Pałac Rzeczypospolitej](https://world.dev.aglit.ai/?start=52.249311,21.0041349) | `sight-9147-5393-3722-1662` |
+| [Ochota Theater](https://world.dev.aglit.ai/?start=52.2174638,20.9886967) | `sight-9147-5395-952-3237` |
+| [Centralny Przystanek Historia](https://world.dev.aglit.ai/?start=52.2353299,21.0079998) | `sight-9148-5394-334-1790` |
+| [Teatr Ateneum - Scena 20](https://world.dev.aglit.ai/?start=52.2383457,21.0324723) | `sight-9149-5394-759-932` |
+| [Domek Filmowy](https://world.dev.aglit.ai/?start=52.2217934,21.0289593) | `sight-9149-5395-257-1846` |
+| [Museum of Independence](https://world.dev.aglit.ai/?start=52.2452197,21.0042197) | `sight-9147-5393-3799-2838` |
+| [Komuna Warszawa](https://world.dev.aglit.ai/?start=52.2271324,21.0050679) | `sight-9147-5395-3979-277` |
+| [Neon Museum](https://world.dev.aglit.ai/?start=52.2321102,21.0066372) | `sight-9148-5394-47-2855` |
+| [Visual Crafters](https://world.dev.aglit.ai/?start=52.228795,21.0361147) | `sight-9149-5394-1506-3746` |
+| [Chata Numinosum](https://world.dev.aglit.ai/?start=52.221113,21.0288905) | `sight-9149-5395-155-2009` |
+| [Monument to the Ghetto Heroes](https://world.dev.aglit.ai/?start=52.249703,20.9939672) | `sight-9147-5393-1927-1512` |
+| [Struktury Natury](https://world.dev.aglit.ai/?start=52.2220189,20.9858032) | `sight-9147-5395-369-1709` |
+| [Kino Relax](https://world.dev.aglit.ai/?start=52.2328429,21.0109448) | `sight-9148-5394-963-2473` |
+| [Warsaw Chamber Opera](https://world.dev.aglit.ai/?start=52.2438511,20.9975123) | `sight-9147-5393-2518-3258` |
+| [National Philharmonic](https://world.dev.aglit.ai/?start=52.2345677,21.0106981) | `sight-9148-5394-1005-2084` |
+| [Teatr Kamienica](https://world.dev.aglit.ai/?start=52.2435891,20.9982554) | `sight-9147-5393-2739-3496` |
+| [Sabat](https://world.dev.aglit.ai/?start=52.2339287,21.0214645) | `sight-9148-5394-2757-2274` |
+| [Potem o Tem](https://world.dev.aglit.ai/?start=52.24751,20.9982457) | `sight-9147-5393-2644-2232` |
+| [Polish Theatre](https://world.dev.aglit.ai/?start=52.238704,21.0197554) | `sight-9148-5394-2624-818` |
+| [Teatr Żydowski im. Ester Rachel Kamińskiej](https://world.dev.aglit.ai/?start=52.2428009,21.0051586) | `sight-9147-5393-4004-3658` |
+| [Teatr Dramatyczny](https://world.dev.aglit.ai/?start=52.2313574,21.0079063) | `sight-9148-5394-305-3022` |
+| [Galeria LETO](https://world.dev.aglit.ai/?start=52.2467764,20.9934027) | `sight-9147-5393-1823-2425` |
+| [Teatr Studio](https://world.dev.aglit.ai/?start=52.2327155,21.0071058) | `sight-9148-5394-164-2624` |
+| [Państwowe Ognisko Artystyczne "Nowolipki"](https://world.dev.aglit.ai/?start=52.2451562,20.9973943) | `sight-9147-5393-2467-2803` |
+| [Garnizon Sztuki](https://world.dev.aglit.ai/?start=52.2286135,21.0262549) | `sight-9148-5394-3821-3900` |
+| [Galeria Szydłowski](https://world.dev.aglit.ai/?start=52.2434712,20.9940934) | `sight-9147-5393-1957-3315` |
+| [Studio Buffo](https://world.dev.aglit.ai/?start=52.228036,21.0268611) | `sight-9148-5394-3859-4019` |
+| [Ewa Opałka](https://world.dev.aglit.ai/?start=52.2469681,20.9973693) | `sight-9147-5393-2516-2307` |
+| [Instytut Cervantesa](https://world.dev.aglit.ai/?start=52.2292271,21.0140643) | `sight-9148-5394-1553-3617` |
+| [Program](https://world.dev.aglit.ai/?start=52.2478943,20.9965253) | `sight-9147-5393-2381-2032` |
+| [Liszt Institute Hungarian Cultural Institute Warsaw](https://world.dev.aglit.ai/?start=52.2349275,21.009817) | `sight-9148-5394-780-1965` |
+| [Galeria Porczyńskich](https://world.dev.aglit.ai/?start=52.2415885,21.0020873) | `sight-9147-5393-3376-3896` |
+| [Dom Kultury Śródmieście](https://world.dev.aglit.ai/?start=52.2339323,21.0220617) | `sight-9148-5394-3025-2302` |
+| [Poległym i Pomordowanym na Wschodzie](https://world.dev.aglit.ai/?start=52.253938,20.9987666) | `vistula-east` |
+| [Pomnik Mikołaja Kopernika](https://world.dev.aglit.ai/?start=52.2382126,21.0179416) | `vistula-copernicus` |
+| [Pomnik Syreny](https://world.dev.aglit.ai/?start=52.2401848,21.0319349) | `vistula-mermaid` |
+| [Chwała Saperom](https://world.dev.aglit.ai/?start=52.2286559,21.0409814) | `vistula-sappers` |
+| [Pomnik Lotnika](https://world.dev.aglit.ai/?start=52.216633,20.9884283) | `vistula-pilot` |
+| [Pomnik Fryderyka Chopina](https://world.dev.aglit.ai/?start=52.2145669,21.0281687) | `vistula-chopin` |

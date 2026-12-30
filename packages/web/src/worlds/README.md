@@ -4,7 +4,7 @@ Choose the world first. Keep a feature’s data, visuals, interactions and local
 
 | Root under src/worlds | Where work belongs |
 | --- | --- |
-| earth | Regional scenes in regions/<country>/<city>, building systems in [shared architecture](../buildings/architecture), land in geography, roads and traffic in streets, species in ecology and inland detail in water |
+| earth | [City and neighborhood directory](earth/regions/) for local scenes, building systems in [shared architecture](../buildings/architecture), land in geography, roads and traffic in streets, species in ecology and inland detail in water |
 | ocean | Water optics and temperature in water, vessels and sites in navigation, underwater terrain in seafloor and marine species in life |
 | space | Orbits in astronomy, pilots and vehicles in flight, maps in maps, ground in surfaces, models in objects and sky rendering in sky |
 | dwamptopia | Dream World, including its fictional islands, underwater realm and space realm |
