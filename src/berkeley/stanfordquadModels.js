@@ -412,8 +412,13 @@ function whiteMemorial(x,z,ground,{parent,addBench},store,offset){
   geometry.addEventListener('dispose',()=>material.dispose())
   // A single transparent pass for the pool and spray. Parameterize each
   // jet by flight time under gravity. Stagger the bright droplets along it.
-  const pos=[],uv=[],idx=[]
-  function vertex(a,h,b,u,v){pos.push(...point(a,h,b));uv.push(u,v)}
+  const pos=[],uv=[],idx=[],spray=[]
+  // Project the physical trajectory before widening the jet. A fixed
+  // horizontal strip disappears when viewed edge on from the coping.
+  function vertex(a,h,b,u,v,tx=0,ty=0,tz=0,width=0){
+    pos.push(...point(a,h,b));uv.push(u,v)
+    spray.push(tx,ty,tz,width)
+  }
   for(let j=0;j<4;j++){
     const start=pos.length/3
     vertex(0,water,0,0,0)
@@ -430,25 +435,58 @@ function whiteMemorial(x,z,ground,{parent,addBench},store,offset){
     const rise=.24+.9*(.5+.5*sin(29*i)),speed=Math.sqrt(19.62*rise)
     const end=(speed+Math.sqrt(speed*speed+19.62*(h-water)))/9.81
     const angle=i*2.39996,dx=1.45*cos(angle)-.49*a,dz=1.45*sin(angle)-.49*b
-    const side=Math.atan2(dz,dx)+half
+    const [tx,,tz]=point(dx,0,dz)
     for(let j=0;j<=22;j++){
       const t=end*j/22,r=.009+.019*j/22,k=pos.length/3
-      for(const sign of [-1,1])vertex(a+dx*t+sign*r*cos(side),h+speed*t-4.905*t*t,b+dz*t+sign*r*sin(side),t,20+i)
+      for(const sign of [-1,1])vertex(a+dx*t,h+speed*t-4.905*t*t,b+dz*t,t,20+i,tx,speed-9.81*t,tz,sign*r)
       if(j)idx.push(k-2,k-1,k,k,k-1,k+1)
     }
+    // The gravity intersection also drives the broken white crown and
+    // travelling rings. Local UVs in the negative band select this pass.
+    const u=a+dx*end,v=b+dz*end
+    const size=.19+.012*(9.81*end-speed)
+    if(hypot(u,v)<.72+size)continue
+    const k=pos.length/3
+    for(const [du,dv] of [[-1,-1],[-1,1],[1,1],[1,-1]])
+      vertex(u+du*size,water+.009,v+dv*size,du,-20+dv,i+.5)
+    idx.push(k,k+1,k+2,k,k+2,k+3)
   }
   const sheet=new T.BufferGeometry()
   sheet.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   sheet.setAttribute('uv',new T.Float32BufferAttribute(uv,2));sheet.setIndex(idx)
+  sheet.setAttribute('spray',new T.Float32BufferAttribute(spray,4))
   const clock={value:0}
   const liquid=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
     uniforms:{flow:clock},
-    vertexShader:`varying vec2 stream;
-      void main(){stream=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    vertexShader:`attribute vec4 spray;
+      varying vec2 stream;
+      varying float seed;
+      void main(){
+        stream=uv;
+        seed=spray.x;
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        if(uv.y>10.){
+          vec3 tangent=mat3(modelViewMatrix)*spray.xyz;
+          vec3 normal=cross(tangent,p.xyz);
+          p.xyz+=spray.w*normal*inversesqrt(max(dot(normal,normal),.000001));
+        }
+        gl_Position=projectionMatrix*p;
+      }`,
     fragmentShader:`varying vec2 stream;
+      varying float seed;
       uniform float flow;
       void main(){
-        if(stream.y>10.){
+        if(stream.y< -10.){
+          vec2 q=stream+vec2(0.,20.);
+          float d=length(q);
+          if(d>=1.)discard;
+          float phase=flow*2.6+seed*1.79;
+          float chop=sin(16.*q.x+phase)*cos(19.*q.y-phase);
+          float crest=cos(24.*d-3.*phase+.46*chop);
+          float wake=smoothstep(.72,1.,crest)*(1.-smoothstep(.27,1.,d));
+          float froth=(1.-smoothstep(.045,.34,d+.05*chop))*(.68+.29*chop);
+          gl_FragColor=vec4(.77,.94,.98,froth+.28*wake);
+        }else if(stream.y>10.){
           float drops=.5+.5*sin((stream.x-flow)*91.+stream.y*3.);
           gl_FragColor=vec4(.76,.91,1.,.13+.63*drops*drops);
         }else{

@@ -58,7 +58,29 @@ function warehouse(world,local,yaw){
   const item=(x,z,w,d,h,color)=>part(x,z,0,w,h,d,color,'furniture')
   part(0,-9.85,-.16,64.6,.16,19.7,'#c4b8a7','deck')
   wall(0,-19.55,64.6,.3,5.4)
-  for(const x of [-32.15,32.15])wall(x,-9.85,.3,19.7,5.4)
+  wall(-32.15,-9.85,.3,19.7,5.4)
+  // Preserve the uninterrupted fixed-glass collision and existing map outline.
+  wall(32.15,-9.85,.3,19.7,5.4)
+  pieces.pop()
+  const lights=[[-3.34,.09,1.73,3.14],[3.34,.09,1.73,3.14],[0,5.68,1.31,1.02]]
+  // Cut the masonry and every outer layer on the same local datum.
+  const revealBox=(u,y,w,h,color,x,d)=>{
+    const emit=(a,b,lo,hi)=>{
+      if(b-a>.0001&&hi-lo>.0001)part(x,-9.85-(a+b)/2,lo,d,hi-lo,b-a,color)
+    }
+    let left=u-w/2
+    const right=u+w/2
+    for(const [c,lo,span,height] of lights){
+      const l=Math.max(left,c-span/2),r=Math.min(right,c+span/2)
+      if(l>=r||lo>=y+h||lo+height<=y)continue
+      emit(left,l,y,y+h)
+      emit(l,r,y,lo)
+      emit(l,r,lo+height,y+h)
+      left=r
+    }
+    emit(left,right,y,y+h)
+  }
+  revealBox(0,0,19.7,5.4,gray,32.15,.3)
   wall(-14.65,-.15,35.3,.3,5.4)
   wall(19.65,-.15,25.3,.3,5.4)
   part(5,-.15,3.3,4,2.1,.3,gray,'lintel')
@@ -84,7 +106,8 @@ function warehouse(world,local,yaw){
         part(a,z,y+.215,52.6/24-.04,.002,n%4===0?.453:.49,tint)
       }
     }
-    for(const x of [-32.15,32.15])part(x,z,5.35,.3,y-5.33,.51,gray)
+    part(-32.15,z,5.35,.3,y-5.33,.51,gray)
+    revealBox(-9.85-z,5.35,.51,y-5.33,gray,32.15,.3)
   }
   for(let x=-30;x<=30;x+=6){
     part(x,-9.85,5.07,.17,.23,19.6,metal)
@@ -113,14 +136,12 @@ function warehouse(world,local,yaw){
   }
   face(0,4.35,19.46,.16,'#d5d0bf',32.48,.19)
   for(const u of [-3.34,3.34]){
-    face(u,0,2.17,3.55,'#dad6c7')
-    face(u,.03,1.99,3.36,metal,32.46)
-    face(u,.09,1.73,3.14,'#355158',32.51)
+    revealBox(u,0,2.17,3.55,'#dad6c7',32.39,.07)
+    revealBox(u,.03,1.99,3.36,metal,32.46,.07)
     face(u-.63,.14,.09,3.02,'#546c6b',32.56)
     for(let j=0;j<4;j++)face(u,1.89-j*.103,.58-j*.07,.03,cream,32.57)
   }
-  face(0,5.59,1.52,1.18,cream,32.4)
-  face(0,5.68,1.31,1.02,'#435d60',32.47)
+  revealBox(0,5.59,1.52,1.18,cream,32.4,.07)
   for(let j=0;j<3;j++)face(0,6.83+j*.093,.56-j*.1,.08,steel,32.45)
   const rows=['1110010','1000110','1001010','1001111','1110010']
   rows.forEach((row,i)=>[...row].forEach((bit,j)=>{
@@ -150,6 +171,93 @@ function warehouse(world,local,yaw){
   face(-.52,1.61,.33,.36,metal,34.58)
   for(let i=0;i<6;i++)face(.55,2.05-i*.087,.34,.026,cream,34.59)
   band(33.42,-9.85,2.38,3.23,3.34,.13,metal)
+  // Eslite branch 182, frame 1567675788844. Relief on the existing
+  // closed gable only. Leave the display panes and cargo contact intact.
+  const cement='#a5a7a3',lime='#c4c5bc',reveal='#626d6b'
+  for(const side of [-1,1]){
+    const u=3.34*side
+    for(const j of [-1,1]){
+      face(u+j*.94,.06,.078,3.33,reveal,32.55,.12)
+      face(u+j*1.05,.08,.096,3.52,lime,32.50,.13)
+      face(side*1.64,3.58,.047,.78,steel,32.61+j*.032,.037)
+    }
+    face(u,3.41,2.17,.16,lime,32.53,.21)
+    face(u,3.28,1.83,.058,metal,32.56,.073)
+    face(u,3.13,1.81,.029,steel,32.56,.053)
+    face(u,.025,2.12,.054,steel,32.54,.18)
+    face(side*7.56,.015,3.42,.225,cement,32.36,.11)
+    face(side*7.56,.246,3.42,.035,reveal,32.38,.09)
+    for(const col of [1.94,5.66,9.46]){
+      face(side*col,3.87,.15,.23,metal,32.54,.1)
+      face(side*col,4.02,.21,.08,steel,32.61,.14)
+      face(side*col,3.98,.18,.04,cream,32.66,.07)
+    }
+    // Vary repair patches only on the blank concrete fields.
+    for(let j=0;j<19;j++){
+      const a=side*(6.11+(j*47%31)*.092),h=.44+(j*17%29)*.116
+      face(a,h,.11+(j%4)*.096,.055+(j%3)*.057,
+        [cement,'#b3b2a8','#959891'][j%3],32.32+j*.0005,.022)
+    }
+    face(.705*side,5.67,.07,1.08,lime,32.52,.12)
+  }
+  face(0,5.57,1.54,.09,lime,32.52,.15)
+  face(0,4.27,19.46,.072,reveal,32.48,.16)
+  face(0,4.51,19.46,.064,lime,32.51,.2)
+  face(0,3.55,3.38,.1,steel,32.66,.32)
+  // Plaza bays inferred from the handmade C4 gable's pilasters, plinth
+  // and drip edges. Fit to the existing 6 m grid, omitting the portal.
+  for(let i=0;i<10;i++){
+    const x=-27+i*6
+    if(x+3>.85&&x-3<9.15)continue
+    part(x,.038,.01,5.64,.26,.076,cement)
+    part(x,.058,.27,5.64,.044,.084,reveal)
+    part(x,.044,4.27,5.64,.11,.088,reveal)
+    part(x,.065,4.38,5.64,.14,.13,lime)
+    for(const side of [-1,1]){
+      part(x+side*2.76,.041,.32,.09,3.95,.082,'#8a8c83')
+      part(x+side*2.42,.036,4.53,.088,.78,.072,reveal)
+    }
+    for(let j=0;j<3;j++){
+      const a=x+(j-1)*1.47
+      part(a,.028,4.62,1.32,.52,.056,metal)
+      for(let k=0;k<4;k++)part(a,.08,4.66+.118*k,1.34,.045,.086,steel)
+    }
+  }
+  // Continuous folded edge across the portal, above the clear opening.
+  part(0,.078,5.20,64.6,.09,.15,reveal)
+  part(0,.085,5.29,64.6,.085,.17,steel)
+  part(5,2.30,3.30,8.28,.067,.085,'#74817b')
+  part(5,2.30,3.39,8.28,.068,.09,steel)
+  // C4 rear service lane. Carry the measured gable returns around the
+  // corner on the same truss grid. End panels terminate at the shell.
+  const rear=(x,lo,w,h,d,color)=>part(x,-19.7-d/2,lo,w,h,d,color)
+  const grid=[-32.3,-30,-24,-18,-12,-6,0,6,12,18,24,30,32.3]
+  for(let i=1;i<grid.length;i++){
+    const a=grid[i-1],b=grid[i],x=(a+b)/2,w=b-a-.34
+    rear(x,.018,w,.235,.077,cement)
+    rear(x,.253,w,.046,.098,reveal)
+    rear(x,4.27,w,.09,.09,reveal)
+    rear(x,4.36,w,.13,.134,lime)
+    if(w<4)continue
+    // Folded metal weather caps over recessed, solid louvre banks.
+    // C4 fascia proportions and Pugao rooftop equipment blade spacing.
+    const span=w*.59
+    rear(x,4.57,span,.57,.027,metal)
+    for(let j=0;j<4;j++)rear(x,4.61+.135*j,span-.08,.045,.102,steel)
+    for(const sign of [-1,1])rear(x+sign*span/2,4.56,.07,.61,.114,reveal)
+    rear(x,5.14,span+.18,.048,.15,steel)
+  }
+  for(const x of grid.slice(1,-1)){
+    rear(x,0,.34,5.2,.116,cement)
+    rear(x,.02,.42,.28,.133,reveal)
+    rear(x,4.19,.42,.31,.143,lime)
+    if(x%18===0){
+      rear(x,.21,.115,5.06,.17,metal)
+      for(const y of [.4,2.49,4.76])rear(x,y,.172,.055,.184,steel)
+    }
+  }
+  rear(0,5.205,64.6,.094,.137,reveal)
+  rear(0,5.299,64.6,.075,.17,steel)
   // Regional books by the gallery and two port signal lamps.
   item(-22.4,-18.91,4.4,.49,2.14,wood)
   for(let j=0;j<5;j++){
@@ -251,11 +359,24 @@ function warehouse(world,local,yaw){
         }})
       }
     },
-    roof(b,cap,{box}){
+    roof(b,cap,{box,quad}){
       const y=base??b.base
       for(const p of pieces){
         const [u,v]=world(p.x,p.z)
         box(u,y+p.lo+p.h/2,v,p.w,p.h,p.d,yaw,p.color)
+      }
+      // Donghe's paired edge strips adapted to C4's straight 1:5 rake.
+      // Orient each quad outwards. Keep the ridge below the roof contact.
+      if(quad)for(const side of [-1,1]){
+        const pt=(u,drop,x)=>{
+          const [a,b]=world(x,-9.85-u)
+          return [a,y+7.39-Math.abs(u)*.2-drop,b]
+        }
+        const l=side<0?-9.94:0,r=side<0?0:9.94
+        for(const [top,bottom,x,tint] of [[0,.106,32.53,'#819392'],[.106,.178,32.51,metal],[.178,.253,32.49,'#694845']]){
+          quad(pt(l,bottom,x),pt(r,bottom,x),pt(r,top,x),pt(l,top,x),tint)
+        }
+        quad(pt(l,0,32.29),pt(l,0,32.53),pt(r,0,32.53),pt(r,0,32.29),steel)
       }
       return {clipped:true,height(X,Z){
         const [x,z]=local(X,Z)
@@ -268,7 +389,32 @@ function warehouse(world,local,yaw){
         if(Math.abs(x-5)<=4.15&&z>=-.39&&z<=2.31)return y+3.49
       },contactBounds:{underside:y+3.28,top:y+7.4}}
     },
-    drawElevation(b,{i}){
+    drawElevation(b,{i,T,parent}){
+      if(i===0&&T&&parent){
+        // The elevation kit omits glassSheet. Reuse the district material
+        // when mounted, otherwise share its exact optical settings locally.
+        const shared=parent.children.find(m=>m.name==='Facade glazing'&&m.userData.glass)?.material
+        const mat=shared||new T.MeshBasicMaterial({color:0xa6d4e3,transparent:true,
+          opacity:.115,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
+        const group=new T.Group()
+        for(const [u,lo,w,h] of lights){
+          const [x,z]=world(32.28,-9.85-u)
+          const pane=new T.Mesh(new T.PlaneGeometry(w,h),mat)
+          pane.name=id+(u===0?'-attic':u<0?'-display-south':'-display-north')
+          pane.userData.glass=true
+          pane.position.set(x,(base??b.base)+lo+h/2,z)
+          pane.rotation.y=yaw+Math.PI/2
+          group.add(pane)
+        }
+        parent.add(group)
+        const release=()=>{
+          parent.removeEventListener('removed',release)
+          group.removeFromParent()
+          for(const pane of group.children)pane.geometry.dispose()
+          if(!shared)mat.dispose()
+        }
+        parent.addEventListener('removed',release)
+      }
       if(i===0&&!b.doors.some(d=>d.id===entryId))b.doors.push({...door,y:base??b.base})
       return true
     }}

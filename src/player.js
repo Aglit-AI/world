@@ -3639,6 +3639,21 @@ export function updateCamera(dt) {
     // Travel only moves the lens. Keep streaming, collision and the normal
     // camera boom centred on the actual destination throughout the approach.
     const flight=G.sys.travelCamera;
+    // Stationary plaza photograph only. Release on the first camera or
+    // movement input. Never overwrite saved distances or steer a walking player.
+    if(mode==='play'&&G.sys.real?.needleOverview?.(indoor||P.ride||P.deck||P.seat||
+       P.lockOn||P.moving||it.moveX||it.moveZ||it.lookX||it.lookY||it.zoom||
+       G.combat.inCombat||!P.grounded)){
+      if(!flight||flight.done){
+        const eye=p.y+1.56;
+        if(S.active)S.active.root.visible=false;
+        const ordinaryFov=cam.fov;
+        cam.fov=82;
+        writeCamera(p.x,eye,p.z,p.x+Math.sin(cam.yaw),eye-Math.tan(cam.pitch),p.z+Math.cos(cam.yaw));
+        cam.fov=ordinaryFov;
+        return;
+      }
+    }
     if (flight && flight.world===G.sys.real && mode==='play' && !indoor && !P.ride && !P.deck) {
       const now=performance.now();
       // Streaming a new district can stall the main thread. Advance the

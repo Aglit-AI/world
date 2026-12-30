@@ -30,8 +30,194 @@ function inside(x,z,ring){
   }
   return yes
 }
+// 2030–2040 Addison · retain the two independently registered elevations.
+// https://seagateprop.com/property/2030-40-addison/
+function addisonFronts(data){
+  function finish(way,levels,span,ratio,detail,adapt){
+    let host
+    for(const cell of data.cells.values())for(const b of cell.houses){
+      if(b.campusArt?.site?.way!==way)continue
+      if(host&&host!==b)return
+      host=b
+    }
+    if(!host||host.hidden||host.part||host.model||host.authored||host.protected||!host.anchor)return
+    const art=host.campusArt,site=art.site
+    if(art.interior||art.drawElevation||art.addisonReturn||site.levels!==levels||
+       site.door!==ratio||typeof site.paint!=='function')return
+    const face=art.faces?.get(host.entryEdge)
+    if(face?.face!==0||Math.abs(Math.hypot(face.a[0]-face.c[0],face.a[1]-face.c[1])-span)>.7)return
+    // Never mutate the pilot's shared catalogue or its entry callback.
+    art.site={...site,paint(ctx){
+      if(adapt&&adapt(ctx,site))return
+      site.paint(ctx)
+      if(detail&&ctx.face===0&&Number.isFinite(ctx.door)&&ctx.H>4.65)detail(ctx)
+    }}
+    art.addisonReturn=true
+  }
+  // Berkeley Rep School of Theatre. Same Q122 building, entry and datum.
+  // https://berkeleyplaques.org/plaque/golden-sheaf-bakery-annex/
+  // https://old.berkeleyheritage.com/berkeley_landmarks/golden_sheaf.html
+  function bakery(ctx,original){
+    const {block,p,quad,tri,l,H,door}=ctx
+    if(ctx.face!==0||!Number.isFinite(door)||!p||!quad||!tri||
+       Math.abs(H-10.8)>.55||original.colour!=='#a55539')return false
+    const clay='#a34e35',burnt='#773c2e',terra='#c37750',sun='#dda579'
+    const metal='#342e2b',pane='#38474a',left=.59,bay=(l-2*left)/3
+    const spring=H-2.77,sill=4.83,r=bay*.165
+    // Retain Q122 field, door trim and cap. Replace the four generic
+    // display bays and loft bands with the three documented pairs.
+    original.paint({...ctx,block(x,y,d,w,h,t,col){
+      if(w<l-.01&&t===.09){
+        if(y>4.05&&y<H-1)return
+        if(y<3&&!(d===.19&&w===.12))return
+      }
+      block(x,y,d,w,h,t,col)
+    }})
+    for(let j=0;j<3;j++){
+      const center=left+(j+.5)*bay
+      block(center,sill-.13,.19,bay-.55,.26,.25,burnt)
+      block(center,sill-.046,.28,bay-.46,.092,.29,terra)
+      for(const k of [-1,1]){
+        const x=center+k*bay*.201
+        const arc=(i,radius,d)=>p(x-radius*Math.cos(i*Math.PI/12),spring+radius*Math.sin(i*Math.PI/12),d)
+        block(x,(sill+spring)/2,.107,2*r,spring-sill,.092,pane)
+        for(let n=0;n<12;n++){
+          tri(arc(n,r,.153),arc(n+1,r,.153),p(x,spring,.153),pane)
+          quad(arc(n,r,.225),arc(n,r+.125,.225),arc(n+1,r+.125,.225),arc(n+1,r,.225),n%2?clay:terra)
+          quad(arc(n,r,.153),arc(n,r,.225),arc(n+1,r,.225),arc(n+1,r,.153),burnt)
+          quad(arc(n,r+.125,.225),arc(n,r+.125,.055),arc(n+1,r+.125,.055),arc(n+1,r+.125,.225),clay)
+        }
+        for(const side of [-1,1])
+          block(x+side*(r+.0625),(sill+spring)/2,.14,.125,spring-sill,.17,clay)
+        for(const t of [0,.48,1])block(x,sill+(spring-sill)*t,.184,2*r,.061,.058,metal)
+      }
+    }
+    for(let j=0;j<4;j++){
+      const x=left+j*bay,top=H-.94
+      block(x,top/2,.205,.48,top,.286,clay)
+      block(x,.315,.255,.636,.63,.341,burnt)
+      block(x,.69,.268,.695,.12,.374,terra)
+      for(const [a,w,h] of [[.45,.54,.16],[.28,.62,.18],[.115,.728,.15]])
+        block(x,top-a,.24,w,h,.39,terra)
+      block(x,top,.258,.746,.081,.42,sun)
+    }
+    // NRHP 78000644 section 7. Three ten-foot portals. The school
+    // door is off center within the middle opening. Never move its axis.
+    for(let j=0;j<3;j++){
+      const x=left+(j+.5)*bay,half=j===1?Math.max(1.524,door-x+1.076):1.524
+      for(const k of [-1,1]){
+        block(x+k*(half+.09),1.58,.153,.18,3.16,.19,clay)
+        block(x+k*(half+.042),1.58,.232,.084,3.16,.126,burnt)
+      }
+      const panel=(a,b)=>{
+        if(b-a<.08)return
+        const u=(a+b)/2,w=b-a
+        block(u,1.552,.113,w,3.104,.099,metal)
+        block(u,1.405,.171,w-.073,2.268,.04,pane)
+        block(u,2.834,.171,w-.073,.418,.04,'#45545a')
+        for(const h of [.247,2.58,3.082])block(u,h,.203,w,.062,.061,metal)
+        if(w>2)for(const k of [-1,1])block(u+k*w/6,1.673,.21,.052,2.846,.063,metal)
+      }
+      if(j===1){
+        panel(x-half,door-1.076)
+        panel(door+1.076,x+half)
+      }else panel(x-half,x+half)
+      block(x,3.343,.175,bay-.48,.434,.219,burnt)
+      for(let m=-5;m<=5;m++){
+        const w=(bay-.52)/11
+        block(x+m*w,3.343,.288,w-.009,.391,.067,clay)
+      }
+      block(x,3.351,.339,.27,.555,.118,terra)
+      block(x,3.582,.365,.364,.112,.132,sun)
+    }
+    // Baked-clay entablature and standing wheat above the center bay.
+    const mid=l/2
+    block(mid,H-.892,.31,l-.18,.126,.34,burnt)
+    block(mid,H-.799,.343,l-.076,.079,.371,terra)
+    block(mid,H-.071,.204,l-.016,.148,.325,terra)
+    block(mid,H+.056,.158,bay+.52,.136,.496,burnt)
+    block(mid,H+.175,.187,bay+.287,.117,.431,terra)
+    block(mid,H+.394,.175,1.28,.336,.42,clay)
+    block(mid,H+.637,.175,.96,.161,.417,terra)
+    for(let j=-3;j<=3;j++){
+      const x=mid+j*.087,h=.158-Math.abs(j)*.024
+      block(x,H+.308,.409,.03,.254,.049,sun)
+      block(x,H+.434+h/2,.422,.068,h,.061,sun)
+    }
+    block(mid,H+.301,.449,.628,.062,.044,burnt)
+    for(const k of [-1,1])for(let j=0;j<5;j++){
+      const h=.243-j*.038
+      block(mid+k*(.739+.198*j),H+.231+h/2,.192,.198,h,.332,clay)
+    }
+    return true
+  }
+  finish(655106600,2,13.90,.54,undefined,bakery)
+  function sash({block,H,l,site},metal,stone){
+    const pitch=(H-4.65)/(site.levels-1),step=l/5
+    const w=(step-.28)*.74,h=pitch*.62
+    for(let i=0;i<site.levels-1;i++)for(let j=0;j<5;j++){
+      const x=(j+.5)*step,y=4.05+pitch*(i+.5)
+      // The pilot pane face is .185. Give its outer frame a return
+      // without covering the pane or redrawing the existing center stile.
+      for(const k of [-1,1])
+        block(x+k*(w/2+.029),y,.195,.058,h+.032,.14,metal)
+      block(x,y+h/2+.045,.205,w,.09,.148,metal)
+      block(x,y-h/2+.014,.221,w,.04,.112,metal)
+      block(x,y-h/2-.131,.235,w+.215,.046,.216,stone)
+    }
+  }
+  finish(43155312,7,15.96,.49,ctx=>{
+    const {block,H,l,door}=ctx
+    sash(ctx,'#3e494e','#bfb7ac')
+    // Shadow joint, metal cap and turned corners follow the actual run.
+    block(l/2,H-.278,.245,l-.04,.031,.134,'#5b514d')
+    block(l/2,H+.046,.037,l-.012,.092,.584,'#cec6b8')
+    for(const k of [-1,1]){
+      block(l/2+k*(l/2-.061),H-.162,.303,.122,.324,.052,'#d8cfc0')
+      block(door+k*.989,1.505,.288,.079,2.90,.101,'#536269')
+    }
+    // Colliers, 2030 Addison, street photograph p1.
+    const ink='#233e56'
+    block(door,3.355,.346,2.59,.51,.238,ink)
+    block(door,3.617,.36,2.67,.036,.27,'#a7a29c')
+    const digits=[['111','001','111','100','111'],['111','101','101','101','111'],
+      ['111','001','111','001','111']]
+    // Along the south curb increasing span runs screen-left from Addison.
+    ;[0,1,2,1].forEach((n,i)=>digits[n].forEach((row,j)=>{
+      for(const run of row.matchAll(/1+/g))
+        block(door-(i-1.5)*.313-(run.index+run[0].length/2-1.5)*.067,
+          3.355+(2-j)*.067,.474,run[0].length*.067,.067,.022,'#ede9dc')
+    }))
+  })
+  finish(43155313,3,14.54,.32,ctx=>{
+    const {block,H,l,door}=ctx
+    sash(ctx,'#394c54','#b9b4aa')
+    // Q111's existing 3.34 x .90 canopy has a 3.31 soffit and .92 nose.
+    // Fold the edge back to the jamb line, leaving the pilot door untouched.
+    block(door,3.44,.948,3.38,.206,.056,'#354750')
+    block(door,3.584,.544,3.426,.032,.918,'#b6b7b1')
+    block(door,3.334,.984,3.37,.024,.038,'#ac8661')
+    for(const k of [-1,1]){
+      block(door+1.681*k,3.44,.469,.022,.222,.898,'#38484c')
+      block(door+1.393*k,3.286,.555,.091,.048,.704,'#364550')
+      block(door+.704*k,3.292,.668,.273,.187,.036,'#242f34')
+      block(door+.704*k,3.267,.668,.196,.117,.014,LANTERN)
+    }
+    // Deepen the low parapet, keeping the projecting original panel.
+    block(l/2,H+.051,.045,l-.012,.102,.566,'#c7c6bf')
+    for(const [a,b] of [[0,door-1.67],[door+1.67,l]]){
+      if(b-a<.2)continue
+      block((a+b)/2,H-.357,.251,b-a-.012,.086,.14,'#65544b')
+      block((a+b)/2,H-.522,.193,b-a-.012,.088,.224,'#b3aca1')
+    }
+    for(const k of [-1,1])
+      block(door+k*1.636,H-.47,.463,.059,.527,.046,'#b5aca1')
+    block(door,H-.182,.307,3.383,.036,.392,'#d2cec4')
+  })
+}
 export function apply(data,frame,key,i,j){
   if(i!==2627||j!==6327)return
+  addisonFronts(data)
   const matches=[]
   for(const cell of data.cells.values())for(const b of cell.houses)
     if(b.campusArt?.site?.way===43155311)matches.push({cell,b})
@@ -68,7 +254,7 @@ export function apply(data,frame,key,i,j){
   }})
   lights.sort((a,b)=>a.a-b.a)
   const glazingLines=lights.map(p=>[p.x-p.w/2,0,p.x+p.w/2,0])
-  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:8,source,
+  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:9,source,
     rooms:[room],features,doors:[[0,0,1.7,0]],glazingLines,footprints,obstacles:fixed,furniture:[]}]
   function add(x,z,y,w,t,h,color,hit=false){
     const p={x,z,y,w,t,h,color}
@@ -150,7 +336,7 @@ export function apply(data,frame,key,i,j){
     }
     piece(a,b,f.y,top)
   }
-  function placeSeat(f,x,d,y,dir,tone,usable=true){
+  function placeSeat(f,x,d,y,dir,tone,usable=true,aisle=0){
     upholstery.push([x,d,y,dir])
     add(x,-d,y+.43,.498,.458,.115,tone)
     add(x,-d+dir*.20,y+.684,.50,.086,.446,tone)
@@ -160,7 +346,7 @@ export function apply(data,frame,key,i,j){
       add(x+.245*k,-d,y+.695,.047,.41,.043,oak)
     }
     solidPart(f,x,d,y+.46,.55,.51,.92)
-    if(usable)chairs.push([x,d,y,dir,f])
+    if(usable||aisle)chairs.push([x,d,y,dir,f,aisle])
   }
   function light(f,x,d,h){
     const cap=f===upper||d>D&&x<M&&d<32.6?ceiling:U-.2
@@ -585,19 +771,25 @@ export function apply(data,frame,key,i,j){
     add(6.21,-28.18,.35,.051,.32,.054,coal)
     // Keep the approach on the existing apron. Guard the exposed side
     // of the second rise without adding a second set of stage stairs.
-    solidPart(g,5.35,26.4,.745,.093,.8,1.49)
-    for(const d of [26.05,26.45,26.75])
-      add(5.35,-d,.73,.088,.076,1.46,iron)
-    for(const h of [.29,.85,1.46])
-      add(5.35,-26.4,h,.093,.8,.06,h>1?fir:iron)
+    // Both exposed ends of the .34 rise need returns. Keep the lateral
+    // passage at d30 separate from these short apron guards.
+    for(const k of signs){
+      solidPart(g,k*5.35,26.4,.745,.093,.8,1.49)
+      for(const d of [26.05,26.45,26.75])
+        add(k*5.35,-d,.73,.088,.076,1.46,iron)
+      for(const h of [.29,.85,1.46])
+        add(k*5.35,-26.4,h,.093,.8,.06,h>1?fir:iron)
+    }
     features.push({id:'west-apron',kind:'service',name:'Stage steps',x:4.63,z:-26.4,to:[]})
     // open around the side rails and reach backstage at both ends.
     for(const [a,end,y] of apronSteps){
       deck(-5.35,5.35,a,end,y,y,'#ad7143')
       add(0,-a-.025,y+.003,10.6,.05,.006,brass)
-      add(5.296,-a-.20,y+.32,.018,.163,.064,brass)
-      add(5.284,-a-.20,y+.32,.01,.119,.031,LANTERN)
-      if(end<32.6)add(5.35,-a-.20,(y+.32)/2,.078,.054,y+.32,iron)
+      for(const k of signs){
+        add(k*5.296,-a-.20,y+.32,.018,.163,.064,brass)
+        add(k*5.284,-a-.20,y+.32,.01,.119,.031,LANTERN)
+        if(end<32.6)add(k*5.35,-a-.20,(y+.32)/2,.078,.054,y+.32,iron)
+      }
     }
     for(let n=0;n<47;n++)add(-5.23+n*.227,-29.71,.513,.012,5.61,.006,oak)
     for(const k of signs){
@@ -611,19 +803,41 @@ export function apply(data,frame,key,i,j){
         }
         add(-5.326,-wingD,.518,.048,1.84,.006,brass)
         g.doors.push([-5.35,-wingD,0,2*halfGap])
+        features.push({id:'wing-steps',kind:'service',name:'East wing steps',x:-5.81,z:-wingD,to:[]})
         for(const hand of signs){
           const d=wingD+hand*(halfGap+.044)
-          solidPart(g,-5.81,d,.638,.92,.088,1.276)
-          for(const x of [-6.225,-5.81,-5.395])add(x,-d,.64,.054,.054,1.28,iron)
-          add(-5.81,-d,1.286,.95,.083,.064,fir)
-          add(-5.81,-d,.696,.95,.057,.045,iron)
-          add(-6.26,-d,.194,.04,.063,.104,LANTERN)
+          const start=wingSteps[0][0],end=wingSteps[1][1],mid=(start+end)/2
+          solidPart(g,mid,d,.659,end-start,.088,1.318)
+          for(const x of [start+.045,wingSteps[0][1],end-.045])
+            add(x,-d,.64,.054,.054,1.28,iron)
+          add(mid,-d,1.286,end-start,.083,.064,fir)
+          add(mid,-d,.696,end-start,.057,.045,iron)
+          for(const [a,b,h] of wingSteps){
+            add(a+.045,-d,h+.102,.068,.081,.128,brass)
+            add(a+.045,-d+hand*.042,h+.102,.052,.005,.078,LANTERN)
+          }
         }
         light(g,-8.42,30,3.61)
       }
-      for(let j=0;j<8;j++)add(k*(4.78+.07*j),-31.5,4.13,.087,.45,7.25,j%2?coal:dark)
+      // Gathered masking legs behind the clear crossover. The structural
+      // return begins at |x| 5.3035. Keep the cloth on the deck side.
+      const clothX=k*5.01,clothD=31.54
+      solidPart(g,clothX,clothD,4.165,.56,.38,7.25)
+      add(clothX,-clothD-.145,4.165,.56,.09,7.25,'#141727')
+      for(let j=0;j<8;j++){
+        const x=clothX+k*(j-3.5)*.07,t=[.29,.17,.24,.13][j%4]
+        add(x,-clothD-.10+t/2,4.165,.07,t,7.25,j%2?'#212238':'#303454')
+        add(x,-clothD-.102+t,.587,.069,.009,.041,'#171725')
+        add(x,-clothD-.14,7.842,.029,.036,.104,iron)
+      }
+      add(clothX,-clothD-.14,7.94,.70,.089,.104,iron)
+      for(const hand of signs)add(clothX+hand*.24,-clothD-.14,8.77,.038,.038,1.56,iron)
       solidPart(g,k*3.6,27.62,.72,.76,.45,.42,coal)
     }
+    // Leave the path from the lower landing to the rear door at x -8.42
+    // free. Stand approaches face the open wing, away from the rear wall.
+    for(const k of signs)placeSeat(g,-10.52+k*.485,31.81,0,-1,colors[k<0?1:0])
+    light(g,-10.52,31.1,3.43)
     for(let j=0;j<72;j++)add(-4.53+j*.128,-32.43,4.45,.109,.09+.014*(j%4),7.9,j%3?fir:oak)
     for(let j=0;j<3;j++){
       const x=(j-1)*2.22
@@ -748,7 +962,12 @@ export function apply(data,frame,key,i,j){
     for(const k of signs){
       for(let i=0;i<9;i++){
         const d=rankDepth(i),a=4.78+.315*i
-        for(let j=0;j<5;j++)placeSeat(g,k*(a+j*.59),d,0,1,colors[(i+j)%3],enterable(i))
+        for(let j=0;j<5;j++){
+          // The first tightly paired rank has no front standing space.
+          // Expose only the two chairs with an adjacent open side aisle.
+          const aisle=i===2?(j===0?-k:j===4?k:0):0
+          placeSeat(g,k*(a+j*.59),d,0,1,colors[(i+j)%3],enterable(i),aisle)
+        }
       }
       if(k<0)for(let j=0;j<64;j++)add(k<0?L+.14:M-.14,-D-.21-j*.404,6.95,.094,.35,4.49,j%3?oak:fir)
     }
@@ -929,6 +1148,23 @@ export function apply(data,frame,key,i,j){
         strip(Math.max(lo,at-.85),Math.min(hi,at+.85),2.7,upper)
       }
       site.paint({block,l,H:top-y,door:at,face:0,site})
+      // Addison: line the actual cut returns from the inside face to
+      // the rear of the glass. Keep both sliding pockets free.
+      function lineDisplay(p){
+        const foot=p.h-p.height/2,head=p.h+p.height/2
+        if(Math.abs(p.x)-p.w/2<1.86||p.w<.32)return
+        const back=-.175,front=.149,depth=front-back,z=(front+back)/2
+        for(const k of signs){
+          const x=p.x+k*(p.w/2-.024)
+          put(x,z,p.h,.048,depth,p.height,site.trim)
+          put(x-k*.029,.121,p.h,.01,.046,p.height,brass)
+        }
+        put(p.x,z,head-.029,p.w-.096,depth,.058,site.trim)
+        put(p.x,z,foot+.037,p.w-.096,depth,.074,oak)
+        put(p.x,-.125,foot+.083,p.w-.096,.095,.018,fir)
+        put(p.x,.131,foot+.083,p.w-.126,.036,.018,brass)
+      }
+      for(const p of lights)lineDisplay(p)
       for(const p of parts){
         if(p.z===0&&p.t===.35&&p.h===H)block(at-p.x,p.y,-.085,p.w,p.h,.18,p.color)
         else put(p.x,p.z,p.y,p.w,p.t,p.h,p.color)
@@ -1066,7 +1302,7 @@ export function apply(data,frame,key,i,j){
           return Math.abs(u-benchX)<.216&&w+keyD>.84&&w+keyD<1.17
         }})
       }
-      if(origin)for(const [x,d,h,dir,f] of chairs){
+      if(origin)for(const [x,d,h,dir,f,aisle] of chairs){
         const [a,v]=world(x,-d)
         const m=new T.Matrix4().makeRotationY(angle+(dir>0?Math.PI:0))
         m.scale(new T.Vector3(.55/2.78,.488/.52,1)).setPosition(a,y+h,v)
@@ -1082,6 +1318,10 @@ export function apply(data,frame,key,i,j){
             // Only the same gap can select the seat. Preserve the saved
             // approach for Stand, including at the diagonal bank ends.
             const margin=Math.max(.40,G.player?.shape?.r||0)+.017
+            if(aisle){
+              const side=(u-x)*aisle
+              return Math.abs(ahead)<Math.min(.135,.82-.255-margin)&&side>.275+margin&&side<1.02
+            }
             return Math.abs(u-x)<.284&&ahead>.255+margin&&
               ahead<(d>23||d<12?1.19:1.50-.255-margin)
           }

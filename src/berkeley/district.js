@@ -542,6 +542,53 @@ const northInari=[
   [0,[[-90.4,-39],[-90.4,-58.5],[-86,-58.5],[-85,-51.2],[-83.5,-51.2],[-84,-39]]], // 305215281
   [3,[[-123.2,-37],[-98.7,-37.5],[-98.7,-33.1],[-122.7,-32.6]]] // 305214941
 ];
+// North of JR Inari. OFM 20261227 z14/14371/6491, metres from
+// kyoto-fushimi like northInari above. Whole rings, including the
+// returns behind the station. Heights are render classes only.
+// Tier 3 analogues: q510674 Omote bay reveals and Teichoan tile,
+// ash and plaster. No shop names, new doorways or mapped roof tags.
+const stationLaneInari=[
+ // JR north shoulder, OFM 20261227 14/14371/6491 ring 6148.
+ // Keep the 1.96 m slot beside the authored concourse. Use the
+ // same paired sash, plaster and eaves as the adjoining lane.
+ [1,8,[[-143.21,-8.14],[-133.43,-8.14],[-133.43,-3.73],[-143.21,-3.73]]],
+ // JR north lane, OFM 20261227 14/14371/6491. Long plaster range
+ // between the two paired returns. Only this narrow span may try
+ // the clipped ridge at 11 m. Keep the existing floor clearance test.
+ [0,11,[[-158.39,-36.52],[-130.49,-36.03],[-130.49,-30.16],[-158.39,-30.65]],11],
+ // The lower JR-side bay steps back 0.98 m on the east. Keep the
+ // six-corner outline for roof clipping and the original window runs.
+ [3,5,[[-155.94,-24.29],[-148.11,-23.8],[-148.11,-20.37],[-149.09,-20.37],[-149.09,-17.93],[-155.94,-17.93]]],
+ // Ring 6222 behind the JR shoulder. Carry the eave around the
+ // 2.94 m return instead of fitting a generic rectangular wing.
+ [2,11,[[-153,-16],[-132,-16],[-132,-9.1],[-147.1,-9.1],[-147.1,-6.2],[-150.6,-6.2],[-150.6,-9.1],[-153,-9.1]],11,true],
+ [0,8,[[-130,-17.9],[-142.7,-18.4],[-142.2,-23.8],[-139.8,-23.8],[-139.8,-28.7],[-130,-28.2]]],
+ [1,5,[[-143.7,-44.4],[-143.7,-37.5],[-154,-37.5],[-154,-39.5],[-158.9,-39.5],[-158.9,-44.4]]],
+ [2,5,[[-142.2,-43.9],[-131.5,-43.9],[-131.5,-37.5],[-142.2,-37.5]]],
+ [0,5,[[-139.3,-45.3],[-139.3,-52.7],[-130,-52.7],[-130.5,-44.8]]],
+ [3,5,[[-146.6,-53.2],[-140.3,-53.2],[-140.8,-46.8],[-146.6,-46.8]]],
+ [2,5,[[-159.9,-53.6],[-151.5,-53.6],[-151,-45.3],[-159.9,-45.3]]],
+ [1,5,[[-150.6,-57.6],[-163.8,-58.1],[-163.3,-69.3],[-150.1,-68.8]]]
+];
+function stationLaneTone(b,x,z){
+ if(Math.abs(b.x-x+147)>18||Math.abs(b.z-z+38)>33)return;
+ const m=b.metadata,c=b.streetscape;
+ if(b.coverageTier!=null&&b.coverageTier!==4||b.owner||b.reserved||b.handmade||
+    b.anchor||b.entry||b.floorMapId||b.shared?.size||b.material||b.roofPhoto||
+    b.roofEvidence||b.tile||b.nearTile||b.roofWarm||b.roofHeight||b.shape||
+    b.pitchedRoof||b.partSlope||b.fittings?.length||m?.roofShape||m?.roofMaterial||
+    m?.wallMaterial||m?.['facade:material']||c.wallTone||c.roofTone||c.roofs)return;
+ const ring=b.rim[0];
+ for(const [tone,height,points,ridgeLimit,wrapReturn] of stationLaneInari){
+   if(b.height!==height||ring.length!==points.length)continue;
+   // Match cyclic order in either winding with no duplicate corner reuse.
+   const n=ring.length;
+   for(const step of [1,-1])if(ring.some((_,i)=>points.every(([u,v],j)=>{
+     const [a,d]=ring[(i+n+j*step)%n];
+     return Math.hypot(a-x-u,d-z-v)<.28;
+   })))return {...inariHomes[tone],northLane:true,ridgeLimit,wrapReturn};
+ }
+}
 function northInariTone(b,x,z){
  if(Math.abs(b.x-x+95)>33||Math.abs(b.z-z+38)>29)return;
  const ring=b.rim[0];
@@ -592,7 +639,7 @@ function inariHome(b){
     m&&(m.historic||m.architecture||m.year||m['building:material']||
        m.use&&!/^(yes|house|residential|detached|terrace|semidetached_house)$/.test(m.use)))return;
  const [x,z]=frame.position(34.96711483,135.77232414);
- const north=northInariTone(b,x,z);
+ const north=northInariTone(b,x,z)||stationLaneTone(b,x,z);
  if(north&&!hasPlan(b))return north;
  if(c.roofs||b.fittings?.length||b.roofWarm||b.tile||b.nearTile||b.shape||
     b.roofHeight||m?.roofMaterial||m?.roofShape)return;
@@ -843,15 +890,18 @@ for(const original of source){
     (!generated||generated.estimated)&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&inariHome(b);
   let form=index<0&&!simplePart&&!gallery&&!reviewed&&!generated&&!academic&&!preserved(b)&&
     !hasPlan(b)&&streetRoof(b,mode,flank?undefined:look.roofHint);
+  // Only the stepped JR range may prefer the triangulated ridge to
+  // procedural wings. Keep the wing fallback if the rise cannot fit.
+  const wrapJR=flank?.wrapReturn&&home&&mode==='simple'&&!generated;
   // Keep local roof votes and every successful fit. For a generic flat
   // cap only, try the existing rectangle and clearance checks. Never
   // write the estimate back as a shape or feed it into neighbour votes.
   // Test failed wing coverage before selecting the fallback, not after.
   if(flank?.northLane&&!form&&mode==='simple'&&home&&!b.shape&&!b.roofHeight&&
      !roofs.coversHome(b))mode='flat';
-  if(flank&&!form&&mode==='flat'&&!b.streetscape.roof&&!b.streetscape.flat&&
+  if(flank&&!form&&(mode==='flat'||wrapJR)&&!b.streetscape.roof&&!b.streetscape.flat&&
      !b.shape&&!b.roofHeight&&!b.metadata?.roofShape&&!b.fittings?.length&&
-     !b.shared?.size&&!b.pitchedRoof&&!b.partSlope&&b.size<=185&&b.height<=10.5){
+     !b.shared?.size&&!b.pitchedRoof&&!b.partSlope&&b.size<=185&&b.height<=(flank.ridgeLimit??10.5)){
     const roof=flank.northLane?northInariRoof(b):streetRoof(b,'simple');
     if(roof&&['gable','hip','pyramid'].includes(roof.kind)){
       const h=b.eave-base,unit=home||b.residential?3.15:3.55;

@@ -13,6 +13,7 @@
 // and fittings observed; rail profile, depths, sizes and paint estimated.
 // No public throne seating, hinged visitor doors, artificial lamps or glazing.
 
+import {compactGraphics} from '../../quality/index.js'
 import {G} from '../../core.js'
 import {entryMark} from '../../submaps/entryMark.js'
 const red='#8f3022',dark='#69231c',gold='#e4ab43',ochre='#ae6b29',teal='#265049'
@@ -195,6 +196,116 @@ function eaveTimber({rings},{T,emit}){
     const inner=upper?core:wall,outer=upper?hip:plinth
     const level=inner.y[1],rise=upper?hip.h:skirt.h
     const lift=Math.min(.29*rise,outer.b[3]*.068)
+    // Rider and ten ridge beasts, Palace Museum 241413.
+    const crests=[
+      [[-.06,.46],[-.14,.74],[-.09,.92],[.05,.93],[.1,.81],[.05,.75],[.16,.56],[.08,.41]],
+      [[.04,.46],[-.12,.87],[.1,.73],[.21,.8],[.16,.6]],
+      [[-.05,.27],[-.33,.87],[-.09,.65],[.06,.41]],
+      [[-.06,.39],[.03,.7],[.2,.75],[.31,.58],[.21,.38]],
+      [[-.03,.37],[.11,.79],[.16,.61],[.26,.56],[.1,.33]],
+      [[-.14,.31],[-.31,.55],[-.26,.69],[-.02,.46]],
+      [[-.06,.33],[-.06,.58],[.12,.7],[.2,.46]],
+      [[-.07,.34],[-.32,.7],[-.08,.56],[.06,.29]],
+      [[.07,.39],[.36,.84],[.25,.45]],
+      [[.03,.37],[-.12,.76],[.1,.61],[.17,.72],[.2,.46]],
+      [[-.13,.27],[-.35,.75],[-.12,.6],[-.1,.86],[.1,.87],[.12,.64],[.29,.72],[.1,.26]]
+     ];
+    // Follow pavilions.eaves in wall coordinates. Keep the original
+    // hip and skirt meshes, drip beam, ridge and odd-station battens.
+    const ridge=hip.b[2]/2-.85*hip.b[3]/2
+    for(let q=0;q<4;q++){
+      const half=outer.b[q%2?3:2]/2
+      const n=compactGraphics?8:Math.min(96,Math.ceil(half*3.1)),k=compactGraphics?3:6
+      const theta=outer.b[4]-a-q*Math.PI/2
+      const ux=Math.cos(theta),uz=Math.sin(theta)
+      const project=([x,y,z],u,h,v)=>[x+u*ux-v*uz,y+h,z+u*uz+v*ux]
+      function station(t,r){
+        const [x,z]=corner(outer.b,q,t)
+        const [u,v]=upper?corner([hip.b[0],hip.b[1],ridge*2,0,hip.b[4]],q,t):corner(core.b,q,t)
+        return [x+(u-x)*r,level+rise*(r+r*r)/2+lift*t**6*(1-r),z+(v-z)*r]
+      }
+      // Linear interpolation at the exact slope mesh rows. At the
+      // flared tips this keeps the runs seated on the polygonal skin.
+      function surface(t,j){
+        const p=(1+t)*n/2,i=Math.min(n-1,Math.floor(p))
+        const l=station(i*2/n-1,j/k),r=station((i+1)*2/n-1,j/k)
+        return l.map((x,b)=>x+(r[b]-x)*(p-i))
+      }
+      // Recover the 487 profiles without replacing either shared
+      // pavilion renderer. One run per hip, starting on its lifted end.
+      const start=station(-1,0),end=station(-1,1)
+      const dx=start[0]-end[0],dz=start[2]-end[2],length=Math.hypot(dx,dz)
+      const pitch=Math.min(.82,length*.076),yaw=Math.atan2(-dz,dx)
+      function ceramic(path,o,angle,width,t,scale=1){
+        const shape=new T.Shape(path.map(([x,h])=>new T.Vector2(x*scale,h*scale)))
+        const g=new T.ExtrudeGeometry(shape,{bevelEnabled:false,depth:width*scale})
+        g.translate(0,0,-width*scale/2)
+        emit(g,t,...o,0,angle)
+      }
+      function seat(i){
+        const t=i*pitch*k/length,j=Math.floor(t)
+        const l=station(-1,j/k),r=station(-1,(j+1)/k)
+        return l.map((x,b)=>x+(r[b]-x)*(t-j)+(b===1 ? .15 : 0))
+      }
+      for(let i=0;i<crests.length;i++){
+        const o=seat(i+.74),size=pitch/.76
+        const part=(path,w,t)=>ceramic(path,o,yaw,w,t,size)
+        part([[-.36,-.08],[.36,-.08],[.32,.11],[-.32,.11]],.43,'#b86920')
+        part([[-.24,.08],[-.25,.26],[-.34,.45],[-.14,.37],[.04,.32],[.13,.56],
+          [.26,.56],[.35,.44],[.21,.41],[.19,.23],[.25,.08],[.1,.08],[.05,.19],[-.11,.19],[-.14,.08]],.26,'#e9a52d')
+        part(crests[i],.17,'#ffd15b')
+      }
+      ceramic([[-.51,-.04],[.41,-.04],[.5,.36],[.31,.34],[.51,.6],[.22,.77],
+        [-.3,.96],[-.23,.68],[-.49,.54]],seat(12),yaw,.55,'#e9a52d',upper?1:.75)
+      // Fit the jaws over the two existing ridge cores only. Stay
+      // below the 35.05 m envelope of taihePlan.
+      if(upper&&q%2===0){
+        const angle=-theta+Math.PI
+        ceramic([[-1.12,-.22],[.62,-.37],[.91,.36],[.83,1.37],[.45,1.51],
+          [-.18,1.51],[.21,1.18],[.20,.98],[-.4,1.01],[-.77,.78],[-1.18,.67],
+          [-1.14,.37],[-.64,.27],[-.65,.1],[-1.12,.07]],end,angle,.84,'#cf8324')
+        ceramic([[-.91,.55],[-.45,.65],[-.36,.87],[-.03,.9],[.16,.52],[.55,.67],
+          [.35,.18],[-.23,.12],[-.38,.46]],end,angle,.90,'#ffcb50')
+        for(const side of signs){
+          const eye=project(end,.29,.65,side*.45)
+          emit(new T.SphereGeometry(.108,8,5),'#773d1a',...eye)
+        }
+      }
+      const count=2*n*Math.max(1,Math.round(half/(n*.34)))
+      for(let i=1;i<count;i++){
+        const t=2*i/count-1
+        if(compactGraphics||(i*n)%count!==0||((i*n/count)%2!==1)){
+          let previous
+          for(let j=0;j<=k;j++){
+            // Taper the converging end hips into the ridge core.
+            if(upper&&q%2===1&&j===k){
+              const tip=surface(t,j)
+              const pigment='#dc972a'
+              if(!layers.has(pigment))layers.set(pigment,[])
+              layers.get(pigment).push(...previous[0],...previous[1],...tip,...previous[1],...previous[2],...tip)
+              break
+            }
+            const mid=surface(t,j),row=[surface(t-.68/count,j),project(mid,0,.102,0),surface(t+.68/count,j)]
+            if(previous){
+              face('#f4b43d',previous[0],previous[1],row[1],row[0])
+              face('#d28a22',previous[1],previous[2],row[2],row[1])
+            }
+            previous=row
+          }
+        }
+        // Convex round tile mouths sit on the existing .21 drip edge.
+        const cap=station(Math.floor((t+1)*5)/5-1,0)
+        const tip=station((Math.floor((t+1)*5)+1)/5-1,0)
+        const center=cap.map((v,b)=>v+(tip[b]-v)*((t+1)*5%1))
+        const point=(j,r,d)=>project(center,r*Math.cos(j*Math.PI/3),-.042+r*Math.sin(j*Math.PI/3),d)
+        for(let j=0;j<6;j++){
+          face('#bf7320',point(j,.133,.135),point(j+1,.133,.135),point(j+1,.133,.246),point(j,.133,.246))
+          face('#f9cb5d',point(j,.133,.246),point(j+1,.133,.246),point(j+1,.091,.262),point(j,.091,.262))
+        }
+        for(let j=1;j<=3;j+=2)
+          face('#edab36',point(0,.091,.262),point(j,.091,.262),point(j+1,.091,.262),point(j+2,.091,.262))
+      }
+    }
     for(let q=0;q<4;q++){
       const bays=q%2?5:11
       const half=outer.b[q%2?3:2]/2
@@ -305,6 +416,127 @@ function eaveTimber({rings},{T,emit}){
       face(gold,tip,at(1-step,.99,0),flank(.99,0),right)
     }
   }
+  // Palace Museum 236465. Use the existing taiheBays grid in the
+  // lower wall frame. No extra skin across any opening or roof.
+  for(let q=0;q<4;q++){
+    const count=q%2?5:11,span=wall.b[q%2?3:2],bay=span/count
+    const depth=wall.b[q%2?2:3]/2
+    const sill=plinth.y[1]+.42,head=wall.y[1]-2.36
+    const split=sill+(head-sill)*.38,dy=(head-split)/5
+    const width=bay-.97,cell=width/8
+    const pt=(u,h,v)=>{
+      const z=depth+v
+      return q===0?[u,h,z]:q===1?[z,h,-u]:q===2?[-u,h,-z]:[-z,h,u]
+    }
+    // Mitred relief with both feet on the supporting face.
+    function bead(path,z,r,projection,shade,lit){
+      let last
+      for(let i=0;i<path.length;i++){
+        const [x,h]=path[i],l=path[Math.max(i-1,0)],b=path[Math.min(i+1,path.length-1)]
+        const dx=b[0]-l[0],dh=b[1]-l[1],f=r/Math.hypot(dx,dh)
+        const row=[pt(x+dh*f,h-dx*f,z),pt(x,h,z+projection),pt(x-dh*f,h+dx*f,z)]
+        if(last){
+          face(shade,last[0],row[0],row[1],last[1])
+          face(lit,last[1],row[1],row[2],last[2])
+        }
+        last=row
+      }
+    }
+    for(let i=0;i<count;i++){
+      const mid=(i+.5)*bay-span/2
+      // Each lower painted field projects to .83. Keep the existing
+      // gilt bar (.89) and carry the scroll back on either side of it.
+      for(const hand of signs){
+        const wing=(path,r)=>bead(path.map(([u,v])=>[mid+hand*bay*u,head+.48+v]),
+          .83,r,.026,'#b56b27','#f3ce6a')
+        wing([[.05,.126],[.164,.126],[.197,.055],[.237,.113],
+          [.265,.06],[.259,-.07],[.214,-.112],[.202,-.017],[.23,.018]],.023)
+        wing([[.055,-.145],[.13,-.145],[.17,-.096]],.019)
+      }
+      if(q===0&&i===5)continue
+      // Stop short of the horizontal rails and outer rebate. The
+      // vertical muntins project from .165 through .255.
+      for(let j=0;j<8;j++)for(let k=0;k<5;k++){
+        const u=mid+(j-3.5)*cell,h=split+(k+.5)*dy
+        const l=u-cell/2+(j===0 ? .113:.032),b=u+cell/2-(j===7 ? .113:.032)
+        const top=h+dy/2-(k===4 ? .12:.045),bottom=h-dy/2+(k===0 ? .12:.045)
+        bead([[l,h],[u,top],[b,h],[u,bottom],[l,h]],.18,.028,.042,'#8d3020','#cc6333')
+      }
+      // Four raised panels per closed bay. The red timber on
+      // taiheBays is .152 + .035 deep. Leave its gilt boss exposed.
+      for(let j=0;j<4;j++){
+        const u=mid+(j-1.5)*width/4
+        const scale=.20*width,h=(split+sill)/2
+        const path=(points,r,base,cap)=>bead(points.map(([x,v])=>[u+x*scale,h+v]),
+          .187,r,.032,base,cap)
+        for(const s of signs){
+          const x=u+s*(scale/2-.06)
+          bead([[x,h-1.44],[x,h+1.44]],.187,.024,.025,'#812b1b','#e99440')
+          const v=h+s*1.44
+          bead([[u-scale/2+.06,v],[u+scale/2-.06,v]],.187,.024,.025,'#812b1b','#e99440')
+        }
+        // Cloud dragon in the long field, with high points in gilt.
+        path([[-.28,-.88],[-.16,-.68],[.20,-.57],[.26,-.34],
+          [.14,-.19],[-.19,-.05],[-.24,.16],[-.07,.34],
+          [.15,.38],[.24,.57],[.13,.76],[-.05,.8],[-.15,.71],
+          [-.11,.60],[.02,.61]],.061,'#85291b','#edaa4b')
+        path([[.17,.68],[.30,.91],[.23,1.03]],.028,ochre,gold)
+        path([[-.12,.72],[-.29,.92],[-.21,.97]],.024,ochre,gold)
+        path([[-.17,-.32],[-.31,-.22],[-.24,-.15]],.027,ochre,gold)
+        path([[-.3,-1.14],[-.12,-1.05],[.18,-1.17],[.3,-1.06],
+          [.24,-.92],[.11,-.96],[.14,-1.02]],.035,'#82291c','#e9a34e')
+        // Gilt leaf at the existing joint, confined to the boss.
+        for(const s of signs)bead([[u,split-.435],[u+s*.053,split-.49],
+          [u,split-.545]],.24,.014,.017,'#995025','#ffe095')
+      }
+    }
+  }
+  // Existing central plaque in taiheFrieze. Two supports run from
+  // the central blue field to the back of its projecting gold frame.
+  const top=core.y[1]
+  const axis=core.b[4]-a
+  const mount=(x,h,d)=>{
+    const [u,v]=corner(core.b,0,2*x/core.b[2])
+    return [u-Math.sin(axis)*d,top-1.55+h,v+Math.cos(axis)*d]
+  }
+  for(const k of signs){
+    const l=k*.68-.08,r=k*.68+.08
+    for(const [b,t] of [[-.68,-.065],[.145,.78]]){
+      face(dark,mount(l,b,.395),mount(r,b,.395),mount(r,b,.60),mount(l,b,.60))
+      face(dark,mount(l,t,.60),mount(r,t,.60),mount(r,t,.395),mount(l,t,.395))
+      for(const x of [l,r])face(dark,mount(x,b,.395),mount(x,b,.60),mount(x,t,.60),mount(x,t,.395))
+    }
+  }
+  // 太和殿, top to bottom. Stylised strokes on the existing tablet.
+  const glyphs=[
+    [[[1,3.4],[9,3.4]],[[5.2,.5],[5,3.8],[4,6.3],[2.8,7.9],[.6,9.4]],
+      [[5.3,3.6],[6.3,6.1],[8,8.3],[9.5,9.2]],[[4.1,7.5],[5.6,9.3]]],
+    [[[4.4,.7],[2.9,1.3],[.7,1.6]],[[.4,3.9],[5.2,3.9]],[[3,1.35],[3,9.7]],
+      [[2.9,4.1],[1.8,6.3],[.2,8]],[[3.2,4.8],[4.9,6.5]],
+      [[5.9,2.3],[5.9,9]],[[5.9,2.3],[9,2.3],[9,8.9]],[[5.9,8.2],[9,8.2]]],
+    [[[1.3,.8],[1.3,5.8],[1,7.8],[.3,9.4]],[[1.3,.8],[5,.8],[5,2.6],[1.3,2.6]],
+      [[2.6,3.2],[2.6,6.7]],[[4.3,3.2],[4.3,6.7]],[[1.5,4.5],[5.4,4.5]],
+      [[1.3,6.8],[5.5,6.8]],[[2.8,7.5],[1.6,9.4]],[[4,7.5],[5,8.8]],
+      [[5.6,4],[6.6,2.5],[6.6,.8],[8.6,.8],[8.6,3.4],[9.9,3.4]],
+      [[5.7,4.9],[9.1,4.9],[8.3,6.9],[7,8.3],[5.5,9.6]],
+      [[6.2,5.1],[7.2,7.2],[8.6,8.8],[9.9,9.6]]]
+  ]
+  glyphs.forEach((paths,i)=>{
+    for(const path of paths){
+      let prior
+      for(let j=0;j<path.length;j++){
+        const [u,v]=path[j],l=path[Math.max(0,j-1)],r=path[Math.min(path.length-1,j+1)]
+        const dx=r[0]-l[0],dy=l[1]-r[1],m=(i===2 ? .023:.034)/Math.hypot(dx,dy)
+        const x=(u-5)*.084,h=(1-i)*.90+(5-v)*.081
+        const row=[mount(x+dy*m,h-dx*m,1.005),mount(x,h,1.043),mount(x-dy*m,h+dx*m,1.005)]
+        if(prior){
+          face('#d99a36',prior[0],row[0],row[1],prior[1])
+          face('#ffe08a',prior[1],row[1],row[2],prior[2])
+        }
+        prior=row
+      }
+    }
+  })
   for(const [paint,vertices] of layers){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))

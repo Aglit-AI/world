@@ -97,15 +97,15 @@ export function apply(data,frame,key,i,j){
 
 function visit(rim,world,local,yaw,rear){
   const [ox,oz]=world(0,0),half=1.45,entryH=3,side=14,back=-39
-  // One already modeled middle threshold, not a count of the visitor
-  // queues in the 2024 guide. Keep its moving panels on the plan sill.
+  // Owner visitor narrative pp11–12. Two outside arrivals flank the
+  // centre pair. Single outboard slide per side is an approximation.
   const jamb=.075,clear=2*half-jamb,track=0,fixedZ=-.11,travel=half+.05
   const door={x:ox,z:oz,id:id+'-maua',floorId:'0',length:clear,normal:yaw,primary:true}
   const rise=4.8,n=30,run=.36,foot=-23,top=foot-n*run,axis=8,sw=3.6
   const pieces=[],blocks=[],panes=[],seats=[],lamps=[],rails=[]
   const put=(x,z,y,w,d,h,col,a=0)=>pieces.push({x,z,y,w,d,h,col,a})
   function sheet(code,y){
-    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:11,estimated:true,partial:true,y,
+    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:12,estimated:true,partial:true,y,
       source,rooms:[],features:[],doors:[],links:[],footprints:[],furniture:[],mapOrigin:'generated-collision'}
   }
   const g=sheet('0',0),f=sheet('1',rise),plans=[g,f]
@@ -155,11 +155,23 @@ function visit(rim,world,local,yaw,rear){
   const inAtrium=(x,z)=>z>=rearFace&&z<0&&Math.abs(x)<=(z<=top?outerEdge:hall)
   g.rooms.push(atrium)
   f.rooms.push({name:'Patamar',kind:'hall',x:-axis-sw/2,z:back,w:2*axis+sw,d:top-back})
-  g.doorIds=[door.id]
+  const outerA=4,outerB=5.92,outerX=(outerA+outerB)/2
+  const width=outerB-outerA,stroke=width+.10
+  const sideEntries=signs.map(k=>{
+    const [x,z]=world(k*outerX,track)
+    const portal={x,z,id:id+(k<0?'-eventos':'-ingressos'),floorId:'0',normal:yaw,length:width-jamb,primary:false}
+    return {k,portal,t:0,x:k*outerX}
+  })
+  g.doorIds=[door.id,...sideEntries.map(a=>a.portal.id)]
   g.doors.push([0,track,clear,0])
   g.glazingLines=[]
   g.features.push({id:id+'-maua',name:'Praça Mauá',kind:'exit',publicEntry:true,outdoors:true,x:0,z:-.6,to:[]},
     {id:id+'-info',name:'Informações',kind:'service',x:0,z:-7.5,to:[]})
+  for(const {k,portal} of sideEntries){
+    g.doors.push([k*outerX,track,width-jamb,0])
+    g.features.push({id:portal.id,name:k<0?'Eventos':'Ingressos',kind:'exit',
+      publicEntry:true,outdoors:true,x:k*outerX,z:-.6,to:[]})
+  }
   function fixed(x,z,y,w,d,h,col,stair=false){
     blocks.push({x,z,y,w,d,h,stair})
     if(col)put(x,z,y,w,d,h,col)
@@ -191,16 +203,42 @@ function visit(rim,world,local,yaw,rear){
   put(0,top,rise+1.06,2*hall,.19,.06,metal)
   f.footprints.push({kind:'partition',points:[[-hall,top-.095],[hall,top-.095],[hall,top],[-hall,top]]})
   const fan=10.5
+  // Recessed central threshold. The cast return deepens towards the
+  // shoulders. Use the fan tessellation for the front, lip and soffit.
+  const mouth=[]
+  for(let n=0;n<=32;n++){
+    const a=n*Math.PI/32,x=-fan*Math.cos(a)
+    mouth.push([x,14-fan*Math.sin(a),.52+2.08*(x/fan)**2])
+  }
+  for(let i=1;i<=5;i++){
+    const x=fan+(side-fan)*i/5,z=2.6-2.24*i/5
+    mouth.unshift([-x,14,z])
+    mouth.push([x,14,z])
+  }
+  for(let n=1;n<mouth.length;n++){
+    const [x,y,z]=mouth[n-1],[u,h,v]=mouth[n]
+    // Inscribed overhead contacts. The continuous base wall at z=0
+    // still closes the high glazing. Nothing below the 3 m header.
+    const d=Math.min(z,v)-.10,H=Math.min(y,h)-entryH
+    if(d>.001)fixed((x+u)/2,.10+d/2,entryH+H/2,u-x,d,H,null)
+  }
   fixed(0,0,8.5,2*side,.12,11,null)
   for(const k of signs)put(k*(side+fan)/2,0,8.5,side-fan,.2,11,white)
   put(0,0,entryH,2*side,.2,.15,metal)
   for(const k of signs){
     // Include the jamb faces in both the entry contact and map.
     fixed(k*half,fixedZ,1.5,jamb,.11,entryH,null)
-    const edge=half+jamb/2
-    pane(k*(side+edge)/2,fixedZ,1.5,side-edge,entryH)
-    g.glazingLines.push([k*edge,fixedZ,k*side,fixedZ])
-    for(let t=0;t<=5;t++)put(k*(half+t*(side-half)/5),fixedZ,1.5,jamb,.11,entryH,metal)
+    // Praça Mauá. Narrow glazed band below the broader fan. Preserve the
+    // validated middle passage and both pockets, close the concrete cheeks.
+    const edge=half+jamb/2,end=8.4
+    for(const [a,b] of [[edge,outerA-jamb/2],[outerB+jamb/2,end]]){
+      pane(k*(a+b)/2,fixedZ,1.5,b-a,entryH)
+      g.glazingLines.push([k*a,fixedZ,k*b,fixedZ])
+    }
+    for(const u of [half,2.72,end])put(k*u,fixedZ,1.5,jamb,.11,entryH,metal)
+    for(const u of [outerA,outerB])fixed(k*u,fixedZ,1.5,jamb,.11,entryH,metal)
+    wall(k*(side+end)/2,-.025,side-end,.25,entryH,white)
+    put(k*hall,fixedZ,1.5,.09,.11,entryH,metal)
     // Radial mullions converge above the glass, see drawElevation.
     wall(k*side,back/2,.24,-back,14)
     // Two open service bays per side, full-width openings facing the atrium.
@@ -215,9 +253,14 @@ function visit(rim,world,local,yaw,rear){
         wall(k*(outer+side)/2,z0,side-outer,.22,4.5)
         g.doors.push([k*axis,foot,sw-.25,0])
         f.doors.push([k*axis,top,sw-.25,0])
-      }else wall(k*(hall+w/2),z0,w,.22,4.5)
+      } // The facade, not a second service wall, closes the front bays.
       if(label===janela)readingBay(mid)
-      else for(const j of signs)wall(k*hall,mid+j*((z1-z0)/4+.95),.18,(z1-z0)/2-1.9,4.5)
+      else for(const j of signs){
+        // Stop the front return at the back of the fixed pane. It used
+        // to run through both the glazing and the new outboard pocket.
+        const setback=(z1===0&&j===1) ? .15 : 0
+        wall(k*hall,mid+j*((z1-z0)/4+.95)-setback/2,.18,(z1-z0)/2-1.9-setback,4.5)
+      }
       g.doors.push([k*hall,mid,0,3.8])
       desk(k*11.7,mid,1.25,5,1.03)
       // Service joinery and floor contact share the same finished depth.
@@ -376,6 +419,7 @@ function visit(rim,world,local,yaw,rear){
   const startRamp=-112,endRamp=-184,inside=10.5,rampX=(inside+side)/2
   const rampH=z=>show*(startRamp-z)/(startRamp-endRamp)
   const onRamp=(x,z)=>x>=inside&&x<=side&&z<=startRamp&&z>=endRamp
+  const rampLights=[]
   const eastDoors=[[-151.5,'Saída leste'],[-179.5,'Casa do Saulo']].map(([z,name],i)=>{
     const [u,v]=world(side,z),key=id+'-east-'+i
     g.doorIds[g.doors.length]=key
@@ -407,9 +451,23 @@ function visit(rim,world,local,yaw,rear){
   for(let j=0;j<72;j++){
     const z=startRamp-j-.5,h=rampH(z)
     // Segment rails kept below the exhibition floor guard.
-    fixed(inside+.13,z,h+.53,.09,1,1.06,white)
-    put(inside+.13,z,h+1.07,.11,1,.04,metal)
+    fixed(inside+.13,z,h+.52,.10,1,1.04,null)
+    if(j%2===0){
+      const mid=z-.5
+      for(const u of [inside+.32,side-.265])
+        fixed(u,mid,rampH(mid)+.865,.058,2,.33,null)
+    }
     if(j%4===0)rect(expo,rampX,z,side-inside,.045,'step')
+  }
+  // Continuous coping and paired rails follow the same grade as the deck.
+  rails.push([[inside+.13,.99,startRamp],[inside+.13,show+.99,endRamp],.10,white])
+  for(const k of signs){
+    const edge=k<0?inside+.175:side-.12,x=edge-k*.145
+    rails.push([[x,.91,startRamp],[x,show+.91,endRamp],.056,metal])
+    for(let j=0;j<=36;j++){
+      const z=startRamp-2*j,y=rampH(z)+.91
+      rails.push([[edge,y-.095,z],[x,y-.095,z],.037,metal],[[x,y-.095,z],[x,y,z],.037,metal])
+    }
   }
   const stages=[['Auditório',-77],['Exposição temporária',-108],['Oficinas',-128],
     ['Laboratório',-146],['Restaurante',rear]]
@@ -597,11 +655,31 @@ function visit(rim,world,local,yaw,rear){
     else{
       // Shift the wall off both clear spans; under-ramp headroom at
       // the closer jamb is over 2.9 m. Open passages, no swinging leaves.
-      for(const [a,b] of [[rear,-181.1],[-177.9,-153.1],[-149.9,back]])
+      // East descent, urbe p11. One closed glass plane per stepped
+      // light. Break the spandrels at the actual ground passages.
+      for(const [a,b] of [[rear,endRamp],[startRamp,back]]){
         screen(g,side,(a+b)/2,.24,b-a,5.66)
-      fixed(side,(rear+back)/2,9.96,.24,back-rear,8.08,white)
-      for(const z of [-151.5,-179.5]){
-        fixed(side,z,4.23,.24,3.2,2.86,white)
+        fixed(side,(a+b)/2,9.96,.24,b-a,8.08,white)
+      }
+      const openings=[-151.5,-179.5]
+      for(let j=0;j<18;j++){
+        const a=endRamp+j*4,b=a+4,z=a+2,lo=rampH(a)+.52,hi=lo+3.66
+        const cuts=[a,...openings.flatMap(t=>[t-1.6,t+1.6]).filter(t=>t>a&&t<b),b].sort((u,v)=>u-v)
+        for(let i=1;i<cuts.length;i++){
+          const u=cuts[i-1],v=cuts[i],mid=(u+v)/2
+          const sill=openings.some(t=>Math.abs(t-mid)<1.6)?2.8:0
+          fixed(side,mid,(lo+sill)/2,.24,v-u,lo-sill,white)
+          if(!sill)rect(g,side,mid,.24,v-u)
+        }
+        fixed(side,z,(hi+14)/2,.24,4,14-hi,white)
+        fixed(side,z,(hi+lo)/2,.12,4,hi-lo,null)
+        rampLights.push({z,y:(hi+lo)/2,h:hi-lo})
+        for(const h of [lo,hi])put(side,z,h,.28,4,.085,metal)
+        for(const t of [a,z])put(side,t,(lo+hi)/2,.22,.09,hi-lo,metal)
+        if(j===17)put(side,b,(lo+hi)/2,.22,.09,hi-lo,metal)
+        if(j>=9)g.glazingLines.push([side,a,side,b])
+      }
+      for(const z of openings){
         for(const j of signs)put(side,z+j*1.655,1.4,.38,.11,2.8,metal)
         put(side,z,2.84,.38,3.42,.08,metal)
         put(side,z,.006,.49,3.2,.012,metal)
@@ -656,7 +734,7 @@ function visit(rim,world,local,yaw,rear){
     for(let j=-2;j<=2;j++)put(8.15,z+j*.42,show+.98,.62-.13*Math.abs(j),.35,.24,white)
   }
   marker('Galeria das Formas',7,-121,'As maquetes convidam a explorar com as mãos as formas da exposição. Para chegar à horta, siga até a rampa junto ao Belvedere.')
-  expo.glazingLines=[[-side,rear,side,rear],[-side,-50,-side,-43],...timeRuns.map(z=>[-side,z-10.5,-side,z+10.5])]
+  expo.glazingLines=[[side,endRamp,side,(startRamp+endRamp)/2],[-side,rear,side,rear],[-side,-50,-side,-43],...timeRuns.map(z=>[-side,z-10.5,-side,z+10.5])]
   for(let x=-14;x<=14;x+=2)put(x,rear,show+4,.09,.18,8,white)
   // Galeria do Tempo, west side, one linked narrative from Cosmos to Nós.
   // Grouping of the final two subjects on one table is interpretive.
@@ -839,6 +917,16 @@ function visit(rim,world,local,yaw,rear){
 
   
   for(const [x,y,z] of lamps)put(x,z,y,.45,.45,.12,LANTERN)
+  // Match the three real routes, with the boxes wholly above the tracks.
+  // A deep skirt bridges the curve to the flat outward-reading faces.
+  const portals=[[0,3.18,.64,'Com ingresso'],
+    ...sideEntries.map(a=>[a.k*outerX,2.62,1.36,a.k<0?'Eventos':'Ingressos'])]
+  for(const [x,w,z] of portals){
+    const depth=z-.42
+    fixed(x,z-depth/2,3.26,w,depth,.42,'#153e4e')
+    put(x,z-.04,3.026,w-.08,.075,.048,LANTERN)
+    lamps.push([x,3.01,z-.04])
+  }
   const leaves=signs.map(k=>({k,x:k*half/2}))
   let ground,offset,base,slide=0,last=0
   function sync(l){
@@ -867,6 +955,7 @@ function visit(rim,world,local,yaw,rear){
       for(const g of l.gates){g.hit=null;g.bars=null}
     }
     for(const l of leaves){l.hit=null;l.group=null}
+    for(const a of sideEntries){a.hit=null;a.group=null}
     // Only a synchronous remove/add handoff may translate supported feet.
     retired=m
     queueMicrotask(()=>{if(retired===m)retired=null})
@@ -917,6 +1006,12 @@ function visit(rim,world,local,yaw,rear){
       const j=obstacles.indexOf(l.row)
       if(j>=0)obstacles.splice(j,1)
       l.hit=null;l.group=m.groups[i]
+    }
+    for(const [i,a] of sideEntries.entries()){
+      const j=obstacles.indexOf(a.row)
+      if(j>=0)obstacles.splice(j,1)
+      a.hit=null;a.group=m.groups[leaves.length+i]
+      a.keep=!!prev
     }
     m.keepEntry=!!prev
     pendingEntry=m
@@ -1097,6 +1192,7 @@ function visit(rim,world,local,yaw,rear){
     for(const l of lifts)moveCar(l,Math.min(.06,(now-last)/1000))
     last=now
     if(pendingEntry)return
+    for(const a of sideEntries)moveOutside(a,x,z,feet,step)
     const next=slide>1?Math.max(1,slide-step):Math.max(0,Math.min(1,slide+(open?step:-step)))
     if(next===slide)return
     // Absolute X covers both mirrored leaves from their inner to outer
@@ -1150,6 +1246,19 @@ function visit(rim,world,local,yaw,rear){
     }
   }
   const apron=14
+  // Gradil at Praça Mauá (2024 Visitas Cognitivas p9). Four freestanding
+  // runs, both end cross-aisles open. Sample the exact paving vertices.
+  const laneAxes=[-7,-3,3,7]
+  function arrivalRuns(y0,terrain,cache,draw){
+    for(const x of laneAxes){
+      let y=corner(x,3,y0,terrain,cache)
+      for(let j=3;j<9;j++){
+        const next=corner(x,j+1,y0,terrain,cache)
+        draw(x,j,y,next)
+        y=next
+      }
+    }
+  }
   // Shared finish at the glass and apron. Follow district.quad's a-c
   // diagonal on the plaza, including the final row meeting raw grade.
   const heights=new Map()
@@ -1158,7 +1267,7 @@ function visit(rim,world,local,yaw,rear){
     const key=z*32+x
     if(cache.has(key))return cache.get(key)
     const soil=terrain(...world(x,z))
-    const mix=Math.min(1,Math.max((z-1)/(apron-1),(Math.abs(x)-4)/10))
+    const mix=Math.min(1,Math.max((z-1)/(apron-1),(Math.abs(x)-7)/7))
     const y=Math.max(soil,baseY+(soil-baseY)*mix)
     cache.set(key,y)
     return y
@@ -1202,7 +1311,8 @@ function visit(rim,world,local,yaw,rear){
   }
   const obstacles=blocks.filter(p=>p.y-p.h/2<tech.y+1.85).map(p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d])
   for(const l of lifts)for(const g of l.gates)obstacles.push(g.row)
-  const opened=obstacles.concat(signs.map(k=>[k*(half/2+travel),0,track,half,entryH,.08]))
+  const opened=obstacles.concat(signs.map(k=>[k*(half/2+travel),0,track,half,entryH,.08]),
+    sideEntries.map(a=>[a.k*(outerX+stroke),0,track,width,entryH,.08]))
   let pendingEntry
   function bindEntry(){
     if(!pendingEntry||pendingEntry!==owner||!valid(owner)||!G.player?.pos)return
@@ -1225,8 +1335,33 @@ function visit(rim,world,local,yaw,rear){
       sync(l)
     }
     pendingEntry=null
+    for(const a of sideEntries)moveOutside(a,x,z,feet,0)
   }
-  const reviewObstacles=()=>leaves.every(l=>l.hit&&l.group)?opened:obstacles
+  function moveOutside(a,x,z,feet,step){
+    const u=a.k*x
+    const want=Math.abs(u-outerX)<1.78&&Math.abs(z)<3.4&&Math.abs(feet)<2.9
+    const free=(t,v=t)=>feet>=entryH||feet<=-1.98||Math.abs(z-track)>.52||
+      u<outerA+stroke*Math.min(t,v)-.48||u>outerB+stroke*Math.max(t,v)+.48
+    if(!a.hit){
+      const t=[...(a.keep?[a.t]:[]),want?1:0,1,0].find(t=>free(t))
+      // A person straddling the outer jamb can occupy BOTH possible poses.
+      // In that case wait to mount mesh, contact and map obstacle together.
+      if(t==null||!a.group)return
+      a.t=t
+      a.x=a.k*(outerX+stroke*t)
+      const [cx,cz]=world(a.x,track),y=base+offset.y
+      a.hit=owner.store.add(owner.solid(cx+offset.x,cz+offset.z,width/2,.04,yaw,y,y+entryH,
+        'smooth',{sweepRadius:3.6,noGrip:true}))
+      obstacles.push(a.row=[a.x,0,track,width,entryH,.08])
+      sync(a)
+      a.group.visible=true
+      return
+    }
+    const next=Math.max(0,Math.min(1,a.t+(want?step:-step)))
+    if(next===a.t||!free(a.t,next))return
+    a.t=next;a.x=a.k*(outerX+stroke*next);sync(a)
+  }
+  const reviewObstacles=()=>leaves.concat(sideEntries).every(l=>l.hit&&l.group)?opened:obstacles
   const corners=signs.flatMap(k=>[world(k*side,0),world(k*side,rear)])
   const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1])
   const floorMapBounds={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)}
@@ -1255,8 +1390,11 @@ function visit(rim,world,local,yaw,rear){
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       tick()
-      return lifts.some(l=>Math.abs(x-l.x)<.7&&Math.abs(z-l.z-1.25)<.05&&l.gates[0].open<.84)||
+      return Math.abs(z-8)<.11&&Math.abs(Math.abs(x)-3)<.46||
+        z>=2.95&&z<=9.05&&laneAxes.some(u=>Math.abs(x-u)<=.14)||
+        lifts.some(l=>Math.abs(x-l.x)<.7&&Math.abs(z-l.z-1.25)<.05&&l.gates[0].open<.84)||
         low.some(p=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.d/2)||
+        sideEntries.some(a=>a.hit&&Math.abs(x-a.x)<=width/2&&Math.abs(z-track)<=.04)||
         leaves.some(l=>l.hit&&Math.abs(x-l.x)<=half/2&&Math.abs(z-track)<=.04)
     },
     walkAt(px,pz){
@@ -1308,7 +1446,7 @@ function visit(rim,world,local,yaw,rear){
         const h=ground(...world(i*2,back*j/20))
         if(Number.isFinite(h))high=Math.max(h,high)
       }
-      for(let i=-4;i<=4;i++)high=Math.max(high,ground(...world(i,1)))
+      for(let i=-7;i<=7;i++)high=Math.max(high,ground(...world(i,1)))
       const rows=Math.ceil((back-rear)/2)
       for(let i=-7;i<=7;i++)for(let j=1;j<=rows;j++){
         const h=ground(...world(2*i,back+(rear-back)*j/rows))
@@ -1342,6 +1480,16 @@ function visit(rim,world,local,yaw,rear){
       const [ru,rv]=world(rampX,(startRamp+endRamp)/2)
       ctx.store.add(ctx.solid(ru+offset.x,rv+offset.z,(side-inside)/2,36,yaw,
         base+offset.y-.2,base+offset.y+show,'smooth',{tilt:-show,thick:.2,stair:true,noGrip:true}))
+      arrivalRuns(base,ground,new Map(),(x,j,a,b)=>{
+        if(Math.abs(x)===3&&j===8){
+          const [sx,sz]=world(x,j)
+          ctx.store.add(ctx.solid(sx+offset.x,sz+offset.z,.46,.11,yaw,
+            a+offset.y,a+offset.y+2.42,'wall'))
+        }
+        const [u,v]=world(x,j+.5)
+        ctx.store.add(ctx.solid(u+offset.x,v+offset.z,.14,.55,yaw,
+          offset.y+Math.min(a,b),offset.y+Math.max(a,b)+1.10,'wall'))
+      })
       // Dynamic references are published only on verified scene attachment.
     },
     drawElevation(b,{i,box,quad,T,parent}){
@@ -1349,7 +1497,7 @@ function visit(rim,world,local,yaw,rear){
       const m=pending.get(parent)
       const y0=m?.base??roofData.get(b)??b.base,cache=new Map()
       const offset=m?.offset,ground=m?.ground
-      b.doors.push({...door,y:y0},...eastDoors.map(d=>({...d,y:y0})))
+      b.doors.push({...door,y:y0},...sideEntries.map(a=>({...a.portal,y:y0})),...eastDoors.map(d=>({...d,y:y0})))
       for(const p of pieces){
         const [u,v]=world(p.x,p.z)
         box(u,y0+p.y,v,p.w,p.h,p.d,yaw+p.a,p.col)
@@ -1359,8 +1507,8 @@ function visit(rim,world,local,yaw,rear){
         return [u,y0+y,v]
       }
       const tile=(x,z)=>pt(x,ground?corner(x,z,y0,ground,cache)-y0:0,z)
-      for(let i=-side;i<side;i++)for(let j=Math.ceil(rear);j<apron;j++){
-        const col=j<0?((i+j)%2?'#eeeae1':'#ebe6dd'):((i+j)%2?'#bbb7ae':'#b5b2ab')
+      for(let i=-side;i<side;i++)for(let j=Math.ceil(rear);j<0;j++){
+        const col=(i+j)%2?'#eeeae1':'#ebe6dd'
         quad(tile(i,j),tile(i,j+1),tile(i+1,j+1),tile(i+1,j),col)
       }
       for(let i=-side;i<side;i++){
@@ -1376,11 +1524,21 @@ function visit(rim,world,local,yaw,rear){
         quad(pt(inside+.2,rampH(z)+.005,z),pt(inside+.2,rampH(z-.025)+.005,z-.025),
           pt(side,rampH(z-.025)+.005,z-.025),pt(side,rampH(z)+.005,z),metal)
       }
-      const pier=(x,z)=>pt(x,ground?pierVertex(x,z,y0,ground)-y0:0,z)
-      for(let x=14;x<22;x++)for(let z=-187;z< -144;z++){
-        const tint=x===15?'#c7bca2':(x+z)%2?'#e5e0d5':'#dcd8cd'
-        quad(pier(x,z),pier(x,z+1),pier(x+1,z+1),pier(x+1,z),tint)
+      // Fold the cheek down to the ramp along the full grade, avoiding
+      // 72 individual horizontal ledges along the visitor's sight line.
+      for(const x of [inside+.085,inside+.175]){
+        const points=[pt(x,0,startRamp),pt(x,show,endRamp),
+          pt(x,show+1.04,endRamp),pt(x,1.04,startRamp)]
+        if(x<inside+.13)points.reverse()
+        quad(...points,white)
       }
+      for(const z of [startRamp,endRamp]){
+        const y=rampH(z),x=inside+.085
+        const cap=[pt(x,y,z),pt(x+.09,y,z),pt(x+.09,y+1.04,z),pt(x,y+1.04,z)]
+        if(z===endRamp)cap.reverse()
+        quad(...cap,white)
+      }
+      // Pier finish shares the apron material below.
       // Taper measured along the two OSM edges. Ridge is lifted above the hall.
       const levels=[...new Set(rim.map(p=>p[1]))].sort((a,b)=>a-b)
       const span=z=>{
@@ -1402,6 +1560,55 @@ function visit(rim,world,local,yaw,rear){
       }
       const root=new T.Group()
       root.rotation.y=yaw;root.position.set(ox,y0,oz);parent.add(root)
+      // IDG granite specification, Praça Mauá 1. Keep the district's
+      // a-c diagonal, sampling and apron limits. Only UVs use 90 cm bays.
+      const paving=document.createElement('canvas')
+      paving.width=paving.height=512
+      const stonePen=paving.getContext('2d')
+      let seed=372720167
+      const grain=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+      stonePen.fillStyle='#807b72';stonePen.fillRect(0,0,512,512)
+      const shades=['#d2c7b1','#cabfa9','#d8cebc','#d4cbb8','#cfc4b3']
+      for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+        const x=i*64,z=j*64
+        stonePen.fillStyle=shades[Math.floor(grain()*shades.length)]
+        stonePen.fillRect(x+.35,z+.35,63.30,63.30)
+        for(let n=0;n<280;n++){
+          stonePen.fillStyle=n%3?'#fff7e540':'#5c514554'
+          stonePen.fillRect(x+1+61*grain(),z+1+61*grain(),.5+grain(),.85)
+        }
+      }
+      const stoneMap=new T.CanvasTexture(paving)
+      stoneMap.colorSpace=T.SRGBColorSpace
+      stoneMap.wrapS=stoneMap.wrapT=T.RepeatWrapping
+      stoneMap.anisotropy=4
+      const pos=[],uv=[],idx=[],stride=side*2+1
+      for(let j=0;j<=apron;j++)for(let i=-side;i<=side;i++){
+        const h=ground?corner(i,j,y0,ground,cache)-y0:0
+        pos.push(i,h,j);uv.push(i/7.2,j/7.2)
+        if(i===side||j===apron)continue
+        const a=j*stride+i+side,b=a+stride
+        idx.push(a,b,b+1,a,b+1,a+1)
+      }
+      const eastStart=pos.length/3
+      for(let j=-187;j<=-144;j++)for(let i=14;i<=22;i++){
+        const h=ground?pierVertex(i,j,y0,ground)-y0:0
+        pos.push(i,h,j);uv.push(i/7.2,j/7.2)
+        if(i===22||j===-144)continue
+        const a=eastStart+(j+187)*9+i-14,b=a+9
+        idx.push(a,b,b+1,a,b+1,a+1)
+      }
+      const pavingGeo=new T.BufferGeometry()
+      pavingGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+      pavingGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      pavingGeo.setIndex(idx);pavingGeo.computeVertexNormals()
+      const granite=new T.MeshStandardMaterial({map:stoneMap,roughness:.87})
+      const plaza=new T.Mesh(pavingGeo,granite)
+      plaza.receiveShadow=true;root.add(plaza)
+      parent.addEventListener('removed',function clearStone(){
+        parent.removeEventListener('removed',clearStone)
+        pavingGeo.dispose();granite.dispose();stoneMap.dispose()
+      })
       const glass=new T.MeshStandardMaterial({color:0x9aced9,roughness:.18,
         opacity:.22,transparent:true,side:T.DoubleSide,depthWrite:false})
       const plane=new T.PlaneGeometry(),cube=new T.BoxGeometry()
@@ -1413,6 +1620,14 @@ function visit(rim,world,local,yaw,rear){
         group.add(mesh)
       }
       for(const p of panes)panel(root,p.x,p.y,p.z,p.w,p.h)
+      for(const p of rampLights){
+        const light=new T.Mesh(plane,glass)
+        light.rotation.y=Math.PI/2
+        light.position.set(side,p.y,p.z)
+        light.scale.set(4,p.h,1)
+        light.userData.glass=true
+        root.add(light)
+      }
       for(const p of timeWindows){
         const opening=new T.Mesh(plane,glass)
         opening.rotation.y=Math.PI/2
@@ -1569,30 +1784,45 @@ function visit(rim,world,local,yaw,rear){
       fascia.position.set(hall-.095,3.76,-17.5)
       fascia.scale.set(5.6,.7,1)
       root.add(fascia)
-      for(const l of leaves){
+      for(const l of leaves.concat(sideEntries)){
+        const leafWidth=l.portal?width:half
         const group=new T.Group()
         if(m)m.groups.push(group)
         group.visible=!m;group.position.set(l.x,0,track);root.add(group)
-        panel(group,0,1.5,0,half-.07,2.9)
+        panel(group,0,1.5,0,leafWidth-.07,2.9)
         for(const k of signs){
-          for(const [x,y,w,h] of [[k*(half-.035)/2,1.5,.035,3],[0,1.5+k*1.475,half,.05]]){
+          for(const [x,y,w,h] of [[k*(leafWidth-.035)/2,1.5,.035,3],[0,1.5+k*1.475,leafWidth,.05]]){
             const bar=new T.Mesh(cube,trim)
             bar.scale.set(w,h,.072);bar.position.set(x,y,0);group.add(bar)
           }
         }
       }
-      const foliage=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshStandardMaterial({color:0xffffff}),herbs.length*5)
+      // Horta do Amanhã. School garden exchange, ABCMC p100.
+      // Upright leek fans, paired basil leaves and lower mint groundcover.
+      const foliage=new T.InstancedMesh(new T.OctahedronGeometry(1),
+        new T.MeshStandardMaterial({color:0xffffff,roughness:.86}),herbs.length*9)
       const leaf=new T.Object3D()
       let count=0
-      for(const [x,z,h] of herbs)for(let j=0;j<5;j++){
-        const a=j*2.4+z
-        leaf.position.set(x+.063*Math.cos(a),.48+h*.54,z+.063*Math.sin(a))
-        leaf.rotation.set(0,-a,-.59)
-        leaf.scale.set(.052,h*.69,.076);leaf.updateMatrix()
-        foliage.setMatrixAt(count,leaf.matrix)
-        foliage.setColorAt(count++,new T.Color(j%2?0x628348:0x8caa5a))
+      for(const [x,z,h] of herbs){
+        const leek=z< -179,basil=z> -160,purple=z< -153&&basil
+        const H=leek ? .46+h : basil ? .25+h : .15+h*.6
+        const grow=(a,tilt,y,w,len,color)=>{
+          leaf.rotation.set(0,-a,-tilt,'YXZ')
+          const shift=len*Math.sin(tilt)
+          leaf.position.set(x+shift*Math.cos(a),.48+y+len*Math.cos(tilt),z+shift*Math.sin(a))
+          leaf.scale.set(w,len,w*1.65);leaf.updateMatrix()
+          foliage.setMatrixAt(count,leaf.matrix)
+          foliage.setColorAt(count++,new T.Color(color))
+        }
+        grow(0,0,0,.016,H/2,purple?0x643042:0x587136)
+        for(let j=0;j<8;j++){
+          const n=j>>1,a=n*1.57+(j%2)*Math.PI+z*2
+          if(leek)grow(a,.23+n*.14,0,.022,H*(.52-.045*n),j%2?0x537d65:0x87a476)
+          else grow(a,1.14-.08*n,H*(.13+n*.22),basil ? .052 : .045,.105-n*.009,
+            purple?(j%2?0x74345d:0x532c4a):basil?(j%2?0x63862b:0x80a73f):(j%2?0x38945d:0x65aa6c))
+        }
       }
-      root.add(foliage)
+      foliage.castShadow=true;root.add(foliage)
       for(const [x,z] of settings){
         const plate=new T.Mesh(new T.CylinderGeometry(.165,.129,.027,24),frame)
         plate.position.set(x,.804,z);root.add(plate)
@@ -1664,21 +1894,95 @@ function visit(rim,world,local,yaw,rear){
       root.add(globe)
       if(m)m.ball=globe
       const ribs=rails.slice(),fanOutline=new T.Shape()
-      fanOutline.moveTo(-fan,14)
-      let lastArc
-      for(let i=0;i<=32;i++){
-        const a=i*Math.PI/32,u=-fan*Math.cos(a),h=14-fan*Math.sin(a)
-        if(i)fanOutline.lineTo(u,h)
-        if(lastArc){
-          const [x,y]=lastArc
-          for(const z of [-.10,.10]){
-            const points=[pt(x,3,z),pt(u,3,z),pt(u,h,z),pt(x,y,z)]
-            if(z<0)points.reverse()
-            quad(...points,white)
-          }
+      if(ground)arrivalRuns(y0,ground,cache,(x,j,a,b)=>{
+        const y=a-y0,h=b-y0
+        for(const dy of [.23,1.07])ribs.push([[x,y+dy,j],[x,h+dy,j+1],.052,metal])
+        for(let t=1;t<5;t++){
+          const u=t/5,v=y+(h-y)*u
+          ribs.push([[x,v+.23,j+u],[x,v+1.07,j+u],.024,metal])
         }
-        if(i%2===0)ribs.push([[0,14,-.08],[u,h,-.08],.14,white])
-        lastArc=[u,h]
+        const post=(z,v)=>{
+          ribs.push([[x,v,z],[x,v+1.10,z],.06,metal])
+          ribs.push([[x-.14,v+.026,z],[x+.14,v+.026,z],.052,metal])
+          ribs.push([[x,v+.89,z],[x,v+1.03,z],.071,white])
+        }
+        post(j,y)
+        if(j===8)post(9,h)
+      })
+      // Praça Mauá. Direction boards sit on existing divider axes and
+      // leave the full-width cross aisle behind the rail ends.
+      const wayfinding=[]
+      function directions(x,y,z,w,h,paint){
+        const surface=document.createElement('canvas')
+        surface.width=h>w?384:1024;surface.height=h>w?1024:192
+        const pen=surface.getContext('2d')
+        pen.textAlign='center';pen.textBaseline='middle'
+        paint(pen,surface.width,surface.height)
+        const map=new T.CanvasTexture(surface)
+        map.colorSpace=T.SRGBColorSpace
+        const face=new T.MeshStandardMaterial({map,roughness:.68})
+        const panelFace=new T.Mesh(plane,face)
+        panelFace.scale.set(w,h,1);panelFace.position.set(x,y,z)
+        root.add(panelFace);wayfinding.push(face,map)
+      }
+      const marine=new T.MeshStandardMaterial({color:0x153e4e,roughness:.62})
+      wayfinding.push(marine)
+      if(ground)for(const k of signs){
+        const x=3*k,h=corner(x,8,y0,ground,cache)-y0
+        const board=new T.Mesh(cube,marine)
+        board.scale.set(.92,2.42,.22);board.position.set(x,h+1.21,8)
+        board.castShadow=true;root.add(board)
+        directions(x,h+1.21,8.114,.91,2.41,(p,w,d)=>{
+          p.fillStyle='#153e4e';p.fillRect(0,0,w,d)
+          p.fillStyle='#83ddd4';p.fillRect(0,0,w,20)
+          p.font='bold 37px sans-serif';p.fillStyle='#fbf9e9'
+          p.fillText('MUSEU DO',192,88);p.fillText('AMANHÃ',192,135)
+          for(const [j,word,dir] of [[0,k<0?'Eventos':'Ingressos',k],[1,'Com ingresso',-k]]){
+            const v=252+335*j
+            p.fillStyle='#83ddd4';p.fillRect(32,v-48,320,4)
+            p.fillStyle='#fbf9e9';p.font='bold 49px sans-serif'
+            p.fillText(word,192,v+20,336)
+            p.save();p.translate(192,v+150);p.scale(dir,1)
+            p.strokeStyle='#83ddd4';p.lineWidth=17
+            p.beginPath();p.moveTo(-70,0);p.lineTo(70,0)
+            p.moveTo(10,-60);p.lineTo(70,0);p.lineTo(10,60);p.stroke();p.restore()
+          }
+        })
+      }
+      for(const [x,w,z,word] of portals){
+        directions(x,3.26,z+.005,w-.03,.41,(p,W,H)=>{
+          p.fillStyle='#153e4e';p.fillRect(0,0,W,H)
+          p.fillStyle='#f7f6ef';p.font='bold 112px sans-serif'
+          p.fillText(word,W/2,H/2,818)
+          p.fillStyle='#83ddd4'
+          for(const u of [32,W-88]){
+            p.beginPath();p.moveTo(u,80);p.lineTo(u+56,80)
+            p.lineTo(u+28,117);p.fill()
+          }
+        })
+      }
+      parent.addEventListener('removed',function clearDirections(){
+        parent.removeEventListener('removed',clearDirections)
+        for(const part of wayfinding)part.dispose()
+      })
+      fanOutline.moveTo(-fan,14)
+      for(let n=1;n<mouth.length;n++){
+        const [x,y,z]=mouth[n-1],[u,h,v]=mouth[n]
+        const a=pt(x,entryH,z),b=pt(u,entryH,v),c=pt(u,h,v),d=pt(x,y,z)
+        quad(a,b,c,d,white)
+        quad(pt(x,entryH,.10),pt(u,entryH,.10),b,a,'#c8d0cd')
+        const inner=(n<=5||n>37) ? .10 : -.10
+        quad(d,c,pt(u,h,inner),pt(x,y,inner),'#e2e6e3')
+        if(n===1)quad(a,d,pt(x,y,.10),pt(x,entryH,.10),white)
+        if(n===mouth.length-1)quad(b,pt(u,entryH,.10),pt(u,h,.10),c,white)
+        // Only the arc has an indoor face. Side piers are already boxes.
+        if(n<=5||n>37)continue
+        quad(pt(x,y,-.10),pt(u,h,-.10),pt(u,entryH,-.10),pt(x,entryH,-.10),white)
+        fanOutline.lineTo(u,h)
+      }
+      for(let n=5;n<=37;n+=2){
+        const [x,h]=mouth[n]
+        ribs.push([[0,14,-.08],[x,h,-.08],.14,white])
       }
       fanOutline.closePath()
       root.add(new T.Mesh(new T.ShapeGeometry(fanOutline),glass))
@@ -1689,9 +1993,128 @@ function visit(rim,world,local,yaw,rear){
       const spill=new T.PointLight(0x77c6ff,23,8,2)
       spill.position.set(0,globeY-1.95,globeZ)
       root.add(spill)
-      for(let z=Math.ceil(levels[0])+3;z<levels.at(-1);z+=5){
-        for(const x of span(z))ribs.push([[0,ridge(z)-.23,z],[x,14.04,z],.48,white])
+      // MDA, Instituto de Engenharia (2015), IBRACON (2016). Preserve
+      // the registered envelope. The two cantilevers have different runs.
+      const zSouth=levels.at(-1),zNorth=levels[0]
+      const reach=z=>Math.min(1,Math.max(0,z/zSouth,(z-rear)/(zNorth-rear)))
+      const beam=(a,b,w,col=white)=>{
+        const len=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+        if(Number.isFinite(len)&&len>.05)ribs.push([a,b,w,col])
       }
+      // A dropped longitudinal chord on each side of the fan window.
+      // Diagonals converge towards the noses, leaving clear space below.
+      function prow(start,end,n){
+        const stations=[]
+        for(let i=0;i<=n;i++){
+          const f=i/n,z=start+(end-start)*f
+          const edges=span(z)
+          stations.push(edges.map(x=>{
+            const spine=[x*.16,ridge(z)-.62,z]
+            const knuckle=[x*.62,14.1-2.54*Math.sin(f*Math.PI)-.58*(1-f),z]
+            const tip=[x*.994,14.02,z]
+            return {spine,knuckle,tip}
+          }))
+        }
+        for(let i=0;i<n;i++)for(let k=0;k<2;k++){
+          const a=stations[i][k],b=stations[i+1][k]
+          const w=.56-.22*i/n
+          beam(a.spine,b.spine,w)
+          beam(a.knuckle,b.knuckle,w)
+          beam(a.tip,b.tip,.36)
+          beam(a.knuckle,b.spine,.29)
+          beam(a.knuckle,b.tip,.25)
+          beam(a.spine,a.knuckle,.29)
+          beam(a.knuckle,a.tip,.22)
+          if(!k)beam(a.spine,stations[i][1].spine,.32)
+        }
+      }
+      prow(.62,zSouth,18)
+      prow(rear-.62,zNorth,11)
+      for(let z=rear+2;z<0;z+=5){
+        for(const x of span(z))beam([0,ridge(z)-.23,z],[x,14.04,z],.48)
+      }
+      // Static deployed state of the documented 24 roof wings and
+      // 12 per facade. A single transverse sample controls each blade,
+      // its pivot and its photovoltaic face. No per-frame sun simulation.
+      const spars=[],collectors=[]
+      const axisSpacing=(zSouth-zNorth)/12,shoreSpacing=-rear/12
+      const matrixFor=(x,y,z,a,length,height,width)=>{
+        const M=new T.Matrix4().makeRotationZ(a)
+        M.scale(new T.Vector3(length,height,width))
+        return M.setPosition(x,y,z)
+      }
+      function blade(x,y,z,X,Y,w,pv){
+        const d=Math.hypot(X-x,Y-y)
+        if(!(d>1.5&&Number.isFinite(d)))return
+        const a=Math.atan((Y-y)/(X-x)),midX=(x+X)*.5,midY=(y+Y)*.5
+        spars.push(matrixFor(midX,midY,z,a,d,.16,w))
+        if(pv){
+          // Lift the cell face along the blade normal to keep a white rim.
+          collectors.push(matrixFor(midX-.086*Math.sin(a),midY+.086*Math.cos(a),
+            z,a,d*.91,.014,w*.71))
+        }
+      }
+      for(let module=0;module<12;module++){
+        const centre=zNorth+(module+.5)*axisSpacing
+        for(let j=0;j<30;j++){
+          const z=centre+((j+.5)/30-.5)*(axisSpacing-.32)
+          const edges=span(z)
+          const spread=Math.sin((j+.5)*Math.PI/30)
+          for(const k of signs){
+            const width=Math.abs(edges[k>0?1:0])
+            if(!Number.isFinite(width))continue
+            const run=Math.min(23,Math.max(2.1,width*(.83+.16*spread)))
+            const lift=(1-reach(z))*(1.45+1.8*spread)
+            blade(k*.42,ridge(z)+.3,z,k*(run+.42),ridge(z)+.38+lift,.67,true)
+          }
+        }
+        for(const k of signs){
+          const a=zNorth+module*axisSpacing,b=a+axisSpacing
+          beam([k*.42,ridge(a)+.26,a],[k*.42,ridge(b)+.26,b],.31)
+          // Side spindles run just outside the bay uprights. The open
+          // angle clears the verandah, garden and both east thresholds.
+          const low=rear+module*shoreSpacing,high=low+shoreSpacing
+          const pivot=k*(side+.61)
+          beam([pivot,14.37,low],[pivot,14.37,high],.34)
+          const count=27+module%2
+          for(let j=0;j<count;j++){
+            const u=(j+.5)/count,z=low+.16+(shoreSpacing-.32)*u
+            const fan=Math.sin(Math.PI*u)
+            const flare=2.12+2.88*fan
+            const bottom=9.45-4.1*fan
+            blade(pivot,14.34,z,pivot+k*flare,bottom,.46,false)
+          }
+          for(const u of [.12,.88]){
+            const z=low+u*shoreSpacing
+            beam([k*(side+.12),12.44,z],[pivot,14.31,z],.18)
+          }
+        }
+      }
+      // Draw the complete comb in two instanced batches in addition to
+      // the existing rib batches. The cell grid is generated locally.
+      const cellCanvas=document.createElement('canvas')
+      cellCanvas.width=256;cellCanvas.height=32
+      const cellInk=cellCanvas.getContext('2d')
+      cellInk.fillStyle='#afc4cb';cellInk.fillRect(0,0,256,32)
+      for(let j=0;j<8;j++){
+        cellInk.fillStyle=j%2?'#294a60':'#32576b'
+        cellInk.fillRect(32*j+1,1,30,30)
+        cellInk.fillStyle='#668da3'
+        for(let t=1;t<5;t++)cellInk.fillRect(32*j+6*t,1,.7,30)
+      }
+      const cells=new T.CanvasTexture(cellCanvas)
+      cells.colorSpace=T.SRGBColorSpace
+      const solar=new T.MeshStandardMaterial({map:cells,metalness:.26,roughness:.48})
+      for(const [mats,mat] of [[spars,frame],[collectors,solar]]){
+        const batch=new T.InstancedMesh(cube,mat,mats.length)
+        mats.forEach((m,i)=>batch.setMatrixAt(i,m))
+        batch.castShadow=mat===frame;batch.receiveShadow=true
+        root.add(batch)
+      }
+      parent.addEventListener('removed',function releaseSolar(){
+        parent.removeEventListener('removed',releaseSolar)
+        cells.dispose();solar.dispose()
+      })
       const up=new T.Vector3(0,1,0)
       for(const col of [white,metal]){
         const parts=ribs.filter(p=>p[3]===col)

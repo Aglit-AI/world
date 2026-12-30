@@ -58,8 +58,66 @@ export function build(T,coarse){
   slab(0,5.48,13.2,24,.3,.28,pier);
   slab(0,4.96,13.3,24,.24,.26,trim);
   slab(0,.5,13.31,23.74,1.2,.16,trim);
-  for(let j=-6;j<=6;j++)slab(j*1.83,2.96,13.27,.021,3.73,.06,trim);
-  for(let j=-5;j<=5;j++)slab(j*2,5.36,6.7,.027,.021,12.4,0xb6aea1);
+  // Hill-facing return of the D plan. Continue the side-window datums
+  // through a solid stone screen. Panel pattern and depth inferred.
+  const bay=23.7/13;
+  for(let j=-6;j<=6;j++){
+    const x=j*bay;
+    slab(x,.53,13.394,bay-.022,1.1,.038,j%2?0x9f998c:0xaaa395);
+    slab(x,1.38,13.29,bay-.024,.43,.106,0xc8bba6);
+    slab(x,2.56,13.28,bay-.024,1.72,.075,j%2?0xc9bca6:0xcfc3ae);
+    slab(x,4.15,13.29,bay-.024,1.28,.103,j%2?0xe0d5bf:0xdcd0bb);
+    if(!coarse)for(const y of [2.28,2.85,4.14])
+      slab(x,y,13.318,bay-.024,.018,y>4?.059:.01,trim);
+  }
+  for(let j=0;j<=13;j++){
+    const x=(j-6.5)*bay;
+    slab(x,2.97,13.35,.135,3.71,.21,pier);
+    if(j===0||j===13)slab(x,2.94,13.06,.21,3.76,.5,pier);
+  }
+  slab(0,1.12,13.35,23.94,.09,.31,pier);
+  slab(0,1.65,13.35,23.94,.1,.24,pier);
+  slab(0,3.46,13.32,23.94,.08,.16,trim);
+  slab(0,4.79,13.35,23.94,.09,.29,pier);
+  // Ring 23 aerial study: the pale D deck is distinct from the
+  // projecting silver fan. Use the shell cap itself, with no second lid.
+  const cap=shell.geometry.getAttribute('position');
+  const washes=new Float32Array(cap.count*3);
+  const deckColor=new T.Color(0xdedfd6),wallColor=new T.Color(stone);
+  const normals=shell.geometry.getAttribute('normal');
+  for(let i=0;i<cap.count;i++){
+    // Extrusion +Z is the upper surface before rotation into world Y.
+    const color=normals.getZ(i)>.99?deckColor:wallColor;
+    color.toArray(washes,i*3);
+  }
+  shell.geometry.setAttribute('color',new T.BufferAttribute(washes,3));
+  shell.material.color.setHex(0xffffff);
+  shell.material.vertexColors=true;
+  // Infer sheet runs from the original straight seams. Clip each run
+  // against the semicircle so none overshoots onto the lower canopy.
+  for(let j=-5;j<=5;j++){
+    const x=2*j,front=1-Math.sqrt(11.62**2-x*x),back=13.01;
+    slab(x,5.37,(front+back)/2,.054,.048,back-front,0xa8b1ae);
+  }
+  for(let j=0;j<segments;j++){
+    const a=Math.PI*((j+.5)/segments-.5);
+    band(a,11.57,5.36,.77,.036,.23,0x919d9b);
+  }
+  for(const side of [-1,1]){
+    slab(side*11.57,5.36,7.05,.23,.036,12.12,0x919d9b);
+    // Wrap the roadside courses into both five-light side elevations.
+    slab(side*11.89,.51,7.12,.11,1.17,12.24,trim);
+    slab(side*11.91,1.12,7.12,.17,.09,12.24,pier);
+    slab(side*11.92,3.46,7.12,.18,.08,12.24,trim);
+    for(let j=0;j<5;j++){
+      const z=2.3+j*2.34;
+      for(const edge of [-1,1]){
+        slab(side*11.93,2.56,z+edge*.89,.17,1.73,.1,pier);
+        if(!coarse)slab(side*11.951,2.56,z+edge*.38,.06,1.68,.039,steel);
+      }
+    }
+  }
+  slab(0,5.36,12.98,23.35,.036,.23,0x919d9b);
   for(let j=0;j<segments;j++){
     const a=Math.PI*((j+.5)/segments-.5);
     band(a,11.84,5.46,.8,.34,.25,pier);

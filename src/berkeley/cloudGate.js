@@ -72,32 +72,106 @@ function park(){
     oval(x,y,r*2,r*.48,cloud);
     for(let k=-1;k<=1;k++)oval(x+r*k*.78,y-r*.16,r*.78,r*(.45+.48*random()),cloud);
   }
-  // Distant curtain walls, masonry piers and individual penthouses.
-  for(let row=0;row<2;row++){
-    for(let x=0;x<w;){
-      const width=14+Math.floor(random()*36),west=x<w*.59||x>w*.89;
-      const height=(west?62+random()*142:13+random()*17)*(row ? .68 : 1);
-      const y=horizon-height,warm=random()>.56;
-      const face=warm?'#c1ad92':row?'#6e858f':'#89a5bb';
-      const shade=warm?'#665e5e':'#32475c';
-      const front=width*(.5+random()*.33);
-      rect(x+width*.21,y-6,width*.51,9,shade);
-      rect(x,y,width,height,shade);
-      rect(x,y,front,height,face);
-      rect(x,y,front,2,'#f7e7c8');
-      for(let a=x+2;a<x+front-1;a+=5)rect(a,y+4,2,height-4,shade);
-      for(let b=y+8;b<horizon;b+=7)rect(x,b,width,1,row?'#242f3e':'#b2c5cf');
-      if(west&&height>180)rect(x+width*.5,y-24,1,24,shade);
-      x+=width+Math.floor(random()*9);
+  // Reflection only, OSM footprint centres (east, south) in metres.
+  // Project by the same azimuth and sine elevation used in gatePark.
+  // Height and bay simplifications are local estimates, no world shells.
+  const bearing=(e,s)=>w*(.5+Math.atan2(e,s)/(2*Math.PI));
+  const elevation=(d,y)=>horizon*(1-y/Math.hypot(d,y));
+  function profile(points,color){
+    g.fillStyle=color;g.beginPath();
+    for(const [u,v] of points)g.lineTo(u,v);
+    g.closePath();g.fill();
+  }
+  const towers=[
+    // north skyline, including One Prudential's distinct antenna
+    [147,-289,340,72,83,'fins'],[50,-304,303,53,64,'spire'],
+    [6,-249,183,78,41,'mast'],[-69,-284,122,26,40,'glass'],
+    [-138,-238,177,51,39,'cut'],[-194,-162,192,55,57,'glass'],
+    // Michigan street wall and the taller Wabash setback towers
+    [-200,-30,168,42,38,'steps'],[-188,157,250,42,73,'glass'],
+    [-139,-34,78,31,20,'stone'],[-139,3,33,42,8,'stone'],
+    [-138,38,86,31,22,'steps'],[-129,88,133,37,38,'steps'],
+    [-138,112,53,32,14,'stone'],[-136,135,48,32,12,'stone'],
+    [-137,186,68,35,15,'stone'],[-200,274,178,71,49,'glass']
+  ];
+  towers.sort((a,b)=>Math.hypot(b[0],b[1])-Math.hypot(a[0],a[1]));
+  for(const [e,s,H,width,levels,kind] of towers){
+    const d=Math.hypot(e,s),span=w/Math.PI*Math.atan(width/(2*d));
+    const y=elevation(d,H),warm=kind==='stone'||kind==='steps';
+    const face=warm?'#cfbba0':kind==='fins'?'#e8e5d6':'#789eb7';
+    const dark=warm?'#5d5147':'#293e58';
+    for(const u of [bearing(e,s),bearing(e,s)-w,bearing(e,s)+w]){
+      if(u+span<0||u-span>w)continue;
+      const l=u-span/2,r=u+span/2,dy=horizon-y;
+      let outline=[[l,y],[r,y]];
+      if(kind==='spire')outline=[[l,y+42],[u,y],[r,y+42]];
+      if(kind==='cut')outline=[[l,y+34],[r,y]];
+      if(kind==='steps')outline=[[l,y+dy*.32],[l+span*.16,y+dy*.32],
+        [l+span*.16,y+dy*.14],[u-span*.15,y+dy*.14],[u-span*.15,y],
+        [u+span*.15,y],[u+span*.15,y+dy*.14],[r-span*.16,y+dy*.14],
+        [r-span*.16,y+dy*.32],[r,y+dy*.32]];
+      if(kind==='mast'){
+        const pole=elevation(d,278);
+        rect(u-1,pole,2,y-pole,dark);rect(u-.5,pole,1,7,'#f5d3b5');
+      }
+      g.save();profile([...outline,[r,horizon],[l,horizon]],dark);g.clip();
+      const front=span*.74;
+      rect(l,y,front,dy,face);
+      const pitch=kind==='fins'?3.1:warm?5.4:7;
+      for(let q=l+1;q<r;q+=pitch){
+        rect(q,y,kind==='fins'?1.65:warm?2.9:1,dy,dark);
+        if(q<l+front)rect(q-.65,y,.65,dy,'#f4ead8');
+      }
+      for(let j=1;j<levels;j++){
+        const line=elevation(d,H*j/levels);
+        rect(l,line,span,kind==='fins' ? .35:warm?1.65:1,warm?face:dark);
+      }
+      g.restore();
     }
   }
-  // A broken tree line and the pale plaza rim sit below the windows.
+  // Jay Pritzker Pavilion. Twelve folded assemblies over the stage
+  // (AISC Chicago: City of Steel). Project strips from their plan bearings.
+  // Interpretation in the steel only, no independent pavilion geometry.
+  const point=(e,s,y)=>[bearing(e,s),elevation(Math.hypot(e,s),y)];
   rect(0,horizon-6,w,h,'#353e44');
-  for(let i=0;i<220;i++){
-    const x=random()*w,y=horizon-9-random()*11,r=6+random()*14;
-    rect(x-1,y,3,28,'#393c3e');
-    oval(x,y,r,r*.87,'#253b40');
-    oval(x-3,y-r*.3,r*.86,r*.56,random()>.4?'#516953':'#789067');
+  const shellLeft=bearing(72,-94),shellRight=bearing(165,-94);
+  rect(shellRight,horizon-30,shellLeft-shellRight,35,'#263646');
+  for(let i=0;i<12;i++){
+    const e=72+7.6*i;
+    const top=19+17*Math.sin(Math.PI*(i+.5)/12);
+    const ridge=point(e+5,-95,top);
+    const tip=point(e+12,-88,top-6),toe=point(e+4,-81,10);
+    const fold=point(e-2,-84,top*.75);
+    profile([ridge,tip,toe,fold],i%2?'#70899c':'#91a2ad');
+    profile([ridge,fold,toe],i%3?'#f3eee1':'#ccd8de');
+    profile([tip,toe,point(e+13,-82,12)],'#43596d');
+  }
+  // Crossing arched trellis over the lawn. Use the same azimuth as
+  // the pavilion and steel so the lakeward gap stays free of towers.
+  for(const dir of [-1,1])for(let j=0;j<11;j++){
+    g.beginPath();
+    for(let i=0;i<=24;i++){
+      const t=i/24,s=-70+j*14+dir*(t-.5)*62;
+      const [u,v]=point(76+87*t,s,5+12*Math.sin(Math.PI*t));
+      if(!i)g.moveTo(u,v);else g.lineTo(u,v);
+    }
+    g.lineWidth=1.45;g.strokeStyle='#536879';g.stroke();
+    g.lineWidth=.67;g.strokeStyle='#f8efde';g.stroke();
+  }
+  // Break the previous opaque uniform tree belt at the promenade.
+  function crown(u,r){
+    const y=horizon-r*.81;
+    rect(u-1,y,2,r+5,'#423f3b');
+    oval(u,y,r,r*.82,'#293e42');
+    oval(u-r*.18,y-r*.21,r*.9,r*.53,random()>.4?'#516953':'#789067');
+  }
+  for(let i=0;i<196;i++){
+    const u=random()*w;
+    crown(u,(5+random()*12)*(u>w*.63&&u<w*.905 ? .52:1));
+  }
+  for(let j=-4;j<=4;j++){
+    const u=bearing(40,j*7.4);
+    for(let k=-2;k<=2;k++)crown(u+k*7,14+random()*12);
   }
   rect(0,horizon+4,w,2,'#e0d5bb');
   rect(0,horizon+6,w,34,'#565c64');
@@ -352,7 +426,9 @@ function grainger(x,z,ground,kit,store,offset){
   const westRun=course(insideWest,west,-innerEnd,innerEnd,8,80,true);
   function rinkReturn(px,pz){
     const u=sill.x-px,v=pz-sill.z;
-    if(u<=reach||u>west||Math.abs(v)>edgeWidth)return;
+    if(u<=reach||u>west)return;
+    if(v< -edgeWidth)return washington(u,v);
+    if(v>edgeWidth)return madison(u,v);
     if(v<=-innerEnd)return northRun(u,v);
     if(v>=innerEnd)return southRun(u,v);
     if(u>=insideWest)return westRun(u,v);
@@ -443,6 +519,41 @@ function grainger(x,z,ground,kit,store,offset){
     const q=dx/(delta*b);
     return base+(1-t)*heights[k]+(t-q)*heights[k+stride]+q*heights[k+stride+1];
   }
+  // Michigan Avenue park rooms. OSM ways 915309911 and 915309916.
+  // Keep the two concrete entries on their lateral walk's existing
+  // grid at the rink. Toward the street ends follow the mapped axes.
+  function parkEntry(side,column,target,length){
+    const start=reach+column*.425,delta=target-(x-sill.x)-start;
+    const n=24,first=landing.length/3,ys=[],run=side<0?northRun:southRun;
+    for(let j=0;j<=n;j++){
+      const t=j/n,v=side*(edgeWidth+length*t);
+      for(let i=0;i<=8;i++){
+        const u=start+delta*t+(i-4)*.425,k=first+9*j+i;
+        const h=j?ground(sill.x-u,sill.z+v)-base+.004+
+          .018*Math.min(1,i/2,(8-i)/2,j/2,(n-j)/2):run(u,v)-base;
+        landing.push(sill.x-x-u,h,v);
+        ys.push(h);
+        joints.push((5.1+i*.425)/8.5,(v-side*edgeWidth)/1.9);
+        const c=i===0||i===8 ? .72:1;
+        tones.push(c,c,c);
+        if(!i||!j)continue;
+        if(side>0)faces.push(k-10,k-9,k,k-10,k,k-1);
+        else faces.push(k-10,k,k-9,k-10,k-1,k);
+      }
+    }
+    return (u,v)=>{
+      const t=(side*v-edgeWidth)/length;
+      if(t<0||t>1)return;
+      const f=(u-start-delta*t)/.425+4;
+      if(f<0||f>8)return;
+      const i=Math.min(7,Math.floor(f)),j=Math.min(n-1,Math.floor(t*n));
+      const r=f-i,q=t*n-j,k=j*9+i;
+      return base+(r>=q?ys[k]*(1-r)+ys[k+1]*(r-q)+ys[k+10]*q:
+        ys[k]*(1-q)+ys[k+9]*(q-r)+ys[k+10]*r);
+    };
+  }
+  const washington=parkEntry(-1,35,39.33,52.51-edgeWidth);
+  const madison=parkEntry(1,33,37.28,52.37-edgeWidth);
   const pad=new T.BufferGeometry();
   pad.setAttribute('position',new T.Float32BufferAttribute(landing,3));
   pad.setAttribute('uv',new T.Float32BufferAttribute(joints,2));
@@ -835,6 +946,53 @@ function grainger(x,z,ground,kit,store,offset){
     mesh.receiveShadow=true;mesh.castShadow=true;
     mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()});
     parent.add(mesh);
+  }
+  // Mapped flared park walls, OSM 1281821592/3 and 1281821652/3.
+  // Pale cut stone and planting from PBC 2003 p20, profile inferred.
+  // Leave existing mapped tree rows and the underground garage alone.
+  const masonry=[];
+  function ashlar(a,y,b,l,h,w,angle,color){
+    const m=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(l,h,w));
+    masonry.push([m.setPosition(x+a,base+y,z+b),color]);
+  }
+  function returnWall(line){
+    for(let i=1;i<line.length;i++){
+      const [p0,v0]=line[i-1],[p1,v1]=line[i];
+      const dx=p0-p1,dz=v1-v0,len=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx);
+      const a=-(p0+p1)/2,b=(v0+v1)/2;
+      const y=ground(x+a,z+b)-base;
+      const n=Math.ceil(len/.28);
+      for(let j=0;j<n;j++){
+        const t=(j+.5)/n;
+        fixed(-p0+t*dx,v0+t*dz,.48,.48,y-.26,y+1.02);
+      }
+      ashlar(a,y+.39,b,len,.7,.41,yaw,i%2?0xc2b59f:0xbeb19d);
+      ashlar(a,y-.1,b,len,.28,.48,yaw,0x998d7b);
+      ashlar(a,y+.8,b,len,.12,.45,yaw,0xbaae98);
+      ashlar(a,y+.94,b,len,.16,.54,yaw,0xe0d4bd);
+    }
+    for(const [p,v] of line){
+      const y=ground(x-p,z+v)-base;
+      ashlar(-p,y+.4,v,.53,1.2,.53,0,0xb2a58e);
+      ashlar(-p,y+1.06,v,.62,.12,.62,0,cap);
+      fixed(-p,v,.62,.62,y-.2,y+1.12);
+    }
+  }
+  returnWall([[36.96,-49.15],[36.51,-50.64],[35.32,-52.04],[33.77,-52.7]]);
+  returnWall([[41.66,-49.14],[41.97,-50.31],[43.12,-51.65],[44.36,-52.47]]);
+  returnWall([[40.29,48.77],[40.59,50.5],[41.35,51.81],[42.58,52.49]]);
+  returnWall([[34.84,48.61],[34.26,50.5],[33.23,51.69],[31.88,52.29]]);
+  detailBatch('Michigan Avenue · park entrances',new T.BoxGeometry(),masonry,
+    new T.MeshLambertMaterial());
+  // Low beds wholly inside the mapped lawn lobes 1281821594/5,1655/6.
+  for(const [a,b,dir] of [[-35,-47,1],[-44,-47,-1],[-32.7,46,1],[-42.7,46,-1]]){
+    for(let j=0;j<16;j++){
+      const u=a+dir*(j%2*.84+gardenRandom()*.3),v=b+(j>>1)*.65-2.28;
+      const h=ground(x+u,z+v)-base;
+      tuft(u,h+.18,v,.74,.36,.64,j%3?0x516830:0x738345,j*.52);
+      for(let i=0;i<3;i++)tuft(u+.25*i-.25,h+.5,v+.12*i,.12,.13,.14,
+        [0xb84f55,0xe48e83,0xc84942][i],i);
+    }
   }
   detailBatch('Grainger · east stair returns',new T.CylinderGeometry(1,1,1,10),metal,
     new T.MeshPhongMaterial({shininess:48}));

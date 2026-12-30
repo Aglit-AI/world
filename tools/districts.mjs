@@ -122,10 +122,12 @@ async function audit(){
 // No network, task mutations or progress messages. Output stays private.
 function artistBriefs(){
   const spec=readFileSync(join(root,'skills/world-district/ONE-SHOT.md'),'utf8');
+  const exterior=spec.split('```exterior\n')[1]?.split('\n```')[0]?.trim();
   const [building,lore]=[...spec.matchAll(/^`{3}text\n([\s\S]*?)^`{3}$/gm)].map(m=>m[1].trim());
   function requireTerms(body,words){
     for(const word of words)if(!body?.includes(word))throw Error('Missing artist instruction '+word);
   }
+  requireTerms(exterior,['Tier 3','Tier 2','Tier 1','No whole-building credit','[canonical ID]','[claim and evidence path]']);
   requireTerms(building,['Google Images','Google Maps photos','Google 3D','Street View','LiDAR','floor plans','textures','sittable','restrooms','yellow thresholds','Walk','Do NOT message']);
   requireTerms(lore,['lore','characters','species','clothing','Do NOT message']);
   if(op==='artist-hints'){
@@ -166,7 +168,10 @@ function artistBriefs(){
   const known=new Set();
   const jobs=claims.map(r=>{
     const {site,name,output,owner}=r;
-    const message=render(building,r);
+    const {pass='exterior'}=r;
+    if(pass!=='exterior'&&pass!=='building')throw Error('Unknown artist pass for '+site);
+    // Keep one queue identity per site across passes.
+    const message=render(pass==='exterior'?exterior:building,r);
     if(!text(name)||name.length>100||!text(output)||output.length>512||
       !output.split('/').every(part=>id(part)&&!part.endsWith('.'))||
       (owner!==undefined&&!owners.includes(owner))||r.message!==undefined||r.artistChat)

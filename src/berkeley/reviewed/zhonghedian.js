@@ -46,7 +46,7 @@ export function central(parts){
     mark(x,z,w,d,lo,hi)
   }
   fitting(0,-.92,7.96,6.36,0,.36)
-  fitting(0,-2.64,4.56,.5,.36,3.6)
+  fitting(0,-2.58,4.56,.5,.36,4.13)
   fitting(0,-1,2.24,1.4,.36,2.17)
   fitting(0,.07,1.28,.56,.36,.65)
   for(const k of signs){
@@ -62,7 +62,7 @@ export function central(parts){
     if(shape==='imperial'||shape==='cheek'||lateral)part.grade=t=>3-.36*(2-Math.max(0,Math.min(2,t)))
     if(shape==='rake'){
       // Normalise the longitudinal axis to the local z of the sampled box.
-      part.b=[...point(x,z),d,w,angle+Math.PI/2]
+      part.b=[...point(x,z),d,w,angle+(x>0?-1:1)*Math.PI/2]
       part.grade=t=>3-deck/48*(1-Math.min(1,Math.max(0,t/w)))
     }
     if(hit)parts.push(part)
@@ -129,6 +129,26 @@ export function central(parts){
     add(x,z,.30,.30,deck+1.14,deck+1.30,stone,true,'post')
     add(x,z,.245,.245,deck+1.30,deck+1.35,'#eee6d6',true,'post')
   }
+  // Palace Museum 三台. Repeat the pierced profile of the adjoining
+  // stair along the actual edge. One bounding contact per bay or post.
+  function pier(x,z){
+    add(x,z,.40,.40,deck,deck+1.38,stone,true,'courtPier')
+    mapRails.push([x,z,.40,false,false])
+  }
+  function parapet(x,z,length,side){
+    mapRails.push([x,z,length,side,false])
+    const count=Math.ceil(length/2.10),pitch=(length+.40)/count
+    for(let i=0;i<count;i++){
+      const a=i*pitch-length/2,u=a+(pitch-.40)/2
+      const w=pitch-.40
+      add(side?x:x+u,side?z+u:z,side ? .34:w,side?w:.34,
+        deck,deck+.98,stone,true,'courtPanel')
+      if(i){
+        const c=a-.20
+        pier(side?x:x+c,side?z+c:z)
+      }
+    }
+  }
   function rail(x,z,length,side=false,fence=false){
     mapRails.push([x,z,length,side,fence])
     const t=fence?red:stone
@@ -155,9 +175,23 @@ export function central(parts){
   }
   for(const k of signs){
     terminal(k>0?20.28:-22.78)
-    rail(k*52.78,-6.0875,51.825,true)
-    rail(k>0?36.75:-38,-31.8,k>0?32.5:30)
-    for(const [a,b] of (k>0?[[-83,-61.85],[-55.05,-32]]:[[-83,westZ-halfFlight],[westZ+halfFlight,-32]]))rail(k>0?20.28:-22.78,(a+b)/2,b-a,true)
+    if(k<0)rail(-52.78,-6.0875,51.825,true)
+    else{
+      pier(52.78,19.625)
+      parapet(52.78,(-31.6+19.425)/2,51.025,true)
+      pier(52.78,-31.8)
+    }
+    if(k<0)rail(-38,-31.8,30)
+    else{
+      pier(20.28,-31.8)
+      parapet((20.48+52.58)/2,-31.8,52.58-20.48,false)
+      parapet(20.28,(-55.05-32)/2,23.05,true)
+    }
+    // Continue both upper balustrades north to the existing Bao
+    // terminal sockets. The two stair openings have different widths.
+    const lip=k>0?-61.85:westZ-halfFlight
+    parapet(k>0?20.28:-22.78,(-83+lip)/2,lip+83,true)
+    if(k<0)rail(-22.78,(westZ+halfFlight-32)/2,-32-westZ-halfFlight,true)
   }
   // Retain the full transverse guard. Both ends return to the
   // shared upper course, never a step through the middle.
@@ -192,19 +226,59 @@ export function central(parts){
   for(const k of signs)for(const i of [-10.7,-3.56,3.56,10.7]){
     for(const [x,z] of [[i,k*10.7],...(Math.abs(i)<4?[[k*10.7,i]]:[])]){
       B(x,z,1,1,0,.36,stone,true,'northShoe')
-      B(x,z,.78,.78,.36,6.5,red,true,'post')
-      for(let j=0;j<4;j++){
-        const w=1+j*.42
-        B(x,z,w,w,6.5+j*.27,6.77+j*.27,j%2?jade:gold)
+      // One column head at each grid intersection, including corners.
+      B(x,z,.78,.78,.36,5.94,red,true,'post')
+      B(x,z,.78,.78,5.94,6.08,gold,true)
+      B(x,z,.78,.78,6.08,6.6,jade,true)
+      B(x,z,.78,.78,7.52,8.1,blue,true)
+      const corner=Math.abs(x)===10.7&&Math.abs(z)===10.7
+      for(const [l,h,w,d,t] of [[6.60,6.78,.76,.76,red],
+        [6.78,6.97,1.44,.56,blue],[6.97,7.15,.54,1.7,jade],
+        [7.15,7.34,1.94,.68,blue],[7.34,7.52,.64,2.26,jade]]){
+        const turn=Math.abs(x)===10.7&&!corner
+        B(x,z,turn?d:w,turn?w:d,l,h,t,true)
       }
     }
   }
   for(let face=0;face<4;face++){
     const a=face*Math.PI/2
     const F=(u,v,w,d,l,h,t,hit=false)=>B(u*Math.cos(a)-v*Math.sin(a),u*Math.sin(a)+v*Math.cos(a),w,d,l,h,t,hit,'',a)
-    for(const [l,h,t] of [[5.94,6.1,gold],[6.1,6.48,blue],[6.48,6.6,jade],[7.52,7.96,jade],[7.96,8.1,gold]])
-      F(0,10.7,22,.66,l,h,t)
-    for(let j=-10;j<=10;j++)F(j,11.05,.52,.06,6.19,6.38,gold)
+    // Beam ends butt against the square heads. Three painted
+    // bracket sets per span, tied to the outer rafter ends.
+    const axes=[-10.7,-3.56,3.56,10.7]
+    for(let bay=0;bay<3;bay++){
+      const pitch=axes[bay+1]-axes[bay],mid=axes[bay]+pitch/2
+      for(const [l,h,t] of [[5.94,6.1,gold],[6.1,6.48,blue],[6.48,6.6,jade],
+        [7.52,7.96,jade],[7.96,8.1,gold]])
+        F(mid,10.7,pitch-.78,.66,l,h,t)
+      for(let j=1;j<=3;j++){
+        const u=axes[bay]+j*pitch/4
+        if(face===0&&bay===1&&j===2)continue
+        F(u,10.7,.54,.56,6.60,6.76,red)
+        F(u,10.7,.96,.46,6.76,6.94,jade)
+        F(u,10.96,.33,1.44,6.94,7.12,blue)
+        F(u,11.71,.24,.06,6.97,7.09,gold)
+        F(u,10.82,1.29,.53,7.12,7.32,jade)
+        F(u,11.04,.42,1.94,7.32,7.52,blue)
+        F(u,12.04,.31,.06,7.36,7.48,gold)
+        for(const k of signs){
+          F(u+k*.46,10.7,.22,.45,7.32,7.52,red)
+          F(u+k*.46,11.03,.19,.55,6.94,7.12,blue)
+          F(u+k*.46,11.335,.13,.06,6.97,7.09,gold)
+        }
+      }
+      for(let j=0;j<12;j++){
+        const u=axes[bay]+(j+.5)*pitch/12
+        if(face===0&&Math.abs(u)<1.16)continue
+        F(u,11.64,.21,1.06,7.81,8.1,red)
+        F(u,12.185,.19,.03,7.83,8.07,gold)
+      }
+      // The central tablet sits on the beam, clear of the through bay.
+      if(face===0&&bay===1){
+        F(0,11.045,1.76,.03,6.19,6.52,wood)
+        F(0,11.045,1.76,.03,7.52,7.68,wood)
+      }
+    }
     // One shared pier per corner. Stop lintels against the adjacent
     // return and meet the underside of the ceiling at +8.10.
     if(face===2)B(0,-8,16.34,.34,4.55,8.1,wood,true,'northLintel',a)
@@ -247,13 +321,17 @@ export function central(parts){
             for(let i=0;i<2;i++){
               const centre=k*(2.16+i*.16)
               F(centre,7.4,.16,1.2,0,1.4,wood,true)
-              F(centre,7.4,.13,1.2,1.4,4.55,'#c4b9a5',true)
-              for(const j of signs)F(centre,7.4+j*.55,.16,.1,1.4,4.55,wood)
+              // All three through bays have four folded leaves. Each
+              // pale field fits between the two solid edge stiles.
+              F(centre,7.4,.13,1,1.4,4.55,'#c4b9a5',true)
+              for(const j of signs)F(centre,7.4+j*.55,.16,.1,1.4,4.55,wood,true)
             }
             F(k*2.065,7.4,.03,.98,.15,1.2,red,true)
             F(k*2.06,7.4,.04,1.18,1.29,1.37,gold)
             for(let i=-2;i<=2;i++)F(k*2.08,7.4+i*.19,.03,.035,1.4,4.55,wood)
-            for(let i=0;i<9;i++)F(k*2.05,7.4,.03,1.18,1.51+i*.36,1.56+i*.36,wood)
+            for(const j of signs)F(k*2.0575,7.4+j*.55,.045,.10,1.4,4.55,red)
+            for(let i=0;i<9;i++)F(k*2.05,7.4,.03,1,1.51+i*.36,1.56+i*.36,wood)
+            for(const h of [1.4,4.49])F(k*2.05,7.4,.03,1,h,h+.06,red)
             // Seat the bronze plate against the red panel. Carry the
             // face of the folded leaf and its plate into the low plan.
             F(k*(skin+throat)/2,7.4,skin-throat,.18,.96,1.14,gold,true)
@@ -274,7 +352,7 @@ export function central(parts){
         }
         for(const k of signs){
           for(let j=-8;j<=8;j++)F(middle+j*.28,8+k*.048,j%4 ? .038:.11,.036,1.4,4.55,wood)
-          if(face===3)for(const edge of signs)
+          for(const edge of signs)
             F(middle+edge*(span/2-.05),8+k*.048,.10,.036,1.4,4.55,red)
           for(let j=0;j<9;j++)F(middle,8+k*.083,span,.034,1.48+j*.37,1.53+j*.37,wood)
         }
@@ -284,7 +362,10 @@ export function central(parts){
   B(0,11.15,2.1,.18,6.13,7.68,gold)
   B(0,11.28,1.92,.08,6.21,7.6,blue)
   B(0,0,24.4,24.4,8.1,8.37,wood,true)
-  B(0,0,23,23,8.37,8.65,blue)
+  // Bear the closed soffit on the last interior roof ring. The former
+  // square cap pierced the tiles at mid-span yet missed the corners.
+  const span=2*13.55*.902
+  B(0,0,span,span,8.37,8.42,blue)
   // Display furnishings are batched separately in centralDisplay.
   // OFM 88543090 also has a separate four-corner east flight, rendered
   // as a 9 m building across the rail opening. Match its unrotated points
@@ -310,20 +391,46 @@ export function central(parts){
       add(x,eastZ,w,6.8,0,top,stone,true,'step')
       for(const k of signs){
         const z=eastZ+k*3.24
-        add(x,z,w,.32,top,top+.34,'#c5bba8')
-        // Butt each coping stone to the adjacent riser. The short
-        // vertical return closes the gap between successive drops.
-        const cap=top+.81
-        add(x,z,w,.24,cap,cap+.16,stone)
-        if(steps.length>1)add(edge-.04,z,.08,.24,cap-deck/48+.16,cap,stone,false)
+        // East court. Rake only over the actual going. Keep each
+        // sixteenth tread extension level across the landing.
+        const run=.4,breakX=edge-run
+        add(edge-run/2,z,run,.32,top,top+.98,stone,true,'rake')
+        if(breakX>inner+.001)
+          add((inner+breakX)/2,z,breakX-inner,.32,top,top+.98,stone,true,'levelRail')
         if(i%4===1||i===16){
-          add(x,z,.23,.23,top+.34,cap,stone,true,'post')
-          add(x,z,.28,.28,cap+.16,cap+.23,'#b8ac98',false)
-          add(x,z,.24,.24,cap+.23,cap+.39,stone,true,'post')
+          // The socket starts on the sloped coping. Seat its exposed
+          // collar above the highest point under the square footprint.
+          const axis=edge-run/2,base=top+.98-rise/2
+          add(axis,z,.24,.24,base-.12*rise/run,base+.07,'#b8ac98',false)
+          add(axis,z,.215,.215,base+.07,base+.22,stone,true,'post')
+          add(axis,z,.245,.245,base+.22,base+.27,'#eee6d6',false,'post')
+          add(axis,z,.185,.185,base+.27,base+.39,stone,true,'post')
         }
       }
       edge=inner
     }
+  }
+  // Close the right-angled return between each stair cap and the
+  // upper course rail. Stay outside the full 6.16 m clear landing.
+  const eastEnd=20.28-.17,eastJoin=20.5-eastEnd
+  for(const k of signs){
+    const x=eastEnd+eastJoin/2,z=eastZ+k*3.24
+    add(x,z,eastJoin,.32,deck,deck+.98,stone,true,'eastSocket')
+    add(x,z,.28,.28,deck+.98,deck+1.05,'#b8ac98',false)
+    add(x,z,.25,.25,deck+1.05,deck+1.23,stone,true,'post')
+    add(x,z,.27,.27,deck+1.23,deck+1.28,'#eee6d6',false,'post')
+    add(x,z,.20,.20,deck+1.28,deck+1.38,stone,true,'post')
+  }
+  // Return the west stair coping onto the landing at both ends.
+  // Leave all 5.88 metres clear between the inner faces.
+  const westEnd=-22.56,westJoin=westEnd-westLip
+  for(const k of signs){
+    const x=westLip+westJoin/2,z=westZ+k*(halfFlight-.18)
+    add(x,z,westJoin,.36,deck,deck+.98,stone,true,'eastSocket')
+    add(x,z,.36,.36,deck+.98,deck+1.06,'#b8ac98',false)
+    add(x,z,.28,.28,deck+1.06,deck+1.24,stone,true,'post')
+    add(x,z,.31,.31,deck+1.24,deck+1.29,'#eee6d6',false,'post')
+    add(x,z,.22,.22,deck+1.29,deck+1.38,stone,true,'post')
   }
   // The relief and sloping strings flank the usable runs.
   const strings=pieces.filter(p=>p.shape==='cheek'||p.shape==='westCheek'||p.shape==='eastCheek')
@@ -362,10 +469,10 @@ export function central(parts){
     ctx.fillStyle='#827663'
     for(const [i,t] of westSteps.entries())if(i%4===0||i%16===15)
       ctx.fillRect(t.outer,westZ-halfFlight+.36,.22,2*halfFlight-.72)
-    for(const k of signs)ctx.fillRect(westToe,westZ+k*(halfFlight-.18)-.18,westLip-westToe,.36)
-    for(const [i,t] of steps.entries())if(i%4===0)
-      ctx.fillRect(t.outer-.5,eastZ-3.08,.5,6.16)
-    for(const k of signs)ctx.fillRect(20.5,eastZ+k*3.24-.24,toe-20.5,.48)
+    for(const k of signs)ctx.fillRect(westToe,westZ+k*(halfFlight-.18)-.18,westEnd-westToe,.36)
+    for(const [i,t] of steps.entries())if(i%4===0||i%16===15)
+      ctx.fillRect(t.outer-.22,eastZ-3.08,.22,6.16)
+    for(const k of signs)ctx.fillRect(eastEnd,eastZ+k*3.24-.16,toe-eastEnd,.32)
     ctx.fillStyle='#bcae95'
     for(const p of porch)ctx.fillRect(p.x-p.w/2,p.z-p.d/2,p.w,p.d)
     ctx.fillStyle='#887a64'
@@ -417,13 +524,22 @@ export function central(parts){
     // The fired tile bed and marble gallery are flush, including
     // beneath all three doorways. Furniture keeps its own contacts.
     if(a<=11.5&&b<=11.5)return y
-    if(a<=13.5&&b<=13.5){
+    if(a<=13.5&&b<=13.5+(z<oz?1e-8:0)){
       for(const p of strings){
         if(p.shape==='westCheek'||p.shape==='eastCheek'){
           if(Math.abs(z-p.z)<p.d/2&&Math.abs(x-p.x)<=p.w/2)
             return p.hi-.36*(p.w/2+(p.shape==='eastCheek'?x-p.x:p.x-x))
         }else if(Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<=p.d/2)
           return p.hi-.36*(p.d/2+Math.sign(p.z-oz)*(z-p.z))
+      }
+      // Inverse rotation can put a shared riser line on either tread.
+      // Use the upper closed edge in both directions, including the toe.
+      if(z<oz&&b>=11.5&&a>=4&&a<=8){
+        for(let i=porch.length-1;i>=0;i--){
+          const step=porch[i]
+          if(northTread(step)&&Math.abs(x-step.x)<=step.w/2&&
+              Math.abs(z-step.z)<=step.d/2+1e-8)return step.hi
+        }
       }
       for(const step of porch)if(Math.abs(x-step.x)<=step.w/2&&
         Math.abs(z-step.z)<=step.d/2)return step.hi
@@ -457,6 +573,10 @@ export function central(parts){
     // East approach. Stay north of the Zhongzuomen wall
     // and outside the pavilion, columns, stair toes and frontal fence.
     // The joints at z=-19.825 and -32 are internal seams, not drops.
+    // Same upper course behind the shoulder. Preserve the half metre
+    // stand-off at both rail axes, including the inside elbow.
+    if(x>16&&x<=19.78&&z>=-55.05&&z<=-29)return deck
+    if(x>16&&x<=52.28&&z>=-31.3&&z<=-23)return deck
     if(!(x>35&&x<51&&z<5&&z>=-24 ||
          x>16&&x<51&&z<=-23&&z>=-30 ||
          x>16&&x<19&&z<=-29&&z>=-76))return
@@ -548,22 +668,50 @@ function centralDisplay({T,emit,box,drum}){
     const x=i*.396,z=-.92+k*2.75
     ribbon('#534848',.032,[[x-.1,z,.366],[x,z+.072,.366],[x+.1,z,.366],[x,z-.072,.366],[x-.1,z,.366]],'floor')
   }
+  // Give each ornamental path a solid section for the return view.
+  // Each end terminates on the neighbouring strip or the panel frame.
+  function carving(t,r,back,front,pts){
+    if(!layers.has(t))layers.set(t,[])
+    const v=layers.get(t)
+    const quad=(a,b,c,d)=>v.push(...a,...b,...c,...a,...c,...d)
+    let prev
+    for(let i=0;i<pts.length;i++){
+      const [x,h]=pts[i],[l,b]=pts[Math.max(0,i-1)],[u,e]=pts[Math.min(pts.length-1,i+1)]
+      const scale=r/(2*Math.hypot(u-l,e-b)),dx=(b-e)*scale,dh=(u-l)*scale
+      const row=[[x-dx,h-dh,front],[x+dx,h+dh,front],[x+dx,h+dh,back],[x-dx,h-dh,back]]
+      if(prev){
+        for(let j=0;j<4;j++){
+          const k=(j+1)%4
+          quad(prev[j],row[j],row[k],prev[k])
+        }
+      }else quad(...row)
+      prev=row
+    }
+    quad(...prev.reverse())
+  }
   // The taller centre panel and two wings carry scalloped gilded crests.
   for(const k of [-1,0,1]){
     const x=k*1.62,w=k?1.32:1.92,h=k?3.17:3.59
     block(x,-2.64,w,.24,.36,h,rose)
+    // Return-side frame seated on the back, inside the old .50 m depth.
+    for(const j of signs){
+      block(x+j*(w/2-.05),-2.79,.10,.06,.36,h,ebony)
+      block(x+j*(w/2-.12),-2.775,.04,.03,.58,h-.17,brass)
+    }
+    for(const [a,b] of [[.36,.58],[h-.17,h]])
+      block(x,-2.79,w-.20,.06,a,b,rose)
     block(x,-2.49,w-.16,.06,.56,h-.09,brass)
     block(x,-2.43875,w-.22,.0425,.61,h-.14,ebony)
     block(x,-2.4025,w-.32,.03,.75,h-.23,linen)
     for(const s of signs){
-      block(x+s*(w/2-.06),-2.435,.07,.16,.36,h+.025,rose)
+      block(x+s*(w/2-.04),-2.4375,.07,.165,.36,h+.025,rose)
       const arch=[[0,.11],[.28,.11],[.36,.07],[.42,0],[.5,0]]
       for(const [shift,t,r] of [[-.15,ebony,.17],[0,rose,.21],[.11,glint,.043]])
-        face(t,r,-2.35+shift*.02,arch.map(([u,v])=>[x+s*w*u,h+v+shift]))
+        carving(t,r,-2.70+shift*.12,-2.35+shift*.02,arch.map(([u,v])=>[x+s*w*u,h+v+shift]))
       for(let j=0;j<3;j++){
         const a=x+s*w*(.12+.16*j),b=h+.22+.09*(2-j)
-        face(brass,.105,-2.37,[[a,b-.23],[a+s*.14,b-.04],[a,b+.08],[a-s*.11,b],[a,b-.06]])
-        face(glint,.029,-2.31,[[a-s*.09,b],[a,b+.08],[a+s*.14,b-.04]])
+        carving(brass,.105,-2.64,-2.37,[[a,b-.23],[a+s*.14,b-.04],[a,b+.08],[a-s*.11,b],[a,b-.06]])
+        carving(glint,.029,-2.37,-2.34,[[a-s*.09,b],[a,b+.08],[a+s*.14,b-.04]])
       }
     }
   }
@@ -571,7 +719,7 @@ function centralDisplay({T,emit,box,drum}){
   for(const k of signs)for(const j of signs){
     const x=k*.91,z=-1+j*.49
     lathe(x,z,.36,.49,.135,.09,ebony)
-    lathe(x,z,.49,.91,.075,.12,rose)
+    lathe(x,z,.49,.78,.075,.12,rose)
   }
   block(0,-1,2.19,1.35,.78,.95,ebony)
   block(0,-1,2.23,1.39,.95,1,brass)
@@ -586,8 +734,8 @@ function centralDisplay({T,emit,box,drum}){
       lathe(k,z,1.48,1.59,.09,.035,brass)
     }
     block(k,-1,.15,1.23,1.42,1.51,ebony)
-    face(ebony,.13,-1.5,[[0,2.17],[k*.28,2.05],[k*.5,1.87],[k*.8,2],[k*.93,1.92]])
-    face(brass,.024,-1.43,[[0,2.15],[k*.28,2.03],[k*.5,1.85],[k*.8,1.98]])
+    carving(ebony,.13,-1.64,-1.5,[[0,2.17],[k*.28,2.05],[k*.5,1.87],[k*.8,2],[k*.93,1.92]])
+    carving(brass,.024,-1.5,-1.47,[[0,2.15],[k*.28,2.03],[k*.5,1.85],[k*.8,1.98]])
     block(k*.49,.07,.12,.48,.36,.51,ebony)
   }
   block(0,.07,1.28,.56,.51,.61,rose)
@@ -621,9 +769,9 @@ function centralDisplay({T,emit,box,drum}){
     block(k*1.38,-1.97,.055,.055,6.13,8.1,ebony)
   }
   block(0,-1.97,4.2,.22,4.63,6.15,rose)
-  block(0,-1.84,4.08,.06,4.69,6.09,brass)
-  block(0,-1.79,3.98,.05,4.74,6.04,rose)
-  block(0,-1.75,3.83,.04,4.82,5.96,silk)
+  block(0,-1.835,4.08,.05,4.69,6.09,brass)
+  block(0,-1.7875,3.98,.045,4.74,6.04,rose)
+  block(0,-1.7475,3.83,.035,4.82,5.96,silk)
   block(0,-1.72,.148,.02,5.68,5.83,red)
   // South-facing tablet, 允執厥中 read from right to left.
   const strokes=[
@@ -633,7 +781,7 @@ function centralDisplay({T,emit,box,drum}){
     ['12 17','12 92 97','16 96','50 5a']
   ]
   strokes.forEach((glyph,i)=>{
-    for(const path of glyph)face(ink,.046,-1.708,path.split(' ').map(p=>
+    for(const path of glyph)face(ink,.046,-1.728,path.split(' ').map(p=>
       [(1.5-i)*.94+(parseInt(p[0],16)-5)*.071,5.77-parseInt(p[1],16)*.078]))
   })
   // Recessed painted squares below the existing ceiling slab.
@@ -696,6 +844,33 @@ function cloudStone({T,emit},pieces){
       prev=row
     }
   }
+  // Museum 236464: gold dragon hexi on inner and outer architraves.
+  // Work in the original beam faces. Leave the tablet backing clear.
+  const axes=[-10.7,-3.56,3.56,10.7]
+  for(let side=0;side<4;side++)for(let bay=0;bay<3;bay++){
+    const a=side*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
+    const middle=(axes[bay]+axes[bay+1])/2
+    const half=(axes[bay+1]-axes[bay]-.78)/2
+    for(const hand of signs){
+      if(!side&&bay===1&&hand===1)continue
+      function field(u,v,h=0){
+        const p=middle+hand*u,r=10.7+hand*(.33+h)
+        return [ox+c*p-s*r,y+6.29+v,oz+s*p+c*r]
+      }
+      const relief=(path,r)=>cut(field,path,.021,r,'#b87325','#f8cf68')
+      for(const k of signs){
+        relief([[-half+.055,k*.154],[0,k*.154],[half-.055,k*.154]],.014)
+        const line=(pts,r)=>relief(pts.map(([u,v])=>[k*u,v]),r)
+        line([[.13,0],[.27,.075],[.52,.062],[.71,-.073],[1.04,-.067],
+          [1.28,.075],[1.57,.061],[1.87,-.071],[2.04,-.046]],.036)
+        line([[.23,.054],[.32,-.056],[.46,-.034]],.017)
+        line([[2.29,-.127],[2.12,-.042],[2.12,.042],[2.29,.127]],.029)
+        line([[2.92,-.11],[2.92,.11],[2.52,.074],[2.47,-.046],[2.76,-.065],
+          [2.78,.024],[2.65,.016]],.019)
+      }
+      relief([[-.096,0],[0,.096],[.096,0],[0,-.096],[-.096,0]],.025)
+    }
+  }
   // Grey fired brick below the two north lights. Alternate half
   // closers at the piers. Tile the faces instead of overlaying a box.
   for(const item of pieces){
@@ -710,6 +885,52 @@ function cloudStone({T,emit},pieces){
       turn?{x:ox+turn*(item.z-oz),z:oz-turn*(item.x-ox),lo:item.lo,hi:item.hi,
       w:item.d,d:item.w,shape:string?'cheek':kind.replace(/^(west|east)/,'north')}:item
     const {x,z,lo,hi,shape,w,d}=p
+    if(shape==='courtPier'){
+      // Chi heads below the post axes. Keep the returns out of the
+      // concave corner and the neighbouring south terrace assembly.
+      if(z===-31.8&&(x===20.28||x===52.78)||z===19.625)continue
+      const east=x===52.78||x===20.28
+      const at=(u,v,r)=>x===-22.78?[x-.22-r,lo-.29+v,z+u]:
+        east?[x+.22+r,lo-.29+v,z-u]:[x-u,lo-.29+v,z-.2-r]
+      // In the transverse run the fascia is the north face at -32.
+      // Build from the existing stone rather than adding a second wall.
+      let prior
+      for(const [r,a,b,v] of [[0,.19,.17,0],[.13,.215,.19,0],[.32,.17,.16,.015],
+        [.43,.18,.125,.045],[.53,.135,.085,.07]]){
+        const row=[]
+        for(let i=0;i<8;i++){
+          const q=i*Math.PI/4
+          row.push(at(a*Math.cos(q),v+b*Math.sin(q),r))
+        }
+        if(prior)for(let i=0;i<8;i++){
+          const j=(i+1)%8
+          face(i<4?'#e4dece':'#bcb19e',prior[i],prior[j],row[j],row[i])
+        }
+        prior=row
+      }
+      for(let i=1;i<=5;i+=2)face(stone,prior[0],prior[i],prior[i+1],prior[i+2])
+      // The throat remains open between muzzle and lower jaw.
+      const jaw=(u,v)=>at(u,v,.49)
+      face('#c3bba9',at(-.075,-.085,.20),at(-.10,-.09,.49),jaw(.10,-.09),at(.075,-.085,.20))
+      face('#eee6d6',jaw(-.10,-.15),jaw(.10,-.15),jaw(.10,-.09),jaw(-.10,-.09))
+      face('#b5ab99',at(-.075,-.13,.20),at(.075,-.13,.20),jaw(.1,-.15),jaw(-.1,-.15))
+      for(const k of signs){
+        // A ridge over the eye and a raised ring around each nostril.
+        const brow=(u,v,h)=>at(k*(.116+h),v,u)
+        cut(brow,[[.15,.105],[.22,.105],[.30,.067],[.37,.043]],.084,.031,
+          '#bcb19e','#eee6d6')
+        const ring=(u,v,h)=>at(k*.058+u,.075+v,.53+h)
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4,b=(i+1)*Math.PI/4
+          const rim=(q,r,h)=>ring(r*Math.cos(q),r*.72*Math.sin(q),h)
+          face('#e4dece',rim(a,.04,0),rim(b,.04,0),rim(b,.025,.016),rim(a,.025,.016))
+          face('#998e7c',rim(a,.025,.016),rim(b,.025,.016),rim(b,.018,0),rim(a,.018,0))
+        }
+        const cheek=[at(k*.075,-.13,.20),at(k*.075,-.085,.20),jaw(k*.1,-.09),jaw(k*.1,-.15)]
+        face('#d3cab8',...(k>0?cheek:cheek.reverse()))
+      }
+      continue
+    }
     if(northTread(p)){
       // Closed by the contiguous supporting stones: flanks are seated
       // in the strings, rear in the higher step or north gallery plinth.
@@ -763,10 +984,14 @@ function cloudStone({T,emit},pieces){
       // DPM 243800: paired dragons and pearl in the central field.
       // Bind the painted relief directly to each side of the existing
       // lintel. No projecting sign or new obstruction in the opening.
-      const bays=shape==='southLintel'?[-southBay,0,southBay]:[0]
+      // The north return has two full window heads beside the opening.
+      // The rotated side returns have the same two 4.79 m lights.
+      // Carry the carved head over their backing on both faces.
+      const bays=shape==='southLintel'?[-southBay,0,southBay]:[-5.335,0,5.335]
       for(const centre of bays)for(const k of signs){
         const plane=z+k*d/2
-        const at=(u,v,h=0)=>[x+centre+k*u,lo+v,plane+k*h]
+        const scale=shape==='northLintel'&&centre!==0?4.79/5.10:1
+        const at=(u,v,h=0)=>[x+centre+k*u*scale,lo+v,plane+k*h]
         // Replace the face locally by a thin solid carved fascia.
         const relief=(u,v,h=0)=>at(u,v,.035+h)
         for(const [a,b,t] of [[-2.55,-2.36,red],[-2.36,-1.55,jade],
@@ -934,16 +1159,17 @@ function cloudStone({T,emit},pieces){
 
 // Marble side panels: continuous raked sill, perforated register and
 // rounded supports under a separate cap. Butt each band at the riser.
-function westStone(pieces,{T,emit,drum}){
+function courtStone(pieces,{T,emit,drum},east){
   const layers=new Map()
-  const rails=pieces.filter(p=>p.shape==='rake'||p.shape==='levelRail')
+  const rails=pieces.filter(p=>(p.x>0)===east&&(p.shape==='rake'||p.shape==='levelRail'))
   const start=Math.min(...rails.map(p=>p.x-p.w/2)),end=Math.max(...rails.map(p=>p.x+p.w/2))
   for(const p of rails){
     const {x,z,w,lo}=p,drop=p.shape==='rake'?deck/48:0
-    const y=f=>lo-drop*(1-f)
+    const y=f=>lo-drop*(east?f:1-f)
     const ramp=(t,d,l,h,flat=false)=>{
+      if(east)d*=.32/.36
       const A=x-w/2,B=x+w/2,N=z-d/2,S=z+d/2
-      const a=(flat?lo:y(0))+l,b=y(1)+l,c=y(0)+h,e=y(1)+h
+      const a=(flat?lo:y(0))+l,b=(east&&flat?lo:y(1))+l,c=y(0)+h,e=y(1)+h
       const v=[[A,a,N],[B,b,N],[B,b,S],[A,a,S],[A,c,N],[B,e,N],[B,e,S],[A,c,S]]
       if(!layers.has(t))layers.set(t,[])
       const list=layers.get(t)
@@ -975,11 +1201,36 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
   mount(root,T)
   centralDisplay({T,emit,box,drum})
   cloudStone({T,emit},pieces)
-  westStone(pieces,{T,emit,drum})
+  for(const east of [false,true])courtStone(pieces,{T,emit,drum},east)
   for(const p of pieces){
     if(p.shape==='imperial'||p.shape==='cheek'||p.shape==='rake'||p.shape==='levelRail')continue
     const {x,z,w,d,lo,hi,t,shape,a}=p
     if(shape==='firedBed'||shape==='northBrick'||shape==='westBrick'||shape==='eastBrick'||shape==='westCheek'||shape==='eastCheek'||northTread(p)||southTread(p)||sideTread(p))continue
+    if(shape==='courtPier'){
+      box(x,lo+.115,z,.4,.23,.4,'#c3bba9')
+      box(x,lo+.255,z,.4,.05,.4,'#eee6d6')
+      box(x,lo+.63,z,.4,.70,.4,t)
+      box(x,lo+1.015,z,.4,.07,.4,'#eee6d6')
+      for(const [a,b,r,R,c] of [[1.05,1.10,.17,.135,'#b8ac98'],
+        [1.10,1.23,.135,.18,stone],[1.23,1.30,.18,.145,'#e3d9c7'],
+        [1.30,1.35,.145,.10,stone],[1.35,1.38,.10,.045,'#eee6d6']])
+        drum(x,z,lo+a,lo+b,r,R,c,10)
+      continue
+    }
+    if(shape==='courtPanel'){
+      const side=d>w,length=Math.max(w,d)
+      for(const [a,b,depth,c] of [[0,.28,.34,'#bcb19e'],[.28,.34,.32,'#e3d9c7'],
+        [.34,.57,.22,'#d3cab8'],[.57,.61,.28,'#eee6d6'],
+        [.81,.86,.27,'#c6bba7'],[.86,.98,.34,'#e6ddcb']])
+        box(x,lo+(a+b)/2,z,side?depth:w,b-a,side?d:depth,c)
+      const count=Math.ceil(length/.48)
+      for(let j=0;j<count;j++){
+        const u=length*((j+.5)/count-.5),a=side?x:x+u,b=side?z+u:z
+        drum(a,b,lo+.61,lo+.69,.08,.053,'#b5ab99',8)
+        drum(a,b,lo+.69,lo+.81,.053,.103,t,8)
+      }
+      continue
+    }
     if(shape==='northShoe'){
       drum(x,z,lo,lo+.115,.5,.5,'#b9ac98',20)
       drum(x,z,lo+.115,lo+.155,.5,.47,'#e6dcc9',20)
@@ -1048,7 +1299,19 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
       const depth=.56,back=z+d/2,mid=back-depth/2
       const clear=4.80,wing=(w-clear)/2
       box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
-      paving(w,d-depth,hi,{T,emit:(g,t)=>emit(g,t,x,0,z-depth/2)})
+      // Continue solid gallery stones up to the flush inset. Same
+      // 10 by 2 layout as the shared finish, seated on the bearing.
+      const sw=w/10,sd=(d-depth)/2
+      for(let j=0;j<2;j++){
+        const edge=z-d/2+j*sd
+        for(let i=0;i<10;i++){
+          const left=x-w/2+i*sw
+          box(left+(sw-.023)/2,hi-.007,edge+(sd-.023)/2,sw-.023,.014,sd-.023,
+            ['#d1caba','#cbc3b4','#d5ccbc'][(i*7+j*5+i*j)%3])
+          box(left+sw-.0115,hi-.007,edge+(sd-.023)/2,.023,.014,sd-.023,'#9e9584')
+        }
+        box(x,hi-.007,edge+sd-.0115,w,.014,.023,'#9e9584')
+      }
       for(const k of signs){
         box(x+k*(clear+wing)/2,hi-.007,mid,wing,.014,depth,t)
         box(x,hi-.007,mid+k*.27,clear,.014,.02,'#93836a')
@@ -1064,6 +1327,31 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
     if(shape==='northLight'){
       // 60 mm backing, two 36 mm grids and two 34 mm cross rails.
       box(x,(lo+hi)/2,z,w,hi-lo,.06,t)
+      continue
+    }
+    if(shape==='eastSocket'){
+      for(const [l,h,c] of [[0,.28,'#bcb19e'],[.28,.34,'#e3d9c7'],
+        [.34,.81,stone],[.81,.86,'#c6bba7'],[.86,.98,'#e6ddcb']])
+        box(x,lo+(l+h)/2,z,w,h-l,d,c)
+      continue
+    }
+    if(shape==='step'&&lo===0&&z===-58.45&&
+       ((x>20.5&&d===6.8)||(x< -23&&d===6.6))){
+      const direction=Math.sign(x)
+      // Keep the tread joint visible on the riser. Split the actual
+      // bearing cap at the leading arris rather than painting over it.
+      const seam=Math.round(hi*48/deck)%2 ? .43 : -.43
+      const edge=.042,lip=.023
+      box(x,(hi-.06)/2,z,w,hi-.06,d,'#bdaf98')
+      for(const k of signs){
+        const depth=d/2-k*seam-.009,v=z+k*(d-depth)/2
+        const tone=k>0?'#dad1bf':'#e3dccd'
+        box(x-direction*edge/2,hi-.03,v,w-edge,.06,depth,tone)
+        const nose=x+direction*(w-edge)/2
+        box(nose,hi-(.06+lip)/2,v,edge,.06-lip,depth,tone)
+        box(nose,hi-lip/2,v,edge,lip,depth,'#ece4d4')
+      }
+      box(x,hi-.03,z+seam,w,.06,.018,'#998e7c')
       continue
     }
     if(shape==='step'&&lo===0){
@@ -1086,7 +1374,7 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
       // so the surrounding paving keeps both pitch and colour phase.
       const dx=w/20,dz=d/38
       const X=i=>x-w/2+i*dx,Z=j=>z-d/2+j*dz
-      for(const [a,b,m,n] of [[0,20,0,21],[0,20,27,38],[0,3,21,27],[18,20,21,27]]){
+      for(const [a,b,m,n] of [[0,6,0,6],[15,20,0,6],[0,20,6,21],[0,20,27,38],[0,3,21,27],[18,20,21,27]]){
         const cx=(X(a)+X(b))/2,cz=(Z(m)+Z(n))/2
         paving(dx*(b-a),dz*(n-m),hi,{T,emit:(g,t)=>emit(g,t,cx,0,cz)})
       }
@@ -1096,20 +1384,25 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
       const colour=['#d1caba','#cbc3b4','#d5ccbc','#9e9584']
       const side=oz+13.5,course=j=>j===24?side:Z(j)
       const fill=(l,r,n,f,t)=>box((l+r)/2,hi-.007,(n+f)/2,r-l,.014,f-n,t)
-      for(let j=21;j<27;j++){
-        const n=course(j),f=course(j+1),joint=.023
-        for(let i=3;i<18;i++){
-          const l=X(i),r=X(i+1)
-          fill(l,r-joint,n,f-joint,colour[(i*7+j*5+i*j)%3])
-          fill(r-joint,r,n,f-joint,colour[3])
+      // North apron spans both flights and the axial relief. Register
+      // the toe and mid-flight joint, retaining the Bao joint at Z(0).
+      const north=j=>j===4?oz-13.5:j===5?oz-12.5:Z(j)
+      for(const [a,b,start,end,row] of [[6,15,0,6,north],[3,18,21,27,course]]){
+        for(let j=start;j<end;j++){
+          const n=row(j),f=row(j+1),joint=.023
+          for(let i=a;i<b;i++){
+            const l=X(i),r=X(i+1)
+            fill(l,r-joint,n,f-joint,colour[(i*7+j*5+i*j)%3])
+            fill(r-joint,r,n,f-joint,colour[3])
+          }
+          fill(X(a),X(b),f-joint,f,colour[3])
         }
-        fill(X(3),X(18),f-joint,f,colour[3])
       }
     }else box(x,(lo+hi)/2,z,w,hi-lo,d,t,-a)
   }
   baoHD.baoRoof({T,emit,box,drum})
   // Curved roof in four ruled, ribbed faces. Rounded gilded bronze crown.
-  const tile=[],rib=[]
+  const tile=[],rib=[],soffit=[],fascia=[],edgeGold=[],hipBed=[],hipCrown=[]
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2
     function vertex(r,t,h){
@@ -1124,19 +1417,88 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
         list.push(...A,...B,...C,...A,...C,...D)
       }
       strip(tile,t,t+1/36,0,0)
+      if(j===9){
+        // Follow the same curved corners and angular divisions on every
+        // return. Close the outer edge, underside and inside bearing.
+        const A=vertex(r,t,0),B=vertex(s,t,0),C=vertex(s,t+1/36,0),D=vertex(r,t+1/36,0)
+        const seat=([x,h,z])=>[x,y+8.42,z]
+        const drop=([x,h,z],d)=>[x,h-d,z]
+        const quad=(v,a,b,c,d)=>v.push(...a,...b,...c,...a,...c,...d)
+        const l=drop(B,.145),q=drop(C,.145)
+        quad(soffit,seat(A),seat(D),q,l)
+        quad(soffit,A,D,seat(D),seat(A))
+        quad(edgeGold,B,drop(B,.036),drop(C,.036),C)
+        // Close each exposed ridge end against the outer tile edge.
+        rib.push(...B,...vertex(s,t+.012,0),...vertex(s,t+.006,.078))
+        quad(fascia,drop(B,.036),l,q,drop(C,.036))
+      }
       strip(rib,t,t+.006,0,.078)
       strip(rib,t+.006,t+.012,.078,0)
     }
-    for(let j=0;j<8;j++){
-      const [x,b,z]=vertex(1-.039*j,1,0)
-      drum(x,z,b,b+.34,.15,.095,gold,7)
+    // One continuous glazed hip per shared corner. Use the exact
+    // stations of the existing curved tile surface, not a straight chord.
+    const dx=Math.cos(a+Math.PI/4),dz=Math.sin(a+Math.PI/4)
+    const section=[[-.28,-.095],[-.28,.085],[-.19,.13],[-.19,.235],
+      [-.10,.32],[.10,.32],[.19,.235],[.19,.13],[.28,.085],[.28,-.095]]
+    let last
+    for(let j=0;j<=10;j++){
+      const [x,b,z]=vertex(j===10?1:.02+.098*j,1,0)
+      const row=section.map(([u,h])=>[x-dz*u,b+h,z+dx*u])
+      if(last)for(let n=0;n<row.length-1;n++){
+        const band=n>=3&&n<=5?hipCrown:hipBed
+        band.push(...last[n],...last[n+1],...row[n+1],
+          ...last[n],...row[n+1],...row[n])
+      }
+      if(last)hipBed.push(...last[9],...last[0],...row[0],...last[9],...row[0],...row[9])
+      if(j===10){
+        const middle=[x,b+.08,z]
+        for(let n=0;n<row.length;n++)
+          hipBed.push(...middle,...row[n],...row[(n+1)%row.length])
+      }
+      last=row
+    }
+    // A rider and seven figures per hip. Follow the actual slope
+    // at the base of each saddle, including the outward corner lift.
+    const profiles=[
+      [[-.15,.31],[-.18,.61],[-.08,.78],[.055,.74],[.06,.6],[.17,.38]],
+      [[-.16,.33],[-.24,.65],[-.02,.54],[.24,.61],[.12,.31]],
+      [[-.14,.29],[-.31,.7],[-.09,.57],[.07,.31]],
+      [[-.09,.32],[.03,.58],[.19,.64],[.26,.44],[.17,.30]],
+      [[-.07,.29],[.09,.64],[.27,.48],[.15,.29]],
+      [[-.22,.30],[-.31,.52],[-.16,.6],[.07,.32]],
+      [[-.17,.26],[-.08,.52],[.07,.57],[.18,.33]],
+      [[-.14,.26],[-.27,.52],[-.04,.49],[.16,.27]]
+    ]
+    const seat=r=>{
+      const f=(r-.02)/.098,j=Math.floor(f)
+      const l=vertex(.02+.098*j,1,0),h=vertex(.02+.098*(j+1),1,0)
+      return l.map((v,n)=>v+(h[n]-v)*(f-j))
+    }
+    for(let j=0;j<profiles.length;j++){
+      const r=1-(.46+j*.73)/(13.55*Math.SQRT2)
+      const [x,b,z]=seat(r)
+      const cast=(outline,d,t)=>{
+        const path=new T.Shape(outline.map(([u,v])=>new T.Vector2(u,v)))
+        const g=new T.ExtrudeGeometry(path,{depth:d,bevelEnabled:false})
+        emit(g.translate(0,0,-d/2),t,x,b+.32,z,0,-a-Math.PI/4)
+      }
+      const base=u=>seat(r+u/(13.55*Math.SQRT2))[1]-b-.015
+      cast([[-.29,base(-.29)],[.29,base(.29)],[.26,.112],[-.26,.112]],.255,'#ab6320')
+      cast([[-.22,.112],[-.29,.39],[-.08,.31],[.07,.29],[.13,.43],[.26,.44],
+        [.30,.35],[.18,.30],[.19,.112],[.09,.112],[.04,.20],[-.09,.20],[-.13,.112]],.21,'#e69b2a')
+      cast(profiles[j],.145,'#ffd261')
     }
   }
-  for(const [list,color] of [[tile,'#c97a21'],[rib,'#f3b341']]){
+  for(const [list,color] of [[tile,'#c97a21'],[rib,'#f3b341'],[soffit,blue],[fascia,wood],[edgeGold,gold],[hipBed,'#b97221'],[hipCrown,'#f3b43c']]){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(list,3))
     emit(g,color)
   }
-  drum(ox,oz,y+14.35,y+15.4,.66,.33,gold)
+  // Gilt copper crown: flared foot, throat and bead under the orb.
+  for(const [b,t,r,R,c] of [[14.35,14.59,.91,.87,'#a76724'],
+    [14.59,14.77,.87,.74,gold],[14.77,14.82,.74,.79,'#ffe498'],
+    [14.82,14.96,.79,.56,'#ecb848'],[14.96,15.12,.56,.35,'#bd792c'],
+    [15.12,15.19,.35,.46,'#ffdd82'],[15.19,15.36,.46,.386,gold]])
+    drum(ox,oz,y+b,y+t,r,R,c,20)
   emit(new T.SphereGeometry(.68,18,12),gold,ox,y+15.92,oz)
 }

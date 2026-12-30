@@ -9,6 +9,9 @@ const aliases=new Map(Object.entries({
   'route-39.9157006539,116.3909495069-beijing-hall-of-supreme-harmony':'beijing',
   'route-34.072483,-118.442182-ucla-royce-hall':'ucla',
   'route-34.020895,-118.285361-usc-bovard':'usc-bovard',
+  'cernglobe':'cern-globe','csulage':'csula-golden-eagle-bookstore-west',
+  'w549066320':'umekita-event-court',
+  'w241876412':'seattle-wright-memorial-fountain','gccverdugo':'q5568357',
   'space_needle':'space-needle','q62124995':'shibuya-hachiko',
   'sajeongjeon-haenggak-170199470':'haenggak','shibu-hachi-box':'q21083961',
   'cal-hilgard-east':'campus-edge-44','cal-weill-north':'campus-edge-30',
@@ -142,6 +145,8 @@ export function registry(original,groups){
   // One public approach per registered campus. City pins stay independent.
   // Require the owning tile so a held or removed module cannot leave a start.
   for(const [id,tile,parentId,name,loc,look,pitch] of [
+    ['q5568357','2811,6535',null,'Glendale Community College · Verdugo Campus',
+      [34.167536786244575,-118.22881483943178],[34.16750826,-118.22877290795466],-.1],
     // Melnitz west apron, 8 m back from the center pair at local (4,50).
     ['q105550633','2801,6540','ucla','UCLA · Melnitz Hall',[34.07614906,-118.44046647],[34.07614906,-118.44037970],-.08],
     ['w1010785802','9032,9837','fynbos-ct4','Cape Town · SACS High School',[-33.97141252,18.45844480],[-33.97132735,18.45849135],.11],
@@ -168,5 +173,23 @@ export function registry(original,groups){
     ['omote-kumanosha','Kumanosha',[34.9672352,135.77177993],[34.96728551,135.77177993],-.05],
   ])add({areaId,parentId:'kyoto-fushimi',name:'Fushimi Inari · '+title,loc,look,
     view:{pitch},outdoor:true,placeFirst:true},'entrances');
+  // The bookstore entry and the Golden Eagle statue have independent arrivals.
+  // Start on the public promenade at local (0,-8), facing the west doors.
+  if(visitTiles['2814,6541']?.includes('csulage_2814_6541.js')&&!ids.has(canonical('csulage')))
+    add({areaId:'csula-golden-eagle-bookstore-west',name:'Cal State LA · University Bookstore',
+      loc:[34.06736591,-118.16850543],look:[34.06736591,-118.16844642],
+      view:{pitch:-.06},outdoor:true,placeFirst:true},'entrances');
+  // Umekita event court. Look back along the paving from the open SE diagonal.
+  if(visitTiles['14358,6506']?.includes('w549066320_14358_6506.js')&&!ids.has(canonical('w549066320')))
+    add({areaId:'umekita-event-court',name:'Osaka · Umekita Square',
+      loc:[34.70342884,135.49452563],look:[34.70346477086406,135.49444913864136],
+      view:{pitch:.19},outdoor:true,placeFirst:true},'entrances');
+  // South forecourt. Keep the fountain separate from the tower and lobby.
+  if(visitTiles['2623,5721']?.includes('w241876412_2623_5721.js')&&!ids.has(canonical('w241876412'))){
+    const look=[47.62008592,-122.34930217];
+    add({artId:'seattle-wright-memorial-fountain',name:'Wright Memorial Fountain',
+      artPlace:'Seattle Center, Seattle',category:'Art',loc:[47.62014207,-122.34930217],
+      look,view:{art:look,pitch:-.12},outdoor:true,placeFirst:true},'art');
+  }
   return {stops,merged,omitted,ids};
 }

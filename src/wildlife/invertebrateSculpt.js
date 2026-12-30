@@ -104,6 +104,84 @@ export function invertebrateSculpt(row,tri){
   }
  }
  if(group==='Insecta'){
+  if(name==='Hylephila phyleus'&&f==='Hesperiidae'&&o==='Lepidoptera'){
+   // Male exemplar. Illinois DNR and Missouri DC, Fiery Skipper.
+   // 34 mm spread. In the basking pose only the front pair stands up.
+   S=.034;
+   const umber=0x533021,coal=0x301f1c,honey=0xf7af36,straw=0xffce68;
+   const thorax=[0,.081,.044],skull=[0,.09,.135];
+   oval(thorax,.058,.052,.083,0x9c5822,8);
+   oval([0,.114,.055],.04,.025,.067,0xcb7927,7);
+   oval(skull,.046,.042,.04,0xb57025,7);
+   oval([0,.072,-.077],.035,.032,.098,0x8e4b20,7);
+   link([0,.072,-.121],[0,.069,-.188],.031,.009,0xac6524,7);
+   for(let j=0;j<4;j++)
+    oval([0,.101-j*.002,-.042-j*.028],.023-j*.002,.006,.009,0xdf9130,5,false);
+   for(const s of sides){
+    const eye=add(skull,s*.034,.005,.016);
+    oval(eye,.021,.022,.022,0x261c1d,6);
+    dot(add(eye,s*.01,.014,.012),.004,0xffe6b3);
+    oval(add(skull,.014*s,-.013,.038),.014,.018,.021,straw,5);
+    // Short clubs, curved back at the tips.
+    const root=add(skull,s*.026,.026,.024),bend=add(root,.043*s,.022,.041);
+    const tip=add(bend,.015*s,.004,.017);
+    link(root,bend,.0034,.003,coal);
+    link(bend,tip,.005,.008,umber,5);
+    link(tip,add(tip,-.005*s,-.004,.011),.008,0,honey,5);
+    for(const j of [-1,0,1]){
+     const hip=add(thorax,s*.021,-.012,j*.04);
+     const joint=add(hip,s*.058,.004,.032*j);
+     const foot=[s*(.119-.013*j),.009,.029+j*.125];
+     link(hip,joint,.007,.0055,umber);
+     link(joint,foot,.0055,.0036,0xd89139);
+     link(foot,add(foot,s*.008,-.007,.026),.0036,0,coal);
+    }
+    for(const fore of [false,true]){
+     // Outline in spread-wing coordinates, costa to inner margin.
+     const rim=fore?[[.081,.079],[.167,.124],[.282,.17],[.395,.206],[.479,.215],
+      [.468,.164],[.444,.094],[.403,.021],[.347,-.046],[.294,-.091],[.17,-.074],[.072,-.052],[.002,0]]:
+      [[.057,.057],[.205,.042],[.341,-.007],[.376,-.074],[.37,-.136],[.338,-.192],
+       [.286,-.231],[.231,-.247],[.176,-.251],[.127,-.241],[.076,-.208],[.045,-.124],[.002,0]];
+     const angle=fore ? .68 : .075,dx=cos(angle),dy=sin(angle);
+     const wing=(x,z,h=0)=>[s*(.021+x*dx-h*dy),(fore ? .105 : .089)+x*dy+h*dx,(fore ? .069 : -.008)+z];
+     const pt=([x,z],h=0)=>wing(x,z,h);
+     const upper=(a,b,c,color)=>s>0?face(a,b,c,color):face(a,c,b,color);
+     const center=fore?[.185,.038]:[.154,-.089];
+     const hub=pt(center),back=pt(center,-.002);
+     const margin=fore?[.93,.89,.92,.81,.66,.79,.68,.81,.68,.85,.93,.94,.98]:
+      [.96,.92,.83,.77,.86,.72,.86,.72,.87,.76,.9,.94,.98];
+     const inside=rim.map((p,i)=>pt(mix(center,p,margin[i])));
+     for(let j=0;j<rim.length;j++){
+      const k=(j+1)%rim.length,a=pt(rim[j]),b=pt(rim[k]),A=inside[j],B=inside[k];
+      const edge=j===rim.length-1?0x965321:j===0?0xb96a24:umber;
+      upper(hub,A,B,[0xf6a527,0xffb536,0xf9a42b,0xf29821][j%4]);
+      const fringe=j>=3&&j<10;
+      const u=fringe?mix(a,hub,.04):a,v=fringe?mix(b,hub,.04):b;
+      upper(A,u,v,edge);upper(A,v,B,tone(edge,1.12));
+      upper(back,pt(rim[k],-.002),pt(rim[j],-.002),j%2?0xefad4b:0xf7bb50);
+      if(fringe){upper(a,b,u,straw);upper(b,v,u,straw);}
+     }
+     if(fore){
+      // Dark oblique stigma, with a shorter distal stroke and apical flecks.
+      const a=wing(.118,-.032,.003),b=wing(.219,.073,.003),c=wing(.24,.074,.003);
+      upper(a,b,c,coal);upper(a,c,wing(.187,.011,.003),coal);
+      upper(wing(.205,.094,.003),wing(.276,.115,.003),wing(.258,.094,.003),umber);
+      for(const [x,z] of [[.364,.148],[.386,.112],[.384,.085]]){
+       upper(wing(x-.012,z,.003),wing(x,z+.008,.003),wing(x+.012,z,.003),straw);
+       upper(wing(x-.012,z,.003),wing(x+.012,z,.003),wing(x,z-.008,.003),straw);
+      }
+     }
+     // Small spots on the paler ventral surface.
+     for(const [x,z] of fore?[[.28,.061],[.34,.112],[.369,.045],[.323,-.012]]:
+       [[.136,-.094],[.187,-.057],[.25,-.084],[.3,-.116],[.255,-.164],[.202,-.189],[.148,-.171]]){
+      const a=wing(x-.012,z,-.004),b=wing(x+.012,z,-.004);
+      upper(a,b,wing(x,z+.009,-.004),umber);
+      upper(b,a,wing(x,z-.009,-.004),umber);
+     }
+    }
+   }
+   return 'butterfly';
+  }
   // Adult field marks. Museums Victoria, Plague Soldier Beetle, UC IPM,
   // Mealybug Destroyer, and Australia's BMSB field guide (Erthesina).
   // Metre-scale estimates for art only. Location comes from survey data.

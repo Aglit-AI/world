@@ -88,6 +88,22 @@ export function valleyHall(frame,ring){
   arcade.unit={startA,endA,depthA,unitCut,centerA:(startA+endA)/2,sillA:2.85,
     opening:2.6,link:1.83};
   shell.splice(23,0,...unitCut);
+  // Ruby Thai, Westfield 45243 / 14703, Level 2. OSM point
+  // 37.3261561,-121.9448082. Preserve the original lower passage bend.
+  // https://www.westfield.com/en/united-states/valleyfair/restaurants/ruby-thai/45243
+  const startR=65.6,endR=74.8,backR=-13.6;
+  function intersect(p,q,a){
+    const f=(a-along(p))/(along(q)-along(p));
+    if(f<=0||f>=1)return;
+    return p.map((v,k)=>v+f*(q[k]-v));
+  }
+  const rightR=intersect(cut[13],cut[14],endR);
+  const leftR=intersect(cut[14],cut[15],startR);
+  if(!rightR||!leftR||shell[38]!==cut[14])return;
+  const lid=[rightR,spot(endR,backR),spot(startR,backR),leftR];
+  arcade.ruby={startR,endR,backR,lid,lower:[rightR,cut[14],leftR],
+    axis:(startR+endR)/2,sill:-6.35,halfGap:2.05,join:-3.35};
+  shell.splice(38,1,...lid);
   const outer=ring.slice();
   outer.splice(i+1,0,...shell);
   const roof=shell.slice().reverse();
@@ -148,14 +164,14 @@ export function valleyStudy(hall){
   // https://www.westfield.com/en/united-states/valleyfair/maps
   // OSM 0, metres, north up. Sill to T straightened. East display span estimated
   // from Forest Avenue photo and earlier interior review. Burberry threshold and room dimensions estimated.
-  const plans=[{building:'valley',revision:10,id:'1',y:0,
+  const plans=[{building:'valley',revision:11,id:'1',y:0,
     source:'https://www.westfield.com/en/united-states/valleyfair/maps',
     floorLabel:'Level 1 · Forest Avenue',furniture:[],rooms,
     windows:[-1,1].map(s=>({x:s*(half-side),width:2*side})),
     doors:[[0,-1,hall.width,0],[0,join,2*half,0],[0,end,2*half,0],[-half,center,0,7],[half,center,0,7],[split,center,0,7],[mid,back,finish-start,0]],
     features:[{id:'valley-north',kind:'exit',x:0,z:-1,name:'Forest Avenue',outdoors:true,to:[]}]}];
   const {ox,oz,dx,dz,bays,flights,deck}=hall.arcade;
-  const upper={building:'valley',revision:10,id:'2',y:deck,source:plans[0].source,
+  const upper={building:'valley',revision:11,id:'2',y:deck,source:plans[0].source,
     floorLabel:'Level 2 · West gallery',furniture:[],windows:[],doors:[],features:[],
     rooms:[{x:left+2,z:back-3.35,w:60,d:3.35,name:'West gallery',kind:'hall'}]};
   plans.push(upper);
@@ -233,7 +249,23 @@ export function valleyStudy(hall){
     fixture(centerA+s*2.85,6.47,.56,4.76);
     fixture(centerA+s*2.19,3.52,1.1,.62);
   }
-  fixture((hi+eastJ)/2,-3.35,eastJ-hi,.1);
+  const {startR,endR,backR,axis,sill:line,halfGap,join:seam}=hall.arcade.ruby;
+  const spanR=endR-startR;
+  upper.rooms.push({x:left+startR,z:back+line,w:spanR,d:seam-line,name:'East gallery',kind:'hall'},
+    {x:left+startR,z:back+backR,w:spanR,d:line-backR,name:'Ruby Thai',kind:'hall'});
+  upper.doors.push([left+axis,back+seam,spanR,0],[left+axis,back+line,2*halfGap,0]);
+  upper.features.push({id:'valley-ruby-thai',name:'Ruby Thai',kind:'service',x:left+axis,z:back-9.45,to:[]});
+  fixture((hi+startR)/2,seam,startR-hi,.1);
+  fixture((endR+eastJ)/2,seam,eastJ-endR,.1);
+  fixture(axis,backR,spanR,.12);
+  fixture(axis,-10.63,5.94,.98);
+  fixture(axis,-13.09,7.7,.83);
+  fixture(axis-3.6,-5.02,.76,2.18);
+  for(const s of [-1,1]){
+    fixture(axis+s*spanR/2,(backR+seam)/2,.12,seam-backR);
+    const width=spanR/2-halfGap;
+    fixture(axis+s*(halfGap+width/2),line,width,.12);
+  }
   fixture(eastJ,(rear-3.35)/2,.12,rear+3.35);
   fixture(westJ,(rear+link)/2,.12,rear-link);
   fixture(j,rear,eastJ-westJ,.12);
@@ -246,10 +278,11 @@ export function valleyStudy(hall){
   }
   function galleryAt(X,Z,feet){
     const a=(X-ox)*dx+(Z-oz)*dz,r=(Z-oz)*dx-(X-ox)*dz;
-    if(a<1.99||a>eastJ+.01||r< -6.2||r>rear+.01)return;
+    if(a<1.99||a>eastJ+.01||r<backR-.01||r>rear+.01)return;
     const level=feet>deck-.55?1:0;
     let room;
-    if(level&&a>=startA&&a<=endA&&r>=sillA&&r<=depthA)room='B-575';
+    if(level&&a>=startR&&a<=endR&&r>=backR&&r<=seam)room=r<=line?'Ruby Thai':'East gallery';
+    else if(level&&a>=startA&&a<=endA&&r>=sillA&&r<=depthA)room='B-575';
     else if(level&&r>=-.45&&((a>=startA&&a<=endA&&r<sillA)||(a>=endA&&a<=westJ&&r<=link)))room='East gallery';
     else if(level&&a>=westJ&&a<=eastJ&&r>=sill&&r<=rear)room='Journeys';
     else if(level&&a>=hi&&a<=eastJ&&r>=-3.35&&(r<=-.45||a>=westJ&&r<sill))room='East gallery';

@@ -193,6 +193,11 @@ const sections={
  billings:[[4,222,1.91,16,7,0,4.9,slate],[15,196,.34,14,5,3.5,8.4,slate]],
  wang:[[-289,-171,.1,14,8,0,3.4,zinc],[-273,-167,.41,8,6,0,2.3,zinc]]
 };
+// Fitted broken eave on the lawn photograph. Heights above the
+// district cap. Use the same segments for roof triangles and support.
+function southProfile(half){
+ return [[-half-.55,3.32],[-half+.81,3.03],[-6.28,2.81],[-5.14,3.39],[1.12,1.68]];
+}
 function folds(b,cap,{tri,box}){
  const {origin:[ox,oz],style}=b.campusArt,planes=[];
  const face=(a,c,d,e,t)=>{tri(a,c,d,t,true);tri(a,d,e,t,true)};
@@ -214,6 +219,35 @@ function folds(b,cap,{tri,box}){
    });
  }
  for(const row of sections[style])fold(...row);
+ if(style==='wang'&&b.campusArt.southFold){
+   const {x,z,half}=b.campusArt.southFold,edges=southProfile(half);
+   const pos=(a,d,h)=>[ox+x+a,cap+h,oz+z+d];
+   const near=1.48,far=-4.18;
+   // Close only the wedge above the continuous header. No interior
+   // face extends down across the south clerestory.
+   const start=-half+.81,last=-5.14,header=2.49;
+   const sideWall=(a,top)=>face(pos(a,-.46,0),pos(a,-3.86,0),
+     pos(a,-3.86,top),pos(a,-.46,top),'#aa7565');
+   sideWall(start,edges[1][1]-.28);
+   sideWall(last,edges[3][1]-.28);
+   for(let i=1;i<edges.length;i++){
+     const [a,ha]=edges[i-1],[end,hb]=edges[i];
+     const A=(d,down)=>pos(a,d,ha-down),B=(d,down)=>pos(end,d,hb-down);
+     if(i===2||i===3)
+       for(const d of [-.46,-3.86])
+         face(pos(a,d,header),pos(end,d,header),B(d,.28),A(d,.28),'#b17e6c');
+     face(A(far,0),A(near,0),B(near,0),B(far,0),'#716163');
+     face(A(near,.28),A(far,.28),B(far,.28),B(near,.28),'#897568');
+     for(const d of [near,far]){
+       for(const [lo,hi,color] of [[0,.055,'#57494b'],[.055,.22,'#996e68'],[.22,.28,'#5c4844']])
+         face(A(d,lo),B(d,lo),B(d,hi),A(d,hi),color);
+     }
+     if(i===1)face(A(far,0),A(near,0),A(near,.28),A(far,.28),'#805d59');
+     if(i===edges.length-1)face(B(near,0),B(far,0),B(far,.28),B(near,.28),'#805d59');
+     planes.push((u,v)=>u>=x+a&&u<=x+end&&v>=z+far&&v<=z+near?
+       ha+(hb-ha)*(u-x-a)/(end-a):-Infinity);
+   }
+ }
  if(style==='gallery'){
    // Five adjacent light monitors on the tall brick gallery.
    for(let i=-2;i<=2;i++)fold(-161-4.5*i*.305,-82+4.5*i*.952,.31,11.3,2.25,13.2,17.7,zinc);
@@ -264,7 +298,7 @@ function apron(tri,point,columns,start,end,tones){
    }
  }
 }
-const wangRevision='wang-terrace-v23',terraceSlab=.18;
+const wangRevision='wang-terrace-v27',terraceSlab=.18;
 // South lawn, Architectural Record July 2006 p.113, terrace sheet 04.
 // Keep the overhead projection independent of the public room. Its
 // soffit starts at the head of the upper glazing. No upper route.
@@ -1377,7 +1411,10 @@ function registerWang(h,art,dataForTerrace){
    !guards.some(([x,z,w,d])=>Math.abs(a-x)<w/2&&Math.abs(c-z)<d/2)&&
    !windowChairs.some(([a0,c0,w,d])=>Math.abs(a-a0)<w/2+.12&&Math.abs(c-c0)<d/2+.12)&&
    !wangFurniture.some(([px,pz,w,d])=>Math.abs(a-px)<w/2+.12&&Math.abs(c-pz)<d/2+.12);
- const cols=[-7.3,-6.3,entryX-halfDoor,entryX,entryX+halfDoor,0,1.575,3.15,4.725,6.3,7.3];
+ // Follow the width of the working door to the district footway.
+ // The two marginal bands are part of the graded walking surface.
+ const jambL=entryX-halfDoor,jambR=entryX+halfDoor;
+ const cols=[-7.3,-6.3,jambL,jambL+.13,entryX-.48,entryX,entryX+.48,jambR-.13,jambR,0,1.575,3.15,4.725,6.3,7.3];
  // Only the physical block receives an offset. The visual-only renderer
  // uses a separate building object and must never register a second seat.
  const physical=new WeakSet();
@@ -1398,6 +1435,8 @@ function registerWang(h,art,dataForTerrace){
    };
  }
  let floor,terrain,grades;
+ // Use the registered ends rather than a second world-space roof anchor.
+ art.southFold={x:cx-ox,z:cz-oz,half:Math.abs(u-x)/2};
  Object.assign(art,{door,entryId:wangId+'-terrace',approach:5,pitch:-.1,
    tickEntry(){sliders.tick();bridge?.tick()},
    paved(p,q){return (Math.abs(p-cx)<=7.3&&q>=cz&&q<=cz+5)||!!bridge?.paved(p,q)},
@@ -1423,14 +1462,23 @@ function registerWang(h,art,dataForTerrace){
          s:a,y:(bottom+top)/2,d:c,w:W,h:top-bottom,t:D,c:color,
          key:'block-'+index+'-'+role,finish:'concrete'
        });
-       course(lo,seat-.135,w,d,'#ae9e8c','base');
-       course(seat-.135,seat-.11,w-.034,d-.034,'#837569','reveal');
-       course(seat-.11,seat,w,d,'#d1c4ae','cap');
+       // Recess the foot below the visible slab. Keep the cap flush
+       // with the seat and the base below the lowest touching triangle.
+       course(lo,seat-.37,w-.09,d-.08,'#877969','foot');
+       course(seat-.37,seat-.135,w-.012,d-.012,'#ae9e8c','base');
+       course(seat-.135,seat-.11,w-.05,d-.05,'#837569','reveal');
+       course(seat-.11,seat-.012,w,d,'#d1c4ae','cap');
+       course(seat-.012,seat,w-.024,d-.024,'#d6c8b3','arris');
        const area={get inside(){
          const p=G.player?.pos;
          if(!p||Math.abs(p.y-offset.y-seat)>.95)return false;
          const dz=p.z-offset.z-cz-c;
-         return dz>=-.03&&dz<1.46&&Math.abs(p.x-offset.x-cx-a)<w/2;
+         const u=p.x-offset.x-cx,v=c+dz;
+         if(Math.abs(u-a)>w/2)return false;
+         if(G.player.seat?.bench)return Math.abs(dz)<.18;
+         const r=Math.max(.4,G.player.shape?.r||0);
+         return dz>=d/2+r+.01&&v<=5&&dz<1.46&&
+           Math.abs(p.y-offset.y-apronHeight(grades,cols,u,v))<.12;
        }};
        addBench(parent,new T.Matrix4().makeScale(w/2.78,.45/.52,1)
          .setPosition(cx+a,seat-.45,cz+c),offset,area);
@@ -1538,7 +1586,12 @@ function registerWang(h,art,dataForTerrace){
      const left=cols.indexOf(entryX-halfDoor),right=cols.indexOf(entryX+halfDoor);
      const stone=['#ae9d87','#b3a28c','#b19f88'];
      apron(tri,pt,cols.slice(0,left+1),0,10,stone);
-     apron(tri,pt,cols.slice(left,right+1),0,10,['#c9bca7','#c3b5a1','#c6baa5']);
+     const margin=['#907d68','#93816d'];
+     apron(tri,pt,cols.slice(left,left+2),0,10,margin);
+     apron(tri,pt,cols.slice(right-1,right+1),0,10,margin);
+     const path=cols.slice(left+1,right);
+     apron(tri,pt,path,0,1,['#b8aa94','#b4a58d']);
+     apron(tri,pt,path,1,10,['#c9bca7','#c3b5a1','#c6baa5']);
      apron(tri,pt,cols.slice(right),0,10,stone);
      if(!store||!offset)return;
      floor=datum;terrain=ground;grades=rows;door.y=floor;
@@ -1573,6 +1626,12 @@ function registerWang(h,art,dataForTerrace){
        w/2,d/2,0,offset.y+floor+lo,offset.y+floor+hi,kind));
      const {x:mid,width:w,depth:d,thickness:t,guard:g}=brow;
      const roof=underside+t;
+     // Fixed upper box projects outward over the west plinth.
+     const westWidth=(Math.abs(x-u)-12.6)/2;
+     add(-6.3-westWidth/2+.03,.43,westWidth-.9,.86,3.54-sill,b.height-1.12-sill,'roof');
+     const towerLeft=-Math.abs(u-x)/2+.81,towerRight=-5.14;
+     add((towerLeft+towerRight)/2,-2.16,towerRight-towerLeft,3.4,
+       b.height-sill,b.height-sill+2.49);
      add(mid,d/2,w,d,underside,roof,'roof');
      add(mid,d-.055,w,.11,roof,roof+g);
      for(const k of [-1,1])add(mid+k*(w/2-.055),(d-.11)/2,.11,d-.11,roof,roof+g);
@@ -1587,6 +1646,8 @@ function registerWang(h,art,dataForTerrace){
      add(0,-(terraceRear+terraceEnd)/2,12.6,terraceBacking,terraceClear,deckTop);
      add(0,-.16,12.6,.32,-9,-terraceSlab,'roof');
      add(entryX,-.23,halfDoor*2,.22,terraceHead,terraceClear,'roof');
+     add(0,-(southDepth+.425)/2,12.6,southDepth-.425,terraceClear-.046,terraceClear,'roof');
+     add(wangFurniture[0][0],-southDepth+.107,5.22,.214,2.68-sill,terraceClear-.046,'roof');
      wangFurniture.forEach(([a,c,w,d],i)=>{
        if(wangSeats.some(([x,z])=>x===a&&z===c))
          store.add(solid(offset.x+cx+a,offset.z+cz+c,w/2,d/2,0,offset.y+floor,
@@ -1600,7 +1661,14 @@ let wangGlass,bridgeGuardGlass,wangSolid,wangCube,wangDisk;
 const wangLights=new WeakMap();
 // Local metres from the facade midpoint, positive depth into the room.
 // Both the visible fixtures and the floor response use these same anchors.
-const terraceRow={x:[-4.5,-1.5,1.5,4.5],depth:2.25,y:3.457,floor:sill};
+// Record p117. Two ranks of ceiling fixtures and a tiled grey
+// floor. The shader and visible fittings share every lamp position.
+const terraceRow={x:[-4.5,-1.5,1.5,4.5,-2.2,.53,3.26],
+ depths:[2.25,2.25,2.25,2.25,3.52,3.52,3.52],y:3.418,floor:sill,color:'#aaa39b'};
+// Upper gathering space seen through the terrace windows. The floor
+// response uses the same room-local reference as the visible disks.
+const lawnUpperRow={x:[-3.45,0,3.45],depth:1.86,y:7.11,floor:sill+terraceClear+terraceDeck,
+ thickness:.12,color:'#aa7854'};
 const plazaRow={x:[-.8,1.1,3,4.9],depth:1.52,y:3.363,floor:.21,thickness:.19};
 const floorFinishes=new WeakMap();
 function litFloor(T,night,row,width,depth,center,yaw,prefix,sourceRevision){
@@ -1608,12 +1676,12 @@ function litFloor(T,night,row,width,depth,center,yaw,prefix,sourceRevision){
  if(!finishes)floorFinishes.set(night,finishes=new Map());
  let paint=finishes.get(row);
  if(!paint){
-   const timber=row!==plazaRow;
+   const timber=row!==plazaRow&&row!==terraceRow;
    paint=new T.MeshLambertMaterial({color:row.color??(timber?'#b78c61':'#bfb3a4')});
    paint.customProgramCacheKey=()=>sourceRevision+'-floor';
    paint.onBeforeCompile=shader=>{
      shader.uniforms.floorNight=night;
-     shader.uniforms.floorHeads={value:row.x.map(x=>new T.Vector3(x,row.depth-depth/2,row.y-row.floor))};
+     shader.uniforms.floorHeads={value:row.x.map((x,i)=>new T.Vector3(x,(row.depths?.[i]??row.depth)-depth/2,row.y-row.floor))};
      shader.vertexShader='varying vec2 finishXY;\n'+shader.vertexShader.replace(
        '#include <begin_vertex>','#include <begin_vertex>\nfinishXY=position.xy;');
      shader.fragmentShader='varying vec2 finishXY; uniform vec3 floorHeads['+row.x.length+']; uniform float floorNight;\n'+
@@ -1764,11 +1832,80 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
  const span=12.6,left=(l-span)/2,right=left+span,depth=terraceEnd;
  const band=(lo,hi,t,c)=>part(l/2,(lo+hi)/2,t/2,span,hi-lo,t,c);
  // Split the shell at the sill and parapet; the glazed area is empty.
+ // Record 113: the projecting west window sits above a high
+ // plinth. Cut the masonry rather than attaching glass to the face.
+ const westA=.48,westB=left-.42,westLo=3.54,westHi=H-1.12;
+ // Architectural Record 113, glazed return above the east plinth.
+ // Keep the lower mass intact against the existing shell contact.
+ const eastA=right+.26,eastB=l-.43,eastLow=4.055,eastHigh=H-.66;
+ const eastWidth=eastB-eastA,eastMid=(eastA+eastB)/2;
+ const eastBays=[eastA,eastA+.39*eastWidth,eastA+.54*eastWidth,eastB];
  for(const s of [left/2,l-left/2]){
-   part(s,(H-.2+.64)/2,.18,left,H-.2-.64,.36,b.colour,'brick','brick');
+   if(s>l/2){
+     const block=(a,end,lo,hi)=>part((a+end)/2,(lo+hi)/2,.18,end-a,hi-lo,.36,b.colour,'east-wall','brick');
+     block(right,l,.64,eastLow);
+     block(right,l,eastHigh,H-.2);
+     block(right,eastA,eastLow,eastHigh);
+     block(eastB,l,eastLow,eastHigh);
+     for(const a of eastBays)
+       part(a,(eastLow+eastHigh)/2,.14,.084,eastHigh-eastLow,.32,frame,'east-stile');
+     for(const h of [eastLow+.065,eastHigh-.065,eastHigh-.64])
+       for(let i=1;i<eastBays.length;i++){
+         const a=eastBays[i-1],end=eastBays[i];
+         part((a+end)/2,h,.14,end-a-.084,.13,.29,frame,'east-rail');
+       }
+     part(eastMid,eastLow-.085,-.085,eastWidth+.18,.17,.17,stone,'east-nose','course');
+     // Side reveals, finished deck and ceiling. No shell across the pane.
+     for(const edge of [eastA+.055,eastB-.055])
+       part(edge,(eastLow+eastHigh)/2,1.76,.11,eastHigh-eastLow,2.8,plaster,'east-reveal');
+     for(const h of [eastLow+.06,eastHigh-.06])
+       part(eastMid,h,1.76,eastWidth-.22,.12,2.8,h<5?wood:plaster,'east-slab',h<5?'wood':'concrete');
+     part(eastMid,(eastLow+eastHigh)/2,3.22,eastWidth,eastHigh-eastLow,.12,'#795746','east-lining','wood');
+     for(let i=1;i<5;i++)
+       part(eastA+i*eastWidth/5,(eastLow+eastHigh)/2,3.13,.054,eastHigh-eastLow-.24,.06,wood,'east-fin','wood');
+   }
+   else{
+     const masonry=(a,end,lo,hi)=>part((a+end)/2,(lo+hi)/2,.18,end-a,hi-lo,.36,b.colour,'west-wall','brick');
+     masonry(0,left,.64,westLo);
+     masonry(0,left,westHi,H-.2);
+     masonry(0,westA,westLo,westHi);
+     masonry(westB,left,westLo,westHi);
+     const width=westB-westA,m=(westA+westB)/2;
+     for(const h of [westLo+.09,westHi-.09]){
+       part(m,h,-.23,width,.18,1.18,'#b78670','west-box','course');
+       part(m,h,-.84,width,.18,.04,frame,'west-drip');
+     }
+     for(const a of [westA+.08,westB-.08]){
+       part(a,(westHi+westLo)/2,-.23,.16,westHi-westLo-.36,1.18,wood,'west-cheek','wood');
+       part(a,(westHi+westLo)/2,-.84,.16,westHi-westLo-.36,.04,frame,'west-reveal');
+     }
+     // Continue the opening into a lined bay. Keep the sightline
+     // clear through the frame, without claiming a public route.
+     for(const a of [westA+.05,westB-.05])
+       part(a,(westLo+westHi)/2,1.62,.1,westHi-westLo,2.52,plaster,'west-lining');
+     for(const h of [westLo+.07,westHi-.07])
+       part(m,h,1.62,width-.2,.14,2.52,h<5?wood:plaster,'west-lining',h<5?'wood':'concrete');
+     part(m,(westLo+westHi)/2,2.94,width,westHi-westLo,.12,'#815a48','west-inner','wood');
+     for(const a of [m-.045,m+.045])
+       part(a,(westHi+westLo)/2,-.65,.09,westHi-westLo-.36,.22,frame,'west-mullion');
+   }
    part(s,-4.5,.18,left,9,.36,b.colour,'brick','brick');
    part(s,.32,.15,left,.64,.42,stone);
  }
+ // Upper lawn light and deep brick cheek, below the two rising
+ // panels of the west eave. Separate from the projecting pub canopy.
+ const towerStart=.81,towerEnd=l/2-5.14,towerW=towerEnd-towerStart;
+ const split=towerStart+towerW*.55,glassMid=(split+towerEnd)/2;
+ part((towerStart+split)/2,H+1.245,.55,split-towerStart,2.49,.18,'#b18070','upper-cheek','brick');
+ part((towerStart+towerEnd)/2,H+1.245,3.77,towerW,2.49,.18,'#966353','upper-rear','brick');
+ part((towerStart+towerEnd)/2,H+2.43,2.16,towerW,.12,3.04,plaster,'upper-ceiling','concrete');
+ part((towerStart+towerEnd)/2,H+.07,2.16,towerW,.14,3.04,wood,'upper-floor','wood');
+ for(const height of [.12,2.39])
+   part(glassMid,H+height,.54,towerEnd-split,height<1?.24:.2,.2,wood,'lantern-rail','wood');
+ for(const a of [split+.045,glassMid,towerEnd-.045])
+   part(a,H+1.265,.57,.09,2.05,.22,frame,'lantern-jamb');
+ for(const a of [towerStart+.10,towerEnd-.10])
+   part(a,H+1.255,2.16,.16,2.23,3.04,plaster,'lantern-reveal','concrete');
  const bottom=sill,head=H-.85,soffit=sill+terraceClear,deck=soffit+terraceDeck;
  band(-9,sill-terraceSlab,.45,stone);
  band(head+.055,H-.2,.43,stone);
@@ -1778,18 +1915,33 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
  // Leave both rows of windows and the full door aperture uncovered.
  const {x:mid,width:bw,depth:bd,thickness:bt,guard:bg}=brow;
  const bx=l/2+mid,by=browBottom(b.height),cap=by+bt;
- part(bx,by+.055,-bd/2,bw,.11,bd,'#715148','terrace-soffit','course');
- part(bx,by+bt/2,-bd/2,bw-.02,bt-.22,bd,'#a36151','terrace-fascia','brick');
- part(bx,cap-.055,-bd/2,bw,.11,bd,'#b78373','terrace-coping','course');
+ // Record 113, frontal and oblique views. Recess the joints into
+ // the projection itself. Keep the entire assembly within its roof stop.
+ const browLayer=(lo,hi,inset,color,key,finish)=>part(bx,by+(lo+hi)/2,
+   -(bd-inset)/2,bw-2*inset,hi-lo,bd-inset,color,key,finish);
+ browLayer(0,.105,0,'#785247','terrace-soffit','course');
+ browLayer(.105,.145,.054,'#4d352e','terrace-shadow');
+ browLayer(.145,bt-.155,.014,'#a46754','terrace-fascia','brick');
+ browLayer(bt-.155,bt-.115,.05,'#5d4136','coping-shadow');
+ browLayer(bt-.115,bt,0,'#c19983','terrace-coping','course');
  const panel='#d2cec2',seam='#948f85';
  for(let j=0;j<8;j++){
    const a=bx-bw/2+(j+.5)*bw/8;
-   part(a,cap+bg/2,-bd+.055,bw/8-.012,bg,.11,panel,'guard-panel');
-   if(j)part(a-bw/16,cap+bg/2,-bd+.055,.012,bg,.09,seam,'guard-joint');
+   const width=bw/8;
+   part(a,cap+bg/2,-bd+.065,width-.016,bg-.10,.09,j%3===1?'#cdc9bf':panel,'guard-panel','concrete');
+   if(j)part(a-width/2,cap+bg/2,-bd+.064,.016,bg-.10,.07,seam,'guard-joint');
+   for(const height of [.025,bg-.025])
+     part(a,cap+height,-bd+.055,width,.05,.11,height<.1?seam:'#e1dbca','guard-trim');
+   for(const off of [-1,1])for(const height of [.122,bg-.122])
+     part(a+off*(width/2-.072),cap+height,-bd+.015,.026,.026,.01,seam,'guard-pin');
  }
  for(const k of [-1,1]){
    const side=bx+k*(bw/2-.055);
-   for(let j=0;j<3;j++)part(side,cap+bg/2,-(j+.5)*(bd-.11)/3,.11,bg,(bd-.11)/3-.012,panel,'guard-return');
+   const length=bd-.11;
+   for(let j=0;j<3;j++)part(side,cap+bg/2,-(j+.5)*length/3,.09,bg-.1,length/3-.012,panel,'guard-return','concrete');
+   for(const height of [.025,bg-.025])
+     part(side,cap+height,-length/2,.11,.05,length,height<.1?seam:'#e1dbca','guard-return-trim');
+   for(const j of [1,2])part(side,cap+bg/2,-j*length/3,.062,bg-.10,.012,'#958775','guard-return-core');
  }
  // Returns terminate inside the footprint. No opaque sheet at the pane.
  for(const s of [left-.09,right+.09]){
@@ -1821,25 +1973,100 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
    }
  }
  piers([southLights[0],[entryX-halfDoor,entryX+halfDoor],...southLights.slice(1)],bottom,3.425);
- piers(upper,4.075,head-.055);
+ // Broad pier tops below a recessed clerestory. Retain the
+ // lower bay rhythm and carry only the outside jambs up to the roof.
+ const splitY=head-.91,beamTop=splitY+.205,highEdge=head-.055;
+ piers(upper,4.075,splitY);
+ part(l/2,splitY+.09,.105,span,.18,.52,'#ba907c','terrace-beam','course');
+ part(l/2,splitY+.1925,.1575,span,.025,.415,'#64473e','beam-flashing');
+ const highLights=[-6.18,-4.62,-3.575,-1.69,.665,2.44,3.785,6.18];
+ for(const k of [-1,1])
+   part(l/2+k*6.24,(beamTop+highEdge)/2,.205,.12,highEdge-beamTop,.42,
+     '#b48470','high-return','course');
+ for(const [i,x] of highLights.entries()){
+   const edge=i===0||i===highLights.length-1;
+   const offset=edge?(i===0?.026:-.026):0;
+   part(l/2+x+offset,(beamTop+highEdge)/2,.326,.052,highEdge-beamTop,.148,
+     frame,'high-stile-'+i);
+ }
+ for(const h of [beamTop+.022,highEdge-.022])
+   for(let i=1;i<highLights.length;i++){
+     const a=highLights[i-1]+(i===1?.052:.026);
+     const end=highLights[i]-(i===highLights.length-1?.052:.026);
+     part(l/2+(a+end)/2,h,.326,end-a,.044,.148,frame,'high-stop');
+   }
+ // July 2006 Record p113, lawn window wall. Keep all fixed work
+ // inside the smooth side panels and clear of the slider tracks.
+ for(const [a,b,id] of southLights){
+   const s=l/2+(a+b)/2,w=b-a;
+   part(s,bottom+.045,.23,w,.09,.22,frame,id+'-shoe');
+   // Amber wood heads in the lower lights, Record 113 oblique.
+   // These are fixed, forward of the pockets. No rail across the door.
+   part(s,3.3925,.23,w,.065,.22,frame,id+'-head');
+   part(s,3.242,.232,w-.10,.236,.128,'#ac6546',id+'-timber-head','wood');
+   part(s,3.103,.225,w-.10,.042,.146,frame,id+'-glazing-bead');
+   for(const edge of [a+.025,b-.025]){
+     part(l/2+edge,(bottom+.09+3.36)/2,.24,.05,3.36-bottom-.09,.16,
+       '#734b39',id+'-jamb','wood');
+     part(l/2+edge,(bottom+.09+3.36)/2,.15,.026,3.36-bottom-.09,.02,
+       '#392f2a',id+'-cap');
+   }
+   if(w>2)part(s,(bottom+.09+3.082)/2,.24,.064,3.082-bottom-.09,.18,frame,id+'-division');
+ }
+ // Deep frame above the opening with a recessed sliding door guide.
+ for(const d of [.155,.305])
+   part(l/2+entryX,lintel+.014,d,2*halfDoor,.028,.074,'#393231','door-head-return');
+ for(const edge of [entryX-halfDoor-.035,entryX+halfDoor+.035])
+   part(l/2+edge,bottom+terraceHead/2,edge<entryX?.106:-.134,.07,terraceHead,edge<entryX?.088:.038,wood,'door-liner','wood');
  // Recessed stops on the room side of each upper light. Start at
  // the glass plane and return toward the room, never across the bay.
  for(const [a,b] of upper){
    for(const edge of [a+.022,b-.022])
-     part(l/2+edge,(4.075+head-.055)/2,.32,.044,head-.055-4.075,.16,
+     part(l/2+edge,(4.075+splitY)/2,.32,.044,splitY-4.075,.16,
        frame,'upper-stop','wood');
    part(l/2+(a+b)/2,4.096,.32,b-a-.088,.042,.16,wood,'upper-sill','wood');
  }
  part(l/2+entryX,(lintel+.13+3.425)/2,.23,.085,3.425-lintel-.13,.16,frame,'frame');
- part(l/2+entryX,lintel+.065,.23,2*halfDoor,.13,.22,frame,'frame');
+ part(l/2+entryX,lintel+.079,.23,2*halfDoor,.102,.22,frame,'frame');
  for(const y of [3.48,4.02,head])part(l/2,y,.23,span,.11,.18,frame,'frame');
  // The south edge of the 2006 ground plan is the pub/bistro (key 4).
  // Recessed heads appear in the interior photo on p.117. Spacing and
  // dusk response are artistic estimates, not a surveyed fixture layout.
  // Keep the coursed face between the rails. The interior deck starts
  // at their back edge and ends against the rear wall.
- part(l/2,(soffit+deck)/2,(terraceRear+terraceFrame)/2,span,deck-soffit,terraceRear-terraceFrame,'#93392e','spandrel');
- part(l/2,3.75,.1775,span,.43,.285,'#b58472','spandrel','course');
+ // Reserve the final 12 cm of the existing deck for the finished
+ // timber slab. Same bearing surface as deckTop in the contact store.
+ const subTop=deck-lawnUpperRow.thickness;
+ part(l/2,(soffit+subTop)/2,(terraceRear+terraceFrame)/2,span,subTop-soffit,terraceRear-terraceFrame,'#93392e','spandrel');
+ const upperPrefix=prefix+'gathering/';
+ const heads=[];
+ const lampY=Math.min(ceiling-.095,lawnUpperRow.y);
+ for(const a of lawnUpperRow.x){
+   part(l/2+a,(ceiling+lampY+.005)/2,terraceFrame+lawnUpperRow.depth,.32,ceiling-lampY-.005,.32,frame,'upper-housing');
+   heads.push(at(l/2+a,lampY,terraceFrame+lawnUpperRow.depth));
+ }
+ // Cache by the stable row, never by an object allocated per mount.
+ parent.add(recessedLights(T,night,heads,upperPrefix,wangRevision),
+   litFloor(T,night,lawnUpperRow,span,terraceRear-terraceFrame,
+     at(l/2,deck,(terraceRear+terraceFrame)/2),yaw,upperPrefix,wangRevision+'-upper'));
+ // The oblique south photograph shows low seating and a table inside
+ // the broad lights. Fit these behind the glass, outside the pub route.
+ for(const k of [-1,1]){
+   const s=l/2+2.38*k,d=1.31;
+   part(s,deck+.15,d,1.52,.30,.66,'#5d4136','lounge-base','wood');
+   for(const j of [-1,1])
+     part(s+j*.376,deck+.375,d-.044,.74,.15,.57,k<0?'#93845b':'#b7984a','lounge-cushion','fabric');
+   part(s,deck+.54,d+.272,1.52,.48,.116,'#726346','lounge-back','fabric');
+   const table=s-k*1.22;
+   part(table,deck+.036,d,.43,.072,.36,frame,'side-table-foot');
+   part(table,deck+.257,d,.07,.37,.07,frame,'side-table-stem');
+   part(table,deck+.474,d,.62,.064,.56,wood,'side-table-top','wood');
+ }
+ // Stepped stone nose at the floor edge. The lower rebate
+ // meets the existing door head band and the slab begins at .32.
+ part(l/2,3.705,.1475,span,.34,.345,'#b58472','spandrel','course');
+ part(l/2,3.89,.176,span,.03,.288,'#754f41','spandrel-rebate');
+ part(l/2,3.935,.088,span,.06,.464,'#be917d','window-ledge','course');
  if(!linked)part(l/2,(sill+soffit)/2,(southDepth+terraceRear)/2,span,soffit-sill,terraceLining,'#9b3d2c','lining');
  else for(const [a,w] of pubBack618)part(l/2+a,(sill+soffit)/2,(southDepth+terraceRear)/2,w,soffit-sill,terraceLining,'#9b3d2c','lining');
  const [counterX,counterZ,counterW,counterD]=wangFurniture[0];
@@ -1878,22 +2105,68 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
  cushions.name=prefix+'stool-seats';cushions.castShadow=cushions.receiveShadow=true;
  Object.assign(cushions.userData,{componentIds:ids,sourceRevision:wangRevision,glass:false,lightSource:false});
  parent.add(cushions);
- part(l/2+4.5,1.14,1.45,1.25,.08,.72,wood,'table','wood');
- part(l/2+4.5,.785,1.45,.12,.63,.12,frame,'table');
- part(l/2+4.5,sill+.025,1.45,.55,.05,.5,frame,'table');
+ // Bistro cafe table and molded chairs, Record p117. Fit the curved
+ // top to the existing conservative clearance and keep the Sit line.
+ const [tx,tz,tw,td]=wangFurniture[6];
+ const rounds=[
+   [1.156,tw,.048,td,'#b85840','top'],
+   [1.116,tw-.025,.032,td-.025,'#773a32','edge'],
+   [.785,.085,.63,.085,'#6e6460','stem'],
+   [sill+.025,.55,.05,.5,'#574c49','base']
+ ];
+ const cafe=new T.InstancedMesh(seatCylinder,wangSolid,rounds.length);
+ pose.rotation.y=yaw;
+ for(const [i,[y,w,h,d,color]] of rounds.entries()){
+   pose.position.set(...at(l/2+tx,y,-tz));pose.scale.set(w,h,d);pose.updateMatrix();
+   cafe.setMatrixAt(i,pose.matrix);cafe.setColorAt(i,new T.Color(color));
+ }
+ cafe.name=prefix+'cafe';cafe.castShadow=cafe.receiveShadow=true;
+ Object.assign(cafe.userData,{componentIds:rounds.map(row=>cafe.name+'/'+row[5]),
+   sourceRevision:wangRevision,estimated:true,glass:false,lightSource:false});
+ parent.add(cafe);
  for(const [a,c,w,d] of windowChairs){
-   const s=l/2+a,k=a<4.5?-1:1;
-   part(s,sill+.425,-c,w,.07,d,wood,'window-seat','wood');
-   part(s+k*(w/2-.024),sill+.64,-c,.048,.36,d,wood,'window-back','wood');
+   const s=l/2+a,k=a<tx?-1:1,tint=k<0?'#ba4231':'#77352d';
+   part(s,sill+.425,-c,w,.07,d,tint,'window-seat','fabric');
+   for(let j=0;j<4;j++)
+     part(s+k*(w/2-.064+.012*j),sill+.505+.09*j,-c,.05,.09,d-.09+j*.024,
+       tint,'shell-back-'+j,'fabric');
    for(const i of [-1,1])for(const j of [-1,1])
-     part(s+i*(w/2-.05),sill+.195,-c+j*(d/2-.05),.04,.39,.04,frame,'window-leg');
+     parts.push({s:s+i*.161,y:sill+.195,d:-c+j*.161,w:.022,h:.394,t:.022,
+       roll:i*.14,pitch:j*.14,c:'#665957',key:'window-leg'});
+   for(const j of [-1,1])
+     part(s,sill+.065,-c+j*.18,.362,.016,.016,'#726360','chair-brace');
  }
  const lamps=[];
- for(const offset of terraceRow.x){
-   const s=l/2+offset;
-   part(s,3.486,2.25,.34,.05,.34,frame,'housing');
-   lamps.push(at(s,terraceRow.y,terraceRow.depth));
+ // Ceiling lining stops behind the transoms. The central and
+ // rear light slots are separate from the fixed glass and frames.
+ const liningFront=.425,liningEnd=southDepth;
+ for(const [lo,hi,tint] of [[liningFront,1.87,'#b34b3b'],[1.87,2.63,'#903728'],
+    [2.63,3.22,'#b13f2f'],[3.22,3.82,'#882e25'],[3.82,liningEnd,'#b44835']])
+   part(l/2,soffit-.023,(lo+hi)/2,span,.046,hi-lo,tint,'pub-ceiling');
+ for(const [i,offset] of terraceRow.x.entries()){
+   const s=l/2+offset,depth=terraceRow.depths[i];
+   part(s,soffit-.068,depth,.325,.044,.325,frame,'housing-'+i);
+   lamps.push(at(s,terraceRow.y,depth));
  }
+ for(const a of [-2.9,2.9]){
+   const s=l/2+a;
+   for(let j=0;j<7;j++)
+     part(s,soffit-.05,1.19+j*.045,.44,.008,.023,'#613729','air-slot');
+ }
+ // Vertical slats and light shelves on the back bar. Mount above
+ // standing head level without closing the taper to the main stairs.
+ const backCenter=l/2+counterX;
+ for(let j=0;j<12;j++)
+   part(backCenter+(j-5.5)*.435,3.07,southDepth-.019,.428,.78,.038,
+     j%3?'#ae4935':'#ab402d','bar-panel-'+j,'wood');
+ for(const y of [2.716,3.092,3.426])
+   part(backCenter,y,southDepth-.126,5.22,.05,.176,wood,'bar-shelf','wood');
+ for(const j of [-5,-4,-1,1,2,5]){
+   const s=backCenter+j*.423,h=j%2?.18:.224;
+   part(s,2.741+h/2,southDepth-.123,.072,h,.07,j%2?'#794329':'#554438','display-body');
+   part(s,2.741+h+.031,southDepth-.123,.036,.062,.04,frame,'display-neck');
+ }
+
  // Stable slot IDs survive batching. The streamed group disposes instance
  // buffers on retirement; unit geometry and materials are shared.
  const solids=facadeBatches(T,parts,at,yaw,prefix,wangRevision);
@@ -1902,17 +2175,39 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night},linked){
  wangGlass??=new T.MeshPhongMaterial({color:0xadc8ca,specular:0x889f9e,
    shininess:44,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide});
  const panes=[];
- function glaze(a,b,y0,y1,id){
+ function glaze(a,b,y0,y1,id,recess=.24){
    const pane=new T.Mesh(new T.PlaneGeometry(b-a,y1-y0),wangGlass);
-   pane.position.set(...at(l/2+(a+b)/2,(y0+y1)/2,.24));
+   pane.position.set(...at(l/2+(a+b)/2,(y0+y1)/2,recess));
    pane.rotation.y=yaw;pane.name=prefix+id;
    Object.assign(pane.userData,{componentId:pane.name,sourceRevision:wangRevision,glass:true,glassKind:'clear',visibility:null,transmission:null,estimated:true,collision:'fixed',lightSource:false});
    panes.push(pane);
  }
- for(const [a,b,id] of southLights)glaze(a,b,bottom,3.425,id);
+ for(let i=1;i<eastBays.length;i++){
+   const a=eastBays[i-1]+.042-l/2,end=eastBays[i]-.042-l/2;
+   glaze(a,end,eastLow+.13,eastHigh-.705,'east-return-'+i,.17);
+   glaze(a,end,eastHigh-.575,eastHigh-.13,'east-transom-'+i,.17);
+ }
+ glaze(split+.09-l/2,glassMid-.045-l/2,H+.24,H+2.29,'fold-light-west',.55);
+ glaze(glassMid+.045-l/2,towerEnd-.09-l/2,H+.24,H+2.29,'fold-light-east',.55);
+ const centerWest=(westA+westB)/2;
+ for(const [a,b,key] of [[westA+.16,centerWest-.09,'outer'],[centerWest+.09,westB-.16,'inner']])
+   glaze(a-l/2,b-l/2,westLo+.18,westHi-.18,'west-box-'+key,-.65);
+ // Stop each pane at its own glazing bead, not under the shoe.
+ for(const [a,b,id] of southLights){
+   if(b-a>2){
+     const split=(a+b)/2;
+     glaze(a+.05,split-.032,bottom+.09,3.082,id);
+     glaze(split+.032,b-.05,bottom+.09,3.082,id+'-return');
+   }else glaze(a+.05,b-.05,bottom+.09,3.082,id);
+ }
  glaze(entryX-halfDoor,entryX-.0425,lintel+.13,3.425,'transom');
  glaze(entryX+.0425,entryX+halfDoor,lintel+.13,3.425,'transom-east');
- upper.forEach(([a,b],i)=>glaze(a,b,4.075,head-.055,i?'upper-pane-'+i:'upper-pane'));
+ upper.forEach(([a,b],i)=>glaze(a+.044,b-.044,4.117,splitY,i?'upper-pane-'+i:'upper-pane'));
+ for(let i=1;i<highLights.length;i++){
+   const a=highLights[i-1]+(i===1?.052:.026);
+   const end=highLights[i]-(i===highLights.length-1?.052:.026);
+   glaze(a,end,beamTop+.044,highEdge-.044,'clerestory-'+i,.326);
+ }
  parent.add(...solids,lights,...panes,litFloor(T,night,terraceRow,span,southDepth,
    at(l/2,sill,southDepth/2),yaw,prefix,wangRevision));
  return true;

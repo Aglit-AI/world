@@ -49,13 +49,13 @@ const flights=[
 
 // A single repeat for each surface, in metres. Offset the joints and vary
 // both the stone outlines and their grain without one mesh per stone.
-function finish(T,stone){
+function finish(T,stone,earth=false){
   const c=document.createElement('canvas');
   c.width=512;c.height=256;
   const g=c.getContext('2d');
   let seed=81973;
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  g.fillStyle=stone?'#514d40':'#8a994e';g.fillRect(0,0,512,256);
+  g.fillStyle=stone?'#514d40':earth?'#ad9874':'#8a994e';g.fillRect(0,0,512,256);
   if(stone){
     let y=0;
     for(const h of [30,38,31,27,34,33,29,34]){
@@ -124,6 +124,30 @@ function path(points){
 // into the slope before the adjacent stairs. Never bridge separate flights.
 // OSM ways 629542954 and 844863624, through Puerta de la Ciudad.
 // Interpolate the transition into a level threshold under the lintels.
+// Main stair between the royal residence and Torreón. OSM 844863616.
+// Fit the upper reach between standing walls. The spur meets the
+// existing eastern paving. Width, noses and joint positions inferred.
+const royalSteps=[[-8.05,-174.20],[-1.08,-177.72],[15.49,-184.31],
+  [21.59,-185.18],[27.99,-184.89],[32.79,-183.73],[47.68,-186.78]];
+const gardenSteps=[[21.26,-185.98],[20.40,-187.98]];
+// West branch of the agricultural stairs towards the city entrance.
+// OSM contributors, 186934889. Seat the first riser under the existing fork tread.
+const cityFlight=[[42.92,-67.60],[33.24,-75.50],[26.24,-76.44],[18.97,-76.29]];
+// OSM 629542954, up to the first existing gate slab. The compacted
+// walk follows the bench and its downhill edge turns with the contour.
+const cityWalk=[[18.97,-76.29],[14.18,-74.26],[6.61,-74.26],[-.22,-76.30],
+  [-5.87,-81.03],[-7.67,-86.18],[-8.64,-91.87]];
+// 629491773 drops from the return to the shoulder above Roca Funeraria.
+// Use short stone landings where the DEM falls sharply. Rises inferred.
+const eastDescent=[[18.2,-11.87],[20.58,-14.10],[26.50,-20.91],
+  [28.70,-23.44],[35.74,-29.66],[41.96,-35.135]];
+// OSM 186934873 to the southeast bend and 629494412 to the lower
+// approach. Begin outside the width of the upper route at each junction.
+const southArm=[[36.34,-29.27],[43.52,-24.60],[37.76,-6.35]];
+const outerArm=[[43.68,-36.31],[47.53,-38.31],[56.60,-21.67]];
+// 629494413 returns along the downhill side of Casa del Guardián.
+// Stop the flight at the outer edge of the earlier stair junction.
+const guardReturn=[[42.35,-36.80],[35.92,-52.46]];
 const gateLine=[[-8.64,-91.87],[-7.99,-96.47],[-7.91,-99.3],[-7.91,-101.06],[-7.96,-106.5]];
 // Checkpoint to the saddle. OpenStreetMap contributors, ways 42871036
 // (first descent) and 363415289. The first slabs turn clear of the booth.
@@ -179,7 +203,7 @@ const cavePath=[
 ];
 export function terraces(T,world,X,Z,base,cavern=false){
   const trails=cavern?[...mountainWays,northSpur,westTrail,cavePath]:mountainWays;
-  const bins=new Map(),batches=[[],[]];
+  const bins=new Map(),batches=[[],[],[]];
   const key=(x,z)=>Math.floor(x/4)+256*Math.floor(z/4);
   function triangle(a,b,c,face){
     const dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-a[0],ez=c[2]-a[2];
@@ -193,9 +217,250 @@ export function terraces(T,world,X,Z,base,cavern=false){
         if(!bins.has(id))bins.set(id,[]);
         bins.get(id).push(tri);
       }
-    batches[face].push(a,...(det<0?[b,c]:[c,b]));
+    if(face!=null)batches[face].push(a,...(det<0?[b,c]:[c,b]));
   }
   const ground=(x,z)=>base(X+x,Z+z);
+  // Agricultural andenes. Keep each original contact triangle intact.
+  // Split its drawn surface along the exposed granite lip. Interpolate
+  // on the original diagonal as well, so no new plane bridges a bend.
+  const mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+  function skin(i,a,b,c){
+    const det=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+    if(Math.abs(det)>1e-9)batches[i].push(a,...(det<0?[b,c]:[c,b]));
+  }
+  function lip(left,right){
+    const [a,b,c,d]=[left[2],right[2],right[3],left[3]];
+    triangle(a,b,c,null);triangle(a,c,d,null);
+    const cap=(strip,p)=>{
+      const u=strip[4][3],rise=strip[4][1]-strip[5][1];
+      const span=Math.hypot(p[0]-strip[3][0],p[2]-strip[3][2]);
+      const extent=Math.min(1,rise/.48)*(.174+.041*Math.sin(31*u)+.023*Math.sin(13*u));
+      return [Math.min(.46,extent/Math.max(span,.01)),u];
+    };
+    const [l,u]=cap(left,a),[r,v]=cap(right,b);
+    const t=r/(1-l+r),w=v+(u-v)*t;
+    const rim=(p,q,f)=>[...p.slice(0,3),q,.981-f*.5,1.03,.035];
+    const e=mix(d,a,l),f=mix(c,b,r),g=mix(c,a,t);
+    skin(0,a,b,f);skin(0,a,f,g);skin(0,a,g,e);
+    const depth=(p,q)=>Math.hypot(p[0]-q[0],p[2]-q[2]);
+    const h=rim(g,w,t*depth(a,d)),j=rim(c,v,0);
+    skin(1,h,rim(f,v,r*depth(b,c)),j);
+    skin(1,h,j,rim(d,u,0));
+    skin(1,h,rim(d,u,0),rim(e,u,l*depth(a,d)));
+  }
+  // Keep bedding tied to the crest rather than the undulating toe.
+  // Shade the damp base and pick out the pale top course under the lip.
+  // The original two planes meet on a-c. Every band shares that edge.
+  function revetment(left,right){
+    const [a,b,c,d]=[left[4],right[4],right[5],left[5]];
+    triangle(a,b,c,null);triangle(a,c,d,null);
+    const edge=(p,q,t,height=p[4])=>{
+      const v=mix(p,q,t),u=v[3],depth=t*height*2;
+      const wet=Math.min(1,Math.max(0,(t-.72)/.28));
+      const patina=.5+.25*Math.sin(5*u)+.25*Math.sin(29*u+2*t);
+      const tint=.94+.055*Math.cos(19*u)-.22*wet+.105*Math.max(0,1-7*t);
+      return [v[0],v[1],v[2],u,.981+depth*.5,tint,(.012+.128*wet)*patina];
+    };
+    let l=edge(a,d,0),r=edge(b,c,0),m=l;
+    for(const t of [.14,.78,1]){
+      const nextL=edge(a,d,t),nextR=edge(b,c,t),nextM=edge(a,c,t,a[4]+(b[4]-a[4])*t);
+      skin(1,l,m,nextM);skin(1,l,nextM,nextL);
+      skin(1,m,r,nextR);skin(1,m,nextR,nextM);
+      l=nextL;r=nextR;m=nextM;
+    }
+  }
+  // Plataforma Superior. Grade the lawn down from the edge of path
+  // 629491773. Leave the path itself and the west stair 23804429 clear.
+  // Estimated front lines in the gap between the two mapped approaches.
+  // Reuse the terrain grid at the toe of each retaining face.
+  const overlook=[
+    [[-8,1.35],[-2,-.54],[3,-2.12],[8,-4.44],[11.4,-7.22]],
+    [[-8,-3.25],[-2,-4.94],[3,-6.32],[8,-8.37],[11.4,-10.65]],
+    [[-8,-7.22],[-2,-8.92],[3,-10.45],[8,-12.92],[11.4,-15.48]]
+  ];
+  // Upper arm of OSM 629491773. Tie the downhill edge directly
+  // to the back of the first platform, with granite across the stair head.
+  const ridgePath=[[1.13,.07],[9.30,-3.53],[11.4,-5.50],[16.9,-10.65],[18.2,-11.87]];
+  const cross=(a,b,x)=>a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+  const joinRows=(a,b,material)=>{
+    for(let k=0;k<a.length-1;k++){
+      triangle(a[k],b[k],b[k+1],material);
+      triangle(a[k],b[k+1],a[k+1],material);
+    }
+  };
+  let ridgeLanding;
+  for(const [j,b] of overlook[0].entries()){
+    if(!j)continue;
+    const a=overlook[0][j-1],n=Math.ceil((b[0]-a[0])/.23);
+    for(let i=1;i<=n;i++){
+      const [x,z]=mix(a,b,i/n);
+      if(x<.2)continue;
+      const center=x<9.3?cross(ridgePath[0],ridgePath[1],x):cross(ridgePath[1],ridgePath[2],x);
+      const row=[];
+      for(let k=0;k<=8;k++){
+        const taper=Math.min(1,(x-.2)/1.6);
+        const t=k/8,v=z+t*(center+.80-z)*(.48+.52*taper),bed=ground(x,v);
+        const h=bed+.055+.043*taper*Math.sin(t*Math.PI);
+        row.push([x,h,v,x/4,v/2,.92+.06*Math.sin(x*4)]);
+      }
+      if(ridgeLanding){
+        joinRows(ridgeLanding,row,x>2.10&&x<4.08?1:2);
+        const a=ridgeLanding[8],b=row[8];
+        const low=([u,y,v])=>[u,y-.14,v,u/4,v/2,.64];
+        batches[2].push(a,b,low(a),b,low(b),low(a));
+      }
+      ridgeLanding=row;
+    }
+  }
+  // Inferred access across the upper grass benches. Cut the masonry
+  // back to both jambs instead of drawing stairs over the retaining wall.
+  function benchFlight(left,right){
+    // Close the cut ends wherever the turf stands above the treads.
+    // Recess the earth-side stone skins to keep the stair cheeks distinct.
+    for(const side of [left,right]){
+      const points=[...side.strip,side.end[5]];
+      const foot=([x,,z])=>[x+(side===left?-.004:.004),ground(x,z)-.09,z,z/4,0,.64];
+      const top=([x,y,z])=>[x,y,z,z/4,(y-ground(x,z)+.09)/2,.82];
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i];
+        batches[1].push(top(a),top(b),foot(b),top(a),foot(b),foot(a));
+      }
+    }
+    const section=t=>[left,right].map(side=>{
+      const a=side.strip[0],b=side.end[5];
+      return [a[0],a[2]+(b[2]-a[2])*t];
+    });
+    const line=(t,h,shade,v,u)=>section(t).map(([x,z],j)=>
+      [x,Math.max(ground(x,z)+.055,h[j]),z,u+j*.455,v,shade]);
+    const level=t=>{
+      const heights=section(t).map(([x,z])=>ground(x,z)+.055);
+      const blend=Math.min(1,4*t,4*(1-t));
+      return heights.map(y=>y+blend*(Math.max(...heights)-y));
+    };
+    const bridge=(a,b)=>{
+      triangle(a[0],a[1],b[1],1);
+      triangle(a[0],b[1],b[0],1);
+      for(const j of [0,1]){
+        const low=p=>[p[0],ground(p[0],p[2])-.12,p[2],p[2]/4,0,.66];
+        const cap=p=>[p[0],p[1],p[2],p[2]/4,(p[1]-low(p)[1])/2,.91];
+        const l=cap(a[j]),r=cap(b[j]),s=low(a[j]),t=low(b[j]);
+        batches[1].push(l,r,t,l,t,s);
+      }
+    };
+    let slab=0;
+    function tread(a,b,hi,lo){
+      if(b-a>.009&&Math.max(...lo.map((y,i)=>Math.abs(y-hi[i])))>.135){
+        const mid=(a+b)/2,h=level(mid);
+        tread(a,mid,hi,h);tread(mid,b,h,lo);
+        return;
+      }
+      const u=(++slab*.382)%1;
+      const start=line(a,hi,.86,.98,u);
+      const nose=line(b-Math.min(.012,(b-a)*.29),hi,1.08,.891,u);
+      bridge(start,nose);
+      bridge(nose,line(b,lo,.61,.823,u));
+    }
+    for(let k=0;k<7;k++)tread(k/7,(k+1)/7,level(k/7),level((k+1)/7));
+  }
+  // Continue the lower landing along the contour to the east arm
+  // of 629491773. Share the turf vertices until the bench runs out.
+  function eastReturn(start){
+    const a=start[0],b=start[6],z0=(a[2]+b[2])/2;
+    let last=start;
+    for(let i=1;i<=32;i++){
+      const t=i/32,x=11.4+5.5*t,z=z0+(-12.08-z0)*t+.42*Math.sin(t*Math.PI);
+      const row=[];
+      for(let k=0;k<=6;k++){
+        const v=k/6,pz=z+(b[2]-a[2])*(v-.5);
+        const bed=ground(x,pz),rim=ground(x,z+(a[2]-z0));
+        const y=bed+.055+Math.max(0,rim-bed)*.83*Math.sin(t*Math.PI);
+        row.push([x,y,pz,x/4,pz/2,.93]);
+      }
+      for(let k=0;k<6;k++){
+        triangle(last[k],row[k],row[k+1],2);
+        triangle(last[k],row[k+1],last[k+1],2);
+      }
+      const side=r=>{
+        const [u,y,v]=r[6],foot=v-.115,low=ground(u,foot)-.04;
+        return [null,null,null,null,[u,y,v,u/4,(y-low)/2,1],[u,low,foot,u/4,0,.7]];
+      };
+      revetment(side(last),side(row));
+      last=row;
+    }
+    // Land both arms on the same fan. Keep the center vertex shared
+    // where the return from the stair meets the mapped upper walk.
+    let prev=ridgeLanding;
+    const saddle=last[0];
+    for(let i=1;i<=28;i++){
+      const t=i/28,x=11.4+5.5*t;
+      const row=[];
+      for(let j=0;j<=8;j++){
+        const p=ridgeLanding[j],z=p[2]+(saddle[2]+j*.224-p[2])*t;
+        const y=ground(x,z)+.055+.043*Math.sin(j*Math.PI/8)*(1-t);
+        row.push([x,y,z,x/4,z/2,.95]);
+      }
+      if(i===28)row[0]=saddle;
+      joinRows(prev,row,2);
+      const cheek=r=>{
+        const [u,y,v]=r[0],foot=v-.12,low=ground(u,foot)-.04;
+        return [null,null,null,null,[u,y,v,u/4,(y-low)/2,1],[u,low,foot,u/4,0,.7]];
+      };
+      revetment(cheek(prev),cheek(row));
+      prev=row;
+    }
+    prev=last.reverse().concat(prev.slice(1));
+    for(let i=1;i<=8;i++){
+      const t=i/8,x=16.9+t*1.3;
+      const row=prev.map((p,j)=>{
+        const z=p[2]+(-11.87+(j-7)*.163-p[2])/(9-i);
+        return [x,ground(x,z)+.055,z,x/4,z/2,.97];
+      });
+      joinRows(prev,row,i<4?2:1);
+      prev=row;
+    }
+  }
+  for(let row=1;row<overlook.length;row++){
+    const upper=overlook[row-1],lower=overlook[row];
+    let previous;
+    for(let j=1;j<upper.length;j++){
+      const n=Math.ceil((upper[j][0]-upper[j-1][0])/.23);
+      for(let i=j===1?0:1;i<=n;i++){
+        const [x,back]=mix(upper[j-1],upper[j],i/n);
+        const [,front]=mix(lower[j-1],lower[j],i/n);
+        const fade=Math.max(0,Math.min(1,(x+8)/3.5,(11.4-x)/3.4));
+        const rear=ground(x,back),toe=ground(x,front);
+        const rise=Math.max(0,Math.min(1.6,rear-toe-.095))*fade;
+        const edge=front+.10+.15*rise,strip=[];
+        for(let layer=0;layer<=18;layer++){
+          const f=layer===18?1:layer*.051;
+          const z=back+(edge-back)*f,bed=ground(x,z);
+          const shelf=rear+(toe+rise-rear)*f;
+          const y=bed+.055+Math.max(0,shelf-bed)*fade*(row===1 ? .30 : .24);
+          strip.push([x,y,z,(x+row*.83)/4,z/2,.90+.07*row+.055*Math.sin(x*1.6+f*4)]);
+        }
+        const top=strip[18][1],u=x/4+.37*row;
+        const end=strip.slice(15);
+        end.push([x,top,edge,u,(top-toe-.055)/2,1],[x,toe+.055,front,u,0,.74]);
+        if(Math.abs(x-3)<.90)continue;
+        if(previous){
+          if(previous.strip[0][0]<3&&x>3){
+            benchFlight(previous,{strip,end});
+            previous={strip,end};
+            continue;
+          }
+          for(let k=0;k<17;k++){
+            const material=row===2&&x>3&&k>=7&&k<13?2:0;
+            triangle(previous.strip[k],strip[k],strip[k+1],material);
+            triangle(previous.strip[k],strip[k+1],previous.strip[k+1],material);
+          }
+          lip(previous.end,end);
+          revetment(previous.end,end);
+        }
+        previous={strip,end};
+      }
+    }
+    if(row===2)eastReturn(previous.strip.slice(7,14));
+  }
   for(const flight of flights){
     const edges=flight.map(path);
     const n=Math.ceil(Math.max(...edges.map(e=>e.length))/1.1);
@@ -219,15 +484,83 @@ export function terraces(T,world,X,Z,base,cavern=false){
         const [lx,ly,lz]=strip[3],v=front.length*t/4+row*.37;
         strip.push([lx,ly,lz,v,(ly-toe)/2,1],[x,toe+.035,z,v,0,.74]);
         if(previous)for(const k of [0,1,2,4]){
-          const face=k===4?1:0;
-          triangle(previous[k],strip[k],strip[k+1],face);
-          triangle(previous[k],strip[k+1],previous[k+1],face);
+          if(k===2){lip(previous,strip);continue}
+          if(k===4){revetment(previous,strip);continue}
+          triangle(previous[k],strip[k],strip[k+1],0);
+          triangle(previous[k],strip[k+1],previous[k+1],0);
         }
         previous=strip;
       }
     }
   }
   stoneStairs(ground,triangle,batches[1],stairLine,[0,8,9]);
+  stoneStairs(ground,triangle,batches[1],cityFlight,[0,3]);
+  stoneStairs(ground,triangle,batches[1],eastDescent,[0,4,5]);
+  stoneStairs(ground,triangle,batches[1],guardReturn,[0,1]);
+  // Fan the three terminal sections into the mapped junction. Match
+  // the center and both edge samples of each adjoining tread.
+  const junction=[];
+  function mouth([x,z],[a,b],half,lift){
+    const len=Math.hypot(a-x,b-z);
+    for(const d of [-half,0,half]){
+      const u=x+d*(z-b)/len,v=z+d*(a-x)/len;
+      const y=ground(u,v)+lift*Math.abs(d);
+      junction.push([u,y,v,u/4,v/2,.92]);
+    }
+  }
+  mouth(eastDescent[5],eastDescent[4],.76,.095/2);
+  for(const arm of [outerArm,guardReturn])mouth(arm[0],arm[1],.61,.09/3.25);
+  const turnX=42.75,turnZ=-35.83;
+  const turn=[turnX,ground(turnX,turnZ)+.054,turnZ,turnX/4,turnZ/2,1];
+  const az=p=>Math.atan2(p[2]-turnZ,p[0]-turnX);
+  junction.sort((a,b)=>az(a)-az(b));
+  for(let i=0;i<junction.length;i++)triangle(turn,junction[i],junction[(i+1)%junction.length],1);
+  for(const arm of [southArm,outerArm]){
+    stoneStairs(ground,triangle,batches[1],arm,[0,2]);
+  }
+  // Form a narrow earth shelf on the fall line side. Keep the uphill
+  // seam buried and taper the retaining face out at both stair landings.
+  const walk=path(cityWalk);
+  const count=Math.ceil(walk.length/.52);
+  const stops=[...new Set([...walk.breaks,...Array.from({length:count+1},(_,i)=>i/count)])].sort((a,b)=>a-b);
+  let prior;
+  for(const t of stops){
+    const distance=t*walk.length,fade=Math.min(1,distance/2.8,(walk.length-distance)/2.8);
+    const [x,z]=walk.at(t),[a,b]=walk.at(Math.max(0,t-.032)),[c,d]=walk.at(Math.min(1,t+.032));
+    // Rotate the landing onto each existing stair cross-section.
+    const start=cityFlight[2],end=gateLine[1];
+    const f=Math.max(0,1-distance/1.7),g=Math.max(0,1-(walk.length-distance)/1.7);
+    const dx=(c-a)*(1-f-g)+(x-start[0])*f+(end[0]-x)*g;
+    const dz=(d-b)*(1-f-g)+(z-start[1])*f+(end[1]-z)*g;
+    const scale=(.72-.11*f+.07*g)/(.72*Math.hypot(dx,dz));
+    const at=w=>[x-dz*w*scale,z+dx*w*scale];
+    const grade=w=>ground(...at(w));
+    const top=Math.max(grade(-.72),grade(0),grade(.72));
+    const row=[];
+    for(const w of [-.72,0,.57,.72]){
+      const [u,v]=at(w),bed=ground(u,v);
+      const y=bed+fade*(top-bed+.047-.018*w);
+      row.push([u,y,v,u/4,v/2,w<0?.84:1]);
+    }
+    const edge=row[3],toe=at(.72+.14*fade),low=ground(...toe)-.03*fade;
+    const s=distance/4;
+    row.push([edge[0],edge[1],edge[2],s,(edge[1]-low)/2,1],[toe[0],low,toe[1],s,0,.73]);
+    if(prior){
+      for(let j=0;j<3;j++){
+        const p=prior[j],q=row[j],r=row[j+1],l=prior[j+1];
+        if(j<2){
+          triangle(p,q,r,2);triangle(p,r,l,2);
+        }else{
+          const stone=(v,u,depth)=>[v[0],v[1],v[2],u,.981-depth,.96,.034];
+          const h=stone(p,prior[4][3],.075),i=stone(q,s,.075);
+          const k=stone(r,s,0),m=stone(l,prior[4][3],0);
+          triangle(h,i,k,1);triangle(h,k,m,1);
+        }
+      }
+      revetment(prior,row);
+    }
+    prior=row;
+  }
   ridge(ground,triangle,batches[1],stoneStairs);
   // Stitch both ends of the right-hand passage to the sill datum.
   const sillY=ground(-90.158,-453.2574)+.032;
@@ -246,6 +579,8 @@ export function terraces(T,world,X,Z,base,cavern=false){
     const joins=line===climb?[0,15,line.length-1]:[0,line.length-1];
     stoneStairs(ground,triangle,batches[1],line,joins);
   }
+  stoneStairs(ground,triangle,batches[1],royalSteps,[0,2,3,6]);
+  stoneStairs(ground,triangle,batches[1],gardenSteps,[0,1]);
   const sill=ground(-7.91,-100.18)+.25;
   const approach=(x,z)=>{
     const y=ground(x,z),d=Math.abs(z+100.18);
@@ -319,7 +654,7 @@ export function terraces(T,world,X,Z,base,cavern=false){
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geo.setAttribute('color',new T.Float32BufferAttribute(color,3));
     geo.computeVertexNormals();
-    const mesh=new T.Mesh(geo,finish(T,index===1));
+    const mesh=new T.Mesh(geo,finish(T,index===1,index===2));
     mesh.receiveShadow=true;mesh.castShadow=index===1;
     group.add(mesh);
   }
@@ -329,7 +664,8 @@ export function terraces(T,world,X,Z,base,cavern=false){
     const hill=right>=X-100&&left<=X-40&&bottom>=Z-330&&top<=Z-237;
     const gate=right>=X-11&&left<=X-6&&bottom>=Z-108&&top<=Z-90;
     const north=right>=X-386&&left<=X-29&&bottom>=Z-1590&&top<=Z-449;
-    if(!upper&&!hill&&!gate&&!north)return;
+    const palace=right>=X-10&&left<=X+50&&bottom>=Z-190&&top<=Z-172;
+    if(!upper&&!hill&&!gate&&!north&&!palace)return;
     ctx.save();
     ctx.globalCompositeOperation='destination-out';
     ctx.lineWidth=3.2;ctx.lineJoin='round';ctx.lineCap='butt';
@@ -339,6 +675,37 @@ export function terraces(T,world,X,Z,base,cavern=false){
       for(const [x,z] of line.slice(1))ctx.lineTo(x+X,z+Z);
     }
     ctx.stroke();
+    if(upper){
+      ctx.lineWidth=1.22;
+      ctx.beginPath();
+      ctx.moveTo(X+ridgePath[0][0],Z+ridgePath[0][1]);
+      for(const [x,z] of ridgePath.slice(1))ctx.lineTo(X+x,Z+z);
+      for(const [x,z] of eastDescent.slice(1))ctx.lineTo(X+x,Z+z);
+      ctx.lineTo(X+turnX,Z+turnZ);
+      ctx.stroke();
+      ctx.beginPath();
+      for(const arm of [southArm,outerArm,guardReturn]){
+        if(arm===southArm)ctx.moveTo(X+arm[0][0],Z+arm[0][1]);
+        else{
+          ctx.moveTo(X+turnX,Z+turnZ);
+          ctx.lineTo(X+arm[0][0],Z+arm[0][1]);
+        }
+        for(const [x,z] of arm.slice(1))ctx.lineTo(X+x,Z+z);
+      }
+      ctx.moveTo(X+cityFlight[0][0],Z+cityFlight[0][1]);
+      for(const [x,z] of cityFlight.slice(1))ctx.lineTo(X+x,Z+z);
+      for(const [x,z] of cityWalk.slice(1))ctx.lineTo(X+x,Z+z);
+      ctx.stroke();
+    }
+    if(palace){
+      ctx.lineWidth=1.22;
+      ctx.beginPath();
+      for(const line of [royalSteps,gardenSteps]){
+        ctx.moveTo(X+line[0][0],Z+line[0][1]);
+        for(const [x,z] of line.slice(1))ctx.lineTo(X+x,Z+z);
+      }
+      ctx.stroke();
+    }
     ctx.restore();
   },height(u,v,y){
     const x=u-X,z=v-Z;
@@ -370,7 +737,10 @@ const stairLine=[
 function stoneStairs(ground,triangle,stone,stairLine,joins,bed=ground){
   const wild=stairLine===northSpur||stairLine===westTrail||stairLine===cavePath;
   const upper=wild||mountainWays.includes(stairLine);
-  const north=upper||stairLine===huayna||stairLine===huchuy||stairLine===boothFront||stairLine===returnLane;
+  const palace=stairLine===royalSteps||stairLine===gardenSteps;
+  const east=stairLine===eastDescent;
+  const approach=stairLine===guardReturn||stairLine===southArm||stairLine===outerArm;
+  const north=approach||east||stairLine===cityFlight||palace||upper||stairLine===huayna||stairLine===huchuy||stairLine===boothFront||stairLine===returnLane;
 
   const spans=stairLine.slice(1).map(([x,z],i)=>{
     const [a,b]=stairLine[i],length=Math.hypot(x-a,z-b);
@@ -381,7 +751,8 @@ function stoneStairs(ground,triangle,stone,stairLine,joins,bed=ground){
   const sides=stairLine.map(([x,z],i)=>{
     const a=spans[i-1]??spans[i],b=spans[i]??a;
     // The mapped Huayna flight narrows to one metre beyond the fork.
-    const half=upper||stairLine===huayna&&i>4 ? .5 : north ? .61 : .79;
+    if(east&&i===0)return [-1,0,1].map(s=>[x,z+s*7*.163]);
+    const half=east ? .76 : upper||stairLine===huayna&&i>4 ? .5 : north ? .61 : .79;
     const k=half/(1+a.nx*b.nx+a.nz*b.nz);
     return [-1,0,1].map(s=>[x+s*k*(a.nx+b.nx),z+s*k*(a.nz+b.nz)]);
   });
@@ -411,7 +782,7 @@ function stoneStairs(ground,triangle,stone,stairLine,joins,bed=ground){
       const a=sample(k/count),b=sample((k+1)/count);
       const rise=Math.max(...a.map((p,j)=>Math.abs(p[1]-b[j][1])));
       const steps=Math.max(1,Math.ceil(rise/(upper ? .158 : north ? .143 : stairLine===gateLine ? .135 : .185)));
-      if(upper||stairLine===huchuy){
+      if(approach||east||stairLine===cityFlight||palace||upper||stairLine===huchuy){
         // A short terrain diagonal at a hairpin can be steeper than
         // the 1 m average. Bound both outside edges of each riser.
         const split=(from,to,left,right,depth)=>{
@@ -453,7 +824,11 @@ function stoneStairs(ground,triangle,stone,stairLine,joins,bed=ground){
         const current=section.map(([x,y,z],j)=>{
           const h=section===mid?Math.max(start[j][1],end[j][1],y):y;
           // Feather the last gate slabs into the unpaved lane.
-          const lift=north?
+          const lift=east?
+            (.055+.04*Math.min(1,(x-eastDescent[0][0])/1.5))*
+              Math.min(1,Math.hypot(x-41.96,z+35.135)/2):
+            stairLine===cityFlight?
+            .09*Math.min(1,Math.hypot(x-18.97,z+76.29)/3.25):north?
             .09*Math.min(1,...joins.map(k=>Math.hypot(x-stairLine[k][0],z-stairLine[k][1])/3.25)):stairLine===gateLine?
             .105*Math.min(1,Math.max(0,(z+106.5)/1.6),Math.max(0,(-91.87-z)/1.6)):.105;
           return [x,h+lift,z,offset+j*.1975,v,shade*(.96+.09*Math.cos(k*3.3+i)),moss*(j===1 ? .22 : 1)];
