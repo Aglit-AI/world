@@ -101,7 +101,7 @@ export async function compileMap(out, encode) {
   // the sorted filenames and bytes so new or changed packs require review.
   const tileDigests = {
     heightGrid: '3b7eaf783b17f370277356d011fcb156503d5793268207f8bd13fc25bc238659',
-    roofColors: 'ff34ced594c58ee2c1051e4f22f91830a08d90b517fa31c85f3078a9954b6dcd',
+    roofColors: '48f2c699bc11b03009384d5ddf4cc97788aaee23982db8cec376db14a96ca99b',
   };
   for (const [folder, expected] of Object.entries(tileDigests)) {
     const digest = createHash('sha256');
