@@ -1,3 +1,4 @@
+import {regionalTrim} from './regionalTrim.js';
 import * as T from 'three';
 import {preserved} from '../districts/handmade.js';
 import {strips} from '../../../buildings/architecture/glassOpenings.js';
@@ -153,7 +154,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       lobby&&!cottage&&!warehouse&&(modern||multi||b.kind==='office'||b.kind==='retail'));
   let panes,streetDoor;
   // A district estimate can tint existing joinery and render. Keep the
-  // exact original glazing, holes, trim dimensions and door registration.
+  // exact original glazing, holes and door registration.
   const cladding=localFrame?(localPaint?.cladding??15):brick||terraceRow?12:timber?13:panel?14:stucco?15:14;
   const trim=localPaint?.trim?localPaint.trim:terraceSash?['#f5efdd','#e3decf','#d7d3c6','#f2e7ce'][(seed>>>8)&3]:
     plasterFront?'#f0e9db':brick||stucco||classical?paper:slate;
@@ -184,6 +185,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const cornice=terraceSash||plasterFront;
   // Reuse both cap pieces. Keep the clear bays and all entrance hardware.
   const jp=localPaint?.japan,north=localPaint?.northLane;
+  const detail=stockSkin&&local&&treatment&&
+    !context.nearbyHandmade&&!b.plan&&!b.claimed&&!b.landmark&&!b.metadata?.wikidata&&
+    !kp&&!jp&&!north&&height>=4&&l>=3&&regionalTrim(localPaint.name,seed);
   if(kp){
     // Pale corner returns and projecting concrete coping. Restrict the
     // second belt to apartment blocks, leaving low roof edges legible.
@@ -209,6 +213,10 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   }else if(jp==='tokyo'){
     put(l/2,wall-.075,l+.13,.11,.51,.18,trim);
     put(l/2,wall-.24,l+.06,.22,.42,.14,slate);
+  }else if(detail){
+    const fascia=detail.accent==='dark'?slate:detail.accent==='light'?paper:trim;
+    put(l/2,wall-.12,l+.13,screen?.12:.19,detail.cap,.1,fascia);
+    put(l/2,wall-.29,l+.06,cornice?.17:.12,detail.step,.1,detail.accent==='dark'?trim:slate);
   }else{
     put(l/2,wall-.12,l+.13,screen?.12:.19,cornice?.58:.44,.1,screen?slate:nearLobby?paper:trim);
     put(l/2,wall-.29,l+.06,cornice?.17:.12,cornice?.36:.24,.1,plasterFront?trim:slate);
@@ -493,6 +501,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
           put(t,low-.17,step,.24,.34,offset+.1,slate);
         else if(spandrel&&k>0)put(t,high+.18,step,.29,.48,offset+.13,slate);
         else if(screen&&k>0&&!(compact&&lobby&&k<2))put(t,high+.105,Math.min(step,w+.38),.115,.48,offset+.13,slate);
+        else if(detail)put(t,low-.095,Math.min(step,w+detail.overhang),plasterFront?.17:.115,detail.sill,offset+.04,detail.accent==='light'?paper:trim);
         else put(t,low-.095,w+(cornice?.41:.26),plasterFront?.17:.115,.29,offset+.04,trim);
         if(brick||timber||classical)put(t,high+.12,w+.31,.15,.22,offset,sillTone);
         if(!kp&&ordinary&&lobby&&!bay&&k<5){
