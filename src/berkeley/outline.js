@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 import {minFootprint} from './parts.js';
 const bounds=new WeakMap(),tileIndexes=new WeakMap();
 function box(h){
@@ -117,4 +118,71 @@ export function outline(row,frame){
   const height=levels>0&&levels<=150?levels*3.2+.85:size<125?4.3:size<380?7.2:10.6;
   return {x,z,id:row.id,rim:[ring],size,height,unknown:true,levels,lift:0,pitched:height<14,
     shape:t['roof:shape'],name:t.name,direct:true};
+}
+
+// A travel pin is not an owner. Only installed geometry can displace another
+// footprint. Keep stacks, raised walkways and modeled parts independent.
+export const installed=h=>!!(preserved(h)||h.authored||h.campusArt);
+
+function duplicate(h,q,inside){
+  if(h===q||installed(h)||h.lift>0||h.part||h.tiered||h.planOnly||!h.rim?.[0]?.length)return false;
+  if(!overlaps(h,q,inside))return false;
+  if(h.inferred)return true;
+  // Compare occupied widths, not bounding boxes. Shared walls, concave
+  // setbacks and holes must not erase a legitimate neighboring address.
+  const b=box(h);
+  let total=0,covered=0;
+  for(let n=0;n<13;n++){
+    const z=b.top+(n+.5)*(b.bottom-b.top)/13;
+    const a=crossings(h,z),c=crossings(q,z);
+    for(let i=1;i<a.length;i+=2){
+      total+=a[i]-a[i-1];
+      for(let j=1;j<c.length;j+=2)
+        covered+=Math.max(0,Math.min(a[i],c[j])-Math.max(a[i-1],c[j-1]));
+    }
+  }
+  return total>0&&covered>=total*.55;
+}
+
+// Compile only the nearby streaming window when its sources change. Never
+// mutate decoded tiles. Removing an owner restores the original part identity.
+export function authoredParts(parts,inside,previous=new Map()){
+  const areas=new Map(),filtered=new Map();
+  function visit(h,fn){
+    const b=box(h);
+    for(let x=Math.floor(b.left/32);x<=Math.floor(b.right/32);x++)
+      for(let z=Math.floor(b.top/32);z<=Math.floor(b.bottom/32);z++)
+        if(fn(x+','+z))return true;
+    return false;
+  }
+  for(const p of parts)for(const h of p.houses){
+    if(!installed(h)||h.hidden||h.planOnly||h.lift>0||h.part||!h.rim?.[0]?.length)continue;
+    visit(h,k=>{
+      if(!areas.has(k))areas.set(k,[]);
+      areas.get(k).push(h);
+    });
+  }
+  if(!areas.size)return filtered;
+  for(const p of parts){
+    let houses;
+    for(let n=0;n<p.houses.length;n++){
+      const h=p.houses[n];
+      if(!installed(h)&&h.rim?.[0]?.length&&visit(h,k=>areas.get(k)?.some(q=>duplicate(h,q,inside)))){
+        houses??=p.houses.slice(0,n);
+      }else if(houses)houses.push(h);
+    }
+    if(!houses)continue;
+    const old=previous.get(p);
+    const stable=old&&old.deckVersion===p.deckVersion&&old.houses.length===houses.length&&
+      houses.every((h,i)=>old.houses[i]===h);
+    filtered.set(p,stable?old:{...p,houses});
+  }
+  return filtered;
+}
+
+// Keep the custom collision callback, including its explicit open passages.
+export function blocksHouse(h,x,z,frame,inside){
+  if(h.campusArt?.blockedAt)return !!h.campusArt.blockedAt(x,z);
+  if(h.lift>2||Math.abs(x-h.x)>h.radius||Math.abs(z-h.z)>h.radius||frame.surveyCovers?.(h))return false;
+  return inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r))&&!frame.reviewCourse?.(h,x,z);
 }

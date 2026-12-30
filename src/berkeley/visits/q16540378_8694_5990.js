@@ -91,7 +91,7 @@ function draw(T,root,slope){
       l+=w
     }
   }
- 
+
   for(let j=-9;j<65;j++){
     const y=.16*(j+.5),w=4.63-Math.max(0,y-8.96)*3.1
     const gap=y<3.68?.97:Math.sqrt(Math.max(0,.74**2-(y-7.61)**2))
