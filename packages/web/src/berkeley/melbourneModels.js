@@ -268,7 +268,9 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
     }
     case '1092465':{
       const ink='#171c24',glaze='#222934';
-      block(0,.035,0,2.77,.18,1.9,'#a5a59d');
+      // Keep the plinth top level while seating its downhill edge on Waterview Walk.
+      const drop=-Math.min(0,grade(-1.385,-.95),grade(-1.385,.95),grade(1.385,-.95),grade(1.385,.95));
+      block(0,.035-drop/2,0,2.77,.18+drop,1.9,'#a5a59d');
       oval(-.33,.98,0,.94,.91,.78,ink,.11,0,28);
       oval(.47,1.52,0,.54,.84,.61,glaze,.19,0,24);
       oval(.56,2.22,0,.67,.62,.61,ink,-.09,0,24);

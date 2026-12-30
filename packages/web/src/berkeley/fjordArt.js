@@ -31,7 +31,7 @@ export const fjordArt={
     mapPoint:"https://www.openstreetmap.org/way/394226457",approachSource:"https://www.openstreetmap.org/way/760079458",
     survey:"Height in the map record agrees with a local monument listing. Footprint follows the mapped quadrilateral. The figures and reliefs are simplified. The surrounding water feature and paving are outside the model. Arrival on a mapped path.",surveySource:"https://www.waymarking.com/waymarks/wmPE2Q_Seamens_Monument_Bergen_Norway",dimensionsSource:"https://www.openstreetmap.org/way/394226457",
     center:[60.3933325,5.32451065],view:[60.39321741,5.32441383],pitch:-0.136,
-    model:'fjord',height:7,radius:3.31,clearance:0,pose:[[-6.0111,5.2971,18.9062],[0.0,3.7943,0.0],40]
+    model:'fjord',height:7,radius:3.31,buildingFootprint:[4.62,4.62,-.467],clearance:0,pose:[[-6.0111,5.2971,18.9062],[0.0,3.7943,0.0],40]
   },
 
   'fjord-260884087':{

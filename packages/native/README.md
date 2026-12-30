@@ -1,5 +1,7 @@
 # World native releases
 
+This folder coordinates app builds and distribution. Find platform code in [mobile](../mobile/) and [desktop](../desktop/), and the shared Xcode project in [apple](../apple/). The [Windows packaging guide](windows/) covers the Microsoft Store build.
+
 World iOS, World macOS and World Android each have a device pipeline. They share the hosted game at https://world.aglit.ai/ and the application identifier `ai.aglit.aglitica`. The Mac app runs on Apple silicon and Intel Macs.
 
 1. Set the marketing version and each platform's next build number in [version.json](version.json). A platform-specific marketing version such as `iosVersion` overrides `version` when the stores are on different release schedules. Check the store first. Increase the number for each new upload. A change to this file queues checks for all three platforms.

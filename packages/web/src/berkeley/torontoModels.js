@@ -357,11 +357,14 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'toronto-magri-stecchi':{
       for(const s of sides){
-       foot(1.3*s,0,2,.66,1.86,stone);
+       const bottom=Math.min(grade(1.3*s,0)-.14,1.78);
+       B(1.3*s,(bottom+1.86)/2,0,2,1.86-bottom,.66,stone);
        for(const k of sides)B(1.3*s+k*.618,2.07,0,.764,.42,.66,pale);
-       B(1.3*s,2.53,0,2,.5,.66,stone);C(1.3*s,0,2,.66,3.3);
+       B(1.3*s,2.53,0,2,.5,.66,stone);C(1.3*s,0,2,.66,3.34);
       }
       B(0,3.06,0,4.6,.56,.68,pale);
+      // Bridge the pier contacts only at the height of the lintel.
+      C(0,0,.6,.68,3.34,0,2.78);
       D(0,.66,-.11,.24,1.01,iron,1,28);D(0,.66,.13,1.39,.109,bronze,.109,12);
       R([0,1.5,.66],[.53,1.3,.66],.055,iron);P(0,.66,.97,1.52);
       break;
