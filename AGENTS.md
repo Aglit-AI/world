@@ -7,7 +7,16 @@ Start with the [package map](README.md) and [source map](packages/web/src/README
 - Start with the [source map](packages/web/src/README.md). Search for the feature, building ID or a similar working example and follow its imports before adding a file.
 - Keep shared models in `src/characters/` or `src/pets/`, building parts in `src/buildings/architecture/` and player actions in `src/mechanics/`. Keep world rules under `src/worlds/<world>/`.
 - On Earth, put place-specific details in `regions/<country>/<place>/` under `src/worlds/earth/`. Keep tile visits in `districts/visits/` and shared district loading in `districts/`. See the [UC Berkeley walkthrough](packages/web/src/worlds/earth/regions/us/berkeley/README.md).
+- Follow the local layout. Group files by purpose when that helps independent owners. Use the [Earth directory](packages/web/src/worlds/earth/districts/README.md) to find callers and check the canonical Popular ID before adding a stop.
 - When two places need the same behavior, extract the common part into the closest shared folder. Pass in local data, update callers and import directly. For example, Berkeley and Stanford share [masonry](packages/web/src/buildings/architecture/masonry.js) while each campus defines its own facade dimensions.
+
+## Shared systems for every Earth site
+
+Keep each assignment in its own site module where possible. Check feature IDs, aliases, footprints and active ownership before starting. One writer owns each path. Send shared changes to the designated integrator with the site ID, module path and required registration. The integrator connects the caller and checks for duplicates. Keep generated indexes out of parallel edits.
+
+- **Art** — Look up the work in the [art library](packages/web/src/worlds/earth/districts/artLibrary.js) and [authored works](packages/web/src/worlds/earth/districts/publicArt.js). Reuse one artwork ID across geometry, credits, the map and Collections. Check that the placed work opens the correct record once.
+- **Water** — Use [World water](skills/world-district/SKILL.md#shared-water) for the scene, map, movement and effects. Query `G.sys.real.water.at(x,z)` in World metres. Extend missing coverage through the water owner. Avoid local water planes and independent depth tests.
+- **Species** — Resolve the taxon in the [catalogue](packages/web/tools/species.md). Reuse [wildlife](packages/web/src/wildlife/) and [Earth ecology](packages/web/src/worlds/earth/ecology/) for models, habitat and behavior. Keep the same identity in the field guide. Check local evidence and [population limits](skills/world-district/SKILL.md#local-wildlife-in-every-artist-pass) before placing animals or plants.
 
 ## Standing World Dev rollout rule
 
