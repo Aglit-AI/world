@@ -307,6 +307,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   if(worldLabels) worldLabels.style.visibility='hidden';
   G.focus=null;
 
+  G.focusChoices.length=0;G.pendingChoice=null;
   const bodies=catalog();
   const linked=link?.spawn||link?.route;
   if(linked&&!bodies.some(b=>b.id===linked.id))bodies.push(linked);
@@ -884,7 +885,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     // A visible loop is in front of the star. Prefer Examine over a new route.
     const feature=terrain.feature&&terrain.height<terrain.body.radius;
     const subject=local();
-    const inspect=(subject?.exoplanet||subject?.type)&&(!piloting||
+    const inspect=!feature&&(subject?.exoplanet||subject?.type)&&(!piloting||
       terrain.walking||((focus===subject||!focus&&terrain.body===subject)&&
         observer.distanceTo(position(subject,date))<(subject.type==='hole'?25:7)*subject.radius));
     nav.offer(!model||busy||flight||feature||inspect?null:piloting?focus:current,date);
@@ -895,9 +896,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       (!lookedAfterLanding||normal.set(0,0,-1).applyQuaternion(camera.quaternion).dot(terrain.up)>-.55);
     if(board.enabled){
       board.label=G.world.stable?.names?.[spacePet]||t('pets.bear','Galactic Bear');
-      G.focus=board;
+      if(!feature)G.focus=board;
     }
-    study.offer(camera,model&&(piloting||inspect)&&!busy&&!flight&&!nav.target,inspect?subject:null,factor);
+    study.offer(camera,model&&(piloting||inspect)&&!busy&&!flight&&!nav.target,inspect?subject:null,factor,
+      subject===current?model:manual.meshes.get(subject));
+    if(board.enabled&&feature&&G.focus?.kind==='observation'){
+      G.focusChoices.push(G.focus,board);
+    }
     if(air.active){
       if(air.render(renderer,world,eye,scene,camera,dt,date,bodies[1],pose,direct,current===bodies[0]?model:manual.meshes.get(bodies[0])))return;
     }else renderer.render(scene,camera);

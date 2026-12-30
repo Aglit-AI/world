@@ -229,18 +229,31 @@ export function remnant(body){
   const group=new T.Group(),hole=body.type==='hole';
   const core=new T.Mesh(new T.SphereGeometry(1,72,48),new T.MeshBasicMaterial({color:hole?0x02010b:0xeeffff}));
   group.add(core);
+  const study=group.userData.study={value:0};
   if(hole&&!body.binaryPeriod){
     // An illustrative accretion flow. No assumed spin or ray-traced metric.
     const disc=new T.Mesh(new T.RingGeometry(1.38,4.6,160,8),new T.ShaderMaterial({
-      side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{time:{value:0}},
-      vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec2 p;uniform float time;
+      side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{study,time:{value:0}},
+      vertexShader:`varying vec2 p;varying vec3 eye,center;
+        void main(){
+          p=position.xy;
+          vec4 v=modelViewMatrix*vec4(position,1.);
+          eye=v.xyz;
+          center=modelViewMatrix[3].xyz/length(modelViewMatrix[0].xyz);
+          gl_Position=projectionMatrix*v;
+        }`,
+      fragmentShader:`varying vec2 p;varying vec3 eye,center;uniform float time,study;
         void main(){
           float r=length(p), theta=atan(p.y,p.x);
           float a=theta-time/pow(r,1.5);
           float flow=sin(r*7.+2.*a+.68*sin(a*3.-r*2.));
           float bands=.76+.12*flow+.09*sin(r*31.+3.*a+flow)+.04*sin(90.*r-4.*a);
           vec3 c=mix(vec3(1.,.91,.61),vec3(.92,.24,.16),smoothstep(1.4,3.8,r));
+          vec3 ray=normalize(eye);
+          if(dot(ray,center)>0.)bands*=smoothstep(1.04,1.42,length(cross(ray,center)));
+          float stream=pow(max(0.,cos(3.*a+5.*r+.45*flow)),12.);
+          c+=vec3(.32,.28,.18)*stream;
+          if(study==3.)c=mix(c,vec3(.4,.88,1.),.72*stream+.18);
           gl_FragColor=vec4(c,bands*(1.-smoothstep(1.5,4.6,r))*(.78+.22*cos(theta)));
         }`
     }));
@@ -248,9 +261,47 @@ export function remnant(body){
       disc.onBeforeRender=()=>{disc.material.uniforms.time.value=performance.now()*.0007;};
     disc.rotation.set(1.29,.26,-.32);group.add(disc);
   }
+  // Draw the lensed far side on a shell. Ray distance in model radii
+  // keeps the ring concentric even when the viewer flies inside the shell.
+  if(hole){
+    const halo=new T.Mesh(new T.SphereGeometry(2.25,80,48),new T.ShaderMaterial({
+      side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      uniforms:{study,quiet:{value:!!body.binaryPeriod}},
+      vertexShader:`varying vec3 eye,center;
+        void main(){
+          vec4 v=modelViewMatrix*vec4(position,1.);
+          float scaleR=length(modelViewMatrix[0].xyz);
+          eye=v.xyz;
+          center=modelViewMatrix[3].xyz/scaleR;
+          gl_Position=projectionMatrix*v;
+        }`,
+      fragmentShader:`varying vec3 eye,center;
+        uniform float study;
+        uniform bool quiet;
+        void main(){
+          vec3 ray=normalize(eye);
+          if(dot(ray,center)<=0.)discard;
+          float r=length(cross(ray,center));
+          float w=max(.009,.7*fwidth(r));
+          float edge=exp(-abs(r-1.018)/w);
+          float ring=exp(-abs(r-1.135)/(w+.008));
+          float arc=exp(-abs(r-1.26)/.16);
+          float folds=.65+.35*cos(89.*r+3.*sin(18.*r));
+          vec3 amber=vec3(1.,.49,.16), ice=vec3(.36,.77,1.);
+          vec3 c=(quiet?ice*.32:amber)*(.36*arc*folds+.48*ring);
+          c+=vec3(1.,.89,.68)*edge;
+          if(study==1.)c+=ice*exp(-abs(r-1.018)/.07);
+          if(study==2.)c+=ice*(ring+arc*.52);
+          gl_FragColor=vec4(c,1.);
+        }`
+    }));
+    group.add(halo);
+    group.rotation.z=.37;
+    return group;
+  }
   const rim=new T.Mesh(new T.SphereGeometry(1.32,64,36),new T.ShaderMaterial({
     side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{tint:{value:new T.Color(body.binaryPeriod?0x625794:hole?0xffbc65:0x80caff)}},
+    uniforms:{tint:{value:new T.Color(0x80caff)}},
     vertexShader:'varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);d=abs(dot(normalize(normalMatrix*normal),normalize(p.xyz)));gl_Position=projectionMatrix*p;}',
     fragmentShader:'varying float d;uniform vec3 tint;void main(){gl_FragColor=vec4(tint,pow(d,4.)*5.);}'
   }));

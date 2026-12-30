@@ -2,8 +2,8 @@ import * as T from 'three';
 import {sceneTime} from '../berkeley/astronomy.js';
 import {LY,position} from './models.js';
 import {radiusOf} from './sky.js';
-import {photosphere} from './cloudDeck.js';
-import {hasSurface} from './surface.js';
+import {photosphere,envelope} from './cloudDeck.js';
+import {hasSurface,hasGround} from './surface.js';
 import {advance} from './vehicle.js';
 import {distanceKm} from '../distance.js';
 import {t,number} from '../i18n.js';
@@ -19,6 +19,7 @@ function clearance(b){
   if(!r)return .001*LY;
   if(b.type==='hole')return 8*r;
   if(photosphere(b))return Math.min(50,r*.015);
+  if(hasGround(b)&&!envelope(b))return 0;
   return T.MathUtils.clamp(r*.001,.35,4);
 }
 
@@ -51,7 +52,7 @@ export function navigation(G,observer,terrain,signal,label,activate,limit,veloci
     if(G.mode!=='play'||G.uiHold||terrain.walking)return clear();
     if(route)body=route.body;
     else if(!body||body.pin||body===alongside||
-      range(body,date)<=Math.max(.002,clearance(body)*.025))return clear();
+      range(body,date)<=(clearance(body)?Math.max(.002,clearance(body)*.025):.00005))return clear();
     candidate=body;
     action.enabled=true;
     action.label=route?'':label(body);
@@ -133,7 +134,7 @@ export function navigation(G,observer,terrain,signal,label,activate,limit,veloci
       // The angle subtended by the sphere grows fastest near its surface.
       // Integrate the change at the actual clearance, in the moving frame.
       // Offset the endpoint along the sphere instead of rotating the camera.
-      const angle=h=>.9*Math.asin(radius/(radius+stop+h))+
+      const angle=h=>.9*Math.asin(radius/(radius+Math.max(stop,.35)+h))+
         extra*T.MathUtils.smoothstep(1-h/leg.km,0,1);
       // Do not convert relief corrections into sideways thrust. A ridge
       // changes the vertical clearance, not the angular flight schedule.
@@ -159,8 +160,11 @@ export function navigation(G,observer,terrain,signal,label,activate,limit,veloci
       alongside=b;
       offset.subVectors(observer,position(b,date));
     }
-    if(terrain.walking){cancel();return;}
+    if(terrain.walking){releaseBoost=!!G.intent.boost;cancel();return;}
     if(!route.arriving)return;
+    // A final sideways step can cross a downslope. Keep descending
+    // against the live height field until surface.finish takes over.
+    if(!clearance(b)&&terrain.body===b&&terrain.height>.00005)return;
     releaseBoost=!!G.intent.boost;
     velocity.setScalar(0);
     route=null;
