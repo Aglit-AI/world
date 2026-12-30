@@ -18,14 +18,18 @@ Search for the returned ID in source. For a building, check [visitIndex.js](visi
 
 ## Find or add local content
 
-Under `regions/<country>/<place>/`, use only the folders a place needs. Older sites can have files directly in the region or district directory. Follow the existing caller before creating another definition. See [UC Berkeley](../regions/us/berkeley/README.md) for an example.
+The folder names below are optional examples under `regions/<country>/<place>/`. Follow the [shared systems and ownership rules](../../../../../../AGENTS.md#shared-systems-for-every-earth-site). Older sites can have files directly in the region or district directory. Follow the existing caller before creating another definition. See [UC Berkeley](../regions/us/berkeley/README.md) for an example.
 
-| Local folder | What belongs there | Existing shared code and entry points |
+| Example folder | What belongs there | Existing shared code and entry points |
 | --- | --- | --- |
 | `npcs/` | Named residents, hosts, schedules and routes | [Character models](../../../characters/folk/), [street residents](residents.js), [students](students.js) and [visitors](visitors.js). Localized art dialogue lives in [locales](../../../locales/en/artVisitors/). |
 | `art/` | A specific mural, sculpture or installation | [Public art](publicArt.js), [geometry](artGeometry.js), [journal](../../../journal/artCollection.js) and [art index](../../../../assets/art-index/). |
 | `buildings/` | Site-specific facades, entrances and rooms | [Architecture](../../../buildings/architecture/) and tile visits |
 | `landmarks/` | Plazas, monuments and other outdoor features | [Popular destinations](popularAreas.js) and [arrival handling](arrivals.js) |
+
+For mapped water, [inlandWater.js](inlandWater.js) supplies the shared Water object through [real.js](real.js). Use [water details](../water/) for visual treatment. A missing column and a column with unknown depth are distinct.
+
+For local species, check [native species](../../../wildlife/nativeSpecies.js), [plant identity](../ecology/plantIdentity.js) and [population](population.js) before adding a model or spawn. Keep local habitat details in the site and share the taxon and discovery record across locations.
 
 ## Starting location
 
