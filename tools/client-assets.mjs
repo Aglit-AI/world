@@ -37,11 +37,13 @@ export function staticUpload(versions, current, count) {
   const omit = new Set(), rules = [], probes = [];
   const previous = [...versions.keys()].find(key => key !== current);
   if (previous && count > 20000) {
-    for (const family of ['life-', 'cube-', 'sea-', 'alias-', 'zone-', 'marine-', 'field-', 'names-', 'ref-']) {
-      const stem = 'assets/species/' + family;
+    const stems = ['life-', 'cube-', 'sea-', 'alias-', 'zone-', 'marine-', 'field-', 'names-', 'ref-']
+      .map(family => 'assets/species/' + family);
+    stems.push('src/berkeley/heightGrid/', 'assets/art-index/outlines/');
+    for (const stem of stems) {
       const group = key => versions.get(key).filter(f => f.name.startsWith(stem));
       const a = group(current), b = group(previous);
-      if (!a.length || a.length !== b.length ||
+      if (!a.length || a.length !== b.length || a.some(file => /\.m?js$/i.test(file.name)) ||
           a.some((file, i) => file.name !== b[i].name || file.digest !== b[i].digest)) continue;
       rules.push(previous + '/' + stem + '* ' + current + '/' + stem + ':splat 200');
       for (const file of b) omit.add(previous.slice(1) + '/' + file.name);
