@@ -15,7 +15,7 @@ import {preserveTreeFits,formerHighway,bikeParking,sunsetSites,sloatStops,duneCo
 import {gilmanShore} from './gilmanShore.js';
 import {popularTile} from './popularGeography.js';
 import {requestPaint,attachPaint} from './roofArchive.js';
-import {campusGrounds} from '../regions/us/berkeley/campusGrounds.js';
+import {campusGrounds} from './campusGrounds.js';
 import {puma,pumaTrees} from './tiputini.js';
 import {snowClimate} from './snowClimate.js';
 import {mountainCover,mountainFeatures} from './mountainViews.js';

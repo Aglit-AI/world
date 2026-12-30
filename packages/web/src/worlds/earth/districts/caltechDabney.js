@@ -4,7 +4,7 @@
 import {gardenSite,gardenSurfaces} from './caltechGarden.js';
 import {gardenBoundary} from './caltechGardenBounds.js';
 import {box as solid} from '../../../mechanics/climb/solids.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 
 export const gardenAxis=4061,gardenPitch=6.73;
 // April 2026 accessibility sheet, west wing. Symbols locate a bay,

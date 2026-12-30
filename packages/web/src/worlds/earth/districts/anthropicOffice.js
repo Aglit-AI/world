@@ -13,7 +13,7 @@ import {finishBatch,entrancePaving} from './sfOfficePanes.js';
 import {pierpointSpans,firstRise,officeRise} from './pierpointSpans.js';
 import {gatehouse} from './gatehouse.js';
 import {round,box as solid} from '../../../mechanics/climb/solids.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {winding} from './shops.js';
 
 // Mission Bay, Pierpoint Lane. Placement uses the named OpenStreetMap POI

@@ -6,7 +6,7 @@
 // https://missionlocal.org/wp-content/uploads/2022/05/InsiderGuide_Arizmendi.jpg
 // Meter context: https://missionlocal.org/wp-content/uploads/2020/03/IMG_6391-e1584913288188.jpg
 // Bay division, colours, relief, door widths and sidewalk offsets estimated.
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {winding} from './shops.js';
 
 const name='Arizmendi Bakery';

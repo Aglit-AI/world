@@ -2,7 +2,7 @@
 // and April 2026 access sheet. The west lift serves stage access, not a
 // wheelchair transfer into the house. Do not create a ticket office.
 import {panelMount} from './caltechPanel.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {LANTERN} from '../../../characters/look/palette.js';
 
 export const ramoSouth=[4064,1264],baxterWest=[4034+118/183,1146];

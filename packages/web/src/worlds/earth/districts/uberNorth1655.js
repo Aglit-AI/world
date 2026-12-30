@@ -1,7 +1,7 @@
 // Chase Center NORTH office tower, 1655 Third. Separate from the two
 // SHoP buildings north of Warriors Way. OFM 14/2621/6333, visible 44 m
 // part only. Never claim the hidden parent, arena or retail podium.
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {finishBatch} from './sfOfficePanes.js';
 
 const corners=[[81.77,-55.32],[35.5,-52.02],[30.31,-52.96],[25.12,-56.74],

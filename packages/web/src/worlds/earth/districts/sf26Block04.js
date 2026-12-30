@@ -8,7 +8,7 @@
 // https://cdn3.localdatacdn.com/ca/san-francisco/5628571/original/jHh7WEdvCu.jpg
 // Red window surrounds, hinged panels, service ledge and bulb-edged blade.
 // Elevation, door offset, blade placement and paving are estimates.
-import {surface} from '../regions/us/berkeley/campusMasonry.js'
+import {surface} from '../../../buildings/architecture/masonry.js'
 import {winding} from './shops.js'
 
 const id='sf26-04-teeth-2323'

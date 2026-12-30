@@ -4,7 +4,7 @@ import {parkedEntry} from './uscDoor.js';
 import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {wallDetail} from '../../../buildings/architecture/wallDetail.js';
 
 const brick='#b9745b',stone='#ecd7b6',frameColor='#9d947f';

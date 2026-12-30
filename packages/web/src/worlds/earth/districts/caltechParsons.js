@@ -2,7 +2,7 @@
 // President's Office contact photograph. The stairs are public-facing,
 // the iron gate remains closed. No inferred administrative circulation.
 import {panelMount} from './caltechPanel.js';
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {box as solid} from '../../../mechanics/climb/solids.js';
 import {LANTERN} from '../../../characters/look/palette.js';
 const stone='#c7b696',cream='#e2d7bb',dark='#3e3834',shade='#a99474';

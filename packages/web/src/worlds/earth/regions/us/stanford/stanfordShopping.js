@@ -7,7 +7,7 @@
 // https://www.architectmagazine.com/project-gallery/apple-store-stanford_o/
 // Heights, partitions, displays and door positions are visual estimates.
 import {pavilion,appleRoom} from './stanfordApple.js';
-import {surface} from '../berkeley/campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 
 const milk='#f7efe1',sand='#dcc6a7',silver='#cfdbdf',slate='#33424a',wood='#986044',oak='#deb076';
 const sea='#99c3c7',bronze='#66514a',night='#27333d';

@@ -8,7 +8,7 @@
 import {arcade,royceFront,royceStairs} from './royceArcade.js';
 import {box as courtBox,round as courtRound} from '../../../../../mechanics/climb/solids.js';
 import {LANTERN} from '../../../../../characters/look/palette.js';
-import {surface} from '../berkeley/campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 import {bovardWindows,bovardLanterns} from '../../../districts/bovardWindows.js';
 
 const pale='#f4d8a8',trim='#d7ac7e',sill='#875445',glass='#354253',tile='#ab4b36';

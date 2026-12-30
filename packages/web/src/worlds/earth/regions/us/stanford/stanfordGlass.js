@@ -1,4 +1,4 @@
-import {surface} from '../berkeley/campusMasonry.js';
+import {surface} from '../../../../../buildings/architecture/masonry.js';
 
 // Stanford 01-500. Match paired Quad sash and upper lights in Siegel's
 // History Corner (2019) and Margaret Jacks (2023) studies. The rectangular

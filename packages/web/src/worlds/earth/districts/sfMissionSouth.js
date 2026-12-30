@@ -6,7 +6,7 @@
 // Bay widths, colour, relief and heights are artistic estimates. The new
 // festival illustration is not a reproduction of Loarca, Villamor and
 // Miller-Kusz's Spirit of the Arts. No collectible or artwork ID implied.
-import {surface} from '../regions/us/berkeley/campusMasonry.js';
+import {surface} from '../../../buildings/architecture/masonry.js';
 import {winding} from './shops.js';
 import {box as solid} from '../../../mechanics/climb/solids.js';
 
