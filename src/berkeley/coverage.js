@@ -1,3 +1,5 @@
+import {roofTiles} from './roofTiles.js';
+import {undergroundName} from './campusMap.js';
 import {t} from '../i18n.js';
 import {buildingWays} from './footprints.js';
 import {N} from './projection.js';
@@ -373,4 +375,186 @@ export function coveragePanel(el,read){
   el.ontoggle=()=>{clearTimeout(timer);render()};
   window.addEventListener('hashchange',stop);
   return stop;
+}
+
+
+// The renderer works on fitted copies. Join by identical ring collection
+// on the successful mount, never a nearby centroid, name or atlas pin.
+export const captureCoverage=typeof location!=='undefined'&&
+  new URLSearchParams(location.search).get('dev')==='1';
+const drawnScopes=captureCoverage?new WeakMap():null,mappedScopes=captureCoverage?new WeakMap():null;
+function roomDoor(d){
+  return d&&Number.isFinite(d.normal)&&Number.isFinite(d.y)&&
+    (typeof d.campusRoom?.create==='function'||d.officeLobby&&typeof d.createLobby==='function'||
+     d.id==='cal-south-main'&&d.southRoom||d.id==='cal-mclaughlin-main'&&d.gladePair||
+     d.id==='cal-durant-west'&&d.durantLeaf);
+}
+function roomBinding(b){
+  const art=b.campusArt;
+  return typeof art?.mapAt==='function'&&(typeof art.interior==='function'||art.entryId||art.tickEntry)||
+    b.interiorDoors?.some?.(roomDoor)||b.doors?.some?.(roomDoor);
+}
+export function recordFootprint(group,b,wall,roof,fittings){
+  // Three component grades and a binding flag. Never retain fitted shells.
+  const code=wall+10*roof+100*fittings+(roomBinding(b)?1000:0);
+  if(!code)return;
+  let scopes=drawnScopes.get(group);
+  if(!scopes)drawnScopes.set(group,scopes=new Map());
+  scopes.set(b.rim,code);
+}
+export function bindFootprint(group,b){
+  const code=drawnScopes.get(group)?.get(b.rim);
+  if(code)mappedScopes.set(b,code);
+  else mappedScopes.delete(b);
+}
+function campusBinding(b){
+  if(b.entry?.id==='cal-doe-main'&&Number.isFinite(b.landing))return true;
+  if(b.campusArt?.id===61&&b.name==='Zellerbach Playhouse')return true;
+  return b.doors?.some?.(d=>d&&Number.isFinite(d.normal)&&(
+    d.id==='cal-sather-north'||d.id==='cal-vlsb-north'||d.id==='cal-hmmb-south'||
+    d.primary&&(b.name==='Moffitt Undergraduate Library'||b.name==='Bancroft Library'||
+      b.name==='Wheeler Hall'||d.id==='campus-slot-11'&&b.name==='C V Starr East Asian Library')));
+}
+export function footprintCoverage(b){
+  const code=mappedScopes?.get(b)||0;
+  const wallTier=code%10||null,roofTier=Math.floor(code/10)%10||null,
+    fittingsTier=Math.floor(code/100)%10||null;
+  const interiorStatus=code>=1000||roomBinding(b)||campusBinding(b)?'modeled':null;
+  let coverageTier=null,coverageScope=null;
+  if(wallTier){coverageTier=wallTier;coverageScope='wall finish'}
+  if(roofTier&&(coverageTier==null||roofTier<coverageTier)){
+    coverageTier=roofTier;coverageScope='roof colour';
+  }
+  if(fittingsTier&&(coverageTier==null||fittingsTier<coverageTier)){
+    coverageTier=fittingsTier;coverageScope='roof fittings';
+  }
+  // Davis west only. ODAC west and Engineering south photographs.
+  // Require the fitted threshold and its registered room, not the name alone.
+  if(b.campusArt?.entryId==='cal-davis-west'&&b.name==='Davis Hall'&&
+     b.doors?.some?.(d=>d?.id==='cal-davis-west'&&d.primary&&d.floorId==='3'&&
+        d.glazedEntry&&typeof d.campusRoom?.create==='function'&&roomDoor(d))){
+    coverageTier=1;coverageScope='west entrance';
+  }
+  // No implicit promotion for artwork, map callbacks or completed assignments.
+  // No revision-bound whole-building approval is available on these models.
+  return {coverageTier,coverageScope,interiorStatus,wallTier,roofTier,fittingsTier};
+}
+
+// Dev only. Fractions of projected map area under observed outlines by
+// strongest component. The last slot is ungraded. Empty space is unassessed.
+export function areaCoverage(cx,cy,scale,w,h,sources){
+  const blank=()=>[0,0,0,0,0,0],shares=blank(),cells=[],roofSamples=[];
+  const result={cells,shares,roofSamples,incomplete:false};
+  if(!captureCoverage||!(w>0&&h>0&&scale>0)||!Number.isFinite(cx+cy+w+h+scale))return result;
+  const wrap=x=>x-Math.round(x);
+  // Archive availability alone contributes no graded area.
+  for(const key of roofTiles){
+    const size=scale/N,x=w/2+wrap((Math.floor(key/N)+.5)/N-cx)*scale-size/2,
+      y=h/2+((key%N)/N-cy)*scale;
+    if(x<w&&x+size>0&&y<h&&y+size>0)roofSamples.push({x,y,w:size,h:size});
+  }
+  const frame=sources.get('street')?.[1]??sources.get('campus')?.[1];
+  if(!frame?.span)return result;
+  const px=scale/(N*frame.span),edge=128*px,pitch=2*px;
+  const ox=w/2+wrap(frame.ox/N-cx)*scale,oy=h/2+(frame.oz/N-cy)*scale;
+  if(!Number.isFinite(ox+oy+edge)||edge<=0)return result;
+  // Integrate horizontal intervals at the midpoint of each 2 m strip.
+  // Parity preserves holes. Sweep only occupied rows, even at global zoom.
+  const rows=new Map(),bins=new Map();
+  let vertices=0,work=0,events=0,records=0;
+  // Only explicit fitted surface polygons on an accepted live model.
+  // A path cannot lend its evidence to its host or any adjacent parcel.
+  const areaGrade=Symbol();
+  function* shapes(houses){
+    for(const b of houses){
+      yield b;
+      const art=b?.campusArt;
+      if(typeof art?.coverageAreas!=='function')continue;
+      for(const patch of art.coverageAreas()){
+        if(!patch?.rim?.[0]?.length||!patch.scope||!patch.revision||!patch.rule)continue;
+        yield {rim:patch.rim,[areaGrade]:patch.coverageTier===3?3:5};
+      }
+    }
+  }
+  outer:for(const [houses,f] of sources.values()){
+    if(!houses?.length||!f?.span)continue;
+    const unit=scale/(N*f.span);
+    for(const b of shapes(houses)){
+      if(++records>24000){result.incomplete=true;break outer}
+      if(!b?.rim?.[0]?.length||undergroundName(b.name))continue;
+      const u=b.rim[0][0][0],anchor=w/2+wrap(f.ox/N+u/(N*f.span)-cx)*scale-u*unit;
+      const top=h/2+(f.oz/N-cy)*scale;
+      let l=Infinity,t=Infinity,r=-Infinity,d=-Infinity,n=0;
+      for(const ring of b.rim){
+        n+=ring.length;
+        if(vertices+n>280000){result.incomplete=true;break outer}
+        for(const [x,z] of ring){
+          if(x<l)l=x;if(x>r)r=x;if(z<t)t=z;if(z>d)d=z;
+        }
+      }
+      vertices+=n;
+      if(anchor+l*unit>=w||anchor+r*unit<=0||top+t*unit>=h||top+d*unit<=0)continue;
+      const start=Math.floor((Math.max(0,top+t*unit)-oy)/pitch);
+      const end=Math.ceil((Math.min(h,top+d*unit)-oy)/pitch);
+      if(!Number.isFinite(start+end)||end<=start)continue;
+      work+=n*(end-start);
+      if(work>2500000){result.incomplete=true;break outer}
+      const grade=b[areaGrade]??footprintCoverage(b).coverageTier??5,cuts=[];
+      for(let j=start;j<end;j++){
+        const y0=Math.max(0,oy+j*pitch),y1=Math.min(h,oy+(j+1)*pitch);
+        const z=((y0+y1)/2-top)/unit;
+        cuts.length=0;
+        for(const ring of b.rim){
+          let a=ring[ring.length-1];
+          for(const q of ring){
+            if((a[1]>z)!==(q[1]>z))cuts.push(anchor+(a[0]+(z-a[1])*(q[0]-a[0])/(q[1]-a[1]))*unit);
+            a=q;
+          }
+        }
+        cuts.sort((a,b)=>a-b);
+        for(let i=1;i<cuts.length;i+=2){
+          const x0=Math.max(0,cuts[i-1]),x1=Math.min(w,cuts[i]);
+          if(!(x1>x0))continue;
+          if(++events>80000){result.incomplete=true;break outer}
+          let row=rows.get(j);
+          if(!row)rows.set(j,row=[]);
+          row.push([x0,grade,1],[x1,grade,-1]);
+        }
+      }
+    }
+  }
+  let pieces=0;
+  for(const [j,row] of rows){
+    const band=Math.floor(j/64),y=Math.max(0,oy+band*edge),bottom=Math.min(h,oy+(band+1)*edge);
+    const dy=Math.min(h,oy+(j+1)*pitch)-Math.max(0,oy+j*pitch);
+    const active=blank();
+    let previous=0;
+    row.sort((a,b)=>a[0]-b[0]);
+    for(const [x,g,delta] of row){
+      if(x>previous){
+        const grade=active.findIndex(v=>v>0);
+        if(grade>=0){
+          const end=Math.ceil((x-ox)/edge);
+          for(let col=Math.floor((previous-ox)/edge);col<end;col++){
+            if(++pieces>160000){result.incomplete=true;return result}
+            const left=Math.max(0,ox+col*edge),right=Math.min(w,ox+(col+1)*edge);
+            const dx=Math.min(right,x)-Math.max(left,previous);
+            if(!(dx>0&&dy>0&&right>left&&bottom>y))continue;
+            const key=band+':'+col;
+            let cell=bins.get(key);
+            if(!cell){
+              if(cells.length>=4096){result.incomplete=true;return result}
+              cell={x:left,y,w:right-left,h:bottom-y,shares:blank()};
+              bins.set(key,cell);cells.push(cell);
+            }
+            const area=dx*dy;
+            shares[grade]+=area/(w*h);
+            cell.shares[grade]+=area/(cell.w*cell.h);
+          }
+        }
+      }
+      active[g]+=delta;previous=x;
+    }
+  }
+  return result;
 }

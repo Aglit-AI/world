@@ -136,6 +136,19 @@ function thirdWalk(id,name,offset,color,message,phase=1){
     '#39302e',color,[phase%2?'satchel':'backpack'],message),walk:[8,.53,1.06,phase]};
 }
 export const visitorGroups=[
+  // Fictional shift and sketch walk in Piazza della Cisterna. Offsets in the
+  // same survey frame as w182503880. Gelato counter post at local (-1.04,-4.96).
+  {place:'Piazza della Cisterna',lat:43.4678131,lon:11.04293975,
+    building:'w182503880',people:[
+      {...guide('cisterna_livia','Livia',t('cisterna.counter','Gelato server'),30.48,56.118,'F',1.64,
+        '#c99472','bun','#382824','#785581',[],
+        t('cisterna.saffron','See the golden flecks? We use saffron grown here in San Gimignano.')),
+        floorBuilding:'w182503880',floorId:'PT',facing:1.387,trim:'#e2c7db'},
+      {...guide('cisterna_elio','Elio',t('cisterna.sketcher','Sketchbook artist'),42.7,44.6,'M',1.74,
+        '#cca583','curly','#53352b','#807343',['satchel'],
+        t('cisterna.arcades','I count the little arches under the roof before I draw the windows.')),
+        walk:[6,.54,.88,2.4]}
+    ]},
   ...[
     [37.768182,-122.3890658,"Chase Center","Dara","Finn","Zia"],
     [37.7666639,-122.388884,"16th Street","Val","Ira","Rae"],

@@ -260,32 +260,58 @@ function southWalk(ground,coarse){
     });
     for(let j=1;j<edge.length;j++){
       const [x,z,n,m]=edge[j-1],[p,q,u,v]=edge[j],length=Math.hypot(p-x,q-z);
-      const count=Math.ceil(length/(width>6?(coarse?1.7:.95):(coarse?1:.55)));
-      function band(low,high,cols,dy,tone,skip){
-        const start=pos.length/3;
-        for(let i=0;i<=count;i++){
-          const t=i/count;
-          for(let h=0;h<=cols;h++){
-            const d=low+(high-low)*h/cols,px=x+(p-x)*t+d*(n+(u-n)*t),pz=z+(q-z)*t+d*(m+(v-m)*t);
-            const [e,r]=world([px,pz]);
-            const y=ground(e,r),join=width>6?Math.max(0,(px+61.5)/5):Math.max(0,(px+49.5)/8);
-            // The legacy footway spans the hillside with broader triangles.
-            // Feather extra clearance into the diagonal, away from both joins.
-            const lift=width>6?0:.064*Math.min(1,Math.max(0,(pz-105)/12),Math.max(0,(-px-50)/10));
-            pos.push(e,y+dy+lift+join*((width>6?plazaTop:gardenTop)+.014-y-.1),r);
-            color.setHex(tone).multiplyScalar(.98+.02*Math.sin(17*i+3*h));
-            rgb.push(color.r,color.g,color.b);
-            if(i&&h&&!(skip&&skip(px,pz))){
-              const k=start+i*(cols+1)+h;
-              idx.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
-            }
+      const broad=width>6,w=width/2;
+      // The branch centreline starts inside the 8.15 m walk. Cut the
+      // narrower paving back to its actual junction on the downhill side.
+      const start=!broad&&j===1?(103.54-z)/(q-z):0;
+      const count=Math.ceil(length*(1-start)/(coarse?1.6:.78));
+      const cols=broad?8:5;
+      function sample(t,d){
+        const px=x+(p-x)*t+d*(n+(u-n)*t);
+        let pz=z+(q-z)*t+d*(m+(v-m)*t);
+        if(!broad&&j===1){
+          const lip=100.4+(px+56.5)*2.52/162.5+4.075;
+          pz=Math.max(lip-.04,pz);
+        }
+        const [e,r]=world([px,pz]),y=ground(e,r);
+        const join=Math.max(0,Math.min(1,broad?(px+61.5)/5:(px+49.5)/8));
+        const lift=broad?0:.064*Math.min(1,Math.max(0,(pz-105)/12),Math.max(0,(-px-50)/10));
+        const surface=y+.10+lift+(broad?0:.008*Math.min(1,Math.max(0,pz-103.5)));
+        return [e,surface+join*((broad?plazaTop:gardenTop)+.014-surface),r,px,pz];
+      }
+      function panel(a,b,c,d,col,scale=1,dy=0,drop=0){
+        const k=pos.length/3;
+        color.setHex(col).multiplyScalar(scale);
+        for(const [point,offset] of [[a,dy],[b,dy],[c,dy-drop],[d,dy-drop]]){
+          pos.push(point[0],point[1]+offset,point[2]);
+          rgb.push(color.r,color.g,color.b);
+        }
+        idx.push(k,k+3,k+1,k+1,k+3,k+2);
+      }
+      // Reuse both sides of each sampled cross section down the fall.
+      // Keep the stone edge open at the fork and the surveyed veranda.
+      let last;
+      for(let i=0;i<=count;i++){
+        const t=start+(1-start)*i/count;
+        const row=Array.from({length:cols+1},(_,k)=>sample(t,-w+2*w*k/cols));
+        if(i){
+          for(let k=0;k<cols;k++){
+            const edge=k===0||k===cols-1;
+            const tone=broad?(edge?0x898886:0x858482):(edge?0xafa999:0xb8b3a9);
+            panel(last[k],row[k],row[k+1],last[k+1],tone,.99+.045*Math.sin(i*13+k*7+j));
+          }
+          for(const side of [-1,1]){
+            const a=last[side<0?0:cols],b=row[side<0?0:cols];
+            const mid=(a[3]+b[3])/2;
+            if(broad?(side<0&&mid> -112.6&&mid< -106.5)||(side>0&&mid> -136.5&&mid< -121.5):a[4]<104)continue;
+            const prev=t-(1-start)/count;
+            const l=sample(prev,side*(w-.23)),r=sample(t,side*(w-.23));
+            panel(l,r,b,a,0xd9d4c7,i%2?.98:1,.036);
+            panel(l,r,r,l,0xb7b2a7,1,.036,.04);
+            panel(a,b,b,a,0x928d80,1,.036,.34);
           }
         }
-      }
-      const w=width/2;
-      band(-w,w,Math.ceil(width),width>6?.10:.108,width>6?0x858482:0xada99e);
-      for(const d of [-w,w]){
-        band(d-.13,d+.13,1,.136,0xd9d4c7,(px,pz)=>width>6?(d<0&&px> -112.6&&px< -107)||(d>0&&px> -136&&px< -122):pz<104);
+        last=row;
       }
     }
   }
@@ -706,7 +732,7 @@ export function sculpt(plan,coarse){
   }
   // Continuous dressed stone across the court and the two lower runs.
   // The faces turn over a bevel. Keep every walkable box at its old grade.
-  function cutFlight(x,z,y,width,depth,rise,row){
+  function cutFlight(x,z,y,width,depth,rise,row,cross=false){
     const edge=z+depth/2,back=edge-depth;
     const section=[[back,y+.003],[edge-.027,y+.003],[edge+.009,y-.024],
       [edge+.009,y-.045],[edge+.003,y-.049],[edge+.003,y-rise+.002]];
@@ -721,7 +747,8 @@ export function sculpt(plan,coarse){
         const col=k===0?tone:k===1?0xe5dfd2:k===2?0xb3a99a:k===3?0x796f63:tone-0x171717;
         const a=p.length/3;
         for(const [u,v] of [section[k],section[k+1]])
-          p.push(l+.008,v,u,r-.008,v,u);
+          if(cross)p.push(-u,v,l+.008,-u,v,r-.008);
+          else p.push(l+.008,v,u,r-.008,v,u);
         idx.push(a,a+2,a+1,a+1,a+2,a+3);
         const rgb=new T.Color(col);
         for(let i=0;i<4;i++)colors.push(rgb.r,rgb.g,rgb.b);
@@ -1094,13 +1121,36 @@ export function sculpt(plan,coarse){
     const x=(a+b)*.5,d=b-a;
     const road=kind==='road',step=kind==='step',ramp=kind==='slope';
     const tone=road?0x817f7b:ramp?0x96938e:step?0xddd7c9:0xc9c2b5;
-    slab(x,h-1.38,z,d,2.76,w,tone);
+    slab(x,h-1.38-(ramp?.045:0),z,d,2.76,w,tone);
     blocks.push([x,z,d,w,h]);
     if(road)continue;
-    if(!ramp){
-      slab(a+.018,h-.021,z,.04,.044,w,0xa59d8d);
-      if(!coarse)for(let i=-3;i<=3;i++)
-        slab(x,h+.002,z+2.04*i+(Math.round(h/.16)%2)*.4,d,.004,.014,0xa19a8e);
+    if(step){
+      // Rotate the already fitted granite units onto the cross-axis.
+      cutFlight(z,-x,h,w-.44,d,.16,Math.round((h+14.08)/.16),true);
+    }else if(ramp){
+      // A continuous incline over the 36 existing 8 cm collision
+      // increments. The finish never goes below its support.
+      const low=h-.036,high=h+.044,n=7;
+      for(let k=0;k<n;k++){
+        const l=z-w/2+.22+k*(w-.44)/n,r=l+(w-.44)/n;
+        const p=[a,low,l+.009,a,low,r-.009,b,high,r-.009,b,high,l+.009];
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+        g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
+        add(g,[0xb1aca1,0xb5b0a6,0xbab4ab][(k+Math.floor((a+129)/3))%3]);
+      }
+    }else{
+      // Paved pauses, including the street foot and upper turning pad.
+      const courses=Math.max(1,Math.round(d/1.16));
+      for(let row=0;row<courses;row++){
+        const dx=d/courses,cx=a+(row+.5)*dx;
+        const span=w-(kind==='landing'?.44:0),n=Math.ceil(span/2.1)+row%2;
+        for(let k=0;k<n;k++){
+          const cz=z-span/2+(k+.5)*span/n;
+          slab(cx,h+.005,cz,dx-.015,.01,span/n-.016,
+            [0xc4bdb1,0xd2cbbf,0xcac3b8][(k+row)%3]);
+        }
+      }
     }
     for(const side of [-1,1]){
       if(kind!=='foot'&&kind!=='top')slab(x,h+.025,z+side*(w/2-.11),d,.05,.22,pale);
@@ -1117,16 +1167,30 @@ export function sculpt(plan,coarse){
   for(const side of [-1,1]){
     for(let i=0;i<5;i++){
       const x=-197.4+i*7.38,z=-21.5+side*11.58,h=museumSurface(x,-21.5);
+      // The five pairs occupy the original alternating bands. A clipped
+      // broadleaf crown with visible trunk forks and a continuous skirt.
       const r=2.31+.17*Math.sin(5*i+side);
       stem([x,h-.18,z],[x,h+2.6,z],.215,.12,0x5a4736,8);
       blocks.push([x,z,.38,.38,h+2.6]);
       for(let j=0;j<6;j++){
-        const t=j*Math.PI/3+.13*i;
-        const dx=Math.cos(t)*.49*r,dz=Math.sin(t)*.49*r;
-        stem([x,h+1.22,z],[x+dx,h+2.85,z+dz],.09,.04,0x624a34,6);
-        oval(x+dx,h+2.97+.16*Math.cos(j+i),z+dz,r*.61,1.59,r*.59,[0x365b38,0x486b39,0x47633a][(i+j)%3],coarse?6:10);
+        const t=j*Math.PI/3+.13*i,dx=Math.cos(t),dz=Math.sin(t);
+        const joint=[x+dx*.54,h+1.94,z+dz*.54];
+        stem([x,h+1.22,z],joint,.103,.072,0x624a34,7);
+        for(const turn of [-.35,.35])
+          stem(joint,[x+1.52*Math.cos(t+turn),h+2.65,z+1.52*Math.sin(t+turn)],.071,.028,0x725840,5);
       }
-      oval(x,h+3.63,z,r*.77,1.46,r*.79,0x52753d,coarse?7:12);
+      skin([[x,h+1.83,z,r*.41,r*.38],[x,h+2.27,z,r*.86,r*.78,.028],
+        [x,h+3.24,z,r,r*.96,.032],[x,h+4.25,z,r*.79,r*.74,.031],
+        [x,h+4.91,z,r*.36,r*.39]],0x3b6038,coarse?12:20);
+      for(let j=0;j<18;j++){
+        const a=j*2.4+.43*i,dy=j/17*2-1,reach=.81*r*Math.sqrt(1-dy*dy);
+        const u=x+reach*Math.cos(a),v=z+reach*Math.sin(a),y=h+3.42+dy*1.29;
+        oval(u,y,v,.69,.61,.62,[0x486d39,0x567744,0x45683c][j%3],coarse?6:8);
+        if(!coarse)for(let k=0;k<7;k++){
+          const angle=a+(k-3)*.23;
+          bud(u+.65*Math.cos(angle),y+.18*Math.sin(k*3),v+.60*Math.sin(angle),.066,.024,.043,0x74904b);
+        }
+      }
     }
   }
   // 12 Aug 2025 side approach, embassy photo W020250812531194291932.
@@ -1139,13 +1203,33 @@ export function sculpt(plan,coarse){
         g.computeVertexNormals();
         add(g.translate(x,0,(start+end)/2),tone);
       }
-      bankStrip(-82.5+sign*4,2.68,4.5,.075,0x637d3e);
+      // The entrance beds share the stair footing. Separate the
+      // retaining stone from the sloping turf instead of green walls.
+      bankStrip(-82.5+sign*4,2.68,4.39,-.035,0xb4aea1);
+      bankStrip(-82.5+sign*4,2.68,.11,.075,0x637d3e);
       bankStrip(-82.5+sign*5.26,.16,4.54,.11,pale);
-      if(!coarse)for(let j=0;j<Math.round((start-end)*18);j++){
-        const f=(j+.5)/Math.round((start-end)*18);
-        const x=-82.5+sign*(2.82+2.21*(.5+.5*Math.sin(j*76.72+start)));
-        const z=start+f*(end-start),y=lo+f*(hi-lo)+.074;
-        stem([x,y,z],[x+.017,y+.043,z],.018,.002,j%3?0x798b45:0x516834,3);
+      const rows=Math.ceil((start-end)*(coarse?2:6));
+      const grass=[[],[]];
+      for(let j=0;j<rows;j++){
+        const f=(j+.5)/rows,z=start+f*(end-start);
+        const y=lo+f*(hi-lo)+.074;
+        for(let i=0;i<(coarse?4:9);i++){
+          const offset=(i+.5+.24*Math.sin(i*7+j*2))*(coarse?.59:.26);
+          const x=-82.5+sign*(2.78+offset);
+          const blade=.044+.019*Math.cos(i*4+j*3);
+          for(const k of [-1,1]){
+            const p=grass[(i+j)%2];
+            const a=[x-.026,y-.009,z],b=[x+.026,y-.009,z],c=[x+k*.035,y+blade,z+k*.017];
+            const d=[x,y-.009,z-.027],e=[x,y-.009,z+.027],f=[x+k*.022,y+blade,z];
+            if(k>0)p.push(...c,...b,...a,...d,...e,...f);
+            else p.push(...a,...b,...c,...f,...e,...d);
+          }
+        }
+      }
+      for(const [i,p] of grass.entries()){
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+        g.computeVertexNormals();add(g,i?0x879e50:0x547138);
       }
     }
   }
@@ -1153,14 +1237,57 @@ export function sculpt(plan,coarse){
   slab(px,py+.29,pz,1.32,.58,1.32,0xb4b2a9);
   slab(px,py+.58,pz,1.44,.1,1.44,pale);
   slab(px,py+.64,pz,1.27,.04,1.27,0x5b4936);
-  stem([px,py+.65,pz],[px+.09,py+1.41,pz],.091,.043,0x514031);
-  for(let j=0;j<9;j++){
-    const a=j*2.4,r=j===8?0:.57+.14*Math.cos(j*3);
-    const x=px+r*Math.cos(a),z=pz+r*Math.sin(a),y=py+(j===8?1.67:1.34+.13*Math.sin(j*4));
-    stem([px+.04,py+.87,pz],[x,y,z],.053,.016,0x514031,6);
-    oval(x,y,z,.43,.23,.39,[0x284330,0x36582a,0x446432][j%3],8);
-    if(!coarse)oval(x+.08,y+.13,z,.29,.15,.27,0x4d6b33,8);
+  // Clipped evergreen in the square pot. Branches meet the existing
+  // soil and stay within the two clear lanes beside the stone surround.
+  stem([px,py+.65,pz],[px,py+1.28,pz],.091,.048,0x514031);
+  skin([[px,py+1.04,pz,.32,.32],[px,py+1.24,pz,.58,.57,.03],
+    [px,py+1.54,pz,.62,.60,.025],[px,py+1.74,pz,.42,.40]],0x315333,14);
+  for(let j=0;j<12;j++){
+    const a=j*Math.PI/6,u=Math.cos(a),v=Math.sin(a);
+    const x=px+.45*u,z=pz+.45*v,y=py+1.41+.12*Math.sin(j*4);
+    stem([px,py+.87,pz],[x,y,z],.048,.012,0x514031,6);
+    oval(x,y,z,.23,.25,.23,[0x284330,0x36582a,0x446432][j%3],8);
+    if(coarse)continue;
+    for(let k=0;k<4;k++){
+      const t=a+k*.32-.48,bx=px+.63*Math.cos(t),bz=pz+.63*Math.sin(t);
+      stem([x,y,z],[bx,y+.18,bz],.011,.004,0x5e713a,4);
+      for(const side of [-1,1]){
+        bud(bx+.026*side,y+.16,bz,.028,.012,.016,0x769452);
+        bud(bx,y+.19,bz+.022*side,.015,.011,.024,0x647f3e);
+      }
+    }
   }
+  // Wrap the existing pale panel construction around the setbacks
+  // visible over the south gallery. Local profiles inferred from the
+  // court elevation. Stay above the lower roof and every interior.
+  function returnBays(across,wall,left,right,roof,count){
+    const length=right-left,step=length/count,base=8.04,top=roof-2.45;
+    const course=(u,y,out,w,h,d,col)=>{
+      if(across)slab(u,y,wall+out,w,h,d,col);
+      else slab(wall-out,y,u,d,h,w,col);
+    };
+    const mid=(left+right)/2;
+    course(mid,base+.39,.31,length,.78,.68,0xbcb4a8);
+    course(mid,top+.19,.40,length,.39,.88,0x827c73);
+    course(mid,top+.49,.52,length,.21,1.09,0xd4d0c8);
+    for(let j=0;j<count;j++){
+      const u=left+(j+.5)*step,h=top-base-1.1,y=base+.86+h/2;
+      course(u,y,.10,step-.16,h,.24,0xbcbab2);
+      course(u,y,.24,step-1.39,h-.77,.22,0xe3dfd7);
+      course(u,base+.97,.39,step-1.06,.26,.38,0xcec8be);
+      course(u,top-.36,.39,step-1.06,.24,.38,0xddd9d0);
+      if(!coarse)for(let i=1;i<Math.floor(h);i++)
+        course(u,base+.88+i,.352,step-1.4,.02,.014,0xc2beb6);
+    }
+    for(let j=0;j<=count;j++){
+      const u=left+j*step+(j===0?.50:j===count?-.50:0);
+      course(u,(base+top)/2,.46,.98,top-base,.96,0xe9e6dd);
+      course(u,top-.37,.53,1.12,.68,1.09,0xf2eee4);
+    }
+  }
+  returnBays(false,-95,-65,-41,26,3);
+  returnBays(true,-65,-132,-95,24,4);
+  returnBays(false,-132,-157,-65,24,10);
   // Museum footprint split at the surveyed setbacks.
   function wing(x,z,w,d,h){
     slab(x,(h-18)/2,z,w,h+18,d,0xd7d5ce);

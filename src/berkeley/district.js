@@ -1,3 +1,4 @@
+import {recordFootprint,captureCoverage} from './coverage.js';
 import {fallbackRoof} from './houseDistricts.js';
 import {wheelerShell,wheelerContact,wheelerFront} from './wheelerSouth.js';
 import {clinicFront} from './minorClinic.js';
@@ -586,7 +587,57 @@ function stationLaneTone(b,x,z){
    for(const step of [1,-1])if(ring.some((_,i)=>points.every(([u,v],j)=>{
      const [a,d]=ring[(i+n+j*step)%n];
      return Math.hypot(a-x-u,d-z-v)<.28;
-   })))return {...inariHomes[tone],northLane:true,ridgeLimit,wrapReturn};
+   })))return {...inariHomes[tone],northLane:true,ridgeLimit,wrapReturn,stationX:x};
+ }
+}
+// JR side lane. Use only the actual glazing cuts along the six east
+// elevations matched above. Set the timber outside the reveal, leaving
+// the original glass, doors and pane records on their existing planes.
+function stationBays(b,paint,openings,start,x,z,u,v,l,yaw,wall,ground){
+ const dx=(u-x)/l,dz=(v-z)/l;
+ for(let j=start;j<openings.length;j++){
+   const {x:a,z:c,nx,nz,w,lo,hi}=openings[j];
+   if(!(nx>.99&&w>.55&&hi-lo>.7&&hi<wall-.27))continue;
+   const t=(a-x)*dx+(c-z)*dz,half=w/2;
+   if(Math.min(t,l-t)<half+.35)continue;
+   const grade=ground(a,c);
+   if(!(lo>grade+.36)||b.doors.some(d=>Math.hypot(a-d.x,c-d.z)<half+d.length/2+.64))continue;
+   const place=(s,y,width,h,depth,out,tint)=>
+     box(a+dx*s+nx*out,y,c+dz*s+nz*out,width,h,depth,yaw,tint);
+   // Paired timber cheeks, header and deep sill around clear glass.
+   for(const side of [-1,1])
+     place(side*(half+.14),(hi+lo)/2,.135,hi-lo+.24,.31,.215,paint.frame);
+   place(0,hi+.096,w+.49,.125,.33,.215,paint.frame);
+   place(0,lo-.165,w+.48,.105,.39,.23,paint.frame);
+   // Step the two tile courses with each wall, never across a gap.
+   // Shorten projection at the lane line 130 m west of the datum.
+   // Aim the outer drip back from the existing .835 m roof overhang.
+   if(hi-grade>2.36&&hi<wall-.64){
+     const recess=Math.max(0,paint.stationX-130-Math.max(a-dx*half,a+dx*half));
+     const reach=Math.min(.76,.46+.14*recess);
+     const lipGround=ground(a+nx*reach,c+nz*reach);
+     if(hi-lipGround>2.36){
+       place(0,hi+.205,w+.57,.092,reach*.59,reach*.295,paint.slate);
+       place(0,hi+.136,w+.61,.088,reach*.50,reach*.75,paint.tile);
+       for(const side of [-1,1])
+         place(side*(half+.14),hi+.025,.106,.14,reach*.68,reach*.38,paint.trim);
+     }
+   }
+   // Fit the low stone breast to the outer toe of this window.
+   // Follow the grade in short courses. Leave high sills alone upstairs.
+   if(lo-grade<1.35){
+     const width=w+.40,count=Math.ceil(width/.68),step=width/count;
+     const bottom=s=>ground(a+dx*s+nx*.31,c+dz*s+nz*.31);
+     const top=lo-.21;
+     let left=bottom(-width/2);
+     for(let k=0;k<count;k++){
+       const d=(k+.5)*step-width/2,right=bottom(d+step/2),mid=bottom(d);
+       const foot=Math.min(left,mid,right)-.065,high=Math.max(left,mid,right);
+       if(top>high+.10&&high-foot<.30)
+         place(d,(top+foot)/2,step-.012,top-foot,.28,.18,k%2?'#807970':'#92897b');
+       left=right;
+     }
+   }
  }
 }
 function northInariTone(b,x,z){
@@ -697,6 +748,124 @@ const sotokandaTones=[
  {wall:'#b3b8b8',tile:'#585e61',frame:'#484f54',glass:'#758d95'},
  {wall:'#d3d2c9',tile:'#686d70',frame:'#62686a',glass:'#81969b'}
 ].map(t=>({...t,japan:'tokyo',trim:'#b1b9bb',slate:t.frame,cladding:14,finish:7,paneFamily:0}));
+// Chuo-dori. OpenFreeMap 14/14553/6450 20261220_080001_pt.
+// Ground-floor joinery only. Widths from the actual pane cuts, detail
+// estimates from nearby Belle Salle and Radio Kaikan. No height inference.
+const chuo935=[
+ [564,2653,573,2645,572,2662,4],
+ [662.125,2723.75,641,2730,642,2714,8],
+ [651,2738,640,2744,641,2731,4]
+];
+// COMIC ZIN east frontage, 1-11-7 Sotokanda. Operator shop01.jpg.
+ // Only the folded white head trim. Keep existing tenant graphics,
+ // pane cuts, and threshold. Estimate its section, never the roof.
+function zinHead936(b,outlet){
+ const {a,c,nx,nz,l,i,space}=outlet.front;
+ if(nx<.97||!/^comic[ 　-]*zin$/i.test(outlet.name||'')||
+    !outlet.theme?.estimated||outlet.theme.cover!=='fascia'||outlet.theme.service||
+    frame.home||Math.floor(frame.ox+b.x/frame.span)!==14553||
+    Math.floor(frame.oz+b.z/frame.span)!==6450||b.rim.length!==1||
+    b.rim[0].length!==4||preserved(b)||b.detailTier===2||b.coverageTier===2||
+    b.model||b.authored||b.campusArt||b.part||b.profile||b.lift||b.tiered||
+    b.edited||b.reviewedShell||b.draw||b.heritage||b.mappedCanopy||b.measured||
+    b.metadata?.['building:material']||hasPlan(b))return box;
+ const ring=b.rim[0],k=4096/frame.span;
+ const point=(a,c)=>ring.find(([x,z])=>
+   Math.abs((frame.ox-14553)*4096+x*k-a)<.18&&
+   Math.abs((frame.oz-6450)*4096+z*k-c)<.18);
+ const north=point(578,2600),south=point(577,2611);
+ if(!north||!south||!point(556,2609)||!point(557,2597))return box;
+ const edge=ring.findIndex((a,i)=>a===north&&ring[(i+1)%4]===south||
+    a===south&&ring[(i+1)%4]===north);
+ if(edge!==i||edge<0||b.shared?.has(edge))return box;
+ // Refinish ONLY the fascia emitted by amenities.storefront. Split its
+ // existing 180 mm cross section, preserving the exact silhouette. This
+ // cannot cover any more of the sign or window from any camera angle.
+ const reach=Math.max(.98,Math.min(space-.15,1.28));
+ const y=ground(a,c),h=Math.min(3.45,outlet.eave-y-.56);
+ const span=Math.min(l-.6,7.4)+.14;
+ const close=(v,w)=>Math.abs(v-w)<.0001;
+ return (x,cy,z,w,height,depth,yaw,colour,role)=>{
+   if(!(height===.18&&close(depth,reach)&&close(w,span)&&
+      close(cy,y+h-.26)&&close(x,a+nx*reach*.64)&&close(z,c+nz*reach*.64)))
+     return box(x,cy,z,w,height,depth,yaw,colour,role);
+   // Outer face of existing fascia at 1.14 * reach. The metal fold,
+   // white casing and dark lower return meet at shared horizontal edges.
+   box(x,cy+.078,z,w,.024,depth,yaw,'#babfc2','windowFrame');
+   box(x,cy+.005,z,w,.122,depth,yaw,'#ecece6','windowFrame');
+   box(x,cy-.073,z,w,.034,depth,yaw,'#53575b','windowFrame');
+ };
+}
+function chuoEdge935(b,x,z,u,v,i){
+ if(!b.unknown||b.levels||b.inferred||!anonymousFront(b)||b.residential||
+    b.measured||b.surveyHeight||b.mappedCanopy||b.listing||b.entry||b.steps||
+    b.colonnade||b.booked||b.mountedFloor||b.interiorDoors||b.outlets?.length||
+    b.shared?.has(i)||b.metadata?.use&&!/^(yes|retail|commercial|shop)$/.test(b.metadata.use))return false;
+ const tx=frame.ox+b.x/frame.span,ty=frame.oz+b.z/frame.span;
+ if(Math.floor(tx)!==14553||Math.floor(ty)!==6450)return false;
+ const cx=(tx-14553)*4096,cz=(ty-6450)*4096,k=4096/frame.span;
+ const close=(a,c,p,q)=>Math.abs(cx+(a-b.x)*k-p)<.18&&Math.abs(cz+(c-b.z)*k-q)<.18;
+ for(const [a,c,p,q,r,t,n] of chuo935){
+   if(b.rim[0].length!==n||Math.abs(cx-a)>.18||Math.abs(cz-c)>.18)continue;
+   return close(x,z,p,q)&&close(u,v,r,t)||close(x,z,r,t)&&close(u,v,p,q);
+ }
+ return false;
+}
+function chuoBays935(b,openings,wall){
+ if(frame.home||Math.floor(frame.ox+b.x/frame.span)!==14553||Math.floor(frame.oz+b.z/frame.span)!==6450||
+    b.rim.length!==1||!openings.length||b.height<3||b.height>16||
+    b.size<48||b.size>210||preserved(b)||b.detailTier===2||b.coverageTier===2||
+    b.authored||b.model||b.styleInfo||b.profile||b.heritage||b.campusArt||b.stepped||
+    b.houseDistrict||b.reviewedShell||b.edited||b.part||b.lift||b.tiered||b.east||
+    b.entryId||b.residence||b.draw||b.colour||b.tile||b.glass||b.nearCoat||
+    b.metadata?.architecture||b.metadata?.historic||b.metadata?.['building:material']||
+    b.streetscape?.brick||b.metadata?.year||b.nearTile||hasPlan(b))return;
+ const ring=b.rim[0];
+ for(let i=0;i<ring.length;i++){
+  const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+  if(!chuoEdge935(b,x,z,u,v,i))continue;
+  const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len,yaw=-Math.atan2(dz,dx);
+  const east=x>b.x;
+  const iron=east?'#535b5f':'#484f54',edge='#b1b9bb';
+  for(const o of openings){
+   const {x:a,z:c,nx,nz,w,lo,hi}=o;
+   if(!(w>.72&&hi-lo>1.08&&hi<wall-.38&&
+      (east?nx:-nx)>.97&&Math.abs((a-x)*dz-(c-z)*dx)<.055))continue;
+   const t=(a-x)*dx+(c-z)*dz,half=w/2;
+   if(Math.min(t,len-t)<half+.22||b.doors?.some(d=>
+      Math.hypot(a-d.x,c-d.z)<half+(d.length||1)/2+.68))continue;
+   const grade=ground(a,c);
+   if(!(lo>grade+.32&&lo<grade+1.5&&hi-grade<4.1))continue;
+   // Reject tight neighbours before extending jambs beyond the glass.
+   if(openings.some(p=>p!==o&&p.hi>lo-.12&&p.lo<hi+.24&&
+      Math.hypot(a-p.x,c-p.z)<half+p.w/2+.34))continue;
+   const put=(s,y,l,h,d,out,tint)=>box(a+dx*s+nx*out,y,c+dz*s+nz*out,
+     l,h,d,yaw,tint,'windowFrame');
+   // Metal cassette reveals, outside the pane and any inner rails.
+   for(const side of [-1,1]){
+    put(side*(half+.092),(lo+hi)/2,.112,hi-lo+.19,.27,.182,iron);
+    put(side*(half+.092),(lo+hi)/2,.046,hi-lo+.16,.018,.325,edge);
+   }
+   // Recessed head and fascia. Check the full projecting edge against grade.
+   const foot=(s,r)=>ground(a+dx*s+nx*r,c+dz*s+nz*r);
+   if(hi-Math.max(foot(-half,.41),foot(0,.41),foot(half,.41))>2.36){
+    put(0,hi+.116,w+.30,.19,.32,.20,iron);
+    put(0,hi+.16,w+.30,.044,.048,.378,edge);
+    put(0,hi+.046,w-.12,.032,.038,.381,'#ede4cc');
+   }
+   // Shallow folded sill and short plinth panels follow each ground sample.
+   put(0,lo-.077,w+.30,.104,.31,.20,iron);
+   const count=Math.ceil(w/.63),step=w/count,top=lo-.14;
+   for(let k=0;k<count;k++){
+    const s=(k+.5)*step-half,left=foot(s-step/2,.24),right=foot(s+step/2,.24);
+    const bottom=Math.min(left,right)-.015;
+    if(Math.abs(left-right)<.16&&top>Math.max(left,right)+.12)
+      put(s,(top+bottom)/2,step-.014,top-bottom,.12,.187,k%2?'#969d9e':'#a1a6a5');
+   }
+  }
+  return;
+ }
+}
 function sotokandaFinish(b,x,y){
  if(!(y>=2583&&y<=2740&&(x>=548&&x<=579||x>=640&&x<=678))||
     !b.unknown||b.levels||b.inferred||b.residential||!anonymousFront(b)||
@@ -988,8 +1157,10 @@ for(const original of source){
   else if(!gallery&&mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100*(mode==='simple'?.62:1),
     kpStock&&b.height<=16&&!b.shape&&!b.roofHeight&&!b.pitchedRoof&&
       (mode==='simple'||mode==='guild')?{tri,coat,box}:null);
+  let emittedFitting=false,emittedTile=false;
   if(!gallery&&mode==='flat'&&b.fittings&&(!b.model?.originalShape||measured?.covered))for(const {x,z,panel,yaw} of b.fittings){
     if(measured?.covered?.(x,z))continue;
+    emittedFitting=true;
     const deck=measured?.covered?b.base+b.model.deck:cap;
     if(panel){
       box(x,deck+.12,z,1.94,.24,1.65,yaw,'#42536a');
@@ -1039,6 +1210,7 @@ for(const original of source){
         if(side>2*Math.abs(u[0]*v[2]-u[2]*v[0])){tri(a,d,e,coat);continue}
       }
       tri(a,d,e,paint,true);
+      emittedTile=true;
     }
   }
   const cory=original.name==='Cory Hall'&&original.x===22.7&&original.z===-331.6&&offset&&!visualOnly
@@ -1265,7 +1437,10 @@ for(const original of source){
     // pass stay mounted outside the replaceable geometry.
     if(b.enclave&&outlet.front.i===b.enclave.i)continue;
     if(b.rh||b.lafayette)continue;
-    storefront(outlet,{ground,box,glassSheet:glass,doorType:b.doorType,put:visualOnly?()=>{}:roofs.put,quad});
+    const shopBox936=index<0&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&
+      !surveyed&&!reviewed&&!simplePart&&!gallery&&!academic&&!temple&&!shrine&&!civic&&
+      b.size>47&&b.size<65?zinHead936(b,outlet):box;
+    storefront(outlet,{ground,box:shopBox936,glassSheet:glass,doorType:b.doorType,put:visualOnly?()=>{}:roofs.put,quad});
     // Mirror storefront's height gate and exclude display panels. Keep only
     // the fitted threshold, never a shop listing or its search position.
     if(!visualOnly&&index<0&&!b.hidden&&!b.planOnly&&!b.lift&&!b.part&&
@@ -1459,6 +1634,8 @@ for(const original of source){
       }
       if(b.lift&&height<2.7)return;
       b.edgeIndex=i;b.outerEdge=ring===rim[0];
+      const jrStart=localPaint?.stationX!=null&&b.outerEdge&&l>4&&
+        sign*(v-z)>.99*l&&Math.min(x,u)>localPaint.stationX-135?openings.length:-1;
       if(b.lafayette&&ring===rim[0]&&lafayetteWall(b,{x,z,u,v,l,sign,wall,base,box,quad,tri,ground,yaw,levels,coat}))return;
       if(b.east&&!outlets.some(o=>o.front.i===i)){
         hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light:LANTERN,entry:i===b.entryEdge&&b.front?.entrance!=null});
@@ -1469,6 +1646,7 @@ for(const original of source){
       if(index<0&&(!b.lift||b.stepped)&&height<=32&&(!academic||academic.type==='apartments')&&
          !temple&&!shrine&&!civic&&!['court','hall','timber','limestone'].includes(b.design)&&!outlets.some(o=>o.front.i===i)&&
          streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane:pane,light:LANTERN,sheet:g.frontage,coat,signs,localFrame:localPaint?.frame,localPaint})){
+        if(jrStart>=0)stationBays(b,localPaint,openings,jrStart,x,z,u,v,l,yaw,wall,ground);
         return;
       }
       if(kpStock&&height>32&&!outlets.some(o=>o.front.i===i)){
@@ -1720,6 +1898,10 @@ for(const original of source){
       w:2.34,lo:door.havilandSill,hi:door.havilandSill+2.78});
   }
   openPanes(g,paneStart,trimStart,boxStart,walls,glazedBay);
+  if(index<0&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&
+     !surveyed&&!reviewed&&!simplePart&&!gallery&&!academic&&!temple&&!shrine&&!civic&&
+     !outlets.length&&b.unknown&&b.size<=210&&b.size>=48)
+    chuoBays935(b,openings,eave);
   for(const [a,c,bottom,tint,south] of walls){
     const start=g.v.length/3;
     const emit=(p,q,r,s)=>(stone?stoneFace:quad)(p,q,r,s,tint);
@@ -1736,6 +1918,25 @@ for(const original of source){
     }else if(openings.length)wallWithGlass(a,c,bottom,openings,emit);
     else emit(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]]);
     if(!stone)g.walls.push(start,g.v.length/3,finish);
+  }
+  // Record only the selected material branches after higher priority
+  // survey, authored and regional overrides. Do not mutate source tiers.
+  if(captureCoverage&&index<0&&!visualOnly){
+    const wallGrade=walls.length&&!surveyed&&!b.colour&&!b.east?.wall&&!regional?.wall&&
+      look.coat&&(look.wallTier===3||look.wallTier===4)?look.wallTier:0;
+    const photo=b.roofPhoto?.roofEvidence,hardware=b.roofEvidence;
+    let roofGrade=0;
+    if(emittedTile&&!surveyed&&!pref.tiles&&!b.tile){
+      if(b.roofPhoto?.tile){
+        if(photo?.coverageTier===2&&photo.scope==='roof colour'&&photo.samples>0&&
+           photo.provider&&photo.sourceIds?.length)roofGrade=2;
+      }else if(!b.part&&!b.heritage?.tile&&!b.east?.roof&&!houseRoof&&!regional?.tile&&
+          (look.tile||look.roofPattern)&&(look.roofTier===3||look.roofTier===4))
+        roofGrade=look.roofTier;
+    }
+    const hardwareGrade=emittedFitting&&hardware?.coverageTier===2&&hardware.scope==='roof fittings'&&
+      hardware.provider&&hardware.sourceIds?.length&&hardware.samples>0?2:plant?.coverageTier===3?3:0;
+    recordFootprint(parent,b,wallGrade,roofGrade,hardwareGrade);
   }
   if(drawnPanes){
     for(const door of b.doors){

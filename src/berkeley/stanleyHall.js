@@ -3,6 +3,10 @@
 // Sierra white granite and copper, per Berkeley's 2007 building facts.
 import * as T from 'three';
 import {addBench} from '../benches.js';
+import {G} from '../core.js';
+import {NPCS,DIALOGUES} from '../data.js';
+import {dressStudent} from './studentLooks.js';
+import {retireVisitor} from './residents.js';
 import {LANTERN} from '../anime/look/palette.js';
 import {box as solid} from '../climb/solids.js';
 
@@ -390,7 +394,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // https://odac.berkeley.edu/wayfinding/campus-buildings/stanley-hall
   const source='https://qb3.berkeley.edu/wp-content/uploads/2022/03/Stanley-BEP-Feb-2022.pdf';
   const building='campus-slot-48',lower=landing-4.2;
-  const plan=(id,y,page)=>({building,id,y,floorLabel:id==='B1'?id:'F'+id,revision:8,
+  const plan=(id,y,page)=>({building,id,y,floorLabel:id==='B1'?id:'F'+id,revision:10,
     source:source+'#page='+page,estimated:true,excerpt:true,trainingEligible:false,
     mapOrigin:'generated-collision',rooms:[],doors:[],features:[],footprints:[],
     furniture:[],stairs:[],lifts:[]});
@@ -597,11 +601,34 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // Stone foundation along the exposed sides of the raised south portal.
   block(45.67,landing/2,57.23,10.66,landing,.18,granite);
   panel(upper,0,51,12,12.18);
-  // The existing closed north return meets the first west window.
-  // Keep the footprint and cut its outward stone face at the sash.
-  skin.mass(0,9.8,12.18,16.2,landing,ceiling,granite);
-  contact(4.9,14.1,9.8,4.2,landing,ceiling);
-  upper.footprints.push({kind:'partition',points:[[0,12],[9.8,12],[9.8,16.2],[0,16.2]]});
+  // Retain the existing floor, glazing, sill and contacts around the
+  // north bay. Internal fit inferred from the adjacent café and passage.
+  const washX=5.84,doorZ=14.22,leafWidth=1.23;
+  room(upper,0,washX,12.18,16.2,'Study nook','room');
+  room(upper,washX,9.8,12.18,16.2,'Restroom','room');
+  skin.mass(0,.18,12.18,16.2,landing,ceiling,granite);
+  contact(.09,14.19,.18,4.02,landing,ceiling);
+  upper.footprints.push({kind:'partition',points:[[0,12.18],[.18,12.18],[.18,16.2],[0,16.2]]});
+  panel(upper,washX-.08,washX+.08,12.18,16.12);
+  panel(upper,washX-.08,9.72,16.12,16.28,white);
+  for(const [n,s] of [[12.18,doorZ-leafWidth/2],[doorZ+leafWidth/2,16.2]])
+    panel(upper,9.72,9.88,n,s);
+  panel(upper,9.72,9.88,doorZ-leafWidth/2,doorZ+leafWidth/2,maple,ceiling,head);
+  upper.doors.push([2.97,16.2,5.58,0]);
+  feature(upper,'restroom','Restroom',8.35,14.22);
+  feature(upper,'seat','Study counter',3.5,14.45);
+  // Low backsplash and millwork sit below the west light.
+  finish.block('timber',.23,landing+.45,14.19,.10,.9,4.02,0xb7804a);
+  block(7.82,landing+3.19,14.15,3.8,.16,3.94,white);
+  contact(7.82,14.15,3.8,3.94,landing+3.11,landing+3.27,'roof');
+  for(const [x,z,t] of [[7.82,14.18,3.11],[3.25,14.25,3.32]]){
+    if(x<washX)for(const dx of [-.58,.58])
+      block(x+dx,(landing+t+ceiling)/2,z,.024,ceiling-landing-t,.024,dark);
+    block(x,landing+t-.04,z,1.58,.08,.32,dark);
+    block(x,landing+t-.091,z,1.48,.022,.24,LANTERN);
+  }
+  const washLight=new T.PointLight(0xfff5dc,9,4,2);
+  washLight.position.set(7.82,landing+2.96,14.18);root.add(washLight);
   panel(upper,0,.2,28.2,split,granite);
   for(let i=0;i<7;i++){
     const z=16.2+(i+.5)*12/7;
@@ -611,6 +638,14 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   contact(.1,22.2,.2,12,landing,ceiling);
   block(.1,landing+.29,22.2,.2,.58,12,granite);
   skin.frame(.1,(landing+3.8+ceiling)/2,22.2,.2,ceiling-landing-3.8,12,white);
+  // Full height café lights. Return the jamb at the south end and
+  // carry the transom through each clear bay without covering the panes.
+  west(28.2,landing+2.19,.09,3.22,0,.25,dark);
+  for(let j=0;j<7;j++){
+    const z=16.2+(j+.5)*12/7;
+    west(z,landing+2.73,12/7-.09,.095,0,.18,dark);
+    west(z,landing+.59,12/7-.09,.07,0,.21,slate);
+  }
   west(22.2,landing+3.9,12,.2,.92,2.05,copper);
   contact(-.92,22.2,2.05,12,landing+3.8,landing+4,'roof');
   panel(upper,0,22.1,southEnd-.18,southEnd);
@@ -722,6 +757,8 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       move(0,0,-100,0);store?.add(q);poses.push(move);
     }
   }
+  // The single timber leaf swings into the empty north end of the room.
+  portal(upper,9.8,doorZ,-Math.PI/2,leafWidth,landing,true,-1);
   // Classroom leaves swing east. Auditorium leaves swing south into
   // their pockets, leaving the back row and the atrium landing clear.
   for(const z of classroomDoors)portal(upper,13,z,Math.PI/2,1.8,landing,true);
@@ -745,6 +782,18 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
         i%2?0xc3c4c2:0xd1d0ca);
     }
     block(sillX,head+(ceiling-head)/2,post,.2,ceiling-head,jamb,dark);
+  }
+  // Underside of the recessed west entrance. The timber terminates
+  // against the high transom, clear of the full moving bank below.
+  const reveal=2*(bay-.24),depth=sillX-.17;
+  finish.block('timber',depth/2,ceiling-.07,entry,depth,.14,reveal,0xa55834);
+  contact(depth/2,entry,depth,reveal,ceiling-.14,ceiling,'roof');
+  for(let j=1;j<12;j++)
+    block(depth/2,ceiling-.15,entry+reveal*(j/12-.5),depth,.02,.026,0x633924);
+  for(const dir of [-1,1]){
+    const z=entry+dir*bay/2;
+    block(.64,ceiling-.167,z,.23,.055,.23,dark);
+    block(.64,ceiling-.201,z,.17,.014,.17,LANTERN);
   }
   block(sillX,head+.1,entry,.32,.2,bay*2,maple);
   skin.pane(sillX,(head+.2+ceiling)/2,entry,.12,ceiling-head-.2,bay*2);
@@ -787,6 +836,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     f.furniture.push([x,z,w,d]);
   }
   const galleryView={active:false,x:0,z:0};
+  const cafeView={active:false,x:0,z:0};
   const seating={inside:false},berdahl={inside:false,x:0,z:0};
   const in105=(x,z)=>x>22.18&&x<33.92&&z>12.18&&z<auditoriumDoors[0].z;
   function seat(f,x,z,angle,color){
@@ -795,11 +845,17 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       block(x,f.y+.185,z,.18,.37,.32,dark);
       block(x,f.y+.415,z,.5,.09,.5,color);
       for(const dx of [-.24,.24])block(x+dx,f.y+.57,z+.03,.04,.055,.36,dark);
+    }else if(f===upper&&x===3){
+      for(const a of [-1,1])for(const b of [-1,1])
+        block(x+a*.19,f.y+.2,z+b*.19,.035,.4,.035,0x27292b);
+      finish.block('timber',x,f.y+.43,z,.5,.06,.5,0xd8aa72);
+      color=0xd8aa72;
     }else block(x,f.y+.23,z,.5,.46,.5,color);
     block(x-.22*Math.sin(angle),f.y+.68,z-.22*Math.cos(angle),.5,.44,.08,color);
     const span=lecture||loft ? .52:.5;
     contact(x,z,span,span,f.y,f.y+(lecture||loft ? .9:.46));
-    if(loft)f.furniture.push([x,z,span,span]);
+    const cafe=f===upper&&x===3&&z>16.2&&z<30.56;
+    if(loft||cafe||f===below)f.furniture.push([x,z,span,span]);
     const matrix=new T.Matrix4().makeRotationY(yaw+angle);
     matrix.scale(new T.Vector3(.18,.46/.52,.2));
     matrix.setPosition(...site(x,f.y,z));
@@ -810,10 +866,13 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       // Approach from the side without reaching across the table.
       const dx=Math.abs(galleryView.x-x),dz=Math.abs(galleryView.z-z);
       return galleryView.active&&dx<1.16&&dz<.42;
+    }}:cafe?{get inside(){
+      return cafeView.active&&Math.abs(cafeView.x-x)<1.35&&Math.abs(cafeView.z-z)<.56;
     }}:seating);
   }
   function table(f,x,z){
-    block(x,f.y+.72,z,1.3,.08,.88,maple);
+    if(f===upper)finish.block('timber',x,f.y+.72,z,1.3,.08,.88,0xe2bd85);
+    else block(x,f.y+.72,z,1.3,.08,.88,maple);
     block(x,f.y+.34,z,.18,.68,.18,dark);
     contact(x,z,1.3,.88,f.y,f.y+.76);
     f.furniture.push([x,z,1.3,.88]);
@@ -841,7 +900,101 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   block(7.8,landing+1.07,21,1.05,.1,5.18,white);
   fitting(upper,9.28,21,.55,5,.9,dark);
   for(const z of [19.7,21.4])block(7.8,landing+1.35,z,.5,.48,.72,slate);
-  for(const z of [18.6,22.2,25.8,29])table(upper,3,z);
+  // Wilder Design, Yali’s Stanley Hall views 088 / 106 / 114.
+  // Pale window ledge, wood returns, pendant downlights and loose stools.
+  const oak=0xd5a46e,iron=0x28292b;
+  finish.block('timber',.45,landing+1.015,21.8,.5,.07,10.8,oak);
+  contact(.45,21.8,.5,10.8,landing,landing+1.05);
+  upper.furniture.push([.45,21.8,.5,10.8]);
+  for(const z of [16.6,19.9,23.5,27])
+    block(.43,landing+.49,z,.42,.98,.065,iron);
+  for(const z of [20.4,24]){
+    const x=1.03,top=.7;
+    finish.block('timber',x,landing+top-.035,z,.38,.07,.38,oak);
+    for(const a of [-1,1])for(const b of [-1,1])
+      block(x+a*.145,landing+.315,z+b*.145,.034,.63,.034,iron);
+    block(x-.145,landing+.23,z,.032,.032,.32,iron);
+    contact(x,z,.38,.38,landing,landing+top);
+    upper.furniture.push([x,z,.38,.38]);
+    const m=new T.Matrix4().makeRotationY(yaw-Math.PI/2);
+    m.scale(new T.Vector3(.38/2.78,top/.52,1));m.setPosition(...site(x,landing,z));
+    addBench(root,m,offset,{get inside(){
+      return cafeView.active&&Math.abs(cafeView.z-z)<.6&&
+        cafeView.x>=x&&cafeView.x<x+1.2;
+    }});
+  }
+  feature(upper,'seat','Window counter',1.75,20.4);
+  for(let j=0;j<28;j++){
+    const w=4.96/28;
+    finish.block('timber',7.358,landing+.54,18.52+(j+.5)*w,.034,.94,w-.005,
+      [0x73513d,0xa16b46,0x825f4f,0xb78e6b,0x634739][j%5]);
+  }
+  // West lobby seats face the auditorium entries. Preserve the open
+  // central sightline and use the same datum for seats and floor plans.
+  const lounge={active:false,x:0,z:0};
+  function rest(x,z,width,angle){
+    const dir=Math.cos(angle);
+    for(const side of [-1,1])
+      block(x+side*(width/2-.15),landing+.19,z,.09,.38,.44,dark);
+    finish.block('timber',x,landing+.41,z,width,.08,.54,0xc28b56);
+    finish.block('timber',x,landing+.64,z-dir*.23,width,.38,.08,0xb87646);
+    for(const k of [-1,1])block(x+k*(width/2-.055),landing+.53,z,.055,.19,.44,dark);
+    contact(x,z,width,.54,landing,landing+.83);
+    upper.furniture.push([x,z,width,.54]);
+    const m=new T.Matrix4().makeRotationY(yaw+angle);
+    m.scale(new T.Vector3((width-.16)/2.78,.45/.52,1));
+    m.setPosition(...site(x,landing,z));
+    addBench(root,m,offset,{get inside(){
+      const front=dir*(lounge.z-z);
+      if(width<1)return lounge.active&&Math.abs(lounge.x-x)<.96&&
+        Math.abs(lounge.z-z)<.47&&Math.abs(lounge.x-x)>.44;
+      return lounge.active&&front>.34&&front<1.48&&Math.abs(lounge.x-x)<width/2+.35;
+    }});
+  }
+  for(const x of [5.6,9.5,17.2,20.2])rest(x,39.08,2.55,Math.PI);
+  feature(upper,'seat','Lobby seating',9.5,38.1);
+  for(const x of [5.6,9.5,17.2,20.2]){
+    block(x,landing+2.12,39.4,1.28,.095,.16,dark);
+    block(x,landing+2.058,39.4,1.21,.03,.12,LANTERN);
+  }
+  // Reading ledge with a low bookcase and task lamp.
+  finish.block('timber',2.9,landing+.75,12.69,4.88,.08,.84,0xe1bd89);
+  for(const x of [.62,2.9,5.18])block(x,landing+.355,12.69,.09,.71,.74,dark);
+  contact(2.9,12.69,4.88,.84,landing,landing+.79);
+  upper.furniture.push([2.9,12.69,4.88,.84]);
+  for(const x of [1.23,2.91,4.59])rest(x,13.71,.75,Math.PI);
+  for(let i=0;i<6;i++){
+    const h=.23+(i%3)*.025;
+    block(2.26+i*.055,landing+.79+h/2,12.5,.05,h,.18,[0x994535,0x425865,0xad883d][i%3]);
+  }
+  block(4.87,landing+.816,12.54,.23,.052,.18,dark);
+  block(4.87,landing+1.04,12.54,.034,.4,.034,dark);
+  block(4.87,landing+1.25,12.67,.14,.06,.36,dark);
+  block(4.87,landing+1.212,12.72,.104,.016,.23,LANTERN);
+  // WC on the west wall and basin on the south wall. No hot spots
+  // behind the leaf. The approach and turning area stay open.
+  const china=0xf1efe9;
+  fitting(upper,6.42,12.86,.88,.52,.39,china);
+  block(6.09,landing+.64,12.86,.26,.50,.54,china);
+  block(6.53,landing+.41,12.86,.66,.05,.51,white);
+  block(6.56,landing+.44,12.86,.45,.015,.31,0xabbabf);
+  block(6.55,landing+.82,12.29,1.03,.045,.055,slate);
+  block(6.03,landing+.82,13.39,.055,.045,.86,slate);
+  fitting(upper,7.13,15.76,1.25,.65,.82,maple);
+  block(7.13,landing+.855,15.76,1.3,.07,.68,china);
+  block(7.13,landing+.895,15.71,.71,.014,.37,0xabbabf);
+  block(7.13,landing+.98,16,.05,.18,.05,slate);
+  block(7.13,landing+1.07,15.91,.05,.05,.22,slate);
+  block(7.13,landing+1.65,16.08,.96,1.04,.062,dark);
+  block(7.13,landing+1.65,16.039,.88,.96,.024,0xb2ccd0);
+  for(const z of [18.6,22.2,25.8,29]){
+    table(upper,3,z);
+    const drop=landing+2.47;
+    block(3,(ceiling+drop)/2,z,.019,ceiling-drop,.019,iron);
+    block(3,drop+.13,z,.19,.26,.19,iron);
+    block(3,drop,z,.31,.11,.31,iron);
+    block(3,drop-.066,z,.267,.023,.267,LANTERN);
+  }
   for(const x of [26.3,32])for(const z of [36.8,41.6,45.9,51.65])table(below,x,z);
   // The two classrooms have different teaching layouts. Keep a west
   // aisle behind each door and a continuous central approach to the board.
@@ -969,6 +1122,55 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   parent.add(root);
   skin.finish();
   finish.mount(root,timber);
+  // Mounted halls bypass the street host. Keep one fictional reader on
+  // this floor using the same registration and retirement as campus cast.
+  const readerId='cal_stanley_foyer_mira';
+  let reader;
+  function dismiss(){
+    if(reader&&NPCS[readerId]===reader)retireVisitor(readerId,reader);
+    reader=null;
+  }
+  root.addEventListener('removed',dismiss);
+  function meet(location,u,v){
+    const id=readerId;
+    if(reader&&G.dialogue?.active&&G.dialogue.npcId===id)return;
+    if(!location||location.f!==upper||v<30.56||v>39.4||u>32||!root.parent||!G.sys.real){
+      if(reader)dismiss();
+      return;
+    }
+    if(reader||G.mode!=='play'||NPCS[id]||DIALOGUES[id]||G.dialogue?.active)return;
+    const x=X(13.32,38.16)+offset.x,z=Z(13.32,38.16)+offset.z,y=base+landing;
+    if(Math.hypot(u-13.32,v-38.16)<1.35||G.npcs.some(n=>n.id===id||
+       n.visible&&Math.abs(n.y-y)<1.9&&Math.hypot(n.x-x,n.z-z)<1.35))return;
+    const model={height:1.67,skin:'#ae7556',hair:{style:'bun',color:'#342a23'},
+      extras:['backpack'],outfit:{style:'jacket',top:'#33605b'}};
+    dressStudent(id,'Mira','study',model,31,{base:'F'});
+    const line=['I keep mixing up the two lecture halls.',
+      'Look for the red seats in Berdahl. Lau has the sloping side aisle.'];
+    const facing=yaw+Math.PI;
+    const def={id,name:'Mira',title:'Berkeley student',model,x,y,z,yaw:facing,services:[],
+      talk:[{when:null,dialogue:id}],line,routine:{ownDialogue:true,
+        move(n){
+          if(!G.sys.real||!root.parent){
+            if(reader===def)queueMicrotask(()=>{if(reader===def)dismiss()});
+            return;
+          }
+          n.x=n._it.x=x;n.y=n._it.y=y;n.z=n._it.z=z;
+          const p=G.player.pos;
+          n.yaw=Math.hypot(p.x-x,p.z-z)<3?Math.atan2(p.x-x,p.z-z):facing;
+          if(n.humanoid){
+            n.humanoid.root.position.set(x,y,z);n.humanoid.root.rotation.y=n.yaw;
+          }
+        },
+        animate(h,dt){
+          const pose=G.dialogue?.active&&G.dialogue.npcId===id?'talk':'idle';
+          if(h.anim!==pose)h.setAnim(pose);
+          h.update(dt,0);
+        }
+      }};
+    reader=NPCS[id]=def;
+    DIALOGUES[id]={lines:line.map(text=>[id,text])};
+  }
   let last=performance.now(),awake=false;
   function locate(x,z,y){
     if(Math.abs(x-ox)>72||Math.abs(z-oz)>72)return;
@@ -1007,8 +1209,13 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       if(!awake&&!near)return;
       const [u,v]=local(x,z),now=performance.now(),dt=Math.min(.08,(now-last)/1000);
       const location=near&&locate(x,z,y);
+      if(offset&&(reader||location))meet(location,u,v);
       galleryView.active=location?.f===gallery&&Math.abs(y-base-gallery.y)<.55;
       galleryView.x=u;galleryView.z=v;
+      cafeView.active=location?.f===upper&&u<9.72&&v>16.2&&v<30.46;
+      cafeView.x=u;cafeView.z=v;
+      lounge.active=location?.f===upper&&Math.abs(y-base-landing)<.55;
+      lounge.x=u;lounge.z=v;
       viewer106.active=!!location&&in106(u,v);
       viewer106.x=u;viewer106.z=v;viewer106.y=y-base;
       berdahl.inside=!!location&&in105(u,v)&&Math.abs(y-base-landing)<.55;

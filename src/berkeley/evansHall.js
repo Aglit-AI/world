@@ -147,6 +147,21 @@ function teachingPlan(f,n){
       const a=i*bay;
       f.glazingLines.push([a-half,west,a-.105,west],[a+.105,west,a+half,west]);
     }
+    // Infer the east office band from the paired facade and F7/F8.
+    // Preserve the cross hall and the shell's own dividers and panes.
+    f.revision=revision*100+26;
+    for(let j=-3;j<=3;j++){
+      const a=j*bay;
+      f.glazingLines.push([a-half,east,a-.105,east],[a+.105,east,a+half,east]);
+      for(const side of [-1,1]){
+        const k=(j+3)*2+(side>0?1:0);
+        study('east-'+k,a+(side-1)*bay/4,32,a+(side+1)*bay/4,east,'W','E');
+        const office=f.rooms.at(-1);
+        office.eastFit=k+n;
+        office.number=null;
+        office.name=['East office','East study','East workroom'][office.eastFit%3];
+      }
+    }
     const row=[
       [227,225,223,221,219,217,215,213,211,209,207,205,203,201],
       [327,325,323,321,319,317,315,313,311,309,307,305,303,301],
@@ -697,8 +712,32 @@ export function evansHall(origin,floor,site,yaw){
       return;
     }
     if(f.id==='G'&&['03','05','07','09'].includes(r.number)){
+      // West teaching corridor. Use the room's mapped number on the
+      // corridor side only. The two inboard plaques flank the lobby.
+      const plaque=cx+(cx<0?1:-1)*1.21;
+      box(plaque,y+1.52,z+d+.078,.44,.29,.026,steel);
+      const strokes={'0':'abcdef','3':'abcdg','5':'acdfg','7':'abc','9':'abcdfg'};
+      for(const [i,digit] of [...r.number].entries()){
+        const a=plaque+(i-.5)*.165;
+        for(const key of strokes[digit]){
+          const k='agdbcef'.indexOf(key),vertical=k>=3;
+          const u=vertical?(k<5?.052:-.052):0;
+          const h=vertical?([3,6].includes(k)?.05:-.05):.10*(1-k);
+          box(a+u,y+1.52+h,z+d+.094,vertical?.018:.122,vertical?.082:.018,.006,porcelain);
+        }
+      }
       // Estimated teaching layout. Leave the whole doorway axis open
       // between rows and keep all four west reveals clear of tall storage.
+      // Finish the eight room-side masonry openings. Keep the reveal
+      // clear to the original exterior frame. Stay within the wall guard.
+      for(const [lo,,hi] of f.glazingLines){
+        if(lo<x||hi>x+w)continue;
+        const mid=(lo+hi)/2,span=hi-lo+.11;
+        box(mid,y+1.202,z+.024,span+.12,.056,.048,0xb6afa2);
+        for(const side of [-1,1])
+          box(mid+side*(span/2+.021),y+2.085,z+.013,.042,1.71,.026,0x857d70);
+        box(mid,y+2.961,z+.013,span+.084,.042,.026,0x857d70);
+      }
       const ink=['03','09'].includes(r.number)?0x395468:0x48635b;
       box(x+.105,y+1.62,cz,.065,1.42,d-1.1,steel);
       box(x+.146,y+1.62,cz,.022,1.32,d-1.2,0x324b44);
@@ -710,7 +749,16 @@ export function evansHall(origin,floor,site,yaw){
       for(const sign of [-1,1]){
         const desk=cx+sign*1.55-.32,chair=desk+.65;
         const run=d-2.64;
-        furnishing(desk,cz,.52,run,.755,oak);
+        // Keep the original tabletop, plan footprint and contact. Three
+        // trestles leave knee space and clear views under the continuous top.
+        box(desk,y+.71,cz,.52,.09,run,oak,'wood');
+        for(const k of [-1,0,1]){
+          const b=cz+k*(run/2-.09);
+          box(desk,y+.028,b,.47,.056,.07,steel);
+          for(const side of [-1,1])box(desk+side*.18,y+.3605,b,.045,.609,.052,steel);
+        }
+        stop(desk,y,cz,.52,.755,run,'thing');
+        f.furniture.push([desk,cz,.52,run]);
         for(const j of [-1,0,1]){
           const b=cz+j*run/3;
           furnishing(chair,b,.46,.51,.47,ink);
@@ -790,7 +838,7 @@ export function evansHall(origin,floor,site,yaw){
       // Desk and chair face the side partition, never the outer glass.
       const across=door==='E'||door==='W',dir=door==='E'||door==='N'?-1:1;
       const at=(a,b,U,V)=>across?[x+a,cz+dir*b,U,V]:[cx+dir*b,z+a,V,U];
-      const ink=[0x526955,0x485976,0x764d40][Number(r.number)%3];
+      const ink=[0x526955,0x485976,0x764d40][(r.eastFit??Number(r.number))%3];
       function part(a,b,U,V,h,t,c){
         const [i,j,W,D]=at(a,b,U,V);
         box(i,y+h,j,W,t,D,c);
@@ -808,6 +856,31 @@ export function evansHall(origin,floor,site,yaw){
       part(.49,reach+.6,.33,.21,.862,.024,porcelain);
       part(.1,reach,.06,1.45,1.83,.52,0xc3b299);
       part(.14,reach-.39,.025,.24,1.82,.31,porcelain);
+      if(r.eastFit!=null){
+        // A low file pedestal or open bookcase on the opposite partition.
+        // Start past the entry turn and keep both the aisle and light clear.
+        const style=r.eastFit%3;
+        const h=[.79,1.18,.92][style],u=w-.31,v=reach-.46;
+        const [i,j,U,V]=at(u,v,.44,1.24);
+        stop(i,y,j,U,h,V,'thing');
+        f.furniture.push([i,j,U,V]);
+        part(u,v,.44,1.24,h-.025,.05,oak);
+        part(u+.016,v,.408,1.22,.04,.08,steel);
+        if(style===1){
+          for(const s of [-1,1])part(u,v+s*.59,.44,.06,.605,1.05,oak);
+          part(u,v,.44,1.12,.59,.04,oak);
+          for(let t=0;t<2;t++)for(let k=0;k<4;k++)
+            part(u+.03,v-.4+k*.233,.31,.204,(t?.61:.08)+.18,.36,
+              [ink,0x91754e,0x465169,0x6c483d][(k+t)%4]);
+        }else{
+          const pitch=(h-.13)/3;
+          for(let k=0;k<3;k++){
+            const level=.08+(k+.5)*pitch;
+            part(u+.02,v,.4,1.22,level,pitch-.012,style?ink:steel);
+            part(u-.2,v,.04,.26,level+.04,.026,porcelain);
+          }
+        }
+      }
       return;
     }
     if(r.number==='970'){

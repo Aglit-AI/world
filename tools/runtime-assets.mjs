@@ -7,6 +7,7 @@ import path from 'node:path';
 import { unpack } from '../src/anime/line/unpack.js';
 import './vendor/terser-5.47.1.mjs';
 import { compileMap } from './compile-map.mjs';
+import { compileGeography } from './compile-geography.mjs';
 
 const names = ['world/world.bin', 'world/world.json', 'moves.bin', 'tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm'];
 
@@ -29,6 +30,7 @@ function encode(name,raw) {
 
 export async function runtimeAssets(out) {
   await compileMap(out,encode);
+  await compileGeography(out);
   const dir = path.join(out, 'assets/anime'), catalog = {};
   for (const name of names) {
     const source = path.join(dir, name), raw = await readFile(source);

@@ -195,7 +195,76 @@ export function mcconeDetail({plan,box,seat,stop}) {
     }
   }
 
+  // BEP p26. Bench and file layouts inferred from the shop and lab
+  // designations. Keep cross passages and both ends of the bays open.
+  function eastWork(room) {
+    const {part,block,chair,table,span,depth}=frame(room);
+    const mid=span/2;
+    function desk(u,v,n=1,dir=1) {
+      table(u,v,n*.88+.38,.8);
+      for(let i=0;i<n;i++){
+        const a=u+(i-(n-1)/2)*.88;
+        chair(a,v-dir*.76,dir);
+        part(a,.79,v+dir*.12,.32,.04,.24,charcoal);
+        part(a,.95,v+dir*.17,.044,.31,.04,steel);
+        part(a,1.14,v+dir*.17,.54,.33,.052,charcoal);
+        part(a,1.14,v+dir*.14,.506,.292,.012,0x3c5359);
+        part(a,.785,v-dir*.19,.4,.03,.15,steel);
+        block(a,v+dir*.165,.54,.07,1.305);
+      }
+    }
+    function files(u,v,width,dir=1){
+      part(u,.35,v,width,.70,.44,0x62716c);
+      part(u,.721,v,width+.02,.042,.46,0xb18b61,'oak');
+      const n=Math.ceil(width/.8);
+      for(let i=0;i<n;i++)for(const y of [.21,.51]){
+        const a=u-width/2+(i+.5)*width/n;
+        part(a,y,v+dir*.23,width/n-.018,.282,.02,0x81918b);
+        part(a,y+.05,v+dir*.26,.17,.026,.04,steel);
+      }
+      block(u,v+dir*.025,width+.02,.51,.742);
+    }
+    function bench(u,v,width) {
+      table(u,v,width,1.06);
+      for(const side of [-1,1]){
+        const a=u+side*(width/2-.33);
+        part(a,.42,v,.43,.58,.86,0x546466);
+        for(const dir of [-1,1]){
+          part(a,.43,v+dir*.44,.39,.49,.02,0x788887);
+          part(a,.59,v+dir*.47,.18,.025,.04,steel);
+        }
+      }
+      for(const dir of [-1,1])chair(u,v-dir*.86,dir);
+    }
+    switch(room.id){
+      case '455': files(span-.47,1.08,.7); break;
+      case '455A': desk(.94,.68,1,-1); break;
+      case '455B': desk(mid,depth-1.32,2); break;
+      case '453': case '451': desk(.85,depth/2); break;
+      case '451A': files(mid,depth-.36,span-.44,-1); break;
+      case '449': case '447':
+        desk(mid,depth-1.45,2);
+        files(.56,1.42,.8);
+        break;
+      case '445': bench(mid,3.54,3.1); break;
+      case '445A': files(.57,.76,.8,-1); break;
+      case '439': bench(mid,2.63,1.94); break;
+      case '439A': desk(span-1.04,depth-.78); break;
+      case '435': bench(mid,depth/2,3.18); break;
+      case '435B': case '435A': files(mid,depth-.37,span-1.65,-1); break;
+      case '427': desk(mid,depth-1.27,2); break;
+      case '425': desk(.87,depth/2); break;
+    }
+  }
+
   for(const room of plan.rooms) {
+    if(plan.id==='4'&&room.kind==='room')eastWork(room);
+    // portal() records but does not return its tuple. Reconnect the
+    // existing singleDoor hinge to the exact east jamb before Hall binds.
+    if(room.id==='464'&&!plan.singleDoor){
+      plan.singleDoor=plan.doors.find(([x,z,w,d])=>!w&&d>0&&
+        Math.abs(x-room.x)<.001&&z-d/2>=room.z&&z+d/2<=room.z+room.d);
+    }
     switch(room.id) {
       case '141': classroom(room,[6,6,6],5,.56); break;
       case '145': classroom(room,[4,7,4],5,.61); break;

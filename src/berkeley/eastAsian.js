@@ -188,8 +188,12 @@ function approach(t,block,point,ground,quad,contact){
         const r=f.start+i*pitch;
         block(t-r,y(i)+.39,.064,1.1,.064,d,steel);
       }
-      barrier(f.start-.32,f.start,d,.066,top+.907,top+.973,steel);
-      barrier(f.end,f.end+.32,d,.066,y(f.count)+.907,y(f.count)+.973,steel);
+      // Carry the existing handrail footprint through the horizontal
+      // ends. Feet must meet the end before the body reaches its post.
+      for(const [r,h] of [[f.start-.16,top],[f.end+.16,y(f.count)]]){
+        block(t-r,h+.94,.32,.066,.066,d,steel);
+        contact?.(t-r,d,.32,.066,h-.1,h+.973);
+      }
     }
   }
   // Stepped retaining wall on the building side, open planting edge opposite.
@@ -271,15 +275,23 @@ function starrEntrance(parent,x,z,yaw,contact){
   }
   for(const side of [-1,1]){
     const a=side*2.48;
-    kit.box(steel,side*1.29,2.1,-.10,.18,4.2,.16);
+    // The fixed transom sits at +.02. Extend the jamb rebate from
+    // -.18 through the glass plane, behind the moving track at +.24.
+    kit.box(steel,side*1.29,2.1,-.06,.18,4.2,.24);
     kit.box(steel,a,.095,-.06,2.2,.19,.3);
     kit.box(steel,a,3.855,-.06,2.2,.69,.3);
-    pane('side/'+side,a,.19,3.51,2.2);
-    for(const dx of [-1.1,0,1.1])kit.box(steel,a+dx,1.85,.02,.066,3.35,.23);
-    kit.box(steel,a,2.76,.02,2.2,.08,.23);
+    // Butt each transom bar into its mullions. The old full-width
+    // rail shared front and rear faces with all three verticals.
+    for(const dx of [-1.1,0,1.1])kit.box(steel,a+dx,1.85,.02,.066,3.32,.23);
+    for(const k of [-1,1]){
+      const bay=a+k*.55,span=1.1-.066,key='side/'+side+'/'+k;
+      kit.box(steel,bay,2.76,.02,span,.08,.23);
+      pane(key+'/lower',bay,.19,2.72,span);
+      pane(key+'/upper',bay,2.8,3.51,span);
+    }
     body(side*2.39,-.04,2.38,.35,0,4.2);
   }
-  kit.box(steel,0,3.855,-.10,2.4,.69,.16);
+  kit.box(steel,0,3.855,-.06,2.4,.69,.24);
   pane('transom',0,2.76,3.51,2.4);
   body(0,-.04,2.4,.35,2.76,4.2);
   kit.box(0x888783,0,.003,.17,2.396,.012,.43);
@@ -322,6 +334,33 @@ function starrEntrance(parent,x,z,yaw,contact){
   return {setEntranceProgress,starrContacts};
 }
 
+// Complete the L1 north study bay once on the existing shared plan,
+// before either the street section or the occupied wing reads its rows.
+// Berkeley EAL visitor guide p1. Seating arrangement inferred from L4.
+// Keep both east and west cross aisles and the stair approach open.
+function registerStarrStudy(){
+  const f=starrPlans[0];
+  if(f.id!=='1'||f.features.some(p=>p.id==='starr-north-study'))return;
+  const room=f.rooms.find(r=>r.x===liftFace&&r.z===bankEast&&Math.abs(r.x+r.w-north)<.001);
+  if(!room||room.d<26||f.studyTables.some(([x])=>x>liftFace))return;
+  room.name='North study area';
+  const tables=[],chairs=[];
+  for(const z of [-10,-15,-24.5])for(const x of [liftFace+3,north-2.75]){
+    tables.push([x,z,1.16,3.45]);
+    for(const side of [-1,1])for(const dz of [-.75,.75])
+      chairs.push({x:x+side*.91,z:z+dz,side});
+  }
+  // starrFloors.table and studyChair own the textured occupied pieces,
+  // collision, Sit targets and desk emitters. Both maps use this array.
+  f.studyTables.push(...tables);
+  f.studySeats.push(...chairs);
+  f.furniture.push(...tables,...chairs.map(p=>[p.x,p.z,.47,.48]));
+  f.features.push({id:'starr-north-study',building:f.building,floor:f.id,
+    kind:'service',name:room.name,x:13,z:-20,to:[],estimated:true});
+  for(const floor of starrPlans)floor.revision=12;
+}
+registerStarrStudy();
+
 // Only the furnishings and room shell stream behind the permanent portal.
 function streetSection(parent,x,z,yaw,lightWindows){
   const kit=miniature(),stone=0xb6ac9f,wood=0x76543e,steel=0x393633;
@@ -337,7 +376,6 @@ function streetSection(parent,x,z,yaw,lightWindows){
     starrDeck(part,x,y,z,w,d);
   },wall});
   for(const [i,f] of starrPlans.entries()){
-    if(i<1)continue;
     const top=heights[i+1]??roof;
     starrPerimeter(f,i,wall,part,wood);
     for(const r of f.rooms){
@@ -345,13 +383,45 @@ function streetSection(parent,x,z,yaw,lightWindows){
       const x=r.x+r.w/2,z=r.z+r.d/2;
       part(x,top-.214,z,r.w,.06,r.d,0xd3cbbf);
     }
-    for(const z of [-41,-47,-53])light(f,3,z,f.y+3.28,5,.38);
+    if(i>0)for(const z of [-41,-47,-53])light(f,3,z,f.y+3.28,5,.38);
     for(const z of [-6,-12,-18,-24,-30,-36])
       if(i!==2||z< -18)light(f,1,z,f.y+3.28,.44,2.82);
+    // Retain the same four L3 tables and chair positions in the
+    // north sightline. Use the plan and the existing reading set sizes.
     for(const [x,z,w,d] of f.furniture){
       if(i===2&&x===starrCounter[0]&&z===starrCounter[1])continue;
+      if(i===2&&w===2.5&&d===1.16){
+        part(x,.76,z,w,.063,d,0xae7546);
+        for(const side of [-1,1]){
+          for(const dx of [-1.12,1.12])part(x+dx,.365,z+side*.48,.09,.73,.09,0x875333);
+          for(const dx of [-.79,0,.79]){
+            const a=x+dx,b=z+side*.79;
+            part(a,.45,b,.46,.055,.43,0x875333);
+            part(a,.84,b+side*.2,.46,.21,.045,0xae7546);
+            for(const k of [-1,1])for(const leg of [.62,.97])
+              part(a+k*.195,.22,z+side*leg,.043,.44,.043,0x875333);
+            for(let k=-2;k<=2;k++)part(a+k*.1,.61,b+side*.2,.038,.29,.04,0xae7546);
+          }
+          part(x+side*.74,3.43,z,.012,1.54,.012,steel);
+          fixtures.bead(0xffe9bc,x+side*.74,2.34,z,.17,.34,.17);
+          lights.push({id:'campus-slot-11/section/'+lights.length,lightSource:true,glass:false,
+            kind:'pendant',floorId:f.id,position:[x+side*.74,2.34,z],color:0xffe9bc,control:'dusk',groupId:'starr'});
+        }
+        continue;
+      }
       if(w>5&&d<.6)wall(x,f.y,z,w,1.71,d,wood);
-      else if(w>=1&&d>2)wall(x,f.y+.69,z,w,.095,d,wood);
+      else if(w>=1&&d>2){
+        wall(x,f.y+.69,z,w,.095,d,wood);
+        if(i===0){
+          for(const side of [-1,1]){
+            const end=z+side*(d/2-.23);
+            wall(x,f.y,end,.92,.69,.09,wood);
+            wall(x,f.y+.778,end,.035,.42,.035,steel);
+          }
+          part(x,f.y+1.21,z,.13,.07,d-.32,steel);
+          light(f,x,z,f.y+1.165,.115,d-.37);
+        }
+      }
     }
     for(const z of [bankWest,bankEast])wall(liftFace+1.28,f.y,z,2.56,top-f.y,.14);
     wall(liftFace,f.y,(bankEast+bankWest)/2,.12,top-f.y,bankEast-bankWest,steel);
@@ -498,9 +568,28 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
     const section=streetSection(parent,px,pz,yaw,lightWindows);
     const entrance=starrEntrance(parent,px,pz,yaw,contact);
     // Fixed glazing below the bridge stops short of the L3 passage.
-    for(const s of [-3.58,-1.78,0,1.78,3.58])
-      box(...point(t+s,deck+1.98,.42),.075,3.82,.14,yaw,rim);
-    for(const y of [.28,2.87,3.81])box(...point(t,deck+y,.42),7.16,.07,.14,yaw,rim);
+    // Preserve the .49 front face. Return the grid to .26 so the
+    // existing .30 sheet seats in the frame without another pane.
+    const bars=[-3.58,-1.78,0,1.78,3.58];
+    const lowerDepth=.30,lowerWidth=bars[bars.length-1]-bars[0];
+    // Keep the court in front of the fixed L2 sheet. The outer wall
+    // alone is behind the glass and can offer a grip through the grid.
+    // Use the same smooth contact adapter as the upper entry.
+    const frameFace=.49,frameBack=.26,barWidth=.075;
+    solid(0,(frameBack+frameFace)/2,lowerWidth+barWidth,frameFace-frameBack,deck,deck+3.89);
+    for(const s of bars){
+      box(...point(t+s,deck+1.98,.375),barWidth,3.82,frameFace-frameBack,yaw,rim);
+    }
+    // Seat the exposed grid against the existing cladding at .22.
+    // Keep the opening from .09 to 3.88 clear across all four bays.
+    const sillFace=lowerDepth+.075;
+    box(...point(t,deck+.035,(.22+sillFace)/2),lowerWidth+barWidth,.07,sillFace-.22,yaw,rim);
+    for(let k=1;k<bars.length;k++){
+      const a=bars[k-1],b=bars[k],m=(a+b)/2,w=b-a-barWidth;
+      for(const y of [.28,2.87,3.81]){
+        box(...point(t+m,deck+y,.375),w,.07,frameFace-frameBack,yaw,rim);
+      }
+    }
     for(const s of [-1,1]){
       block(t+s*4.62,entry+1.75,2.08,3.5,.17,.28,'#91765b');
       block(t+s*4.62,deck+1.98,2.08,3.96,.17,.28,'#80654e');
@@ -532,7 +621,7 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
     for(const [edge,ids] of [[7,['reading/north','level4/north']],[4,['lower/window']]]){
       const [x0,z0]=ring[edge],[x1,z1]=ring[edge===7?0:edge===4?7:edge===3?4:3];
       const len=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/len,dz=(z1-z0)/len;
-      const depth=edge===4?.3:.12;
+      const depth=edge===4?lowerDepth:.12;
       openings(edge).slice(edge===4?1:0,2).forEach(([l,r,lo,hi],k)=>{
         pane(ids[k],(u,v)=>{
           const at=l+(r-l)*u;
@@ -542,20 +631,25 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
     }
     northWalk(t,point,quad,solid,pane,block,ground);
     // Glass panel runs along the overlook and returns along the link.
-    function edge(id,a,b,c,d){
+    function edge(id,a,b,c,d,turn=false){
       const dx=c-a,dz=d-b,n=Math.ceil(Math.hypot(dx,dz)/1.5);
       pane(id,(u,v)=>point(t+a+u*dx,entry-.31+1.35*v,b+u*dz));
       const x=(a+c)/2,z=(b+d)/2;
       solid(x,z,Math.abs(dx)||.08,Math.abs(dz)||.08,entry-.32,entry+1.08);
-      block(t+x,entry+1.065,Math.abs(dx)||.055,.05,Math.abs(dz)||.055,z,rim);
-      for(let i=0;i<=n;i++){
+      // The long cap owns the corner. Stop the perpendicular cap
+      // at its side face and share one edge and bolt pair at the bend.
+      const trim=turn ? .0275 : 0;
+      block(t+x,entry+1.065,Math.abs(dx)||.055,.05,Math.abs(dz)-trim||.055,z+trim/2,rim);
+      for(let i=turn?1:0;i<=n;i++){
         const s=t+a+dx*i/n,h=b+dz*i/n;
-        block(s,entry+.41,.014,1.26,.014,h,'#8caaa8');
+        block(s,entry+.365,.014,1.35,.014,h,'#8caaa8');
         for(const y of [-.23,-.09])block(s,entry+y,.065,.055,.065,h,'#554f4c');
       }
     }
-    edge('bridge/guard',stairHead,landingGlass,join,landingGlass);
-    edge('bridge/return',stairHead+.02,landingGlass,stairHead+.02,7.14);
+    // Match the inside cheek at 7.16 minus its 80 mm half-width.
+    const bend=stairHead+.02;
+    edge('bridge/guard',bend,landingGlass,join,landingGlass);
+    edge('bridge/return',bend,landingGlass,bend,7.08,true);
     // Short return along the exposed end of the landing. Butt into
     // the existing corner post and bridge shoe without a second post.
     const gap=landingGlass-outerGlass,center=(landingGlass+outerGlass)/2;

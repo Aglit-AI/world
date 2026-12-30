@@ -39,7 +39,7 @@ export function staticUpload(versions, current, count) {
   if (previous && count > 20000) {
     const stems = ['life-', 'cube-', 'sea-', 'alias-', 'zone-', 'marine-', 'field-', 'names-', 'ref-']
       .map(family => 'assets/species/' + family);
-    stems.push('src/berkeley/heightGrid/', 'assets/art-index/outlines/');
+    stems.push('src/berkeley/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
     for (const stem of stems) {
       const group = key => versions.get(key).filter(f => f.name.startsWith(stem));
       const a = group(current), b = group(previous);

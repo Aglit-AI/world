@@ -494,10 +494,11 @@ export function apply(data,frame,key,i,j){
   // South concrete paths 1136496123 and 1136496119. The western
   // branch uses the inside faces of the existing glazed shelter posts.
   const routes=[]
+  let westStart=0,westEnd=0,westDrawn=false
   const sweep=[]
   function promenade(x,z){
     const east=x>=4.6&&x<=26.1&&z>=-6.62&&z<=21.24
-    if(!east&&(x< -36||x>1.4||z<8||z>42))return
+    if(!east&&(x< -39||x>17||z<0||z>54))return
     for(const {a,b,c} of east?sweep:routes){
       if(x<Math.min(a[0],b[0],c[0])||x>Math.max(a[0],b[0],c[0])||
          z<Math.min(a[2],b[2],c[2])||z>Math.max(a[2],b[2],c[2]))continue
@@ -548,7 +549,8 @@ export function apply(data,frame,key,i,j){
       }
     }
     routes.length=0
-    function pave(stations,tones,lip=false){
+    westStart=westEnd=0
+    function pave(stations,tones,lip=false,edge,start){
       // Every transverse course has the same edge vertices for draw and
       // support. Reuse the four original samples at the apron seam.
       let prior
@@ -557,10 +559,11 @@ export function apply(data,frame,key,i,j){
         const n=Math.ceil(Math.max(...[0,2].map(j=>Math.hypot(to[j]-from[j],to[j+1]-from[j+1])))/.82)
         for(let j=prior?1:0;j<=n;j++){
           const [a,b,c,d]=from.map((v,k)=>v+(to[k]-v)*j/n)
-          const row=[0,1,2,3].map(t=>{
+          const row=!prior&&start?start:[0,1,2,3].map(t=>{
             const x=a+(c-a)*t/3,z=b+(d-b)*t/3
             return [x,lip&&!prior?apron[zs.length-1][5+t]:sample(x,z)-base,z]
           })
+          if(edge)edge(i,j/n,row[3])
           if(prior)for(let k=0;k<3;k++){
             const p=prior[k],q=prior[k+1],r=row[k+1],u=row[k]
             const tone=tones[k]
@@ -575,9 +578,10 @@ export function apply(data,frame,key,i,j){
       [-12.15,29.82,-11.11,31.28],[-16.55,34.67,-15.11,35.57],
       [-18.09,38.26,-16.63,38.92],[-18.84,39.44,-17.68,41.04]],
       ['#b4ad9e','#cdc6b7','#b4ad9e'],true)
+    const shelterEdge=[]
     if(walks.length===2)pave([[-18.84,39.44,-17.68,41.04],[-22,38.28,-22.38,39.85],
       [-27.42,37.19,-27.67,38.42],[-32.86,36.14,-33.12,37.54]],
-      ['#948e80','#c6c0b2','#948e80'])
+      ['#948e80','#c6c0b2','#948e80'],false,(i,t,p)=>shelterEdge.push(p))
     // Walk 329416209 beside the seating, turning along concrete 1136496122.
     // Match the incoming wing edge and the west side of the door neck.
     if(walks.length===2){
@@ -585,11 +589,125 @@ export function apply(data,frame,key,i,j){
         [-33.08,31.19,-35.02,30.35],[-29.72,27.31,-31.36,26.31],
         [-26.09,20.83,-28.01,20.21],[-25.64,17.83,-27.36,16.03]],
         ['#a49e93','#c9c1b0','#a49e93'])
+      const seam=[]
       pave([[-25.64,17.83,-27.36,16.03],[-18.42,17.72,-17.72,15.98],
         [-16.66,19.51,-15.46,18.19],[-13.52,21.86,-12.62,20.26],
         [-10.36,23.45,-9.64,21.83],[-7.15,24.57,-6.71,22.83],
         [-3.29,25.16,-3.17,23.48],[-1.27,25.1,-1.27,23.3]],
-        ['#aba497','#ccc5b7','#aba497'])
+        ['#aba497','#ccc5b7','#aba497'],false,(i,t,p)=>seam.push({i,t,p}))
+      // West shop front. Reuse the concrete branch boundary, including
+      // every intermediate height. Reverse winding from the east sweep.
+      westStart=routes.length
+      let back=zs.map((z,j)=>[-5,apron[j][0],z])
+      const course=(x,z,edge)=>{
+        const next=cross.map((t,j)=>{
+          if(!j)return [x,sample(x,z)-base,z]
+          if(j===cross.length-1)return edge
+          const u=x+t*(edge[0]-x),v=z+t*(edge[2]-z)
+          return [u,sample(u,v)-base,v]
+        })
+        for(let m=0;m<next.length-1;m++){
+          const a=back[m],b=next[m],c=next[m+1],d=back[m+1]
+          const tone=m===0?'#737776':m===4?'#938975':'#bdb5a9'
+          routes.push({a,b,c,tone},{a,b:c,c:d,tone})
+        }
+        back=next
+      }
+      const frontage=[null,[-15.25,11.6],[-13.65,13.08],[-12.2,14.48],
+        [-10.4,15.48],[-8.6,16.48]]
+      const fan=(x,z,u,v,n)=>{
+        const [a,,b]=back[0],[c,,d]=back[back.length-1]
+        for(let j=1;j<=n;j++){
+          const t=j/n,q=c+t*(u-c),r=d+t*(v-d)
+          course(a+t*(x-a),b+t*(z-b),[q,sample(q,r)-base,r])
+        }
+      }
+      fan(-8.6,16.48,-6.71,22.83,5)
+      for(let k=seam.length-1;k>=0;k--){
+        const {i,t,p}=seam[k]
+        if(i>5||i===5&&t===1||i===1&&t<1)continue
+        const [x,z]=frontage[i]
+        const [a,b]=frontage[i-1]||frontage[i]
+        course(a+t*(x-a),b+t*(z-b),p)
+      }
+      // Shift the crossfall round the southwest bays, terminating
+      // short of the 394259984 planting line and outside the glass.
+      fan(-17.28,7.99,-19.45,11.85,6)
+      fan(-18.88,4.27,-21.49,7.72,6)
+      fan(-19.28,.25,-22.54,1.64,8)
+      // 329416209 north from the bench junction. Three intervals on
+      // 1136496122 form the shared mouth. Stay east of 329416202.
+      const mouth=seam.slice(0,4).reverse().map(({p})=>p)
+      const left=mouth[3],right=mouth[0]
+      pave([[right[0],right[2],left[0],left[2]],
+        [-25.34,15.14,-27.29,15.14],[-25.04,10.55,-26.96,10.75],
+        [-26.72,4.1,-28.6,4.62]],
+        ['#a49e93','#c9c1b0','#a49e93'],false,null,mouth)
+      westEnd=routes.length
+      // Continue sidewalk 1136496119 from the open east side of the
+      // fork. Use the same 3 subdivisions as the existing door neck.
+      const concrete=['#a49e93','#c9c1b0','#a49e93']
+      const sidewalk=rows=>pave(rows,concrete)
+      sidewalk([[.52,27.46,.79,25.1],[6.28,28.41,5.8,26.69],
+        [11,31.22,12.02,29.70],[15.07,35.61,16.53,34.53]])
+      // Passenger loading side of 394259994. Follow its outer vertices
+      // and end before the moving lane of 12903131. Build broad asphalt
+      // courses and the concrete drainage margin as one faceted surface.
+      const apronArc=[
+        [-16.27,39.07,-13.48,40.22],[-15.24,36.9,-12.6,38.55],
+        [-13.46,34.68,-11.12,36.72],[-10.65,32.42,-8.82,34.92],
+        [-7.99,30.76,-6.6,33.56],[-4.94,29.56,-4.12,32.48],
+        [-1.72,28.96,-1.44,31.96],[.67,28.92,.52,31.97],
+        [3.93,29.38,3.2,32.39],[6.95,30.41,5.7,33.21],
+        [9.41,31.77,7.7,34.32],[12.07,33.91,9.91,36.12],
+        [12.94,34.85,10.64,36.9],[14.85,37.51,12.13,39.1]]
+      let lastBand
+      for(let j=1;j<apronArc.length;j++){
+        const from=apronArc[j-1],to=apronArc[j]
+        const n=Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/.78)
+        for(let i=lastBand?1:0;i<=n;i++){
+          const [x,z,u,v]=from.map((q,k)=>q+(to[k]-q)*i/n)
+          const band=[0,.06,.095,.37,.65,.92,1].map(t=>{
+            const a=x+t*(u-x),b=z+t*(v-z)
+            return [a,sample(a,b)-base,b]
+          })
+          if(lastBand)for(let k=0;k<6;k++){
+            const a=lastBand[k],b=band[k],c=band[k+1],d=lastBand[k+1]
+            const tone=['#aca69a','#676863','#565857','#525453','#555756','#5f605c'][k]
+            routes.push({a,b:c,c:b,tone},{a,b:d,c,tone})
+          }
+          lastBand=band
+        }
+      }
+      // 394511980 between the glazed return and Peace Garden. Concrete
+      // promenade 22767841 stays in the middle of the wider plaza.
+      const exitRow=[]
+      let prevBay
+      for(const p of shelterEdge){
+        const x=p[0],t=Math.min(1,(-17.68-x)/9.68)
+        const mid=44.04-2*t-Math.max(0,-27.36-x)*.082
+        const end=x>=-20?45.44:x>=-23.75?45.44+(-20-x)*.52:47.39-(-23.75-x)*.15
+        const depths=[p[2],(p[2]+mid-1.3)/2,mid-1.3,mid-1.05,mid-.35,mid+.35,
+          mid+1.05,mid+1.3,(mid+1.3+end)/2,end]
+        const bay=depths.map((z,i)=>i?[x,sample(x,z)-base,z]:p)
+        if(exitRow.length<4)exitRow.push(bay[9])
+        if(prevBay)for(let j=0;j<9;j++){
+          const a=prevBay[j],b=bay[j],c=bay[j+1],d=prevBay[j+1]
+          const tone=['#aba497','#b4ad9e','#928b80','#c6c0b2','#cec7ba',
+            '#c6c0b2','#928b80','#b4ad9e','#aba497'][j]
+          routes.push({a,b,c,tone},{a,b:c,c:d,tone})
+        }
+        prevBay=bay
+      }
+      // Leave the combined plaza on the existing sidewalk centreline.
+      // From east to west looking south the shared row must reverse.
+      exitRow.reverse()
+      {
+        const [l,,,r]=exitRow
+        pave([[l[0],l[2],r[0],r[2]],[-19.78,46.96,-17.96,46.96],
+          [-19.21,49.58,-17.49,49.22],[-18.17,53.18,-16.59,52.76]],
+          concrete,false,null,exitRow)
+      }
     }
   }
   function lip(x,z,levels=zs,grid=apron){
@@ -1496,6 +1614,7 @@ export function apply(data,frame,key,i,j){
       }
       for(const {a,b,c,tone} of sweep)tri(a,b,c,tone)
       for(const {a,b,c,tone} of routes)tri(a,b,c,tone)
+      westDrawn=westEnd>westStart
       // Close exposed edge behind the pocket, never across the door.
       for(let i=0;i<columns;i++)if(i<3||i>=7){
         const a=corner(i,0),b=corner(i+1,0)
@@ -1654,12 +1773,23 @@ export function apply(data,frame,key,i,j){
       })
       return true
     }}
-  return {...api,prepare:()=>update(true)}
+  // The west frontage and north walk reuse the east apron crossfall
+  // and west seating path courses. Report only their own drawn triangles.
+  return {...api,prepare:()=>update(true),*coverageAreas(){
+    if(!westDrawn)return
+    for(let i=westStart;i<westEnd;i++){
+      const {a,b,c}=routes[i]
+      yield {scope:'west paving',revision:'932',rule:'east apron and seating walk',
+        coverageTier:3,rim:[[a,b,c].map(([x,,z])=>world([x,z]))]}
+    }
+  }}
   }
   // Only accepted street groups can become the live walk and door owner.
   const initial=build(),stages=new WeakMap()
   let first=initial,live,building
   const api={...initial,
+    *coverageAreas(){if(live&&typeof location!=='undefined'&&
+      new URLSearchParams(location.search).get('dev')==='1')yield* live.coverageAreas()},
     get plans(){return (live??initial).plans},
     tickEntry(){live?.tickEntry()},
     mapAt(...args){return live?.mapAt(...args)},

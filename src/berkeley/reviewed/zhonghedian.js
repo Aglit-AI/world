@@ -175,13 +175,13 @@ export function central(parts){
   }
   for(const k of signs){
     terminal(k>0?20.28:-22.78)
-    if(k<0)rail(-52.78,-6.0875,51.825,true)
-    else{
-      pier(52.78,19.625)
-      parapet(52.78,(-31.6+19.425)/2,51.025,true)
-      pier(52.78,-31.8)
-    }
-    if(k<0)rail(-38,-31.8,30)
+    // Both 53 m shoulders have the same outside edge. Use a
+    // single post at each bend rather than crossing both caps.
+    const outer=k*52.78
+    pier(outer,19.625)
+    parapet(outer,(-31.6+19.425)/2,51.025,true)
+    pier(outer,-31.8)
+    if(k<0)parapet((-52.58-22.98)/2,-31.8,52.58-22.98,false)
     else{
       pier(20.28,-31.8)
       parapet((20.48+52.58)/2,-31.8,52.58-20.48,false)
@@ -191,7 +191,13 @@ export function central(parts){
     // terminal sockets. The two stair openings have different widths.
     const lip=k>0?-61.85:westZ-halfFlight
     parapet(k>0?20.28:-22.78,(-83+lip)/2,lip+83,true)
-    if(k<0)rail(-22.78,(westZ+halfFlight-32)/2,-32-westZ-halfFlight,true)
+    if(k<0){
+      // The south landing socket ends at the lip. The return stops
+      // on the north face of the square corner bearing.
+      const lip=westZ+halfFlight
+      parapet(-22.78,(lip-32)/2,-32-lip,true)
+      pier(-22.78,-31.8)
+    }
   }
   // Retain the full transverse guard. Both ends return to the
   // shared upper course, never a step through the middle.
@@ -568,8 +574,10 @@ export function central(parts){
       if(x< -22.28&&Math.abs(z-westZ)>=halfFlight-.36)return
       return deck
     }
-    if((x> -51&&x< -16&&z>=-32&&z<=-23)||
-       (x> -51&&x< -35&&z>=-24&&z<5))return deck
+    // A continuous return inside the west rail, including the joint
+    // between the rear course and the long wing at z=-19.825.
+    if((x>=-52.28&&x< -16&&z>=-32&&z<=-23)||
+       (x>=-52.28&&x< -35&&z>=-24&&z<5))return deck
     // East approach. Stay north of the Zhongzuomen wall
     // and outside the pavilion, columns, stair toes and frontal fence.
     // The joints at z=-19.825 and -32 are internal seams, not drops.
@@ -888,9 +896,9 @@ function cloudStone({T,emit},pieces){
     if(shape==='courtPier'){
       // Chi heads below the post axes. Keep the returns out of the
       // concave corner and the neighbouring south terrace assembly.
-      if(z===-31.8&&(x===20.28||x===52.78)||z===19.625)continue
+      if(z===-31.8&&(x===-22.78||x===20.28||Math.abs(x)===52.78)||z===19.625)continue
       const east=x===52.78||x===20.28
-      const at=(u,v,r)=>x===-22.78?[x-.22-r,lo-.29+v,z+u]:
+      const at=(u,v,r)=>x===-22.78||x===-52.78?[x-.22-r,lo-.29+v,z+u]:
         east?[x+.22+r,lo-.29+v,z-u]:[x-u,lo-.29+v,z-.2-r]
       // In the transverse run the fascia is the north face at -32.
       // Build from the existing stone rather than adding a second wall.
@@ -1365,7 +1373,39 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
       box(x,hi-.03,z+seam,w,.06,.018,'#998e7c')
     }else if(shape==='post')drum(x,z,lo,hi,w/2,w/2,t,14)
     else if(shape==='pave'){
-      box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
+      // DPM conservation report 161320. Return the upper marble
+      // mouldings around the exposed west shoulder. All offsets cut
+      // inward. Keep the full bearing beneath the rail and outlets.
+      const wing=x===-43.205&&w===19.59&&d===39.65
+      const rear=x===0&&w===106&&d===12.175
+      if(hi===deck&&(wing||rear)){
+        const west=x-w/2,north=z-d/2,south=z+d/2
+        const end=rear?-23:x+w/2
+        if(rear)box(15,(lo+hi-.014)/2,z,76,hi-lo-.014,d,t)
+        // A single solid core below the top course. Its bed, lower
+        // and upper rolls, waist and coping meet at common levels.
+        box((west+end)/2,(lo+hi-3.02)/2,z,end-west,hi-3.02-lo,d,t)
+        for(const [a,b,inset,tone] of [
+          [3.02,2.76,0,'#b7ad9c'],[2.76,2.44,.04,'#d6cebf'],
+          [2.44,2.29,.018,'#eee5d4'],[2.29,2.12,.064,'#cec3b1'],
+          [2.12,1.97,.104,'#bcb19c'],[1.97,1.14,.145,'#c8beac'],
+          [1.14,1.02,.104,'#afa48f'],[1.02,.85,.062,'#d8cebc'],
+          [.85,.69,.016,'#ece4d4'],[.69,.54,.047,'#b9b09e'],
+          [.54,.014,0,'#ded6c5']]){
+          const l=west+inset,n=north+(rear?inset:0)
+          box((l+end)/2,hi-(a+b)/2,(n+south)/2,end-l,a-b,south-n,tone)
+        }
+        // The original paving emits top faces only. Close the thin
+        // visible edge below them without laying a second top.
+        const strip=(l,n,r,f)=>{
+          const g=new T.BufferGeometry()
+          const A=[l,hi-.014,n],B=[l,hi,n],C=[r,hi,f],D=[r,hi-.014,f]
+          g.setAttribute('position',new T.Float32BufferAttribute([...A,...B,...C,...A,...C,...D],3))
+          emit(g,t)
+        }
+        strip(west,south,west,north)
+        if(rear)strip(west,north,end,north)
+      }else box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
       if(w!==43.5||d!==51||x!==-1.25||z!==-57.5||hi!==deck){
         paving(w,d,hi,{T,emit:(g,t)=>emit(g,t,x,0,z)})
         continue

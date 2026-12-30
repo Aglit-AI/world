@@ -205,6 +205,9 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  const wall=(...args)=>put(...args,'wall')
  const slab=(x,z,w,t,y,col)=>put(x,z,w,t,y-.18,y,col,'roof')
  const pane=(x,z,w,lo,hi)=>{panes.push({x,z,w,lo,hi});wall(x,z,w,.045,lo,hi,null)}
+ // NHB Civic District Heritage Trail 2025, victoria-theatre-2025.jpg.
+ // Restrict the semicircular fanlight to the lawn. The rear is unchanged.
+ const fanRise=2.15,spring=2.85,crown=spring+fanRise
  const ends=[{z:0,k:1,title:'Empress Lawn',reach:4},{z:back,k:-1,title:'Drop-off',reach:3}]
  for(const {z,k,title} of ends){
   atrium.features.push({id:k>0?door.id:id+'-dropoff',kind:'exit',name:title,x:0,z,to:[],publicEntry:true,outdoors:true})
@@ -228,10 +231,18 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    leaves.push({k,side,z,x:side*.6,slide:0,outline})
    for(let i=0;i<12;i++)put(side*(span+2.7)/2,z+.23*k,span-2.7,.07,i*.46,i*.46+.4,ash)
   }
-  wall(0,z,5.4,.42,4.4,18.6,stone)
-  pane(0,z-.12*k,5.4,2.85,4.4)
+  wall(0,z,5.4,.42,k>0?crown:4.4,18.6,stone)
+  if(k>0){
+   wall(0,-.12,5.4,.045,spring,crown,null)
+   for(let j=-2;j<=2;j++){
+    const top=spring+fanRise*Math.sqrt(1-(j/2.7)**2)
+    put(j,-.078,.045,.038,2.88,top,iron)
+   }
+  }else{
+   pane(0,z-.12*k,5.4,2.85,4.4)
+   for(let j=-2;j<=2;j++)put(j,z-.12*k,.045,.08,2.88,4.4,iron)
+  }
   put(0,z-.12*k,5.4,.095,2.8,2.88,iron)
-  for(let j=-2;j<=2;j++)put(j,z-.12*k,.045,.08,2.88,4.4,iron)
  }
  // The first three metres are a level turn. Stair well stays open above
  // every nosing. The upper landing runs across to the marble foyer.
@@ -363,7 +374,38 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   }
   for(const x of [3.2,3.98])put(k*x,.46,.54,.8,5,15.4,ivory)
  }
- for(const h of [5,14.75,15.3,18.35])put(0,.4,27,.8,h,h+.24,ivory)
+ for(const h of [5.56,14.75,15.3,18.35])put(0,.4,27,.8,h,h+.24,ivory)
+ // Paired, shuttered ground bays and divided upper lights. The two foyer
+ // panes retain their full openings. Shutters are solid exterior joinery.
+ for(const k of sides){
+  for(const x of [6.68,10.92]){
+   put(k*x,.37,2.05,.18,1.37,3.92,ivory)
+   for(const dx of [-.44,.44]){
+    put(k*x+dx,.49,.8,.09,1.55,3.76,'#8d8983')
+    for(let n=0;n<9;n++)put(k*x+dx,.56,.78,.1,1.62+n*.232,1.79+n*.232,stone)
+   }
+   put(k*x,.48,2.33,.44,1.22,1.37,ivory)
+  }
+  put(k*8.1,.43,10.68,.31,-.24,1.22,'#aba59f')
+  contacts.push({x:k*8.1,z:.43,w:10.68,t:.31,lo:-.24,hi:1.22,type:'wall'})
+  for(const x of [7.2,10.6]){
+   put(k*x,.38,.43,.33,5.8,14.32,ivory)
+   put(k*x,.42,.75,.42,14.32,14.75,ivory)
+  }
+  for(const x of [5.25,9.1,12.1]){
+   put(k*x,.43,1.84,.45,5.8,6,ivory)
+   put(k*x,.46,1.9,.28,11.68,11.83,ivory)
+  }
+ }
+ // Projecting central frame between the fluted pairs.
+ put(0,.38,4.76,.34,6.08,11.85,ivory)
+ for(const x of [-1.34,0,1.34]){
+  put(x,.59,1.13,.12,6.51,11.23,iron)
+  for(const dx of [-.19,.19])put(x+dx,.695,.047,.09,6.51,11.23,ivory)
+  for(let j=1;j<=6;j++)put(x,.69,1.13,.068,6.51+j*.67,6.57+j*.67,ivory)
+ }
+ put(0,.59,4.9,.52,6,6.25,ivory)
+ put(0,.58,4.9,.46,11.85,12.1,ivory)
  // Cross-gallery above the passage. Keep the route below clear.
  slab(0,-8.5,9.6,2.5,6.22,stone)
  for(const z of [-9.72,-7.28]){
@@ -372,9 +414,27 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  }
  // Clock tower and belfry.
  put(0,-3.5,7.3,7.3,18.6,41,stone,'wall')
- for(const h of [19,20,34.5,39.3,40.7])put(0,-3.5,8.1,8.1,h,h+.45,ivory)
- for(let n=-2;n<=2;n++)put(n*1.15,.19,.75,.1,35.6,38.5,iron)
- for(let m=0;m<15;m++)put(0,-3.5,8-m*.46,8-m*.46,41.15+m*.29,41.44+m*.29,ivory)
+ for(const h of [19,20,41,46.8])put(0,-3.5,8.1,8.1,h,h+.45,ivory)
+ // Open belfry, no opaque backing across the gaps.
+ put(0,-3.5,8.1,8.1,41,41.45,null,'roof')
+ put(0,-3.5,8.1,8.1,46.8,47.25,null,'roof')
+ put(0,-3.5,6.1,6.1,47.25,48.66,null,'wall')
+ for(const k of sides)for(const u of [-1.08,1.08]){
+  put(u,-3.5+k*3.36,.46,.46,41.45,46.8,null,'wall')
+  put(k*3.36,-3.5+u,.46,.46,41.45,46.8,null,'wall')
+ }
+ for(const k of sides)for(const j of sides){
+  put(k*3,-3.5+j*3,1.27,1.27,41.45,46.8,stone,'wall')
+  for(let i=0;i<7;i++)put(k*3,-3.5+j*3,1.42,1.42,41.66+i*.76,42.06+i*.76,ivory)
+ }
+ for(const k of sides){
+  put(k*3.46,.35,.65,.66,18.59,23.23,ivory)
+  put(k*3.46,.37,.99,.9,23.23,23.62,ivory)
+ }
+ put(0,.27,.72,.25,20.65,23.36,iron)
+ for(let n=0;n<6;n++)put(0,.42,.72,.055,20.82+n*.44,20.86+n*.44,stone)
+ put(0,.3,1.28,.43,23.36,23.66,ivory)
+ put(0,.29,.22,.29,26.62,27.85,iron)
  // Door 1 and 2 open off the main foyer. Door 3 returns along the
  // west side of the hall. The adjacent hospitality suite stays separate.
  const sage='#a8b8aa',oak='#a7794f',walnut='#6c4937',velvet='#8b7565'
@@ -838,7 +898,9 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    if(top>y)box((x+u)/2,(top+y)/2,(z+v)/2,Math.hypot(u-x,v-z),top-y,.16,Math.atan2(z-v,u-x),stone)
    return true
   }},
-  components:[{id:'atrium-glass',glass:true,lightSource:false},...lamps.map((position,n)=>({
+  components:[...sides.map(k=>({id:id+'-entry-'+k,glass:false,lightSource:true,
+   light:{position:[k*3.57,2.81,1.05],kind:'lamp',floorId:'1',control:'always',groupId:id,color:'#ffda9a'}})),
+   {id:'atrium-glass',glass:true,lightSource:false},...lamps.map((position,n)=>({
    id:id+n,glass:false,lightSource:true,light:{position,kind:'lamp',floorId:position[0]<0?(position[1]<-4.2?'B2':position[1]<0?'B1':position[1]>4.2?'1M':'1'):n===5?'3':position[0]?'2':'1',
      control:'always',groupId:id,color:'#ffedcb'}}))],
   blockedAt(a,d){
@@ -889,7 +951,8 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     }
     for(let j=0;j<reach*2;j++)for(let i=0;i<6;i++){
      const A=node(i,j),B=node(i+1,j),C=node(i+1,j+1),D=node(i,j+1)
-     const col=(i+j)%2?ash:'#b6b0a5'
+     const col=k<0?((i+j)%2?ash:'#b6b0a5'):
+      i===0||i===5?'#706e68':j===0?'#aaa292':(i+j)%2?'#d3cabc':'#c9c2b6'
      if(k>0){tri(A,D,C,col);tri(A,C,B,col)}
      else{tri(A,B,C,col);tri(A,C,D,col)}
     }
@@ -915,6 +978,16 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     const [p,q]=world(x,z),y=offset.y+floor
     return store.add(solid(p+offset.x,q+offset.z,w/2,t/2,angle,y+lo,y+hi,type,{noGrip:true,...extra}))
    }
+   // Dome follows its curved radial section in the same yaw frame.
+   const [dx,dz]=world(0,-3.5)
+   hit(0,-3.5,6.54,6.54,48.66,53.06,'roof',{
+    footprint:(a,d)=>Math.hypot(a-offset.x-dx,d-offset.z-dz)<=3.27,
+    sampleTop(a,d){
+     const r=Math.hypot(a-offset.x-dx,d-offset.z-dz)/3.27
+     return offset.y+floor+48.66+4.4*Math.sqrt(Math.max(0,1-r*r))
+    }
+   })
+   hit(0,-3.5,.78,.78,53.02,54,'smooth')
    for(const p of contacts)hit(p.x,p.z,p.w,p.t,p.lo,p.hi,p.type==='wall'?'smooth':p.type,
     p.type==='thing'?{stair:true}:{})
    for(const e of ends){
@@ -1183,15 +1256,165 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     mesh(root,drum,silver,x,7.55+h/2,-52.39,.071,h,.071)
     mesh(root,cube,dark,x,8.12,-52.317,.077,.089,.009)
    }
-   mesh(root,dial,white,0,32,.19,1.93,1.93,1)
-   for(let n=0;n<12;n++){
-    const t=n*Math.PI/6
-    mesh(root,cube,dark,1.66*Math.sin(t),32+1.66*Math.cos(t),.23,.105,.31,.06).rotation.z=-t
+   // NHB lawn elevation and URA conservation award 2015, p2.
+   // Repeated projecting details share the existing instance disposal.
+   const outside=[],work=new T.Object3D()
+   function block(x,h,z,w,t,d,colour,rz=0,ry=0){
+    work.position.set(x,h,z);work.scale.set(w,t,d)
+    work.rotation.set(0,ry,rz,'YXZ');work.updateMatrix()
+    outside.push([work.matrix.clone(),colour])
    }
-   for(const t of [-1,.98]){
-    const h=t<0?.48:.74
-    mesh(root,cube,dark,h*Math.sin(t),32+h*Math.cos(t),.28,.11,2*h,.07).rotation.z=-t
+   const profiles=[],turned=[]
+   function spindle(x,h,z,r,t){
+    turned.push(new T.Matrix4().makeScale(r,t,r).setPosition(x,h,z))
    }
+   for(const k of sides){
+    // Pair of warm wall lanterns flanking the arch, kept off the glass.
+    const x=k*3.57
+    block(x,2.54,.36,.24,.66,.26,iron)
+    block(x,2.48,.648,.088,.078,.46,iron)
+    mesh(root,drum,glow,x,2.83,.815,.148,.51,.148)
+    for(const h of [2.55,3.11])mesh(root,drum,dark,x,h,.815,.21,.066,.21)
+    for(const j of sides)block(x+j*.152,2.83,.82,.026,.52,.032,iron)
+    const lamp=new T.PointLight(0xffda9a,8,5,2)
+    lamp.position.set(x,2.81,1.05)
+    lamp.userData={componentId:id+'-entry-'+k,lightSource:true}
+    root.add(lamp)
+   }
+   function form(geo,mat,x,h,z,w=1,t=1,d=1){
+    profiles.push(geo)
+    return mesh(root,geo,mat,x,h,z,w,t,d)
+   }
+   // One curved pane between two solid haunches, clear below spring.
+   const fan=new T.CircleGeometry(1,48,0,Math.PI)
+   form(fan,glass,0,spring,-.12,2.7,fanRise,1)
+   // Separate halves meet at the tangent. No self-touching polygon.
+   for(const k of sides){
+    const haunch=new T.Shape()
+    haunch.moveTo(k*2.7,0);haunch.lineTo(k*2.7,fanRise)
+    for(let j=24;j>=0;j--){
+     const a=Math.PI*j/48
+     haunch.lineTo(k*2.7*Math.cos(a),fanRise*Math.sin(a))
+    }
+    form(new T.ExtrudeGeometry(haunch,{depth:.42,bevelEnabled:false}),white,0,spring,-.21)
+   }
+   const archivolt=new T.RingGeometry(1,1.115,48,1,0,Math.PI)
+   form(archivolt,white,0,spring,.39,2.7,fanRise,1)
+   for(const k of sides){
+    block(k*2.85,spring/2,.32,.30,spring,.18,ivory)
+    for(const x of [6.68,10.92]){
+     mesh(root,arch,dark,x*k,3.92,.36,.58,.56,1)
+     mesh(root,reveal,white,x*k,3.92,.41,.58,.56,1)
+     for(let j=-2;j<=2;j++){
+      const a=j*.48
+      block(x*k+.52*Math.sin(a),3.92+.51*Math.cos(a),.415,.052,.99,.045,stone,-a)
+     }
+    }
+    // Circular louvres, rosettes below and pediments over the tall lights.
+    for(const x of [5.25,9.1,12.1]){
+     const u=k*x
+     mesh(root,dial,dark,u,13.39,.26,.763,.763,1)
+     for(let n=-3;n<=3;n++){
+      const w=2*Math.sqrt(.72*.72-(n*.18)**2)
+      block(u,13.39+n*.18,.315,w,.046,.085,ash)
+     }
+     for(const j of sides)
+      block(u+j*.49,12.01,.445,1.07,.115,.32,ivory,-j*.37)
+     block(u,12.51,.413,.28,.28,.28,ivory,Math.PI/4)
+    }
+   }
+   const collar=new T.RingGeometry(.71,.89,36)
+   profiles.push(collar)
+   for(const k of sides)for(const x of [5.25,9.1,12.1])
+    mesh(root,collar,white,k*x,13.39,.405,1,1,1)
+   // Broad segmental pediment between paired corner columns.
+   mesh(root,arch,white,0,15.57,.72,2.36,1.44,1)
+   mesh(root,reveal,white,0,15.57,.81,2.36,1.44,1)
+   mesh(root,reveal,dark,0,15.57,.83,2.09,1.27,1)
+   for(let j=-8;j<=8;j++){
+    const a=j*.16
+    block(3.78*Math.sin(a),15.57+2.36*Math.cos(a),.89,.15,.21,.28,ivory,-a)
+   }
+   for(const k of sides)for(const x of [3.2,3.98]){
+    spindle(k*x,10.32,.84,.29,8.58)
+    for(const h of [6.04,14.63]){
+     spindle(k*x,h,.84,.354,.32)
+     spindle(k*x,h+.19,.84,.377,.09)
+    }
+   }
+   // All four faces use the same fixed reading. Clockwise from lawn.
+   const rimClock=new T.RingGeometry(1.78,2.07,48)
+   const innerClock=new T.RingGeometry(.96,1.08,48)
+   profiles.push(rimClock,innerClock)
+   for(let f=0;f<4;f++){
+    const a=f*Math.PI/2,u=Math.cos(a),v=Math.sin(a)
+    const onFace=(geo,mat,h,r,size)=>mesh(root,geo,mat,r*v,h,-3.5+r*u,size,size,1).rotation.y=a
+    const trim=(x,h,r,w,t,d,col,tilt=0)=>block(x*u+r*v,h,-3.5-x*v+r*u,w,t,d,col,tilt,a)
+    onFace(dial,dark,38,3.708,1.84)
+    onFace(rimClock,white,38,3.74,1)
+    onFace(dial,white,38,3.755,1)
+    onFace(innerClock,gold,38,3.778,1)
+    for(let j=0;j<12;j++){
+     const t=j*Math.PI/6
+     trim(1.41*Math.sin(t),38+1.41*Math.cos(t),3.78,.126,.46,.058,ivory,-t)
+     trim(.80*Math.sin(t),38+.80*Math.cos(t),3.79,.049,.36,.047,iron,-t)
+    }
+    for(const t of [-1,.98]){
+     const h=t<0?.55:.79
+     trim(h*Math.sin(t),38+h*Math.cos(t),3.87,.119,2*h,.087,brass,-t)
+    }
+    onFace(dial,gold,38,3.935,.19)
+    for(let j=0;j<22;j++)trim(0,24.1+j*.51,3.657,7.29,.06,.042,ash)
+    for(const k of sides){
+     trim(k*2.95,38,3.78,1.44,.21,.26,ivory)
+     const x=k*1.08
+     for(const [h,r,d] of [[44.12,.205,4.84],[41.94,.34,.46],[46.35,.36,.48],[44,.28,.21]])
+      spindle(x*u+3.36*v,h,-3.5-x*v+3.36*u,r,d)
+    }
+    trim(0,46.59,3.40,4.77,.40,.52,ivory)
+    for(let n=-6;n<=6;n++)trim(n*.568,40.81,3.7,.29,.33,.47,ivory)
+   }
+   const copper=new T.MeshStandardMaterial({color:0x58938b,roughness:.61,metalness:.26})
+   const patina=new T.MeshStandardMaterial({color:0x38685f,roughness:.69})
+   // Recessed bell silhouettes between the open columns.
+   const bell=new T.LatheGeometry([[0,0],[.73,0],[.57,.24],[.44,.93],[.31,1.11],[0,1.18]]
+     .map(([r,h])=>new T.Vector2(r,h)),20)
+   profiles.push(bell)
+   for(const [x,z,h] of [[0,0,43.7],[1.24,1.24,44.4],[-1.24,1.24,44.4],[1.24,-1.24,44.4],[-1.24,-1.24,44.4]]){
+    mesh(root,bell,gold,x,h,z-3.5,1,1,1)
+    mesh(root,drum,dark,x,(46.8+h+1.12)/2,z-3.5,.09,46.8-h-1.12,.09)
+   }
+   spindle(0,47.91,-3.5,3.05,1.32)
+   mesh(root,drum,patina,0,48.58,-3.5,3.31,.17,3.31)
+   const lid=new T.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2)
+   form(lid,copper,0,48.66,-3.5,3.27,4.4,3.27)
+   const roofPath=[]
+   for(let n=0;n<=16;n++){
+    const t=n*Math.PI/32
+    roofPath.push(new T.Vector3(3.27*Math.cos(t),4.4*Math.sin(t),0))
+   }
+   const rib=new T.TubeGeometry(new T.CatmullRomCurve3(roofPath),16,.042,5,false)
+   profiles.push(rib)
+   for(let n=0;n<16;n++)mesh(root,rib,patina,0,48.66,-3.5,1,1,1).rotation.y=n*Math.PI/8
+   mesh(root,drum,gold,0,53.16,-3.5,.404,.28,.404)
+   for(let n=0;n<8;n++){
+    const a=n*Math.PI/4
+    block(.32*Math.cos(a),53.49,-3.5+.32*Math.sin(a),.115,.49,.115,brass)
+   }
+   mesh(root,drum,gold,0,53.61,-3.5,.085,.78,.085)
+   const shafts=new T.InstancedMesh(drum,white,turned.length)
+   turned.forEach((matrix,i)=>shafts.setMatrixAt(i,matrix))
+   root.add(shafts);packs.push(shafts)
+   const finish=new T.InstancedMesh(cube,white,outside.length)
+   outside.forEach(([matrix,col],i)=>{
+    finish.setMatrixAt(i,matrix)
+    // Compensate for the shared ivory base material.
+    const tint=new T.Color(col)
+    tint.r/=white.color.r;tint.g/=white.color.g;tint.b/=white.color.b
+    finish.setColorAt(i,tint)
+   })
+   root.add(finish);packs.push(finish)
+   packs.push(...profiles,copper,patina)
    lamps.forEach(([x,h,z],n)=>{
     const light=new T.PointLight(0xffedcb,x?42:58,13,2)
     light.position.set(x,h-.42,z);light.userData={componentId:id+n,lightSource:true}

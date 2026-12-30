@@ -274,7 +274,8 @@ export function apply(data,frame,key,i,j){
   // West approach, in the same frame as the Davitt arches. Respect the
   // loaded grade, including a new survey on a subsequent mount.
   let approach=[]
-  function westApproach(draw,add){
+  const centreRails=[]
+  function westApproach(draw,add,k){
     approach=[]
     const grade=(x,z)=>ground(...world(x,z))-base
     function piece(x,z,w,d,h,t,color){
@@ -324,6 +325,40 @@ export function apply(data,frame,key,i,j){
           if(h-Math.min(grade(x-w/2,a+d),grade(x+w/2,a+d))>.21)return
           flight.push({z,d,h,n,count})
           last=h
+        }
+      }
+      // Verdugo stair divider. Join post centres with a pitched handrail,
+      // leaving all of each landing available for a change of side.
+      if(retained){
+        const finish='#457568'
+        for(const q of flight){
+          if(q.d>=.6)continue
+          if(q.n===0||q.n===q.count-1)
+            piece(x,q.z,.056,.056,q.h+.92,.94,finish)
+          const start=q.n===0?q.z:q.z-q.d/2
+          const end=q.n===q.count-1?q.z:q.z+q.d/2
+          centreRails.push([x,start,end,q.h])
+          add(x,q.h,(start+end)/2,.064,1,end-start)
+        }
+        function rim(q){
+          return [[-.032,0],[.032,0],[.032,.064],[-.032,.064]].map(([dx,dy])=>{
+            const [u,v]=world(x+dx,q.z)
+            return [u,base+q.h+.89+dy,v]
+          })
+        }
+        function quad(a,b,c,d){
+          k.tri(a,b,c,finish);k.tri(a,c,d,finish)
+        }
+        for(let i=0;i<flight.length;i++){
+          const q=flight[i]
+          if(q.d>=.6||!q.n)continue
+          const a=rim(flight[i-1]),b=rim(q)
+          if(q.n===1)quad(a[3],a[2],a[1],a[0])
+          if(q.n===q.count-1)quad(...b)
+          for(let j=0;j<4;j++){
+            const l=(j+1)%4
+            quad(a[j],a[l],b[l],b[j])
+          }
         }
       }
       for(const {z,d,h,n,count} of flight){
@@ -520,7 +555,11 @@ export function apply(data,frame,key,i,j){
     components:[...leaves.filter(l=>!l.y).flatMap(l=>[
       {id:l.id+'-'+(l.s<0?'left':'right')+'-lights',glass:true,lightSource:false},
       {id:l.id+'-'+(l.s<0?'left':'right')+'-rails',glass:false,lightSource:false}
-    ]),{id:id+'-windows',glass:true,lightSource:false},{id:id+'-stucco',glass:false,lightSource:false},{id:id+'-sconces',glass:false,lightSource:null}],
+    ]),...doors.flatMap(d=>[
+      {id:d.id+'-pendant-frame',glass:false,lightSource:false},
+      {id:d.id+'-pendant-diffuser',glass:null,lightSource:null},
+      {id:d.id+'-ceramics',glass:false,lightSource:false}
+    ]),{id:id+'-verdugo-rail',glass:false,lightSource:false},{id:id+'-south-tiles',glass:false,lightSource:false},{id:id+'-windows',glass:true,lightSource:false},{id:id+'-stucco',glass:false,lightSource:false},{id:id+'-sconces',glass:false,lightSource:null}],
     wall(){},splitContact:()=>true,tickEntry:tick,
     roof(host,cap,{tri}){const top=(base??host.base)+H
       const ridge=(back+wing)/2,half=(wing-back)/2
@@ -541,6 +580,11 @@ export function apply(data,frame,key,i,j){
     },
     blockedAt(X,Z){
       const [x,z]=local(X,Z)
+      if(z>=31&&z<=56.2&&Math.abs(x+.55)<.24){
+        const y=feet()
+        for(const [u,start,end,h] of centreRails)
+          if(Math.abs(x-u)<.2&&z>=start-.16&&z<=end+.16&&y<h+1&&y+1.72>h)return true
+      }
       if(x< -15&&z>3&&z<31&&feet()<1){
         for(const [a,b,u,v,r] of returnEdges)
           if(Math.abs((x-a)*u+(z-b)*v)<=r&&Math.abs((z-b)*u-(x-a)*v)<=.195)return true
@@ -576,13 +620,14 @@ export function apply(data,frame,key,i,j){
     interior(host,k){
       ground=k.ground;origin=k.offset;base=ground(dx,dz)+.045
       approach=[]
+      centreRails.length=0
       returnFaces=[];southFaces=[];returnEdges=[]
       if(!origin||!k.store)return
       function add(x,y,z,w,h,d,kind='smooth',extra={}){
         const [u,v]=world(x,z),lo=origin.y+base+y
         return k.store.add(k.solid(origin.x+u,origin.z+v,w/2,d/2,-angle,lo,lo+h,kind,{noGrip:true,...extra}))
       }
-      westApproach(k.box,add)
+      westApproach(k.box,add,k)
       bridgeReturn(k)
       bridgeReturn(k,true)
       for(const [x,y,z,w,d,stair] of slabs)add(x,y-.2,z,w,.2,d,'floor',{stair})
@@ -622,6 +667,30 @@ export function apply(data,frame,key,i,j){
         })
         owner.add(batch);casts.push(batch)
       }
+      // Davitt: a hanging lantern above each paired door, and the
+      // patterned tile lintel behind it. Both clear the sliding leaf plane.
+      const blackened=mat('#342b24'),cages=[],shades=[],tilesBlue=[],tilesGold=[],bands=[]
+      for(const x of arches){
+        const z=toe+.035
+        cages.push([x,3.98,z,.028,.31,.028],[x,3.83,z,.13,.068,.13],
+          [x,3.77,z,.31,.046,.31],[x,3.35,z,.31,.05,.31],
+          [x,3.3,z,.115,.061,.115])
+        for(const a of [-1,1])for(const b of [-1,1])
+          cages.push([x+a*.134,3.56,z+b*.134,.022,.4,.022])
+        shades.push([x,3.56,z,.246,.39,.246])
+        bands.push([x,3.134,toe-.159,2.16,.222,.048])
+        for(let j=0;j<12;j++){
+          const u=x+(j-5.5)*.178
+          tilesBlue.push([u,3.134,toe-.127,.163,.164,.018])
+          tilesGold.push([u,3.134,toe-.111,.084,.084,.016,Math.PI/4])
+          tilesBlue.push([u,3.134,toe-.098,.039,.039,.012])
+        }
+      }
+      relief(geo,blackened,cages)
+      relief(geo,mat('#e4d2ad'),shades)
+      relief(geo,ivory,bands)
+      relief(geo,mat('#244b64'),tilesBlue)
+      relief(geo,brass,tilesGold)
       const rope=[],flutes=[],caps=[],studs=[]
       for(const x of arches){
         for(const [r,size] of [[1.125,.022],[1.395,.036],[1.49,.028]]){
@@ -683,6 +752,32 @@ export function apply(data,frame,key,i,j){
       relief(geo,ivory,cornice.concat(ribs));relief(geo,shadow,brackets)
       relief(geo,mat(iron),muntins)
       relief(keep(new T.CylinderGeometry(.5,.5,1,8).rotateX(Math.PI/2)),mat('#a54f38'),capsRed)
+      // Continue the existing south eave tiles up to the two hip lines.
+      // Clip all three pitches on the same planes as roof(), in local metres.
+      {
+        const half=(wing-back)/2,ridge=wing-half,runs=[]
+        function course(x,z,u,v,r=.055){
+          const point=(a,b)=>new T.Vector3(a,H+2.8*Math.min(W-a,wing-b,b-back)/half,b)
+          const start=point(x,z),end=point(u,v),dir=end.clone().sub(start)
+          const scale=new T.Vector3(r,dir.length(),r)
+          const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
+          runs.push(new T.Matrix4().compose(start.lerp(end,.5),q,scale))
+        }
+        for(let i=0;i<98;i++){
+          const x=A+(i+.5)*(W-A)/98,d=Math.min(W-x,half)
+          if(d>.16)course(x,wing-.11,x,wing-d)
+          course(x,back,x,back+d)
+        }
+        for(let i=0;i<60;i++){
+          const z=back+(i+.5)*(wing-back)/60
+          course(W,z,W-Math.min(wing-z,z-back),z)
+        }
+        for(const z of [wing,back])course(W,z,W-half,ridge,.104)
+        course(A,ridge,W-half,ridge,.104)
+        const rolls=new T.InstancedMesh(keep(new T.CylinderGeometry(1,1,1,8)),mat('#b95e42'),runs.length)
+        runs.forEach((m,i)=>rolls.setMatrixAt(i,m))
+        root.add(rolls);casts.push(rolls)
+      }
       for(const l of leaves){
         // The Davitt doors have a diamond lower panel and nine lights.
         // All inserts share the same sliding transform and existing contact.

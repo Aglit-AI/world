@@ -416,7 +416,10 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
   // outer blades downward. Clivia has opposed ranks rather than a spiral.
   // Ponytail, cabbage tree and tree beargrass. Taper the swollen base
   // separately from the stem. Leave the open bench island untouched.
-  const tuft=[ [4,-3,2.1,.47,1,.025],null,null,null,null,
+  // Patel 2025 p1: COau on the north side of 7 and near the
+  // centre of 5. Keep the Fingado bench island free of new stems.
+  const tuft=[ [4,-3,2.1,.47,1,.025],[0,-5,3.3,.19,1.12,.052],null,
+    [-1.24,1.14,2.87,.18,1.07,.05],null,
     [0,0,3.2,.2,1.12,.052],[0,-4,3.65,.27,1.24,.028],null ][i];
   if(tuft){
     const [u,v,h,foot,l,w]=tuft,X=x+u*cos-v*sin,Z=z+u*sin+v*cos,Y=ground(X,Z);
@@ -435,15 +438,16 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
       const tone=j%2?'#69864a':'#849e5a';
       const left=p(a,d*.57,lift,-w),right=p(a,d*.57,lift,w);
       tri(p(a,.04,h-.05),right,left,tone);
-      tri(left,right,p(a,d,lift-l*(1-t)*(i===5?.5:1.17)),tone);
+      tri(left,right,p(a,d,lift-l*(1-t)*((i===5||i===1||i===3)?.5:1.17)),tone);
     }
   }
   // Inner Quad 2025-10-17 p1. Low spreading evergreen mats, with
   // opposed-leaf runners in the NW sector of 2. Keep each rim exposed.
-  if(i===5||i===6){
-    const west=i===5;
+  if(i<4||i===5||i===6){
     const origin=(a,b)=>[x+a*cos-b*sin,z+a*sin+b*cos];
-    const lamp=(west?1:-1)*r*.65;
+    // Same fixture quadrants as gardens(). Keep both lamp and coping clear.
+    const lamp=(i===1||i===5?1:-1)*r*.65;
+    const lampZ=(i===1||i===2?-1:1)*r*.65;
     for(let j=0;j<32;j++){
       const start=tau*(j+.5)/32;
       const extent=1+Number(Math.sin(3*start+i)>.04)+Number(Math.cos(2*start-i)>.66);
@@ -451,10 +455,15 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
         const t=start+.083*k+.018*Math.sin(4*j+i);
         const depth=r-1.43-k*1.13+.18*Math.sin(j*1.4+i);
         const a=depth*Math.cos(t),b=depth*Math.sin(t);
-        if(Math.hypot(a-lamp,b-r*.65)<1.42)continue;
-        const jasmine=!west&&a<0&&b<0;
+        if(Math.hypot(a-lamp,b-lampZ)<1.42)continue;
+        // Mapped east jasmine crescent only on 6. Leave entry from
+        // both north and south open to the central stone seat.
+        if(i===2&&(a<4.8||Math.abs(b)>3.85))continue;
+        const jasmine=i===2||(i===6&&a<0&&b<0);
+        const juniper=i===1&&a< -2.5&&Math.abs(b)<2.8;
+        const escallonia=i===1&&b< -5.6&&Math.abs(a)<3.5;
         const [X,Z]=origin(a,b),Y=ground(X,Z);
-        const height=(jasmine ? .47 : .29)+.074*Math.cos(1.4*j+k);
+        const height=(escallonia ? .88 : juniper ? .55 : jasmine ? .47 : .29)+.074*Math.cos(1.4*j+k);
         const hub=[X,Y+height,Z],ring=[];
         for(let h=0;h<8;h++){
           const d=t+h*tau/8,rad=.85+.07*Math.cos(j+h);
@@ -463,7 +472,7 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
         }
         for(let h=0;h<8;h++){
           const A=ring[h],B=ring[(h+1)%8];
-          tri(hub,B,A,(jasmine?['#34593b','#41683c','#537b47']:['#537241','#678745','#476839'])[(j+k+h)%3]);
+          tri(hub,B,A,(juniper?['#395746','#46664d','#4d7157']:escallonia?['#315b38','#406842','#4f743f']:jasmine?['#34593b','#41683c','#537b47']:['#537241','#678745','#476839'])[(j+k+h)%3]);
           const stem=d=>hub.map((v,n)=>v*(1-d)+A[n]*d);
           for(const sign of [-1,1]){
             const d=.29+.054*(h%4)+(jasmine?0:sign*.085);
@@ -471,7 +480,16 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
             const u=sign*(A[2]-Z),v=sign*(X-A[0]);
             tip[0]+=u*.13;tip[2]+=v*.13;tip[1]+=.13;
             mid[0]+=u*.16;mid[2]+=v*.16;mid[1]+=.092;
-            const tint=jasmine?'#688e4b':'#799451';
+            if(juniper){
+              // Short spreading branchlets in flattened sprays.
+              tip[0]+=u*.21;tip[2]+=v*.21;
+              for(const side of [-1,1]){
+                const fork=tip.map((q,n)=>.6*q+.4*base[n]);
+                fork[0]+=side*v*.16;fork[2]-=side*u*.16;fork[1]+=.06;
+                tri(mid,fork,tip,'#53775f');
+              }
+            }
+            const tint=juniper?'#608366':escallonia?'#70914d':jasmine?'#688e4b':'#799451';
             if(sign>0)tri(base,tip,mid,tint);else tri(base,mid,tip,tint);
           }
         }
@@ -487,13 +505,38 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
     cycad:[22,.86,.64,.075,.13,'#487047','#284d36']
   };
   const groups=[
-    [],[[-4,3,'aloe']],[],[],[[-5,-1,'aloe']],
+    // CYre (Cycas revoluta) across the northern rim of 8, 6, 5.
+    [[-1.7,-5.8,'cycad'],[1.6,-5.55,'cycad']],[[-4,3,'aloe']],
+    [[-2.3,-5.5,'cycad']],[[.5,-5.7,'cycad'],[2.8,-5,'cycad']],
+    [[-5,-1,'aloe']],
     [[4,-3,'agave'],[-5,-2,'flax'],[2,5,'cycad'],
      [-2.6,.6,'agapanthus'],[-1.2,1.7,'agapanthus'],[1,1.8,'agapanthus'],[2.5,.7,'agapanthus']],
     [[5,0,'aloe']],[[3,5,'clivia']]
   ];
   for(const [u,v,key] of groups[i]){
     const [count,length,h,w,dip,lit,dark]=sprays[key];
+    // Single mapped cycad crowns. Each stiff frond carries paired
+    // tapered leaflet sprays, unlike the solid agave blades below.
+    if(i<4&&key==='cycad'){
+      const px=x+u*cos-v*sin,pz=z+u*sin+v*cos,Y=ground(px,pz);
+      for(let j=0;j<18;j++){
+        const t=j/18,c=Math.cos(j*2.4),s=Math.sin(j*2.4);
+        const pt=(f,a)=>[px+c*f*(1-.65*t)-s*a,
+          Y-.04+.34*Math.sin(f*1.9)+f*(.19+.64*t),pz+s*f*(1-.65*t)+c*a];
+        for(let m=0;m<8;m++){
+          const a=m/8,b=(m+1)/8;
+          quad(pt(a,-.015),pt(a,.015),pt(b,.015),pt(b,-.015),dark);
+        }
+        for(let h=1;h<7;h++){
+          const f=h/8;
+          for(const side of [-1,1]){
+            const a=pt(f,0),b=pt(f+.105,0),d=pt(f+.19,side*.15*Math.sin(f*Math.PI));
+            tri(a,side>0?d:b,side>0?b:d,j%2?lit:dark);
+          }
+        }
+      }
+      continue;
+    }
     for(let k=0;k<3;k++){
       const px=x+u*cos-v*sin+.58*Math.cos(2.1*k),pz=z+u*sin+v*cos+.58*Math.sin(2.1*k);
       const base=ground(px,pz),scale=1-.16*k;
@@ -1803,8 +1846,10 @@ function gallery(houses,court,common,door){
       const north=Math.abs(Math.abs(dist)-73.7)<2&&a>start&&a<end;
       piece(start,end,0,run+.42,6.39,{part:'band',lift:5.93,
         campusArt:{wall:archway,roof:tileWalk,n,fixtures:true,
-          clayEnds:eastFront||eastReturn||westFront||westReturn,eastReturn,
-          westFront,westReturn,northwest:north&&dot<-.98,
+          // 01-110-1, 01-001-1 and 01-010-1 show one uninterrupted
+          // tiled eave above both passages, terminating at the valleys.
+          clayEnds:eastFront||eastReturn||westFront||westReturn||(north&&dot<-.98),eastReturn,
+          westFront,westReturn,northWalk:north&&dot<-.98,
           arcadeId:north?'north':'side-'+i+'-'+(start===run?'first':'second'),
           components:['paving','voussoirs','timber'].map(part=>({
             id:'stanford-main-quad/arcade/'+i+'/'+start+'/'+part,glass:false,lightSource:false
@@ -1922,6 +1967,28 @@ function physicsHip(main,door){
     Math.abs(deep(P)-deep(Q))<2&&Math.abs(along(P)+87.5)<2;
   const hundred=northRun?fitEdge(-along(P)-10.6,9.55,17.4,Q,P,northEdge,
     point=>-along(point)):null;
+  // The 2022 Stanford Quad sheet places 110 between the low links,
+  // roughly 20 to 58 m west of center. Trim the span at both shoulders.
+  const northLength=northRun?Math.hypot(Q[0]-P[0],Q[1]-P[1]):0;
+  const roof110=northRun&&Math.round(northLength/6.4)===13?
+    fitEdge(39,17.5,18,Q,P,northEdge,point=>-along(point)):null;
+  // 2022 Main Quad plan. Require both sides of the existing 10
+  // passage, not the long uncut fallback edge. The rim was reindexed
+  // when the east wing was separated, so match the actual coordinates.
+  const frontage=(east,west)=>loop.flatMap((a,j)=>{
+    const b=loop[(j+1)%loop.length];
+    return Math.abs(along(a)-east)<(east===87.5?1.5:.05)&&
+      Math.abs(along(b)-west)<.05&&Math.abs(deep(a)+74.1)<1.2&&
+      Math.abs(deep(b)+74.1)<1.2?[j]:[];
+  });
+  const one=frontage(tenWalk.west,1.05),ten=frontage(87.5,tenWalk.east);
+  const splitNorth=one.length===1&&ten.length===1;
+  function northHip(j,center,w,d){
+    if(!splitNorth)return;
+    return fitEdge(-center,w,d,loop[j],loop[(j+1)%loop.length],j,q=>-along(q));
+  }
+  const roofOne=northHip(one[0],39,17.4,18);
+  const roofTen=northHip(ten[0],76,9.7,18);
   function ridgeContact(b,k,draw){
     if(!draw)return;
     const roof=draw(b,k.top,k),o=k.offset;
@@ -1938,17 +2005,54 @@ function physicsHip(main,door){
     corner?.(b,top,kit);
     ninety?.(b,top,kit);
     hundred?.(b,top,kit);
+    roof110?.(b,top,kit);
+    roofOne?.(b,top,kit);
+    roofTen?.(b,top,kit);
   };
   art.drawElevation=(b,k)=>{
+    if(splitNorth&&k.top-k.base>5.45&&(k.i===one[0]||k.i===ten[0])){
+      const a=loop[k.i],bEnd=loop[(k.i+1)%loop.length];
+      if(Math.hypot(k.x-a[0],k.z-a[1])<.02&&Math.hypot(k.u-bEnd[0],k.v-bEnd[1])<.02){
+        if(k.i===ten[0]){
+          // Keep the hand-fitted pair of office doors and glass in 10.
+          const drawn=previous(b,k);
+          if(drawn)ridgeContact(b,k,roofTen);
+          return drawn;
+        }
+        if(Math.round(k.l/6.4)===9){
+          // 01-001-1. First seven stations from the courtyard passage.
+          // Two low banks continue alongside the central opening.
+          const u=k.x+(k.u-k.x)*7/9,v=k.z+(k.v-k.z)*7/9;
+          const link={...k,x:u,z:v,l:k.l*2/9,quad(){}};
+          if(!quadElevation({campusArt:{door}},link))return previous(b,k);
+          quadTriplets({...k,u,v,l:k.l*7/9},door,'stanford-01-001',true,0,true);
+          ridgeContact(b,k,roofOne);
+          return true;
+        }
+      }
+    }
     if(northRun&&k.i===northEdge&&k.l>80&&k.l<88&&k.top-k.base>5.45&&
        Math.hypot(k.x-Q[0],k.z-Q[1])<.02&&Math.hypot(k.u-P[0],k.v-P[1])<.02){
       const n=Math.round(k.l/6.4),first=n-3,t=first/n;
-      // Retain 110 and the passage side. The prefix stays on its original
-      // grid, and the last three stations use the full wall's door phase.
+      // 01-110-1: four stone-divided banks flanking two transomed
+      // pairs. Keep the two low links, 100 and the passage in place.
       const lead={...k,l:k.l*t,u:k.x+(k.u-k.x)*t,v:k.z+(k.v-k.z)*t};
-      if(!quadElevation({campusArt:{door,courtRange:[k.i,k.i]}},lead))
+      const step=k.l/n;
+      if(n===13&&2*step>=12){
+        const strip=(a,b)=>({...k,
+          x:k.x+(k.u-k.x)*a/n,z:k.z+(k.v-k.z)*a/n,
+          u:k.x+(k.u-k.x)*b/n,v:k.z+(k.v-k.z)*b/n,l:step*(b-a)});
+        // Both short links contain window pairs only. The outer-eave
+        // quad is omitted under the separately modeled arcade roof.
+        const link=(a,b)=>quadElevation({campusArt:{door}},{...strip(a,b),quad(){}});
+        if(!link(0,2))return previous(b,k);
+        link(8,first);
+        // Start at station 2 on the original grid, keeping doors 2 and 6.
+        quadTriplets(strip(0,8),door,'stanford-01-110',true,2,true);
+      }else if(!quadElevation({campusArt:{door,courtRange:[k.i,k.i]}},lead))
         return previous(b,k);
       ridgeContact(b,k,hundred);
+      ridgeContact(b,k,roof110);
       return quadTriplets(k,door,'stanford-01-100',true,first,true);
     }
     // Stanford Main Quad map 2022 and 01-080-1. Five south bays
@@ -2103,7 +2207,7 @@ function tileWalk(b,top,kit){
   if(b.campusArt?.clayEnds){
     // Campus 01-030-1: barrel courses continue up the whole slope.
     // Stop before the valley shared with the perpendicular eave.
-    const lo=b.campusArt.eastReturn||b.campusArt.westReturn||b.campusArt.westFront ? .43 : 0;
+    const lo=b.campusArt.eastReturn||b.campusArt.westReturn||b.campusArt.westFront||b.campusArt.northWalk ? .43 : 0;
     const hi=b.campusArt.westFront?l:l-.43;
     const tiles=Math.max(1,Math.round((hi-lo)/.245)),step=(hi-lo)/tiles;
     for(let j=0;j<tiles;j++){
@@ -2195,9 +2299,8 @@ function archway(b,kit){
   }
   for(let i=0;i<n;i++){
     const mid=(i+.5)*step;
-    // The north walk runs east to west. Finish only the five arches
-    // beside 100 and the corner, using the same chords as their soffits.
-    const carved=b.campusArt.clayEnds||(b.campusArt.northwest&&i>=n-5);
+    // Continue the radial beds across the passage, 1 and 10.
+    const carved=b.campusArt.clayEnds;
     // A real opening. The intrados joins the shaded rear arch to the
     // sandstone face. Above it, cut the voussoirs around a light keystone.
     let a=p(mid+r,spring,0),f=p(mid+r+.4,spring,0),g=p(mid+r,spring,-.81);
@@ -2278,7 +2381,7 @@ function archway(b,kit){
   }
   band(l/2,base+.29,.06,l,.11,.18,shade);
   if(b.campusArt.clayEnds){
-    const lo=b.campusArt.eastReturn||b.campusArt.westReturn||b.campusArt.westFront ? .43 : 0;
+    const lo=b.campusArt.eastReturn||b.campusArt.westReturn||b.campusArt.westFront||b.campusArt.northWalk ? .43 : 0;
     const hi=b.campusArt.westFront?l:l-.43;
     const count=Math.round((hi-lo)/.74);
     band((lo+hi)/2,base+.374,.027,hi-lo,.135,.136,'#694730');

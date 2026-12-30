@@ -105,7 +105,7 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       // enumerate a worldwide collection to prepare a single player's start.
       // artText loads a pack when a region is displayed. Skip the directory
       // itself so startup also avoids walking every translation file.
-      if (name === 'assets/art-index' || /^src\/locales\/[^/]+\/art$/.test(name)) continue;
+      if (name === 'assets/geography' || name === 'assets/art-index' || /^src\/locales\/[^/]+\/art$/.test(name)) continue;
       if (!['src/berkeley/publicArt.js','src/berkeley/outdoorArt.js'].includes(name) && /^src\/berkeley\/[a-z][a-z0-9]*(Art|Models)\.js$/.test(name)) continue;
       if (e.isDirectory()) { if (rel || OPEN.has(e.name)) keep(name); continue; }
       if (!e.isFile() || !route('/' + name)) continue;      // a link is not a file here, so none is followed

@@ -84,7 +84,7 @@ function visit(world,local,yaw,front,H,ring){
   const rooms=[{id:'info',name:'Visitor information',kind:'hall',x:-W,z:-D,w:2*W,d:D}]
   const X=8.42,R=16.22,low=-2.88,up=2.8
   const locate=(x,d)=>d>0&&d<=R&&Math.abs(x)<=X?rooms[0]:null
-  const approach=(x,d)=>d<=0&&((Math.abs(x)<=3.93&&d>=-6.9)||(x>=3.93&&x<=17&&d>=-landing))
+  const approach=(x,d)=>d<=0&&((Math.abs(x)<=3.93&&d>=-9.75)||(x>=3.93&&x<=17&&d>=-landing))
   // NPS 2024 existing conditions, sheet 5. Commons Liberty Island
   // Jul 2019 02, 03, 07: slatted seat on the right facing across the
   // entry court. Estimate position from stair, flower bed and brick band.
@@ -94,7 +94,15 @@ function visit(world,local,yaw,front,H,ring){
   const paved=(x,z)=>!!locate(x,-z)||approach(x,-z)||pad(x,z)
   const onBench=(x,z)=>Math.abs(x-seat.x-.05)<.31&&Math.abs(z-seat.z)<seat.length/2
   const planter=(x,z)=>Math.abs(x-5.32)<.61&&Math.abs(z-4.0)<.64
-  const reserved=(x,z,r)=>Math.hypot(Math.max(0,Math.abs(x-4.9)-.81),
+  // Flanking masonry beds, fitted inside the width of this host.
+  // Retain the old planter at x 4.71..5.93 and its attached seat.
+  const beds=[[-8.37,-4.71,2.19,4.64],[5.93,8.37,2.19,4.64],
+    [4.71,5.93,2.19,3.36],[-4.71,-4.12,4.12,6.89]]
+  const inBed=(x,z,r=0)=>beds.some(([a,b,c,d])=>x>=a-r&&x<=b+r&&z>=c-r&&z<=d+r)
+  const reserved=(x,z,r)=>inBed(x,z,r)||Math.hypot(Math.max(0,Math.abs(x)-3.93),
+    Math.max(0,Math.abs(z-4.875)-4.875))<r+.03||
+    Math.hypot(Math.max(0,Math.abs(x-10.465)-6.535),Math.max(0,Math.abs(z-landing/2)-landing/2))<r+.03||
+    Math.hypot(Math.max(0,Math.abs(x-4.9)-.81),
     Math.max(0,Math.abs(z-seat.z)-seat.length/2))<r+.045||planter(x,z)
   function padDatum(ground){
     let y=-Infinity
@@ -110,6 +118,31 @@ function visit(world,local,yaw,front,H,ring){
       function block(x,z,level,width,height,length,color){
         const [u,v]=world(x,z)
         box(u,y+level,v,width,height,length,yaw,color)
+      }
+      // Low running bond wall, inset earth. Align the
+      // adjoining courses with the old right-hand return, even on reload.
+      for(const [a,b,c,d] of beds){
+        const x=(a+b)/2,z=(c+d)/2,w=b-a,t=d-c
+        let bottom=-.14
+        for(const i of [a,x,b])for(const j of [c,z,d])
+          bottom=Math.min(bottom,ground(...world(i,j))-y-.06)
+        block(x,z,(bottom+.33)/2,w-.034,.33-bottom,t-.034,'#926e5d')
+        const side=w<.8,back=d<4,span=side?t:w
+        if(!back){
+          const count=Math.round(span/.24)
+          for(let row=0;row<5;row++)for(let i=0;i<count+row%2;i++){
+            const l=span*clamp((i-row%2*.5)/count),r=span*clamp((i+1-row%2*.5)/count)
+            const size=r-l-.009,mid=(l+r)/2
+            block(side?b-.011:a+mid,side?c+mid:d-.011,.033+.066*row,
+              side?.014:size,.057,side?size:.014,['#814b39','#744335','#885340'][(i+row)%3])
+          }
+          block(side?b-.115:x,side?z:d-.115,.383,side?.23:w,.106,side?t:.23,cap)
+        }
+        if(!side&&!back)block(a<0?b-.115:a+.115,z-.115,.383,.23,.106,t-.23,cap)
+        const left=a+(!side&&!back&&a>0 ? .23 : .025)
+        const right=b-(side||(!back&&a<0) ? .23 : .025)
+        const end=d-(side||back ? .025 : .23)
+        block((left+right)/2,(c+.025+end)/2,.346,right-left,.032,end-c-.025,'#5c4738')
       }
       // Five hardwood seat boards, open joints, three horizontal back
       // rails and steel runners. Seat centreline also drives addBench.
@@ -259,18 +292,23 @@ function visit(world,local,yaw,front,H,ring){
     const p=wall(k*4.19,-(toe+landing)/2,.52,toe-landing,-Y-.23,Y+.59,stone)
     p.rail=true
     add(k*4.19,p.d,.57,p.t,.36,.075,cap)
-    for(const z of [1.945,3.45])add(k*1.39,-z,.044,.055,z<2?0:-.725,.9,metal)
-    blocks.push({x:k*1.39,d:-2.73,w:.065,t:1.60,y:-.725,h:1.64,rail:true})
-    for(let j=0;j<29;j++){
-      const z=1.93+(j+.5)*.056
-      add(k*1.39,-z,.055,.056,.87-.145*clamp((z-1.85)/1.7)*5,.055,metal)
+    for(const z of [1.945,3.45]){
+      const bottom=z<2?-.145:-.725
+      add(k*1.39,-z,.044,.055,bottom,.88-.725*(z-1.93)/1.62-bottom,metal)
     }
+    blocks.push({x:k*1.39,d:-2.73,w:.065,t:1.60,y:-.725,h:1.64,rail:true})
+    // Continuous sloped grips drawn with the approach surface below.
   }
   wall(-4.19,-landing/2,.52,landing,-Y-.23,Y+.59,stone).rail=true
   // Right return. Keep the side passage clear across the door swing.
   for(let i=0;i<35;i++)for(const z of [.05,landing-.05]){
     const x=4.9+(i+.5)*.3
-    wall(x,-z,.3,.1,-Y*(i+1)/35,.15,cap).rail=true
+    add(x,-z,.3,.1,-Y*(i+1)/35,.15,cap)
+    if(i%5===0||i===34)add(x,-z,.048,.046,-Y*(i+1)/35+.15,.772,metal)
+  }
+  for(const z of [.05,landing-.05])for(let i=0;i<7;i++){
+    const x=4.9+(i+.5)*1.5
+    blocks.push({x,d:-z,w:1.5,t:.1,y:-Y*(i+1)/7,h:1.04,rail:true})
   }
   // HAER NY-138-A. Depth positive into the building, -z on both maps.
   const main=plans[0]
@@ -696,7 +734,7 @@ function visit(world,local,yaw,front,H,ring){
       const street=terrain(...world(x,z))+.02
       const a=clamp((x-3.93)/.17)
       const b=clamp(Math.min((5.93-x)/.26,(z-4.15)/.17,(7.45-z)/.3))
-      const seam=z<=6.9?top(3.93,d):terrain(...world(3.93,z))+.02
+      const seam=top(3.93,d)
       return (1-a)*seam+a*(street+(padY-street)*b)
     }
     if(!approach(x,d))return
@@ -720,9 +758,9 @@ function visit(world,local,yaw,front,H,ring){
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz),d=-z
-      if(x< -12||x>18||d< -8||d>22)return false
+      if(x< -12||x>18||d< -10||d>22)return false
       tick()
-      if(onBench(x,z)||planter(x,z))return true
+      if(onBench(x,z)||planter(x,z)||inBed(x,z))return true
       const y=feet()
       if(y> -1.86&&fixed.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(d-p.d)<p.t/2))return true
       if(internal.some(([a,b,c,w,h,t])=>b<y+1.81&&b+h>y+.05&&Math.abs(x-a)<w/2&&Math.abs(z-c)<t/2))return true
@@ -770,6 +808,23 @@ function visit(world,local,yaw,front,H,ring){
         const result=store.add(body)
         l.hit=Number.isFinite(result?.x)?result:body
       }
+      for(const [a,b,c,d] of beds){
+        const x=(a+b)/2,z=(c+d)/2,w=b-a,t=d-c
+        let bottom=-.14
+        for(const i of [a,x,b])for(const j of [c,z,d])
+          bottom=Math.min(bottom,ground(...world(i,j))-padY-.06)
+        const hit=(i,j,width,depth,lo,hi)=>{
+          const [u,v]=world(i,j)
+          store.add(solid(u+offset.x,v+offset.z,width/2,depth/2,yaw,
+            padY+offset.y+lo,padY+offset.y+hi,'smooth',{noGrip:true}))
+        }
+        hit(x,z,w,t,bottom,.362)
+        if(w<.8)hit(b-.115,z,.23,t,.33,.436)
+        else if(d>=4){
+          hit(x,d-.115,w,.23,.33,.436)
+          hit(a<0?b-.115:a+.115,z-.115,.23,t-.23,.33,.436)
+        }
+      }
       for(const [x,z,w,t,h] of [[seat.x,seat.z,.52,seat.length,seat.height],
         [seat.x+.29,seat.z,.14,seat.length,.865],[5.32,4.41,1.22,.46,.436],[5.32,3.77,1.16,.82,.73]]){
         const [u,v]=world(x,z)
@@ -815,24 +870,53 @@ function visit(world,local,yaw,front,H,ring){
           const [u,v]=world(x,z)
           return [u,top(x,-z)??terrain(u,v),v]
         }
-        // Continue the existing 14 rows without overlapping them.
-        const rows=[4.15,...Array.from({length:13},(_,j)=>toe+(j+2)*3.01/14),7.15,7.45]
+        // Metal rail runs meet the posts. Open air below the grip.
+        function grip(x,z,h,u,v,k){
+          const along=x!==u
+          const ring=(a,b,y)=>[[-1,0],[1,0],[1,1],[-1,1]].map(([i,j])=>{
+            const [p,q]=world(a+(along?0:i*.027),b+(along?-i*.027:0))
+            return [p,base+y+j*.054,q]
+          })
+          const A=ring(x,z,h),B=ring(u,v,k)
+          for(let i=0;i<4;i++){
+            const j=(i+1)%4
+            quad(A[i],A[j],B[j],B[i],metal)
+          }
+          quad(A[3],A[2],A[1],A[0],metal)
+          quad(B[0],B[1],B[2],B[3],metal)
+        }
+        for(const k of signs)grip(k*1.39,1.93,.87,k*1.39,3.55,.145)
+        for(const z of [.05,landing-.05])grip(4.9,z,.90,15.4,z,.03)
+        // Match the bench extension to the apron vertices.
+        const apron=[toe,4.15,4.32,...Array.from({length:12},(_,i)=>4.32+(i+1)*.215),7.15,7.45,7.66,7.87,8.08,8.29,8.5,8.71,8.92,9.13,9.34,9.55,9.75]
+        const rows=apron.slice(1,17)
         const cols=[3.93,4.1,4.49,4.88,5.27,5.67,5.93]
         for(let j=0;j<rows.length-1;j++)for(let k=0;k<cols.length-1;k++){
           const a=cols[k],b=cols[k+1],z=rows[j],v=rows[j+1]
           quad(pt(a,z),pt(a,v),pt(b,v),pt(b,z),k===0?'#63504a':['#855850','#794e45','#81524b'][(k+j*2)%3])
         }
-        for(let i=0;i<48;i++){
-          const a=4.9+i*12.1/48,b=4.9+(i+1)*12.1/48
+        for(let i=0;i<43;i++){
+          const edge=n=>n<35?4.9+n*.3:15.4+(n-35)*.2
+          const a=edge(i),b=edge(i+1)
           quad(pt(a,0),pt(a,landing),pt(b,landing),pt(b,0),i%4?stone:cap)
           for(const z of [0,landing]){
             const [x,h,v]=pt(a,z),[u,k,q]=pt(b,z)
             quad([x,h,v],[u,k,q],[u,terrain(u,q)-.05,q],[x,terrain(x,v)-.05,v],stone)
           }
         }
-        for(let j=0;j<14;j++)for(let i=0;i<20;i++){
-          const a=7.86*i/20-3.93,b=7.86*(i+1)/20-3.93,z=toe+j*3.01/14,v=toe+(j+1)*3.01/14
-          quad(pt(a,z),pt(a,v),pt(b,v),pt(b,z),['#855850','#794e45','#81524b'][(i+j*2)%3])
+        // NPS CLI p5, Commons Jul 2019 02/03. Bond and band offsets estimated.
+        for(let j=0;j<apron.length-1;j++){
+          const z=apron[j],v=apron[j+1]
+          for(const [left,right,count,band] of [[-3.93,-3.54,2,true],[-3.54,3.54,18,false],[3.54,3.93,2,true]]){
+            const shift=!band&&j%2?.5:0
+            const edge=i=>left+(right-left)*clamp((i-shift)/count)
+            for(let i=0;i<count+shift;i++){
+              const a=edge(i),b=edge(i+1)
+              const c=band||j===0||j===16||j===26?['#593d39','#69483e'][(i+j)%2]:
+                ['#995e4c','#895246','#94574a','#905345','#824b3f'][(i*7+j*3+i*j)%5]
+              quad(pt(a,z),pt(a,v),pt(b,v),pt(b,z),c)
+            }
+          }
         }
       }
       const root=new T.Group()

@@ -86,6 +86,8 @@ export function apply(data,frame,key,i,j){
       kind:'shrub',hedge:true,height:.91+.04*(n%3)
     }])
   }
+  // Southeast grove beyond the previously fitted line. SWISSIMAGE 541927.
+  plantStrip(-104.28,-233.92,[[87,14,6.8],[133,33,6.7],[144,196,7.1]])
   const art=globe(world,local,yaw)
   Object.assign(h,handmade,{name,campusArt:art,anchor:art.door,height:27,
     levels:2,shape:'flat',unknown:false,pitched:false,colour:'#a8673f',tile:'#79432b'})
@@ -769,6 +771,202 @@ function globe(world,local,yaw){
           origin.y+base+3.42,origin.y+base+3.78,'smooth',{noGrip:true}))
       }
     }
+    // © swisstopo SWISSIMAGE z20 541927/372061, also north tile y<0.
+    // Southeast fork from the ring to the sculpture. No raised walk deck.
+    {
+      const tile=(u,v,lift)=>street((104.28+u)*.103267,(233.92+v)*.103267,lift)
+      const band=(rows,n,h,tones)=>{
+        for(let j=1;j<rows.length;j++){
+          const a=rows[j-1],b=rows[j]
+          const p=(t,i)=>tile(a[i]+(b[i]-a[i])*t,a[i+1]+(b[i+1]-a[i+1])*t,h)
+          for(let m=0;m<n;m++){
+            const l=m/n,r=(m+1)/n
+            quad([p(l,0),p(r,0),p(r,2),p(l,2)],tones[(j-1)%tones.length])
+          }
+        }
+      }
+      // Each pair spans the visible path. The fork meets the arc at
+      // r=30.05 and skirts the two southern tree basins.
+      const pale=['#c5c1b2','#cbc9bd','#d5cfc0']
+      band([[78,-7,96,-23],[111,5,121,-16],[149,20,157,-2],
+        [183,33,191,11],[218,46,226,24],[252,59,260,37]],5,.049,pale)
+      const bend=[]
+      for(let i=0;i<=20;i++){
+        const a=.04+i*.035
+        bend.push([310*cos(a)-104.28,310*sin(a)-233.92,
+          328*cos(a)-104.28,328*sin(a)-233.92])
+      }
+      bend.push([146,-7,166,1])
+      band(bend,2,.046,pale)
+      // Planted crescent between apron and curved outer walk.
+      const seam=bend.slice(0,-1).map(([x,z])=>[
+        (x+104.28)*.94-104.28,(z+233.92)*.94-233.92,x,z])
+      band(seam,2,.024,['#647251','#60614c','#72775d'])
+      // The eastern walk follows the long facade back to the gravel
+      // clearing. Stop at the extent of the surveyed patch.
+      band([[238,53,258,61],[223,91,243,99],[205,135,225,143],
+        [189,177,209,185],[174,215,194,223],[160,250,180,258]],6,.059,pale)
+      const lawn=['#647251','#60614c','#676f50','#72775d']
+      for(let i=0;i<9;i++){
+        const strip=[]
+        for(let j=0;j<=12;j++){
+          const t=j/12
+          const edge=w=>[80+w*17.4-t*24, -5+w*7.1+t*113]
+          strip.push([...edge(i),...edge(i+1)])
+        }
+        band(strip,1,.017,lawn)
+      }
+      // Elliptical court flattened against the sidewalk. Subdivide to
+      // follow grade around the footings, including the walk-in neck.
+      const gravel=['#d2c5b1','#dfd2bc','#e1d4be','#c8b9a3','#d1c4b0']
+      const rim=[[137,128],[140,106],[151,84],[166,72],[182,70],
+        [202,72],[222,80],[225,86],[215,112],[205,139],
+        [198,157],[180,164],[164,165],[147,159],[139,147]]
+      for(let i=0;i<rim.length;i++){
+        const section=[]
+        for(let j=0;j<=7;j++){
+          const edge=([x,z])=>[182+(x-182)*j/7,121+(z-121)*j/7]
+          section.push([...edge(rim[i]),...edge(rim[(i+1)%rim.length])])
+        }
+        band(section,1,.045,gravel.slice(i%3))
+      }
+      // Small planting circles in the lawn alongside the two forks.
+      for(const [u,v,r,ink] of [[87,14,12,'#d1ba8d'],[133,33,12,'#ae9579'],[144,196,15,'#bea082']]){
+        const edge=t=>tile(u+r*cos(t),v+r*sin(t),.057)
+        for(let j=0;j<16;j+=2)quad([tile(u,v,.057),edge(j*PI/8),
+          edge((j+1)*PI/8),edge((j+2)*PI/8)],ink)
+      }
+    }
+    // Gayle Hermick, Wandering the Immeasurable. CERN inauguration
+    // photograph DSC_0945 and SWISSIMAGE 541927/372061. Estimated sweep.
+    {
+      const steelRibbon=new T.CatmullRomCurve3([
+        [-1.03,-.38,1.05],[-1.42,1.55,1.1],[-2.26,5.8,1.18],
+        [-2.14,8.63,1.15],[-.98,10.34,.95],[.65,10.72,.74],
+        [2.18,9.42,.72],[2.64,7.51,.83],[1.98,5.31,.88],
+        [.17,4.56,.21],[-1.42,4.51,-.86],[-2.36,5.37,-1.36],
+        [-2.48,6.98,-1.47],[-1.29,8.01,-1.5],[.54,8.14,-1.47],
+        [1.89,7.58,-1.34],[2.02,5.9,-1.32],[1.11,3.46,-1.1],
+        [.72,1.33,-.93],[.94,-.38,-.86]
+      ].map(p=>new T.Vector3(...p)))
+      const e=290.28*.103267,d=363.92*.103267,datum=street(e,d,0)[1]
+      const angle=yaw+.5,U=cos(angle),V=sin(angle)
+      const [cx,,cz]=street(e,d,0)
+      const xyz=(p,scale)=>[cx+U*p.x+V*p.z,datum+p.y*scale,cz-V*p.x+U*p.z]
+      const rows=[],count=144
+      let top=0
+      for(let i=0;i<=count;i++){
+        const f=i/count,p=steelRibbon.getPointAt(f),t=steelRibbon.getTangentAt(f)
+        const normal=new T.Vector3(t.y,-t.x,0).normalize()
+        const side=normal.clone().cross(t).normalize()
+        const twist=.73*sin(f*PI*4)+.24*sin(f*PI*8)
+        side.applyAxisAngle(t,twist)
+        normal.applyAxisAngle(t,twist)
+        const corner=(w,r)=>p.clone().addScaledVector(side,w*.86).addScaledVector(normal,r*.115)
+        const row=[corner(-1,1),corner(1,1),corner(1,-1),corner(-1,-1)]
+        for(const v of row)top=Math.max(top,v.y)
+        rows.push(row)
+      }
+      const scale=11/top
+      // Fit the centreline to CERN's 37 m developed length while retaining
+      // the crest and both distinct returns. Keep the plate width intact.
+      const axis=rows.map(r=>r[0].clone().lerp(r[2],.5))
+      let lo=.65,hi=1.15
+      for(let j=0;j<13;j++){
+        const q=(lo+hi)/2
+        let length=0
+        for(let i=1;i<axis.length;i++){
+          const a=axis[i-1],b=axis[i]
+          length+=hypot((a.x-b.x)*q,(a.y-b.y)*scale,a.z-b.z)
+        }
+        if(length<37)lo=q
+        else hi=q
+      }
+      for(let i=0;i<rows.length;i++)for(const p of rows[i]){
+        p.x+=axis[i].x*((lo+hi)/2-1)
+        if(p.y<1.8){
+          const [x,,z]=xyz(p,scale),[X,Z]=world(x,z)
+          const weight=1-Math.max(0,p.y)/1.8
+          p.y+=(ground(X,Z)-base-datum)*weight/scale
+        }
+      }
+      const verts=[],uv=[],tri=[]
+      for(let j=0;j<4;j++){
+        const start=verts.length/3
+        for(let i=0;i<=count;i++){
+          for(let m=0;m<2;m++){
+            verts.push(...xyz(rows[i][(j+m)%4],scale))
+            uv.push(j%2 ? .005 : (j===0 ? .475 : .975)-.45*m,i/count)
+          }
+          if(i){
+            const a=start+2*i
+            tri.push(a-2,a,a-1,a,a+1,a-1)
+          }
+        }
+      }
+      // Use the swept cross section for contact instead of closing the
+      // entire court. Store each low slice in the Globe's local frame.
+      for(let i=0;i<count;i++){
+        const pts=[...rows[i],...rows[i+1]].map(p=>xyz(p,scale))
+        const bottom=Math.min(...pts.map(p=>p[1])),high=Math.max(...pts.map(p=>p[1]))
+        if(bottom>datum+3.2)continue
+        const t=Math.atan2(pts[0][2]-pts[1][2],pts[1][0]-pts[0][0])
+        const a=cos(t),b=sin(t)
+        const span=values=>{
+          const l=Math.min(...values),h=Math.max(...values)
+          return [(l+h)/2,h-l]
+        }
+        const [u,w]=span(pts.map(([x,,z])=>a*x-b*z))
+        const [v,depth]=span(pts.map(([x,,z])=>b*x+a*z))
+        frontage(a*u+b*v,a*v-b*u,bottom,w,high-bottom,depth,t,'art')
+      }
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      g.setIndex(tri);g.computeVertexNormals()
+      const steel=new T.MeshStandardMaterial({color:'#b9c1c8',roughness:.29,
+        metalness:.38,side:T.DoubleSide})
+      // Original abbreviated etching study, not a facsimile. Reserve
+      // separate atlas columns for discovery text and mathematical symbols.
+      const sheet=document.createElement('canvas')
+      sheet.width=512;sheet.height=2048
+      const ink=sheet.getContext('2d')
+      if(ink){
+        ink.fillStyle='#f4f5f4';ink.fillRect(0,0,512,2048)
+        ink.fillStyle='#ded6c0';ink.fillRect(256,0,256,2048)
+        ink.textAlign='center'
+        for(let j=0;j<396;j++){
+          const y=2032-j*5.1
+          ink.fillStyle=j%4?'#879099':'#68727c'
+          for(let n=0;n<9;n++)ink.fillRect(23+n*23,y,7+(j*7+n*3)%14,1.2)
+        }
+        ink.fillStyle='#323c45';ink.font='16px serif'
+        ink.fillText('ARCHIMEDES',128,1598)
+        ink.fillText('A. EINSTEIN   ·   1905',128,498)
+        ink.font='italic 29px serif'
+        ink.fillText('a² + b² = c²',384,1690)
+        ink.fillText('E = mc²',384,498)
+        ink.strokeStyle='#777469';ink.lineWidth=1.2
+        for(let j=0;j<16;j++){
+          const y=76+123*j
+          if(abs(y-498)<56||abs(y-1690)<56)continue
+          ink.beginPath()
+          for(let n=0;n<8;n++){
+            const x=290+n*26,h=y+24*sin(n*3.5+j*4)
+            ink.lineTo(x,h);ink.fillRect(x-2,h-2,4,4)
+          }
+          ink.stroke()
+        }
+        steel.map=new T.CanvasTexture(sheet)
+        steel.map.colorSpace=T.SRGBColorSpace
+      }
+      const work=new T.Mesh(g,steel)
+      work.position.set(...place(0,0,0));work.rotation.y=yaw
+      work.name='Wandering the Immeasurable · Gayle Hermick'
+      work.castShadow=work.receiveShadow=true
+      g.addEventListener('dispose',()=>{steel.map?.dispose();steel.dispose()})
+      k.parent.add(work)
+    }
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
@@ -813,7 +1011,7 @@ function globe(world,local,yaw){
     },
     blockedAt(X,Z){
       const [x,z]=local(X,Z),y=feet()
-      if(hypot(x,z)>24.4)return false
+      if(hypot(x,z)>56)return false
       if(abs(x)>3&&apronStops.some(p=>p.y<y+1.7&&p.y+p.h>y+.24&&within(x,z,p)))return true
       if(y<3.25&&y> -1.7&&abs(z-sill)<.12&&abs(abs(x)-leafCentre())<=clear/4+.015)return true
       return hits.some(p=>p.kind!=='deck'&&p.kind!=='step'&&p.y<y+1.7&&p.y+p.h>y+.24&&within(x,z,p))

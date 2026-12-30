@@ -119,6 +119,19 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
       }
       if(limit<0){
         points.reverse();
+        if(i===start){
+          // South landing of mapped footway 287143570. Reuse three
+          // vertices from the court and stop before the vehicle lane.
+          let rim=points.slice(2,5);
+          for(let k=1;k<=3;k++){
+            const row=rim.map(([x,,z],j)=>{
+              const [u,v]=mix([x,z],[x0-5.36+(j-1)*1.15,z0-13.89],1/(4-k));
+              return [u,ground(u,v)+thresholdRise,v];
+            });
+            closeWalk(row,rim);
+            rim=row;
+          }
+        }
         westSeam.push(points[0]);
       }else pradaSeam.push(points[points.length-1]);
       return points;
@@ -160,7 +173,7 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
     }
     part(0,4.45,0,.3,.26,.27,'#a4a9ae');
   }
-  let westRow=apron(west,-8.9,4,9);
+  let westRow=apron(west,-8.9,0,9);
   // Two courses line up with the canopy flare, down to its sill vertex.
   for(const fraction of [.5,1]){
     const end=mix(west(under),p[0],fraction);
@@ -173,16 +186,20 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
     westRow=edge;
     westSeam.push(edge[0]);
   }
-  // Round the short return and follow the first half of the splayed
-  // west wall. Taper the outside edge before the mapped diagonal footway.
+  // Round the return. Follow footway 3402031770 as it angles back
+  // toward the western wall. Stop on this side of the next jog.
   const [westStart,westZ]=hall.outer[hall.first-3];
   const [turnX,turnZ]=hall.outer[hall.first-2];
   if(Math.abs(turnX-x0+9.38)<.15&&turnX-westStart>17&&turnZ>z0){
     let right=westSeam;
-    for(let i=0;i<=9;i++){
-      const x=turnX-i;
+    const span=turnX-westStart-.48;
+    const count=Math.ceil(span);
+    for(let i=0;i<=count;i++){
+      const x=turnX-span*i/count;
       const back=i===0?z0:turnZ+(westZ-turnZ)*i/(turnX-westStart)-.21;
-      const front=westSeam[0][2]+i*.255;
+      const bend=Math.min(1,(turnX-x)/(turnX-x0+21.25));
+      const front=westSeam[0][2]+bend*(z0-6.65-westSeam[0][2])-
+        Math.max(0,x0-21.25-x)*.05;
       const left=westSeam.map(point=>{
         const z=front+(back-front)*(point[2]-westSeam[0][2])/(z0-westSeam[0][2]);
         return [x,ground(x,z)+thresholdRise,z];
@@ -195,6 +212,35 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
     }
   }
   standard('west',-2.46,-5.58);
+  // Commons 1585: low slatted seat along the planted edge, with
+  // stone feet and a dark underside. Leave the full central walk clear.
+  const seatX=-4.92,seatZ=-6.05;
+  const seatBase=ground(x0+seatX,z0+seatZ)+thresholdRise;
+  const perch=fixture('bed-seat',seatX,seatZ,2.78,.57,.49);
+  for(const end of [-1,1]){
+    const toe=ground(x0+seatX+end*1.06,z0+seatZ)+thresholdRise-seatBase-.14;
+    perch(end*1.06,(.396+toe)/2,0,.245,.396-toe,.49,'#aaa398');
+  }
+  perch(0,.379,0,2.61,.066,.46,'#4d4b46');
+  for(let k=0;k<6;k++)
+    perch(0,.451,(k-2.5)*.095,2.78,.078,.084,k%2?'#84776a':'#988673');
+  if(addBench){
+    const seat=new T.Matrix4().makeRotationY(Math.PI);
+    seat.scale(new T.Vector3(1,.49/.52,1)).setPosition(x0+seatX,seatBase,z0+seatZ);
+    parent.addEventListener('added',()=>addBench(parent,seat,offset));
+  }
+  // Open metal barrier on the bed side of the covered approach.
+  // Its ends stay west of the two canopy feet and behind the planter.
+  const screen=fixture('bed-screen',-3.62,-3.98,2.54,.105,1.03);
+  for(const s of [-1,1]){
+    screen(s*1.228,.45,0,.072,1.16,.09,'#7b8285');
+    screen(s*1.228,.045,0,.155,.105,.18,'#484c50');
+  }
+  for(const y of [.165,.986])screen(0,y,0,2.49,.066,.07,'#aab0b1');
+  for(let i=-8;i<=8;i++){
+    const x=i*.14;
+    screen(x,.57,0,.034,.782,.04,i%2?'#8f9697':'#727a7d');
+  }
   for(let k=0;k<5;k++){
     const u=-8.01+k*1.1,v=-4.92;
     const bed=fixture('bed-'+k,u,v,1.1,1.26,.61);
@@ -222,7 +268,7 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
   }
   // Continue the forecourt along the Prada side. Keep the walk at
   // terrain grade until the short stair rise can be measured.
-  const eastRow=apron(east,9.35,2,5);
+  const eastRow=apron(east,9.35,0,5);
   // The paving follows the actual splayed facade. Tuck its back edge
   // under the stone base without extending through the shell.
   const [ax,azWall]=hall.outer[hall.first+45],[bx,bzWall]=hall.outer[hall.first+46];
@@ -271,6 +317,59 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
           course(cornerX+(endX-cornerX)*t,cornerZ+(endZ-cornerZ)*t-.14,
             z0-11.28-1.92*t);
         }
+        // OpenFreeMap 14/2642/6358, paths 287143570 and 3402031770
+        // join 12.35 m east of the north crossing. Follow their centreline
+        // to the junction, stopping short of the unstudied next frontage.
+        const next=hall.outer[hall.first+55];
+        if(next&&Math.abs(next[0]-endX+.475)<.1&&Math.abs(next[1]-endZ-4.749)<.1){
+          for(let j=1;j<=10;j++){
+            const t=j/10,x=endX+t*(x0+67.55-endX);
+            const pathZ=z0-12.342+(x-x0-55.2)*2.37/12.35;
+            const curb=z0-13.2+(pathZ-1.43-z0+13.2)*Math.min(1,t*4);
+            course(x,endZ-.14-1.72*t,curb);
+          }
+          // OpenFreeMap 14/2642/6358, footway 3402031770 to its first
+          // bend. Bias the standard 2.3 m walk toward the mall where
+          // service 312504910 bends south. Reuse the junction seam.
+          const far=hall.outer[hall.first+56];
+          if(far&&Math.abs(far[0]-next[0]-41.31)<.12&&Math.abs(far[1]-next[1]-4.27)<.12){
+            for(let j=1;j<=24;j++){
+              const t=j/24,u=67.55+23.74*t;
+              const lane=-13.292+(u-77.52)*(u<77.52?.16:-1.90/14.24);
+              const curb=Math.max(-9.972-1.42*t-1.15,lane+2.70,-11.50-.36*Math.max(0,Math.abs(u-69.45)-1),-11.50-.36*Math.max(0,Math.abs(u-86.54)-1));
+              course(x0+u,z0+curb+2.3,z0+curb);
+            }
+            // The next segment meets 287143570 at the east bend.
+            // Leave the tighter return beyond it on the ordinary path.
+            for(let j=1;j<=6;j++){
+              const t=j/6,z=z0-11.392+.942*t;
+              course(x0+91.29+5.22*t,z+1.15,z-1.15);
+            }
+          }
+        }
+        // Two separate, low planting pockets stay on the wall side of
+        // the mapped path. Spacing and foliage use local forecourt cues.
+        for(const [k,u,v] of [[0,48.9,-9.03],[1,53.01,-8.68]]){
+          for(let m=-1;m<=1;m++){
+            const a=u+m*.56,b=v+m*.048;
+            const bed=fixture('arcade-island-'+k+'-'+m,a,b,.56,.78,.56);
+            bed(0,.104,0,.56,.5,.78,'#666158');
+            bed(0,.378,0,.56,.072,.8,'#aea599');
+            bed(0,.418,0,.56,.048,.65,'#4b4034');
+            const X=x0+a,Z=z0+b,Y=ground(X,Z)+thresholdRise+.435;
+            for(let t=0;t<5;t++){
+              const angle=t*2.4+m,rx=X+.155*Math.cos(angle),rz=Z+.17*Math.sin(angle);
+              for(let j=0;j<6;j++){
+                const phi=angle+j*Math.PI/3,s=Math.sin(phi),c=Math.cos(phi);
+                const h=.24+.145*Math.sin(2*phi+t);
+                const tip=[rx+.205*s,Y+h,rz+.205*c];
+                const left=[rx-.047*c,Y,rz+.047*s],right=[rx+.047*c,Y,rz-.047*s];
+                tri(left,right,tip,['#918450','#77834b','#61703e'][j%3]);
+                tri(right,left,tip,'#657144');
+              }
+            }
+          }
+        }
       }
       // The low pale planter and clipped hedge sit beside the stone shop,
       // short of the tower turn. Sample each piece at its own grade.
@@ -291,7 +390,7 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
     }
   }
   standard('east',2.52,-6.3);
-  for(const u of [4.7,7.95]){
+  for(const u of [4.7,7.95,11.2,14.45]){
     const rail=fixture('rail-'+u,u,-7.21,.07,1.86,.98);
     for(const s of [-1,1]){
       rail(0,.37,s*.89,.056,1.01,.056,'#969ca1');
@@ -320,7 +419,41 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
       quad(spine,tip,edge,root,'#344732');
     }
   }
+  // Continue on the far side of the service lane. Keep the drive
+  // at its native height. No assumed road paint, curb or parked cars.
+  const parkingPath=[[-5.9,-20.48],[-6.06,-22.79],[-6.53,-23.74],
+    [-9.38,-23.74],[-12.23,-26.12],[-14.13,-30.39],[-14.13,-50.34]];
+  function normal(a,b){
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+    return [-dz/len,dx/len];
+  }
+  let previous;
+  for(let j=0;j<parkingPath.length;j++){
+    const q=parkingPath[j];
+    const n=normal(parkingPath[j-1]||q,parkingPath[j+1]||q);
+    const a=j?normal(parkingPath[j-1],q):n;
+    const b=j+1<parkingPath.length?normal(q,parkingPath[j+1]):n;
+    const scale=1.15/(1+a[0]*b[0]+a[1]*b[1]);
+    const end=[1,0,-1].map(s=>[x0+q[0]+s*scale*(a[0]+b[0]),z0+q[1]+s*scale*(a[1]+b[1])]);
+    if(previous){
+      const steps=Math.ceil(Math.hypot(q[0]-parkingPath[j-1][0],q[1]-parkingPath[j-1][1]));
+      for(let i=1;i<=steps;i++){
+        const row=end.map((to,k)=>{
+          const [x,z]=mix([previous[k][0],previous[k][2]],to,1/(steps-i+1));
+          return [x,ground(x,z)+thresholdRise,z];
+        });
+        closeWalk(previous,row);
+        previous=row;
+      }
+    }else previous=end.map(([x,z])=>[x,ground(x,z)+thresholdRise,z]);
+  }
   const sidewalkCount=positions.length/3;
+  // The curb beyond Prada is north of the original arrival latitude.
+  // Cull only outside the actual tessellated walk.
+  const north=tiles.reduce((z,t)=>Math.min(z,t.lo),az);
+  // The exterior footway extends past the interior gallery limit.
+  let eastLimit=hall.east[0];
+  for(let i=0;i<sidewalkCount*3;i+=3)eastLimit=Math.max(eastLimit,positions[i]);
   outside=0;
   strip(p[0],p[16],p[1],p[15],24);
   // Split the cross passage into short spans. All shared edges use
@@ -368,7 +501,7 @@ function floor({hall},ground,{quad,tri,parent,box,addBench},store,offset){
   core.forEach((k,i)=>tri(at(hall.junction,top),at(p[core[(i+1)%core.length]],top),
     at(p[k],top),'#f7f4ed'));
   const sample=(x,z)=>{
-    if(x<hall.west[0]||x>hall.east[0]||z<az-.05||z>hall.maxZ)return;
+    if(x<hall.west[0]||x>eastLimit||z<north-.05||z>hall.maxZ)return;
     for(const q of tiles){
       if(z<q.lo||z>q.hi)continue;
       const X=x-q.a[0],Z=z-q.a[2];
@@ -425,7 +558,7 @@ function polishedFloor(parent,positions,metres,sidewalkCount){
   Object.assign(mesh.userData,{componentId:'valley-north/paving',components:[
     {id:'valley-north/sidewalk',first:0,count:sidewalkCount,glass:false,lightSource:false},
     {id:'valley-north/paving',first:sidewalkCount,count:positions.length/3-sidewalkCount,glass:false,lightSource:false}],
-    sourceRevision:'valley-paving-3',
+    sourceRevision:'valley-paving-4',
     glass:false,lightSource:false});
   parent.add(mesh);
 }
@@ -695,7 +828,9 @@ function forestSkin(b,kit,k){
           kit.offset.y+base+4.04,kit.offset.y+base+10.1,'smooth',{id:'valley-north/west-screen',noGrip:true}));
       }
     }else if(k===-3){
-      windowBay(l*.29,2.85,'#c4b29c',true);
+      // Continue the adjacent deep shadow-box construction on the
+      // existing bay centre. No new door or attribution on this run.
+      couture(l*.29,2.85,false);
       // The cooler full-height display continues around the black return.
       // Keep the west tenant unnamed. The inferred bay stays on the shell.
       couture(l*.74,3.94,true);
@@ -1263,6 +1398,67 @@ function forestEast(kit,edge){
     // The far-left edge of Commons 1585 shows a projecting light fascia
     // below an open metal screen. Stay overhead on the mapped return.
     const span=l-.62,depth=1.42,start=.31;
+    // Commons 1585, lower row under the eastern terrace. The original
+    // solid perimeter is the back of each shadow box, never a new door.
+    const pitch=span/4,panes=miniature(),ranges=[];
+    for(let j=0;j<=4;j++){
+      const a=start+j*pitch;
+      const [X,,Z]=p(a,base,.51);
+      const toe=kit.ground(X,Z)-base-.16;
+      slab(a,(4.187+toe)/2,.42,4.187-toe,.48,.94,'#3d4248');
+      contact('pier-'+j,a,.42,.95,toe,4.187);
+      slab(a,(1.22+toe)/2,.56,1.22-toe,.55,1.09,'#464546');
+      for(let k=0;k<9;k++)
+        slab(a,.155+.12*k,.566,.106,1.102,.029,k%3===0?'#5e5a55':'#504d49');
+      slab(a,1.255,.604,.092,.57,1.138,'#b9b3a8');
+      contact('plinth-'+j,a,.604,1.14,toe,1.301);
+      if(j===4)break;
+      const c=a+pitch/2,w=pitch-.44;
+      slab(c,2.04,w,3.95,.088,.133,'#192329');
+      slab(c,4.49,w,.96,.288,.565,'#c2c0b8');
+      slab(c,3.96,w,.106,.31,.61,'#303339');
+      contact('lintel-'+j,c,w,.62,3.907,4.97);
+      slab(c,.235,w,.45,.278,.53,'#494746');
+      slab(c,.483,w,.065,.302,.59,'#a9a396');
+      for(let k=0;k<3;k++){
+        const center=c+(k-1)*w/3;
+        slab(center,2.2,w/3-.086,3.23,.185,.045,
+          ['#27333a','#1b2830','#35424a'][(j+k)%3]);
+        slab(center,3.44,w/3-.09,.12,.28,.21,'#151d23');
+        panes.surface(1,1,(s,t)=>[...p(center+(s-.5)*(w/3-.045),base+.52+3.38*t,.507),
+          t?0x91a6b4:0x58727f],false);
+        ranges.push({id:'valley-north/arcade-'+j+'-'+k,first:ranges.length*6,count:6,
+          kind:'tinted',glass:true,estimated:true,collision:'solid',visibility:.71,lightSource:false});
+      }
+      for(let k=0;k<=3;k++)slab(a+.22+k*w/3,2.2,.046,3.42,.486,.086,ink);
+      contact('case-'+j,c,w,.535,.014,3.907);
+    }
+    const windows=sheet(panes,parent,ranges);
+    windows.material.opacity=.29;
+    Object.assign(windows.userData.glazing,{visibility:.71,revision:'forest-arcade-1',
+      evidence:'Commons 1585, shadowed Forest Avenue bays. Pane divisions inferred.'});
+    // Carry the shaded soffit between the deep posts. The end returns
+    // step out over the stone shoes rather than crossing the footway.
+    for(let j=0;j<4;j++){
+      const a=start+(j+.5)*pitch,w=pitch-.42;
+      slab(a,4.8725,w,.195,.916,1.81,'#797774');
+      slab(a,4.735,w,.23,1.745,.19,'#ccc8bf');
+      slab(a,4.69,w,.075,1.592,.108,'#363639');
+      contact('shade-'+j,a,w,1.84,4.775,4.97);
+      contact('lip-'+j,a,w,.19,4.62,4.85,1.745);
+      for(let m=0;m<4;m++){
+        const beam=a+(m-1.5)*w/4;
+        slab(beam,4.701,.079,.148,1.071,1.072,'#494948');
+        contact('joist-'+j+'-'+m,beam,.079,1.072,4.627,4.775,1.071);
+      }
+    }
+    for(let j=0;j<=4;j++){
+      const a=start+j*pitch;
+      slab(a,4.7055,.42,.529,.925,1.81,'#363a40');
+      slab(a,4.314,.42,.254,.657,1.274,'#47494b');
+      contact('capital-'+j,a,.42,1.81,4.441,4.97,.925);
+      contact('knee-'+j,a,.42,1.274,4.187,4.441,.657);
+    }
     slab(mid,5.41,span,.68,depth/2,depth,'#d5d2c9');
     slab(mid,5.79,span,.08,.74,1.48,'#666368');
     slab(mid,5.02,span,.1,.69,1.38,'#676562');

@@ -52,6 +52,24 @@ function gladeWall(b,ring,sign,box,ground,tri,glazedBay,light){
     const a=x+d*dx-p*dz,c=z+d*dz+p*dx,y=ground(a,c);
     return (h,w,r,t,color)=>box(a,y+h,c,w,r,t,yaw,color);
   }
+  // Confine soil to the trough behind the retaining edge. Shared
+  // samples follow the fall of the path past all six planted stems.
+  function soilPoint(d,p,h){
+    const u=x+d*dx-p*dz,v=z+d*dz+p*dx;
+    return [u,ground(u,v)+(d<.03||d>7.57?-.075:h),v];
+  }
+  const row=d=>[soilPoint(d,.12,-.075),soilPoint(d,.47,.115),
+    soilPoint(d,1.42,.165),soilPoint(d,1.98,.105)];
+  let prev=row(.02);
+  for(let k=1;k<=12;k++){
+    const next=row(.02+.63*k);
+    for(let j=0;j<3;j++){
+      const tint=['#665743','#70583f','#624d3b'][(k+j)%3];
+      tri(prev[j],prev[j+1],next[j+1],tint);
+      tri(prev[j],next[j+1],next[j],tint);
+    }
+    prev=next;
+  }
   for(let j=0;j<6;j++){
     const d=.65+j*1.26,edge=bed(d,2.12),plant=bed(d,1.42);
     edge(.17,1.27,.69,.28,'#877e70');
@@ -202,14 +220,47 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
   // Engineering elevation. The survey roof itself meets the outer wall.
   slab(0,(top+apex)/2,10.35,apex-top,stone,.14,.31);
   slab(0,apex+.12,10.55,.24,cream,.19,.43);
-  // Continuous soffit under the pitched mesh. The east opening's normal
-  // points outwards, while positive plan depth runs west into the hall.
-  // Slot 55 in model.json. In the east portal frame the south edge
-  // tapers from 6.944 to 6.797 m. Keep the soffit under the measured
-  // roof, inset from both end walls. surveyRoof owns the raised attic.
-  slab(3.32,19.47,20.16,.2,stone,-23.67,47.26);
+  // Seal the full nine-point rim beneath the surveyed attic. The
+  // western eave drops to 19.23 and the room ceilings end at 19.16.
+  // Keep the underlay in that interval, clear of both finishes.
+  const centre=pt(3.32,19.21,-23.67),under=pt(3.32,19.18,-23.67);
+  for(let j=0;j<ring.length;j++){
+    const [u,v]=ring[j],[U,V]=ring[(j+1)%ring.length];
+    const a=[u,19.21,v],b=[U,19.21,V],c=[U,19.18,V],d=[u,19.18,v];
+    tri(centre,b,a,stone);tri(under,d,c,cream);
+    tri(a,b,c,stone);tri(a,c,d,stone);
+  }
   if(pair){
     pair.campusGround=ground;
+    // Close the void behind the room-edge guards with continuous
+    // wedge-shaped floor returns. Sample the actual side-wall segments
+    // in the same portal frame; no horizontal plates across the stairs.
+    function edgeAt(index,depth){
+      const [ax,az]=ring[index],[bx,bz]=ring[(index+1)%ring.length];
+      const t=(-depth-(ax-x)*nx-(az-z)*nz)/((bx-ax)*nx+(bz-az)*nz);
+      return (ax-x+(bx-ax)*t)*nz-(az-z+(bz-az)*t)*nx;
+    }
+    function lining(index,inner,start,end,h,cap){
+      const outA=edgeAt(index,start),outB=edgeAt(index,end);
+      const at=(y)=>[pt(inner,y,-start),pt(inner,y,-end),
+        pt(outB,y,-end),pt(outA,y,-start)];
+      const top=at(h+cap),low=at(h-.18);
+      if(inner>0){top.reverse();low.reverse()}
+      const face=(a,b,c,d)=>{tri(a,b,c,stone);tri(a,c,d,stone)};
+      face(...top);face(...low.slice().reverse());
+      for(let i=0;i<4;i++){
+        if(inner>0&&((i===1&&index!==0)||(i===3&&index!==2)))continue;
+        const j=(i+1)%4;
+        face(top[j],top[i],low[i],low[j]);
+      }
+    }
+    const depth=i=>(x-ring[i][0])*nx+(z-ring[i][1])*nz;
+    for(const h of [base,(base+15.44)/2,15.44]){
+      lining(7,-6.78,0,h===15.44?46.9:46.75,h,.26);
+      lining(2,13,.25,depth(2),h,0);
+      lining(1,13,depth(2),depth(1),h,0);
+      lining(0,13,depth(1),46.75,h,0);
+    }
     // Render once with the campus, even outside the lobby preview radius.
     publicRooms(base,pair.opening.w/2,(v,y,z,w,h,d,t)=>
       slab(-v,base+y,w,h,t,-z,d),()=>{},light,(v,y,z,w,h,across=false)=>{
@@ -374,7 +425,7 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
     const id=n===-2?'B':String(n+2),y=n===-2?-7.9:n===-1?-4.45:n*rise;
     const flightRise=n===-2?3.45:n===-1?4.45:rise,H=n===2?3.58:flightRise-.18;
     const rooms=[],doors=[],features=[],furniture=[];
-    plans.push({id,building:'campus-slot-55',floorLabel:n===-2?'B':'F'+id,revision:11,y,
+    plans.push({id,building:'campus-slot-55',floorLabel:n===-2?'B':'F'+id,revision:12,y,
       estimated:true,trainingEligible:false,source:sheets+'#page='+[48,49,50,51,51][n+2],
       rooms,doors,features,furniture});
     function room(key,name,l,a,r,b,kind='hall'){
@@ -461,6 +512,24 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
       for(const k of [-1,1])for(let j=0;j<4;j++)
         box(x+k*.266,y+.27+j*.42,z,.014,.034,1.45,0xc9ac80);
     }
+    // Document shelving facing into the suite. One map rectangle and
+    // contact enclose the end plates, shelf noses and book spines.
+    function files(x,z,face){
+      furniture.push([x,z,.50,1.56]);
+      stop(x,y,z,.50,1.82,1.56);
+      box(x-face*.217,y+.91,z,.066,1.82,1.56,oak);
+      for(const k of [-1,1])box(x+face*.033,y+.91,z+k*.75,.434,1.82,.06,oak);
+      for(let i=0;i<=4;i++){
+        box(x+face*.033,y+.03+i*.44,z,.434,.06,1.44,i===4?0xa77c51:oak);
+        if(i===4)continue;
+        for(let j=0;j<6;j++){
+          const h=.28+.025*((i+2*j)%4),q=z+(j-2.5)*.23;
+          box(x+face*.032,y+.06+i*.44+h/2,q,.35,h,.21,
+            [0x435b70,0x815645,0x4b665f,0xad926d][(i+j)%4]);
+          box(x+face*.212,y+.14+i*.44,q,.01,.04,.145,0xe5ddca);
+        }
+      }
+    }
     function band(edge,out,a,list,entry,limit){
       const side=Math.sign(out-edge),l=Math.min(edge,out),r=Math.max(edge,out);
       for(const [b,key,type='Office'] of list){
@@ -492,6 +561,13 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
           box(edge-2.72,y+.965,a+.19,.07,.23,.08,iron);
           box(edge-2.72,y+1.52,a+.08,1.44,.83,.03,0x829ca4);
         }else if(type==='Storage'||type==='Plant'){
+          if(b-a>12){
+            lamp(c,a+2.65);lamp(c,b-2.65);
+            if(type==='Storage'){
+              bureau(c,a+2.65);
+              files(edge+side*1.08,b-2.2,side);
+            }
+          }
           for(let z=a+1.2;z<b-.8;z+=2.75){
             rack(out-side*.68,z);
             if(type==='Plant')equipment(c,z,1.2,1.58,1.72,0x627474);
@@ -550,8 +626,10 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
       room('320-staff','Dean’s Office',l,0,r,a,'room');
       wall(l,0,l,.71);opening(l,1.5,1);wall(l,2.29,l,a);
       wall(r,0,r,a);
-      bureau(-7.07,3.96);bureau(-2.13,1.06);rack(.89,1.51);
-      lamp(-7,3);lamp(-2,1.45);
+      // Keep the staff return through 321 clear of the desktop.
+      // Desk ends at -6.755. The south partition begins at -5.48.
+      bureau(-7.58,3.96);bureau(-2.13,1.06);rack(.89,1.51);
+      lamp(-7.58,3.96);lamp(-6.55,1.47);lamp(-2,1.45);
       for(const px of [left-.05,right+.05])
         barrier(px,y,z,.1,H,.2,oak);
       // Borrowed light over the opening, aligned with the landing.
@@ -656,6 +734,10 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
         if(n===-2)equipment(x,2.9,1.4,1.84,2.65,0x647576);
         else bureau(x,2.43);
       }
+      if(n===2){
+        bureau(-4.88,2.43);lamp(-4.88,3.45);
+        files(-8.21,5.42,1);
+      }
       wall(end,0,end,6.9);
     }
     if(n>=0){
@@ -679,7 +761,22 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
     else stop(6.78,y,cornerEnd/2,.1,H,cornerEnd);
     if(n===-2){rack(6.1,2);rack(6.1,5)}
     else bureau(5.09,3.38);
-    if(n===2){bureau(.35,4.04);bureau(.35,11.22);bureau(4.82,11.22);lamp(.35,10.55)}
+    if(n===2){
+      bureau(.35,4.04);bureau(.35,11.22);bureau(4.82,11.22);
+      // Worktables behind the south glazing. Keep the threshold and
+      // its parked leaf clear all the way to the central aisle.
+      meetingSet(3.15,7.52);
+      for(const [px,pz] of [[.35,4.04],[3.15,7.52],[.35,10.55],[4.82,11.22]])lamp(px,pz);
+      for(const pz of [2.62,4.37,10.85,12.6])files(-3.26,pz,1);
+      barrier(2.56,y+1.02,14.68,3.22,1.23,.065,iron);
+      box(2.56,y+1.635,14.641,3.10,1.12,.013,0xe7e7db);
+      barrier(2.56,y+.975,14.62,3.22,.045,.18,oak);
+    }else if(n>=-1){
+      // 116, 215 and 319 share the southeast return. Work away from
+      // the open leaf at z=7.56, leaving the cross aisle behind it.
+      bureau(5.09,6.14);lamp(5.09,6.14);
+      files(corner+.39,5.36,1);
+    }
     lamp(4.64,4.7);
     lamp(-10.8,8.2);lamp(-5.2,8.2);
     if(n!==2)lamp(0,8.2);
@@ -752,8 +849,7 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
         }
         box(x,y+.003,z,.23,.006,width,oak);
 
-        const gap=6.944-last*.148/47.36-south;
-        box(south+gap/2,y+.12,mid,gap,.6,last-first,stone);
+        // The continuous rim lining also runs behind this room.
         stop(south-.03,y,mid,.06,H,last-first);
         for(const px of [.72,4.37]){
           meetingSet(px,28.92);
@@ -855,13 +951,7 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
     // projection in the obstacle list. Leave all exterior panes intact.
     barrier(south-.15,y,mid,.30,.42,last-first,0x987e63);
     stop(south-.03,y+.42,mid,.06,H-.42,last-first);
-    // Close the narrow taper behind the lining and below the window
-    // openings. Each course meets the same east-to-west survey line.
-    for(let i=0;i<16;i++){
-      const d=(last-first)/16,z=first+(i+.5)*d;
-      const gap=6.944-(z+d/2)*.148/47.36-south;
-      box(south+gap/2,y+.12,z,gap,.6,d,stone);
-    }
+    // The perimeter lining follows the taper behind the oak.
     doors.push([-5.125,9.6,2.95,0]);
     let from=9.6;
     for(const z of [18.2,26.7,36.9]){

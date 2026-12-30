@@ -121,12 +121,35 @@ export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,ro
  slab(cx,0,mouth/2,4,-mouth,stone);
  slab(cx,4,mouth/2,4,-mouth,cream);
  for(const side of [-1,1])wall(cx+side*2.11,0,mouth/2,.22,4,-mouth);
- for(let i=0;i<8;i++){
-  const a=(i-3.5)*.31,x=63+3*Math.cos(a),z=8.8+3*Math.sin(a);
-  // Berkeley Library, Doe_Circulation.jpg. Timber apron, pale counter,
-  // paired hanging lights. Keep the existing arc and staff clearances.
-  wall(x,0,z,1.08,1.03,1.03,oak);box(x,1.07,z,1.21,.1,1.19,stone);
-  if(i%3===1)box(x,1.39,z,.11,.56,.67,iron);
+ // Berkeley Library, Doe_Circulation.jpg. Preserve the fitted footprint
+ // of all eight bays. Slice the union at its Z edges so exposed faces
+ // never double up where the arc turns. Adjacent bays overlap in X.
+ const bays=Array.from({length:8},(_,i)=>{
+  const a=(i-3.5)*.31;
+  return {x:63+3*Math.cos(a),z:8.8+3*Math.sin(a)};
+ });
+ function course(w,d,y,h,finish){
+  const edges=bays.flatMap(({z})=>[z-d/2,z+d/2]).sort((a,b)=>a-b);
+  for(let k=1;k<edges.length;k++){
+   const low=edges[k-1],high=edges[k],z=(low+high)/2;
+   if(high-low<1e-6)continue;
+   const xs=bays.filter(b=>Math.abs(z-b.z)<d/2).map(b=>b.x);
+   if(!xs.length)continue;
+   const left=Math.min(...xs)-w/2,right=Math.max(...xs)+w/2;
+   wall((left+right)/2,y,z,right-left,h,high-low,finish);
+  }
+ }
+ course(1.08,1.03,0,1.02,oak);
+ course(1.21,1.19,1.02,.10,stone);
+ for(const [i,{x,z}] of bays.entries()){
+  if(i%3===1){
+   // Same terminal centres and crown height. Seat the pedestal on
+   // the stone and give the upright display its own smooth contact.
+   wall(x,1.12,z,.25,.025,.35,iron);
+   wall(x,1.145,z,.06,.115,.085,steel);
+   wall(x,1.26,z,.11,.41,.67,iron);
+   box(x-.056,1.466,z,.002,.36,.62,0x34454b);
+  }
   if(i%2===0){
    const px=x+.61;
    box(px,3.79,z,.23,.045,.23,brass,round);
@@ -259,12 +282,41 @@ export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,ro
     for(let n=-2;n<=2;n++){
      const X=x+n*1.08,Z=z+s*1.04;
      seat(X,y,Z,s>0?Math.PI:0,.54,.5);
-     box(X,y+.25,Z,.52,.5,.55,teal);
-     box(X,y+.74,Z+s*.24,.52,.62,.07,steel);
+     // Match the Level A seat/contact convention. Keep both stand
+     // aisles clear behind the chairs and the original facing and height.
+     blocks.push([X,y,Z,.52,1.05,.55]);
+     for(const a of [-1,1])for(const b of [-1,1])
+      box(X+a*.206,y+.21,Z+b*.19,.036,.42,.036,steel);
+     box(X,y+.46,Z,.52,.08,.55,0x475746);
+     for(const a of [-1,1])box(X+a*.194,y+.601,Z+s*.24,.032,.202,.035,steel);
+     box(X,y+.876,Z+s*.24,.52,.348,.07,oak);
     }
    }
-   wall(x,y,z,w,.76,d,oak);
-   box(x,y+.82,z,w+.09,.12,d+.1,white);
+   // Use the plan dimensions for the actual edge and its walking
+   // envelope. Three frames carry the top between the seated knees.
+   blocks.push([x,y,z,w,.77,d]);
+   for(const a of [-1,0,1]){
+    const u=x+a*(w/2-.22);
+    for(const s of [-1,1])box(u,y+.335,z+s*.41,.07,.67,.07,steel);
+    box(u,y+.695,z,.074,.05,1.04,steel);
+   }
+   box(x,y+.655,z,w-.36,.13,.085,oak);
+   box(x,y+.745,z,w,.05,d,oak);
+   if(x<60){
+    // Shared reference copies leave the centre writing places clear.
+    for(const side of [-1,1]){
+     const u=x+side*2.52;
+     for(let i=0;i<(side<0?2:3);i++){
+      box(u,y+.775+i*.05,z,.29,.01,.38,bindings[i+1]);
+      box(u,y+.795+i*.05,z,.278,.03,.365,white);
+      box(u,y+.815+i*.05,z,.29,.01,.38,bindings[i+1]);
+     }
+    }
+   }else{
+    // A low double-sided reading screen, inset from both end aisles.
+    wall(x,y+.77,z,w-.36,.39,.045,0x475746);
+    box(x,y+1.172,z,w-.36,.024,.055,oak);
+   }
    box(x,y+signY,front,3.1,.6,.18,dark);
    plaque(x<60?f.study:'SILENT STUDY',x,y+signY,front-.11,Math.PI,3);
    plaque('LEVEL '+f.id+'   •   STAIRS '+(x<60?'→':'←'),x,y+signY,front+.11,0,3);
