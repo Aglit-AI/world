@@ -154,5 +154,43 @@
     "observation": "Broad bands show through the glazing near Dandelion but the wall still reads flat from the street. The 2020-02-01 Seventh and Lenora view is oblique and obscured by reflections. Interior photo 15 shows planting beside a curved glass railing but lacks a shared bearing. The reverse finish remains unknown.",
     "next": "Register https://wowowhome.com/architecture/the-spheres-in-the-new-amazon-headquarters/ photo 15 against a plan or identifiable corner before changing the exposed face.",
     "reference": "https://commons.wikimedia.org/wiki/File:Amazon_Spheres_at_night_from_7th_and_Lenora.jpg"
+  },
+  {
+    "id": "n1038392885",
+    "name": "Metcalfe Guest House",
+    "scope": "Gallery 3 and lawn elevation",
+    "path": "src/berkeley/visits/n1038392885_11704_6836.js",
+    "blob": "a8b78444c1d7947deafe99a70b8837b01b64ba58",
+    "date": "2026-12-30",
+    "method": "Solo central passage and DDA conservation report page 5",
+    "lines": [
+      1,
+      2,
+      119,
+      200,
+      252,
+      279,
+      285
+    ],
+    "observation": "Central passage walked both ways. The adjacent panels appeared opaque. Gallery 3 figure 2 shows blue-green divided lights over dark panels. The lawn photograph shows four tall timber assemblies and a smaller right opening. Neither view establishes the bearing or paired daylight path.",
+    "next": "Distinguish blind recesses from transparent lights on both faces before cutting any opening.",
+    "reference": "https://dda.gov.in/sites/default/files/architecture/conservation_works_completed_in-house.pdf#page=5"
+  },
+  {
+    "id": "q48596158",
+    "name": "Amazon Spheres",
+    "scope": "West door and floor transition",
+    "path": "src/berkeley/visits/q48596158_2624_5721.js",
+    "blob": "32571c76fbebecbe3e403cda246d417fa1fca744",
+    "date": "2026-12-30",
+    "method": "Solo entry and exit",
+    "lines": [
+      3,
+      506,
+      507,
+      513
+    ],
+    "observation": "From 47.615647,-122.339875 looking east to 47.615647,-122.3395 the door was centered. Walking through switched the map to Garden F1 with stairs to F2 and elevator labels F2–F4. Backing out restored the outdoor map. Upper floor travel unverified.",
+    "next": "Compare actual stair and elevator landings against floor labels from the west approach."
   }
 ]
