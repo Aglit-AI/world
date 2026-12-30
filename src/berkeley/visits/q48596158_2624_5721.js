@@ -515,8 +515,10 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     source:'https://www.seattle.gov/dpd/AppDocs/GroupMeetings/DRProposal3015022AgendaID4369.pdf#page=15',
     features:i?[]:[{id:door.id,kind:'exit',name:'Amazon Spheres',x:-20.8,z:5.9,outdoors:true,publicEntry:true,to:[]}]}))
   function piece(x,z,w,d,y,h,color,hit='wall'){
-    pieces.push({x,z,w,d,y,h,color,hit})
+    const part={x,z,w,d,y,h,color,hit}
+    pieces.push(part)
     if(hit==='wall')obstacles.push([x,y-1.1,z,w,h,d])
+    return part
   }
   function deck(i,x,z,w,d,color=stone){
     const r=plans[i].rooms
@@ -541,7 +543,7 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     piece(x,z,w,d,1.1,.52,stone)
     piece(x,z,w-.16,d-.16,1.62,.08,leaf,false)
   }
-  piece(-2,-7.9,15,.3,1.1,15,leaf)
+  const wetWall=piece(-2,-7.9,15,.3,1.1,15,leaf)
   piece(16,-8,1.8,1.8,1.1,7,wood)
   for(const z of [4.1,7.7])piece(-20,z,2.2,.3,1.1,3.3,metal)
   piece(-20,5.9,2.5,3.9,4.35,.25,metal)
@@ -1020,10 +1022,39 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     place(m);update(true)
     m.parent.add(r.liftRoot)
   }
-  function render(b,{box,tri,T,parent}){
+  // https://www.aboutamazon.com/news/sustainability/bringing-the-spheres-green-walls-to-life
+  // Three-foot mesh panels are documented. Rear seams, panel width and
+  // shading are inferred. Keep the whole skin inside the original solid.
+  function wetWallSkin(p,x,y,z,quad){
+    const w=p.w*k,h=p.h,d=p.d*k
+    const at=(u,v,t=0)=>[x-w/2+u,y+v,z-d/2+t]
+    const a=at(0,0),b=at(w,0),c=at(w,h),e=at(0,h)
+    const A=at(0,0,d),B=at(w,0,d),C=at(w,h,d),E=at(0,h,d)
+    quad(A,B,C,E,p.color)
+    quad(a,A,E,e,p.color);quad(b,c,C,B,p.color)
+    quad(a,b,B,A,p.color);quad(e,E,C,c,p.color)
+
+    // Tile the north face edge to edge in the shared opaque batch.
+    const panel=(l,r,lo,hi,tint)=>quad(at(l,lo),at(l,hi),at(r,hi),at(r,lo),tint)
+    const rows=Math.round(h/.9144),cols=Math.round(p.w/1.25)
+    const tones=['#436654','#496c59','#456853','#416450','#476956']
+    for(let j=0;j<rows;j++){
+      const lo=h*j/rows,hi=h*(j+1)/rows
+      panel(0,w,lo,lo+.022,'#304d42')
+      for(let i=0;i<cols;i++){
+        const l=w*i/cols,r=w*(i+1)/cols
+        const seam=(i%4===0 ? .046 : .018)*k
+        panel(l,l+seam,lo+.022,hi,'#354f45')
+        panel(l+seam,r,lo+.022,hi-.016,tones[(i*7+j*3+i*j)%tones.length])
+        panel(l+seam,r,hi-.016,hi,'#597760')
+      }
+    }
+  }
+  function render(b,{box,tri,quad,T,parent}){
     for(const p of pieces){
       const [x,z]=world(p.x,p.z)
-      box(x,b.base+p.y+p.h/2,z,p.w*k,p.h,p.d*k,0,p.color)
+      if(p===wetWall)wetWallSkin(p,x,b.base+p.y,z,quad)
+      else box(x,b.base+p.y+p.h/2,z,p.w*k,p.h,p.d*k,0,p.color)
     }
     const vertex=(x,z)=>[cx+x*k,b.base+ramp(x,z,sample(parent),b.base),cz+z*k]
     for(let j=0;j<13;j++){
