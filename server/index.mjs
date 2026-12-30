@@ -30,7 +30,7 @@ const lanAddresses = () => Object.values(networkInterfaces()).flat().filter((a) 
 
 /** Beasts that live outside data.js (src/anime/) publish their numbers in a small file of their own. */
 async function loadBeasts() {
-  try { const { BEAST_DEF } = await import('../src/anime/beasts/veyrhowl-def.js'); return { [BEAST_DEF.id]: BEAST_DEF }; } catch { return {}; }
+  try { const { BEAST_DEF } = await import('../src/worlds/dwamptopia/creatures/rigs/veyrhowl-def.js'); return { [BEAST_DEF.id]: BEAST_DEF }; } catch { return {}; }
 }
 const beasts = await loadBeasts();
 let ready = false;

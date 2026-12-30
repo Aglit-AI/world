@@ -1,7 +1,7 @@
 import {stationSignals} from './shibuyaSignals.js';
 import {shibuyaAsphalt,shibuyaCrossings,shibuyaGuides,paintGuides} from './shibuyaCrossings.js';
-import {trafficRegion} from './trafficRegions.js';
-import {stopPaint} from './roadside.js';
+import {trafficRegion} from '../worlds/earth/streets/traffic/trafficRegions.js';
+import {stopPaint} from '../worlds/earth/streets/roadside.js';
 
 // Keep the original polyline's distances. Tessellation points, map cells
 // and bends in a street are not places to stop a lane marking.

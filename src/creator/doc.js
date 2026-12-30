@@ -3,9 +3,9 @@
 // The `homemade` document (MCP.md 7.1): creatures, own designs, mood, music and looks of the player's own world, with its operations,
 // limits and repair. Land, houses and placed things live in home/plot.js. Pure: no three.js, no DOM, no G; the server can import it.
 // =============================================================================
-import { HERO_IDS, WEATHER } from '../data.js';
-import { LIMITS, itemByType } from '../home/catalog.js';
-import { OWN, W, D } from '../home/plot.js';
+import { HERO_IDS, WEATHER } from '../worlds/dwamptopia/content/data.js';
+import { LIMITS, itemByType } from '../worlds/dwamptopia/housing/home/catalog.js';
+import { OWN, W, D } from '../worlds/dwamptopia/housing/home/plot.js';
 import { kindOf } from './kinds.js';
 import { PALETTE, check, cleanText, facts, strange } from './objects.js';
 

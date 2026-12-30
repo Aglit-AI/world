@@ -1,5 +1,5 @@
 import {fittings} from './busTrim.js';
-import {vehicles} from './roadVehicles.js';
+import {vehicles} from '../worlds/earth/streets/roadVehicles.js';
 import {drawBus,liveries} from './busModel.js';
 
 // Keep the fleet's wheelbase, paint mask and light shader. The same shell

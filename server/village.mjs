@@ -15,10 +15,10 @@
 // The materials themselves are in each player's own save, as everywhere in the game, so the server cannot count them. It limits how much
 // one player can give in an hour, and nothing a village hands out is worth more than what an hour of gathering brings.
 import { cleanText } from '../src/net/protocol.js';
-import { CAMPS } from '../src/data.js';
+import { CAMPS } from '../src/worlds/dwamptopia/content/data.js';
 import { heightAt } from '../src/core.js';
-import { FOUND, MAY, PROJECTS, VIL, done, mendCost, missing, onDeck, placeProblem, siteProblem } from '../src/village/rules.js';
-import { piecesNear } from '../src/raise/rules.js';
+import { FOUND, MAY, PROJECTS, VIL, done, mendCost, missing, onDeck, placeProblem, siteProblem } from '../src/worlds/dwamptopia/settlements/village/rules.js';
+import { piecesNear } from '../src/worlds/dwamptopia/housing/raise/rules.js';
 import { enemyDef, isInt, isNum } from './rules.mjs';
 import { safeName, addressKey } from './worlds.mjs';
 import { netKey } from './addr.mjs';

@@ -1,6 +1,6 @@
 // Campus outfits go through the same tailor, face paint, hair and texture
 // atlas as the rest of the villagers. Props are fitted separately in motion.
-import {registerFolk} from '../anime/villagers.js';
+import {registerFolk} from '../worlds/dwamptopia/settlements/villagers.js';
 import {kit,shade,tube,V} from '../anime/folk/parts.js';
 import {BoxGeometry} from 'three';
 

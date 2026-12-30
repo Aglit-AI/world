@@ -1,4 +1,4 @@
-import {projection} from './projection.js';
+import {projection} from '../worlds/earth/geography/projection.js';
 
 // Approximate extents of finished, custom-built scenery and activities.
 // Each polygon is an implicitly closed outer ring of [longitude, latitude].

@@ -1,6 +1,6 @@
 import {selected} from './calendar.js';
 import {sceneTime} from './astronomy.js';
-import {weekly,britishCounts} from './trafficWorld.js';
+import {weekly,britishCounts} from '../worlds/earth/streets/traffic/trafficWorld.js';
 
 // Historical samples, rounded vehicles/hour per surveyed direction.
 // NYC DOT Automated Traffic Volume Counts, 2024-25, dataset 7ym2-wayt.

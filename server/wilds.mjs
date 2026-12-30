@@ -15,13 +15,13 @@
 //               wpet {p, k?, b?}            and pt {k, b} on the player's card. A pet's name is never sent on.
 // The leading pet stays at the top level for older clients. Additional pets
 // are public species and lifetime tokens only. Pet names never leave the owner.
-import { SHAPE_IDS } from '../src/shapes/ids.js';
+import { SHAPE_IDS } from '../src/worlds/dwamptopia/creatures/shapes/ids.js';
 import { ELEMENTS_NET, HIT_KINDS } from '../src/net/protocol.js';
-import { HERO_IDS } from '../src/data.js';
-import { layout, placeAt, STRAY } from '../src/wildlife/herds.js';
-import { KIND } from '../src/wildlife/kinds.js';
+import { HERO_IDS } from '../src/worlds/dwamptopia/content/data.js';
+import { layout, placeAt, STRAY } from '../src/worlds/dwamptopia/creatures/wildlife/herds.js';
+import { KIND } from '../src/worlds/dwamptopia/creatures/wildlife/kinds.js';
 import { nativeSpecies } from '../src/wildlife/nativeSpecies.js';
-import { MAX_FOLLOWERS, DEFS, FEED_REACH, statsOf, Wilds } from '../src/wildlife/rules.js';
+import { MAX_FOLLOWERS, DEFS, FEED_REACH, statsOf, Wilds } from '../src/worlds/dwamptopia/creatures/wildlife/rules.js';
 import { copy } from '../src/wildlife/sea/guise.js';
 import { HIT_RATE, hitCap, isInt } from './rules.mjs';
 

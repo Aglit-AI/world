@@ -1,4 +1,4 @@
-import {marineByName} from './wildlife/marineLife.js';
+import {marineByName} from './worlds/ocean/life/marineLife.js';
 // Gameplay compares the source prompts and old saves store plant names verbatim.
 // Translate only at the point of display, including the touch action button.
 import { breedName } from './dogGuide.js';

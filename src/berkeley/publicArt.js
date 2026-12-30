@@ -9,7 +9,7 @@ import {collectArt} from '../artCollection.js';
 import {photographArt} from './artThumbnail.js';
 import {G} from '../core.js';
 import {benchPrompt} from '../benches.js';
-import {DIALOGUES} from '../data.js';
+import {DIALOGUES} from '../worlds/dwamptopia/content/data.js';
 
 // One record per work or series. Positions come from the mounted art,
 // not a second list of map pins. Search tags stay out of display titles.

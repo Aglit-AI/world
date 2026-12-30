@@ -6,7 +6,7 @@
 //   stage(from, to, k, out)     k 0..1 = how far the change is; from / to are sets of amounts (PURE[id])
 //   nameAt(a, b, k)             which weather's name (and rules) counts by then
 // =============================================================================
-import { WEATHER } from '../data.js';
+import { WEATHER } from '../worlds/dwamptopia/content/data.js';
 import { WEATHER_LOOK } from '../anime/look/palette.js';
 
 export const TURN = 100;                 // seconds from the first clouds to full rain, and back

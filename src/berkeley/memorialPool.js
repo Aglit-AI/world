@@ -3,7 +3,7 @@
 // https://www.berkeley.edu/map/memorial-pool/
 // Exterior projected into the survey's east/south metre frame, rounded to 1 cm.
 import * as T from 'three';
-import {waterDetail} from './waterDetail.js';
+import {waterDetail} from '../worlds/earth/water/waterDetail.js';
 
 const rim=[
   [-209.16,-115.22],[-210.22,-115.16],[-211.62,-114.41],[-212.26,-113.57],

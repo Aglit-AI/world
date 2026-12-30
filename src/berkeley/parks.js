@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {conditions} from '../wildlife/activity.js';
 import {G,makeRng,hash2} from '../core.js';
-import {plantingMasks} from './campusTrees.js';
+import {plantingMasks} from '../worlds/earth/regions/us/berkeley/campusTrees.js';
 import {offerPlant} from '../fieldJournal.js';
-import {COURTS} from './campusRoster.js';
+import {COURTS} from '../worlds/earth/regions/us/berkeley/campusRoster.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
 

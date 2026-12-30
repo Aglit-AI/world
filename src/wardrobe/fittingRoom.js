@@ -2,7 +2,7 @@
 // multiplayer state change or second WebGL context is needed for the mirror.
 import { G, activeHeroId } from '../core.js';
 import { t } from '../i18n.js';
-import { HEROES } from '../data.js';
+import { HEROES } from '../worlds/dwamptopia/content/data.js';
 import { getSkin } from '../anime/vrmhero.js';
 import { designer } from './designer.js';
 import { mirrorView } from './mirrorView.js';

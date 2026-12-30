@@ -3,13 +3,13 @@
 // Monsters a room shares. The server owns which exist, their HP and their end. One client moves each group ("mine"); on the other
 // screens they are played back a moment late. Attacks run on every screen, each against that screen's own hero only.
 // =============================================================================
-import { seedFor } from '../loot/table.js';
+import { seedFor } from '../worlds/dwamptopia/equipment/loot/table.js';
 import { G, angleDelta, emit } from '../core.js';
-import { CAMP_MAP, ENEMIES, BOSSES, HERO_IDS } from '../data.js';
+import { CAMP_MAP, ENEMIES, BOSSES, HERO_IDS } from '../worlds/dwamptopia/content/data.js';
 import { NET, PF, HIT, HIT_KINDS, EF, ENEMY_STATES, ELEMENTS_NET, REACTIONS_NET, STATUSES_NET, NO_TARGET } from './protocol.js';
 import { createTrack, playback } from './play.js';
 import * as heroes from './heroes.js';
-import * as push from '../push/index.js';
+import * as push from '../worlds/dwamptopia/battles/push/index.js';
 
 const mobs = new Map(), groups = new Map();                 // server id -> enemy; group id -> { sim }
 const BUSY_GRACE = 3;                                         // s a monster stays with somebody who opened a menu, when nobody else is there

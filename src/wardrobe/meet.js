@@ -11,7 +11,7 @@ import { t } from '../i18n.js';
 // at once, each with their own talk.
 // =============================================================================
 import { G, on } from '../core.js';
-import { DIALOGUES, QUESTS, QUEST_ORDER } from '../data.js';
+import { DIALOGUES, QUESTS, QUEST_ORDER } from '../worlds/dwamptopia/content/data.js';
 import { playerName } from './name.js';
 export {openLook} from './guide.js';
 

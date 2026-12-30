@@ -4,7 +4,7 @@ import {bumpApology} from './bumpApology.js';
 import * as T from 'three';
 import {G} from '../core.js';
 import {reach,RSH,fkArm} from '../anime/hold/arm.js';
-import {DISC_COURT,DISC_PASS} from './campusRoster.js';
+import {DISC_COURT,DISC_PASS} from '../worlds/earth/regions/us/berkeley/campusRoster.js';
 import {carryUmbrella,poseStudent} from './studentProps.js';
 
 const armPose=Array.from({length:4},()=>new T.Quaternion());

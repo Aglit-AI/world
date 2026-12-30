@@ -1,7 +1,7 @@
 // Only the game draws the placards. Keep renderer dependencies out of
 // the shared voice roster, including imports behind browser-only guards.
 import * as T from 'three';
-import {registerVillager,figure} from '../anime/villagers.js';
+import {registerVillager,figure} from '../worlds/dwamptopia/settlements/villagers.js';
 import {reach} from '../anime/hold/arm.js';
 import {G} from '../core.js';
 

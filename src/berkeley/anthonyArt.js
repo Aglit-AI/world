@@ -2,7 +2,7 @@ import {credit} from './artCredits.js';
 // The Pelican Building. Timber bays and material placement are visual estimates.
 // https://dac.berkeley.edu/navigating-cal/buildings/anthony-hall
 // https://newspack-berkeleyside-cityside.s3.amazonaws.com/wp-content/uploads/2011/01/2011-01-06_LPC_ATT1_Pelican-Building_Landmark-Designation-Report.pdf#page=4
-import {surveyRoof} from './surveyRoof.js';
+import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
 import {box as solid} from '../climb/solids.js';
 
 const id='berkeley-pelican-capitals';

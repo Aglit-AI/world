@@ -1,6 +1,6 @@
 import {addClippedShrubs} from './clippedShrubs.js';
 import {G} from '../core.js';
-import {inventoryTrees} from './plantIdentity.js';
+import {inventoryTrees} from '../worlds/earth/ecology/plantIdentity.js';
 import * as T from 'three';
 import {treeHeight,crownRadius} from './crown.js';
 

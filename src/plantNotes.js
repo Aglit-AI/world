@@ -1,5 +1,5 @@
-import {plantId} from './berkeley/plantIdentity.js';
-import {marineByName} from './wildlife/marineLife.js';
+import {plantId} from './worlds/earth/ecology/plantIdentity.js';
+import {marineByName} from './worlds/ocean/life/marineLife.js';
 // The keys are saved plant IDs. Preserve the old Durant Hall 'Magnolia'
 // key as an alias for the same garden hybrid. Sources in references/plants.md.
 import {t,number} from './i18n.js';

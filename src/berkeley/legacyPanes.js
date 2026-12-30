@@ -1,4 +1,4 @@
-import {strips} from './glassOpenings.js';
+import {strips} from '../worlds/earth/architecture/glassOpenings.js';
 
 // Resolve only panes explicitly tagged by an elevation, against that same
 // building's parallel wall. Keep detached artwork and other batches intact.

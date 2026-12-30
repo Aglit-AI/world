@@ -2,21 +2,21 @@
 // the startup graph so an Earth-only visit never constructs the boss rigs.
 // The distant islands build fog, towns and herds. Real World only needs
 // the shared terrain functions, registered separately by earth/shape.js.
-import * as sea from '../../sea/index.js';
-import * as earth from '../../earth/index.js';
-import * as timing from '../../timing/index.js';
-import * as monsters from '../../monsters/index.js';
-import * as worldboss from '../../worldboss/index.js';
-import * as heights from '../../monsters/heights/index.js';
-import * as temples from '../../temples/index.js';
-import * as spears from '../../spears/index.js';
-import * as duel from '../../duel/index.js';
+import * as sea from './geography/sailing/index.js';
+import * as earth from './geography/lands/index.js';
+import * as timing from './battles/timing/index.js';
+import * as monsters from './creatures/monsters/index.js';
+import * as worldboss from './battles/worldboss/index.js';
+import * as heights from './creatures/monsters/heights/index.js';
+import * as temples from './adventure/temples/index.js';
+import * as spears from './equipment/spears/index.js';
+import * as duel from './battles/duel/index.js';
 
-import * as trapping from '../../trapping/index.js';
-import * as potions from '../../potions/index.js';
-import * as shapes from '../../shapes/index.js';
+import * as trapping from './creatures/trapping/index.js';
+import * as potions from './equipment/potions/index.js';
+import * as shapes from './creatures/shapes/index.js';
 import { build, portrait, registerPerks } from './characters.js';
-import { signatures } from '../../epic/signature.js';
+import { signatures } from './battles/epic/signature.js';
 import { bossTravel } from './boss-travel.js';
 import '../../anime/opening.js';
 import '../../wardrobe/panel.js';
@@ -26,15 +26,15 @@ import '../../wardrobe/panel.js';
 let townJob;
 export const prepareTown = ctx => townJob ??= Promise.all([
   // The felling system looks up planted island trees from world.prepareDream().
-  import('../../wood/index.js').then((m) => { m.init(ctx); ctx.G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err)),
-  import('../../village/index.js').then((m) => { m.init(ctx); ctx.G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err)),
-  import('../../healer/index.js').then((m) => { m.init(ctx); ctx.G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err)),   // JICHEN.md
-  import('../../folk/index.js').then((m) => { m.init(ctx); ctx.G.sys.folk = m; }).catch((err) => console.warn('[main] the newer townsfolk are not available', err)),
-  import('../../carshiv/index.js').then((m) => { m.init(); ctx.G.sys.carshiv = m; }).catch((err) => console.warn('[main] Carshiv is not available', err)),   // CARSHIV.md
-  import('../../mikelex/index.js').then((m) => m.init()).catch((err) => console.warn('[main] Mikelex is not available', err)),   // the walking lantern
-  import('../../chapel/index.js').then((m) => { m.init(ctx); ctx.G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err)),   // CHAPEL.md
-  import('../../cafe/index.js').then((m) => { m.init(ctx); ctx.G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err)),   // CAFE.md
-  import('../../vik/index.js').then((m) => { m.init(ctx); ctx.G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err)),
+  import('./settlements/wood/index.js').then((m) => { m.init(ctx); ctx.G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err)),
+  import('./settlements/village/index.js').then((m) => { m.init(ctx); ctx.G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err)),
+  import('./settlements/healer/index.js').then((m) => { m.init(ctx); ctx.G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err)),   // JICHEN.md
+  import('./settlements/folk/index.js').then((m) => { m.init(ctx); ctx.G.sys.folk = m; }).catch((err) => console.warn('[main] the newer townsfolk are not available', err)),
+  import('./settlements/carshiv/index.js').then((m) => { m.init(); ctx.G.sys.carshiv = m; }).catch((err) => console.warn('[main] Carshiv is not available', err)),   // CARSHIV.md
+  import('./settlements/mikelex/index.js').then((m) => m.init()).catch((err) => console.warn('[main] Mikelex is not available', err)),   // the walking lantern
+  import('./settlements/chapel/index.js').then((m) => { m.init(ctx); ctx.G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err)),   // CHAPEL.md
+  import('./settlements/cafe/index.js').then((m) => { m.init(ctx); ctx.G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err)),   // CAFE.md
+  import('./settlements/vik/index.js').then((m) => { m.init(ctx); ctx.G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err)),
 ]);
 
 export async function install(ctx) {

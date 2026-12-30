@@ -6,7 +6,7 @@ import { designer, startingHero } from '../wardrobe/designer.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, getBootSave, heightAt } from '../core.js';
 import { account } from '../account.js';
-import { HEROES, HERO_IDS, WORLD } from '../data.js';
+import { HEROES, HERO_IDS, WORLD } from '../worlds/dwamptopia/content/data.js';
 import { preload } from './vrmhero.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 

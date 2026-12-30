@@ -5,8 +5,8 @@
 //
 // Client says:  parry {e, c, q, w}         I turned a blow of monster e. c 0: parried, 1: dodged in time. q 1: perfect. w: weapon type.
 // Server says:  parry {e, p, c, q, s, n, m}  player p did. s: e reels for s seconds (0: not yet). n of m: how near a big one is.
-import { canParry } from '../src/arms.js';
-import { ANSWER, TUNE, TRAITS, COMBO, marksFor, comboEnd } from '../src/timing/rules.js';
+import { canParry } from '../src/worlds/dwamptopia/equipment/arms.js';
+import { ANSWER, TUNE, TRAITS, COMBO, marksFor, comboEnd } from '../src/worlds/dwamptopia/battles/timing/rules.js';
 import { isInt } from './rules.mjs';
 
 const TYPES = Object.keys(TRAITS);

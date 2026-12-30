@@ -14,7 +14,7 @@ import {miniature} from './miniatures.js';
 
 const {PI,sin,cos,sqrt,abs,max}=Math;
 import {installLifts} from './libraryLifts.js';
-import {mining,mooreLift} from './campusVisitFit.js';
+import {mining,mooreLift} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 const {h:H,r:R,pitch,side,interval}=mining;
 const globeHeight=7.92,bulbDrop=.866,bulbPitch=.62;
 const lampOutput=()=>.09+.49*Math.min(1,Math.max(0,G.env.night||0));

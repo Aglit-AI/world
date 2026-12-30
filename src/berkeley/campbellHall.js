@@ -5,7 +5,7 @@
 import {box as solid,round} from '../climb/solids.js';
 
 import {scienceDoor,mountArrival} from './foyerVenues.js';
-import {glazedBlocks} from './glassOpenings.js';
+import {glazedBlocks} from '../worlds/earth/architecture/glassOpenings.js';
 
 export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
   const [x0,z0]=b.rim[0][0], [x1,z1]=b.rim[0][8];

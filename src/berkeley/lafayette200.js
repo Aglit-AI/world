@@ -4,7 +4,7 @@
 // https://creativecommons.org/licenses/by/2.0/
 // Seven existing storeys, NYC CPC block 482 lot 37:
 // https://a860-gpp.nyc.gov/downloads/cv43nx74k?locale=en
-import {streetfront} from './streetfront.js';
+import {streetfront} from '../worlds/earth/streets/streetfront.js';
 
 // Only the two public faces of the OpenFreeMap 14/4824/6159 outline.
 // The rear light well, roof, solid, venue slots and floor heights stay intact.

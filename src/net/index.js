@@ -1,6 +1,6 @@
 import { cleanMessage } from '../cleanMessage.js';
 import { mention } from './mention.js';
-import { loadoutLock } from '../loadout.js';
+import { loadoutLock } from '../worlds/dwamptopia/equipment/loadout.js';
 let retryLoadout = false;
 import { receive as editRules } from './editors.js';
 // =============================================================================
@@ -10,10 +10,10 @@ import { receive as editRules } from './editors.js';
 // =============================================================================
 import { power, soloPower } from './powers.js';
 import { G, C, on, emit, setMode, heroStats, heightAt, checkCond, weaponByUid, relicByUid, inWorld, questStep } from '../core.js';
-import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, CAMP_MAP } from '../data.js';
-import { isRanged, weaponTypeOf } from '../arms.js';
+import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, CAMP_MAP } from '../worlds/dwamptopia/content/data.js';
+import { isRanged, weaponTypeOf } from '../worlds/dwamptopia/equipment/arms.js';
 import { loadHero } from '../player.js';
-import { atHome, goHome } from '../home/travel.js';
+import { atHome, goHome } from '../worlds/dwamptopia/housing/home/travel.js';
 import { NET, PF, LIFT_TIME, PLAYER_STATES, ACTION_KINDS, encodeState, cleanCode, cleanText } from './protocol.js';
 import { traveled, travelWait } from '../move/cooldown.js';
 import { t } from '../i18n.js';

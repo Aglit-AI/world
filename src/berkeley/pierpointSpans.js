@@ -5,7 +5,7 @@
 // https://sfplanning.s3.amazonaws.com/commissions/cpcpackets/2008.0850OFA-02%20UBER.pdf#page=86
 // Stylized glazing, estimated joint spacing and truss proportions.
 import {finishBatch} from './sfOfficePanes.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {winding} from './shops.js';
 
 // OSM ways 1047709619 and 1047709620 preserve unrounded vertical

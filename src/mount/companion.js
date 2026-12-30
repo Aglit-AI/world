@@ -1,15 +1,15 @@
 // One independently animated follower. The outer transform belongs to the mount
 // controller so neither a local character nor a remote rider gets reparented.
 import * as THREE from 'three';
-import { HEROES } from '../data.js';
+import { HEROES } from '../worlds/dwamptopia/content/data.js';
 import { G } from '../core.js';
 import { titles } from '../title-data.js';
 import { outfit } from '../pet/outfits.js';
 import { cleanLook } from './look.js';
 import { makeFigure, dropFigure } from '../net/figure.js';
 import { buildCatHorse } from './model.js';
-import { BASE, makeBike } from '../riders/bike.js';
-import { seatFor, sitOn } from '../riders/pose.js';
+import { BASE, makeBike } from '../worlds/dwamptopia/settlements/riders/bike.js';
+import { seatFor, sitOn } from '../worlds/dwamptopia/settlements/riders/pose.js';
 import { t } from '../i18n.js';
 import {premium,isPremium} from '../pet/catalog.js';
 import {detail} from '../pet/sculpt.js';
@@ -140,7 +140,7 @@ function bicycle(look) {
 function rocketMount(look){
   const root=new THREE.Group();
   let craft,disposed=false,time=0,throttle=0,level=0;
-  const ready=import('../space/bear.js').then(({bearRocket})=>{
+  const ready=import('../worlds/space/objects/bear.js').then(({bearRocket})=>{
     if(disposed)return;
     craft=bearRocket(look.outfit);detail(craft,level);root.add(craft);
   }).catch(error=>console.warn('[mount] Galactic Bear',error));

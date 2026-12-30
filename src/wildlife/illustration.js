@@ -3,7 +3,7 @@ import {sculptNormals} from './sculptNormals.js';
 // One mesh for the selected record. Never materialize the catalogue in WebGL.
 import * as T from 'three';
 import {G} from '../core.js';
-import {plantId} from '../berkeley/plantIdentity.js';
+import {plantId} from '../worlds/earth/ecology/plantIdentity.js';
 // Retain immutable CPU arrays only. Each viewer owns its GPU buffers,
 // material and animation uniforms, so closing one cannot break another.
 const recent=new Map(),budget=2*1024*1024;
@@ -91,8 +91,8 @@ async function build(row,signal,compact){
     const {planeFigure}=await import('../berkeley/planes.js');
     return signal.aborted?null:planeFigure(compact);
   }
-  let spec=(await import('./marineLife.js')).marineByName.get(row[1])||
-    (row.life?.aphia&&(await import('./seaCatalog.js')).seaSpec(row));
+  let spec=(await import('../worlds/ocean/life/marineLife.js')).marineByName.get(row[1])||
+    (row.life?.aphia&&(await import('../worlds/ocean/life/seaCatalog.js')).seaSpec(row));
   // Keep curated figures. A distribution-only record can still have a
   // class reconstruction, without pretending it has a measured depth.
   if(!spec||!spec.shape||spec.shape==='range'){
@@ -130,7 +130,7 @@ async function build(row,signal,compact){
         spec.cells=(await readPage('sea-aliases.bin',signal))[row.life.aphia]||[];
       }
     }
-    const {oceanPortrait}=await import('./oceanFigure.js');
+    const {oceanPortrait}=await import('../worlds/ocean/life/oceanFigure.js');
     if(signal.aborted)return null;
     const figure=oceanPortrait(T,spec,compact);
     figure.obj.name=row[1];

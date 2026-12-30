@@ -28,7 +28,7 @@ export function artistPlaces(){
     import('./tierZeroCaltech.js'),
     import('./tierZeroWellesley.js'),
     import('./tierZeroMalls.js'),
-    import('./tierZeroBerkeley.js'),
+    import('../worlds/earth/regions/us/berkeley/tierZeroBerkeley.js'),
     import('./tierZeroDavis.js'),
     import('./tierZeroUsc.js'),
     import('./tierZeroOffices.js'),

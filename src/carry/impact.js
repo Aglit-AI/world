@@ -7,9 +7,9 @@
 // Damage in a shared world goes the usual way (combat.js -> the server's own cap); a blow at a player is decided by server/duel.mjs.
 // =============================================================================
 import { G, emit, activeHeroId } from '../core.js';
-import { damageEnemy } from '../combat.js';
+import { damageEnemy } from '../worlds/dwamptopia/battles/combat.js';
 import * as audio from '../audio.js';
-import { ready } from '../duel/index.js';
+import { ready } from '../worlds/dwamptopia/battles/duel/index.js';
 import { blowOf, isHeavy } from './throw.js';
 import * as share from './share.js';
 

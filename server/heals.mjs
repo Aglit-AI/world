@@ -10,10 +10,10 @@
 //               healno {id, code, left?} not used, keep it: 'rest' (seconds left), 'full', 'far', 'down'.
 // A potion is used up only when the server's `heal` with one's own seat comes back.
 import { heightAt } from '../src/core.js';
-import { HERO_IDS } from '../src/data.js';
+import { HERO_IDS } from '../src/worlds/dwamptopia/content/data.js';
 import { NET } from '../src/net/protocol.js';
 import { boutHeal, boutLeft } from './duel.mjs';
-import { POTIONS, SKILL_HEALS } from '../src/potions/list.js';
+import { POTIONS, SKILL_HEALS } from '../src/worlds/dwamptopia/equipment/potions/list.js';
 
 const SLACK = 350;          // ms of a rest forgiven: messages bunch up on a slow line
 const FRESH = 700;          // ms until a client's own position message shows what it was given

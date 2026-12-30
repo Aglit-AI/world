@@ -2,7 +2,7 @@
 // fixed list of camps. Reuse its tent, monsters, drops and combat leash.
 import * as T from 'three';
 import {G,activeHero,makeRng} from '../core.js';
-import {tentGeometry} from '../folk/camp.js';
+import {tentGeometry} from '../worlds/dwamptopia/settlements/folk/camp.js';
 import {box,createStore} from '../climb/solids.js';
 import {compactGraphics} from '../quality/index.js';
 

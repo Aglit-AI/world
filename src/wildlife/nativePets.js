@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {G} from '../core.js';
-import {batch} from '../berkeley/campusWildlife.js';
-import {wildlifeModel,wildlifeMotion} from '../berkeley/wildlifeModels.js';
+import {batch} from '../worlds/earth/regions/us/berkeley/campusWildlife.js';
+import {wildlifeModel,wildlifeMotion} from '../worlds/earth/ecology/wildlifeModels.js';
 import {nativeSpecies} from './nativeSpecies.js';
 
 const types=new Map();

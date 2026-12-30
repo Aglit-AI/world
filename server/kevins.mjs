@@ -1,10 +1,10 @@
 // World server: kevins.mjs. The slime factory in a shared world: what comes out, who holds, feeds and keeps which Kevin, and how often
 // one player may pull the lever. The rules and the words are in src/kevins/rules.js; this gives them the room. Loaded by rooms.mjs.
 import { randomInt } from 'node:crypto';
-import { HERO_IDS } from '../src/data.js';
+import { HERO_IDS } from '../src/worlds/dwamptopia/content/data.js';
 import { ELEMENTS_NET, HIT_KINDS } from '../src/net/protocol.js';
-import { SLIME, STATS } from '../src/kevins/fight.js';
-import { Kevins } from '../src/kevins/rules.js';
+import { SLIME, STATS } from '../src/worlds/dwamptopia/settlements/kevins/fight.js';
+import { Kevins } from '../src/worlds/dwamptopia/settlements/kevins/rules.js';
 import { HIT_RATE, hitCap, isInt } from './rules.mjs';
 
 const LAG_MS = 2000, EFFECT = 30, DRIFT = 3;               // DRIFT: metres for a late message

@@ -1,4 +1,4 @@
-import { RACHEL_LINE } from '../rachel/who.js';
+import { RACHEL_LINE } from '../worlds/dwamptopia/settlements/rachel/who.js';
 // Written answers to the prepared questions (lines.js, src/folk/voices.js), in the order those stand there. While live replies rest, these
 // questions still get their own answer. server/voicecheck.mjs names whoever has a question without one.
 export const ANSWERS = {

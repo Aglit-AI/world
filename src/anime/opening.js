@@ -7,7 +7,7 @@
 // Works with mouse, keyboard, touch and gamepad. Heroes are the same models titlecast.js already loads.
 import { G, on, emit, heightAt } from '../core.js';
 import { speak } from '../barks.js';
-import { HEROES, WORLD, VILLAGE } from '../data.js';
+import { HEROES, WORLD, VILLAGE } from '../worlds/dwamptopia/content/data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
 import { hintsWait } from '../hints.js';

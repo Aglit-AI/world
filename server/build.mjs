@@ -6,7 +6,7 @@
 import { createMap, BUILD_LIMIT, reasonOf } from '../src/build/map.js';
 import { tileNo, numUnder } from '../src/build/area.js';
 import { TERRAIN } from '../src/core.js';
-import { animal, herd, nearFarm } from '../src/wildlife/pasture.js';
+import { animal, herd, nearFarm } from '../src/worlds/dwamptopia/creatures/wildlife/pasture.js';
 import { defaultMap } from './landdefault.mjs';
 import { takeLand, putLand, flushLand } from './landbook.mjs';
 

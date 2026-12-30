@@ -61,7 +61,7 @@ async function review(){
     const plan=document.getElementById('angle').nextElementSibling;
     if(plan?.tagName==='A')plan.href='?view=plan&building=cantor1';
   }else if(hall==='hoover'){
-    const {hoover}=await import('./berkeley/stanford.js');
+    const {hoover}=await import('./worlds/earth/regions/us/stanford/stanford.js');
     const cell={houses:[],sites:[]},cells=new Map([['0,0',cell]]);
     hoover({cells},{position:()=>[0,0]});
     // Flat reference plane only. The live renderer samples local terrain.
@@ -107,7 +107,7 @@ async function review(){
   }else if(hall==='stanford'){
     // Orthogonal study using the north edge measured on OpenFreeMap
     // (z14/2631/6352). Exclude adjacent buildings and streamed terrain.
-    const {churchElevation,nave,portalOffsets,churchDeck,northPassage}=await import('./berkeley/stanford.js');
+    const {churchElevation,nave,portalOffsets,churchDeck,northPassage}=await import('./worlds/earth/regions/us/stanford/stanford.js');
     span=Math.hypot(24.19,6.64);
     const w=span/2,door={x:0,z:0,dx:1,dz:0,length:span};
     // Keep the front open. The old full-width preview box covered every
@@ -166,7 +166,7 @@ async function review(){
     target=[0,10,0];nx=0;nz=-1;height=22;
   }else{
     const [{campusFront,campusStyle},campus]=await Promise.all([
-      import('./berkeley/campusFronts.js'),
+      import('./worlds/earth/regions/us/berkeley/campusFronts.js'),
       fetch(new URL('./berkeley/model.json',import.meta.url),{credentials:'omit'}).then(r=>r.json())
     ]);
     const b=campus.buildings.find(b=>b.name===name);

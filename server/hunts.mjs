@@ -1,4 +1,4 @@
-import { canParry } from '../src/arms.js';
+import { canParry } from '../src/worlds/dwamptopia/equipment/arms.js';
 // World server - hunts.mjs
 // Big-beast hunts with friends (HUNT.md). One hunter's page leads the beast: it decides its moves, and the others' pages follow it.
 // The taker of the writ leads first; when that page goes quiet, another hunter's takes over. This server keeps what must be fair:
@@ -20,8 +20,8 @@ import { canParry } from '../src/arms.js';
 //               hdo {o, p, k, ...}              as above.                        hend {o, why}   it is over.
 //               hreward {b, tier, hard, n, r}   (paid to each helper alone, kept until their game confirms it) n: parts broken.
 // o is the number of a hunt: the taker's slot when that is free.
-import { BEASTS, HUNT_AREAS, HUNT_TUNE } from '../src/huntdata.js';
-import { ASKS, ASK_LIST, BIT, LOW, SHOWN, STATES, TOLL_LIST, breaksOf, cleanPicture } from '../src/hunts/wire.js';
+import { BEASTS, HUNT_AREAS, HUNT_TUNE } from '../src/worlds/dwamptopia/creatures/huntdata.js';
+import { ASKS, ASK_LIST, BIT, LOW, SHOWN, STATES, TOLL_LIST, breaksOf, cleanPicture } from '../src/worlds/dwamptopia/creatures/hunts/wire.js';
 import { isInt, isNum } from './rules.mjs';
 
 export const HUNT = {

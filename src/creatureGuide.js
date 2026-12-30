@@ -1,9 +1,9 @@
 // Read-only reference data. Latitude and longitude are representative points
 // inside the native range, independent of the player's record or live spawns.
 // See skills/world-menu-design/references/creatures.md for source notes.
-import {marineByName} from './wildlife/marineLife.js';
+import {marineByName} from './worlds/ocean/life/marineLife.js';
 import { G } from './core.js';
-import { BIOMES } from './data.js';
+import { BIOMES } from './worlds/dwamptopia/content/data.js';
 import { FISH_BY_ID, WATERS } from './fishing/fish.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { t,number } from './i18n.js';

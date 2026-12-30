@@ -9,7 +9,7 @@ import {eastSteps,parsonsEast,riserAt} from './caltechParsons.js';
 import {gardenView,gardenGates,gardenBoundary,gardenThrough,sanPasqual} from './caltechGardenBounds.js';
 import {gardenAxis,gardenPitch,dabneyStops,dabneyPath} from './caltechDabney.js';
 import {caltechSites} from './caltech.js';
-import {projection} from './projection.js';
+import {projection} from '../worlds/earth/geography/projection.js';
 
 const site='https://www.caltech.edu/documents/14/2026_Accessibility_Map.pdf';
 const chart='https://events.caltech.edu/documents/6711/seating-chart-beckman-auditorium.pdf';

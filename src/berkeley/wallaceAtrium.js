@@ -68,7 +68,7 @@ export function specimenFigure(id){
 }
 
 import {glazing} from './glazing.js';
-import {atrium,courtBay,courtPoint} from './campusVisitFit.js';
+import {atrium,courtBay,courtPoint} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 // Across the west wing of the reconstructed hall the open court
 // begins at x = -12.42 - .033*z. Return the reveals to the sloping wall.
 // The lower level is below the court, so keep its skirting intact.

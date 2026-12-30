@@ -10,7 +10,7 @@
 // carved details, planting and the fit to the local grade are estimates.
 import * as T from 'three';
 import {box as solid} from '../climb/solids.js';
-import {surveyRoof} from './surveyRoof.js';
+import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
 
 const stone=0xd9d6cb,light=0xeeeade,shade=0xafa999,granite=0xbebcb5;
 const bronze=0x44332b,iron=0x333b3e,brass=0xb99b62,dark=0x24262a;

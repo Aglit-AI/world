@@ -3,7 +3,7 @@ import { examine, sightingFacts } from './speciesExam.js';
 import { sampleEntries } from './materials.js';
 import { G, emit } from './core.js';
 import { FISH } from './fishing/fish.js';
-import { BIOMES } from './data.js';
+import { BIOMES } from './worlds/dwamptopia/content/data.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { locale, t } from './i18n.js';
 import { fishDetails, plantLabel } from './fieldLabels.js';

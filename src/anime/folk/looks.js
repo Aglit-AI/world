@@ -5,14 +5,14 @@
 // and place (skills/character-design). No two people of one region share an outline.
 // =============================================================================
 import * as THREE from 'three';
-import { registerFolk } from '../villagers.js';
+import { registerFolk } from '../../worlds/dwamptopia/settlements/villagers.js';
 import { kit, V, INK, shade, light, lerp, smooth, tube, PI, TAU } from './parts.js';
 import { SLIGHT, STOUT, BROAD, SMALL_OLD, CHILD, M, pos, lampOn, sash } from './builds.js';
 import { WATER } from './looks-water.js';
 import { HIGH } from './looks-high.js';
 import { ROAD } from './looks-road.js';
 import { CHAPEL_LOOK } from './looks-chapel.js';
-import { VIK_LOOK } from '../../vik/look.js';
+import { VIK_LOOK } from '../../worlds/dwamptopia/settlements/vik/look.js';
 import { RIDERS_LOOK } from './looks-riders.js';
 
 // ---- the wardrobe ---------------------------------------------------------------------------------------------------------------------------

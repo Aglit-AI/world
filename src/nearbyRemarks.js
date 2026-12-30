@@ -1,7 +1,7 @@
 // Only consider objects that are out in this scene. Never query a journal,
 // fetch a catalogue page or send player-supplied names to other players.
 import { G, activeHeroId, heightAt, weaponByUid } from './core.js';
-import { WEAPONS } from './data.js';
+import { WEAPONS } from './worlds/dwamptopia/content/data.js';
 import { t } from './i18n.js';
 import { speciesName } from './fieldLabels.js';
 import { remark } from './remarkLines.js';

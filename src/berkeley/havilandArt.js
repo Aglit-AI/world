@@ -9,7 +9,7 @@ import {mcconeEntry} from './mcconeEntry.js';
 // model.json building, centre, rim size. Neither array is reordered or rewritten.
 // East Asian (12/11), McLaughlin and North Gate already have dedicated art.
 // Wellman and Giannini are outside this set. Preserve other authored overrides.
-import {surveyRoof} from './surveyRoof.js';
+import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
 import {box as solid} from '../climb/solids.js';
 
 const sites=new Map([

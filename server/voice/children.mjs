@@ -3,7 +3,7 @@
 // hears messages made wholly of plain words this game knows (another language, a misspelling, spaced or coded letters: in doubt), and none
 // that touch the subjects below or are not a plain question, greeting or remark about the world. Everything else never reaches the model: the child changes the subject with a written line.
 // Who is a child follows from the age in their part, never from a list of names.
-import * as DATA from '../../src/data.js';
+import * as DATA from '../../src/worlds/dwamptopia/content/data.js';
 
 // ---- who is a child ----
 const SMALL = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen';

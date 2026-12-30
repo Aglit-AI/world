@@ -1,6 +1,6 @@
 // Routes in threshold coordinates. The walkable floor can change midway
 // through a flight, while two different flights occupy the same map pixels.
-import {atrium,mining,northLandings} from './campusVisitFit.js';
+import {atrium,mining,northLandings} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 
 export function galleryFlight(site,goal,end,points){
   const {x,z,footY}=site;

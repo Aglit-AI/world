@@ -4,7 +4,7 @@ import {box as contact} from '../climb/solids.js';
 import {thirdStops} from './muniStops.js';
 import {officePair} from './officeLobby.js';
 import {finishBatch} from './sfOfficePanes.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 // 1395 22nd St, one complex. © OpenStreetMap contributors ODbL, way
 // 1034697188, entrance 9531523644 and stand nodes 14135813039/14135848380.
 // Min Design, Bruce Damonte views 02/03: https://mindesignco.com/project/22nd-street-building/

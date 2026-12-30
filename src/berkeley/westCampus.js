@@ -5,9 +5,9 @@
 // The site and roof planes use the campus survey. Bay counts away from the
 // entrances, stair heights and trim sizes are visual estimates.
 import {box as solid} from '../climb/solids.js';
-import {atrium,courtBay,courtPoint} from './campusVisitFit.js';
+import {atrium,courtBay,courtPoint} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {southeast,northeast,portals} from './vlsbCourt.js';
-import {surveyRoof} from './surveyRoof.js';
+import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
 
 const limestone=0xe0dcd1,ivory=0xf1ecdf,shadow=0xa89f91,bronze=0x423931;
 const copper=0x4f897a,green=0x335c53,glass=0x344150,iron=0x2a2d33;

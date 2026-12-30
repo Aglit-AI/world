@@ -5,7 +5,7 @@
 import * as T from 'three';
 import {t} from '../i18n.js';
 import {officePair} from './officeLobby.js';
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {finishBatch} from './sfOfficePanes.js';
 import {installLifts} from './libraryLifts.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';

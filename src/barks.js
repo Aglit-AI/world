@@ -11,9 +11,9 @@
 // audio.js owns the AudioContext and hands it over through initBarks(getOut).
 // =============================================================================
 import { initSounds } from './sounds/index.js';
-import { VIK_VOICE } from './vik/who.js';
+import { VIK_VOICE } from './worlds/dwamptopia/settlements/vik/who.js';
 import { G, on, hashStr, activeHeroId } from './core.js';
-import { tones } from './mikelex/tones.js';
+import { tones } from './worlds/dwamptopia/settlements/mikelex/tones.js';
 
 // Vowel formants (Hz) for a mid-sized adult voice; each profile scales them by `size`.
 const VOW = {

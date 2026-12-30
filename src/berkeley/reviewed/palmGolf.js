@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {round} from '../../climb/solids.js';
 import {G} from '../../core.js';
-import {NPCS,DIALOGUES} from '../../data.js';
+import {NPCS,DIALOGUES} from '../../worlds/dwamptopia/content/data.js';
 import {t} from '../../i18n.js';
 import {reach} from '../../anime/hold/arm.js';
 import {dressStudent} from '../studentLooks.js';

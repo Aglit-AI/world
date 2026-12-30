@@ -1,9 +1,9 @@
 // World server: kevinsnet.mjs. The slime factory through a real server and real connections. The rules alone: kevinscheck.mjs.
 //   node server/kevinsnet.mjs [port]
 import http from 'node:http';
-import { HEROES } from '../src/data.js';
+import { HEROES } from '../src/worlds/dwamptopia/content/data.js';
 import { PROTOCOL, NET, PF, PLAYER_STATES, encodeState } from '../src/net/protocol.js';
-import { LEVER, MAKE, ARC, ROAM, HELD } from '../src/kevins/rules.js';
+import { LEVER, MAKE, ARC, ROAM, HELD } from '../src/worlds/dwamptopia/settlements/kevins/rules.js';
 import { attach } from './index.mjs';
 
 let failed = 0, passed = 0;

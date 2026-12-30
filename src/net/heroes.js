@@ -5,8 +5,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, emit, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
-import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
-import { kitOf, knownType } from '../arms.js';
+import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../worlds/dwamptopia/content/data.js';
+import { kitOf, knownType } from '../worlds/dwamptopia/equipment/arms.js';
 import { stowWeapon, rearm } from '../player.js';
 import { PLAYER_STATES, PF } from './protocol.js';
 import { createTrack, playback } from './play.js';

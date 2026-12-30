@@ -16,10 +16,10 @@
 // (heals.mjs), and decides from that who falls. A blow is dodged or parried only if the press reached the server in time. When somebody
 // leaves, the bout is over: there is no winner, and nothing is ever paid for one.
 import { C } from '../src/core.js';
-import { AREAS, HEROES, HERO_IDS } from '../src/data.js';
+import { AREAS, HEROES, HERO_IDS } from '../src/worlds/dwamptopia/content/data.js';
 import { ACTION_KINDS, NET, PF } from '../src/net/protocol.js';
-import { BOUT, DUEL, TOOK } from '../src/duel/rules.js';
-import { canParry, kitOf, weaponTypes } from '../src/arms.js';
+import { BOUT, DUEL, TOOK } from '../src/worlds/dwamptopia/battles/duel/rules.js';
+import { canParry, kitOf, weaponTypes } from '../src/worlds/dwamptopia/equipment/arms.js';
 import { isInt } from './rules.mjs';
 import { pushPlayer } from './push.mjs';
 

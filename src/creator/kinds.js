@@ -3,7 +3,7 @@
 // Every kind of creature a player can bring to the own world, with what it costs to draw. Pure data: no three.js, no DOM, no G.
 // Foes and their names come from data.js; the numbers were counted from the built figures (CREATOR.md 2.4).
 // =============================================================================
-import { ENEMIES } from '../data.js';
+import { ENEMIES } from '../worlds/dwamptopia/content/data.js';
 
 const DRAWS = { gloomkin: 14, shellback: 15, wisp: 20, puffcap: 10, rimefang: 19, lurker: 10, glasswright: 15 };
 const TRIS = { gloomkin: 3000, shellback: 4000, wisp: 2300, puffcap: 2500, rimefang: 4100, lurker: 6800, glasswright: 5200 };

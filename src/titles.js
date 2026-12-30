@@ -1,5 +1,5 @@
 import { G, on, emit, heroStats, activeHeroId } from './core.js';
-import { equippedType } from './arms.js';
+import { equippedType } from './worlds/dwamptopia/equipment/arms.js';
 import { titles, sweep } from './title-data.js';
 
 function earned(id) { return titles.has(id) && G.world.earnedTitles?.[id] === true; }

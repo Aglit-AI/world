@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { shapeOf } from './ways.js';
 import { measure, solids } from './grip.js';
 import { DEFAULT_LOOK } from '../pet/look.js';
-import { LOOKS } from '../kevins/look.js';
+import { LOOKS } from '../worlds/dwamptopia/settlements/kevins/look.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();

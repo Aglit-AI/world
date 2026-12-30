@@ -6,8 +6,8 @@
 // Server says:  jichen {p, l}             p asked; l: the slots whose whole party is full again, up and free of harmful effects
 //               jichen {no, left?}        'rest' (seconds left), 'fight', 'far', 'down'
 import { NET, PF } from '../src/net/protocol.js';
-import { HEAL_US, JICHEN } from '../src/healer/who.js';
-import { DUEL } from '../src/duel/rules.js';
+import { HEAL_US, JICHEN } from '../src/worlds/dwamptopia/settlements/healer/who.js';
+import { DUEL } from '../src/worlds/dwamptopia/battles/duel/rules.js';
 import { mendAll } from './heals.mjs';
 
 const SLACK = 350;                  // ms forgiven: messages bunch up on a slow line

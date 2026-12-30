@@ -9,7 +9,7 @@
 // Adjacent intersection, dark street hardware only:
 // https://commons.wikimedia.org/wiki/File:Chase_Center_-_July_2019_(7561).jpg
 // Glazing rhythm, finishes, canopy depth, bench and planting sizes estimated.
-import {surface} from './campusMasonry.js';
+import {surface} from '../worlds/earth/regions/us/berkeley/campusMasonry.js';
 import {addBench} from '../benches.js';
 
 const corners=[

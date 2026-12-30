@@ -1,12 +1,12 @@
 // World server — rules.mjs
 // Every limit the server enforces, worked out from the game's own data.js and core.js at start-up, so a balance change
 // there needs no change here. Nothing in this file is a copied number from the game.
-import * as data from '../src/data.js';
+import * as data from '../src/worlds/dwamptopia/content/data.js';
 import { G, C, newGame, heroStats, reactionBase, defFactor, shieldMult, skillScale, enemyDef, enemyStats, buildTerrain } from '../src/core.js';
 import { HIT_KINDS, ELEMENTS_NET, STATUSES_NET } from '../src/net/protocol.js';
-import { kitOf, knownType, weaponTypes } from '../src/arms.js';
-import { MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from '../src/huntdata.js';
-import { MAKE_MAX, FORGE_SLOTS, designWeapon, forgeMaterials, isForgedId, useHuntTables } from '../src/gearparts.js';
+import { kitOf, knownType, weaponTypes } from '../src/worlds/dwamptopia/equipment/arms.js';
+import { MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from '../src/worlds/dwamptopia/creatures/huntdata.js';
+import { MAKE_MAX, FORGE_SLOTS, designWeapon, forgeMaterials, isForgedId, useHuntTables } from '../src/worlds/dwamptopia/equipment/gearparts.js';
 
 useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });                 // as gear.js does in the browser
 

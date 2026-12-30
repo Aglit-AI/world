@@ -5,7 +5,7 @@
 // Everything that is not a snapshot is a JSON text message; server/PROTOCOL.md
 // lists every one of them. Changing anything here needs a new PROTOCOL number.
 // =============================================================================
-import { HERO_IDS, ELEMENT_IDS, REACTIONS, STATUSES } from '../data.js';
+import { HERO_IDS, ELEMENT_IDS, REACTIONS, STATUSES } from '../worlds/dwamptopia/content/data.js';
 
 export const PROTOCOL = 4;
 export const NET = Object.freeze({

@@ -1,7 +1,7 @@
 // Keep compact facts with the first sighting. Never save translated prose,
 // whole catalogue pages, photos or meshes in a journey.
 import {G,on} from './core.js';
-import {DIALOGUES,ITEMS} from './data.js';
+import {DIALOGUES,ITEMS} from './worlds/dwamptopia/content/data.js';
 import {t,number} from './i18n.js';
 import {plantFacts} from './plantFacts.js';
 import {plantGuide} from './plantNotes.js';

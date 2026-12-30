@@ -3,7 +3,7 @@
 // Bodies for the other players. Each hero's file is read once (by the game itself, for the playable hero); every further figure is a
 // copy of that body that shares its geometry, materials and textures and is moved by the same animation code.
 // =============================================================================
-import { HEROES } from '../data.js';
+import { HEROES } from '../worlds/dwamptopia/content/data.js';
 import { buildHumanoid, loadHero, dressHero } from '../player.js';
 import { exception } from '../session.js';
 import { whenSkinned, wear, takeOff, bodyOf } from '../anime/vrmhero.js';

@@ -3,8 +3,8 @@
 // Monsters are slowed only through the ordinary 'slow' status, for a moment, and then shrug off every note for a while.
 import { heightAt } from '../src/core.js';
 import { STATUSES_NET } from '../src/net/protocol.js';
-import { NOTE } from '../src/hours/rules.js';
-import { openHours } from '../src/hours/referee.js';
+import { NOTE } from '../src/worlds/dwamptopia/adventure/hours/rules.js';
+import { openHours } from '../src/worlds/dwamptopia/adventure/hours/referee.js';
 
 const SLOW = STATUSES_NET.indexOf('slow');
 export function slowFoes(room, x, z, r) {

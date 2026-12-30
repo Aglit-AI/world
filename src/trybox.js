@@ -1,10 +1,10 @@
 // Quick quest travel. Rebuild only on open, from current objective progress.
 import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } from './core.js';
-import { QUEST_ORDER, QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './data.js';
+import { QUEST_ORDER, QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './worlds/dwamptopia/content/data.js';
 import { account, dreamSelected } from './account.js';
 import { t } from './i18n.js';
 import { locationKey } from './berkeley/atlas.js';
-import { HUNT_SLATE } from './huntdata.js';
+import { HUNT_SLATE } from './worlds/dwamptopia/creatures/huntdata.js';
 
 function node(tag, text) {
   const e = document.createElement(tag);

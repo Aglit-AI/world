@@ -2,7 +2,7 @@ import {creekReception} from './creeksideEast.js';
 import {foyerMaterials} from './foyerMaterials.js';
 import {northGatePress} from './northGatePress.js';
 import {handmade} from './handmade.js';
-import {wallDetail} from './wallDetail.js';
+import {wallDetail} from '../worlds/earth/architecture/wallDetail.js';
 import {channingReception} from './channingReception.js';
 import * as T from 'three';
 import {roomFinish} from './roomFinish.js';

@@ -6,15 +6,15 @@
 // =============================================================================
 import * as THREE from 'three';
 import { TERRAIN, biomeWeights } from '../core.js';
-import { W, D, VX, PAINT, WATER, SURFACE_DROP } from '../home/plot.js';
-import { paintMat } from '../home/pieces.js';
-import { fallShapes, fallMats } from '../home/land.js';
+import { W, D, VX, PAINT, WATER, SURFACE_DROP } from '../worlds/dwamptopia/housing/home/plot.js';
+import { paintMat } from '../worlds/dwamptopia/housing/home/pieces.js';
+import { fallShapes, fallMats } from '../worlds/dwamptopia/housing/home/land.js';
 import { terrainMat, waterMat } from '../anime/look/cohesion.js';
 import { REGION_IDS, lin } from '../anime/look/palette.js';
 import { CLIFFS } from '../anime/env/ground.js';
 import { reseat } from '../anime/env/flora.js';
-import { setRelief } from '../earth/window.js';
-import { cutTerrain } from '../world.js';
+import { setRelief } from '../worlds/dwamptopia/geography/lands/window.js';
+import { cutTerrain } from '../worlds/dwamptopia/geography/world.js';
 
 const CELL = TERRAIN.CELL, NV = TERRAIN.NV, HALF = (NV - 1) * CELL / 2, CI = W / CELL, CJ = D / CELL;     // 20 x 24 island cells per tile
 const ROCK = REGION_IDS.map((id) => lin(CLIFFS[id][0][0])), PAINTED = [null, ...['#c99a72', '#b9b0b4', '#c3bfd0', '#a87850', '#7d5548'].map(lin)];
