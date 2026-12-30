@@ -3,7 +3,7 @@ Bounds -122.2635,37.869,-122.254,37.876. No live map API requests during play.
 """
 from pathlib import Path
 import json,math,sys
-out=Path(__file__).resolve().parents[1]/'src'/'berkeley'
+out=Path(__file__).resolve().parents[1]/'src'/'worlds'/'earth'/'districts'
 items=json.load(open(sys.argv[1]))['elements']
 nodes={i['id']:[round((i['lon']+122.257832)*87990,1),round((37.87206-i['lat'])*110995,1)] for i in items if i['type']=='node'}
 ways={i['id']:i for i in items if i['type']=='way'}

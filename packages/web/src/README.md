@@ -10,7 +10,7 @@ Start in [main.js](main.js) for startup and the frame loop, [core.js](core.js) f
 | What players can build | [Construction](buildings/construction/) for terrain and blocks, [creator](buildings/creator/) for player-owned objects |
 | Movement and interactions | [Mechanics](mechanics/) for controls, walking, climbing, mounts, carrying, gestures, fishing and materials |
 | A location or world-specific rule | [Worlds](worlds/README.md) for Earth, ocean, space and Dwamptopia |
-| A real-world building or entrance | [District runtime](berkeley/) and [tile visits](berkeley/visits/). This directory includes cities beyond Berkeley. Search by name or tile ID. |
+| A real-world building or entrance | [District runtime](worlds/earth/districts/) and [tile visits](worlds/earth/districts/visits/). For Berkeley campus features, see [Berkeley](worlds/earth/regions/us/berkeley/). Search by name or tile ID. |
 | A fictional NPC, quest or fight | [Settlements](worlds/dwamptopia/settlements/) for NPCs, [adventure](worlds/dwamptopia/adventure/) for quests, [battles](worlds/dwamptopia/battles/) for combat |
 | Menus, maps or discoveries | [UI](ui/), [maps](maps/), [journal](journal/) and [wildlife](wildlife/) |
 | Light, weather, effects or sound | [Rendering](rendering/) and [audio](audio/) |

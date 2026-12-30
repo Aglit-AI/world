@@ -1,6 +1,6 @@
 # World neighborhood discoveries
 
-Before claiming a site, search by its ID or name. Use the location and local evidence cache if present. Run from the project root with Node 24 and Python 3.
+Before claiming a site, search by its ID or name. Use the location and local evidence cache if present. Run from `packages/web/` with Node 24 and Python 3.
 
 ```sh
 node tools/discoveries/routes.mjs --find amazon-spheres
@@ -13,7 +13,7 @@ The stop lookup returns the current approach, registry aliases, module hints, it
 ## Reuse the record
 
 - [routes.jsonl](routes.jsonl) stores groups of up to five registered approaches. Each row contains pairs of registry ID and rounded metres from the first approach. Sorted seeds take up to four nearest unassigned arrivals within 180 m. Use live lookup to see cross-group neighbors. Never count stops as buildings.
-- [modules.jsonl](modules.jsonl) indexes committed JavaScript visit modules under src/berkeley/visits. The blob is the Git object ID. Indexed means listed in visitTiles. The refs and uncertainty lists point to one-based comment lines. Topics point to the first matching comment. These are searchable leads only. Check the full module and original source. Name matches do not prove ownership.
+- [modules.jsonl](modules.jsonl) indexes committed JavaScript visit modules under src/worlds/earth/districts/visits. The blob is the Git object ID. Indexed means listed in visitTiles. The refs and uncertainty lists point to one-based comment lines. Topics point to the first matching comment. These are searchable leads only. Check the full module and original source. Name matches do not prove ownership.
 - [findings.json](findings.json) is the durable, human-maintained layer. Append an observation per feature and dated source revision. Keep the canonical site or module ID, display name, component, repository path, blob, date, method, source lines, observation and smallest next verification step. Link permitted public references. Keep older observations when recording corrections. If stale, recheck the current file and source before using the observation. Include actual survey units, frame, date and uncertainty where applicable. Distinguish observed features, derived dimensions, inference and outstanding questions. Never transfer a neighbor's measurements or room layout.
 - Use the established private site receipt for claims, detailed provenance and permissions, original imagery, draft keys, exact review state, private locations and walkthrough proof. Never commit private receipts, credentials, account data, personal contacts or licensed source dumps. Never infer approval from a source comment. Keep discoveries independent of playable content and follow the district coverage rubric.
 

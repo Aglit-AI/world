@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { readFile, writeFile, unlink, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { readDistrict } from '../src/berkeley/districtCodec.js';
+import { readDistrict } from '../src/worlds/earth/districts/districtCodec.js';
 import { createHash } from 'node:crypto';
 
 export function geometry(model, campus) {
@@ -65,7 +65,7 @@ async function substitute(file, token, value) {
 }
 
 export async function compileMap(out, encode) {
-  const src = path.join(out,'src'), dir = path.join(src,'berkeley');
+  const src = path.join(out,'src'), dir = path.join(src,'worlds/earth/districts');
   const load = async name => JSON.parse(await readFile(path.join(dir,name+'.json'),'utf8'));
   const [model,campus,places] = await Promise.all(['model','campus','places'].map(load));
   const rows = await load('generatedFacades').catch(error => {
@@ -83,12 +83,12 @@ export async function compileMap(out, encode) {
   const [bytes,entry] = encode('district', Buffer.from(JSON.stringify([places,displayRows(rows)])));
   const data = [file,bytes.toString('base64'),entry];
   await substitute(path.join(dir,'surveyAssets.js'),'const packaged = null;', 'const packaged = '+JSON.stringify(data)+';');
-  await substitute(path.join(src,'offline.js'), "'src/berkeley/model.json',\n    'src/berkeley/places.json','src/berkeley/campus.json'", "'src/berkeley/"+file+"'");
+  await substitute(path.join(src,'offline.js'), "'src/worlds/earth/districts/model.json',\n    'src/worlds/earth/districts/places.json','src/worlds/earth/districts/campus.json'", "'src/worlds/earth/districts/"+file+"'");
   await substitute(path.join(src,'legal/terms.html'),'<!-- district-download -->',
-    '<a href="../berkeley/odbl.bin" download="berkeley.json.gz">Download the Berkeley map databases (gzip JSON)</a>');
+    '<a href="../worlds/earth/districts/odbl.bin" download="berkeley.json.gz">Download the Berkeley map databases (gzip JSON)</a>');
   for (const name of ['model.json','campus.json','places.json']) await unlink(path.join(dir,name));
   // The standalone survey viewer and inference tools are for local development.
-  for (const name of ['generatedFacades.json','scan.bin','view.js','index.html','fieldModelVersion.json','modelHud.js','fieldRenderer.js','fieldInputs.js','../worldPreview.js','dives/review.html','dives/review.js']) {
+  for (const name of ['generatedFacades.json','scan.bin','view.js','index.html','fieldModelVersion.json','modelHud.js','fieldRenderer.js','fieldInputs.js','../../../worldPreview.js','dives/review.html','dives/review.js']) {
     await unlink(path.join(dir,name)).catch(e=>{if(e.code!=='ENOENT')throw e});
   }
   // visit.js loads one reviewed depth and wildlife file for each dive site.

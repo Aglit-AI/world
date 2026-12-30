@@ -3,7 +3,7 @@ import {lines as walkLines} from '../src/net/walkLines.js';
 // without rendering, mutating source data or contacting a translation service.
 import { readFile, readdir } from 'node:fs/promises';
 import { CHOICES, PRESETS } from '../src/pets/look.js';
-import { artworks } from '../src/berkeley/publicArt.js';
+import { artworks } from '../src/worlds/earth/districts/publicArt.js';
 import { FISH, WATERS } from '../src/mechanics/fishing/fish.js';
 import { QUESTS, COMMISSIONS } from '../src/worlds/dwamptopia/content/data.js';
 

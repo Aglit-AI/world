@@ -1,0 +1,45 @@
+import {t} from '../../../i18n.js';
+
+// Bearings use World yaw. Lengths are gameplay excursions in metres.
+export const excursions=[
+  {buildingId:'shotoverspin',type:'jet',loc:[-44.9871721,168.6698556],yaw:-2.27,duration:22,length:105,
+    name:t('excursion.jet','Queenstown · Shotover jet boat'),action:t('excursion.jet.action','Board the jet boat'),
+    searchTerms:'New Zealand Arthur’s Point Shotover Jet canyon boat ride 360 spin lancha Nueva Zelanda'},
+  {buildingId:'kawaraubungy',type:'bungy',loc:[-45.0085894,168.8994312],yaw:.875,duration:54,length:51.5,
+    name:t('excursion.bungy','Queenstown · Kawarau Bridge bungy'),action:t('excursion.bungy.action','Put on harness'),
+    searchTerms:'New Zealand Kawarau Bridge bungee jump bungy Queenstown gorge puenting Nueva Zelanda'},
+  {buildingId:'goremeballoon',type:'balloon',loc:[38.6569711, 34.8194826],yaw:-2.5,duration:56,length:80,
+    name:t('excursion.balloon',"Göreme · Cappadocia balloons"),action:t('excursion.balloon.action',"Pilot balloon"),
+    searchTerms:"Turkey hot air balloon sunrise Türkiye Cappadocia Göreme · Cappadocia balloons Göreme · Globos de Capadocia"},
+  {buildingId:'waitomogrotto',type:'cave',loc:[-38.2612156, 175.1032734],yaw:0.6,duration:39,length:34,
+    name:t('excursion.cave',"Waitomo · Glowworm Grotto"),action:t('excursion.cave.action',"Ride the grotto boat"),
+    searchTerms:"New Zealand glowworm caves boat Waitomo · Glowworm Grotto Waitomo · Gruta de luciérnagas"},
+  {buildingId:'huacachinadunes',type:'buggy',loc:[-14.0877864, -75.7663751],yaw:-2.65,duration:36,length:48,
+    name:t('excursion.buggy',"Huacachina · Dune rides"),action:t('excursion.buggy.action',"Drive dune buggy"),
+    searchTerms:"Ica Peru Perú sandboard sandboarding oasis dune buggy Huacachina · Dune rides Huacachina · Dunas"},
+  {buildingId:'foxybeach',type:'penguin',loc:[-34.1962031, 18.4505188],yaw:0.72,duration:0,length:0,
+    name:t('excursion.penguin',"Boulders Beach · Penguin colony"),action:t('excursion.penguin.action',"Photograph penguins"),
+    searchTerms:"Cape Town Simon's Town South Africa Foxy Beach Boulders Beach · Penguin colony Playa de Boulders · Pingüinos"},
+  {buildingId:'silfrasnorkel',type:'silfra',loc:[64.2548819, -21.1172569],yaw:-0.56,duration:37,length:28,
+    name:t('excursion.silfra',"Silfra · Fissure snorkeling"),action:t('excursion.silfra.action',"Snorkel the fissure"),
+    searchTerms:"Iceland Thingvellir Þingvellir snorkeling diving Silfra · Fissure snorkeling Silfra · Esnórquel en la fisura"},
+  {buildingId:'selvaturacanopy',type:'zip',loc:[10.3426155, -84.7989821],yaw:-2.66,duration:26,length:76,
+    name:t('excursion.zip',"Monteverde · Selvatura canopy"),action:t('excursion.zip.action',"Ride the zipline"),
+    searchTerms:"Costa Rica cloud forest zip line zipline Monteverde · Selvatura canopy Monteverde · Dosel de Selvatura"},
+  {buildingId:'nativitascanal',type:'canal',loc:[19.2528827, -99.0927744],yaw:-0.31,duration:45,length:64,
+    name:t('excursion.canal',"Xochimilco · Nuevo Nativitas"),action:t('excursion.canal.action',"Ride a trajinera"),
+    searchTerms:"Mexico City México canals canal boat Xochimilco · Nuevo Nativitas Xochimilco · Nuevo Nativitas"},
+  {buildingId:'rovaniemihuskies',type:'sled',loc:[66.5443862, 25.8547997],yaw:1.24,duration:39,length:56,
+    name:t('excursion.sled',"Rovaniemi · Arctic Circle huskies"),action:t('excursion.sled.action',"Ride the dog sled"),
+    searchTerms:"Lapland Finland husky sled dogs snow aurora Rovaniemi · Arctic Circle huskies Rovaniemi · Huskies del Círculo Polar"},
+  {buildingId:'keekoroksafari',type:'safari',loc:[-1.5866778, 35.2509427],yaw:-0.45,duration:57,length:90,
+    name:t('excursion.safari',"Maasai Mara · Keekorok safari"),action:t('excursion.safari.action',"Drive the safari jeep"),
+    searchTerms:"Kenya Masai Mara lions elephants giraffes wildlife Maasai Mara · Keekorok safari Masái Mara · Safari de Keekorok"},
+  {buildingId:'greenislandwalk',type:'reef',loc:[-16.7577524, 145.9705997],yaw:3.141592653589793,duration:0,length:0,
+    name:t('excursion.reef',"Green Island · Reef helmet walk"),action:t('excursion.reef.action',"Walk the reef"),
+    searchTerms:"Australia Great Barrier Reef Cairns seawalker helmet dive Green Island · Reef helmet walk Isla Verde · Paseo submarino"},
+];
+export const places=excursions.map(({buildingId,name,searchTerms,loc,yaw,type})=>({
+  buildingId,name,searchTerms,loc,yaw,outdoor:true,resume:true,status:'draft',tier:0,
+  view:{pitch:type==='balloon'?-.16:.12,excursion:type}
+}));

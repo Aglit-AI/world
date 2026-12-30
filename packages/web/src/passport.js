@@ -1,7 +1,7 @@
 // World play pauses the adventure save. Keep stamps alongside Last visit,
 // scoped to this browser and account. No coordinates or map search history.
 import {t,htmlText,locale} from './i18n.js';
-import {locationKey} from './berkeley/atlas.js';
+import {locationKey} from './worlds/earth/districts/atlas.js';
 import {visitLabel} from './maps/submaps/circulation.js';
 
 const limit=500;

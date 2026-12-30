@@ -1,5 +1,5 @@
 import {linkOutlines} from './towerOutline.js';
-import {preserved} from '../../berkeley/handmade.js';
+import {preserved} from '../../worlds/earth/districts/handmade.js';
 
 // Some vector tiles divide one tower into radial wedges. Link only
 // reversed, identical map edges at exactly the same height. No polygon

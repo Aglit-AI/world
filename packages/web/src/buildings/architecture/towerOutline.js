@@ -1,4 +1,4 @@
-import {preserved} from '../../berkeley/handmade.js';
+import {preserved} from '../../worlds/earth/districts/handmade.js';
 
 // Tier 3 skyline outlines. Widths are estimates, not surveyed floor plates.
 // Level boundaries, ground footprints, entrances and street solids stay put.

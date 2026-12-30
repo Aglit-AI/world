@@ -159,8 +159,8 @@ async function keepPlayed({release, area, paths}, client) {
   const store = await openRelease(release, true);
   const required = ['src/main.js','src/offline-client.js','assets/vendor/three/build/three.module.js'];
   // Both version-specific scenery files are declared by preload links below.
-  if (area === 'earth') required.push('src/berkeley/real.js','src/berkeley/model.json',
-    'src/berkeley/places.json','src/berkeley/campus.json');
+  if (area === 'earth') required.push('src/worlds/earth/districts/real.js','src/worlds/earth/districts/model.json',
+    'src/worlds/earth/districts/places.json','src/worlds/earth/districts/campus.json');
   if (area === 'dream') required.push('src/worlds/dwamptopia/index.js');
   const imports = JSON.parse(html.match(/<script\s+type="importmap">([\s\S]*?)<\/script>/)?.[1] || '{}').imports || {};
   const pending = [], seen = new Set();

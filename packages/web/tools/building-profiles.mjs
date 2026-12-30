@@ -7,9 +7,9 @@ const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.u
 registerHooks({resolve(spec,context,next){return spec==='three'?{url:three,shortCircuit:true}:next(spec,context)}});
 const {previewFinishes}=await import('../src/buildings/architecture/architecture.js');
 const {projection}=await import('../src/worlds/earth/geography/projection.js');
-const {railView}=await import('../src/berkeley/skyline.js');
-const {applyFinishes,architecturalTags}=await import('../src/berkeley/attributes.js');
-const {decodeTile}=await import('../src/berkeley/vector.js');
+const {railView}=await import('../src/worlds/earth/districts/skyline.js');
+const {applyFinishes,architecturalTags}=await import('../src/worlds/earth/districts/attributes.js');
+const {decodeTile}=await import('../src/worlds/earth/districts/vector.js');
 const src=new URL('./_local/workspace/generated/coverage-v1/',import.meta.url);
 const dest=new URL('../profiles-v1/',src);
 mkdirSync(dest,{recursive:true});

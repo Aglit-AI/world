@@ -5,12 +5,12 @@
 // https://flash-agt.com/shoplist/shop-akihabara/ (approach frames 6 and 7)
 import {surface} from '../regions/us/berkeley/campusMasonry.js';
 import {box as fasciaContact} from '../../../mechanics/climb/solids.js';
-import {bindVisitSlab} from '../../../berkeley/terrain.js';
+import {bindVisitSlab} from '../districts/terrain.js';
 import {G} from '../../../core.js';
 import {addBench} from '../benches.js';
 import {placeLanguage} from '../../../i18n.js';
 import {LANTERN} from '../../../characters/look/palette.js';
-import {winding} from '../../../berkeley/shops.js';
+import {winding} from '../districts/shops.js';
 
 // Ordered street corners, plus an independent rear corner for identity.
 // The vector decoder drops way IDs and may merge collinear wall segments.
@@ -891,7 +891,7 @@ function kogure({block,l,H,site}){
   block(1.03,.82,.8,1.11,.09,.09,'#afb5ad');
 }
 
-import {akihabaraCrossing} from '../../../berkeley/akihabaraCrossing.js';
+import {akihabaraCrossing} from '../districts/akihabaraCrossing.js';
 export function akihabaraStorefronts(data,frame){
   dress(data,frame,akiba);
   akihabaraCrossing(data,frame);

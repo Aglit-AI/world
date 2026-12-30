@@ -143,7 +143,7 @@ The [Smithsonian side view](https://www.si.edu/newsdesk/photos/deep-time-2), [US
 
 ## Public floor plans and limits
 
-The two international galleries now use versioned level records from \`src/berkeley/galleryPlans.js\`. M and the indoor minimap share positions with the game. All dimensions in those records describe the fitted game excerpt. Keep elevations, door alignment and circulation estimates separate from measured site data.
+The two international galleries now use versioned level records from \`src/worlds/earth/districts/galleryPlans.js\`. M and the indoor minimap share positions with the game. All dimensions in those records describe the fitted game excerpt. Keep elevations, door alignment and circulation estimates separate from measured site data.
 
 - In Paris the [public map, page 2](https://api-www.louvre.fr/sites/default/files/2026-03/2026_Plan_confort.pdf#page=2) identifies Denon 711 on level 1. The [Salle des États](https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana) confirms the facing paintings. The in-game entrance is a compressed approach beside the Veronese. It omits the Pyramid arrival and change of level. The map includes both display guards and the corner pilasters.
 - In Washington the [first floor of the May 2026 visitor plan](https://naturalhistory.si.edu/sites/default/files/media/file/260505-natural-history-museum-map-digital.pdf#page=1) connects the Mall entrance to the Rotunda, then the Fossils Hall to the east. Follow the aisle to the right of [Henry and his information desk](https://naturalhistory.si.edu/exhibits/african-bush-elephant), turn east through the opening and circle the feeding mount. The proportions, east opening, lighting fixtures and animal platform are estimates. FossiLab, the rest of the fossil chronology and other wings remain outside this scene.
@@ -158,7 +158,7 @@ Approach data © [OpenStreetMap contributors](https://www.openstreetmap.org/copy
 
 ## Berkeley floor plans and exhibit lighting
 
-The three Berkeley visits also use versioned plans. The shared measurements in `src/berkeley/campusVisitFit.js` drive the scene and the layouts in `src/berkeley/campusGalleryPlans.js`. Floor selection only changes the map. These fitted excerpts are for the game and omit other parts of the buildings.
+The three Berkeley visits also use versioned plans. The shared measurements in `src/worlds/earth/districts/campusVisitFit.js` drive the scene and the layouts in `src/worlds/earth/districts/campusGalleryPlans.js`. Floor selection only changes the map. These fitted excerpts are for the game and omit other parts of the buildings.
 
 - **Moore Lobby** has a ground floor, two upper galleries, two stairways and a cross-passage. Examine the galleries and vaults from the floor or the south balcony rails. The 172 balcony bulbs and three hanging globes share one lamp mesh. The glow follows the global night factor. Only luminous parts contribute. Fixture spacing, hue, intensity and schedule are estimates.
 - **Wallace Atrium** has a separate north approach on the level above the exhibits. Descend to the specimens before using the curved flights. The upper floor plans approximate the oval openings in steps. The north passage and the first balcony have no direct connection.

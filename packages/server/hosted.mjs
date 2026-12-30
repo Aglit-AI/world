@@ -155,7 +155,7 @@ export async function start(root, attach, serverDir = path.join(root, 'server'))
     if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
       const page=req.url.split('?')[0];
       // The game itself keeps its existing script and connection policy.
-      out.setHeader('Content-Security-Policy', avatarWorker(page) ? avatarPolicy : page === '/src/analytics/visits.html' ? metricsPolicy : page === '/src/berkeley/index.html' ? campusCsp : csp);
+      out.setHeader('Content-Security-Policy', avatarWorker(page) ? avatarPolicy : page === '/src/analytics/visits.html' ? metricsPolicy : page === '/src/worlds/earth/districts/index.html' ? campusCsp : csp);
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }

@@ -1,5 +1,5 @@
 // Regional vegetation is illustrative. Do not alter mapped plantings, collision or quest plants.
-import {inPuma,puma} from '../../../berkeley/tiputini.js';
+import {inPuma,puma} from '../districts/tiputini.js';
 import {G,hash2} from '../../../core.js';
 import {plantCalendars,regionalPlants} from './plantCalendar.js';
 import {compactGraphics} from '../../../rendering/quality/index.js';

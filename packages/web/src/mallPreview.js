@@ -1,6 +1,6 @@
 // Isolated Dev review of the actual Maps components. No game or account session.
 if(['https://world.dev.aglit.ai','http://localhost:8801'].includes(location.origin)){
-  const {mallDestinations,directoryPlan,mallPlan}=await import('./berkeley/mallAtlas.js');
+  const {mallDestinations,directoryPlan,mallPlan}=await import('./worlds/earth/districts/mallAtlas.js');
   const sites=await mallDestinations();
   const host=document.getElementById('plans');
   function show(){

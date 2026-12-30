@@ -4,18 +4,18 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {campusAt,districtLook} from '../src/buildings/architecture/buildingRegions.js';
-import {artistPlaces,reviewedPlaces} from '../src/berkeley/tierZeroPlaces.js';
-import {visitTiles} from '../src/berkeley/visitIndex.js';
-import { wingPlans } from '../src/berkeley/wingPlans.js';
-import { plans as davisPlans } from '../src/berkeley/reviewed/davisPlans.js';
-import { beckmanPlans } from '../src/berkeley/beckmanPlan.js';
-import { plans as wellesleyPlans, davisPlans as wellesleyMuseumPlans } from '../src/berkeley/wellesleyPlans.js';
-import { plans as libraryPlans } from '../src/berkeley/libraryPlans.js';
-import {galleryPlans} from '../src/berkeley/galleryPlans.js';
-import {fortPlans} from '../src/berkeley/fortPlan.js';
-import {unionPlans} from '../src/berkeley/mlkPlan.js';
-import {washingtonPlans} from '../src/berkeley/washingtonPlan.js';
-import {khufuPlans} from '../src/berkeley/khufuPlan.js';
+import {artistPlaces,reviewedPlaces} from '../src/worlds/earth/districts/tierZeroPlaces.js';
+import {visitTiles} from '../src/worlds/earth/districts/visitIndex.js';
+import { wingPlans } from '../src/worlds/earth/districts/wingPlans.js';
+import { plans as davisPlans } from '../src/worlds/earth/districts/reviewed/davisPlans.js';
+import { beckmanPlans } from '../src/worlds/earth/districts/beckmanPlan.js';
+import { plans as wellesleyPlans, davisPlans as wellesleyMuseumPlans } from '../src/worlds/earth/districts/wellesleyPlans.js';
+import { plans as libraryPlans } from '../src/worlds/earth/districts/libraryPlans.js';
+import {galleryPlans} from '../src/worlds/earth/districts/galleryPlans.js';
+import {fortPlans} from '../src/worlds/earth/districts/fortPlan.js';
+import {unionPlans} from '../src/worlds/earth/districts/mlkPlan.js';
+import {washingtonPlans} from '../src/worlds/earth/districts/washingtonPlan.js';
+import {khufuPlans} from '../src/worlds/earth/districts/khufuPlan.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const workspace=join(root,'tools/_local/workspace');
@@ -147,7 +147,7 @@ for(const dir of ['reviews','references']){
         r.levels.push({floorId,layout,sourceIds,needs,templateId,receipt:path,revision:o.revision??o.revisionDigest});
       }
     }
-    if(typeof o.file==='string'&&/^src\/berkeley\/visits\/[\w.-]+\.js$/.test(o.file)){
+    if(typeof o.file==='string'&&/^src\/worlds\/earth\/districts\/visits\/[\w.-]+\.js$/.test(o.file)){
       if(!byModule.has(o.file))byModule.set(o.file,new Set());
       byModule.get(o.file).add(r.buildingId);
     }
@@ -161,9 +161,9 @@ for(const dir of ['reviews','references']){
 }
 // Only bind exact receipt paths or canonical Wikidata filenames. Other stems are leads.
 const indexed=new Set(Object.values(visitTiles).flat());
-const names=readdirSync(join(root,'src/berkeley/visits')).filter(n=>/^[a-z0-9_]+_\d+_\d+\.js$/i.test(n));
+const names=readdirSync(join(root,'src/worlds/earth/districts/visits')).filter(n=>/^[a-z0-9_]+_\d+_\d+\.js$/i.test(n));
 for(const name of [...new Set([...indexed,...names])].sort()){
-  const file='src/berkeley/visits/'+name;
+  const file='src/worlds/earth/districts/visits/'+name;
   const ids=byModule.get(file)||new Set();
   const q=/^(q\d+)_\d+_\d+\.js$/i.exec(name);
   if(q)ids.add(key(q[1]));
@@ -200,7 +200,7 @@ if(arg==='--index'){
 }else if(arg){
   const id=key(arg);
   if(!id)throw Error('Provide a building ID');
-  const module='src/berkeley/visits/'+arg;
+  const module='src/worlds/earth/districts/visits/'+arg;
   const r=rows.get(id)||rows.get(aliases.get(id))||entries.find(x=>x.modules.includes(module))||
     unresolved.find(x=>x.file===module);
   if(!r)throw Error('No indexed record. Confirm the canonical ID and add the building receipt.');

@@ -20,7 +20,7 @@ The inventory is deduplicated by zoom-14 arrival tile. The importer skips indexe
 
 ## Reading a pack
 
-In src/berkeley/popularGeographyIndex.js, cells[x + 16384 * y] gives the pack number, starting byte offset and three consecutive byte lengths. Files are named by SHA-256 in assets/geography. The first two entries are gzip-compressed Mapbox vector tiles. An empty layer means no features were returned for that cell. The third entry is a 256 by 256 Terrarium PNG. Terrain credits follow.
+In src/worlds/earth/districts/popularGeographyIndex.js, cells[x + 16384 * y] gives the pack number, starting byte offset and three consecutive byte lengths. Files are named by SHA-256 in assets/geography. The first two entries are gzip-compressed Mapbox vector tiles. An empty layer means no features were returned for that cell. The third entry is a 256 by 256 Terrarium PNG. Terrain credits follow.
 
 * ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and
   funded under National Science Foundation awards 1043681, 1559691, and 1542736;
@@ -45,7 +45,7 @@ In src/berkeley/popularGeographyIndex.js, cells[x + 16384 * y] gives the pack nu
 
 Use together with World Popular Geography. All data represents elevation, without imagery. The game applies authored water and grade corrections after decoding. Those corrections remain in the World source code.
 
-In src/berkeley/terrainLayers.js each key equals x + 16384 * y at Web Mercator zoom 14. The extra table contains global terrain outside the original arrival cells. The surveys table gives higher priority heights for Japan and the Paris basin. Null marks known absent coverage. A string refers to a complete SHA-256 named .bin file. An array gives pack number, offset, length. Look up the SHA-256 in packs. Offsets and lengths are in bytes.
+In src/worlds/earth/districts/terrainLayers.js each key equals x + 16384 * y at Web Mercator zoom 14. The extra table contains global terrain outside the original arrival cells. The surveys table gives higher priority heights for Japan and the Paris basin. Null marks known absent coverage. A string refers to a complete SHA-256 named .bin file. An array gives pack number, offset, length. Look up the SHA-256 in packs. Offsets and lengths are in bytes.
 
 * Mapzen Terrarium PNG. See World Popular Geography for the underlying elevation credits and https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 * 出典：国土地理院「標高タイル」DEM10B https://maps.gsi.go.jp/development/ichiran.html — signed 24-bit centimetres. Treat 0x800000 as missing and use global terrain there.

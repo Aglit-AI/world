@@ -1,6 +1,6 @@
 import {trafficRegion} from './traffic/trafficRegions.js';
 import {streetTags,regionalStreet} from './streetRegions.js';
-import {nameSignalPosts} from '../../../berkeley/streetNames.js';
+import {nameSignalPosts} from '../districts/streetNames.js';
 
 // Only consume attributed street features. The renderer gets small, metric
 // records, never raw tags or map responses. Reuse the nearby building query.

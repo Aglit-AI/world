@@ -63,7 +63,7 @@ def getdepth(keys,cache,data,store):
     flush()
 
 def main(root,stops,cache):
-    src=root/'src/berkeley/depthIndex.js'
+    src=root/'src/worlds/earth/districts/depthIndex.js'
     old=src.read_text() if src.exists() else ''
     data=json.loads(old.split('const depthIndex=')[1].split(';')[0]) if old else dict(packs=[],depth={})
     def atomic(f,b):

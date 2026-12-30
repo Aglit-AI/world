@@ -1,7 +1,7 @@
 // World server — personas.mjs
 // Who the characters are when a player talks to them in their own words. Everything here comes from the game's story (data.js); the
 // page never sends any of it. It sends ids (who, the step of the main story, the hero in front, the time of day) and they are looked up here.
-import { visitorGroups } from '#game/berkeley/visitors.js';
+import { visitorGroups } from '#game/worlds/earth/districts/visitors.js';
 import { campusRoster, studentId } from '#game/worlds/earth/regions/us/berkeley/campusRoster.js';
 import { locals } from '#game/worlds/dwamptopia/geography/lands/trades.js';
 import { MARKETS, residents, FOUNDERS } from '#game/worlds/dwamptopia/geography/lands/residents.js';

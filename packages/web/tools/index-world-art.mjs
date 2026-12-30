@@ -7,7 +7,7 @@ import {mkdirSync,writeFileSync,existsSync,readFileSync,renameSync,mkdtempSync} 
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {artTerms} from '../src/berkeley/artCredits.js';
+import {artTerms} from '../src/worlds/earth/districts/artCredits.js';
 import {N} from '../src/worlds/earth/geography/projection.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -32,9 +32,9 @@ const mask=Buffer.alloc(2048);
 const detail=authoredArt(db);
 db.exec('BEGIN');
 for(const region of sources){
- const module=await import(new URL('../src/berkeley/'+region+'Art.js',import.meta.url));
- if(!existsSync(join(root,'src/berkeley',region+'Models.js')))throw Error('No renderer for '+region);
- const renderer=readFileSync(join(root,'src/berkeley',region+'Models.js'),'utf8');
+ const module=await import(new URL('../src/worlds/earth/districts/'+region+'Art.js',import.meta.url));
+ if(!existsSync(join(root,'src/worlds/earth/districts',region+'Models.js')))throw Error('No renderer for '+region);
+ const renderer=readFileSync(join(root,'src/worlds/earth/districts',region+'Models.js'),'utf8');
  for(const [id,work] of Object.entries(module[region+'Art'])){
    if(region==='siam'&&!siamStations.has(id))continue;
    // Metadata may arrive before the corresponding model in a shared project.

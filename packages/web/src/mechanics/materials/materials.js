@@ -1,6 +1,6 @@
 import { G, emit } from '../../core.js';
 import { t, number } from '../../i18n.js';
-import {summitSamples} from '../../berkeley/summitSites.js';
+import {summitSamples} from '../../worlds/earth/districts/summitSites.js';
 import { samplesAt,sitesReady,sampleRadius } from './materialDistribution.js';
 
 export const materials = new Map([

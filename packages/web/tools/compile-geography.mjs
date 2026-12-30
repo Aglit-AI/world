@@ -37,7 +37,7 @@ export async function splitGeography({packs,cells},read,save){
 // Only the disposable release directory is changed. Never import or evaluate
 // a generated script from a release being packed.
 export async function compileGeography(out){
-  const path=join(out,'src/berkeley/popularGeographyIndex.js');
+  const path=join(out,'src/worlds/earth/districts/popularGeographyIndex.js');
   const source=await readFile(path,'utf8');
   const data=name=>JSON.parse(source.match(new RegExp('^export const '+name+'=(.+);$','m'))[1]);
   const packs=data('packs'),cells=data('cells');
@@ -48,7 +48,7 @@ export async function compileGeography(out){
   for(const h of result.packs)keep.delete(h);
   for(const h of keep)await unlink(file(h));
   // Inline the lookup in the small loader to avoid a blocking import round trip.
-  const loader=join(out,'src/berkeley/popularGeography.js');
+  const loader=join(out,'src/worlds/earth/districts/popularGeography.js');
   const code=await readFile(loader,'utf8');
   const dependency="import {packs,cells} from './popularGeographyIndex.js';";
   if(!code.includes(dependency))throw Error('Missing geography index import');
@@ -72,7 +72,7 @@ async function compileStreetNeighbors(out){
 }
 
 function geographyModule(out,name){
-  const dir=name==='terrainLayers'?'src/worlds/earth/geography':'src/berkeley';
+  const dir=name==='terrainLayers'?'src/worlds/earth/geography':'src/worlds/earth/districts';
   return join(out,dir,name+'.js');
 }
 

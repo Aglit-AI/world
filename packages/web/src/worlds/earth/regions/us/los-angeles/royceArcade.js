@@ -3,11 +3,11 @@
 // https://www.capitalprograms.ucla.edu/file/pdf/SeismicSafety/ROYCEHALL.pdf
 // https://img.apmcdn.org/794685ab6e61f45985decba0d8aa63cbf53c3bb3/square/dfc25f-2023-06-ucla-1400.jpg
 import {G} from '../../../../../core.js';
-import {installLifts,liftMounts} from '../../../../../berkeley/libraryLifts.js';
+import {installLifts,liftMounts} from '../../../districts/libraryLifts.js';
 import {addBench} from '../../../benches.js';
-import {bindVisitSlab} from '../../../../../berkeley/terrain.js';
+import {bindVisitSlab} from '../../../districts/terrain.js';
 import {surface} from '../berkeley/campusMasonry.js';
-import {miniature} from '../../../../../berkeley/miniatures.js';
+import {miniature} from '../../../districts/miniatures.js';
 
 const depth=4.2,stone='#ebcca1',edge='#c49669',walnut='#66402d',brick='#af614c',dark='#432d2a';
 const revision='royce-portico-2';

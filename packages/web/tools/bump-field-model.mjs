@@ -11,7 +11,7 @@ if(args.length&&!(args.length===2&&args[0]==='--label'&&/^[a-zA-Z0-9._-]{1,64}$/
   process.exit(2);
 }
 const runner=fileURLToPath(new URL('./_local/fieldInfer.mjs',import.meta.url));
-const output=new URL('../src/berkeley/fieldModelVersion.json',import.meta.url);
+const output=new URL('../src/worlds/earth/districts/fieldModelVersion.json',import.meta.url);
 async function fingerprint(){
   if(await realpath(runner)!==runner)throw Error('Expected the fixed local runner');
   const file=await open(runner,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);

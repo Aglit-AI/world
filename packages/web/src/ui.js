@@ -16,7 +16,7 @@ import { t, htmlText as msg, number, locale } from './i18n.js';
 import { promptLabel, plantLabel, animalLabel } from './journal/fieldLabels.js';
 import { sampleCatalog } from './mechanics/materials/materials.js';
 import { fieldEntries } from './journal/fieldJournal.js';
-import { artworks } from './berkeley/publicArt.js';
+import { artworks } from './worlds/earth/districts/publicArt.js';
 import { artCollection, artMapButton } from './journal/artCollection.js';
 import { passport } from './passport.js';
 import { autoFpsTarget, compactGraphics, redraw } from './rendering/quality/index.js';
@@ -2493,7 +2493,7 @@ ACT.car=async (_,origin,close)=>{
   if(inWater(G))return;
   origin.disabled=true;
   try{
-    const {playerCar}=await import('./berkeley/cars.js');
+    const {playerCar}=await import('./worlds/earth/districts/cars.js');
     if(!origin.isConnected||G.sys.space||inWater(G))return;
     leaveEquipment(close);
     G.sys.mount.rideVehicle(playerCar,'car');
@@ -2775,7 +2775,7 @@ SCREENS.quests = { custom: true, build(host) {
   }
   if (tab === 'fossils') {
     const panel=host.querySelector('.journal-tabs');
-    import('./berkeley/specimens.js').then(({recordedSpecimens}) => {
+    import('./worlds/earth/districts/specimens.js').then(({recordedSpecimens}) => {
       if (panel.isConnected) journalEntries(host,tab,recordedSpecimens());
     }).catch(error => {
       if (!panel.isConnected) return;
@@ -2937,7 +2937,7 @@ function openingSpot() {
   return worldLink(location.href)?.loc ?? null;
 }
 async function prepareDistrict(start) {
-  const [district] = await Promise.all([import('./berkeley/real.js'), G.sys.sceneryReady]);
+  const [district] = await Promise.all([import('./worlds/earth/districts/real.js'), G.sys.sceneryReady]);
   // Imports can overlap boot, but an early Play tap should not build two scenes at once.
   if (compactGraphics) await G.sys.playReady;
   return G.mode === 'title' ? district.prepareLogin(start) : district.prepare(start);

@@ -1,5 +1,5 @@
-import {addLibrary} from '../../../../../berkeley/koshlandPlan.js';
-import {addCourtPlan} from '../../../../../berkeley/vlsbCourt.js';
+import {addLibrary} from '../../../districts/koshlandPlan.js';
+import {addCourtPlan} from '../../../districts/vlsbCourt.js';
 // Public portions of three handmade visits. The plans follow the installed
 // geometry, not the full campus buildings. All distances are game metres.
 import {mooreLift,mining,atrium,northLandings,towerFit,fossilStations} from './campusVisitFit.js';

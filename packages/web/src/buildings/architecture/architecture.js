@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {mixedRoof,campusAt,districtLook,finishFor,inferredFinish,roofTone,shadeTone} from './buildingRegions.js';
-import {preserved} from '../../berkeley/handmade.js';
+import {preserved} from '../../worlds/earth/districts/handmade.js';
 import {towerSections} from './towerSections.js';
-import {kpFinish} from '../../berkeley/kpFinish.js';
+import {kpFinish} from '../../worlds/earth/districts/kpFinish.js';
 
 // Popular deck study v1. Both passes use the same occupied 128 m cell.
 // Reserve 95 m of the 350 m radius for the cell corners. No per-frame work.

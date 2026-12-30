@@ -1,7 +1,7 @@
 // Standalone unit checks for authored geometry. Nothing here runs at startup.
 import assert from 'node:assert/strict';
-import {authoredParts,blocksHouse,installed} from '../src/berkeley/outline.js';
-import {finishGrades} from '../src/berkeley/finishGrades.js';
+import {authoredParts,blocksHouse,installed} from '../src/worlds/earth/districts/outline.js';
+import {finishGrades} from '../src/worlds/earth/districts/finishGrades.js';
 
 function inside(x,z,ring){
   let hit=false;

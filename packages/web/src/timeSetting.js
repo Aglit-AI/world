@@ -1,5 +1,5 @@
 import {t,locale,htmlText as msg} from './i18n.js';
-import {chooseDate,daysInMonth,lastOccurrence,selected,worldDate} from './berkeley/calendar.js';
+import {chooseDate,daysInMonth,lastOccurrence,selected,worldDate} from './worlds/earth/districts/calendar.js';
 
 const format = options => new Intl.DateTimeFormat(locale,{timeZone:'UTC',calendar:'gregory',...options});
 const dayText = format({month:'short',day:'numeric'});

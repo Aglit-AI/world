@@ -1,4 +1,4 @@
-import {glazing} from '../../../../../berkeley/monumentGlazing.js';
+import {glazing} from '../../../districts/monumentGlazing.js';
 import {Matrix4,Vector3,BufferGeometry,Float32BufferAttribute,Mesh,MeshPhongMaterial,
   DoubleSide,PlaneGeometry,CanvasTexture} from 'three';
 import {box as solid} from '../../../../../mechanics/climb/solids.js';

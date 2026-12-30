@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {roomFinish} from '../../berkeley/roomFinish.js';
+import {roomFinish} from '../../worlds/earth/districts/roomFinish.js';
 import {box,createSolids,createStore} from '../../mechanics/climb/solids.js';
-import {miniature} from '../../berkeley/miniatures.js';
-import {installLifts} from '../../berkeley/libraryLifts.js';
+import {miniature} from '../../worlds/earth/districts/miniatures.js';
+import {installLifts} from '../../worlds/earth/districts/libraryLifts.js';
 import {defaultLiftBanks} from '../../maps/submaps/liftReview.js';
-import {streetWindows} from '../../berkeley/inferredRoom.js';
+import {streetWindows} from '../../worlds/earth/districts/inferredRoom.js';
 
 // Illustrative floor plate. Local x runs along the facade, z into the
 // building. Reject a shaft or suite if any exterior or courtyard edge

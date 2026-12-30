@@ -1,8 +1,8 @@
-import {approachPlanting} from '../../../../../berkeley/sproulBotany.js';
-import {doeTerracePlanting} from '../../../../../berkeley/doeTerracePlanting.js';
+import {approachPlanting} from '../../../districts/sproulBotany.js';
+import {doeTerracePlanting} from '../../../districts/doeTerracePlanting.js';
 import {bayShrub,gardenShrubs} from '../../../ecology/plantIdentity.js';
-import {besideDurantPlant} from '../../../../../berkeley/durantGarden.js';
-import {crownRadius,treeHeight as heights} from '../../../../../berkeley/crown.js';
+import {besideDurantPlant} from '../../../districts/durantGarden.js';
+import {crownRadius,treeHeight as heights} from '../../../districts/crown.js';
 
 // Share the already baked survey mask with park interactables. The street
 // service and landscape share the footprint lookup even when the tower

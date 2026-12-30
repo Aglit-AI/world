@@ -5,7 +5,7 @@ import numpy as np
 from scipy import ndimage as nd
 from scipy.spatial import Delaunay,cKDTree
 import shapely as sh
-out=Path(__file__).resolve().parents[1]/'src'/'berkeley'
+out=Path(__file__).resolve().parents[1]/'src'/'worlds'/'earth'/'districts'
 a=np.load(sys.argv[1],mmap_mode='r')
 data=json.loads((out/'campus.json').read_text())
 terrain=np.full((161,171),np.inf,dtype='f')

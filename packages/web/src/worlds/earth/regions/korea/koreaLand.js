@@ -41,7 +41,7 @@ export async function koreaLand(i,j){
   }
   if(visitorTiles.has(id)){
     try{
-      const source=await import('../../../../berkeley/koreaCover/visitorAreas.js');
+      const source=await import('../../districts/koreaCover/visitorAreas.js');
       const detailed=await unpack(source.default[id]);
       if(detailed)return detailed;
     }catch{/* Retain the coarser regional coverage. */}

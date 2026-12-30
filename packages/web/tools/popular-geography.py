@@ -96,7 +96,7 @@ def collect(job):
 # The checked-in index is the coverage ledger. Stable hash-named packs need
 # no rewrite when a stop is added elsewhere. Never prune old release data here.
 def existing(root):
-    index=root/'src/berkeley/popularGeographyIndex.js'
+    index=root/'src/worlds/earth/districts/popularGeographyIndex.js'
     old=index.read_text() if index.exists() else ''
     packs,cells=[json.loads(line.split('=',1)[1].rstrip(';')) for line in old.splitlines()
                  if line.startswith(('export const packs=','export const cells='))] if old else ([],{})
@@ -163,7 +163,7 @@ def groups(keys,cache,packs,rows,save):
 # A new arrival can fall on an already covered neighboring tile. Promote the
 # existing bytes locally, including valid empty layers, before consulting archives.
 def reuse_neighbors(root,tiles,cache,cells):
-    base=root/'src/berkeley'
+    base=root/'src/worlds/earth/districts'
     def index(name):
         folder=root/'src/worlds/earth/geography' if name=='terrainLayers' else base
         source=(folder/(name+'.js')).read_text()
@@ -195,7 +195,7 @@ def reuse_neighbors(root,tiles,cache,cells):
                 start+=size
 
 def publish_neighbors(root,keys,cache):
-    index=root/'src/berkeley/streetNeighbors.js'
+    index=root/'src/worlds/earth/districts/streetNeighbors.js'
     old=index.read_text()
     data=json.loads(old.split('const streetNeighbors=')[1].split(';')[0])
     missing=keys-set(data['cells'])

@@ -1,19 +1,19 @@
 // Dev serves immutable snapshots. Follow the published revision chain so a
 // CSS or model update cannot mask a simultaneous gameplay change.
 import {shimmer} from './worldShimmer.js';
-import {drawingEntries,installDrawings} from './berkeley/previewParts.js';
-const poolFile='berkeley/memorialPool.js',seatFile='berkeley/poolSeats.js';
+import {drawingEntries,installDrawings} from './worlds/earth/districts/previewParts.js';
+const poolFile='worlds/earth/districts/memorialPool.js',seatFile='worlds/earth/districts/poolSeats.js';
 const renderers=new Map([
   ['src/worlds/earth/streets/streetPilot.js','worlds/earth/streets/streetPilot.js'],
   ['src/'+poolFile,poolFile],
   ['src/'+seatFile,seatFile],
   ['src/worlds/earth/water/waterDetail.js',poolFile],
   ['src/worlds/earth/streets/roadside.js','worlds/earth/streets/roadside.js'],
-  ['src/berkeley/streetNames.js','worlds/earth/streets/roadside.js'],
+  ['src/worlds/earth/districts/streetNames.js','worlds/earth/streets/roadside.js'],
   ['src/worlds/earth/streets/streetRegions.js','worlds/earth/streets/roadside.js'],
   ['src/buildings/architecture/facadeAppearance.js','buildings/architecture/facadeAppearance.js'],
   ['src/worlds/earth/ecology/plants.js','worlds/earth/ecology/plants.js'],
-  ['src/berkeley/crown.js','worlds/earth/ecology/plants.js']
+  ['src/worlds/earth/districts/crown.js','worlds/earth/ecology/plants.js']
 ]);
 async function changes(from,to,readOnly=false){
   const response=await fetch('/dev/log',{cache:'no-store',...(readOnly?{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'}:{}),signal:AbortSignal.timeout(5000)});
@@ -53,7 +53,7 @@ async function style(file,url,bounded=false){
   return true;
 }
 
-const modelFile='src/berkeley/fieldModelVersion.json';
+const modelFile='src/worlds/earth/districts/fieldModelVersion.json';
 async function readModelVersion(id){
   const response=await fetch('/v/'+id+'/'+modelFile,{signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw Error('Missing field model version');
@@ -63,13 +63,13 @@ async function readModelVersion(id){
 }
 
 const reviewed=new Map([
-  ['berkeley/reviewed/arcade.js','arcade'],
-  ['berkeley/reviewed/latimer.js','architecture'],
-  ['berkeley/reviewed/pavilions.js','sculpt']
+  ['worlds/earth/districts/reviewed/arcade.js','arcade'],
+  ['worlds/earth/districts/reviewed/latimer.js','architecture'],
+  ['worlds/earth/districts/reviewed/pavilions.js','sculpt']
 ]);
 const rooms=new Map([
-  ['berkeley/cafeRoom.js','cafeRoom'],
-  ['berkeley/inferredRoom.js','inferredRoom']
+  ['worlds/earth/districts/cafeRoom.js','cafeRoom'],
+  ['worlds/earth/districts/inferredRoom.js','inferredRoom']
 ]);
 for(const file of [...reviewed.keys(),...rooms.keys()])renderers.set('src/'+file,file);
 
@@ -137,7 +137,7 @@ async function swap(files,id,state){
           state.fieldModel=version;
           changed.push('NN '+version.slice(0,8));
         }
-      }else if(file==='src/berkeley/generatedFacades.json'){
+      }else if(file==='src/worlds/earth/districts/generatedFacades.json'){
         changed.push('façade data'); // liveFacades owns the poll
       }else if(renderers.has(file)){
         const entry=renderers.get(file);

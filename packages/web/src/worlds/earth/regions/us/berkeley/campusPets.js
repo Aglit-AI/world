@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {dogs} from '../../../../../journal/animalScale.js';
 import {journalName} from '../../../../../journal/animalIdentity.js';
-import {dogShape} from '../../../../../berkeley/dogShape.js';
+import {dogShape} from '../../../districts/dogShape.js';
 import {batch,sculpt} from './campusWildlife.js';
 import {wildlifeModel,wildlifeMotion} from '../../../ecology/wildlifeModels.js';
 

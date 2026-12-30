@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {departureDelay} from '../../../berkeley/calendar.js';
-import {carriage} from '../../../berkeley/carriage.js';
+import {departureDelay} from '../districts/calendar.js';
+import {carriage} from '../districts/carriage.js';
 
 // Rail height is shared by the built track and each bogie. Blend the deck
 // into its abutments, including short spans where a full viaduct won't fit.

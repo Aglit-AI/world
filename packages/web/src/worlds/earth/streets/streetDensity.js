@@ -1,8 +1,8 @@
-import {serviceDate} from '../../../berkeley/calendar.js';
+import {serviceDate} from '../districts/calendar.js';
 import {national,centres} from './streetPopulation.js';
 import {roadLocation} from './traffic/trafficWorld.js';
-import {localTime,trafficPeriod} from '../../../berkeley/trafficCounts.js';
-import {artistPlaces,reviewedPlaces} from '../../../berkeley/tierZeroPlaces.js';
+import {localTime,trafficPeriod} from '../districts/trafficCounts.js';
+import {artistPlaces,reviewedPlaces} from '../districts/tierZeroPlaces.js';
 
 // Settlement size is a proxy for activity. Use the strongest nearby centre,
 // never add overlapping municipal populations. Distances are in kilometres.

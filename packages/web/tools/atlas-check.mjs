@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {suggestions,geography,districtHit,resolveDistrict,parseRows,describe} from '../src/berkeley/placeGuide.js';
+import {suggestions,geography,districtHit,resolveDistrict,parseRows,describe} from '../src/worlds/earth/districts/placeGuide.js';
 const [mission]=suggestions('La Mision');
 assert.equal(mission.name,'Mission District, San Francisco');
 assert.equal(suggestions('The Mission')[0],mission);
@@ -11,7 +11,7 @@ assert.equal(geography({}).summary,'');
 assert.equal(geography({city:'Paris',district:'Montmartre',state:'Île-de-France',countrycode:'FR'}).summary,
   'Located in Montmartre, Paris.');
 const rows=JSON.parse(readFileSync(new URL('../assets/atlas/5391959.es.json',import.meta.url),'utf8'));
-assert.ok(readFileSync(new URL('../src/berkeley/atlasNames.js',import.meta.url)).length<=30*1024);
+assert.ok(readFileSync(new URL('../src/worlds/earth/districts/atlasNames.js',import.meta.url)).length<=30*1024);
 for(const missing of ['',' = ']){
   const row=[...rows[0]];
   row[2]=row[4]=missing;
@@ -43,9 +43,9 @@ try{
   await describe(item,signal,()=>assert.fail('district prose on map'));
   await describe({name:'Dropped pin',loc:[48.89,2.34]},signal,()=>assert.fail('pin prose'));
   await describe({name:'OpenAI',loc:[37.769799,-122.388983]},signal,v=>text=v);
-  assert.match(text,/Third Street/);
+  assert.match(text,/Pierpoint Lane.*Orbital/);
   assert.equal(calls.length,0);
-  const {arrivalArea,arrivalFact}=await import('../src/berkeley/placeGuide.js');
+  const {arrivalArea,arrivalFact}=await import('../src/worlds/earth/districts/placeGuide.js');
   const point={lat:loc[1],lon:loc[0]};
   const area=arrivalArea('SF','The Mission',point);
   assert.equal(area.id,arrivalArea('San Francisco','La Misión',point).id);

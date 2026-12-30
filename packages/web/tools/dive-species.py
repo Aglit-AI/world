@@ -9,7 +9,7 @@ from pathlib import Path
 
 archive = zipfile.ZipFile(sys.argv[1])
 root = Path('assets/species')
-dives = Path('src/berkeley/dives')
+dives = Path('src/worlds/earth/districts/dives')
 
 def rows(name):
     with archive.open(name+'.csv') as f:

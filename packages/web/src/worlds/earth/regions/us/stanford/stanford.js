@@ -1,15 +1,15 @@
 import {stanfordOval} from './stanfordOval.js';
-import {bindVisitSlab} from '../../../../../berkeley/terrain.js';
+import {bindVisitSlab} from '../../../districts/terrain.js';
 import {addBench} from '../../../benches.js';
 import {quadElevation,sideClerestory} from './stanfordGlass.js';
-import {cantor} from '../../../../../berkeley/cantorLobby.js';
-export {cantorFront} from '../../../../../berkeley/cantorLobby.js';
+import {cantor} from '../../../districts/cantorLobby.js';
+export {cantorFront} from '../../../districts/cantorLobby.js';
 import {box as contact,round as circleContact} from '../../../../../mechanics/climb/solids.js';
 import {t} from '../../../../../i18n.js';
 import {surface} from '../berkeley/campusMasonry.js';
 import {G} from '../../../../../core.js';
-import {installLifts,liftMounts} from '../../../../../berkeley/libraryLifts.js';
-import {handmade} from '../../../../../berkeley/handmade.js';
+import {installLifts,liftMounts} from '../../../districts/libraryLifts.js';
+import {handmade} from '../../../districts/handmade.js';
 // Stanford Main Quad, matched against the streamed building outlines.
 // Facade proportions and materials from Stanford's architectural history:
 // https://orsl.stanford.edu/memorial-church-history

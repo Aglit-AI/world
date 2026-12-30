@@ -1,9 +1,9 @@
 // Private bulk drafts. One z14 tile per atlas anchor. No writes to the live registry.
 import {musicCities} from '../src/audio/musicCities.js';
-import {popularAreas} from '../src/berkeley/popularAreas.js';
+import {popularAreas} from '../src/worlds/earth/districts/popularAreas.js';
 import {projection,N} from '../src/worlds/earth/geography/projection.js';
-import {decodeTile} from '../src/berkeley/vector.js';
-import {stockPlan} from '../src/berkeley/stockPlan.js';
+import {decodeTile} from '../src/worlds/earth/districts/vector.js';
+import {stockPlan} from '../src/worlds/earth/districts/stockPlan.js';
 import {mkdirSync,writeFileSync,renameSync,existsSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';

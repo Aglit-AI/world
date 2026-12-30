@@ -145,7 +145,7 @@ export function arrivalChat(game, line) {
     const space = real === game.sys.space;
     if (!space && !guide) {
       if (!loading && real.city) {
-        loading = import('../berkeley/placeGuide.js').then(module => { guide = module; })
+        loading = import('../worlds/earth/districts/placeGuide.js').then(module => { guide = module; })
           .catch(() => { loading = null; next = performance.now() + 30000; });
       }
       return;

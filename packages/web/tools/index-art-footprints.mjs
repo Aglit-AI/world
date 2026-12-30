@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {outdoorArt,attachedStops} from '../src/berkeley/outdoorArt.js';
+import {outdoorArt,attachedStops} from '../src/worlds/earth/districts/outdoorArt.js';
 const dir=process.argv[2]||fileURLToPath(new URL('../assets/art-index/',import.meta.url));
 const read=k=>JSON.parse(readFileSync(join(dir,k+'.json'),'utf8'));
 const catalog=read('directory'),draws=new Map(),rows=[],seen=new Set();
@@ -33,7 +33,7 @@ for(let i=0;i<Math.ceil(catalog.total/catalog.chunk);i++){
   const page=read((revision?'rev-'+revision+'/':catalog.folder||'')+'p'+i);
   for(const [id,work] of page){
     const kind=work.model;
-    if(!draws.has(kind))draws.set(kind,(await import('../src/berkeley/'+kind+'Models.js'))[kind]);
+    if(!draws.has(kind))draws.set(kind,(await import('../src/worlds/earth/districts/'+kind+'Models.js'))[kind]);
     insert(id,work.center,outline(draws.get(kind),id,work));
   }
   if(i%10===9)console.log(rows.length,'regional outlines');

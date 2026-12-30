@@ -42,7 +42,7 @@ Every frame can wear both trouser cuts and both skirt cuts. Choosing a different
 2. `src/characters/wardrobe/designer.js` owns the preview, shuffle pools and up to 60 undo steps. `fittingRoom.js` and `mirrorView.js` reuse the designer and the game renderer in play. The editor batches slider updates to one preview per frame.
 3. `src/characters/wardrobe/look.js` defines allowed values. `cleanLook` validates saved and shared fields. `lookKey` includes the hem so a length-only change invalidates the previous garment. The separate packed-design format has its own validator.
 4. `src/characters/wardrobe/state.js` keeps the look with the hero and requests a save. `share.js` sends changes in the fit message and `relay.js` validates them with the same catalog. Update clients and the relay together when introducing a field. An older validator can discard an unknown field.
-5. `src/characters/wardrobe/paint.js` reuses the mesh when possible. `src/characters/human.js` builds the chosen pieces, colors and accessories, then fits the skeleton to its frame. `src/characters/line/copy.js` gives each copy independent bones. `src/berkeley/studentLooks.js` assigns campus outfits and `src/worlds/dwamptopia/settlements/villagers.js` translates them into the same pattern.
+5. `src/characters/wardrobe/paint.js` reuses the mesh when possible. `src/characters/human.js` builds the chosen pieces, colors and accessories, then fits the skeleton to its frame. `src/characters/line/copy.js` gives each copy independent bones. `src/worlds/earth/districts/studentLooks.js` assigns campus outfits and `src/worlds/dwamptopia/settlements/villagers.js` translates them into the same pattern.
 
 For example, this partial look specifies a mid-calf pleated skirt in indigo. Use the stable values below in saved data, even when the labels are translated.
 
@@ -75,7 +75,7 @@ For example, this partial look specifies a mid-calf pleated skirt in indigo. Use
 
 **Performance.** The model pack is about 7.9 MiB before HTTP compression. Geometry blocks inflate on first use and share a texture atlas. Mobile and distance settings reduce selected hair, skin and face geometry. Effects share the avatar mesh and honor reduced motion. The in-world shader uses the campus lighting palette. A standalone preview can look different.
 
-**Animation and interactions.** The wave lives in `src/characters/greeting.js`, with pose integration and climb contacts in `src/characters/vrmhero.js`. Avoid adding a second arm solver for the same greeting. For Lucas, follow `src/characters/wardrobe/guide.js`, `src/berkeley/real.js`, `src/berkeley/neighborhood.js` and `src/worlds/dwamptopia/adventure/quests.js`. Slackline contact, visible sag and student recovery span `src/berkeley/slackline.js`, `esplanade.js`, `students.js` and `src/characters/player.js`.
+**Animation and interactions.** The wave lives in `src/characters/greeting.js`, with pose integration and climb contacts in `src/characters/vrmhero.js`. Avoid adding a second arm solver for the same greeting. For Lucas, follow `src/characters/wardrobe/guide.js`, `src/worlds/earth/districts/real.js`, `src/worlds/earth/districts/neighborhood.js` and `src/worlds/dwamptopia/adventure/quests.js`. Slackline contact, visible sag and student recovery span `src/worlds/earth/districts/slackline.js`, `esplanade.js`, `students.js` and `src/characters/player.js`.
 
 ## Extending the wardrobe
 

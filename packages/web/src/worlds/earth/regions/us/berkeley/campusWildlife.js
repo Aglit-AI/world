@@ -2,7 +2,7 @@ import * as T from 'three';
 import {conditions} from '../../../../../wildlife/activity.js';
 import {G,hash2,makeRng} from '../../../../../core.js';
 import {compactGraphics} from '../../../../../rendering/quality/index.js';
-import {channel} from '../../../../../berkeley/creeks.js';
+import {channel} from '../../../districts/creeks.js';
 import {foxLawns} from './campusResidents.js';
 
 // Shared indexed rings for fur, shells, whiskers and fins. Part numbers

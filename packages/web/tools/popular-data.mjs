@@ -2,7 +2,7 @@
 // Only the explicit, rotated local doorway contract is interpreted here.
 import {readFileSync,renameSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
-const root=new URL('../src/berkeley/',import.meta.url);
+const root=new URL('../src/worlds/earth/districts/',import.meta.url);
 const read=file=>readFileSync(new URL(file,root),'utf8');
 // Use the same local axes and primary opening as machuPicchuEnclosure.
 function terrace(id,s){
@@ -148,7 +148,7 @@ export function popularData(tiles,write=false){
   return {visits,art,unresolved};
 }
 if(import.meta.main){
-  const {visitTiles}=await import('../src/berkeley/visitIndex.js');
+  const {visitTiles}=await import('../src/worlds/earth/districts/visitIndex.js');
   const {visits,art,unresolved}=popularData(visitTiles,true);
   console.log({visits:visits.length,art:art.length,unresolved:unresolved.length});
 }

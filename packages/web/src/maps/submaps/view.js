@@ -49,7 +49,7 @@ export async function showPlans(host,position,signal){
       back.onclick=()=>{
         release?.();choice.value='site';panel.replaceChildren(bar,canvas,notice,credit);draw();
       };
-      Promise.all([import('../indoorMap.js'),import('../../berkeley/libraryPlans.js')]).then(([ui,library])=>{
+      Promise.all([import('../indoorMap.js'),import('../../worlds/earth/districts/libraryPlans.js')]).then(([ui,library])=>{
         if(!signal.aborted&&target.isConnected){
           release=ui.indoorMap(target,{plans:library.plans,id:'1',name:b.name,focus:morrison?'Morrison Library':null});
           signal.addEventListener('abort',release,{once:true});
