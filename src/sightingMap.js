@@ -130,8 +130,9 @@ export function observationLayer(view,side,data,center,travel){
     }
     // Preserve an explicitly chosen cell. For ordinary opens prefer places
     // with a supported encounter over an isolated, historical-only report.
-    const eligible=places.filter(p=>p.bits!==16);
-    const first=firstArea(eligible.length&&data.preferredArea?.code==null?eligible:places,data.preferredArea);
+    const eligible=places.filter(p=>p.bits!==16&&!p.reportOnly);
+    const selected=data.preferredArea?.code!=null||data.preferredArea?.key!=null;
+    const first=firstArea(eligible.length&&!selected?eligible:places,data.preferredArea);
     if(first!==places[0])places=[first,...places.filter(p=>p!==first)];
     data.places=places;
     const layer=document.createElement('div'),buttons=document.createElement('div'),credit=document.createElement('a');
@@ -248,14 +249,14 @@ export function observationLayer(view,side,data,center,travel){
       const provider=place.bits===16?t('heat.report','GBIF · Report only'):place.bits===8?'GBIF':
         ['','GBIF','OBIS','GBIF + OBIS','OBIS speciesgrids'][place.bits||0];
       const caption=place.habitat?t('dive.habitatArea','Simulated habitat in World. This area does not identify a wild sighting.'):place.dive?t('dive.possible','OBIS · Simulated dive area based on regional reports. Encounters vary by visit.'):provider?provider+' · '+legend:legend;
-      note.textContent=place.point?t('geo.customHint','Custom destination. This pin does not represent a species report.'):caption;
+      note.textContent=place.reportOnly?t('heat.only','Reported here. No confirmed spawn.'):place.point?t('geo.customHint','Custom destination. This pin does not represent a species report.'):caption;
       landing=travel.destination(place);
       if(place.point)landing.point=true;
-      if(place.bits===16)landing.reportOnly=true;
+      if(place.reportOnly||place.bits===16)landing.reportOnly=true;
       review.textContent=t('guide.travelPreview','Preview travel to {name}',{name:landing.name});
       if(startWorld)worldwide();
       else center(place,!initial);
-      if(!place.key||place.birdCell!=null)return;
+      if(place.reportOnly||!place.key||place.birdCell!=null)return;
       import('./wildlife/timing.js').then(({timing})=>timing(place.key,data.scientific,request.signal)).then(hint=>{
         if(abort.signal.aborted||request.signal.aborted||!hint)return;
         const peak=[hint.period,hint.months].filter(Boolean).join(' · ');
@@ -267,7 +268,7 @@ export function observationLayer(view,side,data,center,travel){
     credit.textContent=t('guide.locationSource','Area records from iNaturalist and local surveys');
     info.append(pager.root,buttons);
     citation('Natural Earth · 1:110m','https://www.naturalearthdata.com/');
-    if(places.some(p=>!p.dive&&!p.bits&&!p.habitat&&p.birdCell==null))info.append(credit);
+    if(places.some(p=>p.reportOnly||!p.dive&&!p.bits&&!p.habitat&&p.birdCell==null))info.append(credit);
     if(places.some(p=>p.dive))citation('OBIS','https://obis.org/');
     function citation(title,href){
       const a=document.createElement('a');

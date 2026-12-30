@@ -3,6 +3,8 @@
 // The conversation service imports this plain data without loading Three.
 import {t,locale} from '../i18n.js';
 const campusHosts={
+  white_rina:['farmWalk','Encuadernadora','¿Me sujetas esta punta? Si se moja, la tinta se corre.'],
+  broad_tomas:['royceWalk','Estudiante de escultura','Mira por aquí. ¿Cuánto cielo cabe en el hueco?'],
   quad_luz:['farmWalk','Guía de bienvenida','¿Primera vez en Stanford? Con una vuelta te lo enseño.'],
   quad_otto:['farmWalk','Dibujante','Otra vez me he quedado sin lápiz dorado.'],
   quad_imani:['farmWalk','Cronista de la promoción','¿Qué guardarías en una cápsula del tiempo?'],
@@ -126,7 +128,84 @@ function townsendArrival(people){
   const regulars=people.filter(p=>!p.id.startsWith('scaleai_crew_'));
   return regulars.concat(townsendTeam[0],townsendTeam[first],townsendTeam[first+1]);
 }
+// Fictional street conversations. Routes use the public east sidewalk,
+// with the existing short-arc obstruction checks and shared rig limit.
+function thirdWalk(id,name,offset,color,message,phase=1){
+  return {...guide('third_'+id,name,t('third.walker','Neighbor'),-.45,offset,'S',1.65+phase*.022,
+    ['#bd7657','#855039','#edb58d'][phase%3],['bun','messy','short'][phase%3],
+    '#39302e',color,[phase%2?'satchel':'backpack'],message),walk:[8,.53,1.06,phase]};
+}
 export const visitorGroups=[
+  ...[
+    [37.768182,-122.3890658,"Chase Center","Dara","Finn","Zia"],
+    [37.7666639,-122.388884,"16th Street","Val","Ira","Rae"],
+    [37.765496,-122.3888045,"Bayfront","Joe","Yael","Lila"],
+    [37.7642384,-122.3886908,"Mariposa","Pia","Amir","Dee"],
+    [37.7628011,-122.3885772,"18th Street","Paz","Ali","Cal"],
+    [37.7615524,-122.3885204,"Dogpatch","Joan","Gem","Bo"],
+    [37.7603846,-122.3884068,"20th Street","Gus","Rose","Mo"]
+  ].map(([lat,lon,place,a,b,c],i)=>({place,lat,lon,thirdStreet:true,localOnly:true,people:[
+    thirdWalk(i+'a',a,-12,'#347564',t('third.train','I take the T down Third Street. Get off at 20th for the bakery.'),2),
+    thirdWalk(i+'b',b,3,'#ae5c35',t('third.bread','I always mean to save half my croissant for later. I never manage it.'),4),
+    thirdWalk(i+'c',c,-6,'#465f8d',t('third.walk','I like walking north to see the blue sculpture by Pierpoint Lane.'),6)
+  ]})),
+  // Fictional artisans. Keep each post attached to a mounted shop floor.
+  {place:'Letterform Archive',building:'sf-letterform-archive',lat:37.760094,lon:-122.3884054,thirdStreet:true,localOnly:true,people:[
+    {...guide('dogpatch_jai','Jai',t('dog.cook','Café cook'),1.52,7.97,'M',1.73,'#935c40','messy','#2b2621','#386444',[],
+      t('dog.jai','I like to try new juice blends here before they go on the catering menu. A little ginger goes a long way.')),
+      officePost:true,floorId:'G',floorBuilding:'sf-plant-dogpatch'},
+    {...guide('dogpatch_vale','Vale',t('dog.merchant','Shopkeeper'),-1.12,7.97,'F',1.65,'#e2b18b','ponytail','#60392b','#633842',['glasses'],
+      t('dog.vale','When I build a board, I start with the cheese and work outward. Crisp fruit is my favorite part.')),
+      officePost:true,floorId:'G',floorBuilding:'sf-domaine'},
+    {...guide('dogpatch_una','Una',t('dog.guide','Gallery guide'),-4.85,5.99,'F',1.69,'#9c6551','bun','#23212b','#873b38',['glasses'],
+      t('dog.una','Look for the Muni display in the Reading Room. I collect old transfers because the lettering tells me where I was living when I got them.')),
+      officePost:true,floorId:'4R',floorBuilding:'sf-letterform-archive'},
+    {...guide('dogpatch_dev','Dev',t('dog.host','Lobby attendant'),-4.75,5.48,'M',1.78,'#a27050','short','#28242c','#37585d',[],
+      t('dog.dev','Take the elevator to 4R for Letterform Archive. The glass awning marks our visitor entrance at 2325.')),
+      officePost:true,floorId:'G',floorBuilding:'sf-letterform-archive'},
+    thirdWalk('remy','Remy',-8,'#a45731',t('dog.remy','I sketch a different letter on my walk every day. Today I’m looking for a good ampersand.'),2)
+  ]},
+  {place:'Neighbor Bakehouse',lat:37.7596,lon:-122.3882818,thirdStreet:true,localOnly:true,people:[
+    {...guide('dogpatch_ade','Ade',t('dog.barber','Barber'),-.6,11.03,'M',1.84,'#744230','short','#201d21','#323a41',['glasses'],
+      t('dog.ade','The light by the front window changes all day. I turn the chair to check the edges from both sides.')),
+      officePost:true,floorId:'G',floorBuilding:'sf-blendsville'},
+    {...guide('neighbor_luz','Luz',t('third.baker','Baker'),1.3,7.71,'F',1.67,'#b67955','bun','#302421','#f3e5cc',[],
+      t('third.fold','Every fold puts another layer of butter between the dough. That’s how we get the flaky edges.')),
+      officePost:true,floorId:'G',floorBuilding:'sf-neighbor-bakehouse'},
+    thirdWalk('kori','Kori',-11,'#47705b',t('third.bread','I always mean to save half my croissant for later. I never manage it.'),3),
+    guide('neighbor_arthur','Arthur',t('third.guest','Visitor'),2,2,'M',1.8,'#d59171','short','#422c26','#905638',['glasses'],
+      t('third.line','I’m picking up pastries for the whole team. The savory ones always go first.'))
+  ]},
+  {place:'Delhi · Ahinsa Sthal',lat:28.52074930,lon:77.19022357,people:[
+    {...guide('ahinsaJai_guide','Jai',t('ahinsaJai.role',"Sculpture student"),0,0,'M',1.73,'#975738','short','#33241a','#8e4030',[]),
+      facing:1.74,trim:'#e7a952',line:[t('ahinsaJai.line',"See how the hands rest in the lap? Up close you can follow the line from one elbow to the other."),t('ahinsaJai.detail',"Mahavira, the twenty-fourth Tirthankara of Jainism. The figure was carved in Karkala from granite. The stillness of that pose reminds me of ahimsa, the practice of nonviolence.")],
+      replies:[{key:'more',text:t('ahinsaJai.ask',"Who is seated here?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Mehrauli Rose Garden',lat:28.52203685,lon:77.18847157,people:[
+    {...guide('roseIra_guide','Ira',t('roseIra.role',"Rose gardener"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-0.21,trim:'#e7a952',line:[t('roseIra.line',"Follow the clipped edges. Even when the roses rest, you can read the whole pattern in green."),t('roseIra.detail',"I can tend each row without stepping on the roots. Beyond the beds, the old boating lake once linked this garden with a dining room and a boathouse.")],
+      replies:[{key:'more',text:t('roseIra.ask',"Why leave these paths?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Chaumukha Darwaza',lat:28.52338856,lon:77.18742166,people:[
+    {...guide('gateRitu_guide','Ritu',t('gateRitu.role',"Stone carver"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:0.17,trim:'#e7a952',line:[t('gateRitu.line',"Stand on the grid cut into the paving. How many arches can you see if you turn all the way around?"),t('gateRitu.detail',"One opens on each side. That’s how the gateway got its name. Look at the broad foot of each wall. Much of the masonry here dates to the Tughlaq period.")],
+      replies:[{key:'more',text:t('gateRitu.ask',"Why four arches?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Metcalfe Guest House',lat:28.52294571,lon:77.18633442,people:[
+    {...guide('guestPia_guide','Pia',t('guestPia.role',"Exhibition designer"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:0.15,trim:'#e7a952',line:[t('guestPia.line',"Look for the fireplace inside. It tells you something about this building that the five galleries might hide."),t('guestPia.detail',"This was the north gateway of a garden. Thomas Metcalfe turned it into a guest house. The fireplace survived, even as the rooms became galleries.")],
+      replies:[{key:'more',text:t('guestPia.ask',"What was here first?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Metcalfe Boat House',lat:28.52250826,lon:77.18744118,people:[
+    {...guide('dilBoat_guide','Sana',t('dilBoat.role',"Park interpreter"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-1.41,trim:'#e7a952',line:[t('dilBoat.line',"Follow the middle arch with your eyes. You can see the lake straight through a building that began as a tomb."),t('dilBoat.detail',"Thomas Metcalfe turned this Lodi-era tomb into a boat house. The little arches at the waterline held up a carriageway. They were buried in silt before the lake was restored.")],
+      replies:[{key:'more',text:t('dilBoat.ask',"Who changed it?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Mehrauli Garden Tombs',lat:28.52095170,lon:77.18331230,people:[
+    {...guide('gardenTombs_guide','Farah',t('gardenTombs.role',"Conservation architect"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:0.26,trim:'#e7a952',line:[t('gardenTombs.line',"Look above the three arches. That blue line marks the edge of the old sandstone overhang. The grey brackets below carried its weight."),t('gardenTombs.detail',"The records leave the name blank. We know more about the builders’ work. They spanned a square chamber with a dome that rises twelve metres above the floor.")],
+      replies:[{key:'more',text:t('gardenTombs.ask',"Whose tomb is it?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
   {place:'Delhi · Rajon ki Baoli',lat:28.52037538,lon:77.18326120,people:[
     {...guide('rajonMira_guide','Mira',t('rajonMira.role',"Architecture student"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
       facing:-2.73,trim:'#e7a952',line:[t('rajonMira.line',"Count the posts under that little dome. Twelve of them carry the canopy, but the drum above has sixteen sides."),t('rajonMira.detail',"The grave has no inscription. A stone on the south side dates the pavilion to 1506, but it doesn’t give us the person’s name.")],
@@ -755,6 +834,12 @@ export const visitorGroups=[
   // https://quake06.stanford.edu/4-repair-monuments
   // https://news.stanford.edu/stories/2016/06/stanford-class-2016-box
   // Walking route inspiration https://www.reddit.com/r/stanford/comments/1da65ku
+  // White Plaza, clear of the curved seats and the bookstore approach.
+  {place:'White Plaza, Stanford',lat:37.42496278,lon:-122.16937959,people:[
+    {...guide('white_rina','Rina','Bookbinder',-2.68,10.3,'F',1.62,'#bb8059','bun','#302623','#af4d32',['glasses','satchel'],
+      'Hold this corner for me? One splash and the ink runs.'),
+      reference:'https://news.stanford.edu/stories/2022/01/sculptor-aristides-aris-demetrios-maker-memclaw-dies-89',facing:2.89}
+  ]},
   {place:'Main Quad by Memorial Church, Stanford',lat:37.427487,lon:-122.170262,people:[
     guide('quad_luz','Luz','First-week guide',-5,-4,'F',1.66,'#b67551','ponytail','#462742','#a82c43',['backpack'],
       'First time on the Farm? I’ve got the short tour down to one spin.',
@@ -805,7 +890,8 @@ export const visitorGroups=[
       'I start with the crossing stripes. The signs can wait.'),sketch:true}
   ]},
   // Tibo belongs to the OpenAI office approach on Third Street.
-  {place:'1455 Third Street by Ichiren-Bozu',lat:37.769812,lon:-122.389185,localOnly:true,people:[
+  {place:'1455 Third Street by Ichiren-Bozu',lat:37.769812,lon:-122.389185,localOnly:true,thirdStreet:true,people:[
+    thirdWalk('eri','Eri',-6,'#975372',t('third.walk','I like walking north to see the blue sculpture by Pierpoint Lane.'),4),
     guide('plaza_tibo','Tibo',t('third.guide','Third Street guide'),3.85,-2.62,'M',1.74,'#ffe5d4','messy','#3c3142','#18746f',['satchel'],
       t('third.t0','Should I reset quota today? I was going to flip a coin, but I’ve hit my daily limit.'),
       t('third.t1','When I think about leadership, I think of three things OpenAI looks for in its people. Share a mission, aim high, and stay humble enough to change your mind.'),
@@ -820,22 +906,41 @@ export const visitorGroups=[
       t('third.j3','The last two are resilience and adaptability. I make a plan for what could go wrong, then change it when I learn a better way.'),
       t('third.j4','My rule is simple. If we’re making something for the class, the whole class gets to help decide what’s worth making.')),
     ...[
-      guide('pierpoint_noor','Noor',t('third.host','Lobby host'),-2.18,5.98,'F',1.7,'#bb7f5b','bun','#342535','#30625f',['glasses'],
+      guide('pierpoint_noor','Noor',t('third.host','OpenAI · Workplace team'),-2.18,5.98,'F',1.7,'#bb7f5b','bun','#342535','#30625f',['glasses'],
         t('third.noor','Welcome! I like to walk people to their first meeting. A familiar face means more to me than a perfect map.')),
-      guide('pierpoint_elio','Elio',t('third.host','Lobby host'),-7.45,5.98,'M',1.82,'#804b35','short','#28242c','#30415b',[],
+      guide('pierpoint_elio','Elio',t('third.host','OpenAI · Workplace team'),-7.45,5.98,'M',1.82,'#804b35','short','#28242c','#30415b',[],
         t('third.elio','The two lifts are behind us. I take the stairs when I can. A few quiet minutes help me think.')),
-      guide('pierpoint_rin','Rin',t('third.host','Lobby host'),2.65,5.98,'F',1.61,'#f3c6a3','short','#372736','#705078',['glasses'],
+      guide('pierpoint_rin','Rin',t('third.host','OpenAI · Workplace team'),2.65,5.98,'F',1.61,'#f3c6a3','short','#372736','#705078',['glasses'],
         t('third.rin','I ask people how to say their name before I print a badge. I want to get it right when I welcome them back.')),
       guide('pierpoint_ada','Ada',t('third.guest','Visitor'),-7.48,3.84,'F',1.75,'#d49570','long','#783f31','#b85c37',['satchel'],
         t('third.ada','I always pick the seats by the glass upstairs. I love seeing the whole lobby from my breakfast table.')),
-      guide('pierpoint_sol','Sol',t('third.guest','Visitor'),2.51,3.72,'M',1.76,'#c78c61','messy','#322b38','#4776a0',['backpack'],
-        t('third.sol','I came for the workshop. I learn best when I can take something apart and put it back together.')),
-      guide('pierpoint_kit','Kit',t('third.guest','Visitor'),-2.34,2.75,'S',1.64,'#eed0b7','spiky','#5a4144','#8d4635',['backpack'],
-        t('third.kit','I’m saving a seat for my teammate. We do our best thinking over a slice of pizza.'))
+      guide('pierpoint_sol','Sol',t('third.engineer','OpenAI · Software engineer'),2.51,3.72,'M',1.76,'#c78c61','messy','#322b38','#4776a0',['backpack'],
+        t('third.sol','I build tools for our engineers. I like pairing with a new teammate because they notice every confusing step I’ve learned to skip.')),
+      guide('pierpoint_kit','Kit',t('third.design','OpenAI · Product designer'),-2.34,2.75,'S',1.64,'#eed0b7','spiky','#5a4144','#8d4635',['backpack'],
+        t('third.kit','I draw a few versions on paper before we build anything. I want people to feel free to cross things out, even if it’s my favorite idea.'))
     ].map(p=>({...p,officePost:true,floorBuilding:'sf-third-1455',floorId:'G'}))
+  ]},
+  {place:'1515 Third Street',lat:37.769031916,lon:-122.389101241,localOnly:true,thirdStreet:true,people:[
+    thirdWalk('samir','Samir',-13,'#967443',t('third.train','I take the T down Third Street. Get off at 20th for the bakery.'),3),
+    thirdWalk('teo','Teo',2,'#345573',t('third.bread','I always mean to save half my croissant for later. I never manage it.'),5),
+    thirdWalk('lara','Lara',-28,'#8a4e36',t('third.walk','I like walking north to see the blue sculpture by Pierpoint Lane.'),1),
+    ...[
+      guide('pierpoint_mae','Mae',t('third.host','OpenAI · Workplace team'),-2.4,5.98,'F',1.66,'#a56b4a','ponytail','#302524','#315865',['glasses'],
+        t('third.mae','Use the screen on the white desk for your pass. I always point out the notes on the wall. They’re a little window into what people hoped for in 2019.')),
+      guide('pierpoint_lev','Lev',t('third.research','OpenAI · Researcher'),2.78,5.98,'M',1.79,'#db9f77','messy','#543829','#8d523b',['satchel'],
+        t('third.lev','I study how people learn with AI. My favorite test is to come back a week later and ask what they can teach me on their own.')),
+      guide('pierpoint_inez','Inez',t('third.eval','OpenAI · Evaluations engineer'),5.65,1.68,'F',1.72,'#744534','bun','#26252c','#456b49',['backpack'],
+        t('third.inez','I write problems that show where a model gets stuck. Over lunch we trade our favorite surprises. Grab a chair by the glass!'))
+    ].map(p=>({...p,officePost:true,floorBuilding:'sf-third-1515',floorId:p.id==='pierpoint_inez'?'F2':'G'}))
   ]},
   // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
   // https://www.asucla.ucla.edu/ucla/ucla-map
+  // West margin of the open plaza between the Serra and the tower.
+  {place:'Broad Art Center plaza, UCLA',lat:34.0755957,lon:-118.4407094,people:[
+    {...guide('broad_tomas','Tomás','Sculpture student',-7.8,-18.2,'M',1.79,'#94593f','curly','#281f21','#337573',['backpack'],
+      'Look through here. How much sky fits in the opening?'),
+      reference:'https://www.art.ucla.edu/spaces/',sketch:true,facing:.4}
+  ]},
   {place:'Dickson Court by Royce Hall, UCLA',lat:34.072160,lon:-118.442180,people:[
     guide('royce_anouk','Anouk','Architecture student',3,-16,'S',1.69,'#b77658','bun','#442642','#256aa6',['glasses'],
       'Can you spot the difference between the towers?',

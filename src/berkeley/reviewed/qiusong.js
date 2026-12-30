@@ -5,7 +5,7 @@
 // Bay rhythm, art display, tea settings, adjoining street frontage inferred.
 // Local +Z points out through the gate. All dimensions in metres.
 import * as T from 'three';
-import {finishes,canopy} from './qiusongFabric.js';
+import {finishes} from './qiusongFabric.js';
 import {trees} from './qiusongLots.js';
 import {neighborhood,outlines,insideLot,pathAt,intersects,houseGates,longGates,courtGates,courtSlope,returnCourt,returnPaving,westGate,brushGate,brushApron} from './qiusongQuarter.js';
 import {addBench} from '../../benches.js';
@@ -163,8 +163,8 @@ function b(x,y,z,w,h,d,c,rx=0,ry=0,rz=0,g=cube){o.position.set(x,y,z);o.scale.se
 function label(t,x,y,z,w,h,bg,fg){let a=document.createElement('canvas');a.width=512;a.height=512*h/w;let ctx=a.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,512,a.height);ctx.fillStyle=fg;ctx.font='bold '+Math.min(512/t.length,a.height*.86)+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,256,a.height/2);let m=new T.CanvasTexture(a);m.colorSpace=T.SRGBColorSpace;let p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:m}));p.position.set(x,y,z);S.add(p)}
 // The street and gallery photographs show separate opening leaves, carved
 // waist boards and pierced screens. Draw repeatable details once per batch.
-const materials=new Map(),spray=new T.PlaneGeometry();
-materials.set(cube,finishes());materials.set(spray,canopy());
+const materials=new Map();
+materials.set(cube,finishes());
 function finish(w,h,draw,opts={},geo=cube.clone()){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  draw(canvas.getContext('2d'));
@@ -253,6 +253,7 @@ function lantern(x,y,z){
  b(x,y-.41,z,.036,.2,.036,0xb33619,0,0,0,tube);
 }
 const blade=new T.OctahedronGeometry(.5);
+// Bambusa multiplex, clipped courtyard and gate clumps.
 function bamboo(x,z,h,base=0,street=false){
  const tilt=rand()*.18-.09;
  // Use the existing stem at walking height. Leave the fine leaves permeable.
@@ -264,7 +265,7 @@ function bamboo(x,z,h,base=0,street=false){
   if(j<4)continue;
   b(xx+sign*.14,base+y+.07,z,.014,.33,.014,0x777e48,0,0,-sign*1.11);
   for(let i=0;i<7;i++)b(xx+sign*(.09+rand()*.32),base+y+rand()*.19,z+rand()*.33-.16,
-    .055,.27+rand()*.18,.025,[0x637436,0x8c963a,0xa3a453,0x44592b][i%4],rand(),rand()*3,sign*(.27+rand()*1.05),blade);
+    .029,.115+rand()*.085,.012,[0x637436,0x8c963a,0xa3a453,0x44592b][i%4],rand()*.43,rand()*3,sign*(.93+rand()*.94),blade);
  }
 }
 // Offset every member from its hinge so both faces and edges read in the opening.
@@ -698,52 +699,135 @@ const glide=lakePair();
 
 // Park-level old tree list, not a tagged specimen map.
 // https://m.thepaper.cn/newsDetail_forward_34015320
-function camphor(x,z,form=0){
- const maple=form===1,pine=form===2;
- const autumn=[8,9,10].includes(new Date().getMonth());
- const shades=pine?[0x435f49,0x526c49,0x395441,0x63794c]:
-  maple&&autumn?[0xb95026,0xd29d39,0x968239,0xc17a30]:
-  maple?[0x739342,0x95ae50,0x688249,0x899c41]:[0x688548,0x94a857,0x567938,0x779244];
- const avenue=z>370&&x<-155;
- const y=grade(x,z)-.14,h=3.2+rand()*1.67+(avenue?1:0),r=(.8+rand()*.54)*(pine?.63:maple?.9:avenue?1.28:1);
- b(x,y+h/2-.11,z,.34,h+.3,.34,0x594535,0,0,0,tube);
+// Visual species assignments only. Keep the anchors and contacts independent
+// of journal records. Sources and uncertainty in the private Qiusong receipt.
+const month=new Date().getMonth()+1,fall=month===11||month===10;
+const models=new Map(),foliage=new Set();
+function frond(species,habit,green,autumn,aspect){
+ const dormant=autumn&&(month===12||month<4);
+ const geo=new T.PlaneGeometry(),canvas=document.createElement('canvas');
+ canvas.width=canvas.height=384;
+ const p=canvas.getContext('2d');
+ let state=753;
+ const r=()=>((state=state*16807%2147483647)/2147483647);
+ function bladeAt(x,y,a,l,w){
+  p.save();p.translate(x,y);p.rotate(a);
+  const t=Math.floor(146+r()*103);
+  p.fillStyle='rgb('+t+','+t+','+t+')';p.beginPath();p.moveTo(0,0);
+  if(habit==='maple'){
+   for(const [u,v] of [[.36,.43],[.24,1],[.58,.48],[1,0],[.58,-.48],[.24,-1],[.36,-.43]])p.lineTo(l*u,w*v);
+  }else{
+   p.bezierCurveTo(l*.28,-w,l*.75,-w,l,0);
+   p.bezierCurveTo(l*.7,w,l*.3,w*.78,0,0);
+  }
+  p.fill();p.restore();
+ }
+ const needle=habit==='fir',compound=habit==='pinnate'||habit==='locust';
+ for(let i=0;i<(dormant?22:64);i++){
+  const a=i*2.4,l=42+r()*110,x=192+l*Math.cos(a),y=192+l*Math.sin(a)*.82;
+  p.strokeStyle='#745b44';p.lineWidth=1.25;p.beginPath();p.moveTo(192,214);
+  p.quadraticCurveTo(x,210,x,y);p.stroke();
+  if(dormant)continue;
+  for(let j=0;j<5;j++){
+   const u=x+r()*38-19,v=y+r()*38-19,t=a+r()*2-1;
+   if(needle||compound||habit==='strap'){
+    const n=needle?10:habit==='locust'?7:4;
+    for(let k=0;k<n;k++)for(const sign of [-1,1]){
+     const f=30*k/n;
+     bladeAt(u+f*Math.cos(t),v+f*Math.sin(t),t+sign*(habit==='strap'?.55:1.16),needle?11:habit==='strap'?27:14,needle?1.4:habit==='strap'?2.5:habit==='locust'?3:5);
+    }
+   }else for(let k=-2;k<=2;k++)bladeAt(u,v,t+k*.81,13+r()*aspect,habit==='maple'?12:habit==='nanmu'?5:7);
+  }
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ materials.set(geo,new T.MeshStandardMaterial({map,alphaTest:.4,side:T.DoubleSide,roughness:.86}));
+ foliage.add(geo);models.set(species,{geo,habit,dormant,color:dormant?0xd0bfa8:fall&&autumn?autumn:green});
+}
+frond('Cinnamomum camphora','camphor',0x59804a,0,12);
+frond('Metasequoia glyptostroboides','fir',0x76a450,0xb55c32,8);
+frond('Acer buergerianum','maple',0x80a344,0xc24c2b,9);
+frond('Podocarpus macrophyllus','strap',0x335e43,0,14);
+frond('Gleditsia sinensis','locust',0x7c9945,0xc69a39,8);
+frond('Sapindus mukorossi','pinnate',0x679244,0xd7b439,9);
+frond('Celtis sinensis','hackberry',0x638643,0xc29642,8);
+frond('Phoebe sheareri','nanmu',0x386943,0,20);
+frond('Prunus mume','plum',0x769744,0xbb8139,6);
+frond('Osmanthus fragrans','osmanthus',0x496738,0,7);
+function candidate(x,z){
+ if(x>=-120&&x<48&&z>=150&&z<295){
+  if(z<182)return x<-85?'Phoebe sheareri':'Prunus mume';
+  if(x<-92)return z<224?'Metasequoia glyptostroboides':'Gleditsia sinensis';
+  if(z>252)return x<0?'Sapindus mukorossi':'Celtis sinensis';
+  if(z>224)return 'Celtis sinensis';
+  if(x<-55)return 'Podocarpus macrophyllus';
+  return 'Acer buergerianum';
+ }
+ return 'Cinnamomum camphora';
+}
+function avenueTree(x,z,species=candidate(x,z)){
+ const {geo,habit,color,dormant}=models.get(species);
+ const fir=habit==='fir',tier=habit==='strap',plum=habit==='plum';
+ const avenue=z>370&&x<-155, confined=z<40&&Math.abs(x)<45;
+ const y=grade(x,z)-.14,h=3.2+rand()*1.67+(avenue?1:0),r=.8+rand()*.54;
+ const height=fir?17+r*2:tier?6:plum?4.8:confined?h+2.6:avenue?11+r*2:habit==='maple'?8:9+r*1.5;
+ const top=fir?height-.6:tier?height-.8:plum?2.2:h;
+ const width=plum?.19:tier?.25:avenue?.49:.34;
+ b(x,y+top/2-.11,z,width,top+.3,width,fir?0x8a5038:0x594535,0,0,0,tube);
  if(x===-19&&z===12.97){
   // The existing avenue trunk ends .04 above y+h. No species inventory.
   S.userData.westTree={x,z,lo:y-.21,top:y+h+.04};
  }else if((x===-29||x===-39)&&z===12.97){
   (S.userData.longTrees??=[]).push({x,z,lo:y-.26,top:y+h+.04});
- }else solid(x,z,.34,.34,y-.21,y+h,'plant');
- for(let i=0;i<7;i++){
-  const a=2.4*i+x,u=Math.cos(a),v=Math.sin(a),d=i?1.57*r:.15;
-  const X=x+u*d,Z=z+v*d,Y=y+h+(pine?i*.51-.42:i?.6+rand()*.87:2.36);
-  const rise=Y-y-h+1.23;
-  b(x+u*d/2,Y-rise/2,z+v*d/2,.136,Math.hypot(d,rise),.136,0x594739,0,-a,-Math.atan2(d,rise),tube);
-  b(X,Y,Z,2.64*r,2.38*r,1,0x527034,1.42,a,0,spray);
-  for(let j=0;j<3;j++)b(X,Y,Z,3.52*r,3.12*r,1,shades[(j+i)%4],j*.46-.39,a+j*1.07,rand()*.65,spray);
+ }else solid(x,z,width,width,y-.21,y+top,'plant');
+
+ const saved=seed;
+ const n=fir?22:tier?10:7;
+ for(let i=0;i<n;i++){
+  const f=i/(n-1),a=2.4*i+x,u=Math.cos(a),v=Math.sin(a);
+  const breadth=fir?3.1*(1-f)+.24:tier?1.26:plum?1.45:confined?1.58:avenue?3.85:habit==='locust'?3.34:2.74;
+  const d=fir||tier?breadth*r:i===0?.22:breadth*r*(1-.32*f);
+  const start=fir||tier?top*(.2+.78*f):top*(.66+f*.31);
+  const end=fir||tier?start+.23:i===0?height-.85:height*(.57+.31*f);
+  const X=x+u*d,Z=z+v*d,Y=y+end,rise=end-start;
+  b(x+u*d/2,Y-rise/2,z+v*d/2,.13,Math.hypot(d,rise),.13,0x594739,0,-a,-Math.atan2(d,rise),tube);
+  const w=fir?breadth*1.22+.75:tier?2.1:plum?2.15:confined?3.55:avenue?5.75:4.31;
+  const depth=fir?.99:tier?1.16:plum?1.79:habit==='locust'?2.8:confined?3.27:4.88;
+  for(let j=0;j<(fir?2:4);j++)b(X,Y,Z,w*r,depth*r,1,color,j===3?1.41:j*.59-.4,a+j*1.07,.24*Math.sin(i),geo);
+  if(plum&&(month===2||month===3))for(let j=0;j<14;j++){
+   const t=j*2.4;
+   b(X+.43*Math.cos(t),Y+.29*Math.sin(j),Z+.42*Math.sin(t),.091,.073,.096,j%3?0xfff2db:0xeba8ac,0,t,0,leaf);
+  }
  }
+ // Preserve downstream seeded street details across seasons.
+ seed=saved;for(let j=0;j<62;j++)rand();
 }
-for(const [x,z] of trees)if(!insideLot(x,z)){
- const park=x>-120&&x<48&&z>150&&z<295;
- camphor(x,z,park?Math.round(Math.abs(x*10+z))%5:0);
-}
+for(const [x,z] of trees)if(!insideLot(x,z))avenueTree(x,z);
+// Herbaceous peonies, dormant in winter. Each stem bears divided foliage.
 for(const [x,z] of [[-80,213],[-65,205],[-49,194],[-31,188],[-13,180],[8,172]]){
  if(insideLot(x,z))continue;
- camphor(x,z);
+ avenueTree(x,z);
  for(let i=0;i<19;i++){
   const X=x+i*.33-3,Z=z+2-i*.14+rand(),Y=grade(X,Z)-.12;
   if(insideLot(X,Z))continue;
   b(X,Y,Z,.56,.39,.55,0x817c71,.4,i,.2,leaf);
-  b(X,Y+.41,Z,1.1,.89,1,0x638442,0,i,0,spray);
-  if(i%3&&[3,4].includes(new Date().getMonth())){
-   for(let j=0;j<7;j++){
+  const saved=seed;
+  if(month>=3&&month<=10){
+   const h=month===3?.28:.62+.12*Math.sin(i);
+   b(X,Y+h/2,Z,.014,h,.014,0x587440,0,0,0,tube);
+   for(let j=0;j<5;j++)for(const k of [-1,0,1]){
+    const t=j*2.4+k*.39;
+    b(X+.113*Math.cos(t),Y+h*(.34+j*.116),Z+.113*Math.sin(t),.07,.228,.03,month===10?0x977043:0x487337,0,-t,-1.07,blade);
+   }
+   if(i%3&&(month===4||month===5))for(let j=0;j<12;j++){
     const a=j*2.4;
-    b(X+.058*Math.cos(a),Y+.59+j*.009,Z+.058*Math.sin(a),.116,.071,.098,i%2?0xe59b98:0xe3c9bd,.42,a,0,leaf);
+    b(X+.056*Math.cos(a),Y+h+j*.005,Z+.056*Math.sin(a),.107,.058,.092,i%2?0xd75c74:0xffd5cd,.5,a,0,leaf);
    }
   }
+  seed=saved;rand();
  }
 }
 for(const k of [-1,1])for(const u of [9,19,29,39]){
- camphor(k*u,12.97);
+ avenueTree(k*u,12.97);
  b(k*u,.02,12.97,1.39,.052,1.31,0x595549);
  if(u%20===9){
   const poleX=k*u+1.48;
@@ -763,7 +847,7 @@ for(let i=-13;i<=13;i++){
  b(x+1.5,2.04,z,3,.07,.1,0x3d4946);
  for(let j=1;j<13;j++)b(x+j*.231,1.28,z,.044,1.62,.044,0x37443f);
  solid(x+1.5,z,3,.45,-.4,2.41);
- if(i%3===0)camphor(x,z+1.81);
+ if(i%3===0)avenueTree(x,z+1.81);
 }
 // The two school wings share the street's interior generator.
 b(0,-.25,39,46,.45,19,0xab5141);
@@ -894,7 +978,7 @@ for(let j=0;j<5;j++)for(let k=0;k<9;k++)
  materials.set(paving,materials.get(cube));
  b(0,0,0,1,1,1,0xb6afa2,0,0,0,paving);
 }
-// Two inferred small broadleaf crowns, clear of the older eaves and route.
+// Two pruned sweet osmanthus standards, clear of the older eaves and route.
 for(const [x,z,g,h] of [[-41.22,-11.37,0,2.83],[-47.73,-6.92,0,2.6]]){
  b(x,g-.115,z,.71,.23,.71,0x60533f);
  solid(x,z,.71,.71,g-.23,g,'thing');
@@ -904,13 +988,13 @@ for(const [x,z,g,h] of [[-41.22,-11.37,0,2.83],[-47.73,-6.92,0,2.6]]){
   const a=i*2.4,dx=.66*Math.cos(a),dz=.66*Math.sin(a),rise=.69+.1*(i%4);
   b(x+dx/2,g+h-.67+rise/2,z+dz/2,.082,Math.hypot(.66,rise),.082,0x70513c,0,-a,-Math.atan2(.66,rise),tube);
   for(let k=0;k<3;k++)b(x+dx,g+h-.67+rise,z+dz,1.56,1.25,1,
-   [0x476634,0x5d7b41,0x73924b][k],.22+k*.59,a+.55*k,.13*i,spray);
+   [0x476634,0x5d7b41,0x73924b][k],.22+k*.59,a+.55*k,.13*i,models.get('Osmanthus fragrans').geo);
  }
 }
 for(const {g,m,c:colors} of Object.values(groups)){
  const batch=new T.InstancedMesh(g,materials.get(g)??new T.MeshStandardMaterial(),m.length);
  m.forEach((matrix,i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,colors[i])});
- batch.castShadow=g!==pane&&g!==spray;batch.receiveShadow=true;
+ batch.castShadow=g!==pane&&!foliage.has(g);batch.receiveShadow=true;
  S.add(batch);
 }
 return S;

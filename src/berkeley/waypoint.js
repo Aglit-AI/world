@@ -128,7 +128,7 @@ const sites=[
     "Most class plaques along this walk hold time capsules packed by graduates.",
     "La mayoría de las placas de promoción guardan recuerdos en cápsulas del tiempo.",
     "https://familyweekend.stanford.edu/sites/g/files/sbiybj17671/files/media/file/general_campus_self-guided_tour_map.pdf#page=4"],
-  [37.43293528,-122.17034766,35,"Stanford · Cantor Arts Center · Lobby 111|Cantor Arts Center · Lobby 111",
+  [37.43294987,-122.17041881,35,"Stanford · Cantor Arts Center · Lobby 111|Cantor Arts Center · Lobby 111",
     "Andy Goldsworthy turned quake rubble into Stone River across from the museum.",
     "Frente al museo, Andy Goldsworthy convirtió escombros del sismo en Stone River.",
     "https://historicalsociety.stanford.edu/biography-stanford-sandstone-greystone-quarry-stone-river"],

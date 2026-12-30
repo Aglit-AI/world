@@ -19,13 +19,33 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
   }
   const point=(u,v,y)=>[X(u,v),y,Z(u,v)];
   function slab(a,b,c,d,y=deck){
-    // The well is wider below the glazing. Do not run fill down through
-    // the outer arc of the flight or through its Level A approach.
-    const bottom=a>=1.7&&b<=14.1&&c>=0&&d<=21?y-.25:-7;
-    block((a+b)/2,(c+d)/2,(y+bottom-.142)/2,b-a,y-bottom-.142,d-c,shadow);
+    // Preserve the continuous paving. Split only the fill and its solid.
+    // Gardner A ceiling top -1.064, deck underside -.95 in district metres.
     block((a+b)/2,(c+d)/2,y-.067,b-a,.15,d-c,'#cfc6b7');
-    if(store)store.add(obstacle(offset.x+X((a+b)/2,(c+d)/2),offset.z+Z((a+b)/2,(c+d)/2),
-      (b-a)/2,(d-c)/2,angle,offset.y+bottom,offset.y+y+.008,'smooth',{noGrip:true}));
+    function support(l,r,n,s,thin=false){
+      if(l>=r||n>=s)return;
+      const bottom=thin?y-.25:-7,u=(l+r)/2,v=(n+s)/2;
+      block(u,v,(y+bottom-.142)/2,r-l,y-bottom-.142,s-n,shadow);
+      if(store)store.add(obstacle(offset.x+X(u,v),offset.z+Z(u,v),
+        (r-l)/2,(s-n)/2,angle,offset.y+bottom,offset.y+y+.008,'smooth',{noGrip:true}));
+    }
+    // The spiral already has an open soffit. Continue it across the lift
+    // bank, circulation counter and Room 190 passage (gardner.js, Level A).
+    // Bounds are projected onto the terrace axes with a small wall margin.
+    if(y!==deck||c<21||d>37.26||a>=19.95||b<=-13.94){
+      support(a,b,c,d,a>=1.7&&b<=14.1&&c>=0&&d<=21);
+      return;
+    }
+    for(const [left,right,near,far] of [
+      [-13.94,.35,26.43,32.68], [.35,3.56,24.18,34], [3.56,19.95,21,34]
+    ]){
+      const l=Math.max(a,left),r=Math.min(b,right);
+      support(l,r,c,Math.min(d,near));
+      support(l,r,Math.max(c,near),Math.min(d,far),true);
+      support(l,r,Math.max(c,far),d);
+    }
+    support(Math.max(a,19.95),b,c,d);
+    support(a,Math.min(-13.94,b),c,d);
   }
   // Open switchback well in the west edge. No horizontal roof across the flights.
   // Recess the circular light well. Paving stops at its stone collar.
@@ -129,7 +149,11 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
       const y=deck-.64-r*.98;
       for(let i=0,s=a;s<b-.001;i++){
         const e=Math.min(b,s+(i===0&&r%2?1.32:2.61));
-        band(s+.012,e-.012,y,.14,.956,tones[(r*7+i*3)%4]);s=e;
+        // The west retaining panels cross Room 190's connector. Stop
+        // at its two side walls, retaining the exterior cap and rail.
+        const start=axis&&f===-13.94?Math.max(s+.012,32.48):s+.012;
+        if(start<e-.012)band(start,e-.012,y,.14,.956,tones[(r*7+i*3)%4]);
+        s=e;
       }
     }
     if(door!=null){

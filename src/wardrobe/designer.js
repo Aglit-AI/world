@@ -1,4 +1,5 @@
-import { casualDestinations, collectionPicker } from './collections.js';
+import { cityOutfits, topNames } from './tailoring.js';
+import { destinationOutfits, collectionPicker } from './collections.js';
 import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
 import { t, locale } from '../i18n.js';
 // The title edits a local preview. Opening a journey commits its final look.
@@ -45,7 +46,26 @@ function presetLabel(name) {
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const hair = ['ink','walnut','oak','maroon','sand','cream','lilac','blush','slate'];
-const irises = ['walnut','amber','pine','teal','blue','indigo','violet','slate','rose'];
+// Share the editor's slider presets with both Random buttons. The last
+// entry in each row is the relative frequency before excluding repeats.
+const eyeShapes=[
+  ['natural','Natural',100,100,100,41],['round','Round',110,100,114,32],
+  ['almond','Almond',102,107,87,11],['lifted','Upturned',100,117,97,4],
+  ['relaxed','Relaxed',98,94,88,12]
+];
+const irisWeights={walnut:32,amber:18,pine:12,teal:7,blue:14,indigo:4,violet:3,slate:9,rose:1};
+const irises=Object.keys(irisWeights);
+function randomEyes(previous){
+  // Exclude near matches to a custom slider setting as well as exact presets.
+  const choices=eyeShapes.filter(([,,size,tilt,open])=>
+    !previous || Math.hypot(size-(previous.eyeSize||100),tilt-(previous.eyeTilt||100),open-(previous.eyeOpen||100))>=10);
+  const [,,eyeSize,eyeTilt,eyeOpen]=pick(choices.flatMap(row=>Array(row[5]).fill(row)));
+  const eyes=pick(irises.flatMap(id=>Array(id===previous?.eyes?0:irisWeights[id]).fill(id)));
+  return {eyes,eyeSize,eyeTilt,eyeOpen,eyeSpace:measurement(100,4,93,107),
+    // Keep the resting expression open even with a narrow or lifted eye.
+    brow:measurement(105,2,102,109),browSlope:measurement(115,2,112,118),
+    smile:measurement(108,2,105,112)};
+}
 const fabric = ['ink','indigo','teal','pine','maroon','clay','rose','lilac','cream'];
 const trim = ['night','walnut','gold','sand','butter','cream','ice','mint','rose'];
 const bases={male:['sorrel','tock'],female:['niv','maren']};
@@ -85,13 +105,7 @@ function styleLook(style, vary=false) {
   const offset=radius=>Math.round((Math.random()+Math.random()-1)*radius);
   if(Math.random()<.35)look.skin=pick(Object.keys(SKIN));
   if(Math.random()<.18)look.detail=pick(['freckles','beauty']);
-  look.build+=offset(6);
-  look.stature=(look.stature||100)+offset(8);
-  look.chest=100+offset(4);
   look.cheeks=100+offset(5);
-  look.eyeSize=101+offset(3);
-  look.eyeSpace=100+offset(3);
-  look.eyeTilt=100+offset(4);
   look.hairLength=100+offset(10);
   look.volume=100+offset(3);
   return look;
@@ -123,17 +137,152 @@ const daily=[
   [t('designer.daily.coat','Long coat and boots'),{coat:'long',lower:'pleats',hem:'midi',legwear:'tights',main:'sand',legs:'ink',trim:'walnut',accent:'cream',boot:'tall',shoes:'ink'}],
   [t('designer.daily.campus','Letter jacket and skirt'),{coat:'varsity',lower:'pleats',hem:'knee',main:'indigo',legs:'slate',trim:'cream',accent:'gold',boot:'laced',shoes:'white'}],
 ];
-const destinations={};
+let wardrobe;
+// Sample a bounded bell curve in slider units. Exclude near repeats without
+// clamping outliers onto the endpoints or retrying an unpredictable number of times.
+function measurement(center,spread,min,max,last,gap){
+  const weights=[];
+  let total=0;
+  for(let value=min;value<=max;value++){
+    if(last!=null && Math.abs(value-last)<gap)continue;
+    total+=Math.exp(-.5*((value-center)/spread)**2);
+    weights.push([value,total]);
+  }
+  const draw=Math.random()*total;
+  return weights.find(([,limit])=>draw<limit)[0];
+}
+// Prefer matching cuts and palettes without limiting the wardrobe to presets.
+const neutral=new Set(['cream','white','night','ink','slate','iron','sand','walnut']);
+const patterned=new Set(['nordic','breton','andean','happi']);
+const outerwear=new Set(['long','field','denim','bomber','bay','haori','alpine']);
+const allBottoms=Object.keys(SHAPES.lower);
+const skirts=allBottoms.filter(id=>wearsSkirt(id));
+const trousers=allBottoms.filter(id=>!wearsSkirt(id));
+const randomPart=options=>pick(Object.keys(options));
+const brightness=id=>{
+  const hex=PALETTE[id].slice(1);
+  return (.213*parseInt(hex.slice(0,2),16)+.715*parseInt(hex.slice(2,4),16)+.072*parseInt(hex.slice(4),16))/255;
+};
+// Style preferences only affect shuffle. Every garment stays available in Edit.
+const preferences={
+  male:['guayabera','tang','alpine','denim','bomber','cove','fieldday','varsity','field','guard'],
+  female:['jeogori','andean','cardigan','grove','dawn','club','sailor','robe']
+};
+const sharedTops=Object.keys(SHAPES.coat).filter(id=>!preferences.male.includes(id)&&!preferences.female.includes(id));
+function nextTop(gender,last){
+  const other=gender==='male'?'female':'male';
+  const roll=Math.random();
+  const group=roll<.60?gender:roll<.93?'shared':other;
+  return deal('tops-'+group,preferences[group]||sharedTops,last);
+}
+function outfitWeight(set,source,gender){
+  const {coat,lower,main,legs,trim,weave}=set;
+  const skirt=skirts.includes(lower);
+  const roomy=lower==='wide'||lower==='cargo'||lower==='tiers';
+  let score=0;
+  if(lower===source.lower)score+=1.2;
+  if(gender==='male'){
+    if(['tapered','cargo','wide'].includes(lower))score+=.82;
+    if(set.sleeve==='puff'||set.collar==='ruffle')score-=2.6;
+    if(['ribbon','blossom','starclip','pins'].includes(set.hat))score-=1.8;
+  }else{
+    if(skirt&&preferences.female.includes(coat))score+=1.45;
+    if(lower==='flareleg'||lower==='wide')score+=.48;
+    if(set.sleeve==='puff'&&skirt)score+=.46;
+  }
+  if(main===source.main && trim===source.trim)score+=.9;
+  if(neutral.has(main)||neutral.has(legs)||trim===legs)score+=1.5;
+  else if(legs!==source.legs||main!==source.main)score-=1.5;
+  if(set.boot==='tall' && roomy)score-=1.8;
+  const contrast=Math.abs(brightness(main)-brightness(trim));
+  if(contrast>.12 && contrast<.48)score+=1.1;
+  if(contrast>.55 && (set.topWeave||weave||patterned.has(coat)))score-=1.35;
+  if(set.topWeave && ['tang','denim','guayabera','alpine','jeogori','club','blazer'].includes(coat))score-=2.4;
+  if(weave && !skirt && !neutral.has(legs))score-=1.65;
+  if(Math.abs(brightness(main)-brightness(legs))>.18)score+=.8;
+  if(patterned.has(coat)&&weave)score-=2.6;
+  if(roomy && (set.sleeve==='bell'||coat==='long'))score-=1.3;
+  if((lower==='joggers'||lower==='cargo')&&!['bomber','denim','coast','field','studio','bay','varsity'].includes(coat))score-=2;
+  if(outerwear.has(coat)&&skirt&&set.hem==='maxi')score-=1;
+  if(weave&&trim===legs)score-=2;
+  if(set.boot==='snow'&&coat!=='puffer'&&coat!=='nordic'&&set.collar!=='fur')score-=1.8;
+  if(set.cape&&set.collar)score-=1;
+  if(set.cape && !source.cape && ['cove','fieldday','denim','guayabera','cardigan','bomber'].includes(coat))score-=3;
+  if(set.hat && set.hat!==source.hat && !['beret','cap','flatbrim','pins','ribbon'].includes(set.hat))score-=1.6;
+  if(set.hat && set.hat!==source.hat && set.hat==='bearskin' && coat!=='guard')score-=3;
+  if(set.hat===source.hat && set.hat)score+=.65;
+  return Math.exp(score);
+}
+function randomOutfit(gender,previous){
+  const everyday=daily.map(([,set])=>set);
+  const palettes=wardrobe??=[...everyday,...cityOutfits.map(([,set])=>set),...SETS.map(([,set])=>set),...destinationOutfits()];
+  const coat=nextTop(gender,previous?.coat);
+  const matching=palettes.filter(set=>set.coat===coat);
+  const signature=cityOutfits.find(([,set])=>set.coat===coat)?.[1];
+  const source=signature && Math.random()<.65?signature:matching.length?pick(matching):{...pick(everyday),coat};
+  // Preserve complete ensembles on some rolls. Never import preset faces or hair.
+  const keepSet=gender==='female'||(!skirts.includes(source.lower)&&source.sleeve!=='puff'&&source.collar!=='ruffle');
+  if(source.lower && keepSet && Math.random()<.32){
+    const {hair,eyes,cut,fringe,...ensemble}=source;
+    return ensemble;
+  }
+  const options=[];
+  let total=0;
+  // Draw the garment first, then weight ways to style it. More colorways
+  // for one city must not crowd other garment designs out of the rotation.
+  for(let i=0;i<18;i++){
+    // Mix silhouettes freely but usually carry the chosen palette through
+    // the shoes, accessories and lower garment as one coordinated set.
+    const palette=Math.random()<.72?source:pick(palettes);
+    const keepLower=source.lower && (gender==='female'||!skirts.includes(source.lower)) && Math.random()<.29;
+    const lower=keepLower?source.lower:pick(gender==='female'&&Math.random()<.48?skirts:trousers);
+    const skirt=skirts.includes(lower);
+    const legs=Math.random()<.68?palette.legs:Math.random()<.85?pick([...neutral]):pick(fabric);
+    const boot=Math.random()<.15?randomPart(SHAPES.boot):
+      source.boot&&Math.random()<.5?source.boot:skirt&&Math.random()<.4?'tall':'laced';
+    const shoes=boot!=='tall' && palette.shoes && Math.random()<.74?palette.shoes:
+      pick(boot==='tall'?['ink','walnut']:['white','walnut','cream','ink']);
+    const set={coat:source.coat,main:palette.main,trim:palette.trim,accent:palette.accent||palette.trim,
+      scarf:palette.scarf||palette.trim,lower,legs,boot,shoes};
+    for(const [key,chance] of [['sleeve',.17],['collar',.09],['cape',.06]]){
+      if(Math.random()<chance)set[key]=randomPart(SHAPES[key]);
+      else if(source[key]&&Math.random()<.72)set[key]=source[key];
+    }
+    if(skirt){
+      set.hem=lower===source.lower&&source.hem?source.hem:pick(['knee','midi',...Object.keys(HEMS)]);
+      set.legwear=source.legwear||randomPart(SHAPES.legwear);
+    }
+    if(Math.random()<.24)set.weave=source.weave||randomPart(SHAPES.weave);
+    else if(!patterned.has(coat)&&coat!=='guard'&&Math.random()<.21)set.topWeave=randomPart(SHAPES.topWeave);
+    if(Math.random()<.38){
+      const slots=Object.keys(EXTRAS).filter(slot=>!set.cape||slot!=='back');
+      const paired=slots.filter(slot=>source[slot]);
+      const slot=paired.length&&Math.random()<.7?pick(paired):pick(slots);
+      set[slot]=source[slot]||randomPart(EXTRAS[slot]);
+      set.bits=palette.bits||set.trim;
+    }
+    total+=outfitWeight(set,source,gender);
+    options.push([set,total]);
+  }
+  const draw=Math.random()*total;
+  return options.find(([,limit])=>draw<limit)[0];
+}
 function randomLook(gender,previous) {
   const pool=styles.filter(s=>s[1]===gender);
   const base=styleLook(deal('base'+gender,pool),true);
+  base.stature=measurement(base.stature||100,5,90,114,previous && (previous.stature||100),5);
+  base.build=measurement(99,5.5,87,114,previous && (previous.build||100),3);
+  // Build already scales the entire body. Keep local tailoring subtle.
+  const fullness=base.build-100;
+  const fit=factor=>Math.round(100+factor*fullness+3*(Math.random()-Math.random()));
+  base.waist=fit(.32);
+  base.hips=fit(.18);
+  base.chest=fit(.2);
+  base.shoulders=fit(.15);
   const {cut,fringe}=base;
-  const [hair,eyes]=pick(['ink:walnut','walnut:amber','oak:pine','walnut:blue','sand:walnut','ink:amber']).split(':');
-  const everyday=daily.map(([,set])=>set).filter(set=>gender==='female'||!wearsSkirt(set.lower,set.coat,false));
-  const city=deal('rotation',[false,false,false,true]);
-  const options=city ? (destinations[gender]??=casualDestinations(gender)) : everyday;
-  const outfit=deal((city?'city':'daily')+gender,options,options.find(set=>set.coat===previous?.coat));
-  return {...features(base),hair,eyes,cut,fringe,...outfit};
+  const hair=pick(['ink','walnut','oak','walnut','sand','ink']);
+  const outfit=randomOutfit(gender,previous);
+  return {...features(base),hair,cut,fringe,...outfit,...randomEyes(previous)};
 }
 
 export const gladeClub=()=>({...styleLook(styles[0]),gender:'any'});
@@ -161,6 +310,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     male:'M15 14a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0M13.4 10.1 21 2.5M15 2.5h6v6',
     female:'M18 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12 14v8m-4-4h8',
     any:'M12 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M7.5 16.5V22m-3-2.8h6M18 10a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M16.7 6.8 21.5 2m-4.5 0h4.5v4.5',
+    Eyes:'M2 12Q12 -2 22 12Q12 26 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
     Face:'M12 3C6 3 4 7 5 13s5 8 7 8 6-2 7-8S18 3 12 3ZM9 11v1m6-1v1m-5 4q2 1 4 0',
     Body:'M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 9l-5 2v5l3-2 1 7h8l1-7 3 2v-5l-5-2q-3 3-6 0Z',
     Hair:'M4 19V10a8 8 0 0 1 16 0v9M4 12c4 0 8-3 9-7 1 4 3 6 7 7M7 15v5m10-5v5',
@@ -216,7 +366,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
   const undo=button(header,'Undo'),redo=button(header,'Redo'),shuffle=button(header,'Randomize',t('designer.message.shuffle', 'Randomize appearance'));
   const nav=element(deck,'nav','studio-tabs');
   nav.setAttribute('aria-label',t('designer.message.features', 'Character features'));
-  const tabs=['Face','Body','Hair','Outfit','Accessories'].map(name=>{
+  const tabs=['Face','Eyes','Body','Hair','Outfit','Accessories'].map(name=>{
     const b=button(nav,name);b.dataset.tab=name;return b;
   });
   const fields=element(deck,'div','look-fields');
@@ -312,7 +462,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     const control = document.createElement('select');
     control.setAttribute('aria-label', title);
     control.add(new Option(t('designer.message.original', 'Original'), ''));
-    for (const [id, label] of Object.entries(options)) control.add(new Option(choiceFor(key, id, label), id));
+    for (const [id, label] of Object.entries(options)) control.add(new Option(choiceFor(key==='topWeave'?'weave':key, id, label), id));
     control.dataset.key = key;
     control.onchange = () => {
       const value = control.value, change = { [key]: value };
@@ -385,13 +535,35 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     if (tab === 'Face') {
       select('Face shape', 'jaw', Object.fromEntries(Object.keys(FACES).map(k => [k,cap(k)])));
       colors('Skin', 'skin', Object.keys(SKIN), SKIN);
-      colors('Eyes', 'eyes', irises);
       select('Complexion','detail',DETAILS);
       range('Jaw width','jawWidth',80,120,'%');
       range('Cheekbones','cheeks',80,120,'%');
       range('Chin length','chin',80,120,'%');
-      for(const [name,key] of [['Eye size','eyeSize'],['Eye spacing','eyeSpace'],['Eye tilt','eyeTilt'],['Lid height','eyeOpen'],['Brow height','brow'],['Nose','nose'],['Mouth','mouth'],['Smile','smile']])range(name,key,80,120,'%');
+      for(const [name,key] of [['Nose','nose'],['Mouth','mouth'],['Smile','smile']])range(name,key,80,120,'%');
       select('Facial hair','beard',BEARDS);
+    } else if (tab === 'Eyes') {
+      const shapes=eyeShapes;
+      const label=fieldFor('eyeShape','Eye shape');
+      const shape=element(row(label),'select','');
+      shape.setAttribute('aria-label',label);
+      shape.add(new Option(choiceFor('eyeShape','custom','Custom'),''));
+      shape.options[0].disabled=true;
+      for(const [id,name] of shapes)shape.add(new Option(choiceFor('eyeShape',id,name),id));
+      function showShape(){
+        shape.value=shapes.find(([, ,size,tilt,open])=>size===(look.eyeSize||100)&&
+          tilt===(look.eyeTilt||100)&&open===(look.eyeOpen||100))?.[0]||'';
+      }
+      shape.onchange=()=>{
+        const [,,eyeSize,eyeTilt,eyeOpen]=shapes.find(([id])=>id===shape.value);
+        update({eyeSize,eyeTilt,eyeOpen});render();
+        fields.querySelector('select').focus({preventScroll:true});
+      };
+      showShape();
+      colors('Eyes','eyes',irises);
+      for(const [name,key] of [['Eye size','eyeSize'],['Eye spacing','eyeSpace'],['Eye tilt','eyeTilt'],['Lid height','eyeOpen'],['Brow height','brow']]){
+        range(name,key,80,120,'%');
+        fields.lastChild.querySelector('input').addEventListener('input',showShape);
+      }
     } else if (tab === 'Body') {
       const group=document.createElement('div');
       group.className='gender-pick';group.setAttribute('role','group');group.setAttribute('aria-label',t('designer.message.gender', 'Gender'));
@@ -455,7 +627,8 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       const outfits = document.createElement('select');
       outfits.setAttribute('aria-label',labelFor('Outfit'));
       outfits.add(new Option(t('designer.message.chooseSet', 'Choose a set…'),''));
-      const choices=[...daily,...SETS.map(([name,set])=>[presetLabel(name),set])];
+      const regional=cityOutfits.map(([city,set])=>[choiceFor('coat',set.coat,topNames[set.coat]),set]);
+      const choices=[...regional,...daily,...SETS.map(([name,set])=>[presetLabel(name),set])];
       choices.forEach(([name],i) => outfits.add(new Option(name,i)));
       outfits.onchange = () => {
         if (!outfits.value) return;
@@ -468,25 +641,13 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
         const {hair,cut,eyes,fringe}=look;
         update({...set,...features(look),hair,cut,eyes,fringe},true);
       });
+      select('Top','coat',SHAPES.coat);
+      select('Top pattern','topWeave',SHAPES.topWeave);
       select('Bottoms','lower',SHAPES.lower);
-      select('Fabric pattern','weave',SHAPES.weave);
+      select('Bottom pattern','weave',SHAPES.weave);
       select('Skirt length','hem',HEMS);
       range('Skirt width','flare',80,120,'%');
       select('Legwear','legwear',SHAPES.legwear);
-      const jackets=document.createElement('div');
-      jackets.className='cut-grid';
-      for (const [value,name] of Object.entries(SHAPES.coat)) {
-        const button=document.createElement('button');
-        button.textContent=choiceFor('coat', value, name);
-        button.dataset.key='coat'; button.dataset.value=value;
-        button.onclick=()=>{
-          const coat=look.coat===value?'':value;
-          const change={coat,sleeve:'',cape:'',collar:''};
-          update(change);
-        };
-        jackets.append(button);
-      }
-      fields.append(jackets);
       select('Sleeves','sleeve',SHAPES.sleeve);
       select('Collar','collar',SHAPES.collar);
       select('Cape','cape',SHAPES.cape);
@@ -543,6 +704,6 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     get angle() { return turn * Math.PI / 180; },
     get inspection(){return tab==='Body'&&inspect;},
     get editing(){return !!tab;},
-    get closeUp() { return tab === 'Face' || tab === 'Hair'; },
+    get closeUp() { return tab === 'Face' || tab === 'Eyes' || tab === 'Hair'; },
   };
 }

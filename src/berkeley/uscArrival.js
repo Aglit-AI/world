@@ -113,11 +113,12 @@ function bovardLighting(group,lining,high,branches){
 
 export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=false,branches=false,stepped=false,house=null){
   let reference;
+  const pendants=[];
   const group=new T.Group(),kit=miniature(),store=createStore(),obstacles=[],furniture=[];
   const [x,z]=site(0),y=origin.y+floor;
   group.position.set(origin.x+x,y,origin.z+z);
   group.rotation.y=yaw;
-  const building=bovard?'usc-bovard':'usc-doheny',revision=bovard?(branches?'usc-bovard-11':'usc-bovard-11-core'):reading?'usc-doheny-13':extended?'usc-doheny-13-hall':'usc-doheny-13-entry';
+  const building=bovard?'usc-bovard':'usc-doheny',revision=bovard?(branches?'usc-bovard-11':'usc-bovard-11-core'):reading?'usc-doheny-14':extended?'usc-doheny-14-hall':'usc-doheny-14-entry';
   group.name=building;
   Object.assign(group.userData,handmade,{revision,estimated:true,trainingEligible:false});
   const half=bovard?4.4:4,depth=bovard?(branches?12.7:12):extended?19:13,high=bovard?5.4:7;
@@ -167,7 +168,7 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
     if(bovard)continue;
     for(const s of [-1,1]){
       part(bronze,2*s,high-.32,d,.06,.48,.06);
-      part('#ffdfa0',2*s,high-.61,d,.56,.24,.56);
+      pendants.push(new T.Vector3(-d,high-.61,2*s));
       part(gold,2*s,high-.76,d,.6,.06,.6);
     }
   }
@@ -183,7 +184,7 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
   const front=bovard?[t('usc.entry','Main entrance'),'Trousdale Parkway',
     stepped?t('floor.stairs','Stairs'):''].filter(Boolean).join(' · '):
       t('usc.entry','Main entrance')+' · Alumni Park · '+t('floor.stairs','Stairs');
-  mark('front','exit',front,0,.6);
+  mark('front','exit',front,0,bovard?.6:0);
   if(bovard)Object.assign(features[0],{publicEntry:true,approach:stepped?'stairs':null,stepFree:stepped?false:null});
   else Object.assign(features[0],{publicEntry:true,approach:'stairs',stepFree:false,
     source:'https://libraries.usc.edu/sites/default/files/2021-09/Doheny%20Memorial%20Library%20self-guided%20tour%20brochure.pdf#page=4'});
@@ -295,8 +296,15 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
       part('#ab8e67',0,h-.035,lower+(i-1)*run,span,.07,.04);
     }
     part(stone,0,landing/2,(upper+depth)/2,span,landing,depth-upper);
-    for(let d=upper+.5;d<depth;d+=1)for(let i=-3;i<=3;i++)
-      part((i+Math.round(d))%2?cream:'#ceb48b',i,landing+.008,d,.98,.016,.98);
+    // End the cut course at the rear wall's inside face. Retain
+    // the same grout and alternating finish on shortened fallback plans.
+    const rearFace=depth-.18;
+    for(let start=upper;start<rearFace-.02;start+=1){
+      const run=Math.min(1,rearFace-start);
+      for(let i=-3;i<=3;i++)
+        part((i+Math.round(start+.5))%2?cream:'#ceb48b',i,landing+.008,
+          start+run/2,.98,.016,run-.02);
+    }
     for(const side of [-1,1]){
       for(let i=-2;i<=2;i++){
         part(bronze,side*3.78,4.4,8.5+i*.52,.08,2.8,.5);
@@ -366,6 +374,16 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
   // USC Libraries tour p4, Hall of Honor side. See map-ref: usc-doheny-lifts.
   const attachLifts=bovard?null:dohenyLifts({group,plans,part,store,site,origin,yaw,
     base:y,landing,extended,obstacles});
+  if(!bovard){
+    // The p4 main entrance is the first aperture. Bind the F1 action
+    // after the lift lobby appends its internal seams and cabin doors.
+    const main=plans.find(f=>f.id==='1');
+    const entry=main.features.find(f=>f.id==='usc-doheny-front');
+    if(entry&&main.doors[0]===doors[0]){
+      entry.entryId=entry.id;
+      main.doorIds=main.doors.map((_,i)=>i===0?entry.id:(main.doorIds?.[i]??null));
+    }
+  }
   const mesh=kit.mesh(group);
   const {position,normal}=mesh.geometry.attributes,uv=[];
   for(let i=0;i<position.count;i++){
@@ -374,11 +392,47 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
   }
   mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   mesh.material.map=finish();
-  mesh.userData.glazing={id:building+'/arrival/lining',revision,glass:false,lightSource:bovard?false:null};
+  mesh.userData.glazing={id:building+'/arrival/lining',revision,glass:false,lightSource:false};
   group.userData.doorType='unknown';
-  if(!bovard){
-    const light=new T.PointLight(0xffe5b8,16,12);
-    light.position.set(-7,4.1,0);group.add(light);
+  // USC Libraries, Doheny Memorial Library History, rotunda above
+  // the stairs. Existing pendant spacing and photometry are estimates.
+  // Illuminate the pavilion lining only. No global lights in adjacent rooms.
+  let lamps;
+  if(pendants.length){
+    const id='usc-doheny/1/pavilion';
+    lamps=new T.InstancedMesh(new T.BoxGeometry(.56,.24,.56),
+      new T.MeshLambertMaterial({color:0xffdfa0,emissive:0xffd49a,emissiveIntensity:.82}),pendants.length);
+    lamps.name=id+'/pendants';
+    lamps.userData.components=pendants.map((v,i)=>{
+      lamps.setMatrixAt(i,new T.Matrix4().makeTranslation(v.x,v.y,v.z));
+      return {id:id+'/'+(-v.x)+(v.z<0?'-left':'-right'),instance:i,revision,estimated:true,
+        glass:null,lightSource:true,light:{kind:'downlight',position:v.toArray(),
+          floorId:'1',color:'#ffd49a',control:'room',groupId:id}};
+    });
+    lamps.instanceMatrix.needsUpdate=true;
+    group.add(lamps);
+    mesh.material.customProgramCacheKey=()=>'usc-dml-pendants-1-'+pendants.length;
+    mesh.material.onBeforeCompile=shader=>{
+      const pass='varying vec3 dmlP,dmlN;\n';
+      shader.uniforms.dmlLights={value:pendants};
+      shader.vertexShader=pass+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n dmlP=position; dmlN=normal;');
+      shader.fragmentShader=pass+`
+        uniform vec3 dmlLights[${pendants.length}];
+      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        if(abs(dmlP.z)<=4. && dmlP.x<=0. && dmlP.y<6.39){
+          float warm=0.;
+          for(int i=0;i<${pendants.length};i++){
+            vec3 ray=dmlLights[i]-dmlP;
+            float r2=dot(ray,ray);
+            float fade=1.-smoothstep(25.,64.,r2);
+            warm+=fade*max(dot(dmlN,ray),0.)*ray.y*2.6/((1.+r2)*(1.+r2));
+          }
+          outgoingLight+=diffuseColor.rgb*vec3(1.,.75,.46)*warm;
+        }
+        #include <opaque_fragment>
+      `);
+    };
   }
   const lobby=bovard?bovardLighting(group,mesh,high,branches):null;
   // The USC access sheet identifies a separate automatic door facing
@@ -415,7 +469,7 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
       const room=at(u,v);
       if(room)return {plans,id,x:v,z:-u,name,orientation,room:room.name||room.locationLabel||t('floor.stairs','Stairs'),planAngle:Math.PI/2-yaw,outline:true,obstacles};
     },
-    dispose(){reference?.dispose();lobby?.dispose();group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()}
+    dispose(){lamps?.dispose();lamps?.geometry.dispose();lamps?.material.dispose();reference?.dispose();lobby?.dispose();group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()}
   };
   return attachLifts?attachLifts(arrival,orientation):arrival;
 }

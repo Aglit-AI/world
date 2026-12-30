@@ -659,7 +659,18 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
       }
       // Give local guides first choice of the existing capacity.
       if(visitors&&!visitors.length)return;
-      if(visitors)hosts.follow(visitors,x,z,limit-occupied.size-(guest?1:0),spaced);
+      if(visitors)hosts.follow(visitors,x,z,limit-occupied.size-(guest?1:0),spaced,requested=>{
+        // Reserve authored posts before generic slots. Leave a conversation
+        // alone, and only recycle the most distant anonymous walkers.
+        let free=limit-occupied.size-(guest?1:0);
+        if(free>=requested||G.dialogue.active)return free;
+        const distance=p=>(p.x-x)**2+(p.z-z)**2;
+        for(const p of [...occupied.values()].filter(p=>!p.site.art).sort((a,b)=>distance(b)-distance(a))){
+          if(free>=requested||distance(p)<9)break;
+          release(p);free++;
+        }
+        return free;
+      });
     }
     for(const post of occupied.values()){
       // Enter before the ordinary 90 m visibility band, retire well after
@@ -882,7 +893,9 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       if(!entry?.officeLobby||!Number.isFinite(entry.y))return;
       const c=Math.cos(entry.normal),s=Math.sin(entry.normal);
       x=entry.x-east*c-south*s;z=entry.z+east*s-south*c;
-      indoorY=entry.y;
+      const rise=entry.officeLevels?.[p.floorId]??(p.floorId==='G'?0:undefined);
+      if(!Number.isFinite(rise))return;
+      indoorY=entry.y+rise;
       p={...p,facing:entry.normal+(south<5?Math.PI:0)};
     }else if(p.floorBuilding){
       const h=support(p,laneX,laneZ);
@@ -958,7 +971,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       }
     };
     if(p.circle){routine.artVisitor=true;routine.voice=campusVoice(p);}
-    const def={id,name,title,officePost:p.officePost,floorBuilding:p.floorBuilding,floorY:indoorY,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
+    const def={id,name,title,officePost:p.officePost,officeLevel:p.floorId,floorBuilding:p.floorBuilding,floorY:indoorY,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
       talk:[{when:null,dialogue:id}],barks:[line[0]],line};
     NPCS[id]=def;
     DIALOGUES[id]={lines:line.map(text=>[id,text])};
@@ -979,7 +992,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     }
     cast.set(id,def);
   }
-  function follow(groups,x,z,capacity,spaced){
+  function follow(groups,x,z,capacity,spaced,reserve){
     if(!roads.ready)return;
     // A walk from Third Street to Thrive City crosses the two hosts' radii.
     // Prefer the closer venue with a small margin to avoid swapping at a seam.
@@ -997,11 +1010,12 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     }
     if(winner!==school)reset();
     if(!winner)return;
+    if(winner.thirdStreet)capacity=reserve(winner.people.length);
     for(const [id,def] of cast){
       if(!def.floorBuilding)continue;
       if(def.officePost){
         if(roads.entrances().some(row=>row[3]?.id===def.floorBuilding&&
-          Math.abs(row[3].y-def.floorY)<.01))continue;
+          Math.abs(row[3].y+(row[3].officeLevels?.[def.officeLevel]??0)-def.floorY)<.01))continue;
         retireVisitor(id,def);cast.delete(id);continue;
       }
       const a=def.x-origin.x,b=def.z-origin.z,h=support(def,a,b);

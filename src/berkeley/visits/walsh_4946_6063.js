@@ -2,7 +2,7 @@
 // https://www.fisherdachs.com/portfolio/wellesley-college-barstow-stage-at-alumnae-hall/
 // https://sladenfeinstein.com/index.php/projects/details/wellesley-college
 // College Access Map 2026 B/C2, Davis circle. Ground floor only.
-// The glassed-in arcade opens onto the inner lobby. No auditorium or
+// The glassed-in arcade opens onto the inner lobby. Audience to apron only. No backstage or
 // lower ballroom route. Bay spacing, seats, door operation and depth fitted.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
@@ -36,12 +36,45 @@ export function apply(data,frame,key,i,j){
  // behind its guard with > one standard body diameter between end poses.
  const travel=1.96,pocket=travel+.07,railSpan=2*(gap+pocket),skin=.036
  const door={id:id+'-north',x:X,z:Z,width:2*gap,length:2*gap,normal:yaw,primary:true,thresholdDepth:4}
+ // Fisher Dachs: level lobby corridor and staggered auditorium seating.
+ // Opening, rake, row pitch and proscenium profile are fitted.
+ const bay=10.5,run=16,mid=-D-run/2,end=-D-run,portal=1.1
+ // Re-raked orchestra approximated by four shallow drops. Each
+ // tread carries a whole row and the aisle in front of that row.
+ const decks=[[ -D,-13,0 ],[-13,-14.9,-.08],[-14.9,-16.8,-.16],
+   [-16.8,-18.7,-.24],[-18.7,end,-.32]]
+ const grade=d=>d>=-13?0:d>=-14.9?-.08:d>=-16.8?-.16:d>=-18.7?-.24:-.32
+ // Inferred side gallery section. Keep the stair outside the
+ // orchestra footprint so even a height-free query has one answer.
+ const rise=3.24,high=7.35,sx=12.96,half=1.12,foot=-7.6,head=-13.6,far=-20.6
+ const inFlight=(a,d)=>Math.abs(a-sx)<=half&&d< -D&&d>=head
+ const onDeck=(a,d)=>a>=10.7&&a<=15&&d<=head&&d>=far
+ const stepAt=d=>rise*Math.min(18,Math.max(0,Math.ceil((foot-d)*3)))/18
+ // Fitted balcony over the rear orchestra. At the side join the
+ // existing .20 m dividing wall is capped at the same walking height.
+ const rear=-7.2,front=-15.8,depth=rear-front,center=(rear+front)/2
+ const overRows=(a,d)=>Math.abs(a)<=bay&&d>=front&&d<=rear
+ const join=(a,d)=>a>bay&&a<10.7&&d>=front&&d<=head
+ // The legacy 2-D probes carry no floor. Only follow a guest already
+ // on the upper level for nearby queries. Distant probes stay downstairs.
+ function upstairs(a,d){
+   if(onDeck(a,d))return true
+   if(!join(a,d)&&!overRows(a,d))return false
+   const p=G.player?.pos
+   if(!p||!origin||floor==null||p.y-origin.y-floor<rise-.24||
+      p.y-origin.y-floor>rise+2.2)return false
+   const [u,v]=local(p.x-origin.x,p.z-origin.z)
+   return (u-a)**2+(v-d)**2<16
+ }
+ const stairs=id+'-balcony-stair',upperChairs=[],upperStops=[]
  const rooms=[{name:'North arcade',kind:'hall',x:-B,z:-3.3,w:2*B,d:3.3},
-  {name:'Auditorium foyer 200A',kind:'room',x:-B,z:-D,w:2*B,d:D-3.3}]
- const inside=(a,d)=>Math.abs(a)<=B&&d>=-D&&d<=0
+  {name:'Auditorium foyer 200A',kind:'room',x:-B,z:-D,w:2*B,d:D-3.3},
+  {name:'Auditorium 201',kind:'room',x:-bay,z:end,w:2*bay,d:run,
+   estimated:true,confidence:'inferred',source:'https://www.fisherdachs.com/portfolio/wellesley-college-barstow-stage-at-alumnae-hall/'}]
+ const inside=(a,d)=>join(a,d)||inFlight(a,d)||onDeck(a,d)||d<=0&&(d>=-D?Math.abs(a)<=B:d>=end&&Math.abs(a)<=bay)
  const paved=(a,d)=>Math.abs(a)<=3&&d>=0&&d<=4
  const doors=[[0,track,2*gap,0]],windows=[],furniture=[],obstacles=[],fixed=[],parts=[],glass=[],lamps=[]
- const plan={building:id,revision:2,id:'1',floorLabel:'Main floor',partial:true,estimated:true,y:0,
+ const plan={building:id,revision:7,id:'1',floorLabel:'Main floor',partial:true,estimated:true,y:0,
   rooms,doors,windows,furniture,features:[{id:door.id,kind:'exit',name:'North entrance',publicEntry:true,outdoors:true,x:0,z:track,to:[]}]}
  const put=(a,y,d,w,r,t,color)=>parts.push([a,y,d,w,r,t,color])
  function stop(a,d,w,t,lo,hi,kind='wall'){
@@ -51,7 +84,188 @@ export function apply(data,frame,key,i,j){
  function wall(a,d,w,t,color){
    put(a,H/2,d,w,H,t,color);stop(a,d,w,t,0,H)
  }
- wall(0,-D-.1,2*B+.4,.2,'#ddb477')
+ doors.push([0,-D,2*portal,0],[sx,-D,2*half,0])
+ rooms.push({kind:'stairs',name:'Balcony stair',estimated:true,x:sx-half,z:head,w:2*half,d:-D-head})
+ plan.features.push({kind:'stairs',id:stairs,name:'Balcony',x:sx,z:foot+.2,to:['2'],estimated:true})
+ for(const k of sides){
+   const width=B+.2-portal
+   const u=k*(portal+width/2)
+   for(const [l,r] of k<0?[[-B-.2,-portal]]:[[portal,sx-half],[sx+half,B+.2]]){
+     put((l+r)/2,high/2,-D-.1,r-l,high,.2,'#ddb477')
+     stop((l+r)/2,-D-.1,r-l,.2,0,high,'smooth')
+   }
+   put(k*(portal+.055),1.4,-D-.1,.11,2.8,.24,wood)
+   put(k*(portal+.018),1.4,-D-.1,.036,2.8,.25,brass)
+   const side=(z,t,h)=>{
+     put(k*(bay+.1),(h-.4)/2,z,.2,h+.4,t,'#e1bc7d')
+     stop(k*(bay+.1),z,.2,t,-.4,h,'smooth')
+   }
+   if(k<0)side(mid-.1,run-.2,high)
+   else{
+     side(-10.4,6.4,high)
+     side(-17.1,7,rise)
+     side(-21.8,2.4,high)
+   }
+   for(const h of [.16,1.04])put(k*(bay-.025),h,mid-.1,.05,.095,run-.2,wood)
+   for(let j=0;j<5;j++)put(k*(bay-.025),.59,-D-.74-j*1.15,.05,.76,.064,wood)
+ }
+ put(0,(high+H)/2,-D-.1,2*portal,high-H,.2,wood)
+ put(0,(H+2.8)/2,-D-.1,2*portal,H-2.8,.2,wood)
+ stop(0,-D-.1,2*portal,.2,2.8,H,'roof')
+ put(0,.002,-D,2*portal,.004,.12,brass)
+ // Audience-side limit at the lip of Barstow Stage. No route
+ // through the curtain. The cross aisle stays level across both banks.
+ const lip=grade(end),deck=.52,back=end-1.2
+ put(0,(deck+lip)/2,end-.6,2*bay,deck-lip,1.2,wood)
+ stop(0,end-.6,2*bay,1.2,lip,H,'smooth')
+ put(0,deck-.04,end+.008,2*bay,.08,.016,'#bc874b')
+ for(let j=-10;j<=10;j++)put(j*.59,.06,end+.006,.038,.61,.012,brass)
+ put(0,(H+deck)/2,back,2*bay,H-deck,.12,'#4d2130')
+ for(let j=-21;j<=21;j++)put(j*.25,(H+deck)/2,back+.12,.15,H-deck,.13,'#84293a')
+ put(0,(high+H)/2,end-.1,2*bay,high-H,.2,stone)
+ put(0,H+.1,end-.6,2*bay,.2,1.2,stone)
+ for(const k of sides){
+   put(k*7.89,(H+deck)/2,end-.6,5.22,H-deck,1.2,'#ecc686')
+   for(const a of [5.36,5.52,6.27])put(k*a,2.42,end+.024,.075,3.8,.048,brass)
+   for(const y of [.68,4.23])put(k*5.89,y,end+.035,1.22,.24,.07,stone)
+   for(let n=0;n<4;n++){
+     const d=-14.1-2.3*n
+     for(const h of [1.36,3.05])put(k*(bay-.03),h,d,.06,.048,2.08,stone)
+     for(const j of sides)put(k*(bay-.03),2.205,d+j*1.02,.06,1.67,.045,stone)
+   }
+ }
+ put(0,4.71,end-.59,10.56,.78,1.18,'#e7c88e')
+ for(const y of [4.36,4.49])put(0,y,end+.025,10.56,.055,.05,brass)
+ plan.features.push({id:id+'-barstow',kind:'service',name:'Barstow Stage',
+   x:0,z:end+1.1,to:[],estimated:true})
+ // Clear soffit above the foyer opening and a single flight to
+ // the return landing. No overhead slab across the climbing path.
+ put(sx,(high+2.8)/2,-D-.1,half*2,high-2.8,.2,wood)
+ stop(sx,-D-.1,half*2,.2,2.8,high,'roof')
+ put(sx,.002,-D,half*2,.004,.11,brass)
+ for(const k of sides){
+   const a=sx+k*(half+.08)
+   put(a,high/2,-10.4,.16,high,6.4,stone)
+   stop(a,-10.4,.16,6.4,0,high,'smooth')
+   for(const [l,r] of [[10.7,sx-half],[sx+half,15]]){
+     if(k<0)break
+     put((l+r)/2,(rise+high)/2,head+.08,r-l,high-rise,.16,stone)
+     stop((l+r)/2,head+.08,r-l,.16,rise,high,'smooth')
+   }
+ }
+ const slab=(a,d,w,t,h)=>{
+   put(a,h-.11,d,w,.22,t,'#7e4140')
+   fixed.push([a,d,w,t,h-.22,h,'roof'])
+ }
+ slab(sx,-7.3,2*half,.6,0)
+ for(let n=0;n<18;n++){
+   const d=foot-(n+.5)/3,h=stepAt(d)
+   slab(sx,d,half*2,1/3,h)
+   put(sx,h+.002,d+.14,half*2,.004,.036,brass)
+   for(const k of sides){
+     put(sx+k*(half-.045),h+.025,d,.09,.05,1/3,wood)
+     put(sx+k*(half-.045),h+.47,d,.04,.92,.04,brass)
+   }
+ }
+ slab(12.85,-17.1,4.3,7,rise)
+ for(const k of sides){
+   const a=sx+k*(half-.045)
+   put(a,rise+1.02,head-.18,.09,.07,.36,wood)
+   put(a,rise+.51,head-.32,.05,1.02,.05,brass)
+   put(a,1.02,foot+.17,.09,.07,.34,wood)
+   put(a,.51,foot+.30,.05,1.02,.05,brass)
+   stop(a,head-.18,.09,.36,rise,rise+1.06,'smooth')
+   upperStops.push([a,rise,head-.18,.09,1.06,.36])
+   stop(a,foot+.17,.09,.34,0,1.06,'smooth')
+ }
+ for(const d of [head-.09,head-.21])put(sx,rise+.003,d,1.98,.006,.045,brass)
+ put(10.6,rise+.003,(head+front)/2,.11,.006,head-front,brass)
+ slab(sx,-10.3,half*2,6.6,high+.22)
+ slab(12.85,-17.1,4.3,7,high+.22)
+ function gallerySolid(a,d,w,t,h,color){
+   put(a,rise+h/2,d,w,h,t,color)
+   stop(a,d,w,t,rise,rise+h,'smooth')
+   upperStops.push([a,rise,d,w,h,t])
+ }
+ gallerySolid(15.08,-17.1,.16,7,high-rise,'#deb879')
+ gallerySolid(12.85,far-.08,4.3,.16,high-rise,wood)
+ // Keep the 2.20 m top landing clear right through to the cross aisle.
+ const railLength=front-far,railZ=(front+far)/2
+ gallerySolid(10.74,railZ,.08,railLength,.45,wood)
+ put(10.74,rise+1.03,railZ,.11,.08,railLength,brass)
+ for(let j=0;j<24;j++)put(10.74,rise+.72,front-.1-j*.2,.024,.54,.024,brass)
+ stop(10.74,railZ,.1,railLength,rise+.45,rise+1.08,'smooth')
+ fixed.push([0,center,2*bay,depth,rise-.22,rise,'roof'])
+ gallerySolid(0,front+.065,2*bay,.13,.52,wood)
+ put(0,rise+1.03,front+.065,2*bay,.13,.13,brass)
+ stop(0,front+.065,2*bay,.13,rise+.52,rise+1.10,'smooth')
+ for(let i=0;i<84;i++)put(-bay+.125+i*.25,rise+.74,front+.065,.026,.45,.026,brass)
+ put(0,rise-.11,front-.02,2*bay,.18,.04,wood)
+ put(0,rise-.04,front-.045,2*bay,.024,.012,brass)
+ for(const d of [-16.35,-17.27,-18.19,-19.11]){
+   const a=13.04
+   upperChairs.push([a,d,.64,.7])
+   upperStops.push([a,rise,d,.64,1.02,.7])
+   stop(a,d,.64,.7,rise,rise+1.02,'smooth')
+   put(a,rise+.2,d,.34,.4,.38,wood)
+   put(a-.05,rise+.43,d,.52,.1,.59,'#984846')
+   put(a+.26,rise+.67,d,.12,.62,.60,'#79353a')
+   put(a+.26,rise+1,d,.13,.04,.62,wood)
+   for(const k of sides){
+     put(a,rise+.36,d+k*.32,.12,.60,.05,wood)
+     put(a,rise+.66,d+k*.32,.48,.05,.06,brass)
+   }
+ }
+ for(const d of [-20.95])put(0,(H+high)/2,d,.036,high-H,.036,brass)
+ lamps.push([14.72,-17.5],[sx,-10.7])
+ for(const [a,d] of lamps)put(a,high-.34,d,.036,.68,.036,brass)
+ const rows201=[],rearSeats=[]
+ for(const k of sides)for(let row=0;row<6;row++)for(let i=0;i<7;i++){
+   const a=k*((i<4?1.72+.78*i:7.12+.78*(i-4))+.18*(row%2))
+   const d=row<2?-9.3-1.9*row:-13.65-1.9*(row-2),g=grade(d)
+   rows201.push([a,d,g])
+   furniture.push([a,d,.7,.64])
+   chair201(a,d,g)
+ }
+ function chair201(a,d,g){
+   stop(a,d,.7,.64,g,g+1.02,'smooth')
+   put(a,g+.2,d,.38,.4,.36,'#433736')
+   put(a,g+.43,d-.05,.59,.1,.52,'#974641')
+   put(a,g+.67,d+.26,.6,.62,.12,'#783431')
+   put(a,g+1,d+.26,.62,.04,.13,wood)
+   for(const j of sides){
+     put(a+j*.32,g+.36,d,.05,.60,.12,wood)
+     put(a+j*.32,g+.66,d,.06,.05,.48,'#976343')
+   }
+ }
+ // Two four-seat blocks each side of a central and two lateral aisles.
+ for(const k of sides)for(let j=0;j<3;j++)for(let n=0;n<8;n++){
+   const a=k*((n<4?1.65+.79*n:6.65+.79*(n-4))+.14*(j%2))
+   const d=-9.25-j*1.9
+   rearSeats.push([a,d,.7,.64])
+   upperStops.push([a,rise,d,.7,1.02,.64])
+   rows201.push([a,d,rise])
+   chair201(a,d,rise)
+ }
+ for(const [seat,key,label] of [[rows201[42],'201-aisle','Auditorium seating'],
+   [rows201[35],'201-front','Front row'],[rows201[60],'201-side','Side seating']]){
+   plan.features.push({id:id+'-'+key,kind:'service',name:label,
+     x:seat[0],z:seat[1]-.95,to:[],estimated:true})
+ }
+ // Existing rear pendant plus an orchestra chandelier with a
+ // registered central emitter and brass tiers below the cornice.
+ lamps.push([0,-10],[0,-20.95],[-5.4,-12.4],[5.4,-12.4])
+ for(const h of [high-.68,high-1.15])put(0,h,-10,.42,.05,.42,brass)
+ put(0,high-.34,-10,.036,.68,.036,brass)
+ put(0,H-.34,-20.95,.036,.68,.036,brass)
+ for(const w of [.92,.62]){
+   const h=w>.8?H-.74:H-1.14
+   for(const k of sides){
+     put(k*w/2,h,-20.95,.04,.06,w,brass)
+     put(0,h,-20.95+k*w/2,w,.06,.04,brass)
+   }
+ }
+
  for(const k of sides)wall(k*(B+.1),-D/2,.2,D,stone)
  const pitch=4.32,R=1.54,spring=2.95
  // North limestone arcade and the earlier inner line of piers.
@@ -119,6 +333,11 @@ export function apply(data,frame,key,i,j){
  }
  for(let n=-12;n<=12;n++)put(n*1.2,.002,-3.5,.012,.004,7,'#bfb7a9')
  for(const d of [-.91,-2.81,-3.81,-5.93])put(0,.003,d,2*B,.006,.078,green)
+ // Register the standing side of the first bench in the right-hand bay.
+ const [seatX,seatZ]=seats[2]
+ plan.features.push({id:id+'-foyer-seating',kind:'service',name:'Foyer seating',
+   x:seatX,z:seatZ+1.18,to:[],estimated:true})
+ plan.doorIds=doors.map((_,i)=>i===0?door.id:'')
  const leaves=sides.map(k=>{
    const obstacle=[k*gap/2,0,track,gap,2.5,2*skin]
    const index=obstacles.length
@@ -183,9 +402,25 @@ export function apply(data,frame,key,i,j){
  const shift=-.8,mark=p=>({...p,z:p.z+shift}),rect=([x,z,w,t])=>[x,z+shift,w,t]
  const shown={...plan,rooms:rooms.map(mark),doors:doors.map(rect),windows:windows.map(mark),
    furniture:furniture.map(rect),features:plan.features.map(mark)}
- const mapStops=obstacles.map(([x,y,z,w,h,t])=>[x,y,z+shift,w,h,t])
- const art={id,name,door,plans:[shown],components:lamps.map(([x,z],n)=>({
-     id:'lantern-'+n,glass:false,lightSource:true,light:{position:[x,H-.915,z],floorId:'1',kind:'lamp',control:'always',groupId:id,color:'#ffdfad'}})),
+ const balcony={building:id,id:'2',revision:7,y:rise,floorLabel:'Balcony',estimated:true,partial:true,
+   rooms:[{x:-bay,z:front,w:2*bay,d:depth,name:'Rear balcony',kind:'room',estimated:true,
+     confidence:'inferred',source:'https://www1.wellesley.edu/sites/default/files/assets/departments/facilities/files/1998_landscape_master_planpt2.pdf',
+     visitRings:[[[-bay,front+shift],[10.7,front+shift],[10.7,head+shift],
+       [bay,head+shift],[bay,rear+shift],[-bay,rear+shift]]]},
+     {x:10.7,z:far,w:4.3,d:7,name:'Balcony',kind:'room'},
+     {x:sx-half,z:head,w:2*half,d:-D-head,name:'Balcony stair',kind:'stairs'}].map(mark),
+   doors:[[sx,head,2*half,0],[10.7,(head+front)/2,0,head-front]].map(rect),
+   windows:[],furniture:upperChairs.concat(rearSeats).map(rect),
+   features:[{kind:'stairs',name:'Main floor',id:stairs,x:sx,z:head-.6,to:['1']},
+     {kind:'service',name:'Rear balcony seating',id:id+'-rear-seats',
+       x:rearSeats[40][0],z:rearSeats[40][1]-1.05,to:[],estimated:true},
+     {kind:'service',name:'Balcony seating',id:id+'-gallery',x:12,z:-16.35,to:[]}].map(mark)}
+ const plans=[shown,balcony]
+ const allStops=upperStops.map(([x,y,z,w,h,t])=>[x,y,z+shift,w,h,t])
+ const mapStops=obstacles.map(([x,y,z,w,h,t])=>[x,y,z+shift,w,h,t]).concat(allStops)
+ const lampHeight=(a,d)=>d===-12.4?rise-.31:(a>12&&d< -7||d===-10?high:H)-.915
+ const art={id,name,door,plans,components:lamps.map(([x,z],n)=>({
+     id:'lantern-'+n,glass:false,lightSource:true,light:{position:[x,lampHeight(x,z),z],floorId:z===-10||z< -13&&x>12?'2':'1',kind:'lamp',control:'always',groupId:id,color:'#ffdfad'}})),
    entryId:door.id,approach:4,pitch:-.06,tickEntry,
    splitContact(n){return n===edge},
    paved(p,q){return paved(...local(p,q))},
@@ -200,24 +435,41 @@ export function apply(data,frame,key,i,j){
        }
        return inRing
      }
+     if(upstairs(a,d))return upperStops.some(([x,,z,w,,t])=>Math.abs(a-x)<=w/2&&Math.abs(d-z)<=t/2)
      return obstacles.some(([x,,z,w,,t])=>Math.abs(a-x)<=w/2&&Math.abs(d-z)<=t/2)
    },
    walkAt(p,q){
      if(floor==null)return
      const [a,d]=local(p,q)
-     if(inside(a,d))return floor
+     if(upstairs(a,d))return floor+rise
+     if(inFlight(a,d))return floor+stepAt(d)
+     if(inside(a,d))return floor+grade(d)
      if(paved(a,d))return level(a,d)
    },
    mapAt(p,q,y){
      if(floor==null||!Number.isFinite(y))return
-     const [a,d]=local(p,q),feet=y+terrain(X,Z)-floor
+     const [a,d]=local(p,q),feet=y+terrain(X,Z)-floor-grade(d)
+     const isRear=(overRows(a,d)||join(a,d))&&Math.abs(y+terrain(X,Z)-floor-rise)<=.85
+     if(isRear||onDeck(a,d)||inFlight(a,d)){
+       const up=isRear||onDeck(a,d),height=up?rise:stepAt(d)
+       if(Math.abs(y+terrain(X,Z)-floor-height)>.85)return
+       return {id:up?'2':'1',name,plans,room:isRear?'Rear balcony':up?'Balcony':'Balcony stair',
+         obstacles:mapStops,x:a,z:d+shift,planAngle:-yaw,outline:true}
+     }
      if(!inside(a,d)||d>track||feet<-.55||feet>2.6)return
-     return {id:'1',name,plans:[shown],room:rooms[d< -3.3?1:0].name,obstacles:mapStops,x:a,z:d+shift,planAngle:-yaw,outline:true}
+     return {id:'1',name,plans,room:rooms[d< -D?2:d< -3.3?1:0].name,obstacles:mapStops,x:a,z:d+shift,planAngle:-yaw,outline:true}
    },
    interior(b,{ground,store,offset,solid,tri}){
      const sample=(a,d)=>ground(...at(a,d))
      let sill=sample(0,0)+.06
      for(let a=-B;a<=B;a+=.5)for(let d=-D;d<=0;d+=.5)sill=Math.max(sill,sample(a,d)+.04)
+     for(let a=-bay;a<=bay;a+=.5)for(let d=end;d< -D;d+=.5)sill=Math.max(sill,sample(a,d)+.04-grade(d-.25))
+     for(let a=sx-half;a<=sx+half+.01;a+=.32)for(let n=0;n<=22;n++){
+       const d=-D-n*.3
+       sill=Math.max(sill,sample(a,d)+.05-stepAt(d+.17))
+     }
+     for(let a=10.7;a<=15.01;a+=.43)for(let d=far;d<=head+.01;d+=.5)
+       sill=Math.max(sill,sample(a,d)+.05-rise)
      const rows=Array.from({length:9},(_,j)=>Array.from({length:13},(_,i)=>{
        const g=sample(i/2-3,j/2)+.014
        return j?Math.max(g,sill+(g-sill)*j/8):sill
@@ -238,6 +490,8 @@ export function apply(data,frame,key,i,j){
      for(const [a,d,w,t,lo,hi,k] of fixed)hit(a,d,w,t,lo,hi,k,k==='smooth'?{noGrip:true}:undefined)
      hit(0,-D/2,2*B,D,-.22,0,'roof')
      hit(0,-D/2,2*B,D,H,H+.2,'roof')
+     for(const [hi,lo,g] of decks)hit(0,(hi+lo)/2,2*bay,hi-lo,g-.22,g,'roof')
+     hit(0,mid,2*bay,run,high,high+.2,'roof')
      hit(0,-.22,L,.44,H,b.base+b.height-floor,'wall')
      hit(0,-.22,L,.44,-9,-.22,'wall')
      // Preserve a clear partial pose. If the old pose would spawn a
@@ -266,8 +520,8 @@ export function apply(data,frame,key,i,j){
        box(p,y+h,q,w,r,t,yaw,color)
      }
      block(0,-4.61,-.23,L,8.78,.46,brick)
-     block(0,-.11,-D/2,2*B,.22,D,'#d4cbb8')
      block(0,H+.1,-D/2,2*B,.2,D,stone)
+     block(0,high+.1,mid,2*bay,.2,run,stone)
      const upper=top-y-H
      if(upper>0)block(0,H+upper/2,-.24,L,upper,.48,brick)
      for(const k of [H+.08,H+.33])block(0,k,.04,L,.15,.24,stone)
@@ -287,6 +541,40 @@ export function apply(data,frame,key,i,j){
        const mesh=add(owner,unit,m,a,h,d,k)
        mesh.scale.set(w,r,t)
        return mesh
+     }
+     for(const k of sides){
+       const rail=cub(root,metal,sx+k*(half-.045),rise/2+1.02,(foot+head)/2,
+         .09,.07,Math.hypot(foot-head,rise),'return-rail-'+k)
+       rail.rotation.x=Math.atan2(rise,foot-head)
+     }
+     // Fitted light stone aggregate between the existing dark inlays.
+     // Top UV spans 31 x 7 metres. Keep the original slab at y=0.
+     const pixels=new Uint8Array(128*128*4)
+     let grain=890
+     for(let k=0;k<pixels.length;k+=4){
+       grain=(Math.imul(grain,1664525)+1013904223)>>>0
+       const tone=grain>>>24,shade=tone<8?160:225+(tone%31)
+       pixels[k]=pixels[k+1]=pixels[k+2]=shade
+       pixels[k+3]=255
+     }
+     const aggregate=new T.DataTexture(pixels,128,128)
+     aggregate.wrapS=aggregate.wrapT=T.RepeatWrapping
+     aggregate.repeat.set(B,D/2)
+     aggregate.generateMipmaps=true
+     aggregate.minFilter=T.LinearMipmapLinearFilter
+     aggregate.magFilter=T.LinearFilter
+     aggregate.needsUpdate=true
+     const paving=new T.MeshLambertMaterial({color:0xd4cbb8,map:aggregate})
+     cub(root,paving,0,-.11,-D/2,2*B,.22,D,'foyer-stone')
+     const weave=aggregate.clone()
+     weave.repeat.set(bay,1)
+     weave.needsUpdate=true
+     const carpet=new T.MeshLambertMaterial({color:0x743e3d,map:weave})
+     cub(root,carpet,0,rise-.11,center,2*bay,.22,depth,'rear-gallery-carpet')
+     for(const [hi,lo,g] of decks){
+       cub(root,carpet,0,g-.11,(hi+lo)/2,2*bay,.22,hi-lo,'201-carpet-'+hi)
+       if(hi!==-D)for(const k of sides)
+         cub(root,metal,k*1.05,g+.003,hi-.065,.085,.006,.095,'aisle-stud-'+k+'-'+hi)
      }
      // Solid spandrel above a true semicircular void. No wall across a light.
      const shape=new T.Shape()
@@ -316,24 +604,65 @@ export function apply(data,frame,key,i,j){
        }
      }
      lamps.forEach(([a,d],n)=>{
-       cub(root,glow,a,H-.915,d,.266,.42,.266,'lantern-'+n)
-       if(ownerOffset&&Math.abs(a)<1){
-         const light=new T.PointLight(0xffdfad,33,9,2)
-         light.position.set(a,H-1.2,d)
+       const h=lampHeight(a,d),flush=d===-12.4
+       if(flush)cub(root,metal,a,h+.055,d,.46,.065,.46,'recess-'+n)
+       cub(root,glow,a,h,d,flush?.38:.266,flush?.08:.42,flush?.38:.266,'lantern-'+n)
+       if(ownerOffset&&(flush||Math.abs(a)<1||a>12&&d< -7)){
+         const light=new T.PointLight(0xffdfad,flush?14:33,flush?6:9,2)
+         light.position.set(a,h-(flush?.12:.285),d)
          Object.assign(light.userData,{componentId:id+'/light-'+n,lightSource:true,glass:false})
          root.add(light)
        }
      })
      const covers=G.sys.rainCovers??=new Map()
      if(ownerOffset){
-       covers.set(root,[{x:0,z:-D/2,w:2*B,t:D,bottom:-.22,top:H+.2}])
+       covers.set(root,[{x:0,z:-D/2,w:2*B,t:D,bottom:-.22,top:H+.2},
+         {x:0,z:mid,w:2*bay,t:run,bottom:-.54,top:high+.2},
+         {x:sx,z:-10.3,w:2*half,t:6.6,bottom:-.22,top:high+.22},
+         {x:12.85,z:-17.1,w:4.3,t:7,bottom:rise-.22,top:high+.22}])
        const offset=ownerOffset
-       for(const [a,d,w] of seats){
+       for(const [a,d] of upperChairs){
+         const seat=a-.05
+         const room={get inside(){
+           const p=G.player?.pos
+           if(!p)return false
+           const [u,v]=local(p.x-offset.x,p.z-offset.z)
+           if(G.player.seat?.bench)return (u-seat)**2+(v-d)**2<.04
+           const r=Math.max(.4,G.player.shape?.r||0)+.01
+           return Math.abs(p.y-offset.y-y-rise)<.08&&Math.abs(v-d)<.4&&
+             u>=10.8+r&&a-u>=.32+r&&a-u<1.45
+         }}
+         const [p,q]=at(seat,d)
+         addBench(parent,new T.Matrix4().makeRotationY(yaw-Math.PI/2)
+           .scale(new T.Vector3(.56/2.78,.48/.52,1)).setPosition(p,y+rise,q),offset,room)
+       }
+       for(const [a,d,g] of rows201){
+         const z0=d-.05
+         const room={get inside(){
+           const p=G.player?.pos
+           if(!p||Math.abs(p.y-offset.y-y-g)>1.05)return false
+           const [u,v]=local(p.x-offset.x,p.z-offset.z)
+           if(G.player.seat?.bench)return (u-a)**2+(v-z0)**2<.04
+           const r=Math.max(.4,G.player.shape?.r||0)+.01
+           const level=g===rise?overRows(u,v)&&v>front+.13+r:grade(v)===g
+           return level&&Math.abs(p.y-offset.y-y-g)<.07&&Math.abs(u-a)<.36&&
+             d-v>=.32+r&&d-v<=1.32&&v>=Math.max(end+.05,d-1.9+.32)+r
+         }}
+         const [p,q]=at(a,z0)
+         addBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI)
+           .scale(new T.Vector3(.56/2.78,.48/.52,1)).setPosition(p,y+g,q),offset,room)
+       }
+       for(const [a,d,w,t] of seats){
          const room={get inside(){
            const p=G.player?.pos
            if(!p||Math.abs(p.y-offset.y-y)>.8)return false
            const [u,v]=local(p.x-offset.x,p.z-offset.z)
-           return Math.abs(u-a)<w/2+.58&&v>=d-.04&&v<=d+1.45
+           // Stand restores the precise approach. Never capture a
+           // point on the seat top or in the narrow gap behind it.
+           if(G.player.seat?.bench)return Math.abs(u-a)<=w/2&&Math.abs(v-d)<.2
+           const radius=Math.max(.4,G.player.shape?.r||0)+.01
+           return Math.abs(p.y-offset.y-y)<=.12&&Math.abs(u-a)<=w/2&&
+             v-d>=t/2+radius&&v-d<=1.45&&v+radius<=-3.57
          }}
          const [p,q]=at(a,d)
          addBench(parent,new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w/2.78,.46/.52,1))
@@ -344,7 +673,7 @@ export function apply(data,frame,key,i,j){
        parent.removeEventListener('removed',release);covers.delete(root)
        for(const l of leaves)if(nodes.includes(l.node))l.node=null
        for(const obj of root.children)if(obj.isLight)obj.dispose?.()
-       for(const obj of [unit,arch,fan,pane,metal,trim,glow])obj.dispose()
+       for(const obj of [unit,arch,fan,pane,metal,trim,glow,paving,aggregate,carpet,weave])obj.dispose()
      })
      return true
    }

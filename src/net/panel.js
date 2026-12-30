@@ -91,7 +91,7 @@ export function init(n) {
   input.setAttribute('aria-describedby', hint.id);
   const mirror = el('span', 'net-draft');
   mirror.setAttribute('aria-hidden', 'true');
-  talk.append(mirror, hint);
+  talk.append(mirror, el('div', 'net-nearby'), hint);
   input.addEventListener('scroll', () => { mirror.scrollLeft = input.scrollLeft; });
   for (const type of ['dragover','drop']) talk.addEventListener(type,e=>{
     if(e.dataTransfer?.types.includes('Files'))e.preventDefault();
@@ -255,9 +255,92 @@ let askingLucas = false;
 const failedMentions = new Map();
 // Preserve the boundary after @. Only the server knows every valid
 // player tag, including recipients beyond the local visibility radius.
+function nearbyPeople() {
+  if (!G.sys.talk?.available() || !G.player?.pos) return [];
+  const p = G.player.pos, people = [];
+  for (const npc of G.npcs || []) {
+    if (!npc.visible || npc.down || !npc.humanoid?.root?.visible) continue;
+    const distance = Math.hypot(npc.x - p.x, npc.y - p.y, npc.z - p.z);
+    if (!(distance <= 12)) continue;
+    const name = npc.def?.name?.trim().replace(/\s+/g, ' ');
+    if (!name || /[#@＠]/.test(name) || /^lucas(?:\s|$)/i.test(name)) continue;
+    people.push({ npc, name, distance });
+  }
+  return people.sort((a, b) => a.distance - b.distance);
+}
+
+function nearbyRecipient(text) {
+  const match = /(?:^|\s)[@＠]([^@＠]*)$/.exec(text);
+  if (!match || /[@＠]/.test(text.slice(0, match.index))) return null;
+  const tail = match[1], lower = tail.toLowerCase();
+  let best;
+  for (const person of nearbyPeople()) {
+    const name = person.name;
+    if (!lower.startsWith(name.toLowerCase()) || !/^($|[\s,:!?])/.test(tail.slice(name.length))) continue;
+    if (!best || name.length > best.name.length) best = person;
+  }
+  if (!best) return null;
+  const body = (text.slice(0, match.index) + ' ' + tail.slice(best.name.length).replace(/^[,:]\s*/, '')).trim();
+  return { ...best, body };
+}
+
+function suggestNearby(input) {
+  const list = talk.querySelector('.net-nearby');
+  list.replaceChildren();
+  if (!composing || heldDraft !== null) return;
+  const match = /^([^@＠]*?)(^|\s)[@＠]([^@＠#]*)$/.exec(input.value);
+  if (!match) return;
+  const prefix = match[3].toLowerCase();
+  const seen = new Set();
+  for (const { name } of nearbyPeople()) {
+    if (!name.toLowerCase().startsWith(prefix) || seen.has(name)) continue;
+    seen.add(name);
+    const pick = button('@' + name, 'quiet', () => {
+      input.value = match[1] + match[2] + '@' + name + ' ';
+      input.focus({ preventScroll: true });
+      aim();
+    });
+    pick.addEventListener('pointerdown', e => e.preventDefault());
+    list.append(pick);
+    if (seen.size === 4) break;
+  }
+}
+
+let nearbyRequest;
+async function askNeighbor(input, direct) {
+  if (!direct.body) return;
+  if (nearbyRequest) return line(chatText('chat.npcWait', 'Wait for the character to reply.'));
+  const request = nearbyRequest = new AbortController();
+  const draft = input.value;
+  input.value = '';
+  aim();
+  input.focus({ preventScroll: true });
+  const waiting = el('div', 'net-private', direct.name + ' …');
+  try {
+    const answer = await G.sys.talk.askNearby(direct.npc, direct.name, direct.body, request.signal, () => {
+      push(el('div', 'net-private', null, [speaker(myHandle()), document.createTextNode(cleanMessage(draft))]));
+      push(waiting);
+    });
+    if (request.signal.aborted || !answer) return;
+    push(el('div', 'net-private', null, [el('b', 'net-mention', direct.name + ': '), document.createTextNode(answer)]));
+  } catch {
+    if (request.signal.aborted) return;
+    line(chatText('talk.failed', 'No reply. Try again.'));
+    if (heldDraft === null && !input.value) { input.value = draft; aim(); }
+  } finally {
+    waiting.remove();
+    if (nearbyRequest === request) nearbyRequest = null;
+  }
+}
+
 function draftRecipient(text) {
   const normalized = text.trim().replace(/\s+/g, ' ');
   const recipient = mention(normalized);
+  // Tagged players and Lucas always keep their existing routes.
+  if (recipient?.error && heldDraft === null) {
+    const nearby = nearbyRecipient(normalized);
+    if (nearby) return nearby;
+  }
   if ((/^[@＠]/.test(normalized) && (!recipient || recipient.error)) ||
       (recipient?.guide && !/@lucas(?=$|\s|[,:!?])/i.test(normalized)))
     return {error:'Player not found'};
@@ -285,12 +368,13 @@ function syncSendButton() {
   const send = talk.querySelector('.net-send');
   const text = talk.firstChild.value.trim();
   const to = draftRecipient(text);
-  send.disabled = !text || (to?.guide && !to.body);
+  send.disabled = !text || ((to?.guide || to?.npc) && !to.body);
   return send;
 }
 function aim() {
   const input = talk.firstChild, direct = draftRecipient(input.value);
   const live = net.live && net.status === 'on', guest = live && !net.canBroadcast;
+  suggestNearby(input);
   input.placeholder = chatText('chat.message','Message');
   // Only show extra guidance for an explicit recipient or a separate guide session.
   talk.classList.toggle('addressed', !!direct || heldDraft !== null);
@@ -308,6 +392,14 @@ function aim() {
       : reportPlace || direct?.guide && heldDraft === null
         ? 'Private feedback to the World team · Includes your game location'
         : 'Private to Lucas');
+    return;
+  }
+  if (direct?.npc) {
+    send.title = talk.lastChild.textContent = chatText('chat.npcPrivate', 'Only on this device · {name}', { name: direct.name });
+    return;
+  }
+  if (talk.querySelector('.net-nearby').childElementCount) {
+    talk.lastChild.textContent = '';
     return;
   }
   talk.lastChild.textContent = direct ? direct.error || 'Private to ' + direct.name
@@ -375,6 +467,7 @@ function sendText() {
     if (direct) return line('Only Lucas can reply here. Close this box to message a player.');
     return guideQuestion(input, input.value.trim());
   }
+  if (direct?.npc) return askNeighbor(input, direct);
   if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat.'));
   if (!direct && net.live && !net.canBroadcast) {
     closeTalk(); emit('menu:open', { menu: 'journey' });
@@ -465,6 +558,9 @@ export function refresh() {
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
+    nearbyRequest?.abort();
+    nearbyRequest = null;
+    G.sys.talk?.resetNearby();
     clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = ''; reportDrafts.clear(); failedMentions.clear(); reportKey=null;
     log.replaceChildren();
     followChat = true;

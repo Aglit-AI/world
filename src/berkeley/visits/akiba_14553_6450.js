@@ -9,7 +9,11 @@
 // https://img.bigfang.tw/2023/12/1702389019-f99687dd719c4e8bc6a39e946c3d9ef7-768x512.jpg
 // https://assets.st-note.com/img/1769880507-2RBvS64fnblQA1uEycHXJkOw.png?width=1200
 // Both ends are open passages. Bay widths, furnishings, palette and grade
-// transitions estimated. No access to shops, platforms or the paid hall.
+// transitions estimated. Only the atré entrance cluster is included.
+// https://www.atre.co.jp/akihabara/floorguide/27/112/
+// https://www.atre.co.jp/storage/img/floormap/tni1260925133009.svg
+// JR gate aligned at plan y250. East entrance y218. Fit and casework estimated.
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
@@ -54,7 +58,9 @@ export function apply(data,frame,key,i,j){
 // the pavement. Keep their shared nodes and solids above the 4.47 m cap.
 // Deck heights and transition lengths are estimates, not public routes.
 function stationSpans(data,cx,cz,L){
-  const clearance=(x,z)=>Math.max(0,Math.abs(x-cx-2.2)-11,cz-z,z-cz-L)
+  const clearance=(x,z)=>Math.min(
+    Math.max(0,Math.abs(x-cx-2.2)-11,cz-z,z-cz-L),
+    Math.max(0,cx-21-x,x-cx+5,cz+7-z,z-cz-31))
   const deckFloor=(x,z)=>Math.max(0,5.45-clearance(x,z)*.32)
   const railFloor=(ground,x,z)=>{
     // A route can continue well beyond the station. Blend down to the
@@ -104,7 +110,7 @@ function passage(world,local,ring,north,south,L,mid){
   const stops=[{edge:north,z:0,sign:-1,label:'Electric Town North Exit'},
     {edge:south,z:L,sign:1,label:'Electric Town South Exit'}]
   const rooms=[],features=[],doors=[],footprints=[],obstacles=[],components=[]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,estimated:true,excerpt:true,
+  const plan={building:id,id:'1',floorLabel:'1F',revision:3,y:0,estimated:true,excerpt:true,
     source:'https://www.jreast.co.jp/en/e/stations/e41.html',trainingEligible:false,
     mapOrigin:'generated-collision',rooms,features,doors,footprints,furniture:[],windows:[],
     stairs:[],lifts:[],screens:[],cuts:[]}
@@ -120,11 +126,41 @@ function passage(world,local,ring,north,south,L,mid){
   for(const p of stops){
     const [x,z]=world(W/2,p.z),key=id+(p.sign<0?'-north':'-south')
     p.door={id:key,x,z,normal:p.sign<0?Math.PI:0,length:portal,primary:p.sign<0}
+    if(p.sign>0)Object.assign(p.door,{mapSide:p.label,approach:4})
     doors.push([W/2,p.z,portal,0])
     features.push({id:key,kind:'exit',publicEntry:true,outdoors:true,to:[],
       x:W/2,z:p.z,name:p.label})
   }
   const door=stops[0].door
+  const mouth=mid-3.55,front=mid-12,back=mid+10.6
+  const bays=[[0,mouth-2],[mouth+2,L]]
+  room('atre','アトレ秋葉原1・食品',-15.5,front,15.5,back-front)
+  rooms[rooms.length-1].labelAt=[-3,mouth]
+  doors.push([0,mouth,0,4])
+  plan.doorIds=[null,null,null,door.id,stops[1].door.id,null]
+  for(const [key,label,x,z] of [
+    ['coffee','猿田彦珈琲',-5,mid-7],['donq','ドンク',-13,mid-2],
+    ['milk','Cow Cow Kitchen',-5.7,mid+4],['cake','キャトル',-7,mid+2]
+  ])features.push({id:id+'-'+key,kind:'info',name:label,x,z,to:[]})
+  const staging=new WeakMap()
+  const mountedState=()=>floor==null?null:{floor,terrain}
+  let active887
+  function release(state){
+    if(active887!==state)return
+    active887=undefined
+    floor=undefined
+    terrain=undefined
+    footprints.length=obstacles.length=components.length=0
+  }
+  function accept(state){
+    active887=state
+    floor=state.floor
+    terrain=state.terrain
+    for(const list of [footprints,obstacles,components])list.length=0
+    footprints.push(...state.footprints)
+    obstacles.push(...state.obstacles)
+    components.push(...state.components)
+  }
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
   const blocked=(x,z)=>obstacles.some(([u,y,v,w,h,d])=>y<2&&y+h>.08&&
     Math.abs(x-u)<w/2&&Math.abs(z-v)<d/2)
@@ -175,7 +211,7 @@ function passage(world,local,ring,north,south,L,mid){
     mapAt(u,v,y){
       if(floor==null||!Number.isFinite(y))return
       const [x,z]=local(u,v)
-      if(z<=0||z>=L||x<0||x>gate||blocked(x,z))return
+      if(z<=0||z>=L||x< -15.5||x>gate||blocked(x,z))return
       // campusFloor subtracts the current north threshold terrain, which
       // may have refreshed since the slab and contacts were built.
       const above=y+terrain(door.x,door.z)-floor
@@ -183,12 +219,16 @@ function passage(world,local,ring,north,south,L,mid){
       const r=locate(x,z)
       if(r)return {name,building:id,plans,obstacles,id:plan.id,x,z,room:r.name,planAngle:0,outline:true}
     },
-    interior(host,{ground,box,store,offset,solid}){
-      terrain=ground
+    interior(host,{ground,box,store,offset,solid,parent,T}){
       // Both approaches share the corrected plaza mesh in terrain.js.
       // Rise from paving to slab is 57 mm over 5 m at either end.
-      floor=ground(...world(W/2,-run))+.075
-      footprints.length=obstacles.length=components.length=0
+      const floor=ground(...world(W/2,-run))+.075
+      const obstacles=[],components=[],footprints=[]
+      const state={floor,terrain:ground,obstacles,components,footprints}
+      staging.set(parent,state)
+      parent.addEventListener('added',()=>accept(state))
+      parent.addEventListener('removed',()=>release(state))
+      bindVisitSlab(ground,parent,[...world(0,0),1,0],[[-15.5,0,-back,-front]])
       for(const p of stops)host.doors.push({...p.door,y:floor})
       function part(x,y,z,w,h,d,c,role){
         const [u,v]=world(x,z)
@@ -228,23 +268,75 @@ function passage(world,local,ring,north,south,L,mid){
           solidPart(x,p.z-p.sign*.34,(W-portal)/2,.68,-.22,head,cream)
         }
       }
-      solidPart(.09,L/2,.18,L,0,head,bronze)
+      for(const [lo,hi] of bays)solidPart(.09,(lo+hi)/2,.18,hi-lo,0,head,bronze)
+      solidPart(.09,mouth,.18,4,3.32,head,bronze)
+      for(const z of [front+.08,back-.08])solidPart(-7.75,z,15.5,.16,0,head,cream)
+      solidPart(-15.42,(front+back)/2,.16,back-front-.32,0,head,bronze)
+      for(let i=1;i<16;i++)part(-i,.002,(front+back)/2,.018,.004,back-front-.32,'#99877b')
+      for(let i=1;i<23;i++)part(-7.67,.003,front+i,15.34,.003,.018,'#9c8c7f')
+      // Retail blocks follow the directory, with clear customer aisles on both sides of the island.
+      const oak='#ba8755',milk='#ede4cf',coffee='#46372f'
+      function display(x,z,w,d,side,c,product){
+        solidPart(x,z,w,d,0,.72,c)
+        const dx=side===0?0:side, dz=side===0?1:0
+        const len=dz?w:d
+        const u=x+dx*(w/2-.35),v=z+dz*(d/2-.35)
+        const at=(t,y,k,width,h,depth,col)=>part(u+dz*t+dx*k,y,v+dx*t+dz*k,
+          dz?width:depth,h,dz?depth:width,col)
+        at(0,.1,.354,len,.16,.02,coffee)
+        at(0,.73,0,len,.045,.72,milk)
+        at(0,1.24,0,len,.042,.71,bronze)
+        at(0,1.209,0,len-.08,.014,.06,LANTERN)
+        const [px,pz]=world(u,v)
+        const cover=new T.Mesh(new T.BoxGeometry(dz?len:.68,.47,dz ? .68 : len),
+          new T.MeshStandardMaterial({color:0xd8eff4,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide}))
+        cover.position.set(px,floor+.986,pz)
+        cover.geometry.addEventListener('dispose',()=>cover.material.dispose())
+        parent.add(cover)
+        if(store)store.add(solid(px+offset.x,pz+offset.z,(dz?len:.72)/2,(dz ? .72 : len)/2,0,
+          floor+offset.y+.72,floor+offset.y+1.265,'wall'))
+        obstacles.push([u,.72,v,dz?len:.72,.545,dz ? .72 : len])
+        const count=Math.ceil(len/.55)
+        for(let j=0;j<count;j++){
+          const t=(j+.5)*len/count-len/2
+          at(t,.775,0,.42,.035,.48,bronze)
+          for(const k of [-.11,.11])at(t,.847,k,.31,.11,.18,j%3?product:milk)
+          at(t,.81,.27,.155,.075,.018,cream)
+          if(j%3===0)at(t-len/count/2,.982,.325,.035,.49,.035,steel)
+        }
+        at(0,2.91,0,len,.25,.8,c)
+        at(0,2.77,.23,len-.12,.024,.04,LANTERN)
+        for(const sign of [-1,1])at(sign*(len/2-.22),(head+3.035)/2,0,.045,head-3.035,.045,bronze)
+      }
+      display(-2.45,mid+4.54,4.85,11.8,-1,'#435d72','#d6a762')
+      display(-9.65,mid+2.54,3.72,5.76,1,coffee,'#c28a52')
+      display(-9.65,mid+7.93,3.72,5.02,1,oak,'#bd6959')
+      display(-8.7,mid-8.13,5.36,7.32,1,coffee,'#965439')
+      display(-13.3,mid-6,3.84,3.72,0,oak,'#d79447')
+      for(const x of [-13.4,-6.35,-2.5])for(const z of [mouth+1,mid+3,mid+8,mid-9]){
+        part(x,head-.055,z,.46,.11,.46,bronze)
+        part(x,head-.118,z,.36,.02,.36,LANTERN)
+        components.push({id:id+'-atre-light-'+components.length,lightSource:true,glass:false,
+          light:{kind:'downlight',position:[x,head-.118,z],floorId:'1',color:'#ffe5be',control:'dusk',groupId:id}})
+      }
       for(const [n,s] of [[0,a],[b,L]])solidPart(W-.09,(n+s)/2,.18,s-n,0,head,cream)
       for(const z of [a,b])solidPart((W+gate)/2,z,gate-W,.22,0,head,steel)
-      // Shopfronts remain closed. Displays and translucent glazing are
+      // Keep both banks of windows outside the open portal. Displays and translucent glazing are
       // separate from the lights, behind the public side of the arcade.
       for(let n=2;n<L-2;n+=2.5){
+        if(Math.abs(n-mouth)<3.25)continue
         part(.21,1.52,n,.05,2.94,2.42,'#876346')
         for(const y of [.68,1.33,1.98])part(.33,y,n,.22,.06,2.3,cream)
         part(.51,1.6,n,.065,3.2,.073,bronze)
         part(.37,3.34,n,.4,.36,2.5,n<a?bronze:'#995e42')
       }
-      solidPart(.33,L/2,.3,L,0,.25,steel)
-      // The storefront glass occupies the same line above the low sill.
-      obstacles.push([.5,.25,L/2,.07,2.95,L])
-      if(store){
-        const [u,v]=world(.5,L/2)
-        store.add(solid(u+offset.x,v+offset.z,.035,L/2,0,floor+offset.y+.25,floor+offset.y+3.2))
+      for(const [lo,hi] of bays){
+        const z=(lo+hi)/2,d=hi-lo
+        solidPart(.33,z,.3,d,0,.25,steel)
+        obstacles.push([.5,.25,z,.07,2.95,d])
+        footprints.push({kind:'partition',points:[[.465,lo],[.535,lo],[.535,hi],[.465,hi]]})
+        const [u,v]=world(.5,z)
+        if(store)store.add(solid(u+offset.x,v+offset.z,.035,d/2,0,floor+offset.y+.25,floor+offset.y+3.2))
       }
       for(const z of [mid-5,mid+5]){
         solidPart(7.55,z,1.14,1.14,0,head,bronze)
@@ -286,10 +378,15 @@ function passage(world,local,ring,north,south,L,mid){
             part(x+dir*k*.04,3.55-k*.04,z-p.sign*.092,.05,.05,.018,dark)
         }
       }
+      if(parent.parent)accept(state)
     },
     drawElevation(host,{i,T,box,quad,parent,top}){
       const points=cut(i)
       if(!points)return false
+      const state=staging.get(parent)??mountedState()
+      if(!state)return false
+      const floor=state.floor
+      const apron=(x,z)=>floor+(state.terrain(...world(x,z))+.018-floor)*Math.min(1,Math.max(-z,z-L,0)/run)
       const p=stops.find(v=>v.edge===i)
       const [first,l,r,last]=points
       const point=([x,z],y)=>{
@@ -333,9 +430,24 @@ function passage(world,local,ring,north,south,L,mid){
       label.geometry.addEventListener('dispose',()=>{tex.dispose();mat.dispose()})
       parent.add(label)
       if(northFace){
-        const glass=new T.Mesh(new T.BoxGeometry(.032,2.95,L-1.4),
+        const board=document.createElement('canvas')
+        board.width=768;board.height=128
+        const g=board.getContext('2d')
+        g.fillStyle=bronze;g.fillRect(0,0,768,128)
+        g.textAlign='center';g.font='64px sans-serif';g.fillStyle='#fff3cf'
+        g.fillText('atré  秋葉原 1',384,86)
+        const map=new T.CanvasTexture(board)
+        map.colorSpace=T.SRGBColorSpace
+        const sign=new T.Mesh(new T.PlaneGeometry(3.84,.64),new T.MeshBasicMaterial({map}))
+        sign.position.set(...point([.198,mouth],floor+3.76))
+        sign.rotation.y=Math.PI/2
+        sign.geometry.addEventListener('dispose',()=>{map.dispose();sign.material.dispose()})
+        parent.add(sign)
+      }
+      if(northFace)for(const [lo,hi] of bays){
+        const glass=new T.Mesh(new T.BoxGeometry(.032,2.95,hi-lo),
           new T.MeshStandardMaterial({color:0xb7d6da,opacity:.32,transparent:true,depthWrite:false}))
-        glass.position.set(...point([.5,L/2],floor+1.725))
+        glass.position.set(...point([.5,(lo+hi)/2],floor+1.725))
         glass.geometry.addEventListener('dispose',()=>glass.material.dispose())
         glass.name=id+'-west-glass'
         parent.add(glass)

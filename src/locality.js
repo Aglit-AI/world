@@ -48,7 +48,13 @@ const eastern=/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u;
 const latin=s=>typeof s==='string'&&!eastern.test(s)&&/\p{Script=Latin}/u.test(s);
 export function arrivalAlias(tags,mapped){
   const raw=tags.name;
-  if(!raw||!eastern.test(raw))return;
+  if(!raw)return;
+  if(!eastern.test(raw)){
+    const label=tags['name:'+placeLanguage]||tags['name_'+placeLanguage]||
+      tags['name:en']||tags.name_en||mapped;
+    if(label&&label!==raw)return [raw,label];
+    return;
+  }
   const native=placeLanguage==='ja'||placeLanguage==='zh';
   const preferred=tags['name:'+placeLanguage]||tags['name_'+placeLanguage];
   const text=native?preferred||raw:
@@ -71,11 +77,39 @@ const japanNames=new Map(Object.entries({
 const spanishNames=new Map(Object.entries({Tokyo:'Tokio',Kyoto:'Kioto',Japan:'Japón',
   'Tower Gate':'Puerta de la torre','Accessible Elevator':'Ascensor accesible',
   'Emergency Assembly Area':'Punto de encuentro de emergencia'}));
+// Exact names only. Limit alternate titles to their own neighbourhood.
+const square=new Map();
+function landmark(key,en,...names){
+  for(const name of [en,...names])square.set(name,t(key,en));
+}
+landmark('art.istanbul-415157636.name','Serpent Column','Yılanlı Sütun');
+landmark('art.istanbul-1120852417.name','Obelisk of Theodosius','Dikilitaş','Theodosius Dikilitaşı');
+landmark('art.istanbul-1120852418.name','Walled Obelisk','Örme Dikilitaş');
+landmark('art.istanbul-109874498.name','German Fountain','Alman Çeşmesi');
+landmark('place.hagiaSquare','Hagia Sophia Square','Ayasofya Meydanı','Ayasofya Square');
+landmark('place.sultanPark','Sultanahmet Park','Sultan Ahmet Parkı','Sultanahmet Parkı','Sultan Ahmet Park');
+landmark('place.sultanahmet','Sultanahmet Square','Sultan Ahmed Square','Sultanahmet Meydanı','Sultan Ahmet Meydanı','At Meydanı');
+landmark('place.blueMosque','Blue Mosque','Sultan Ahmed Mosque','Sultan Ahmet Camii','Sultanahmet Camii');
+landmark('place.hagiaSophia','Hagia Sophia','Ayasofya','Ayasofya-i Kebir Cami-i Şerifi');
+landmark('place.cistern','Basilica Cistern','Yerebatan Sarnıcı');
+landmark('place.istanbul','Istanbul','İstanbul');
+export function artDisplayName(id,name){
+  return t('art.'+id+'.name',id==='bohemia-libuse'?'Přemysl and Libuše':name);
+}
 export function arrivalText(text,aliases,lat,lon,jp){
   if(!text)return text;
   const mapped=aliases.get(text);
   if(placeLanguage==='ja'||placeLanguage==='zh')return mapped||text;
-  if(!eastern.test(text))return text;
+  if(!eastern.test(text)){
+    const nearby=lat>41.002&&lat<41.012&&lon>28.968&&lon<28.984;
+    const label=part=>{
+      if(nearby&&square.has(part))return square.get(part);
+      if(lat>50.06&&lat<50.07&&lon>14.41&&lon<14.43&&part==='Přemysl a Libuše')
+        return artDisplayName('bohemia-libuse',part);
+      return aliases.get(part)||part;
+    };
+    return mapped&&!(nearby&&square.has(text))?mapped:text.split(/(\s*·\s*|,\s+)/u).map(label).join('');
+  }
   // Isolate the lists from places in other countries sharing a spelling.
   const japan=jp||(lat>34.3&&lat<35.5&&lon>134.9&&lon<136.2)||
     (lat>35.4&&lat<36&&lon>139.3&&lon<140.1);

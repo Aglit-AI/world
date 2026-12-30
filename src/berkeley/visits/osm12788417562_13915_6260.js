@@ -17,6 +17,11 @@ export function hardscape(e,n){
   return covers(e,n)||x>=-68&&x< -32&&z> -35&&z<51;
 }
 export function build(T){
+  const publicEntrances=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
   const root=new T.Group(),blocks=[],boxes=[],lights=[],pins=[],balls=[];
   root.name='Pyongyang Gold Lane';root.rotation.y=yaw;root.position.set(anchor[0],0,anchor[1]);
   const white=0xebe7d9,stone=0xd4cbb9,bronze=0x855131,ink=0x293542,steel=0xa1b1b7;
@@ -294,7 +299,8 @@ export function build(T){
     return {name,plans,id:'1',x,z,planAngle:-yaw,room:rooms[x< -17?0:1].name,
       orientation:'West entrance at left',obstacles:[]};
   }
-  return {root,blocks,follow,connect,mapAt,rings:[[[-33,-33.8],[33,-33.8],[33,54],[-5,54],[-5,73],[-33,73]].map(p=>at(...p))]};
+  threshold(-32.82,door,-Math.PI/2);
+  return {root,blocks,publicEntrances,follow,connect,mapAt,rings:[[[-33,-33.8],[33,-33.8],[33,54],[-5,54],[-5,73],[-33,73]].map(p=>at(...p))]};
 }
 export const probes=[anchor,at(-68,26),at(-68,-26),at(47,-19),at(80,37),at(-55,65)];
 export function garden(T,ground){

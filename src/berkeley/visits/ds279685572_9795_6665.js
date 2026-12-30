@@ -106,35 +106,91 @@ function arcade({id,n,L,D,types,world,local,inside,yaw,rim}){
     for(const sign of [-1,1]){
       const width=(W-opening)/2,k=x+sign*(W+opening)/4
       wall(k,.11,width,.22)
+      // Closed side stacks project into the street but never into the passage.
+      // Use one envelope for the physical edge and the map partition.
+      put(k,1.11,-.082,width,4.12,.164,null,true)
       // Paired mint folding leaves stowed outside the permanent opening.
       for(let m=0;m<2;m++){
         const px=k+sign*(m-.5)*width*.46
         put(px,1.12,-.035,width*.44,3.95,.065,accent)
-        put(px,1.21,-.08,.026,3.73,.036,iron)
+        // Recesses and cross rails on folded painted steel. Calle David 1.
+        const panelWidth=width*.44
+        for(let r=0;r<4;r++){
+          const y=.11+r*.751
+          put(px,y,-.075,panelWidth-.057,.686,.018,
+            ['#648c81','#709085','#588278','#79978c'][(seed+r+m)%4])
+          put(px,y+.35,-.088,panelWidth,.037,.042,accent)
+        }
+        put(px+sign*(panelWidth/2-.014),1.12,-.083,.025,3.95,.034,iron)
         for(const y of [.45,2.35])put(px,y,-.09,width*.42,.067,.045,iron)
       }
       put(k,1.28,-.12,.075,.24,.087,'#bea16b')
-      put(x+sign*(opening/2+.035),1.12,-.088,.09,4.1,.14,chalk)
+      put(x+sign*(opening/2+.045),1.12,-.088,.09,4.1,.14,chalk)
     }
     put(x,4.22,.1,opening,1.76,.21,stone,true)
     for(let row=0;row<3;row++)for(let b=0;b<5;b++)
       put(x+W*((b+.5)/5-.5),3.61+row*.46,-.067,W/5-.018,.44,.12,[stone,chalk,'#d3ba98'][(b+row+j)%3])
-    put(x,3.26,-.08,opening+.27,.18,.28,chalk)
+    put(x,3.26,-.08,opening+.27,.18,.28,chalk,true)
     put(x,4.89,-.12,W,.16,.31,chalk)
     // Timber racks on one side, low display tables on the other.
     const side=seed%2?1:-1,d=run-.53
     for(const sg of [side,-side]){
       const k=x+sg*(W/2-.56),t=run/2+.1,tall=sg===side
+      // Match the entire fixture to one grade sample. Along this slope
+      // sampling individual garments caused stock to float through the shelves.
+      const datum=world(k,t),count=Math.ceil(d/.56),pitch=d/count
+      const part=(u,y,v,w,h,l,color)=>put(k-sg*u,y,t+v,w,h,l,color,false,datum)
       const high=tall?2.04:.91
-      put(k,high/2-.15,t,.72,high+.3,d,wood,true,true)
-      for(let m=0;m<(tall?5:1);m++){
-        const y=high-.36*m
-        put(k-sg*.03,y,t,.81,.055,d+.04,wood,false,true)
-        const count=Math.max(3,Math.round(d/.47))
-        for(let r=0;r<count;r++){
-          const z=t+d*((r+.5)/count-.5)
-          put(k-sg*.092,y+.12,z,.64,.16,d/count-.045,yarn[(r+m+seed)%7],false,true)
-          put(k-sg*.095,y+.203,z,.61,.032,d/count-.066,ivory,false,true)
+      const kind=types[j],loom=!tall&&kind==='Embroidery'
+      const tip=loom?1.81:tall?2.08:kind==='Baskets'?1.32:1.18
+      put(k,(tip-.46)/2,t,.8,tip+.46,d,null,true,true)
+      if(tall){
+        part(-.36,.8,0,.07,2.48,d,wood)
+        for(const sign of [-1,1])part(0,.8,sign*(d/2-.035),.78,2.48,.07,wood)
+        for(let m=0;m<5;m++){
+          const y=high-.39*m
+          part(0,y,0,.8,.056,d,wood)
+          if(!m)continue
+          for(let r=0;r<count;r++){
+            const v=pitch*(r+.5-count/2),color=yarn[(r+seed+2*m)%7]
+            if(kind==='Bags'||kind==='Leather'){
+              part(.09,y+.135,v,.48,.21,pitch-.12,color)
+              part(.338,y+.18,v,.018,.072,pitch-.16,'#a3724f')
+              part(.35,y+.156,v,.013,.038,.054,ivory)
+            }else{
+              part(.04,y+.10,v,.64,.14,pitch-.1,color)
+              part(.04,y+.214,v,.6,.088,pitch-.14,yarn[(seed+3+r+m)%7])
+            }
+          }
+        }
+      }else{
+        part(0,.19,0,.72,1.38,d-.06,wood)
+        part(0,high,0,.8,.06,d,ivory)
+        if(loom){
+          // Upright embroidery frame, warp, patterned sampler and thread spools.
+          for(const sign of [-1,1])part(-.09,1.36,sign*.59,.085,.87,.065,wood)
+          for(const y of [1.05,1.76])part(-.09,y,0,.072,.068,1.29,wood)
+          for(let q=-8;q<=8;q++)part(-.09,1.405,q*.061,.012,.65,.012,ivory)
+          part(-.065,1.27,0,.028,.38,1.04,yarn[4])
+          for(let q=-3;q<=3;q++)for(let m=-2;m<=2;m++)
+            part(-.04,1.27+.048*m,.14*q,.02,.046,.04*(3-Math.abs(m)),q%2?ivory:yarn[2])
+          for(let q=0;q<4;q++)part(.21,1.025,q*.15-.22,.095,.17,.093,yarn[q])
+        }else for(let r=0;r<count;r++){
+          const v=pitch*(r+.5-count/2),color=yarn[(seed+r)%7]
+          if(kind==='Beads'){
+            part(0,.968,v,.74,.056,pitch-.035,wood)
+            for(let q=-2;q<=2;q++)part(.133*q,1.023,v,.105,.054,pitch-.092,yarn[(r+q+7)%7])
+          }else if(kind==='Baskets'){
+            part(0,1.03,v,.54,.18,pitch-.105,'#af7846')
+            for(const sign of [-1,1]){
+              part(sign*.28,1.21,v,.04,.18,pitch-.06,'#dcb575')
+              part(0,1.21,v+sign*(pitch/2-.048),.54,.18,.036,'#cca167')
+            }
+          }else{
+            part(0,1.04,v,.69,.20,pitch-.08,color)
+            part(.345,.82,v,.038,.64,pitch-.08,color)
+            for(const y of [.55,.61])part(.37,y,v,.014,.027,pitch-.085,ivory)
+          }
         }
       }
     }
@@ -147,7 +203,7 @@ function arcade({id,n,L,D,types,world,local,inside,yaw,rim}){
     put(x,4.64,run/2,1.04,.17,.26,iron)
     put(x,4.54,run/2,.95,.055,.2,'#ffe6ac')
   }
-  const plan={building:id,id:'G',floorLabel:'G',revision:2,estimated:true,partial:true,y:0,
+  const plan={building:id,id:'G',floorLabel:'G',revision:4,estimated:true,partial:true,y:0,
     rooms:types.map((name,j)=>({id:'bay'+j,name,kind:'shop',x:j*W,z:0,w:W,d:run,visitRings:[[[j*W,0],[(j+1)*W,0],[(j+1)*W,run],[j*W,run]]]})).concat(
       [{id:'stock',name:'Stock aisle',kind:'hall',x:0,z:run,w:L,d:D-run,visitRings:[[[0,run],[L,run],[L,D],[0,D]]]}]),
     doors:entries,doorIds:doors.map(d=>d.id),features,windows:[],footprints:walls.map(({x,z,w,d})=>({
@@ -159,7 +215,8 @@ function arcade({id,n,L,D,types,world,local,inside,yaw,rim}){
     streetEdges:new Set([0]),wall(){},splitContact:()=>true,
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
-      return inside(x,z)&&(walls.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
+      if(walls.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2))return true
+      return inside(x,z)&&(
         obstacles.some(([u,,v,w,,d])=>Math.abs(x-u)<w/2&&Math.abs(z-v)<d/2))
     },
     mapAt(px,pz,y){
@@ -197,16 +254,47 @@ function arcade({id,n,L,D,types,world,local,inside,yaw,rim}){
       for(const d of doors)b.doors.push({...d,y:ground(d.x,d.z)})
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
-        box(x,(p.relative?ground(x,z):b.base)+p.y,z,p.w,p.h,p.d,yaw,p.color)
+        if(p.color===null)continue
+        const datum=Array.isArray(p.relative)?ground(...p.relative):p.relative?ground(x,z):b.base
+        box(x,datum+p.y,z,p.w,p.h,p.d,yaw,p.color)
       }
       for(let j=0;j<types.length;j++){
         const sx=j*W+.05,end=sx+W-.1,reach=1.28+(j%2)*.16
         const pt=(x,z,y)=>{const [u,v]=world(x,z);return [u,b.base+y,v]}
+        // Shallow arched metal transom on the stone above the lintel.
+        // The clear opening stays rectangular across the full width.
+        const center=(sx+end)/2
+        const sheet=(a,b,c,d,color)=>{
+          quad(a,b,c,d,color);quad(d,c,b,a,color)
+        }
+        if((j+n)%2===0){
+          const arc=(k,r,z)=>pt(center+opening*.5*r*Math.cos(k*Math.PI/14),
+            z,3.36+.43*r*Math.sin(k*Math.PI/14))
+          for(let k=0;k<14;k++){
+            const a=arc(k,1,-.146),b=arc(k+1,1,-.146)
+            sheet(pt(center+opening*.5*Math.cos(k*Math.PI/14),-.146,3.36),
+              a,b,pt(center+opening*.5*Math.cos((k+1)*Math.PI/14),-.146,3.36),
+              k%2?'#607c74':'#728d82')
+            sheet(arc(k,.93,-.153),arc(k,1,-.153),arc(k+1,1,-.153),arc(k+1,.93,-.153),iron)
+          }
+        }
         const face=[pt(sx,0,3.89),pt(end,0,3.89),pt(end,-reach,3.53),pt(sx,-reach,3.53)]
         const tone=['#748781','#988c78','#627c78'][(j+n)%3]
         quad(...face,tone);quad(...face.reverse(),tone)
         box(...pt((sx+end)/2,-reach,3.48),end-sx,.14,.09,yaw,iron)
-        for(const x of [sx+.14,end-.14])box(...pt(x,-reach/2,3.43),.065,.086,reach,yaw,iron)
+        // Diagonal braces under the awning, entirely over the stacked leaves.
+        for(const x of [sx+.14,end-.14]){
+          box(...pt(x,-reach/2,3.43),.065,.086,reach,yaw,iron)
+          box(...pt(x,-.167,3.49),.069,.69,.061,yaw,iron)
+          for(const dx of [-.026,.026])sheet(pt(x+dx,-.16,3.16),pt(x+dx,-.16,3.22),
+            pt(x+dx,-reach+.065,3.46),pt(x+dx,-reach+.065,3.40),iron)
+        }
+        const ribs=Math.ceil((end-sx)/.245)
+        for(let r=1;r<ribs;r++){
+          const x=sx+r*(end-sx)/ribs
+          sheet(pt(x-.012,0,3.878),pt(x+.012,0,3.878),
+            pt(x+.012,-reach,3.518),pt(x-.012,-reach,3.518),'#565c53')
+        }
       }
       return true
     }}

@@ -1,13 +1,15 @@
 // Imported from complete Mazat Sculpt VRMs. Each frame keeps its own mesh,
 // rest pose, face and skinning. The only unit conversion is uniform.
+import { tailoring } from '../wardrobe/tailoring.js';
+import { garmentGLSL } from '../wardrobe/garmentInk.js';
 import { fittedHats, headwear } from '../wardrobe/headwear.js';
 import * as T from 'three';
-import { LOOK, styleLight } from './look/hooks.js';
+import { LOOK, styleLight, worldStyle } from './look/hooks.js';
 import { lucasInk } from './lucasInk.js';
 import { GLSL } from './look/palette.js';
 import { rigs, blocks, channels, sheet } from './mazatModels.js';
 import { gunzipSync } from './mazatInflate.js';
-import { FACES, SKIN, coloursOf, wearsSkirt } from '../wardrobe/look.js';
+import { FACES, SKIN, textiles, coloursOf, wearsSkirt } from '../wardrobe/look.js';
 
 
 export const BONES = ['hips','spine','chest','upperChest','neck','head','leftShoulder','leftUpperArm','leftLowerArm','leftHand',
@@ -106,9 +108,15 @@ function material(lucas){
   }
   const m=new T.MeshLambertMaterial({name:'Aglit cloth',side:T.DoubleSide,vertexColors:true,map:atlas,alphaTest:.42});
   const clock={value:0},reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const features={value:new T.Vector4()};
   const coverage={value:false},portrait={value:false};
+  const cutInfo={value:new T.Vector4()},useInk={value:false};
   const facing={value:new T.Color()},piping={value:new T.Vector4()},palm={value:new T.Vector4()};
   m.onBeforeRender=(renderer,scene,camera,geometry)=>{
+    const data=geometry.userData;
+    cutInfo.value.set(data.topStyle||0,data.bottomStyle||0,data.topWeave||0,data.weave||0);
+    features.value.set(data.eyeLevel||1.625,data.eyeOffset||.042,data.hemLevel||0,data.kneeLevel||.5);
+    useInk.value=worldStyle==='ink';
     if(geometry.userData.palm)palm.value.copy(geometry.userData.palm);
     else palm.value.w=0;
     if(geometry.userData.facing)facing.value.copy(geometry.userData.facing);
@@ -119,12 +127,15 @@ function material(lucas){
     coverage.value=m.alphaToCoverage=!!renderer.getRenderTarget()?.samples;
   };
   m.onBeforeCompile=s=>{
+    s.uniforms.features=features;s.uniforms.cutInfo=cutInfo;s.uniforms.useInk=useInk;
     s.uniforms.uWorldLight=styleLight;s.uniforms.facing=facing;s.uniforms.palm=palm;s.uniforms.piping=piping;s.uniforms.uLK=LOOK;s.uniforms.hairAA=coverage;s.uniforms.portraitLight=portrait;s.uniforms.particleTime=clock;
     s.vertexShader='uniform float particleTime; attribute float fabric; varying float kind; varying vec3 restP; varying vec3 inkN;\n'+s.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         if(fabric==2. && particleTime>0. && position.y<1.55){
           float loose=smoothstep(.0,.33,1.55-position.y);
-          transformed.x+=.008*loose*sin(particleTime*1.85+position.y*6.+position.x*4.);
+          float wave=particleTime*1.85+position.y*6.+position.x*4.;
+          transformed.x+=.008*loose*sin(wave);
+          transformed.z+=.003*loose*loose*sin(wave*.72+position.z*12.);
         }
         // Only aura particles float. Garments follow the skeleton.
         if(fabric <= -16.) {
@@ -132,14 +143,18 @@ function material(lucas){
           transformed+=vec3(.039*sin(phase),.067*cos(phase),.054*sin(phase*.57));
         }`)
       .replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\n kind=fabric;restP=position;inkN=transformedNormal;');
-    s.fragmentShader=GLSL.common+'uniform float uWorldLight[1]; uniform vec3 facing; uniform vec4 piping,palm; uniform bool hairAA,portraitLight; varying float kind; varying vec3 restP; varying vec3 inkN;\n'+s.fragmentShader
+    s.fragmentShader=GLSL.common+garmentGLSL+'uniform vec4 features; uniform bool useInk; uniform vec4 cutInfo; uniform float uWorldLight[1]; uniform vec3 facing; uniform vec4 piping,palm; uniform bool hairAA,portraitLight; varying float kind; varying vec3 restP; varying vec3 inkN;\n'+s.fragmentShader
       .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
-      .replace('#include <map_fragment>', `if((kind< -2.5 && kind> -5.5) || (kind< -8.5 && kind> -12.5) || (kind>=0. && kind<4.5)||kind>5.5){
+      .replace('#include <map_fragment>', `if((kind< -14.5 && kind> -15.5) || (kind< -2.5 && kind> -5.5) || (kind< -8.5 && kind> -12.5) || (kind>=0. && kind<4.5)||kind>5.5){
         #include <map_fragment>
+        // The two frames have different painted iris hues. Use the atlas
+        // for value and pupil detail, with the selected dye supplying hue.
+        if(kind>5.5 && kind<6.5)
+          diffuseColor.rgb=vec3(.12+.94*smoothstep(.004,.27,lkLum(diffuseColor.rgb)));
         // Keep the cutout and a trace of painted strands. The vertex dye
         // supplies the whole hue so atlas glints cannot bleach dark cuts.
         if(kind>1.5 && kind<2.5)
-          diffuseColor.rgb=vec3(.91+.15*smoothstep(.025,.46,lkLum(diffuseColor.rgb)));
+          diffuseColor.rgb=vec3((useInk?.76:.91)+(useInk?.39:.15)*smoothstep(.025,.46,lkLum(diffuseColor.rgb)));
         // A simplified thumb triangle crosses an atlas seam. Blend into
         // the skin swatch before the vertex dye is applied, only on mobile.
         if(kind>.5 && kind<1.5 && palm.w>0.){
@@ -149,7 +164,15 @@ function material(lucas){
       }`)
       .replace('#include <alphatest_fragment>',`
         float strand=1.;
-        if(hairAA && kind>1.5 && kind<2.5){
+        // Hold a subpixel lip stroke through the full-body camera. Sample
+        // within the same animated mouth island, leaving portraits alone.
+        if(useInk && kind>6.5 && kind<7.5){
+          float distant=smoothstep(.002,.006,length(fwidth(restP)));
+          vec2 dyUV=clamp(dFdy(vMapUv)*.38,vec2(-.002),vec2(.002));
+          float lip=max(texture2D(map,vMapUv+dyUV).a,texture2D(map,vMapUv-dyUV).a);
+          diffuseColor.a=max(diffuseColor.a,lip*distant*.82);
+        }
+        if(hairAA && ((kind>1.5 && kind<2.5) || (useInk && kind>6.5))){
           strand=clamp(.5+(diffuseColor.a-alphaTest)/max(.001,fwidth(diffuseColor.a)),0.,1.);
           if(strand<=.02)discard;
         }else if(diffuseColor.a<alphaTest)discard;`)
@@ -169,24 +192,14 @@ function material(lucas){
         if(cloth){
           // Dyed edging in the garment's rest coordinates. It moves with the
           // existing sleeves and stays matte, including in direct sunlight.
-          if(kind< -8.5 && kind> -12.5){
-            // A repeating textile in rest space, faded out before it aliases at distance.
-            vec2 uv=vec2(restP.x+.42*restP.z,restP.y)*11.;
-            vec2 cell=abs(fract(uv)-.5);
-            float pixel=max(fwidth(uv.x),fwidth(uv.y));
-            float aa=max(.012,pixel*.55);
-            float thread;
-            if(kind> -9.5){
-              vec2 plaid=1.-smoothstep(vec2(.12),vec2(.12+aa),cell);
-              thread=.36*(plaid.x+plaid.y)+.25*(1.-smoothstep(.02,.02+aa,min(cell.x,cell.y)));
-            }else if(kind> -10.5){
-              thread=1.-smoothstep(.045,.045+aa,abs(cell.x+cell.y-.5));
-            }else if(kind> -11.5){
-              thread=1.-smoothstep(.0,aa,min(cell.y-.065,abs(cell.y-.18)-.022));
-            }else{
-              thread=1.-smoothstep(.137,.137+aa,length(cell));
-            }
-            albedo=mix(albedo,piping.rgb,.78*thread*(1.-smoothstep(.12,.4,pixel)));
+          bool top=(kind< -2.5 && kind> -6.5) || (kind< -12.5 && kind> -13.5) || (kind< -14.5 && kind> -15.5);
+          if(top && cutInfo.z>0.)albedo=textile(albedo,piping.rgb,restP,int(cutInfo.z),.52);
+          if(kind< -14.5 && kind> -15.5){
+            albedo=finishShirt(albedo,restP,piping.rgb,piping.w,int(cutInfo.x));
+          }else if(kind< -12.5 && kind> -13.5){
+            albedo=sewnTop(albedo,restP,piping.rgb,facing,piping.w,int(cutInfo.x));
+          }else if(kind< -8.5 && kind> -12.5 && cutInfo.w>0.){
+            albedo=textile(albedo,piping.rgb,restP,int(cutInfo.w),.78);
           }else if(kind< -5.5 && kind> -6.5){
             // Parade tunic. Work in rest space so the belt and buttons bend with the torso.
             float x=abs(restP.x), y=restP.y;
@@ -199,9 +212,11 @@ function material(lucas){
               albedo=mix(albedo,facing,smoothstep(1.44,1.45,y));
               albedo=mix(albedo,vec3(.97,.94,.84),1.-smoothstep(.026,.026+aa,abs(y-1.087)));
               if(restP.z>0.){
-                float button=length(vec2(x,y-1.15-.044*clamp(floor((y-1.128)/.044),0.,6.)));
+                vec2 button=vec2(restP.x,y-1.15-.044*clamp(floor((y-1.128)/.044),0.,6.));
                 float buckle=max(x-.028,abs(y-1.087)-.019);
-                albedo=mix(albedo,piping.rgb,1.-smoothstep(0.,aa,min(button-.01,buckle)));
+                albedo=mix(albedo,piping.rgb,1.-smoothstep(0.,aa,buckle));
+                albedo=mix(albedo,seamTone(albedo),sewn(buckle,aa*.6));
+                albedo=fastening(albedo,piping.rgb,button,aa*.6);
               }
             }
           }else if(kind< -2.5 && kind> -5.5){
@@ -211,7 +226,7 @@ function material(lucas){
             if(x>.215 && y>1.18){
               float cuff=piping.w-x;
               albedo=mix(facing,albedo,smoothstep(.074,.074+aa,cuff));
-              albedo=mix(albedo,braid,1.-smoothstep(.004,.004+aa,abs(cuff-.062)));
+              albedo=binding(albedo,braid,cuff-.062,aa*.6);
             }else if(y<1.54){
               // Distinct cuts share a palette, not a printed uniform.
               bool wrap=kind< -3.5 && kind> -4.5;
@@ -231,9 +246,18 @@ function material(lucas){
               }else if(jacket){
                 // Preserve the painted collar, bow and shirt down to the
                 // high waist. Two side tabs leave the button placket clear.
+                if(front){
+                  float px=aa*.65;
+                  float fold=x-.51*max(0.,y-1.212);
+                  float seam=y<1.212?sewn(x,px):sewn(fold,px);
+                  vec2 buttons=vec2(restP.x,mod(y-1.135+.0285,.057)-.0285);
+                  vec3 thread=mix(albedo*.16,braid*.42,1.-smoothstep(.018,.12,lkLum(albedo)));
+                  albedo=mix(albedo,thread,.84*seam);
+                  if(y<1.21 && y>1.0)albedo=fastening(albedo,braid,buttons,px);
+                }
                 float tab=abs(line-.012-.24*x)+max(0.,.082-x);
                 albedo=mix(albedo,facing,1.-smoothstep(.025,.025+aa,tab));
-                albedo=mix(albedo,braid,1.-smoothstep(.004,.004+aa,abs(tab-.021)));
+                albedo=binding(albedo,braid,tab-.021,aa*.6);
               }else{
                 float lapel=.022+.28*max(0.,y-1.16)+.25*max(0.,1.06-y)-x;
                 if(front){
@@ -258,13 +282,104 @@ function material(lucas){
             float seam=1.-smoothstep(.004,.004+width,cuff);
             albedo=mix(albedo,piping.rgb,.88*seam);
           }
+          if(cutInfo.y>0. && kind< -8.5 && kind> -14.5 && !(kind< -12.5 && kind> -13.5)){
+            float x=abs(restP.x),y=restP.y;
+            float px=clamp(max(fwidth(y),fwidth(restP.x)),.001,.016);
+            float stitch=0.;
+            if(cutInfo.y==1. && restP.z>0.){
+              float flap=max(abs(x-.132)-.047,abs(y-.695)-.063);
+              stitch=sewn(flap,px);
+              if(abs(x-.132)<.047)stitch=max(stitch,sewn(y-.719-.32*abs(x-.132),px));
+            }else if(cutInfo.y==2.){
+              stitch=sewn(x-.106,px)*smoothstep(.17,.32,y);
+            }else if(cutInfo.y==3.){
+              stitch=sewn(y-.219,px)+sewn(y-.239,px);
+            }else if(cutInfo.y==4.){
+              stitch=sewn(x-.082-.13*(.95-y),px);
+            }
+            vec3 thread=mix(albedo*.19,vec3(.21,.18,.15),1.-smoothstep(.018,.15,lkLum(albedo)));
+            albedo=mix(albedo,thread,.64*min(1.,stitch));
+          }
+          if(useInk && (kind==-10. || ((kind==-14. || kind==-9.) && cutInfo.y>0. && cutInfo.y<4.))){
+            // Broken folds at the knee and the top of the shoe.
+            float leg=abs(restP.x)-.094;
+            float k=restP.y-features.w+.27*restP.z;
+            float bend=abs(k-.41*leg);
+            float breakLine=restP.y-.236+.34*leg+.23*restP.z;
+            float tuck=1.-smoothstep(.004,.026,abs(breakLine));
+            float kneeFold=(1.-smoothstep(.002,.026,bend))*smoothstep(.004,.063,abs(leg+.028));
+            float press=1.-smoothstep(.001,.028,abs(leg-.014));
+            albedo*=1.-.33*kneeFold-.31*tuck+.105*press;
+          }
+          if(useInk && top){
+            // Fold shadows cross the dye, trim and weave together. Their
+            // width follows the panel, independent of camera distance.
+            float x=abs(restP.x), y=restP.y;
+            float hem=y-features.z;
+            if(hem<.09 && x<.22 && kind< -12.5){
+              float depth=cutInfo.x==14.||cutInfo.x==13.?.052:.028;
+              float raised=1.-smoothstep(depth-.005,depth+.004,hem);
+              float seam=1.-smoothstep(.002,.008,abs(hem-depth));
+              albedo*=1.-.16*raised-.29*seam;
+              if(cutInfo.x==14.)albedo=mix(albedo,piping.rgb,.28*raised);
+            }
+            float panel=smoothstep(.027,.13,x)*(1.-smoothstep(.158,.216,x));
+            float warp=.10*restP.x+.36*x;
+            float dart=y+warp-1.205;
+            float crease=1.-smoothstep(.001,.008+.17*x,abs(dart+.024));
+            float roll=1.-smoothstep(.003,.019+.16*x,abs(dart-.003));
+            float pit=length(vec2((x-.161)/.091,(y-1.31)/.125));
+            float tuck=1.-smoothstep(.09,1.,pit);
+            float gathers=(1.-smoothstep(.002,.018,abs(y-1.365+.56*x)))*panel;
+            albedo*=1.+panel*(.21*roll-.38*crease)-.21*tuck-.21*gathers;
+            albedo+=vec3(.006,.006,.008)*panel*roll;
+          }
           float peak=max(albedo.r,max(albedo.g,albedo.b));
           float over=max(0.,peak-.68);
           albedo*=(min(.68,peak)+.37*over/(.37+over))/max(.0001,peak);
         }
-        vec3 shade=lkAutoShade(albedo);
+        // Measure color transitions after sampling the atlas, fabric and trim
+        // but before shadows and highlights. No extra atlas reads or outline mesh.
+        if(useInk){
+          vec3 pigment=sqrt(max(albedo,vec3(0.)));
+          float contrast=length(fwidth(pigment))/(.38+length(pigment));
+          float detail=smoothstep(.095,.42,contrast);
+          float scaleFade=1.-smoothstep(.009,.028,length(fwidth(restP)));
+          if(cloth && kind> -15.5){
+            albedo=mix(albedo,min(albedo,seamTone(albedo)),.27*detail*scaleFade);
+          }else if(kind>5.5){
+            // Keep eyes and expression lines attached to their animated atlas islands.
+            float weight=kind<6.5?.32:.19;
+            albedo=mix(albedo,min(albedo,seamTone(albedo)),weight*detail*scaleFade);
+          }
+        }
         bool skin=kind>.5 && kind<1.5;
         bool locks=kind>1.5 && kind<2.5;
+        float closeUp=1.-smoothstep(.004,.016,length(fwidth(restP)));
+        float dy=restP.y-features.x;
+        float ax=abs(restP.x);
+        if(useInk && skin && dy>-.23 && ax<.15){
+          // Anchor warmth and soft occlusion to each frame's eye line.
+          float front=smoothstep(.025,.075,restP.z);
+          vec2 cheek=vec2((ax-features.y-.009)/.038,(dy+.029)/.021);
+          float warmth=front*(1.-smoothstep(.04,1.,dot(cheek,cheek)));
+          albedo*=mix(vec3(1.),vec3(1.065,.74,.76),warmth);
+          float browShade=smoothstep(.008,.061,dy);
+          float jawShade=smoothstep(.074,.103,-dy)*(1.-smoothstep(.109,.192,-dy));
+          albedo*=1.-vec3(.16,.27,.25)*(front*browShade+jawShade);
+        }
+        if(useInk && locks){
+          // Follow the UV flow of each lock. Fade the narrow strokes first
+          // as the camera pulls away to avoid sparkling in a crowd.
+          float u=vMapUv.x*16.;
+          float flow=fract(vMapUv.y*8.);
+          float phase=u*13.+flow*2.4+restP.x*23.;
+          float split=.5+.5*sin(phase);
+          float brush=.5+.5*sin(phase*2.7+flow);
+          float groove=smoothstep(.71,.98,split)*(.56+.44*brush);
+          albedo*=.85+.23*smoothstep(.14,.88,flow)-.24*groove*closeUp;
+        }
+        vec3 shade=lkAutoShade(albedo);
         // Two broad paint values. Leave the light direction, cast shadows
         // and weather with the world, with no view-dependent surface gloss.
         float band=lkBand(nl,visibility,.52,skin?.095:.055,0.);
@@ -273,9 +388,25 @@ function material(lucas){
         ${lucas?'if(kind< -7.5)shade=albedo*vec3(.74,.83,.98);':''}
         if(locks){
           shade=albedo*vec3(.54,.47,.65);
+          if(useInk){
+            float phase=vMapUv.x*208.+restP.x*23.;
+            float fleck=.5+.5*sin(phase);
+            float sweep=dy+1.8*restP.x*restP.x+.105*restP.x+.006*sin(phase*.46);
+            float stroke=1.-smoothstep(.002,.009+.012*fleck,abs(sweep-.079));
+            float crown=smoothstep(.05,.68,n.y)*smoothstep(-.5,.65,nl);
+            float sheen=(.36+.64*visibility)*(.32+.68*smoothstep(-.55,.72,nl));
+            vec3 paint=albedo*.40+vec3(.046,.034,.045);
+            // Keep larger masses of light as individual strands get
+            // smaller than a pixel. The broad highlight follows the normals.
+            float broad=smoothstep(.18,.85,nl)*smoothstep(-.15,.55,n.y);
+            vec3 gloss=paint*(.38*crown+sheen*mix(.61*broad,stroke*fleck,closeUp));
+            albedo+=gloss;
+            shade+=gloss*.57;
+          }else{
           float arc=abs(restP.y+1.65*restP.x*restP.x-1.713);
           float stroke=1.-smoothstep(.009,.017,arc);
           albedo+=(albedo*.17+vec3(.035,.028,.041))*stroke;
+          }
         }
         vec3 result=mix(shade,albedo,band);
         #ifdef USE_FOG
@@ -304,23 +435,66 @@ function material(lucas){
         float contour = 1.-smoothstep(.055,.235,abs(n.z));
         if(kind<2.5) result=mix(result, min(result,vec3(.041,.022,.059)),contour*(skin?.17:.52));
         }
+        if(useInk){
+          // Retain the scene's sky fill but let planes turn into shadow.
+          float turn=1.-smoothstep(-.47,.42,nl);
+          if(locks)result*=1.-.23*turn;
+          if(skin)result*=1.-vec3(.085,.135,.115)*turn;
+          if(cloth && kind> -15.5){
+            float fold=1.-smoothstep(-.64,-.21,n.y);
+            result*=1.-.21*turn-.15*fold;
+            result+=albedo*.12*smoothstep(.53,.8,nl)*visibility;
+          }
+        }
         outgoingLight=max(result,vec3(0.));
         // The two iris islands share a half-tile layout in both frame atlases.
         // Keep the painted pupil, and anchor the reflections to the moving iris.
-        if(kind>5.5){
+        if(kind>5.5 && kind<6.5){
           vec2 eye=(fract(vMapUv*vec2(16.,8.))-vec2(.5,.512))*vec2(4.3,3.84);
           float lower=smoothstep(-.24,.82,eye.y);
           outgoingLight*=.68+.72*lower;
-          outgoingLight+=vec3(.033,.059,.085)*lower*(1.-smoothstep(.74,1.,length(eye)));
+          vec3 dye=vColor.rgb;
+          vec3 hue=dye/max(.08,max(dye.r,max(dye.g,dye.b)));
+          outgoingLight+=hue*.19*lower*(1.-smoothstep(.74,1.,length(eye)));
+          if(useInk){
+            float radius=length(eye);
+            float aa=clamp(fwidth(radius),.025,.24);
+            outgoingLight*=.58+.60*smoothstep(-.52,.41,eye.y);
+            float pupil=1.-smoothstep(.26-aa,.36+aa,radius);
+            outgoingLight*=1.-.54*pupil;
+            float rim=smoothstep(.79-aa,.94+aa,radius);
+            vec3 irisInk=min(outgoingLight,lkInk(outgoingLight));
+            outgoingLight=mix(outgoingLight,irisInk,.78*rim);
+            // A short lit crescent stays on the lower iris as the eyelid moves.
+            float catchLight=(1.-smoothstep(.04,.12+aa,abs(radius-.64)))*smoothstep(.30,.62,eye.y);
+            outgoingLight+=catchLight*(outgoingLight*.22+hue*.09);
+            float spark=length(eye-vec2(.36,.42));
+            outgoingLight+=vec3(.41,.38,.32)*(1.-smoothstep(.035,.098+aa,spark))*closeUp;
+          }
           float shine=length((eye+vec2(.34,.36))*vec2(1.,1.24));
-          outgoingLight=mix(outgoingLight,vec3(1.,.98,.94),1.-smoothstep(.105,.235,shine));
+          // At full-body distance the iris occupies only a few samples.
+          // Collapse fine rings into a dark pupil and one soft reflection.
+          float farEye=useInk?smoothstep(.002,.008,length(fwidth(restP))):0.;
+          vec3 simple=mix(dye*.29,dye*.55+hue*.19,lower);
+          simple*=.42+.58*smoothstep(.25,.56,length(eye));
+          outgoingLight=mix(outgoingLight,simple,farEye*.85);
+          outgoingLight=mix(outgoingLight,vec3(1.,.98,.94),
+            (1.-smoothstep(.105,.235+.28*farEye,shine))*(1.-.44*farEye));
+        }
+        if(useInk && kind>6.5){
+          // Mouth, brows and lashes borrow the same cool ink in different amounts.
+          float amount=kind<7.5?.68:kind<8.5?.32:.36;
+          outgoingLight=mix(outgoingLight,lkInk(outgoingLight),amount);
+          if(kind<7.5)outgoingLight*=vec3(.84,.53,.56);
+          else outgoingLight*=.77;
+          if(kind<7.5)outgoingLight*=.58+.42*closeUp;
         }
         if(kind< -15.5)outgoingLight=albedo*1.36;
         #include <opaque_fragment>
         gl_FragColor.a=strand;
       `);
   };
-  m.customProgramCacheKey=()=>lucas?'aglit-mazat-lucas':'aglit-mazat-4';
+  m.customProgramCacheKey=()=>lucas?'aglit-mazat-lucas-2':'aglit-mazat-16';
   return m;
 }
 export function humanRig(boneNames,tree,model,small){
@@ -397,6 +571,8 @@ function piece(name,reduced,hair=false){
   cache.set(key,part);
   return part;
 }
+const motifs=Object.keys(textiles);
+const shirtDetails={varsity:15,cove:16,fieldday:17,coast:18,puffer:18,sailor:19,dawn:20,studio:20};
 const coatIds={guard:'Track',cove:'Cove',grove:'Grove',coast:'Coast',bay:'Bay',dawn:'Dawn',fieldday:'FieldDay',studio:'Studio',club:'Bow',blazer:'Tie',field:'Track',varsity:'Track',sailor:'Knit',long:'Tie',puffer:'Hood',robe:'Knit'};
 const maleHair=new Set(['bramble','spikes','wispy','swept','part','sweep','shag','knot','ivy']);
 const rgb=c=>new T.Color(c);
@@ -425,14 +601,11 @@ function colourTable(model,look){
   for(const [slot,[role,r,g,b]] of Object.entries(channels)){
     const tone=dyeByRole[role];
     const value=tone!==undefined?rgb(tone):new T.Color(1,1,1);
-    if(tone!==undefined && role!=='hair' && role!=='scalp'){
+    if(tone!==undefined && role!=='hair' && role!=='scalp' && role!=='eyes'){
       const original=new T.Color(r/255,g/255,b/255).convertSRGBToLinear();
       value.r/=Math.max(.012,original.r);value.g/=Math.max(.012,original.g);value.b/=Math.max(.012,original.b);
     }
-    if(role==='eyes'&&tone!==undefined){
-      const peak=Math.max(value.r,value.g,value.b);
-      value.multiplyScalar(Math.min(1,4/peak));
-    }
+    if(role==='eyes' && tone===undefined)value.copy(fabricSamples[slot]);
     const kind=role==='skin'||role==='face'?1:role==='hair'||role==='scalp'?2:
       ['line','eyes','glint','brows','whites','mouth'].includes(role)?3:0;
     channelsById.push({role,value,kind});
@@ -454,8 +627,10 @@ export function cutHuman(model={},look={},crowd=false){
   const drop=hemY===null?(coat==='robe'?.32:lower==='tiers'?.119:0):.83-hemY;
   const longSkirt=skirt&&drop>.15;
   const tall=look.boot==='tall'||look.boot==='snow'||(!look.boot&&skirt);
-  const jacket=coatIds[coat]||(F?'Bow':'Tie');
-  const wrap=['robe','sailor','dawn','studio','fieldday'].includes(coat);
+  const pattern=Object.hasOwn(tailoring,coat)&&model.portrait!=='lucas'?tailoring[coat]:null;
+  const bottomStyle=['cargo','flareleg','joggers','aline'].indexOf(lower)+1;
+  const jacket=pattern?.[0]||coatIds[coat]||(F?'Bow':'Tie');
+  const wrap=coat==='robe';
   const cut=look.cut||model.hair?.style;
   const hair=blocks[cut]&&['bramble','spikes','wispy','swept','part','fringe','hime','pony','tails','bob','braid','twins','sweep','ivy','buns','low','shag','knot','curls','tail','lob','long'].includes(cut)?cut:F?'long':'sweep';
   const outfit=[id+'Face',id+(skirt?'SkinSkirt':'SkinPants'),id+'Cap',hair,id+jacket,id+(skirt?'Skirt':'Pants'),id+(tall?'Boot':'Shoe')];
@@ -465,7 +640,9 @@ export function cutHuman(model={},look={},crowd=false){
   const lucas=model.portrait==='lucas';
   const iris=lucas?rgb(model.eyes.color):null;
   const {channelsById,dye}=colourTable(model,look);
-  const weave=({check:-9,diamond:-10,stripe:-11,dot:-12})[look.weave];
+  const topWeave=motifs.indexOf(look.topWeave)+1;
+  const weave=motifs.indexOf(look.weave)+1;
+  const shirtStyle=!lucas && shirtDetails[coat];
   const cropped=['club','bay','blazer','field'].includes(coat);
   const tailored=!lucas&&(dye.trim||coat==='guard')&&(wrap||['guard','long','blazer','club','grove','bay','field'].includes(coat));
   const extras=accessories(look,dye,model,low);
@@ -479,6 +656,7 @@ export function cutHuman(model={},look={},crowd=false){
   const waist=ratio('waist'),hip=ratio('hips'),flare=ratio('flare');
   const eyeSize=ratio('eyeSize'),space=ratio('eyeSpace'),tilt=ratio('eyeTilt'),open=ratio('eyeOpen');
   const nose=ratio('nose'),mouth=ratio('mouth'),smile=ratio('smile'),brow=ratio('brow');
+  const browSlope=ratio('browSlope');
   const cheeks=ratio('cheeks')+shape[1]*.35,jaw=ratio('jawWidth')+shape[0]*.33,chin=ratio('chin')+shape[2]*.55;
   const volume=ratio('volume'),length=ratio('hairLength');
   const hairOrigin=rest[maleHair.has(hair)?'M':'F'][5];
@@ -487,7 +665,7 @@ export function cutHuman(model={},look={},crowd=false){
   const lining=rgb(dye.main||model.outfit?.top||'#252344');
   const white=rgb('#fff3de'),accent=rgb(dye.trim||'#d4a85a'),stocking=rgb(dye.legs||'#282138');
   const covered=new Uint8Array(count),overlay=new T.Color();
-  let i=0,j=0;
+  let i=0,j=0,hemLevel=Infinity;
   for(const {src,idx,offsets,name,stride} of items){
     const face=stride===30,isHair=name===hair,isCoat=name===id+jacket;
     const base=i;
@@ -505,19 +683,32 @@ export function cutHuman(model={},look={},crowd=false){
       if(face){
         if(role==='face'&&look.detail&&z>0){
           const lines=look.detail==='lines'||look.detail==='weathered';
-          const freckle=look.detail==='freckles'&&r<.061&&r>.017&&band(y,eyes-.028,.009)>0&&Math.cos(x*770+y*584)>.49;
+          const freckle=look.detail==='freckles'&&r<.061&&r>.017&&band(y,eyes-.028,.009)>0&&Math.cos(x*770+y*584)>.86;
           const mark=look.detail==='beauty'&&Math.hypot(x-.059,y-eyes+.033)<.005;
           const age=lines&&r>.05&&r<.081?Math.pow(Math.max(0,Math.cos((y+r*.22)*580)),2)*band(y,eyes-.019,.025):0;
-          if(age||freckle||mark)colour=value.clone().multiplyScalar(mark?.28:freckle?.68:1-age*(look.detail==='lines'?.18:.44));
+          if(age||freckle||mark)colour=value.clone().multiplyScalar(mark?.28:freckle?.81:1-age*(look.detail==='lines'?.18:.44));
         }
         const eyeZone=z>0?band(y,eyes+.002,.059)*clamp((r-.004)/.018):0;
         const eyeFix=role==='eyes'||role==='glint'||role==='line'||role==='whites';
         const influence=eyeFix?1:eyeZone;
         x+=side*influence*(space*.046+eyeSize*(r-.042)*.75);
         y+=influence*((eyeSize+open)*(y-eyes)*.72+tilt*(r-.042));
-        if(role==='brows')y+=brow*.055;
+        if(role==='brows'){
+          y+=brow*.055;
+          // The male mesh rises steeply from the bridge. Level the inner
+          // brow without inheriting the tilt of a randomized eyelid.
+          if(browSlope && !lucas){
+            y-=influence*tilt*(r-.042);
+            y-=browSlope*(F?.24:1.83)*(r-.042);
+          }
+        }
         // Let the lower iris catch light. Sculpt both layers together so
         // the glint stays attached during blinks and changes of eye shape.
+        if(!lucas){
+          if(role==='mouth')finish=7;
+          if(role==='brows')finish=8;
+          if(role==='line')finish=9;
+        }
         if(!lucas&&(role==='eyes'||role==='glint')){
           const h=(y-eyes)/.019;
           z+=.00085*band(r,.041,.019)*clamp(1-h*h);
@@ -533,7 +724,9 @@ export function cutHuman(model={},look={},crowd=false){
         }
         const line=band(y,eyes-.06,.028)*band(x,0,.041)*clamp(z/.05);
         x*=1+line*mouth;
-        y+=line*smile*(r-.009)*2;
+        // The falloff on the surrounding cheeks used to flatten the
+        // actual mouth corners. Keep the lip mesh on the full smile curve.
+        y+=(role==='mouth' && !lucas ? 1. : line)*smile*(r-.009)*2;
         z+=nose*.031*band(y,eyes-.029,.03)*band(x,0,.024)*clamp(z/.04);
         x*=1+jaw*.56*band(y,eyes-.067,.049)+cheeks*.51*band(y,eyes-.032,.043);
         y-=chin*.06*band(y,eyes-.09,.064);
@@ -633,6 +826,8 @@ export function cutHuman(model={},look={},crowd=false){
           // Tuck pleats beneath the outer panel, including wide skirts.
           const tuck=(jacket==='Knit'||coat==='robe'?0:1)*clamp((y-.837)/.133);
           const ease=(1-tuck)*fall;
+          if(lower==='aline'){x*=1+.19*fall;z*=1+.08*fall;}
+          if(coat==='jeogori'){x*=1+.10*tuck;z*=1+.12*tuck;}
           x*=1+flare*ease-.124*tuck;
           z*=1+flare*.76*ease-.138*tuck;
           if(longSkirt){
@@ -668,7 +863,10 @@ export function cutHuman(model={},look={},crowd=false){
         if(isPants&&y<.68){
           if(!tall)y-=.038*clamp((.33-y)/.19);
           const t=clamp((.68-y)/.27);
-          const ease=1+t*(tall?-.29:lower==='wide'?.34:0);
+          const extra=lower==='cargo'?.21+.13*band(y,.69,.1):
+            lower==='flareleg'?.58*clamp((.52-y)/.36):
+            lower==='joggers'?.25-.41*clamp((.36-y)/.15):lower==='wide'?.34:0;
+          const ease=1+t*(tall?-.29:extra);
           x=side*points[14].x+(x-side*points[14].x)*ease;z*=ease;
         }
         if(isBoot&&look.boot==='snow'){
@@ -680,7 +878,7 @@ export function cutHuman(model={},look={},crowd=false){
               ['Track','Bay','Basic'].includes(jacket)?.092:.018;
             y-=drop*clamp((1.25-y)/.185);
           }
-          if(skirt&&!shirt&&jacket!=='Knit'&&y<1.15){
+          if(skirt&&!shirt&&jacket!=='Knit'&&coat!=='jeogori'&&y<1.15){
             const out=clamp((1.15-y)/.24);
             x*=1+.136*out;z*=1+.165*out;
           }
@@ -705,6 +903,7 @@ export function cutHuman(model={},look={},crowd=false){
         colour=overlay.setRGB(colour.r/sample.r,colour.g/sample.g,colour.b/sample.b);
         finish=0;
       }
+      let garmentShade=1;
       // Fit in the rest pose. Keep the waistband and cuffs fixed and
       // use the existing colour stream for the shadow underneath each fold.
       if(isCoat||isPants||isSkirt){
@@ -719,6 +918,20 @@ export function cutHuman(model={},look={},crowd=false){
           const underarm=band(r,.159,.091)*band(y,1.317,.158);
           shade-=.31*underarm+.16*sidePanel*band(y,1.14,.22)
             +.24*sleeve*band(elbow,.004,.03)+.20*sidePanel*band(seam,.045,.038);
+          // Let the sleeve pool just above the fitted cuff. Taper the
+          // diagonal folds toward the front opening to keep buttons aligned.
+          const cuff=points[9].x-r+.28*z;
+          const gather=band(cuff,.097,.039)*sleeve;
+          const ridge=band(cuff,.148,.025)*sleeve;
+          const drape=band(y+.38*r+.08*x,1.205,.043)*sidePanel;
+          if(!lucas){
+            const puff=.19*gather+.085*ridge;
+            y+=(y-points[7].y)*puff;
+            z+=(z-points[7].z)*puff;
+            z*=1+.067*drape;
+            shade+=.14*gather+.09*drape-.27*sleeve*band(cuff,.067,.022)
+              -.23*sleeve*band(cuff,.126,.017)-.21*sidePanel*band(y+.38*r+.08*x,1.169,.026);
+          }
           // A gentle inward sweep on the sides, clear of the shirt and lapels.
           x*=1-.042*band(y,1.127,.166)*sidePanel;
           z*=1+.06*fold;
@@ -728,11 +941,19 @@ export function cutHuman(model={},look={},crowd=false){
           fold=.8*band(knee,.058,.05)+.52*band(knee,-.042,.041);
           z*=1+.10*fold;
           shade-=.24*band(knee,.004,.033)+.24*band(y,.884,.135);
+          if(!tall && !lucas){
+            const ankleFold=y+.31*z+.18*(r-points[16].x);
+            const stack=band(ankleFold,.247,.045)+.62*band(ankleFold,.313,.032);
+            x+=(x-side*points[16].x)*stack*.11;
+            z+=(z-points[16].z)*stack*.12;
+            shade+=.09*stack-.29*band(ankleFold,.209,.025)-.24*band(ankleFold,.281,.021);
+          }
         }else{
           const depth=clamp((1.035-y)/.21);
           shade-=.26*(1-depth);
           shade-=.10*depth*band(y,.854-drop,.025);
         }
+        garmentShade=shade;
         colour=overlay.copy(colour).multiplyScalar(shade);
       }
       if(role==='skin'&&y>1.18&&r>points[9].x-.035){
@@ -767,9 +988,25 @@ export function cutHuman(model={},look={},crowd=false){
         y+=.004*toe*toe;
         if(y<.043)colour=overlay.copy(colour).multiplyScalar(.74+.26*clamp(y/.043));
       }
+      // Cove exports both the Club bow and a necktie. Keep the tie and
+      // exclude its mesh from shirt buttons and the fabric repeat.
+      if(isCoat && jacket==='Cove' && (role==='Tops-128.0'||role==='Tops-128.2'))covered[i]=1;
+      if(isCoat && (shirtStyle||topWeave) && role!=='Tops-128.3')finish=-15;
+      if(isCoat && pattern){
+        const [, ,length,ease,fullness]=pattern;
+        const sleeve=clamp((r-.16)/.07)*clamp((y-1.18)/.12);
+        const arm=sleeve*fullness*(1-clamp((r-points[9].x+.09)/.08));
+        const fall=clamp((1.23-y)/.22);
+        const body=(1-sleeve)*(ease+length*fall)*clamp((1.5-y)/.21);
+        x*=1+body;
+        z+=body*z+arm*(z-points[7].z);
+        y+=arm*(y-points[7].y)-length*fall;
+        colour=overlay.copy(lining).multiplyScalar(garmentShade);
+        finish=-13;
+      }
       if(isCoat&&tailored){
         finish=wrap?-4:cropped?-5:-3;
-        if(coat==='guard'){ finish=-6;colour=lining; }
+        if(coat==='guard'){ finish=-6;colour=overlay.copy(lining).multiplyScalar(garmentShade); }
         // Cinch all joined layers together, then release fabric over the hip.
         const waistline=band(y,1.125,.128);
         const tail=clamp((1.077-y)/.16);
@@ -797,6 +1034,7 @@ export function cutHuman(model={},look={},crowd=false){
           finish=-8;
         }else if(isPants)finish=-7;
       }
+      if(isCoat && r<.146)hemLevel=Math.min(hemLevel,y);
       if(lucas&&isCoat)finish=4;
       P[3*i]=x;P[3*i+1]=y;P[3*i+2]=z;
       C[3*i]=colour.r;C[3*i+1]=colour.g;C[3*i+2]=colour.b;
@@ -812,7 +1050,8 @@ export function cutHuman(model={},look={},crowd=false){
         N[3*i]=Math.round(nx*norm);N[3*i+1]=Math.round(ny*norm);N[3*i+2]=Math.round(nz*norm);
       }
       UV[2*i]=src.getUint16(o+6,true);UV[2*i+1]=src.getUint16(o+8,true);
-      K[i]=weave&&!lucas&&(isPants||isSkirt)?weave:finish;
+      K[i]=!lucas&&(isPants||isSkirt)?(weave?-9:bottomStyle?-14:isPants?-10:finish):finish;
+      if(K[i]===-14)stocking.toArray(C,i*3);
       let weight=0;
       for(let k=0;k<3;k++){
         B[4*i+k]=bone(src.getUint8(o+14+k));weight+=src.getUint8(o+17+k);
@@ -879,12 +1118,19 @@ export function cutHuman(model={},look={},crowd=false){
     g.morphTargetsRelative=true;
   }
   g.userData.rig=id;
+  g.userData.hemLevel=Number.isFinite(hemLevel)?hemLevel:0;
+  g.userData.kneeLevel=points[15].y;
+  g.userData.eyeLevel=eyes;g.userData.eyeOffset=.042+space*.046;
   if(low){
     const swatch=fabricSamples[F?7:25];
     g.userData.palm=new T.Vector4(swatch.r,swatch.g,swatch.b,points[9].x);
   }
-  if(tailored)g.userData.facing=stocking;
-  if((dye.trim||weave||coat==='guard')&&!lucas)g.userData.piping=new T.Vector4(accent.r,accent.g,accent.b,points[9].x);
+  if(tailored||pattern)g.userData.facing=stocking;
+  g.userData.topStyle=pattern?.[1]||shirtStyle||0;
+  g.userData.bottomStyle=bottomStyle;
+  g.userData.topWeave=topWeave;
+  g.userData.weave=weave;
+  if((topWeave||shirtStyle||pattern||dye.trim||weave||coat==='guard')&&!lucas)g.userData.piping=new T.Vector4(accent.r,accent.g,accent.b,points[9].x);
   g.userData.armSpread=(F?.205:.136)+(skirt?.078+.36*flare:0);
   return g;
 }

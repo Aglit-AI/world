@@ -2,6 +2,33 @@ import UIKit
 import OSLog
 import WebKit
 
+// Keep form navigation for account and settings fields. The two chat
+// composers already have Send and a way back to the game.
+private final class GamePage: WKWebView {
+    var chatting = false {
+        didSet {
+            guard oldValue != chatting else { return }
+            // WebKit may have already focused a descendant by the time JS notifies us.
+            func refresh(_ view: UIView) {
+                if view.isFirstResponder { view.reloadInputViews(); return }
+                for child in view.subviews { refresh(child) }
+            }
+            refresh(self)
+        }
+    }
+    override var inputAccessoryView: UIView? { chatting ? nil : super.inputAccessoryView }
+}
+
+private final class KeyboardHandler: NSObject, WKScriptMessageHandler {
+    weak var page: GamePage?
+    init(_ page: GamePage) { self.page = page }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let active = message.body as? Bool else { return }
+        page?.chatting = active
+    }
+}
+
 /// One persistent page. The game owns controls, saving, audio and multiplayer.
 final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let game: URL = {
@@ -33,7 +60,17 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         config.userContentController.addScriptMessageHandler(WorldModel(game), contentWorld: .page, name: "worldModel")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        let page = WKWebView(frame: .zero, configuration: config)
+        let page = GamePage(frame: .zero, configuration: config)
+        // A weak delegate avoids a page → controller → page retain cycle.
+        config.userContentController.add(KeyboardHandler(page), contentWorld: .defaultClient, name: "chatKeyboard")
+        let keyboard = """
+        const chat = '.net-talk > input, .talk-field > input';
+        const notify = active => window.webkit.messageHandlers.chatKeyboard.postMessage(active);
+        document.addEventListener('focus', e => notify(e.target.matches?.(chat) === true), true);
+        window.addEventListener('pagehide', () => notify(false));
+        """
+        config.userContentController.addUserScript(WKUserScript(source: keyboard, injectionTime: .atDocumentStart,
+                                                              forMainFrameOnly: true, in: .defaultClient))
         page.navigationDelegate = self
         page.uiDelegate = self
         page.isOpaque = false

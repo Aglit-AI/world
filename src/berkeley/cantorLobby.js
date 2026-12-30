@@ -2,7 +2,7 @@ import {G,C} from '../core.js';
 import {addBench} from '../benches.js';
 import {installLifts} from './libraryLifts.js';
 import {t} from '../i18n.js';
-import {box as contact} from '../climb/solids.js';
+import {box as contact,supportGrid} from '../climb/solids.js';
 import {surface} from './campusMasonry.js';
 
 const cos=Math.cos(.259),sin=Math.sin(.259);
@@ -1170,6 +1170,264 @@ function mountEast(kit,pt,dx,dz,base,plans){
   return {car,worldBase,advance};
 }
 
+// Stanford Campus Access Guide 07-100: a powered entrance left of the
+// Lomita steps opens into an enclosed wheelchair lift serving Main Lobby.
+// https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=07-100
+// Keep the old 3.30 x 4.40 m footprint and south approach. The compact
+// platform, opposite upper exit, travel and door sequence are estimates.
+// Use (a,d) along and OUT of the facade, as in cantorFront. Both maps
+// share bankPoint with the existing elevators and their picking code.
+const platformID=cantorID+'-platform',frontRise=1.55;
+const liftTop=8.60,liftToe=10.45,centerD=2.2,gateHalf=.78,gateHeight=2.28;
+const carX=(liftTop+liftToe)/2,carSpan=liftToe-liftTop;
+const frontStops=[
+  {id:'P',label:'Lomita Drive',x:liftToe,y:0,dir:1},
+  {id:'1',label:'F1 · Front portico',x:liftTop,y:frontRise,dir:-1}
+];
+const frontPoint=(a,d)=>bankPoint(a,-lip-d);
+const inCab=(a,d)=>a>=liftTop&&a<=liftToe&&d>=.16&&d<=4.24;
+const onLanding=(a,d)=>a>=7.15&&a<liftTop&&d>=0&&d<=4.4;
+const onApron=(a,d)=>a>liftToe&&a<=13.8&&d>=1.1&&d<=3.3;
+const platformWalls=[
+  // x, bottom, depth from facade, width, height, length, finish
+  [carX,0,.08,carSpan,4.04,.16,'#d2bc99'],
+  [carX,0,4.32,carSpan,4.04,.16,'#d2bc99'],
+  [7.875,frontRise,4.31,1.45,1.08,.18,'#d6bd96'],
+  [7.21,frontRise,2.70,.12,1.04,3.30,'#c7b594'],
+  [liftTop,0,centerD,.13,frontRise,4.4,'#cbbca7'],
+  [liftToe,gateHeight+.14,centerD,.14,4.04-gateHeight-.14,4.4,'#cfb892']
+];
+for(const stop of frontStops){
+  const span=centerD-gateHalf;
+  for(const side of [-1,1]){
+    const d=centerD+side*(gateHalf+span/2);
+    // Sliding pockets behind the two skins leave the moving faces clear.
+    for(const skin of [-1,1])platformWalls.push([stop.x+skin*.082,stop.y,d,
+      .054,gateHeight,span,skin===stop.dir?'#d8c2a0':'#bda888']);
+  }
+  platformWalls.push([stop.x,stop.y+gateHeight,centerD,.23,.14,4.4,'#ad9064']);
+}
+function frontShell({block,band},base){
+  block((7.15+liftTop)/2,base+frontRise/2-.09,centerD,liftTop-7.15,frontRise+.18,4.4,'#ccbba1');
+  for(const [x,y,d,w,h,l,tint] of platformWalls)block(x,base+y+h/2,d,w,h,l,tint);
+  block(carX,base+4.12,centerD,carSpan+.34,.16,4.58,'#ead9b8');
+  band(carX,base+3.98,centerD,1.02,.09,.43,'#fff2d1');
+  band(7.21,base+frontRise+1.08,2.7,.16,.08,3.3,'#75583c');
+  for(const stop of frontStops){
+    for(const k of [-1,1])band(stop.x+stop.dir*.125,base+stop.y+gateHeight/2,
+      centerD+k*(gateHalf+.046),.058,gateHeight,.092,'#76583b');
+    const a=stop.x+stop.dir*.142;
+    band(a,base+stop.y+1.1,centerD+1.04,.08,.39,.19,'#76583b');
+    band(a+stop.dir*.048,base+stop.y+1.1,centerD+1.04,.025,.088,.088,'#ebd8ae');
+  }
+}
+function frontMaps(sheets,f1Contacts){
+  const apron={building:cantorID,id:'P',floorLabel:'Lomita Drive',revision:1,y:0,
+    estimated:true,partial:true,rooms:[],features:[],doors:[],furniture:[]};
+  sheets.push(apron);
+  const contacts=[];
+  const room=(f,name,x,d,w,l)=>{
+    const [u,v]=frontPoint(x,d);
+    f.rooms.push({name,x:u,z:v,w:l,d:w,kind:'hall'});
+  };
+  const opening=(f,x,d,w,l)=>f.doors.push([...frontPoint(x,d),l,w]);
+  const obstacle=(rows,x,y,d,w,h,l)=>{
+    const [u,v]=frontPoint(x,d);
+    rows.push([u,y,v,l,h,w]);
+  };
+  const lo=sheets[0];
+  lo.revision=16;
+  room(apron,'Lift approach',liftToe,1.1,13.8-liftToe,2.2);
+  opening(apron,13.8,centerD,0,2.2);
+  const [x,z]=frontPoint(13.8,centerD);
+  apron.features.push({id:platformID+'-path',kind:'exit',name:'Lomita Drive',x,z,to:[],publicEntry:true,outdoors:true});
+  room(lo,'Front portico',-9,-lip,18,lip);
+  room(lo,'Entrance',-portalHalf,-lip-lobbyStart,2*portalHalf,lobbyStart);
+  room(lo,'Lift landing',7.15,0,liftTop-7.15,4.4);
+  opening(lo,(7.15+liftTop)/2,0,liftTop-7.15,0);
+  for(const a of [-6,-2,2,6])obstacle(f1Contacts,a,frontRise,-.65,1.5,2.8,1.5);
+  for(const [a,y,d,w,h,l] of platformWalls){
+    if(y+h>frontRise+.12&&y<frontRise+1.85)obstacle(f1Contacts,a,y,d,w,h,l);
+    if(y+h>.12&&y<1.85)obstacle(contacts,a,y,d,w,h,l);
+  }
+  for(const stop of frontStops){
+    const f=stop.id==='P'?apron:lo;
+    const [x,z]=frontPoint(stop.x,centerD);
+    room(f,'Platform lift',liftTop,.16,carSpan,4.08);
+    opening(f,stop.x,centerD,0,2*gateHalf);
+    f.features.push({id:platformID,connectionId:platformID,name:'Platform lift',kind:'lift',
+      x,z,liftDir:stop.dir,to:[stop.id==='P'?'1':'P']});
+    // The opposite gate remains shut at this landing.
+    obstacle(stop.id==='P'?contacts:f1Contacts,stop.id==='P'?liftTop:liftToe,stop.y,
+      centerD,.09,gateHeight,2*gateHalf);
+  }
+  return contacts;
+}
+// Short travel places the heads of the two gates above one another's
+// sills. Use a through platform with independent leaves and a single
+// contextual action, leaving the full-height gallery banks unchanged.
+const platformTrips=new WeakMap();
+function mountPlatform(kit,pt,dx,dz,base,local,ground){
+  const {T,parent}=kit.fixtureKit,{offset,store}=kit;
+  const yaw=-Math.atan2(dz,dx),datum=offset.y+base;
+  const [ox,oz]=pt(0,0),root=new T.Group();
+  root.name=platformID;
+  root.position.set(ox,base,oz);root.rotation.y=yaw;parent.add(root);
+  const cube=new T.BoxGeometry();
+  const paint=color=>new T.MeshStandardMaterial({color,metalness:.32,roughness:.48});
+  const bronze=paint(0x8f734f),panel=paint(0x526468),deck=paint(0xafa99f);
+  function part(owner,x,y,z,w,h,d,material){
+    const m=new T.Mesh(cube,material);
+    m.position.set(x,y,z);m.scale.set(w,h,d);
+    m.userData={glass:false,lightSource:false};owner.add(m);
+  }
+  function hit(x,z,w,d,y,h,options={}){
+    const [u,v]=pt(x,z);
+    return store.add(contact(offset.x+u,offset.z+v,w/2,d/2,yaw,datum+y,datum+y+h,
+      'smooth',{noGrip:true,...options}));
+  }
+  const platform=new T.Group();
+  root.add(platform);
+  part(platform,carX,-.09,centerD,carSpan,.18,4.08,deck);
+  const floorHit=hit(carX,centerD,carSpan,4.08,-.18,.18);
+  for(const side of [-1,1]){
+    part(platform,carX,.97,centerD+side*1.93,1.78,.067,.09,bronze);
+    part(platform,carX,.085,centerD+side*2,1.8,.17,.06,bronze);
+  }
+  part(platform,carX,1.23,4.12,.34,.48,.06,panel);
+  for(const h of [1.13,1.33])part(platform,carX,h,4.07,.105,.105,.046,bronze);
+  const gates=frontStops.map(stop=>{
+    const leaves=[-1,1].map(k=>{
+      const group=new T.Group();
+      root.add(group);group.position.set(stop.x,stop.y,centerD);
+      part(group,0,gateHeight/2,0,.061,gateHeight,gateHalf,bronze);
+      part(group,0,1.43,0,.074,1.24,gateHalf-.14,panel);
+      part(group,0,.47,0,.074,.36,gateHalf-.14,deck);
+      const solid=hit(stop.x,centerD+k*gateHalf/2,.082,gateHalf,stop.y,gateHeight,{sweepRadius:1.42});
+      return t=>{
+        const d=centerD+k*(gateHalf/2+t*(gateHalf+.022));
+        group.position.z=d;
+        const [x,z]=pt(stop.x,d);
+        solid.x=x+offset.x;solid.z=z+offset.z;
+      };
+    });
+    return {...stop,leaves,t:0};
+  });
+  const rider=G.player;
+  function body(){
+    const pos=G.player?.pos;
+    if(!pos)return;
+    const [a,z]=local(pos.x-offset.x,pos.z-offset.z);
+    return {a,d:-lip-z,h:pos.y-datum};
+  }
+  const initial=body(),saved=rider&&platformTrips.get(rider);
+  const state={y:0,stop:0,target:null,carrying:false};
+  const inShaft=p=>p&&inCab(p.a,p.d);
+  const atDoor=(p,g)=>p&&Math.abs(p.a-g.x)<reach()+.12&&Math.abs(p.d-centerD)<gateHalf+reach()&&
+    p.h<g.y+gateHeight&&p.h+bodyHeight()>g.y;
+  if(inShaft(initial)&&saved&&Math.abs(initial.h-saved.y)<.55){
+    Object.assign(state,saved);
+  }else if(initial&&Math.abs(initial.h-frontRise)<.44&&
+    (atDoor(initial,gates[1])||inShaft(initial))){
+    state.y=frontRise;state.stop=1;
+  }
+  if(rider)platformTrips.set(rider,state);
+  const aligned=()=>gates[state.stop];
+  if(atDoor(initial,aligned())&&state.y===aligned().y)aligned().t=1;
+  function pose(){
+    platform.position.y=state.y;
+    floorHit.top=datum+state.y;floorHit.lo=floorHit.top-.18;
+    for(const g of gates)for(const set of g.leaves)set(g.t);
+  }
+  pose();
+  function aboard(p){
+    return inShaft(p)&&Math.abs(p.h-state.y)<.24&&
+      p.a>liftTop+reach()+.12&&p.a<liftToe-reach()-.12;
+  }
+  const action={id:platformID,kind:'lift',label:'Platform lift',auto:false,enabled:false,radius:.3,
+    use(){
+      if(!this.enabled||G.mode!=='play'||state.target!==null||!aboard(body()))return false;
+      state.target=1-state.stop;state.carrying=true;this.enabled=false;
+      if(G.focus===this)G.focus=null;
+      return true;
+    }};
+  const [cx,cz]=pt(carX,centerD);
+  action.x=offset.x+cx;action.z=offset.z+cz;action.y=datum+state.y;
+  G.interactables.push(action);
+  function tick(dt){
+    const p=body();
+    if(!p||G.mode!=='play')return;
+    if(!action.enabled&&state.target===null&&!aligned().t&&
+      (Math.abs(p.a-carX)>4||Math.abs(p.d-centerD)>4))return;
+    const current=aligned();
+    const stationary=state.y===current.y;
+    const occupied=inShaft(p)&&Math.abs(p.h-state.y)<1.25;
+    const near=g=>Math.abs(p.d-centerD)<1.19&&Math.abs(p.h-g.y)<.61&&
+      (p.a-g.x)*g.dir>=0&&(p.a-g.x)*g.dir<1.85;
+    if(stationary){
+      // Do not depart across an occupied sill. A rider stepping back out
+      // cancels the request before any deck motion, including a jump.
+      if(atDoor(p,current)||(state.carrying&&!aboard(p))){
+        state.target=null;state.carrying=false;
+      }else if(state.target===null&&!occupied&&near(gates[1-state.stop])){
+        state.target=1-state.stop;
+      }
+    }
+    for(const g of gates){
+      const open=g===current&&stationary&&state.target===null&&(occupied||near(g)||atDoor(p,g));
+      g.t=Math.max(0,Math.min(1,g.t+(open?1:-1)*dt*1.78));
+    }
+    if(state.target!==null&&gates.every(g=>g.t===0)){
+      const goal=gates[state.target].y,delta=goal-state.y;
+      state.y=Math.abs(delta)<=.54*dt?goal:state.y+Math.sign(delta)*.54*dt;
+      if(state.carrying&&occupied){
+        G.player.pos.y=datum+state.y;
+        G.player.vel.y=0;
+      }
+      if(state.y===goal){
+        state.stop=state.target;state.target=null;state.carrying=false;
+      }
+    }
+    pose();
+    action.y=datum+state.y;
+    action.prompt=state.stop?'Descend to Lomita Drive':'Go up to portico';
+    action.enabled=state.target===null&&aboard(p);
+    if(!action.enabled&&G.focus===action)G.focus=null;
+  }
+  parent.addEventListener('removed',function retire(){
+    parent.removeEventListener('removed',retire);
+    action.enabled=false;
+    if(G.focus===action)G.focus=null;
+    const i=G.interactables.indexOf(action);
+    if(i>=0)G.interactables.splice(i,1);
+  });
+  function stops(){
+    return gates.map(g=>{
+      const [x,z]=frontPoint(g.x,centerD);
+      return {id:platformID,floor:g.id,x,z,y:g.y,dir:g.dir,levels:['P','1'],
+        mounted:root.parent===parent,gate:g.leaves.length===2};
+    });
+  }
+  // Level sill followed by a taper into the surveyed approach paving.
+  // The same diagonals supply grade sampling, mesh and collision.
+  const start=11.65,end=13.8,near=1.1,far=3.3;
+  const edge=[near,far].map(d=>ground(...pt(end,d))+.045);
+  function apron(a,d){
+    const t=Math.max(0,Math.min(1,(a-start)/(end-start)));
+    const r=Math.max(0,Math.min(1,(near-d)/(near-far)));
+    return base+(edge[0]-base)*t+(edge[1]-edge[0])*Math.min(t,r);
+  }
+  for(const [a,b] of [[liftToe,start],[start,end]]){
+    const point=(x,d)=>{
+      const [u,v]=pt(x,d);
+      return [u,apron(x,d),v];
+    };
+    const A=point(a,near),B=point(b,near),C=point(a,far),D=point(b,far);
+    kit.tri(A,B,D,'#c9bfae');kit.tri(A,D,C,'#c9bfae');
+    supportGrid(store,offset,[...A,...B,...C,...D],1,1);
+  }
+  return {tick,stops,state,apron};
+}
 function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
   const study=lobbyStudy(pt,dx,dz),plans=[lobbyPlan,balconyPlan].map(p=>({
     ...p,rooms:[...p.rooms],doors:[...p.doors],features:[...p.features],partial:true,estimated:true
@@ -1227,8 +1485,9 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       upperContacts.push([u,plans[1].y,v,d,h??ceil220,w]);
     }
   }
-  let bank;
-  const liftStops=()=>bank?.car.stops()??[];
+  const gradeContacts=frontMaps(sheets,lowerContacts);
+  let bank,platform;
+  const liftStops=()=>[...(bank?.car.stops()??[]),...(platform?.stops()??[])];
   const origin=pt(0,-lip);
   const local=(x,z)=>[(x-origin[0])*dx+(z-origin[1])*dz,
     (z-origin[1])*dx-(x-origin[0])*dz];
@@ -1266,12 +1525,17 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
     if(!kit.fixtureKit)return;
     const {T,parent}=kit.fixtureKit,{store,offset}=kit;
     if(store&&offset){
-      const current=mountEast(kit,pt,dx,dz,y-lo.y,sheets);
+      const front=mountPlatform(kit,pt,dx,dz,y-lo.y,local,kit.ground);
+      platform=front;
+      // Only the gallery floors use the indoor bank. The exterior
+      // platform has a shorter rise than the height of its gates.
+      const current=mountEast(kit,pt,dx,dz,y-lo.y,sheets.slice(0,2));
       bank?.car.dispose();
       bank=current;
       function detach(){
         current.car.dispose();
         if(bank===current)bank=null;
+        if(platform===front)platform=null;
         parent.removeEventListener('removed',detach);
       }
       parent.addEventListener('removed',detach);
@@ -1456,6 +1720,7 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
     tickEntry(px,pz){
       const [a,d]=local(px,pz),now=performance.now(),dt=Math.min(.09,(now-(last??now))/1000);
       last=now;
+      platform?.tick(dt);
       if(bank&&G.player?.pos){
         const [u,v]=bankPoint(a,d);
         bank.advance(u,v,G.player.pos.y-bank.worldBase);
@@ -1477,6 +1742,9 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
         const deck=bank.car.surface(...bankPoint(a,d));
         if(deck!=null)return floor-lo.y+deck;
       }
+      if(platform&&inCab(a,-v))return floor-frontRise+platform.state.y;
+      if(onLanding(a,-v))return floor;
+      if(platform&&onApron(a,-v))return platform.apron(a,-v);
       if(Math.abs(a)<=7.15&&v>=-4.9&&v<=0)
         return floor-1.55+.155*Math.min(10,1+Math.floor((4.9+v)/.385));
       if(Math.abs(a)<9&&v>=0&&v<=lip)return floor;
@@ -1499,7 +1767,17 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       const riding=bank?.car.ridingFrom(u,v);
       const deck=bank?.car.surface(u,v);
       let m;
-      if(riding||deck!=null&&Math.abs(deck-feet)<1.8){
+      const d=-lip-z;
+      if(platform&&inCab(x,d)&&Math.abs(feet-platform.state.y)<1.35){
+        m={id:frontStops[platform.state.stop].id,room:'Platform lift'};
+      }else if(platform&&onApron(x,d)&&Math.abs(feet)<1.25){
+        m={id:'P',room:'Lift approach'};
+      }else if(onLanding(x,d)&&Math.abs(feet-frontRise)<1.35){
+        m={id:'1',room:'Lift landing'};
+      }else if(((Math.abs(x)<9&&d<=0&&d>=-lip)||(Math.abs(x)<=portalHalf&&d< -lip&&d>=-lip-lobbyStart))
+        &&Math.abs(feet-frontRise)<1.35){
+        m={id:'1',room:'Front portico'};
+      }else if(riding||deck!=null&&Math.abs(deck-feet)<1.8){
         m={id:riding?.id??(deck>lo.y+upperRise/2?'2':'1'),room:hasGarden&&inWest(x,z)?'West elevator':'East elevator'};
       }else if(hasGarden&&westStairRoom(x,z)&&feet>=lo.y-.3&&feet<=plans[1].y+1.8){
         m={id:feet>=lo.y+upperRise/2-.01?'2':'1',room:westStair.name};
@@ -1512,7 +1790,7 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       if(!m)return;
       return {name:'Cantor Arts Center',plans:sheets,liftStops,id:m.id,room:m.room,
         x:u,z:v,planAngle:Math.atan2(dz,dx)-Math.PI/2,outline:true,
-        obstacles:m.id!==lo.id?upperContacts:doors.every(door=>door.ready)?lowerContacts:
+        obstacles:m.id==='P'?gradeContacts:m.id!==lo.id?upperContacts:doors.every(door=>door.ready)?lowerContacts:
           lowerContacts.filter((_,i)=>!doors.some(door=>!door.ready&&
             (i===door.contact||i===door.contact+1)))};
     },
@@ -1660,6 +1938,7 @@ function cantorRain(T,owner,origin,dx,dz,y,top,linked){
     bands.push({x:(a+b)/2,z:(u+v)/2,w:b-a,t:v-u,bottom:-.48,top:height});
   }
   cover(-9,9,-lip,0);
+  bands.push({x:carX,z:-lip-centerD,w:carSpan,t:4.4,bottom:-frontRise-.18,top:4.04-frontRise});
   cover(-portalHalf,portalHalf,0,lobbyStart);
   cover(-lobbyHalf,lobbyHalf,lobbyStart,crossEnd);
   cover(-neck,southEdge,crossEnd,hallEnd);
@@ -1744,16 +2023,10 @@ export function cantorFront(b,kit){
   const dx=(u-x)/l,dz=(v-z)/l,cx=x+9*dx,cz=z+9*dz;
   const s=outside(kit,[cx+3.25*dz,cz-3.25*dx],dx,dz);
   const {band,block}=s;
-  const y=base+1.55;
-  stoop(s,base,14.3,4.9,1.05,10,1.55);
-  // The museum's F1 arrow points across the steps toward an enclosed
-  // lift. Its powered door faces south. Keep the landing closed until
-  // the internal lift and its stops are registered.
-  block(8.8,base+1.12,2.2,3.3,2.64,4.4,'#c9b99c');
-  band(8.8,base+2.49,2.2,3.45,.16,4.52,'#ead9b8');
-  band(10.47,base+1.09,2.2,.06,2.18,1.58,'#574d43');
-  for(const a of [1.36,3.04])band(10.5,base+1.1,a,.12,2.22,.1,'#ad9976');
-  band(10.51,base+2.23,2.2,.14,.13,1.84,'#ad9976');
+  const y=base+frontRise;
+  stoop(s,base,14.3,4.9,1.05,10,frontRise);
+  frontShell(s,base);
+
   block(0,base+.6,-1.625,18,1.9,3.25,'#c8b89f');
   block(0,wall-1.15,-1.47,18.1,2.3,3.56,'#d7bf98');
   for(const [off,depth,h,tint] of [[.16,.75,.32,'#f3dfbf'],[.5,.58,.16,'#a98766'],[2.2,.7,.22,'#f0d9b4']])
@@ -1777,6 +2050,8 @@ export function cantorFront(b,kit){
   buildCantorFixtures(b,kit,s,y,wall,dx,dz);
   const [mx,,mz]=s.p(0,y,-lip-mainTrack);
   b.doors.push({x:mx,z:mz,y,primary:true,normal:Math.atan2(dz,-dx),length:portalHalf*2});
+  const [lx,,lz]=s.p(liftToe,base,centerD);
+  b.doors.push({id:platformID,x:lx,z:lz,y:base,normal:Math.atan2(dx,dz),length:gateHalf*2});
   if(b.campusArt.components.some(c=>c.id===cantorID+'/south/doors')){
     const [sx,,sz]=s.p(south,y,-axis);
     b.doors.push({x:sx,z:sz,y,normal:Math.atan2(dx,dz),length:2.4});

@@ -36,8 +36,7 @@ function paint(month,flush){
   ctx.putImageData(bark,0,0);
   if(flush){
     // A dark interior under sprays of palmately lobed leaves.
-    const colors=month===12||month<=2?['#783e28','#a7542c','#c47a36','#df9e43','#f4c562']:
-      month>=9?['#803421','#bf4421','#e36926','#f5a532','#ffdb61']:
+    const colors=month>=9?['#803421','#bf4421','#e36926','#f5a532','#ffdb61']:
       month<=5?['#55803e','#78a943','#94c74b','#b4db6a','#def19a']:
       ['#34623f','#477944','#6e9f4d','#9ebb54','#c1d971'];
     ctx.translate(128,384);ctx.fillStyle=colors[0];
@@ -54,7 +53,7 @@ function paint(month,flush){
       }
       ctx.closePath();ctx.fill();ctx.restore();
     }
-  }else{
+  }else if(flush===0){
     // At bud break, three young London plane
     // leaves share one stem at (128,491) on the unused half of the bark map.
     ctx.lineCap='round';ctx.lineJoin='round';
@@ -153,20 +152,30 @@ function plane(seed,flush,distant=false,esplanade=false){
       [at(length*.91,h*.61,lean*.75),.142,1.09],[at(length*.99,h-.18,lean),r*.83,.85,.1],
       [head,r,.75,.13],[head.clone().add(v(0,r*.54,0)),r*.94,.76,.13],
       [head.clone().add(v(0,r*.93,0)),r*.61,.72,.13],[head.clone().add(v(0,r*1.1,0)),0,.62]],12);
-    // Retain a smaller spray at each winter tip above the pruning scars.
+    // Berkeley pollards these rows back to the knuckles each winter.
+    // https://news.berkeley.edu/2010/12/16/sproul-plaza-pollarding/
     for(let j=0;j<4;j++){
       const dir=a+j*2.4,up=v(Math.cos(dir),j===3?2.3:.83,Math.sin(dir)).normalize();
       const point=d=>head.clone().addScaledVector(up,d);
       const bud=point(r+.095);
       tube([[point(r*.55),.074,.71],[point(r),.094,.57,.16],[bud,.06,.51],[point(r+.11),0,.96]],7);
-      if(!flush&&j>=2)continue;
+      if(flush===null||(!flush&&j>=2)){
+        // Advance past both twig tubes and the leaf tilt so the next
+        // permanent limb stays in the same place after pruning.
+        rng();rng();rng();rng();
+        if(j!==3)rng();
+        continue;
+      }
       const tip=bud.clone().addScaledVector(up,.18+flush*.48);tip.y+=.13+flush*.72;
       const elbow=bud.clone().lerp(tip,.46);elbow.x+=.078*c;elbow.z+=.062*s;
       tube([[distant?head:bud,.03,.51],[elbow,.021,.43],[tip,.003,.53]],4);
       const extra=tip.clone().add(v(.25*Math.sin(dir),-.07,.25*Math.cos(dir)));
       tube([[elbow,.016,.42],[extra,.002,.51]],3);
       if(flush)leaves(tip,dir,.37+flush*.62,j===3?1.1:rng.range(-.7,.6));
-      else leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
+      else{
+        rng(); // Match the summer tilt draw at bud break.
+        leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
+      }
     }
   }
   const geo=new T.BufferGeometry();
@@ -186,7 +195,8 @@ function plane(seed,flush,distant=false,esplanade=false){
 
 function season(){
   const month=seasonMonth;
-  const flush=[0,.42,.38,0,.62,.86,1,1,1,.9,.76,.61,.51][month];
+  // null = pruned wood, 0 = the first spring leaves.
+  const flush=[null,null,null,0,.62,.86,1,1,1,.9,.76,.61,null][month];
   return {month,flush};
 }
 
@@ -210,17 +220,23 @@ function reshape(geometry,next){
   geometry.copy(next);
 }
 
-export function planeParts(){
-  const {month,flush}=season();
-  const lods=[false,true].map(far=>{
-    const geo=plane(452,flush,far,true),p=geo.attributes.position;
+// Fit the surveyed tree once at full spread. Winter pruning must not
+// enlarge the wood to fill the space its summer leaves occupied.
+let summerFit;
+function planeFit(){
+    const geo=plane(452,1,false,true),p=geo.attributes.position;
     let reach=0,top=0;
     for(let i=0;i<p.count;i++){
       reach=Math.max(reach,Math.hypot(p.getX(i),p.getZ(i)));
       top=Math.max(top,p.getY(i));
     }
-    return geo.scale(3/reach,7/top,3/reach);
-  });
+    geo.dispose();
+    return [3/reach,7/top,3/reach];
+}
+export function planeParts(){
+  const {month,flush}=season();
+  summerFit??=planeFit();
+  const lods=[false,true].map(far=>plane(452,flush,far,true).scale(...summerFit));
   const material=paint(month,flush);
   let last=month;
   function refresh(){

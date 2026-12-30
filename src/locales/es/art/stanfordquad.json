@@ -2,5 +2,44 @@
   "stanford-pars-pro-toto": {
     "hint": "Empieza por las dos esferas, una gris y otra de color melocotón, junto al árbol rodeado de bancos curvos. Busca las demás al otro lado de la plaza.",
     "fact": "Alicja Kwade lanzó pequeñas esferas sobre una maqueta de la plaza para decidir dónde colocar las doce piezas. Sus colores y vetas son los de las piedras procedentes de ocho países."
+  },
+  "stanford-calder-falcon": {
+    "name": "Le Faucon (El halcón)",
+    "hint": "Desde Canfield Court, entra en el patio de la Facultad de Derecho. Busca tres puntas de acero sobre los adoquines oscuros.",
+    "fact": "Agáchate y mira por debajo de las alas. Desde un lado, la curva de acero roza el suelo. Desde el otro, parece remontar el vuelo. Antes de llegar a Stanford, el halcón de Alexander Calder estaba frente a su taller en Saché, Francia."
+  },
+  "stanford-kass-oyyo": {
+    "hint": "Busca dos letras amarillas entre las palmeras de Lomita Drive y la escalinata del Cantor.",
+    "fact": "Acércate al museo y mira las columnas a través de la O. Desde aquí se lee YO. Al salir, se lee OY, una exclamación en yidis. Deborah Kass consigue las dos lecturas con las mismas letras."
+  },
+  "stanford-white-claw": {
+    "name": "Fuente conmemorativa White (La Garra)",
+    "hint": "Camina desde Old Union hacia la librería. Cuatro bancos curvos rodean el estanque de azulejos azules de White Plaza.",
+    "fact": "Mira por el centro de La Garra. Donde acaba una rama nace un chorro de agua y la forma vuelve a cambiar. Aristides Demetrios hizo la fuente en memoria de los hermanos William y John White."
+  },
+  "stanford-pepper-columns": {
+    "name": "Las columnas de Stanford",
+    "hint": "Cruza Lomita Drive desde la Colección Anderson. Sigue la curva del sendero y mira hacia arriba entre los robles.",
+    "fact": "Alinea dos columnas con la mirada y da un paso de lado. Beverly Pepper creó la primera versión en Todi, Italia. Cada una de estas cuatro columnas de acero pesa entre tres y cinco toneladas."
+  },
+  "stanford-van-aken-tree": {
+    "name": "Árbol de las cuarenta frutas",
+    "hint": "Desde las puertas de bronce, sigue los senderos del jardín hacia Roth Way. En el círculo de grava hay un árbol con un soporte cuadrado de madera.",
+    "fact": "Sigue dos ramas distintas hasta el mismo tronco. Sam Van Aken injertó brotes en un ciruelo Santa Rosa para que un solo árbol pudiera dar cuarenta variedades de fruta de hueso. Si una rama crece demasiado, les quita luz a las demás. La poda ayuda a conservar la colección."
+  },
+  "stanford-rodin-pierre-head": {
+    "name": "Cabeza de Pierre de Wissant, burgués de Calais",
+    "hint": "Entre el árbol injertado y el museo, mira a la izquierda. Busca un cuello largo de bronce con el mentón levantado.",
+    "fact": "Mira a Pierre de perfil. La garganta se alza sobre una base de bronce rugoso. Los párpados caen y los labios se entreabren. Al otro lado del sendero, Jean d’Aire aprieta los labios."
+  },
+  "stanford-rodin-jean-head": {
+    "name": "Cabeza de Jean d’Aire, burgués de Calais",
+    "hint": "Sigue los cipreses hasta el círculo de grava. De cara al museo, busca a la derecha la cabeza de mandíbula robusta.",
+    "fact": "Fíjate en la boca de Jean. Aprieta los labios bajo un pliegue profundo y la mandíbula sobresale casi tanto como la nariz. Compara su mentón cuadrado con el perfil más fino de Pierre al otro lado del sendero."
+  },
+  "stanford-rodin-jean-study": {
+    "name": "Jean d’Aire, estudio para Los burgueses de Calais",
+    "hint": "Desde las dos cabezas de bronce, sigue la hilera de cipreses hacia el museo. Busca a un hombre de pie con los puños cerrados a los costados.",
+    "fact": "Compara la mandíbula tensa de la cabeza que hay cerca con la tensión de los puños y las rodillas de Jean. Rodin estudió la postura antes de añadir la pesada ropa de la figura definitiva."
   }
 }

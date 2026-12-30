@@ -1,6 +1,8 @@
 // Resolve labels before selecting a render kit. Only explicit species tags
 // can identify a mapped plant. No nearby sighting upgrades a surveyed point.
 const synonyms = new Map([
+  ["Arbutus 'Marina'",'Hybrid strawberry tree'],['Chamaerops humilis','Mediterranean fan palm'],
+  ['Quercus virginiana','Southern live oak'],
   ['Ginkgo biloba','Ginkgo'],['은행나무','Ginkgo'],
   ['Quercus agrifolia','Coast live oak'],['Quercus suber','Cork Oak'],
   ['Sequoia sempervirens','Coast redwood'],['Magnolia × soulangeana','Saucer magnolia'],
@@ -16,12 +18,13 @@ export const plantId=id=>synonyms.get(id)??id;
 // Kit, width, rise, tint and optional height in metres.
 export const inventoryTrees=new Map([
   ['Hybrid strawberry tree',['tree_round_b',.54,.73,'#54744e']],
-  ['Mediterranean fan palm',['fanPalm',.76,1,null,10.5]],
-  ['Ginkgo',['tree_round_b',.48,.95,'#94b84c']],
+  ['Mediterranean fan palm',['fanPalm',.76,1,null,4.2]],
+  ['Ginkgo',['tree_round_b',.48,.72,'#94b84c']],
   ['Southern live oak',['tree_round_a',.84,.86,'#476f48']],
 ]);
 // An explicit inventory silhouette is already fitted at its own scale.
-const treeKinds=new Map([['London plane','tree_round_a'],['Coast live oak','coastOak'],
+export const thirdEvergreens=new Set(['Hybrid strawberry tree','Mediterranean fan palm','Southern live oak']);
+const treeKinds=new Map([['Ginkgo','tree_round_a'],['London plane','tree_round_a'],['Coast live oak','coastOak'],
   ['Coast redwood','redwood'],['Fan palm','fanPalm'],['Feather palm','featherPalm']]);
 export function treeKind(mapped){
   if(!mapped?.label||mapped.spread||mapped.kind==='shrub')return mapped?.kind??mapped;

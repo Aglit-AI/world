@@ -161,10 +161,71 @@ export function towerPeregrines(city,tower,origin){
   };
 }
 
+// Small woodland birds. Use the articulated peck joint for the whole
+// face, the tail fan for balance and the foot joint for the hop.
+function woodlandBird(taxon){
+  const eyeRing=taxon==='Zosterops japonicus';
+  const chestnut=taxon==='Poecile rufescens';
+  const {tube,oval,finish}=sculpt();
+  const mantle=eyeRing?'#8f9e35':chestnut?'#a84e28':'#77808a';
+  const crown=eyeRing?'#a3b43c':chestnut?'#392b2a':'#171b24';
+  const flight=eyeRing?'#515c35':chestnut?'#55494a':'#394352';
+  const edge=eyeRing?'#b6ba54':chestnut?'#ac9a91':'#e6e8e4';
+  const flank=eyeRing?'#bdb8a1':chestnut?'#bc754c':'#ddbb88';
+  const throat=eyeRing?'#f1d94e':crown;
+  const torso=(_,h,i)=>h>.12?mantle:h<-.52?eyeRing?'#e6e5cb':light:i===1?mantle:flank;
+  const width=eyeRing?.058:chestnut?.066:.07;
+  tube(0,torso,[[0,.149,-.132,0],[0,.14,-.09,.044,.042],
+    [0,.126,-.035,width,.069],[0,.13,.025,width,eyeRing?.068:.08],
+    [0,.146,.073,.047,.053],[0,.159,.095,0]],12);
+  // A prominent bib under the cheek, or the white-eye's yellow throat.
+  oval(9,throat,0,.156,.09,eyeRing?.032:.042,.036,.025,8);
+  const h=eyeRing?.199:.207,r=eyeRing?.05:chestnut?.061:.065;
+  oval(9,crown,0,h,.065,r,r,.065,12);
+  if(eyeRing){
+    // Slim, slightly decurved nectar bill.
+    tube(9,ink,[[0,.2,.119,.014,.012],[0,.201,.147,.008,.007],
+      [0,.198,.165,.004,.004],[0,.191,.179,0]],8);
+  }else{
+    tube(9,ink,[[0,.209,.12,.017,.014],[0,.208,.139,.011,.008],[0,.205,.157,0]],8);
+  }
+  const end=eyeRing?-.192:chestnut?-.214:-.246;
+  for(const k of [-1,1]){
+    const x=k*r;
+    if(eyeRing){
+      oval(9,throat,x*.69,h-.023,.098,.012,.016,.023);
+      oval(9,light,x*.88,h+.005,.091,.012,.021,.021,12);
+    }else{
+      // Broad white cheek sweeps back to the nape below the dark cap.
+      tube(9,light,[[x*.52,h-.012,.012,0],[x*.83,h-.014,.04,.011,.023],
+        [x*.89,h-.019,.073,.012,.022],[x*.65,h-.019,.107,.01,.013],
+        [x*.35,h-.01,.121,0]],9);
+    }
+    oval(9,'#100f13',x*.96,h+.005,.091,.011,.012,.012,9);
+    oval(9,light,x*1.1,h+.009,.096,.0035,.0035,.0035,5);
+    // Folded primaries taper past the rounded shoulder. Light outer
+    // webs are most conspicuous on the black-capped chickadee.
+    tube(0,(_,y)=>y>.55?mantle:flight,[[k*.036,.148,-.136,0],
+      [k*(width-.009),.143,-.078,.017,.026],[k*width,.146,-.02,.019,.043],
+      [k*(width-.004),.145,.021,.015,.029],[k*.04,.142,.052,0]],10);
+    for(let i=0;i<3;i++)tube(0,edge,[[k*(width+.018),.159-i*.014,-.018,.003],
+      [k*(width+.01),.153-i*.011,-.068,.003],[k*.042,.147-i*.006,-.122+i*.01,0]],5);
+    for(let i=0;i<3;i++){
+      const a=k*(.006+.011*i),tip=end+(eyeRing?-.003:.005)*i;
+      tube(2,i===2&&!eyeRing?edge:flight,[[a,.146,-.088,.009,.006],
+        [a,.16,-.143,.01,.005],[a*1.25,.176,tip+.009,.009,.004],
+        [a*1.28,.178,tip,0]],6);
+    }
+    tube(3,'#655953',[[k*.026,.09,0,.007],[k*.026,.043,-.014,.005],[k*.028,.009,.009,.005]],5);
+    for(const j of [-1,0,1])tube(3,'#534945',[[k*.028,.009,.009,.005],
+      [k*.028+j*.012,.003,j===0?-.016:.038,0]],4);
+  }
+  return finish();
+}
+
 function songbird({paint:[head,back,breast,wing,beak,cheek,bar],taxon}){
   const seed=/^(Passer |Junco |Melospiza |Zonotrichia )/.test(taxon);
   const pigeon=/^(Columba |Zenaida )/.test(taxon);
-  const ring=taxon==='Zosterops japonicus';
   const streaming=taxon==='Zenaida macroura';
   const house=taxon==='Passer domesticus',tree=taxon==='Passer montanus';
   const robin=taxon==='Turdus migratorius',blackbird=taxon==='Turdus merula';
@@ -185,8 +246,7 @@ function songbird({paint:[head,back,breast,wing,beak,cheek,bar],taxon}){
     else if(cheek&&!starling)oval(1,cheek,.047*k,.198,.073,.016,.025,.036);
     if(tree)oval(1,ink,.062*k,.196,.066,.005,.011,.012,5);
     if(blackbird)oval(1,beak,.048*k,.22,.092,.014,.016,.015,6);
-    if(ring)oval(1,light,.049*k,.22,.092,.017,.018,.017,11);
-    oval(1,ink,(ring?.056:.048)*k,.22,.092,.013,.013,.012);
+    oval(1,ink,.048*k,.22,.092,.013,.013,.012);
     oval(1,light,.054*k,.225,.098,.005);
     oval(0,starling?(_,y,i,j)=>i>0&&i<5&&(j+2*i)%5===0?bar:back:back,
       k*(wood?.077:pigeon?.068:.057),.142,-.018,.024,.049,.088);
@@ -267,7 +327,62 @@ function butterfly([base,border,pattern],taxon){
   }
   return finish();
 }
+// Keep the campus shader's tail, face, blink and paw pivots. A broad
+// silver plume and upright ears distinguish the western gray from the
+// warmer eastern gray with a narrower, white-fringed S-shaped brush.
+function graySquirrel(west){
+  const {tube,oval,finish}=sculpt();
+  const silver=west?'#95999b':'#93877b',shadow=west?'#525662':'#65594e';
+  const flank=west?'#b6b9bb':'#b49270',white='#f2f0e7';
+  const fur=(_,h,i,j)=>h<-.42?white:h<.18?flank:(i+j)%4?silver:shadow;
+  const tail=west?
+    [[0,.107,-.105,.022],[0,.17,-.227,.048],[0,.28,-.32,.082],
+     [0,.408,-.342,.113],[0,.535,-.292,.121],[0,.59,-.194,.102],
+     [0,.593,-.079,.059],[0,.556,.002,0]]:
+    [[0,.106,-.084,.021],[0,.166,-.218,.041],[0,.265,-.25,.068],
+     [0,.352,-.216,.079],[0,.441,-.203,.091],[0,.513,-.241,.076],
+     [0,.547,-.326,.048],[0,.529,-.401,0]];
+  tube(1,(x,h,i,j)=>i===7||Math.abs(h)>.83?white:
+    Math.abs(h)>.64?shadow:(i+j)%3?silver:shadow,tail,14);
+  for(let i=2;i<7;i++)for(const k of [-1,1]){
+    const [,y,z,r]=tail[i],next=tail[i+1];
+    tube(1,i%2?white:silver,[[k*r*.68,y,z,.017],[k*r,y+.015,z,.013],
+      [k*r*.9,next[1]+.014,next[2],0]],5);
+  }
+  oval(0,fur,0,.136,-.041,west?.103:.096,.129,west?.162:.138,12);
+  oval(0,fur,0,.199,.045,.083,.138,.101,10);
+  oval(0,white,0,.182,.123,.061,.101,.038);
+  const nose=west?.254:.239;
+  tube(2,fur,[[0,.289,.027,0],[0,.294,.08,.081,.081],
+    [0,.291,.142,west?.092:.098,.088],[0,.278,.195,.071,.056],
+    [0,.266,nose-.012,.036,.028],[0,.266,nose,0]],12);
+  for(const k of [-1,1]){
+    const top=west?.433:.406;
+    tube(2,(_,h)=>h>.25?flank:shadow,[[k*.047,.337,.102,.021],
+      [k*.063,.372,.093,.032,.02],[k*.069,top-.016,.086,west?.022:.028,.014],
+      [k*.071,top,.083,0]],9);
+    oval(2,west?'#b38070':'#b98e79',k*.064,.379,.111,.018,west?.031:.019,.006);
+    oval(2,white,k*.044,.253,nose-.04,.035,.023,.033);
+    oval(2,white,k*.071,.302,.183,.026,.027,.021,9);
+    oval(10,ink,k*.076,.304,.192,.021,.022,.019,10);
+    oval(10,light,k*.079,.312,.207,.006);
+    for(const j of [-1,1])tube(2,shadow,[[k*.043,.262,nose-.018,.0017],
+      [k*.118,.263+j*.019,nose-.027,0]],4);
+    oval(4,silver,k*.076,.091,-.081,.057,.082,.089,9);
+    oval(4,shadow,k*.081,.024,-.022,.034,.023,.078);
+    for(let j=-1;j<=1;j++)oval(4,flank,k*.081+j*.014,.015,.044,.008,.011,.024,5);
+    tube(3,flank,[[k*.065,.218,.061,.033],[k*.071,.15,.115,.029],[k*.035,.166,.173,.016]]);
+    oval(3,shadow,k*.026,.17,.18,.023,.021,.029);
+  }
+  oval(2,ink,0,.27,nose,.016,.012,.01);
+  return finish();
+}
+
 export function wildlifeModel(def){
+  if(def.taxon==='Poecile rufescens'||def.taxon==='Poecile atricapillus'||def.taxon==='Zosterops japonicus')
+    return woodlandBird(def.taxon);
+  if(def.taxon==='Sciurus griseus')return graySquirrel(true);
+  if(def.taxon==='Sciurus carolinensis')return graySquirrel(false);
   if(def.kind==='squirrel')return foxSquirrel(def.paint);
   if(def.taxon==='Spinus psaltria'||def.taxon?.startsWith('Aphelocoma '))return oakBird(def);
   // Named campus pets have a paint palette but no species metadata.

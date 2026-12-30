@@ -12,7 +12,7 @@ export const places=[
   },
   {
     buildingId:'stanford-cantor-arts-center',searchTerms:"Cantor museum lobby galleries museo vestíbulo galerías",name:'Stanford · Cantor Arts Center · Lobby 111',
-    loc:[37.43293528,-122.17034766],yaw:-1.829795,
+    loc:[37.43294987,-122.17041881],yaw:-1.829027,
     floorMapId:'stanford-cantor-arts-center',status:'draft',tier:0
   }
 ];

@@ -24,6 +24,11 @@ let atX = 0, atZ = 0, pace = CROSS;
 let env = null, clock = null, cut = true, weighT = 0, called = null, calledT = 0, mode = null;
 let last = null, away = 0, left = 0;
 
+// Earth starts with its dry fallback. Ease the first local report into the
+// same light without delaying Play or changing precipitation and game rules.
+const arrivalLight = ['cloud','clear','density','light','key','grey','fog','lum'];
+let arrival = null;
+
 export function snap() { cut = true; last = null; }
 export function room(e, now) { env = e; clock = now; }
 /** A region's change in a shared world: { from, to, k }. The room's own clock decides, so everybody is equally far. */
@@ -48,16 +53,22 @@ function regions(x, z, dt) {
 export function update(dt, x, z) {
   const e = G.env, show = e.show && WEATHER[e.show.weather] ? e.show.weather : null, w = G.sys.weather;
   if (G.mode !== mode) { if (mode === 'title' || mode === 'boot' || mode === null) snap(); mode = G.mode; }
-  // Stage the overlook in clear air without changing the saved forecast.
-  if (mode === 'title' || mode === 'boot') {
-    Object.assign(mix, PURE.clear, { density: .48 });
+  const preview = mode === 'title' || mode === 'boot';
+  const view = preview ? G.sys.loginView : null;
+  const climate = preview ? view?.climate : G.sys.real?.climate;
+  if (preview && !climate) {
+    // Dream Land has no local report. Keep its original overlook.
+    arrival = null;
+    Object.assign(mix, PURE.clear, { density:.48 });
     e.mix = mix; called = null; cut = true;
     return mix;
   }
-  // Forecast changes are geographic cuts. Entering Earth can otherwise
-  // leave Dream Land snow and lightning active under a clear forecast.
-  if (G.sys.real) {
-    const climate = G.sys.real.climate;
+  if (climate) {
+    // The camera moves at Play, but a pending forecast and any ongoing
+    // change in illumination belong to the same geographic location.
+    if (preview && (arrival?.view !== view || arrival.x !== view.x || arrival.z !== view.z)) {
+      arrival = { view, x:view.x, z:view.z, elapsed:0, fade:0 };
+    }
     Object.assign(mix, PURE[climate.weather] || PURE.clear);
     if (Number.isFinite(climate.cloudCover)) {
       // Clouds soften the direct light without giving a dry overcast day fog or rain.
@@ -69,9 +80,24 @@ export function update(dt, x, z) {
       mix.light = Math.min(mix.light, 1 - (pale ? .05 : .13) * shade);
       mix.lum = Math.min(mix.lum, 1 - (pale ? .09 : .17) * shade);
     }
+    if (arrival && !arrival.done) {
+      // A coordinate change still takes the destination's weather immediately.
+      const step = Math.max(0, dt);
+      if (!preview) arrival.elapsed += step;
+      if (!preview && (Math.hypot(x-arrival.x,z-arrival.z) > 60 || (!arrival.fade && arrival.elapsed > 16))) {
+        arrival = null;
+      } else if (arrival.fade || climate.weather !== 'clear' || Number.isFinite(climate.cloudCover)) {
+        arrival.fade = Math.min(1, arrival.fade + step / 2);
+        const k = arrival.fade * arrival.fade * (3 - 2 * arrival.fade);
+        for (const key of arrivalLight) mix[key] = PURE.clear[key] + (mix[key] - PURE.clear[key]) * k;
+        if (arrival.fade === 1) arrival.done = true;
+      }
+    }
+    if (!preview && arrival?.done) arrival = null;
     e.mix = mix; called = null; cut = true;
     return mix;
   }
+  arrival = null;
   const call = show || (env || !w || w.now().leading ? null : e.weather);                      // a hunt or the own world asks for one weather everywhere
   if (call !== called) { Object.assign(start, mix); called = call; calledT = 0; }
   if (call && PURE[call]) { calledT += dt / (show ? HOME : OTHERS); stage(start, PURE[call], cut ? 1 : clamp01(calledT), want); if (cut) calledT = 1; } else regions(x, z, dt);

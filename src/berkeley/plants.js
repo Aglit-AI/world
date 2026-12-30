@@ -1,4 +1,4 @@
-import {bayShrub,gardenShrubs,treeKind} from './plantIdentity.js';
+import {bayShrub,gardenShrubs,treeKind,thirdEvergreens} from './plantIdentity.js';
 import {crownRadius} from './crown.js';
 
 // The caller supplies the species groups observed near this tile. Only
@@ -59,10 +59,29 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   const y=ground(x,z)-.085;
   if(y<=-96)return;
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
+  if(kind==='tree_round_a'&&!mapped?.label&&typeof mapped?.drawTree==='function')
+    return mapped.drawTree(x,y,z,tri,trunk,mapped);
   const evergreen=mapped?.leaf_cycle==='deciduous'?false:mapped?.leaf_cycle==='evergreen'?true:
     typeof mapped?.evergreen==='boolean'?mapped.evergreen:mapped?.type==='evergreen'?true:mapped?.type==='deciduous'?false:undefined;
   size=horizontal(size,kind,mapped);
   const vertical=mapped?.height&&top[kind]?(mapped.height+.085)/top[kind]:0;
+  if(mapped?.visual&&mapped.spray&&mapped.spread&&mapped.rise&&kind!=='fanPalm'){
+    const width=mapped.spread;
+    return put(kind==='shrub'?'bush':kind,x,y,z,mapped.hedge?0:n*19.42,
+      width,mapped.rise,width,mapped.tint,undefined,true,evergreen,mapped);
+  }
+  if(mapped?.spread&&mapped.rise&&thirdEvergreens.has(mapped.label)){
+    const {label,spread,rise}=mapped;
+    trunk?.(x,y,z,(kind==='fanPalm'?.21:.41)*spread,(kind==='fanPalm'?2.6:2)*rise,label,'tree');
+    return put(label,x,y,z,n*19.42,spread,rise,spread,mapped.tint||'#719268',label,true,true);
+  }
+  if(mapped?.label==='Ginkgo'&&!mapped.spread&&kind==='tree_round_a'){
+    // Match the ordinary tree's accepted footprint, including narrow streets.
+    const w=Math.min(size, (plantRadius([x,z,habitat,mapped],flora,burialGround)-.45)/3.3);
+    const rise=((mapped.height||size*7.02)+.085)/8.85;
+    trunk?.(x,y,z,.235*w,8.85*rise,'Ginkgo','tree');
+    return put('Ginkgo',x,y,z,n*19.42,w,rise,w,'#95af3d','Ginkgo',true,evergreen);
+  }
   if(mapped?.label==='Ginkgo'&&mapped.spread&&mapped.rise){
     trunk?.(x,y,z,.235*mapped.spread,8.85*mapped.rise,'Ginkgo','tree');
     return put('Ginkgo',x,y,z,-(mapped.phase||0),mapped.spread,mapped.rise,mapped.spread,'#95af3d','Ginkgo',true,evergreen);

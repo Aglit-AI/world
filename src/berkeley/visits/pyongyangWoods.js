@@ -1,3 +1,4 @@
+import {slope,bank} from './pyongyangPlanting.js';
 // OpenFreeMap 20261220_080001_pt, OSM landcover=wood, 4.828 km
 // around Mansudae. Excludes the earlier Moran sample, central memorial,
 // sight arrivals, roads, water, buildings and open edges. Estimated
@@ -456,11 +457,11 @@ export function woodlandBlock(e,n,blockKey,size){
         const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
         const scale=.86+.54*rand();
         const pine=rand()<(z< -1300?.32:.18);
-        const kind=pine?{kind:'pine_b',height:7+6*rand()}:{
+        const kind=slope(x,z,pine?{kind:'pine_b',height:7+6*rand()}:{
           kind:['tree_round_a','tree_round_b','tree_round_c'][Math.floor(rand()*3)],
           label:'Broadleaf tree',spread:scale,rise:scale*(.96+.29*rand()),
           tint:['#517941','#699044','#466d3c','#70964e','#558649'][Math.floor(rand()*5)]
-        };
+        });
         if(x>=x0&&z>=z0&&x<x0+size&&z<z0+size)rows.push([e+x,n+z,'wood',kind]);
         if(rand()<.38){
           const angle=rand()*6.283;
@@ -468,7 +469,7 @@ export function woodlandBlock(e,n,blockKey,size){
             const u=x+2.2*Math.cos(angle+.6*k),v=z+2.2*Math.sin(angle+.6*k);
             const height=.52+rand()*.72;
             if(u>=x0&&u<x0+size&&v>=z0&&v<z0+size)
-              rows.push([e+u,n+v,'scrub',{kind:'shrub',height}]);
+              rows.push([e+u,n+v,'scrub',bank(u,v,height)]);
           }
         }
       }

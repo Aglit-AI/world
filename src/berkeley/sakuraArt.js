@@ -635,7 +635,7 @@ export const sakuraArt={
     yearEvent:"opening of the Faret district",
     survey:"Faret art map pin. Viewing side estimated from trail layout. Facing and secondary details estimated."
   },
-  // 28 · 2070x3900x3100mm · W walk
+  // 28 · 2070x3900x3100mm · NW inspection from the passage
   'sakura-lipstick':{
     model:"sakura",
     name:"Lipstick with Stroke Attached (to M.M.)",
@@ -654,7 +654,7 @@ export const sakuraArt={
     pitch:0.185,
     radius:2.571,
     clearance:0,
-    pose:[[-6.173,2.214,1.38],[0,0.642,0],46],
+    pose:[[-3.74,2.24,-2.96],[0,1.22,0],50],
     height:2.07,
     mapPoint:"https://en.faretart.jp/art/",
     dimensionsSource:"https://en.faretart.jp/art/220/",

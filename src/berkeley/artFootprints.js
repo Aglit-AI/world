@@ -91,6 +91,9 @@ export function atlasOutlines(path,refresh){
     }
     if(scale>=256*2**14)for(const [[l,t,r,b],id,lat,lon,rings] of items){
       if(outdoorArt[id]?.model==='pyramid')continue;
+      // At campusLayer zoom the survey already owns this building.
+      // Suppress its duplicate art dot along with the duplicate contour.
+      if(id==='berkeley-campanile'&&scale>=256*2**16){large.add(id);continue}
       const dx=(l+r)/(2*unit)-cx;
       if(Math.abs(dx-Math.round(dx))*scale>(w+(r-l)*scale/unit)/2+3||
          Math.abs((b+t)/(2*unit)-cy)*scale>(h+(b-t)*scale/unit)/2+3)continue;
@@ -98,7 +101,9 @@ export function atlasOutlines(path,refresh){
       if(!shape){
         shape=document.createElementNS(path.namespaceURI,'path');
         shape.setAttribute('data-art-id',id);
-        shape.style.cssText='fill:#74988c;fill-opacity:.42;stroke:#31594f;stroke-width:1.25;stroke-opacity:.95;fill-rule:evenodd;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none';
+        shape.style.cssText=id==='berkeley-campanile'
+          ?'fill:#916467;fill-opacity:.72;stroke:#563f49;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none'
+          :'fill:#74988c;fill-opacity:.42;stroke:#31594f;stroke-width:1.25;stroke-opacity:.95;fill-rule:evenodd;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none';
         shape.setAttribute('d',rings.map(r=>'M'+r.join(' ')+'Z').join(''));
         shapes.set(id,shape);overlay.append(shape);
       }
@@ -131,6 +136,7 @@ export function miniOutlines(frame){
         if(incomplete)retry=performance.now()+15000;
         for(const [,id,lat,lon,rings] of items){
           if(outdoorArt[id]?.model==='pyramid')continue; // drawn with buildings in real.js
+          if(frame.home&&id==='berkeley-campanile')continue; // mapHalls already paints the survey
           const [a,b]=frame.position(lat,lon),p=new Path2D();
           for(const ring of rings){
             p.moveTo(a+ring[0]/1000,b+ring[1]/1000);

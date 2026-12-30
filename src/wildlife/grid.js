@@ -65,7 +65,7 @@ export async function cubeCells(num,signal){
   if(!globalThis.DecompressionStream||!Number.isSafeInteger(num)||num<=0||num>=1e9&&num<colStart)return [];
   return (await readPage('cube-range-'+num%512+'.bin',signal))[num]||[];
 }
-export async function rangeCells(num,signal){
+export async function rangeCells(num,signal,checklists=[]){
   const [directory,page,field,sampled]=await Promise.all([
     areaDirectory(signal),num>=colStart?baseReference(num,signal):readPage('ranges-'+bucket(String(num),32)+'.json',signal),
     fieldReference(num,signal).catch(()=>{signal.throwIfAborted();return null}),
@@ -77,13 +77,20 @@ export async function rangeCells(num,signal){
   // A historical occurrence is visible in Locations, but does not authorize
   // a new spawn. Never override a stronger local record for that species.
   for(const n of sampled)if(!all.has(Math.abs(n)-1))all.set(Math.abs(n)-1,n>0?8:16);
+  // Use the same cell key for the map and Journal. A checklist may
+  // supplement historical evidence, but cannot weaken a current range.
+  for(const [key,,report] of checklists){
+    if(!report||!key.startsWith('@'))continue;
+    const code=Number(key.slice(1));
+    if(!all.has(code)||all.get(code)===16)all.set(code,32);
+  }
   for(const [code,bits] of all){
     if(!directory[code]&&bits<8)continue;
     const lat=Math.floor(code/360)-89.5,lon=code%360-179.5;
     const label=directory[code]?.[1];
     const coord=Math.abs(lat)+'°'+(lat<0?'S':'N')+' '+Math.abs(lon)+'°'+(lon<0?'W':'E');
     const name=(label?label+' · ':'')+coord;
-    result.push({name,lat,lon,bits,key:bits<8?'@'+code:undefined,zoom:7});
+    result.push({name,lat,lon,bits,reportOnly:bits===32,key:bits<8?'@'+code:undefined,zoom:7});
   }
   return result.sort((a,b)=>a.name.localeCompare(b.name));
 }

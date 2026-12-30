@@ -1,3 +1,6 @@
+import {G} from '../core.js';
+import {beddingPlants} from './beddingPlants.js';
+import {box as solid} from '../climb/solids.js';
 import * as T from 'three';
 import {sculpture,reliefFinish} from './artGeometry.js';
 
@@ -10,6 +13,346 @@ const {cos,sin,PI}=Math;
 const white='#ecebe1';
 const radial=(a,r,y)=>[r*sin(a),y,r*cos(a)];
 const vec=p=>new T.Vector3(...p);
+
+// Approximate central pedestrian strip along the Hippodrome axis.
+// Cross-track east, along-track northeast from the Serpent Column.
+// Use the same boundary for the planting mask and the flush stonework.
+const axis=Math.atan2(23.45,29.0);
+const court=(u,v)=>[u*cos(axis)+v*sin(axis),u*sin(axis)-v*cos(axis)];
+// OpenFreeMap 20261227_080001_pt, z14/9510/6142. Local metres
+// across and along the Hippodrome from the Serpent Column. Preserve the
+// lawn corners at 46–69 m and 78–101 m and the crossing at 74 m.
+const south=-47, north=51;
+const seats=[-26,-14,14,26], northSeats=[57,64,85,93,113,139,166,182];
+const outline=[[-9,south],[9,south],[9,48],[8.5,69],[8.5,186],[9.5,200],
+  [10.5,204],[10.5,212],[5,217.5],[-3.5,217.5],[-9,212],[-9,204],
+  [-7.5,200],[-7.5,186],[-8,78],[-8,46],[-9,43]];
+const octagon=(ctx,r)=>{
+  ctx.beginPath();
+  for(let j=0;j<8;j++){
+    const a=(j+.5)*PI/4;
+    ctx.lineTo(.8+r*sin(a),208.29+r*cos(a));
+  }
+  ctx.closePath();
+};
+istanbul.pavingOutline=id=>id==='istanbul-415157636'?outline.map(p=>court(...p)):null;
+istanbul.pavingFinish=(id,x,z)=>id!=='istanbul-415157636'?null:ctx=>{
+  ctx.translate(x,z);
+  ctx.transform(cos(axis),sin(axis),sin(axis),-cos(axis),0,0);
+  // The road painter clips by cell. Also clip to the actual perimeter.
+  ctx.beginPath();
+  for(const [u,v] of outline)ctx.lineTo(u,v);
+  ctx.closePath();ctx.clip();
+  ctx.fillStyle='#c7bcb1';
+  ctx.fillRect(-10,south,21,218-south);
+  ctx.strokeStyle='#958e87';ctx.lineWidth=1.35;ctx.stroke();
+  ctx.fillStyle='#958e87';
+  for(const side of [-1,1]){
+    ctx.fillRect(side*6.2-.2,south,.4,200-south);
+    for(const v of [...seats,...northSeats])ctx.fillRect(side*7.15-.68,v-1.65,1.36,3.3);
+  }
+  for(let v=-24;v<=24;v+=8)if(v)ctx.fillRect(-6.2,v-.23,12.4,.46);
+  ctx.strokeStyle='#a49a90';ctx.lineWidth=.55;
+  for(const [u,v,r] of [[.5,-36.6,6.5],[0,0,3.4],[.1,38,6.4]]){
+    ctx.beginPath();ctx.arc(u,v,r,0,tau);ctx.stroke();
+  }
+  // Keep the transverse paths legible between bays of warm grey stone.
+  for(const v of [north,74,104,126,158,190]){
+    ctx.fillStyle='#d6cec1';ctx.fillRect(-9,v-1.6,19,3.2);
+    ctx.fillStyle='#998e84';
+    for(const d of [-1,1])ctx.fillRect(-9,v+d*1.6-.21,19,.42);
+  }
+  octagon(ctx,9.2);ctx.fillStyle='#ddd3c4';ctx.fill();
+  ctx.strokeStyle='#93867b';ctx.lineWidth=.62;ctx.stroke();
+  octagon(ctx,6.1);ctx.lineWidth=.4;ctx.stroke();
+};
+
+// Sultan Ahmet Parkı. OpenFreeMap 20261227_080001_pt, 14/9510/6142.
+// The circular water polygon and the surrounding footpath are distinct.
+// The basin's measured bounding box is 25.69 m square. Stone courses,
+// nozzle arrangement, show timing and side paths' widths are estimates.
+const parkCentre=[97.404,300.602];
+const parkRoute=[[.9,215.32],[-.35,252],[27,253],[29,263],[46,297],[80,300]];
+// Follow the mapped two arms around the park lawns and join the
+// east-west walk on Ayasofya Meydanı. End before the building footprints.
+const parkWalks=[
+  parkRoute,
+  [[115,302],[128.5,302.7],[125,339],[114,338],[110,345],[105,349],[97,352],[93,352]],
+  [[46,297],[60,334],[70,335],[75,344],[79,348],[85,351],[93,352]],
+  [[93,352],[87,375],[83,406]],
+  [[45,373],[87,375],[128,378],[125,403]],
+  [[125,339],[123,357],[128,357.5],[128,378]],
+  [[59,374],[54,405]]
+];
+istanbul.sideCourts=function*(id,x,z){
+  if(id!=='istanbul-415157636')return;
+  const at=(u,v)=>{
+    const [a,b]=court(u,v);
+    return [x+a,z+b];
+  };
+  for(const [branch,walk] of parkWalks.entries())for(let j=1;j<walk.length;j++){
+    const [a,b]=at(...walk[j-1]),[e,f]=at(...walk[j]);
+    const length=Math.hypot(e-a,f-b),c=(e-a)/length,s=(f-b)/length;
+    const corner=(u,v)=>[a+c*u-s*v,b+s*u+c*v];
+    yield {source:id+'/park-walk/'+branch+'/'+j,local:true,
+      points:[corner(-1.8,-2),corner(length+1.8,-2),corner(length+1.8,2),corner(-1.8,2)],
+      finish(ctx){
+        ctx.translate(a,b);ctx.rotate(Math.atan2(s,c));
+        ctx.fillStyle='#d5c8b8';ctx.fillRect(-1.8,-2,length+3.6,4);
+        ctx.fillStyle='#948980';
+        for(const v of [-1.95,1.55])ctx.fillRect(0,v,length,.4);
+      }};
+  }
+  const [cx,cz]=at(...parkCentre);
+  const ring=r=>Array.from({length:64},(_,i)=>[cx+r*sin(i*tau/64),cz+r*cos(i*tau/64)]);
+  // Only replace the uniquely matching lake. Keep fishing and swimming
+  // enabled on every other water feature in the tile.
+  yield {source:id+'/park-basin',local:true,points:ring(12.85),basin:true,surfaceBuilt:true};
+  yield {source:id+'/park-ring',local:true,points:ring(18.65),finish(ctx){
+    ctx.translate(cx,cz);
+    ctx.fillStyle='#d5c8b8';ctx.beginPath();ctx.arc(0,0,18.65,0,tau);ctx.fill();
+    ctx.strokeStyle='#a4998a';ctx.lineWidth=.52;
+    for(const r of [14.3,18.25]){ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.stroke()}
+    for(let i=0;i<24;i++){
+      ctx.rotate(tau/24);ctx.fillStyle='#b7a995';ctx.fillRect(-.18,14.5,.36,3.5);
+    }
+  }};
+};
+
+// The z14 flowerbed polygons are mapped. The planting rotation is
+// illustrative, kept separate from observations and collecting.
+const beds=[
+  [[115.27,308.97],[117.08,313.9],[120.03,314.55],[122.3,311.75],[122.24,308.23],[119.93,307.51]],
+  [[107.6,281.9],[112.32,281.08],[113.67,278.69],[112.07,275.66],[108.55,275.71],[107.13,277.46]]
+];
+function parkBed({x,z,ring:boundary},ground,{parent}){
+  const ring=boundary.map(([east,south])=>[east-x,south-z]);
+  const month=Math.floor(G.sys.real?.climate?.monthPosition??new Date().getUTCMonth());
+  const species=month===2||month===3?'Tulipa gesneriana':
+    month>=4&&month<=9?'Begonia × semperflorens-cultorum':'Viola × wittrockiana';
+  const plant=beddingPlants.get(species),base=ground(x,z);
+  const height=(a,b)=>ground(x+a,z+b)-base+.075;
+  const bed=sculpture(x,z,ground);
+  const edge=ring.map(([a,b],i)=>{
+    const [c,d]=ring[(i+1)%ring.length],len=Math.hypot(c-a,d-b);
+    const p=[a,height(a,b),b],q=[c,height(c,d),d];
+    bed.face([[0,height(0,0),0],p,q],i%2?'#715140':'#694838');
+    bed.face([p,q,[c,q[1]-.23,d],[a,p[1]-.23,b]],'#553e32');
+    return (u,v)=>((u-a)*(d-b)-(v-b)*(c-a))/len;
+  });
+  const sign=Math.sign(edge[0](0,0));
+  function geometry(g){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(g.vertices,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(g.rgb,3));
+    geo.setIndex(g.indices);geo.computeVertexNormals();
+    return geo;
+  }
+  const finish=()=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const soil=new T.Mesh(geometry(bed),finish());
+  soil.position.set(x,base,z);soil.receiveShadow=true;
+  soil.geometry.addEventListener('dispose',()=>soil.material.dispose());
+  parent.add(soil);
+  const rows=[[],[]];
+  for(let j=-14;j<=14;j++)for(let i=-14;i<=14;i++){
+    const a=.34*(i+.5*(j&1)),b=.31*j;
+    if(edge.some(distance=>sign*distance(a,b)<.15))continue;
+    const phase=i*3.79+j*5.16,scale=.93+.13*sin(phase);
+    const m=new T.Matrix4().makeRotationY(phase).scale(new T.Vector3(scale,scale,scale));
+    m.setPosition(a,height(a,b)-.02,b);
+    rows[Math.hypot(a,b)<1.58?0:1].push(m);
+  }
+  rows.forEach((matrices,band)=>{
+    if(!matrices.length)return;
+    const g=sculpture(0,0,()=>0);
+    plant.draw(g,plant.height,band);
+    const mesh=new T.InstancedMesh(geometry(g),finish(),matrices.length);
+    mesh.position.set(x,base,z);mesh.receiveShadow=true;
+    matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
+    mesh.addEventListener('dispose',()=>{mesh.geometry.dispose();mesh.material.dispose()});
+    parent.add(mesh);
+  });
+}
+
+function parkFountain({x,z},ground,{parent,lighting},store,offset){
+  const {vertices,rgb,indices,base,grade,block,disk,tube,post,hoop}=sculpture(x,z,ground,store,offset);
+  const count=80,outer=13.27;
+  let low=0,high=0;
+  for(let i=0;i<count;i++){
+    const a=i*tau/count,h=grade(outer*sin(a),outer*cos(a));
+    low=Math.min(low,h);high=Math.max(high,h);
+  }
+  const surface=high+.37,lip=surface+.18;
+  disk(0,0,low-.22,surface-low+.19,13.1,'#887e73',13.1,count);
+  for(let j=0;j<count;j++){
+    const a=tau*j/count;
+    block(12.94*sin(a),lip-.07,12.94*cos(a),1.025,.14,.66,j%3?'#d9d2c3':'#c9c2b5',a);
+    block(12.89*sin(a),surface-.018,12.89*cos(a),1.03,.14,.59,'#56898b',a);
+  }
+  post(0,0,outer,lip);
+  const water=vertices.length/3;
+  disk(0,0,surface-.035,.05,12.62,'#4899a3',12.62,count);
+  // The curved streams share a single clock. Scale only their height,
+  // preserving both ends at the surface as the pressure changes.
+  const jets=vertices.length/3;
+  for(const [n,start,end,height] of [[36,10.65,6.35,2.05],[18,4.85,1.65,3.4],[9,.56,.93,5.25]]){
+    for(let i=0;i<n;i++){
+      const a=tau*i/n;
+      const points=Array.from({length:9},(_,j)=>{
+        const t=j/8;
+        return radial(a,start+(end-start)*t,surface+4*height*t*(1-t));
+      });
+      tube(points,n===9?.079:.049,'#d2f6ff',false,4,15);
+      hoop(sin(a)*end,surface+.037,cos(a)*end,.29,.035,'#a3dddd',PI/2,0,12);
+    }
+  }
+  const geo=new T.BufferGeometry(),flow=new Float32Array(vertices.length/3);
+  flow.fill(1,water,jets);flow.fill(2,jets);
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geo.setAttribute('flow',new T.BufferAttribute(flow,1));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const material=new T.MeshPhongMaterial({vertexColors:true,shininess:43});
+  const clock={value:0};
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.parkTime=clock;
+    shader.uniforms.parkLevel={value:surface};
+    shader.uniforms.parkNight=lighting?.night||{value:0};
+    shader.vertexShader='attribute float flow; uniform float parkTime,parkLevel; varying vec3 parkWater;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float phase=length(position.xz)*.57;
+        if(flow>1.5)transformed.y=parkLevel+(position.y-parkLevel)*(.82+.18*sin(parkTime*1.65+phase));
+        parkWater=vec3(position.xz,flow);
+      `);
+    shader.fragmentShader='uniform float parkTime,parkNight; varying vec3 parkWater;\n'+
+      shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(parkWater.z>.5){
+          float r=length(parkWater.xy);
+          float wave=.5+.5*sin(7.*r-3.*parkTime+sin(parkWater.x*3.+parkTime));
+          vec3 hue=mix(vec3(.04,.32,1.),vec3(.94,.06,.52),.5+.5*sin(.59*parkTime+.34*r));
+          float strength=parkWater.z>1.5?.72:.13+.12*wave;
+          totalEmissiveRadiance+=parkNight*hue*strength+vec3(.018,.055,.063)*wave;
+        }
+      `);
+  };
+  const mesh=new T.Mesh(geo,material);
+  mesh.position.set(x,base,z);mesh.receiveShadow=true;
+  mesh.onBeforeRender=()=>{clock.value=performance.now()*.001};
+  geo.addEventListener('dispose',()=>material.dispose());
+  parent.add(mesh);
+}
+
+// Each fixture belongs to the block under its feet. Neither the Journal
+// nor a distant sculpture mesh should retain seating or lamp instances.
+istanbul.courtSites=function*(id,x,z){
+  if(id!=='istanbul-415157636')return;
+  function site(u,v,type,yaw){
+    const [a,b]=court(u,v),ref=id+'/'+type+'/'+u+'/'+v;
+    const p={x:x+a,z:z+b,id:ref,type,yaw};
+    if(type!=='lamp')return {...p,kind:'monument',draw:streetFitting,
+      components:[{id:ref+'/body',glass:false,lightSource:false}]};
+    return {...p,kind:'lamp',streetStyle:{pole:'#304139',lampHeight:4.15},
+      components:[{id:ref+'/housing',glass:false,lightSource:false},
+        {id:ref+'/globe',glass:true,lightSource:true,light:{kind:'lantern',
+          floor:'outdoor',position:[a,4.15,b],color:'#ffe5bc',control:'dusk',group:'hippodrome'}}]};
+  }
+  for(const d of [-1,1]){
+    const yaw=-axis-d*PI/2;
+    for(const v of [...seats,...northSeats])yield site(d*7.15,v,'bench',yaw);
+    // Estimated intervals along the furnished sides, clear of junctions.
+    for(const v of [-33,-6,33,48,68,81,99,119,145,174,196])
+      yield site(d*7.15,v,'lamp',yaw);
+  }
+  yield site(16.07,74.01,'cycle-stand',-axis+PI/2);
+  yield site(5.33,190.5,'litter-bin',-axis);
+  const [u,v]=parkCentre;
+  for(const polygon of beds){
+    const a=polygon.reduce((sum,p)=>sum+p[0],0)/polygon.length;
+    const b=polygon.reduce((sum,p)=>sum+p[1],0)/polygon.length;
+    const ring=polygon.map(([u,v])=>{
+      const [east,south]=court(u,v);
+      return [x+east,z+south];
+    });
+    yield {...site(a,b,'seasonal-bed',0),ring,draw:parkBed};
+  }
+  yield site(79,362,'cycle-stand',-axis);
+  for(const [a,b] of [[63,330],[82,343],[106,345],[132,326],[96,366],[67,378],[111,381]])
+    yield site(a,b,'lamp',-axis);
+  const fountain=site(u,v,'park-fountain',0);
+  yield {...fountain,draw:parkFountain,components:[
+    ...fountain.components,
+    {id:fountain.id+'/nozzles',glass:true,lightSource:true,light:{kind:'underwater',
+      floor:'outdoor',position:[0,.37,0],color:'#509dff',control:'dusk',group:'sultan-park'}}
+  ]};
+  // Leave both east and west paths unobstructed.
+  for(const j of [1,3,5,7,9,11,13,15]){
+    const a=j*PI/8,du=17.95*sin(a),dv=17.95*cos(a);
+    const [dx,dz]=court(du,dv);
+    yield site(u+du,v+dv,'bench',Math.atan2(-dx,-dz));
+  }
+  for(const [a,b] of [[-2.7,232],[3,248],[23,256],[34,281],[52,301],[72,296]])
+    yield site(a,b,'lamp',-axis);
+};
+
+function streetFitting({x,z,yaw,type},ground,{box,parent,addBench},store,offset){
+  const c=cos(yaw),s=sin(yaw),base=ground(x,z)+.082;
+  const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v];
+  function part(u,h,v,w,height,d,color){
+    const [a,b]=at(u,v);
+    box(a,base+h,b,w,height,d,yaw,color);
+  }
+  function hit(u,v,w,d,h){
+    if(!store)return;
+    const [a,b]=at(u,v);
+    store.add(solid(a+offset.x,b+offset.z,w/2,d/2,yaw,-Infinity,base+offset.y+h,'thing',{fixed:true}));
+  }
+  const iron='#344248',slats=['#99573c','#ae704a','#8f5035','#a66341'];
+  if(type==='cycle-stand'){
+    for(const u of [-1.2,-.4,.4,1.2]){
+      for(const v of [-.35,.35]){
+        part(u,.33,v,.055,.91,.055,'#858d8e');
+        part(u,.024,v,.16,.048,.16,iron);
+      }
+      part(u,.79,0,.058,.058,.755,'#97a1a3');
+      hit(u,0,.063,.755,.82);
+    }
+    return;
+  }
+  if(type==='litter-bin'){
+    part(0,.31,0,.48,.82,.48,iron);
+    for(const k of [-1,1])for(let i=-2;i<=2;i++){
+      part(i*.096,.37,k*.25,.078,.65,.03,slats[(i+2)%4]);
+      part(k*.25,.37,i*.096,.03,.65,.078,slats[(i+2)%4]);
+    }
+    for(const k of [-1,1])part(k*.228,.8,0,.045,.22,.47,iron);
+    part(0,.925,0,.59,.075,.59,iron);hit(0,0,.55,.55,.96);
+    return;
+  }
+  for(let i=0;i<4;i++){
+    part(0,.445,(i-1.5)*.126,2.32,.05,.113,slats[i]);
+    part(0,.56+i*.116,-.265,2.32,.1,.044,slats[3-i]);
+  }
+  for(const u of [-.91,.91]){
+    part(u,.391,0,.07,.065,.56,iron);
+    for(const v of [-.18,.18]){
+      const low=ground(...at(u,v))-base-.06;
+      part(u,(low+.39)/2,v,.067,.39-low,.076,iron);
+      part(u,.033,v,.144,.066,.144,iron);
+    }
+    part(u,.66,-.294,.056,.60,.054,iron);
+    part(u,.535,.18,.05,.29,.05,iron);
+    part(u,.68,-.05,.068,.046,.48,iron);
+  }
+  hit(0,0,2.32,.5,.47);
+  hit(0,-.283,2.32,.08,.965);
+  if(store&&addBench){
+    const matrix=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(2.32/2.78,.47/.52,1));
+    matrix.setPosition(x,base,z);
+    addBench(parent,matrix,offset);
+  }
+}
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
@@ -351,10 +694,45 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
     }
     return at;
   }
+  // Square iron surrounds, interpreted from Sultanahmet Meydanı
+  // dikilitaşlar (2), Wikimedia Commons. Keep the existing plinths.
+  function surround(yaw,r){
+    if(!store)return;
+    const enamel='#284957',trim='#47717b',bay=2*r/6;
+    for(let j=0;j<4;j++){
+      side(yaw,j*PI/2);
+      // Follow the street at every pier. Each bay shares its two levels
+      // with the rails, coping and solid on the same side.
+      let y=grade(-r,r);
+      for(let k=0;k<6;k++){
+        const a=-r+k*bay,b=a+bay,end=grade(b,r),top=y+1.14;
+        const p=(u,h)=>[a+bay*u,y+(end-y)*u+h,r];
+        block(a,y+.61,r,.088,1.05,.088,enamel);
+        block(a,top-.05,r,.132,.064,.132,trim);
+        facet([a,top+.042,r],.069,.112,.069,trim);
+        bar(p(0,.083),p(1,.083),.29,.258,aged);
+        bar(p(0,.216),p(1,.216),.076,.295,marble);
+        for(const h of [.31,.89,1.025])bar(p(0,h),p(1,h),.033,.044,enamel);
+        for(let n=0;n<4;n++){
+          const u=(n+.5)/4;
+          bar(p(u,.24),p(u,1.026),.025,.026,enamel);
+          for(const d of sides){
+            bar(p(u,.36),p(u+d*.114,.61),.022,.022,trim);
+            bar(p(u+d*.114,.61),p(u,.86),.022,.022,trim);
+          }
+        }
+        contact((a+b)/2,r,bay+.015,.3,Math.max(y,end)+1.14);
+        y=end;
+      }
+    }
+    frame();
+  }
+
   switch(id){
 
     case 'istanbul-1120852417':{
       const t=-.696;
+      surround(t,4.08);
       frame(0,0,t);
       slab(0,0,6.649,6.649,.317,grey);
       for(let j=0;j<3;j++){
@@ -425,16 +803,26 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
         const p=run(1);
         chip(add(p,[0,-.059,0]),add(p,[.031,.08,.027]),.072,verdigris,.008);
       }
-      around(17,t=>{
-        bar(radial(t,radius-.12,.139),radial(t,radius-.12,1.067),.043,.046,graphite);
-        facet(radial(t,radius-.12,1.091),.046,.062,.046,iron);
+      const enamel='#28556b',rim=radius-.12;
+      // Pier caps and paired diamond ironwork between the uprights.
+      around(18,t=>{
+        const at=(u,h)=>radial(t+u*tau/18,rim,h);
+        bar(at(0,.14),at(0,1.08),.053,.053,enamel);
+        facet(at(0,1.11),.058,.088,.058,'#457084');
+        for(const u of [.25,.75]){
+          const diamond=[at(u,.34),at(u+.215,.625),at(u,.91),at(u-.215,.625)];
+          for(let k=0;k<4;k++)bar(diamond[k],diamond[(k+1)%4],.021,.023,enamel);
+          bar(at(u,.225),at(u,1.015),.018,.021,iron);
+          facet(at(u,.625),.042,.049,.042,'#547783');
+        }
       });
-      for(let h of [.38,.971])hoop(0,h,0,radius-.12,.029,iron,PI/2,0,26);
+      for(const h of [.245,.34,.91,1.015])hoop(0,h,0,rim,.023,enamel,PI/2,0,54);
       post(0,0,radius,1.063);
       post(0,0,.209,5.38);
       break;
     }
     case 'istanbul-1120852418':{
+      surround(-.71,4.24);
       frame(0,0,-.71);
       slab(0,0,6.832,6.832,.23,shade);
       for(let j=0;j<4;j++){

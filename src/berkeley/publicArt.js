@@ -231,6 +231,61 @@ export const artworks={
     fact:'FUTUREFORMS gave this garden pavilion three legs that coil toward the sky. Outside, the steel folds like origami. Step under the canopy and the folds give way to color.',
     source:'https://www.futureforms.us/orbital'
   },
+  'ucla-black-experience':{
+    name:'The Black Experience',year:1970,artist:'Marian Brown, Neville Garrick, Andrea Hill, Jane Staulz, Joanne Stewart, Michael Taylor and Helen Singleton',
+    type:'mural',material:'Paint',place:'Ackerman Union · First floor · UCLA',
+    source:'https://newsroom.ucla.edu/stories/the-black-experience-reexperienced',
+    reference:'https://newsroom.ucla.edu/stories/ucla-s-black-experience-mural-restoration-now-complete',
+    credits:["marian-brown","neville-garrick","andrea-hill","jane-staulz","joanne-stewart","michael-taylor","helen-singleton"].map(id=>
+      credit(id,'painter','https://newsroom.ucla.edu/stories/the-black-experience-reexperienced')),
+    tags:['UCLA','Westwood','Ackerman Union','Los Angeles','Panda Express','Afrikan Student Union','mural','portrait','retrato'],
+    width:8.2296,height:3.048,depth:.08,radius:4.115,clearance:0,inspectionFootprint:[8.2296,.08,0],
+    pose:[[0,1.73,5.62],[0,1.76,0],52],
+    hint:'Look beside Panda Express on the first floor of Ackerman Union.',
+    fact:'Look closely at the round glasses. Each lens holds a seated figure. The seven UCLA students who painted this mural in 1970 included themselves among its eight portraits. A wall hid the work in 1992. The Afrikan Student Union helped bring it back into view.',
+    status:'draft',trainingEligible:false
+  },
+  'ucla-baca-tierra':{
+    name:'La Memoria de la Tierra: UCLA',artist:'Judith F. Baca',year:2022,
+    type:'mural',material:'Mineral pigments fused into glass',place:'Wescom Student Terrace · Ackerman Union, UCLA',
+    source:'https://www.asucla.ucla.edu/art-around-the-union',
+    reference:'https://newsroom.ucla.edu/stories/judy-baca-mural-unveiled',
+    credits:[credit('judith-baca','painter','https://newsroom.ucla.edu/stories/judy-baca-mural-unveiled'),
+      credit('sparc-digital-mural-lab','studio','https://www.asucla.ucla.edu/art-around-the-union')],
+    tags:['UCLA','Westwood','Ackerman Union','Los Angeles','Wescom','Toypurina','Angela Davis','Dolores Huerta','Tongva','glass','vidrio'],
+    width:24.1344,height:2.94,depth:.1,radius:12.07,clearance:0,
+    inspectionFootprint:[24.1344,.1,0],pose:[[0,1.92,-5.4],[0,1.52,0],47],
+    hint:'Walk onto the student terrace on the north side of Ackerman Union.',
+    fact:'Look for the pale outline of Royce Hall on the hills at the left. Judy Baca placed it in a landscape that predates the campus. In the middle panel, Toypurina looks out between Angela Davis and Dolores Huerta. The three glass panels were unveiled in 2022.',
+    status:'draft',trainingEligible:false
+  },
+  // Descriptive label from Siegel's two 2015 photographs. Do not infer
+  // authorship, title or casting date from the adjacent library.
+  'stanford-lathrop-lasuen':{
+    name:'Sculpture by Lathrop Library',type:'sculpture',place:'Lasuen Mall · Stanford University',
+    source:'https://web.stanford.edu/~siegelr/stanford/lathrop.html',
+    reference:'https://web.stanford.edu/class/engr110/2019/jpg/LathropFront4.jpg',
+    credits:[],tags:['Stanford','Lasuen Mall','East Asia Library','Lathrop','courtyard','escultura'],
+    width:1.45,height:3.6,depth:2.3,radius:1.6,clearance:0,
+    pose:[[-6.6,1.96,2.02],[0,1.65,0],48],
+    hint:'Look for two dark uprights on a round base near the steps from Lasuen Mall.',
+    fact:'From the mall the two uprights seem to hold up a single block. Walk toward the steps and look back. The top folds over a narrow gap, and a deep seam runs down one leg almost to the base.',
+    status:'draft',trainingEligible:false
+  },
+  'stanford-sima':{
+    name:'SIMA',artist:'Yulia Pinkusevich',year:2015,type:'sculptural seating',
+    place:'McMurtry Building courtyard · Stanford University',material:'Second-growth redwood',
+    source:'https://yuliapink.com/sima',reference:'https://gizmosf.com/redwood-sculpture-stanford-fabrication-public-art/',
+    credits:[credit('yulia-pinkusevich','sculptor','https://yuliapink.com/sima'),
+      credit('sam-cuttriss','collaborator','https://yuliapink.com/sima'),
+      credit('gizmo-art-production','fabricator','https://yuliapink.com/sima')],
+    tags:['Stanford','Roth Way','McMurtry','redwood','sculpture','bench','banco','secuoya'],
+    width:4.572,height:1.8288,depth:2.7432,radius:2.29,clearance:0,
+    inspectionFootprint:[4.572,2.7432,-.25846],pose:[[-1.53,1.87,5.78],[0,.83,0],46],
+    hint:'Look beneath the opening in the ceiling of the McMurtry courtyard.',
+    fact:'Walk around the redwood ridge. A low seat folds into a backrest and another curves into a lounger. Yulia Pinkusevich drew on sandstone formations to make room for a dozen people to sit together.',
+    status:'draft',trainingEligible:false
+  },
   'ucla-powell-owl':{
     name:'Owl of Wisdom',place:'Powell Library · UCLA',type:'architectural relief',material:'Carved stone',
     tags:['Los Angeles','Westwood','Dickson Plaza','UCLA','Powell Library','owl','tympanum','God of Light','God of Learning'],
@@ -334,7 +389,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     const {id}=selected;
     const work=selected.work||artworks[id];
     const label=localize('art',id,work,['title','name','fact']);
-    const indoorView=selected.group?.userData?.indoorArtwork===true;
+    const indoorView=selected.indoorArtwork===true||selected.group?.userData?.indoorArtwork===true;
     DIALOGUES.world_artwork={lines:[[label.title||label.name,label.fact]],indoorView};
     if(!G.sys.quests.startDialogue('world_artwork'))return false;
     inspection=selected.anchor||selected;
@@ -367,7 +422,8 @@ export function artGuide(origin,frame,roads,seals,ground){
     // A long wall may occupy several streamed cells. The journal,
     // nearby guides, camera and prompt still refer to one installation.
     let ridge=false;
-    points=roads.artPoints().filter(q=>{
+    points=roads.artPoints().flatMap(q=>q.otherWorks?.length?
+      [q,...q.otherWorks.map(work=>({...handmade,...work,group:q.group}))]:[q]).filter(q=>{
       if(q.wall){
         if(ridge||!q.group?.parent?.visible||!q.group.visible)return false;
         ridge=true;
@@ -476,7 +532,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     // The Garden of Remembrance and Collins Memorial include seats. Leave
     // Examine at the approach and on the open court, but let an
     // available Sit action win when the player is beside a seat.
-    if(best.id==='boston-garden-remembrance'||best.id==='boston-collins'){
+    if(best.id==='boston-garden-remembrance'||best.id==='boston-collins'||best.id==='stanford-sima'){
       const seat=benchPrompt();
       if(seat&&Math.hypot(p.pos.x-seat.x,p.pos.z-seat.z)<1.65&&
          Math.hypot(x-best.view[0],z-best.view[1])>1){hide();return}

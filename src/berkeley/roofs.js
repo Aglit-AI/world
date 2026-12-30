@@ -1,7 +1,9 @@
-import {gardenShrubs,plantId} from './plantIdentity.js';
+import {thirdParts} from './thirdEvergreens.js';
+import {gardenShrubs,plantId,thirdEvergreens} from './plantIdentity.js';
 import {ginkgoParts} from './ginkgo.js';
 import {planeParts} from './planes.js';
 import {crownRadius,treeHeight} from './crown.js';
+import {leafParts} from './sprays.js';
 import {canopy} from './canopy.js';
 import {createStore,round,box} from '../climb/solids.js';
 import {addBench} from '../benches.js';
@@ -57,7 +59,7 @@ function wings(rings, inside) {
 
 const root='../../assets/anime/world/';
 const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_round_c','pine_a','pine_b','pine_c','tree_twisted_a','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
-const paint={Wood:'#ffffff',Plane:'#ffffff',Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
+const paint={ThirdEvergreen:'#ffffff',Wood:'#ffffff',Plane:'#ffffff',Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
 // Bark radius in kit metres at gripping height, above the root flare.
 // Use a finite round wall so walking into a trunk starts the same climb as
 // a facade. The crown is still permeable above the top of the woody stem.
@@ -169,7 +171,8 @@ export async function roofBuilder(fetchAsset,inside,offset,frame){
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
       -Infinity,offset.y+y+height,'wall',{tree,form,base:y+offset.y}));
   }
-  function put(name,x,y,z,yaw,w,h,d,tint,species,override=false,evergreen){
+  function put(name,x,y,z,yaw,w,h,d,tint,species,override=false,evergreen,visual){
+    if(thirdEvergreens.has(name)&&!parts.has(name))parts.set(name,thirdParts(T,name));
     if(name==='Ginkgo'&&!parts.has(name))parts.set(name,ginkgoParts(T));
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     const pieces=parts.get(name);
@@ -199,13 +202,14 @@ export async function roofBuilder(fetchAsset,inside,offset,frame){
       }
     }
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
+    if(visual)name=leafParts(parts,name,visual,T,foliageMat);
     if(!batches.has(name))batches.set(name,[]);
     const id=plantId(species);
     const persistent=evergreen??(evergreenSpecies.has(id)||name.startsWith('pine_')||name.endsWith('Palm'));
     // An unlabeled Berkeley canopy sample has no surveyed leaf cycle.
     // Capture the destination now, before another visit recenters the frame.
     const localUnknown=frame.home&&evergreen==null&&!id&&name.startsWith('tree_');
-    batches.get(name).push([obj.matrix.clone(),tint,gardenShrubs.get(id)?.[3],persistent,localUnknown,id]);
+    batches.get(name).push([obj.matrix.clone(),tint,gardenShrubs.get(id)?.[3],persistent,localUnknown,visual?.visual??id]);
   }
   function coversHome(b){
     // Small leftovers are discarded by wings(). A surviving central strip

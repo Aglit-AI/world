@@ -862,7 +862,9 @@ const glassCourt=[[-8,-15],[8,-15],[8,15],[4,15],[4,23],[-4,23],[-4,15],[-8,15]]
 function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
   const {frame,block:B,contact,post,base,beam:L,disk:D,tube:C,oval:O,face,point}=kit;
   const {PI,cos,sin,abs}=Math,tau=2*PI,sides=[-1,1],yaw=glassYaw,c=glassC,s=glassS;
-  const lower=.12,upper=3.36,rise=.18,count=18,tread=.355,landing=14.7;
+  const lower=.12,upper=3.36,count=18,tread=.355,landing=14.7;
+  const foot=landing+count*tread,apron=1.9,portal=12.66,halfRun=2.755;
+  const stepTop=n=>upper-(upper-lower)*n/count;
   const silver=0xc7cbd2,pearl=0xe7e5dc,gold=0xeeb34a,red=0xaa2f2c,bronze=0x684638,
     dark=0x303437,jade=0x18504c,wood=0x763524;
   const at=(u=0,v=0,t=0)=>frame(c*u+s*v,c*v-s*u,yaw+t);
@@ -875,14 +877,18 @@ function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
     for(let n=0;n<4;n++)D(u,v,h+height*.118*n,height*.118,r*(1-.18*n),n%2?k:pearl,r*(.87-.18*n),8);
     D(u,v,h+height*.472,height*.528,r*.32,k,.012,8);
   }
+  const museumHalf=1.16-.06,entryHalf=1.34-.045;
   solid(0,0,13.2,26,-.32,lower,0xb6aba0);
-  solid(0,.85,13.5,27.7,upper-.26,upper,0xe5ded4);
+  // The upper slab ends flush with tread zero. Keep the museum clear below.
+  const soffit=upper-.26;
+  solid(0,(landing-13)/2,13.5,landing+13,soffit,upper,0xe5ded4);
   solid(0,-12.84,13.2,.32,lower,10.34,silver);
   solid(0,12.83,13.2,.34,lower,upper-.25,0xbab8b5);
   for(const i of sides){
     for(const [a,b] of [[-13,4.85],[7.15,13]])solid(i*6.4,(a+b)/2,.4,b-a,lower,3.12,silver);
     solid(i*6.4,6,.4,2.32,2.56,3.14,jade);
-    for(const m of sides)B(i*6.42,1.39,6+1.16*m,.56,2.57,.12,gold);
+    solid(i*7.2,6,1.2,3,-.15,lower,0xb6aba0);
+    for(const m of sides)solid(i*6.4,6+(museumHalf+.06)*m,.56,.12,lower,2.675,gold);
     solid(i*6.42,0,.36,25.7,upper,4.49,pearl);
     B(i*6.42,8.62,0,.36,3.5,25.7,silver);
     for(let n=-3;n<=3;n++){
@@ -900,7 +906,7 @@ function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
     }
     solid(i*3.97,12.66,5.24,.32,upper,10.34,silver);
     B(i*2.14,4.74,12.86,1.52,2.72,.095,0x495763);
-    for(const k of [1.34,2.91])B(i*k,4.78,12.96,.09,2.84,.12,pearl);
+    for(const k of [entryHalf+.045,2.91])solid(i*k,12.66,.09,.72,upper,6.2,pearl);
     for(const h of [3.55,6.12])B(i*2.13,h,12.96,1.56,.12,.12,pearl);
     solid(i*3.11,14.37,.32,4.2,lower,upper-.1,0x958c82);
     // Twin naga rails and contrasting dragons on vermilion columns.
@@ -925,6 +931,11 @@ function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
     for(let j=0;j<=6;j++){
       const t=j/6,h=upper-(upper-lower)*t,v=14.67+6.4*t;
       contact(u,v,.54,1.02,h+.84,0,0);
+      // Close the gaps along the inner handrail without blocking the treads.
+      if(j<6){
+        const dz=6.4/6;
+        contact(i*2.47,v+dz/2,.092,dz,h+.87,0,h-(upper-lower)/6);
+      }
       L([i*2.47,h,v],[i*2.47,h+.82,v],.042,silver);
       B(u,.5*h,v,.42,h+.57,1.13,pearl);
     }
@@ -940,10 +951,10 @@ function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
   B(0,8.29,12.66,2.72,4.23,.34,silver);
   B(0,6.52,12.89,5.88,.67,.09,0x5a6971);
   B(0,7.41,12.95,5.78,.62,.11,jade);
-  solid(0,13.75,5.72,1.9,.02,upper-.08,0xafa898);
-  solid(0,22.04,6.42,1.9,-.08,lower,0xcabfb3);
+  solid(0,(13+landing)/2,5.72,landing-13,.02,soffit,0xafa898);
+  solid(0,foot+apron/2,6.42,apron,-.08,lower,0xcabfb3);
   for(let n=0;n<count;n++)
-    solid(0,landing+(n+.5)*tread,5.51,tread,-.08,upper-n*rise,n%2?0xcabfb3:0xd1c8be);
+    solid(0,landing+(n+.5)*tread,2*halfRun,tread,-.08,stepTop(n),n%2?0xcabfb3:0xd1c8be);
   B(0,10.26,0,14.9,.23,29.78,0xb8bbc0);
   for(const i of sides){
     const v=i*14.89;
@@ -1117,18 +1128,25 @@ function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
   detail('trays','Offering trays','Small Buddha images line the low table in front of the altar. Two robed figures sit higher up on either side.',
     upper,0,-6.09,1.08,[1.11,4.96,-5.34],[0,4.21,-7.08],48);
   (parent.userData.inspectionStops??={})['siam-glass']=stops;
-  const stairs={kind:'stairs',name:'Naga staircase',x:0,confidence:'inferred'};
+  const stairs={kind:'stairs',connectionId:'glass-naga',name:'Naga staircase',x:0,confidence:'inferred'};
+  const obstacles=[...museum.map(([u,v,w,d])=>[u,lower,v,w,.49,d]),
+    ...[...shrine,...columns].map(([u,v,w,d])=>[u,upper,v,w,.64,d])];
   const exits=sides.map(i=>({id:'glass-museum-'+(i>0?'north':'south'),kind:'exit',name:'Museum entrance',x:i*6.4,z:6,outdoors:true,publicEntry:true,to:[]}));
   const plans=[
-    {building:'siam-glass',id:'1',revision:1,floorLabel:'F1',y:lower,
+    {building:'siam-glass',id:'1',revision:3,floorLabel:'F1',y:lower,
       rooms:[{name:'Amulets and antiques',x:-6.4,z:-12.84,w:12.8,d:25.67,kind:'gallery'},
-        {name:'Naga staircase',x:-2.75,z:14.7,w:5.5,d:6.39,kind:'stairs'}],
-      doors:sides.map(i=>[i*6.4,6,0,2.3]),windows:[],furniture:museum,
+        {name:'Naga staircase',x:-halfRun,z:landing,w:2*halfRun,d:foot-landing,kind:'stairs'},
+        {name:'Lower landing',x:-3.21,z:foot,w:6.42,d:apron,kind:'terrace'}],
+      doors:sides.map(i=>[i*6.4,6,0,2*museumHalf]),doorIds:exits.map(e=>e.id),windows:[],furniture:museum,
       features:[...exits,{...stairs,id:'glass-up',z:20.94,to:['2']}]},
-    {building:'siam-glass',id:'2',revision:1,floorLabel:'F2',y:upper,
+    {building:'siam-glass',id:'2',revision:3,floorLabel:'F2',y:upper,
       rooms:[{name:'Silver Buddha',x:-6.4,z:-12.84,w:12.8,d:25.5,kind:'hall'},
-        {name:'Naga staircase',x:-2.75,z:12.66,w:5.5,d:8.43,kind:'stairs'}],
-      doors:[[0,12.66,2.68,0]],windows:sides.flatMap(i=>Array.from({length:6},(_,n)=>[i*6.42,(n-2.5)*4.15,0,1.58])),
+        {name:'Naga staircase',x:-halfRun,z:portal,w:2*halfRun,d:foot-portal,kind:'stairs'}],
+      doors:[[0,12.66,2*entryHalf,0]],doorIds:['glass-east'],windows:[],
+      glazingLines:sides.flatMap(i=>Array.from({length:6},(_,n)=>{
+        const v=(n-2.5)*4.15;
+        return [i*6.42,v-.755,i*6.42,v+.755];
+      })),
       furniture:[...shrine,...columns],features:[{...stairs,id:'glass-down',z:15,to:['1']},
         {kind:'exit',id:'glass-east',name:'Prayer hall entrance',x:0,z:12.66,outdoors:true,publicEntry:true,to:[]}]}];
   const local=(X,Z)=>[(X-x)*c-(Z-z)*s,(X-x)*s+(Z-z)*c];
@@ -1136,17 +1154,21 @@ function glassHall(kit,{parent,x,z,work,store,outlineOnly}){
     door:{x,z},
     walkAt(X,Z){
       const [u,v]=local(X,Z);
-      if(abs(u)<=2.73&&v>=landing&&v<landing+tread*count)
-        return base+upper-rise*Math.floor((v-landing)/tread);
-      if(abs(u)<2.74&&v>13&&v<landing)return base+upper;
-      if(abs(u)<=6.6&&abs(v)<=13)return base+lower;
+      // The museum end wall starts at the portal plane. Inside, use slab contacts.
+      if(abs(u)<=halfRun&&v>=portal&&v<foot){
+        const n=Math.max(0,Math.min(count-1,Math.floor((v-landing)/tread)));
+        return base+stepTop(n);
+      }
+      if(abs(u)<=3.21&&v>=foot&&v<=foot+apron)return base+lower;
+      if(abs(u)<=6.6&&abs(v)<=13||abs(u)<=7.8&&abs(v-6)<=1.5)return base+lower;
     },
     mapAt(X,Z,h){
-      const [u,v]=local(X,Z),stair=abs(u)<2.74&&v>12.66&&v<21.09;
+      const [u,v]=local(X,Z),pad=abs(u)<=3.21&&v>=foot&&v<=foot+apron;
+      const stair=pad||(abs(u)<=halfRun&&v>=portal&&v<foot);
       if(h<-.7||h>upper+1.37||(!stair&&(abs(u)>6.41||v< -12.84||v>12.83)))return;
       const top=h>1.78;
-      return {name:work.name,room:stair?'Naga staircase':top?'Silver Buddha':'Amulets and antiques',
-        id:top?'2':'1',plans,x:u,z:v,planAngle:-yaw,obstacles:[],outline:true,outdoors:stair};
+      return {name:work.name,room:pad?'Lower landing':stair?'Naga staircase':top?'Silver Buddha':'Amulets and antiques',
+        id:top?'2':'1',plans,x:u,z:v,planAngle:-yaw,obstacles,outline:true,outdoors:stair};
     },
     outdoorTitleAt(X,Z,feet){return this.mapAt(X,Z,feet-base)?.room}
   };

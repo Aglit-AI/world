@@ -580,7 +580,8 @@ export function sculpt(plan,coarse){
   // separate hems, shoulders and collars, with relief on the front.
   function casting(x,long){
     const h=deck+2.18,z=-1.5;
-    slab(x,h-.30,z,8.9,.60,6,0xad8154);
+    slab(x,h-.30,z,8.9,.60,6,0xffffff);
+    const first=colors.length;
     const ell=(u,v,w,...rest)=>oval(x+u,h+v,z+w,...rest);
     const pt=([u,v,w])=>[x+u,h+v,z+w];
     const line=(a,b,...rest)=>stem(pt(a),pt(b),...rest);
@@ -632,40 +633,171 @@ export function sculpt(plan,coarse){
       line([k*.75,16.57,.93],[k*1.89,15.32,1.54],.29,.189,edge);
       line([k*1.89,15.32,1.54],[k*1.87,12.27,1.57],.187,.067,bronze);
       if(long&&k<0)continue;
-      const elbow=!long&&k===1?[3.65,13,.14]:[k*3.05,12.81,.08];
-      const wrist=!long&&k===1?[2.4,11.1,1.05]:[k*2.98,9.88,.83];
+      // The free arm on the long coat folds behind the body. On the
+      // shorter coat the sleeve ends in the side pocket.
+      const bent=k===1;
+      const elbow=bent?(long?[3.42,13.09,-1.11]:[3.65,12.96,.41]):[-3.05,12.81,.08];
+      const wrist=bent?(long?[1.93,11.77,-1.99]:[2.48,11.06,1.27]):[-2.98,9.88,.83];
       ell(k*2.42,15.01,0,.98,1.09,1.12,bronze);
       line([k*2.42,15.15,0],elbow,.99,.84,bronze);
-      ell(...elbow,.86,.85,.86,bronze);
-      line(elbow,wrist,.86,.62,bronze);
-      ell(wrist[0],wrist[1]-.55,wrist[2],.47,.77,.45,edge);
-      for(let j=-1;j<=2;j++)ell(wrist[0]+j*.17,wrist[1]-.95,wrist[2]+.25,.11,.38,.15,bronze);
+      ell(...elbow,.85,.85,.85,bronze);
+      line(elbow,wrist,.84,.6,bronze);
+      if(bent){
+        if(!long)line([2.03,11.47,1.66],[2.95,10.57,1.19],.098,.082,bronze);
+        continue;
+      }
+      ell(wrist[0],wrist[1]-.48,wrist[2],.43,.67,.45,edge);
+      for(let j=-1;j<=2;j++)ell(wrist[0]+j*.17,wrist[1]-.92,wrist[2]+.22,.11,.37,.15,bronze);
     }
     if(long){
-      line([-2.18,15.21,0],[-4.43,16.45,1.32],1.08,.84,bronze);
-      ell(-4.43,16.45,1.32,.86,.86,.87,bronze);
-      line([-4.43,16.45,1.32],[-5.59,18.66,3.17],.85,.56,bronze);
-      ell(-5.73,19.03,3.45,.43,.69,.49,edge);
-      for(let j=0;j<4;j++)line([-5.95+j*.16,19.35,3.49],[-6.22+j*.19,20.06+.18*Math.sin(j),4],.12,.085,edge);
-      line([-5.47,19,3.53],[-5.12,19.57,3.86],.16,.10,edge);
+      const elbow=[-3.78,16.49,2.22],cuff=[-4.51,18.15,5.43];
+      line([-2.14,15.21,0],elbow,1.08,.85,bronze);
+      ell(...elbow,.86,.86,.86,bronze);
+      line(elbow,cuff,.86,.56,bronze);
+      // A continuous forward gesture, palm down and fingers together.
+      const hand=(u,v,w)=>[-4.51+u-.24*w,18.15+v+.49*w,5.43+w];
+      const palm=new T.SphereGeometry(1,20,12).scale(.48,.235,.74);
+      palm.rotateX(-.455).rotateY(-.235);
+      add(palm.translate(...pt(hand(0,0,.5))),bronze);
+      for(let j=0;j<4;j++){
+        const u=(j-1.5)*.199;
+        const tip=hand(u*1.08,-.055,[1.59,1.74,1.79,1.68][j]);
+        line(hand(u,0,.81),tip,.123,.085,bronze);
+        ell(...tip,.085,.085,.085,bronze);
+      }
+      line(hand(.31,0,.31),hand(.57,-.115,1.09),.169,.105,bronze);
     }
     if(long)for(let i=0;i<3;i++)ell(.05,10.62+i*.81,1.64,.103,.103,.09,edge);
-    ell(0,16.67,0,.85,1,.84,dark);
-    form([[0,16.88,.38,.59,.66],[0,17.23,.25,.93,1],[0,17.93,.13,1.17,1.15],[0,18.84,0,1.12,1.18],[0,19.33,0,.84,.91],[0,19.49,0,.35,.47]],bronze);
-    ell(0,19.13,-.21,1.21,long?.63:.84,1.18,dark);
-    for(let i=-4;i<=4;i++)ell(i*.243,19.25-.38*(i/4)**2,-.04,.34,long?.48:.68,.98-.022*i*i,0x815032);
-    for(const k of [-1,1]){
-      ell(k*1.13,17.99,0,.23,.39,.26,bronze);
-      ell(k*.52,17.85,1,.44,.32,.24,bronze);
-      ell(k*.46,18.19,1.16,.28,.065,.08,dark);
-      line([k*.15,18.45,1.17],[k*.83,18.44,.93],.092,.065,dark);
-      const rim=new T.TorusGeometry(.38,.036,6,20).scale(1,.76,1);
-      add(rim.translate(x+k*.48,h+18.17,z+1.26),dark);
-      line([k*.84,18.22,1.23],[k*1.19,18.2,.11],.04,.04,dark);
-      line([0,17.48,1.3],[k*.43,17.55,1.21],.044,.035,dark);
+    // Paired castings, proportions estimated from Commons:
+    // Statues_of_Kim_Il-Sung_and_Kim_Jong-Il_on_Mansudae_Hill.jpg
+    // The bronze uses neutral vertex values for recesses in the metal.
+    colors.fill(1,first);
+    const metalWhite=0xffffff;
+    function surface(rows,segments,sample){
+      const p=[],idx=[],g=new T.BufferGeometry(),start=colors.length;
+      const shade=[];
+      for(let j=0;j<=rows;j++)for(let i=0;i<segments;i++){
+        const [u,y,d,light=1]=sample(i*2*Math.PI/segments,j/rows);
+        p.push(...pt([u,y,d]));shade.push(light);
+        if(!j)continue;
+        const a=(j-1)*segments+i,b=(j-1)*segments+(i+1)%segments;
+        idx.push(a,b,a+segments,b,b+segments,a+segments);
+      }
+      g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+      g.setIndex(idx);g.computeVertexNormals();add(g,metalWhite);
+      for(let i=0;i<shade.length;i++)colors.fill(shade[i],start+3*i,start+3*i+3);
     }
-    ell(0,18,1.27,.19,.35,.23,edge);
-    line([-.15,18.2,1.31],[.15,18.2,1.31],.039,.039,dark);
+    // Height, half width, front and back. Continue the neck into the
+    // collars and carry the underside of the jaw back towards the ears.
+    const profile=long?
+      [[16.27,.86,.87,-.9],[16.68,.84,.95,-.94],[16.92,.85,1.115,-.97],
+       [17.2,.925,1.251,-1.02],[17.51,1.04,1.29,-1.09],[17.84,1.07,1.25,-1.14],
+       [18.18,1.07,1.19,-1.16],[18.49,1.08,1.2,-1.14],[18.8,1.06,1.17,-1.08],
+       [19.12,.93,.98,-.98],[19.42,.56,.5,-.54],[19.5,0,0,0]]:
+      [[16.27,.91,.85,-.92],[16.68,.87,.93,-.96],[16.92,.885,1.14,-1],
+       [17.2,.967,1.21,-1.04],[17.51,1.09,1.24,-1.12],[17.84,1.13,1.24,-1.17],
+       [18.18,1.07,1.18,-1.17],[18.49,1,1.16,-1.14],[18.8,.97,1.13,-1.08],
+       [19.12,.9,.95,-.98],[19.42,.54,.5,-.54],[19.5,0,0,0]];
+    const curves=profile[0].map((_,i)=>new T.SplineCurve(profile.map((r,j)=>new T.Vector2(j,r[i]))));
+    const bell=t=>Math.exp(-t*t);
+    const smile=long?.359:.341,eye=long?.39:.378;
+    // Concentrate rings around the eyelids and mouth.
+    const rows=coarse?100:164;
+    const sections=Array.from({length:rows+1},(_,i)=>{
+      const t=i/rows;
+      const station=t<.16?3.5*t/.16:t<.84?3.5+3.5*(t-.16)/.68:7+4*(t-.84)/.16;
+      return curves.map(q=>q.getPoint(station/11).y);
+    });
+    surface(rows,coarse?88:128,(a,t)=>{
+      a-=.76*Math.sin(a);
+      const [y,w,front,back]=sections[Math.round(t*rows)];
+      const u=w*Math.sin(a),c=Math.cos(a),v=Math.abs(u);
+      let depth=(front+back+(front-back)*c)/2,light=1;
+      if(c>0){
+        const relief=(x0,y0,rx,ry)=>bell((v-x0)/rx)*bell((y-y0)/ry);
+        const cheek=long?.166:.205;
+        depth+=c*(
+          cheek*relief(.56,17.92,.36,.31)+.09*relief(.73,17.58,.4,.45)
+          -.04*relief(.298+(17.8-y)*.61,17.68,.066,.206)
+          +.154*relief(0,17.134,.395,.18)+.04*relief(.34,17.23,.25,.21)
+          -.072*relief(0,16.934+.54*v*v,.68,.102)-.015*relief(0,16.89,.53,.098)
+          +.085*relief(0,17.56,.42,.24)+.011*relief(.056,17.71,.036,.06)
+          +.164*relief(0,18.13,.135,.39)+.18*relief(0,17.903,long?.147:.166,.153)
+          +.092*relief(.169,17.847,.095,.102)-.026*relief(.141,17.795,.055,.032));
+        light*=1-.84*relief(.141,17.795,.066,.04);
+        // Both upper lips arch over a narrow opening. Taper the visible
+        // ridge of the teeth towards the corners instead of raising them.
+        const m=v/smile,lip=17.554+(long?0:.018)+.036*m*m;
+        const dy=y-lip,span=Math.max(0,1-m*m),mask=bell(m**5);
+        const gap=(long?.076:.059)*Math.sqrt(span);
+        const teeth=bell((dy-.009)/.04)**.7*bell((m/.84)**4);
+        const seam=bell(Math.sin(11*Math.PI*m)/.36);
+        depth+=mask*(.048*bell((dy-gap-.036)/.065)
+          +.053*bell((dy+gap+.059)/.092)-.014*bell(dy/.066)
+          +teeth*(.013-.002*seam))-.049*relief(smile,17.596,.079,.078);
+        if(span>0&&Math.abs(dy)<gap+.022){
+          const opening=Math.min(1,(gap+.022-Math.abs(dy))/.024);
+          const enamel=(dy>-.032&&dy<gap-.006)?1.3-.45*seam:.07;
+          light*=1-opening*(1-enamel);
+        }
+        // Upper lid, recessed eye, lower lid and brow follow separate arcs.
+        const q=(v-eye)/(long?.212:.205),arch=Math.max(0,1-q*q);
+        const base=18.191+(long?0:-.014)+.017*q;
+        const upper=base+(long?.113:.093)*arch,lower=base+.016*arch;
+        const socket=bell(q**3);
+        depth+=c*(-.086*relief(eye,18.24,.29,.165)
+          +.099*relief(eye,18.216,.22,.117)
+          +socket*(.032*bell((y-upper-.023)/.026)-.02*bell((y-upper-.082)/.026)
+            +.032*bell((y-lower+.042)/.063))
+          +.061*relief(eye,18.47-.028*q*q,.29,.088));
+        if(arch>0){
+          const iris=relief(eye,base+.069,.072,.062);
+          const lidShade=bell((y-upper)/.021);
+          const inside=Math.min(1,Math.max(0,Math.min(upper-y,y-lower)*55));
+          light*=(1-.86*lidShade*socket)*(1+.85*inside)*(1-.96*Math.min(1,iris*1.56))
+            *(1-.56*bell((y-lower)/.015)*socket);
+          light+=1.5*relief(eye-.018,base+.074,.014,.013);
+        }
+        light*=1-.48*relief(eye,18.488-.024*q*q,.24,.026);
+      }
+      return [u,y,depth,light];
+    });
+    // Hairline falls behind the ears. Sweep the flutes back from the
+    // temples, with a higher, fuller wave on the shorter jacket.
+    surface(coarse?16:30,coarse?88:176,(a,t)=>{
+      const c=Math.cos(a),s=Math.sin(a),arc=t*Math.PI/2;
+      const root=18.11+.79*c-.25*s*s+.02*s+(long?.02*c:.038*c);
+      const wave=Math.sin(arc),height=(long?19.535:19.623)-root;
+      const groove=.034*Math.cos((long?29:22)*a+1.1*wave+6*s-7*s*wave)+.012*Math.cos(47*a+3*wave);
+      const r=Math.cos(arc)*(1+groove+.055*Math.sin(arc*2)-.32*(1-t)**42);
+      return [(long?1.14:1.144)*s*r,root+height*wave+.45*groove*r,
+        -.071+(1.21+.064*c)*c*r+.044*c*Math.sin(arc*2)];
+    });
+    const wire=(path,r,closed=false)=>{
+      const curve=new T.CatmullRomCurve3(path.map(q=>new V(...pt(q))),closed);
+      add(new T.TubeGeometry(curve,coarse?20:36,r,coarse?5:8,closed),metalWhite);
+    };
+    for(const k of [-1,1]){
+      ell(k*1.093,17.84,.02,.146,.34,.22,metalWhite);
+      wire([[1.15,17.64,.14],[1.21,17.83,.16],[1.215,18.064,.1],[1.11,18.133,.06]]
+        .map(([u,y,d])=>[k*u,y,d]),.043);
+      const width=long?.321:.328,height=long?.246:.208;
+      const frame=(u,v)=>{
+        const q=.09+width*(1+u);
+        return [k*q,18.197+height*v+.031*u,1.424-.42*q*q];
+      };
+      wire([[-1,.6],[-.8,.96],[.41,1],[.94,.82],[1,.34],[.89,-.62],
+        [.6,-.94],[-.52,-.96],[-.9,-.64]].map(q=>frame(...q)),long?.015:.019,true);
+      wire([frame(1,.45),[k*1.01,18.267,.76],[k*1.116,18.106,.14],[k*1.12,18.02,-.1]],.017);
+    }
+    wire([[-.101,18.33,1.419],[0,18.35,1.435],[.101,18.33,1.419]],.018);
+    // The shorter jacket casting stands slightly lower in front views.
+    // Estimate the ratio about the soles, keeping both stone bases fixed.
+    if(!long)for(let i=first;i<points.length;i+=3){
+      points[i]=x+(points[i]-x)*.958;
+      points[i+1]=h+(points[i+1]-h)*.958;
+      points[i+2]=z+(points[i+2]-z)*.958;
+    }
   }
   const startCast=indices.length;
   casting(-7.5,true);casting(3.9,false);
@@ -948,16 +1080,16 @@ export function sculpt(plan,coarse){
     const w=Math.sqrt(Math.max(0,1-r*r)),rx=2*u*w,ry=2*v*w,rz=2*w*w-1;
     const key=Math.max(0,-.69*rx+.56*ry+.46*rz);
     const bounce=Math.max(0,.85*rx+.08*ry+.52*rz);
-    const light=.28+.29*w+.34*v-.13*u+.35*Math.pow(r,5)+
-      .26*Math.tanh(ry*7)+.28*Math.exp(-((ry+.48)**2)*19)+
-      .88*key**8+1.45*key**71+.56*bounce**22;
+    const light=.36+.34*w+.25*v-.1*u+.22*Math.pow(r,5)+
+      .12*Math.tanh(ry*5)+.28*Math.exp(-((ry+.48)**2)*19)+
+      .54*key**8+.86*key**71+.43*bounce**22;
     const a=(j*size+i)*4;
-    for(let k=0;k<3;k++)data[a+k]=Math.min(255,Math.max(0,light*[163,97,52][k]+Math.max(0,light-1.07)*[69,118,124][k]));
+    for(let k=0;k<3;k++)data[a+k]=Math.min(255,Math.max(0,light*[151,103,67][k]+Math.max(0,light-1.07)*[69,118,124][k]));
     data[a+3]=255;
   }
   const reflection=new T.DataTexture(data,size,size);reflection.colorSpace=T.SRGBColorSpace;
   reflection.magFilter=T.LinearFilter;reflection.needsUpdate=true;
-  const metal=new T.MeshMatcapMaterial({matcap:reflection,side:T.DoubleSide});
+  const metal=new T.MeshMatcapMaterial({matcap:reflection,vertexColors:true,side:T.DoubleSide});
   metal.addEventListener('dispose',()=>reflection.dispose());
   const masonry=new T.MeshPhongMaterial({vertexColors:true,specular:0x272321,shininess:24});
   geo.addGroup(0,startCast,0);geo.addGroup(startCast,endCast-startCast,1);geo.addGroup(endCast,indices.length-endCast,0);

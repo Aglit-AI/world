@@ -1142,8 +1142,9 @@ function concourse(world,local,rings,edge){
     },
     interior(b,{ground,store,offset,solid,parent}){
       terrain=ground;origin=offset
-      floor=ground(...world(0,8))+.1
-      for(let n=0;n<16;n++)grades[n]=-.065*n/15
+      const street=ground(...world(0,8))
+      floor=street+.1
+      for(let n=0;n<16;n++)grades[n]=(street-floor)*n/15
       for(const p of west){
         let high=-Infinity
         for(const k of [-.5,0,.5])for(const j of [-.5,0,.5])

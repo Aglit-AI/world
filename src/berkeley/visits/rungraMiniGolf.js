@@ -24,6 +24,14 @@ const lanes=[
 ];
 const seats=[[-31.9,11],[-19.2,10.2],[-19.3,-15.3],[-10,-9],[-2.2,-2],[7.2,-10.4],[18.2,-6.8],[18.6,6.7]];
 export function build(T,coarse){
+  const publicEntrances=[],rings=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
+  function outline(l,t,r,b){
+    rings.push([at(l,t),at(r,t),at(r,b),at(l,b)]);
+  }
   const root=new T.Group(),blocks=[],boxes=[],round=[],tri=[],cream=0xe5e1cf,metal=0x535b5c,brick=0x9d6554;
   root.position.set(853,0,-484);root.rotation.y=yaw;root.name='Pyongyang Mini-Golf';
   const box=(x,y,z,w,h,d,col,a=0,roll=0)=>boxes.push([x,y,z,w,h,d,col,a,roll]);
@@ -239,5 +247,7 @@ export function build(T,coarse){
     return {name:'Rungra Mini-Golf',plans,id:'1',x,z,planAngle:-yaw,room:rooms.find(r=>z<=r.z+r.d)?.name,
       orientation:'Putting lanes to the right',obstacles:[]};
   }
-  return {root,blocks,mapAt,rings:[]};
+  outline(-45.75,-21,-38.15,9);
+  threshold(-45.75,1.1,-Math.PI/2);threshold(-38.15,1.1,Math.PI/2);
+  return {root,blocks,publicEntrances,mapAt,rings};
 }

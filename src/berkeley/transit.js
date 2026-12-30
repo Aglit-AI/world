@@ -1,3 +1,5 @@
+import {thirdStops} from './muniStops.js';
+import {bumpApology} from './bumpApology.js';
 import {selected} from './calendar.js';
 import {cityHeaders} from '../session.js';
 import {nearbyLines,metroMenu,boardPrompt} from './metroService.js';
@@ -44,6 +46,10 @@ export function transit(frame,roads,origin,ground,blocked){
     for(const place of platforms){
       const [a,b]=frame.position(...place.loc);
       if(Math.hypot(a-x,b-z)<40)return {x:a,z:b,name:place.title,muni:place.key.includes('sf muni historic')};
+    }
+    for(const [lat,lon,name] of thirdStops){
+      const [a,b]=frame.position(lat,lon);
+      if(Math.hypot(a-x,b-z)<38)return {x:a,z:b,name:'T Third Street · '+name,muni:true};
     }
     return mappedPlatform?.(x,z);
   };
@@ -621,7 +627,7 @@ export function transit(frame,roads,origin,ground,blocked){
       if(speaker?.hello)clearDriver();
       car.speechUntil=now+3250;
     }
-    const text=hello||(ram?t('traffic.ohDear','Oh dear!'):t('traffic.sorry','Sorry! Are you okay?'));
+    const text=hello||(ram?t('traffic.ohDear','Oh dear!'):bumpApology());
     const name=car.bounds?t('traffic.operator','Train operator'):narrow(car.type)?t('traffic.rider','Rider'):
       car.type===5?t('traffic.passenger','Passenger'):driverName(car)+' · '+t('traffic.driver','Driver');
     speaker={car,hello,bark:{text,t:2.7},def:{name,model:{height:1.5}}};

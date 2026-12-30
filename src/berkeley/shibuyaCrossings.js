@@ -1,3 +1,4 @@
+import {worldDate} from './calendar.js';
 // © OpenStreetMap contributors https://www.openstreetmap.org/copyright
 // Extract under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
 // Overpass OSM base 2026-12-25T23:26:25Z, 75 m around 35.6595,139.7005.
@@ -124,7 +125,12 @@ export function shibuyaLandscape(frame,cell){
     ready=true;
     for(const [id,lat,lon] of trunks){
       const [x,z]=frame.position(lat,lon);
-      const row=[x,z,'mapped',{kind:'tree_round_a',osmId:id}];
+      const cherry=id===8007279073||id===8007279074;
+      const height=id===8007279074||id===8363183945?7:id===8363183938||id===8363183940?9:8;
+      const radius=cherry?height*.43:height*.27;
+      const row=[x,z,'mapped',{kind:'tree_round_a',osmId:id,height,radius,cherry,
+        phase:id%37*.33,drawTree:streetCrown,spread:radius/3.37,rise:height/7.02,
+        tint:cherry?'#729548':'#57813d',evergreen:false}];
       cells.get(Math.floor(x/cell)+','+Math.floor(z/cell))?.trees.push(row);
       for(const local of cells.values())local.near.push(row);
     }
@@ -262,4 +268,59 @@ export function shibuyaAsphalt(frame){
     }
   }
   return {ring,left,right,top,bottom,contains,outside,x,z};
+}
+
+// Inferred Somei-yoshino at the plaza and Japanese zelkova along the street.
+// Silhouette only. Neither the contact nor the mesh supplies a taxon ID.
+export function streetCrown(x,y,z,tri,trunk,{height:H,radius:R,phase,cherry=false}){
+  const date=worldDate(),day=100*(date.getUTCMonth()+1)+date.getUTCDate();
+  const bloom=cherry&&day>=323&&day<409,bare=day>=1210||day<(cherry?323:410);
+  const colors=bloom?['#dfb5bf','#ffe8ea','#fff4f1']:
+    day>=1101?['#97502f','#ce722b','#d29638']:
+    cherry?['#426433','#719642','#97ae59']:['#355c34','#58813b','#86a749'];
+  const at=(a,d,h)=>[x+R*d*Math.cos(a),y+H*h,z+R*d*Math.sin(a)];
+  function limb(p,q,r,t){
+    const ring=(o,a,w)=>[o[0]+w*Math.cos(a),o[1],o[2]+w*Math.sin(a)];
+    for(let k=0;k<6;k++){
+      const a=k*Math.PI/3,b=a+Math.PI/3;
+      const tone=cherry?(k%2?'#56433c':'#71514a'):(k%2?'#73695d':'#97887a');
+      tri(ring(p,a,r),ring(q,a,t),ring(p,b,r),tone);
+      tri(ring(p,b,r),ring(q,a,t),ring(q,b,t),tone);
+    }
+  }
+  const h=cherry?.278:.365,w=H*(cherry?.03:.024);
+  trunk?.(x,y,z,w,h*H,'Tree','tree');
+  limb([x,y,z],at(0,0,h),w,w*.73);
+  for(let i=0;i<8;i++){
+    const a=phase+i*2.4,f=i/7;
+    const joint=at(a,cherry?.46-.31*f:.32-.21*f,h+.14+f*.22);
+    limb(at(0,0,h),joint,w*.49,.061);
+    for(let j=-1;j<=1;j++){
+      const b=a+.37*j,d=.71-.49*f*f,t=(cherry?.58:.68)+f*(cherry?.29:.19)+.024*j;
+      const tip=at(b,d,t);
+      limb(joint,tip,.057,.018);
+      for(let k=0;k<5;k++){
+        const c=b+1.257*k;
+        const point=(u,v,l)=>[tip[0]+R*(Math.cos(c)*u-Math.sin(c)*v),
+          tip[1]+H*l,tip[2]+R*(Math.sin(c)*u+Math.cos(c)*v)];
+        const twig=point(.16,0,.074);
+        limb(tip,twig,.021,.007);
+        if(bare)continue;
+        const top=point(.11,0,.125),lo=point(.11,0,-.092);
+        const edge=m=>point(.104+.177*Math.cos(m),.159*Math.sin(m),.023);
+        for(let n=0;n<6;n++){
+          const l=edge(n*Math.PI/3),r=edge((n+1)*Math.PI/3);
+          tri(top,r,l,colors[1+(k+n)%2]);tri(lo,l,r,colors[0]);
+          const bud=point(.281,0,.023),angle=n*Math.PI/3;
+          const petal=u=>point(.281,.038*Math.cos(u),.023+.021*Math.sin(u));
+          if(bloom)tri(bud,petal(angle),petal(angle+.96),colors[2]);
+          else{
+            const tip=point(.332,.043*Math.cos(angle),.052+.023*Math.sin(angle));
+            tri(bud,point(.304,.028*Math.cos(angle)-.014,.056),tip,colors[1]);
+            tri(bud,tip,point(.304,.028*Math.cos(angle)+.014,.056),colors[2]);
+          }
+        }
+      }
+    }
+  }
 }

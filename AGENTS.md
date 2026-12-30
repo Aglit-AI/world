@@ -1,5 +1,7 @@
 # World agent guide
 
+**First building priority.** Always use real glass materials for glazing. Repair blocked sightlines and entrances before decoration. Require near, far and inside views and a two-way walk through every entrance on the served build. Pass these checks to new and returning artists and reviewers.
+
 Use the [internal building coverage rubric](skills/world-district/COVERAGE.md) for every building revision. Record evidence separately for interior and exterior work. Preserve the engine's authored protection flags.
 
 **Whole-building coverage (Allen, 2026-12-28).** Build every floor, room and connection, including private, restricted, staff, service, mechanical, basement and roof spaces. Infer missing layouts from the best available evidence. Include them in playable geometry and both maps with normal room names. Keep sources, confidence and real-world access information internal. Never omit, lock, add warnings or show Estimated or Plan Only because a space is private or inferred. Public route checks are a subset of coverage. Recheck earlier public-only passes as partial. Verify gameplay and factual accuracy separately.
@@ -13,12 +15,30 @@ World is an original open-world action RPG in the browser: plain JavaScript modu
 Every new chat must read the [World district skill](skills/world-district/SKILL.md) and use the [ONE-SHOT brief and role checklist](skills/world-district/ONE-SHOT.md).
 
 - Check the canonical site and active assignments. Record the original artist chat ID and file owners in the site receipt. Never duplicate an active assignment. Always reuse that chat for follow-ups, sending only the changed requirement, receipt path and Dev build. Preserve prior evidence and edits. Capture the Dev revision and baseline views before changing geometry.
+- During a short Dev or browser outage follow **Short outages** in the district skill. Keep researching and preparing scoped changes on verified source. Stop writes on source or mount uncertainty. Keep the missed walk UNKNOWN in the designated private receipt. The central owner coordinates one guest per eligible healthy Aglit device for matching builds and scenes. Respect holds and player focus.
 - One artist owns one canonical JavaScript source file per building for the exterior and all interiors. Share each permanent opening, glass assembly, floor, map and contact. Consolidate touched legacy code into the existing building module as work proceeds. For new visit modules follow [canonical file names](skills/world-district/SKILL.md#canonical-file-names). Each artist saves a small renderable change early, even if the rest of the site must wait. One assigned writer integrates each shared path.
 - Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the building passes its live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
 - Check Google Images, Google Maps photos, Google 3D, Street View and available LiDAR before modeling. Record dated sources. Inspect exact-site photos and actual floor plans for each level where available. Mark missing evidence and estimates.
 - Build one continuous playable place. Align grounds, exterior, openings, all interiors, circulation, collision, interactions and maps in one coordinate system.
 - Recheck concurrent edits and save complete files atomically. Never truncate a live file or publish a partial write.
 - Report source checks, served Dev revision, visual comparison, gameplay walkthrough and independent review separately. Mark unobserved checks UNKNOWN.
+
+## Regional manager guidance
+
+As the assigned regional manager, you may spawn focused subchats within your authorized region, including when the central owner assigned you this region in a chat. Keep responsibility for the whole route, including integration, independent verification and repairs. The artist and lore prompts in ONE-SHOT.md are for contributors. Their no-delegation rule does not prevent a manager from organizing the region. The subchats you create are contributors. They may not spawn further chats, assign work or start a queue. Preserve explicit restrictions, holds, budgets, approvals and device limits.
+
+Use these hints at decision points in the existing private receipt. Skip satisfied checks. Do not send routine progress, completion or review messages.
+
+1. **Before splitting work**, match the site ID, aliases, parcel, addresses, adjacent links, owners, files, loaders, pending outputs and active, parked and finished assignments. Reuse the original chat with the changed criterion and evidence. Resolve overlap before dispatch. Never reissue a job because a check is pending.
+2. **When independent work is ready**, give each subchat a bounded question or distinct unclaimed property, owner, dependencies, exact writable path or read-only result, baseline build, evidence, observable acceptance condition and stop conditions. Record the chat ID and scope. For example, one helper can reconcile floor plans while another inspects the approach and the original artist fits the building. Keep a single artist responsible for that property. Use read-only or proposal results for shared areas. No two writers may touch one path.
+3. **Before integration**, reconcile results and hashes. Have one guarded integrator serialize shared saves, dependencies before registration, verify canonical and served digests and stop on conflict, drift, stall or uncertain write. Keep partial work and never replay an ambiguous save. During delays pursue independent research and the next authorized adjacent gap under the district skill’s Short outages rule.
+4. **Before closing**, compare cold and settled views and walk from the previous destination through each threshold to a usable room and back. Check every floor, interactions, both maps and the adjoining route. Use separate artist and independent review slots on the same revision and scene under the central reservation rules. Return failures to the original owner, recheck affected routes and retain UNKNOWN for every missed check. Record source, integration, walk, review and later lore separately. Continue along the assigned route without adding Popular pins.
+
+### Door inspection for managers
+
+For a suspected mismatch, ask for the affected opening and floor only. From the registered World root run `node tools/door-alignment.mjs --stdin < /path/to/private-geometry.json` with one JSON object containing site, plans, independently measured physical entry, slabs and open-pose obstacles. Use one local metre frame with the opening along X and outdoors toward +Z. Include the landing. Never infer the physical opening from its map pin or replace a diagonal slab with its bounding box.
+
+For the existing Starr adapter use `node tools/door-alignment.mjs campus-slot-11`. Respect hash guards. Distinguish the Level 3 east threshold from a separate interior map warning near the Information desk. Inspect reported intervals against real geometry. A warning may reflect incomplete sampling. Empty findings or successful exit cannot verify terrain, motion, obstruction during a sweep, rendered maps or two-way gameplay. Record the inputs, build and limitations privately and keep the live check open.
 
 ## Before you change code
 

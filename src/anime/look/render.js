@@ -195,8 +195,10 @@ const FRAG = {
     // stroke, keeping small foreground details like faces unobstructed.
     uniform sampler2D inkDepth;
     uniform vec2 inkClip;
+    uniform bool inkOrtho;
     float distanceAt(vec2 uv) {
       float d = textureLod(inkDepth, uv, 0.).x;
+      if (inkOrtho) return mix(inkClip.x, inkClip.y, d);
       return inkClip.x / max(1. - d * inkClip.y, 1e-7);
     }
      ${['paper','gouache','watercolor','ukiyoe','ukiyoecolor','clay','noir'].includes(worldStyle) ? `
@@ -391,7 +393,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   const M = { bright: pass(FRAG.bright, { t: T(), px: V2() }), down: pass(FRAG.down, { t: T(), px: V2() }), up: pass(FRAG.up, { t: T(), tLow: T(), px: V2(), w: V2() }),
     composite: pass(FRAG.composite, { t: T(), tBloom: T(), uG: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector3() } }), fxaa: pass(FRAG.fxaa, { t: T(), px: V2() }) };
   let activeStyle = worldStyle, needsDepth = usesDepth(worldStyle);
-  Object.assign(M.composite.uniforms, { inkDepth: T(), inkClip: V2() });
+  Object.assign(M.composite.uniforms, { inkDepth: T(), inkClip: V2(), inkOrtho: {value:false} });
   let sceneRT = null, ldrRT = null, downs = [], ups = [], css = renderer.getSize(new THREE.Vector2()), scale = 1, msaa = 0, fxaa = false, canvasW = 1, canvasH = 1;
   // WebGL 2 does not guarantee renderable floating-point attachments.
   // Fall back to ordinary RGBA targets instead of rendering a black scene.
@@ -474,7 +476,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   }
 
   // ---------- post chain ----------
-  function post(output = null) {
+  function post(output = null, lens = camera) {
     const strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
     const n = strength === 0 && view !== 'bloom' ? 0 : downs.length;
     let src = sceneRT;
@@ -483,12 +485,42 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     for (let i = n - 2; i >= 0; i--) { const last = i === n - 2, low = last ? downs[n - 1] : ups[i + 1], u = M.up.uniforms; u.t.value = downs[i].texture; u.tLow.value = low.texture; u.px.value.set(wide / low.width, wide / low.height); u.w.value.set(W[i] / sum, last ? W[n - 1] / sum : 1); draw(M.up, ups[i]); }
     const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = n ? (ups[0] || downs[0]).texture : sceneRT.texture;
     c.uG.value.set(time.exposure, time.sat, time.vig, graded ? 1 : 0); c.uB.value.set(view === 'bloom' ? 1 : strength, view === 'bloom' ? 0 : 1, fxaa ? 1 : 0);
-    if (needsDepth) c.inkClip.value.set(camera.near, 1-camera.near/camera.far);
+    if (needsDepth) {
+      c.inkOrtho.value = !!lens.isOrthographicCamera;
+      c.inkClip.value.set(lens.near, c.inkOrtho.value ? lens.far : 1-lens.near/lens.far);
+    }
     draw(M.composite, fxaa ? ldrRT : output);
     if (fxaa) { M.fxaa.uniforms.t.value = ldrRT.texture; M.fxaa.uniforms.px.value.set(1 / canvasW, 1 / canvasH); draw(M.fxaa, output); }
   }
 
+  function syncStyle() {
+    if(activeStyle!==worldStyle){
+      activeStyle=worldStyle;
+      M.composite.fragmentShader=FRAG.composite;
+      M.composite.needsUpdate=true;
+      if(needsDepth!==usesDepth(worldStyle)){
+        needsDepth=usesDepth(worldStyle);
+        M.composite.uniforms.inkDepth.value=null;
+        build();
+      }
+    }
+  }
+
   const look = {
+    // Reuse the world depth and composite passes for the orthographic fitting mirror.
+    renderPortrait(root, lens) {
+      syncStyle();
+      if (!sceneRT || (needsDepth && !sceneRT.depthTexture)) return false;
+      const output = renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(sceneRT);
+        renderer.render(root, lens);
+        post(output, lens);
+      } finally {
+        renderer.setRenderTarget(output);
+      }
+      return true;
+    },
     // During ascent the last pass writes to a texture instead of the
     // default framebuffer. That changes the output color-space program.
     prepareCapture() {
@@ -512,16 +544,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     adaptive, flash: 0, maxRatio: 3,
     get preparing() { return !!pending; },
     render(dt = 1 / 60, updateScene = null, output = null, opening = false) {
-      if(activeStyle!==worldStyle){
-        activeStyle=worldStyle;
-        M.composite.fragmentShader=FRAG.composite;
-        M.composite.needsUpdate=true;
-        if(needsDepth!==usesDepth(worldStyle)){
-          needsDepth=usesDepth(worldStyle);
-          M.composite.uniforms.inkDepth.value=null;
-          build();
-        }
-      }
+      syncStyle();
       adaptive = look.adaptive; poll(); adapt(dt); const d = Math.min(Math.max(dt, 0), .1); seconds += d;
       for (let i = 0; i < R.length; i++) wNow[i] = ease(wNow[i], wTo[i], 2.3, d);               // 99% there after 2 s
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s

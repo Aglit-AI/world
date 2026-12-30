@@ -34,6 +34,33 @@ const nijubashiBank={city:45319,num:72504,name:'Anas zonorhyncha',
 // North shore opposite West Island. The lake is south of this grass strip.
 const stJamesBank={city:50939,num:6930,name:'Anas platyrhynchos',
   lat:51.50199174,lon:-.13757599,dx:0,dz:6,yaw:2.018};
+// UC Botanical Garden, The Season of the Newt (4 March 2026).
+// CaliforniaHerps species accounts, t.torosa and t.granulosa. These
+// elevation limits constrain the bank encounter, never the survey area.
+const newtCeiling=new Map([['Taricha torosa',1280],['Taricha granulosa',2800]]);
+function newtBank(roads,x,z,y,ceiling){
+  const elevation=y+96; // District terrain uses -96 m for sea level.
+  if(!Number.isFinite(elevation)||elevation<0||elevation>ceiling)return false;
+  for(const [dx,dz] of [[6,0],[-6,0],[0,6],[0,-6]]){
+    const kind=roads.fishingWater(x+dx,z+dz,true);
+    if(kind==='lake'||kind==='stream')return true;
+  }
+  return false;
+}
+// Secondary habitats only for these counted Berkeley survey rows. Never
+// infer a new range from a regional bird tile or a Journal checklist.
+// Cornell Lab: Anna's Hummingbird, yards and woodland edges. UC Urban Bee
+// Lab: Berkeley garden surveys. UC Botanical Garden: The Season of the Newt.
+// East Bay Regional Park District: Crab Cove pond, seasonal mallards.
+const margins=new Map([
+  [6317,['Calypte anna','gardenHover']],
+  [57689,['Bombus vosnesenskii','gardenBee']],
+  [6930,['Anas platyrhynchos','pondEdge']],
+  [27818,['Taricha torosa','pondEdge']],
+  [27826,['Taricha granulosa','pondEdge']]
+]);
+const nearEdge=[[3,0],[-3,0],[0,3],[0,-3],[2,2],[2,-2],[-2,2],[-2,-2],
+  [4,4],[4,-4],[-4,4],[-4,-4]];
 export function population(frame,roads,ground,origin,blocked,root){
   const ranges=distribution(),active=new Set(),limit=compactGraphics?2:4;
   const flights=localFlights(frame,roads,ground,origin,blocked,root);
@@ -58,6 +85,9 @@ export function population(frame,roads,ground,origin,blocked,root){
       if(e.cl==='Plantae'||e.name==='Sebastes chrysomelas')continue;
       if(campus&&(campusBirds.has(e.name)||frame.home&&towerBirds.has(e.name)))continue;
       const meta=niche(e);
+      // NOAA Professional Paper 18, Tidepool sculpin. Use the mapped
+      // nearshore proxy, with swimming motion and existing area evidence.
+      if(e.name==='Oligocottus maculosus')meta.site='shallows';
       const type=e.cl==='Aves'&&flightType(e);
       // Swifts do not forage on the ground. Keep the original hovering
       // hummingbird study, but don't make the others hop on the pavement.
@@ -66,6 +96,15 @@ export function population(frame,roads,ground,origin,blocked,root){
       if(!options.has(meta.site))options.set(meta.site,[]);
       const candidate={...e,...meta,curve:rhythm(e)};
       options.get(meta.site).push(candidate);
+      const margin=margins.get(e.num);
+      if(margin&&margin[0]===e.name){
+        const places=e.places.filter(p=>p.city?.[0]==='Berkeley'&&p.weight>1&&p.months?.length===12);
+        if(places.length){
+          const site=margin[1];
+          if(!options.has(site))options.set(site,[]);
+          options.get(site).push({...candidate,site,places});
+        }
+      }
       const winter=snowSite(e.name);
       if(winter){
         if(!options.has(winter))options.set(winter,[]);
@@ -79,6 +118,33 @@ export function population(frame,roads,ground,origin,blocked,root){
       }
     }
     return options;
+  }
+  // Reuse the same candidate point on placement and after a tile refresh.
+  // The outer margin of a garden is useful, the paved path next to it isn't.
+  function localSites(x,z,close=false){
+    const sites=terrain(roads,x,z);
+    if(!sites.includes('green')||!table.has('pondEdge')&&!table.has('gardenHover')&&!table.has('gardenBee'))
+      return close?[]:sites;
+    const height=ground(x,z)+96;
+    if(!(height>=0&&height<=650))return close?[]:sites; // lowland survey extension only
+    const garden=sites.includes('open')&&(table.has('gardenHover')||table.has('gardenBee'));
+    const bank=!close&&!sites.includes('bank')&&table.has('pondEdge');
+    let canopy=false,fresh=false;
+    if(garden||bank)for(const [dx,dz] of nearEdge){
+      const u=x+dx,v=z+dz;
+      if(garden&&!canopy&&roads.surface(u,v)==='woods'&&!roads.fishingWater(u,v,true))canopy=true;
+      if(bank&&!fresh){
+        const water=roads.fishingWater(u,v,true);
+        if(water==='lake'||water==='stream')fresh=true;
+      }
+      if((!garden||canopy)&&(!bank||fresh))break;
+    }
+    // The 17 mm bee is difficult to see from the usual 6 m spawn minimum.
+    // Only use the closer ring for this one species, never a second roll.
+    if(close)return canopy&&table.has('gardenBee')?['gardenBee']:[];
+    if(canopy)sites.push('gardenHover');
+    if(fresh)sites.push('pondEdge');
+    return sites;
   }
   function choose(u,v,sites,seed,c,resident=false,only=null){
     const [lat,lon]=frame.coords(u,v);
@@ -96,6 +162,8 @@ export function population(frame,roads,ground,origin,blocked,root){
           if(typeof p.city==='number'&&support>0)break;
           if(inArea(p.city,lat,lon))support=Math.max(support,p.weight*season(p.months,c.month));
         }
+        const ceiling=newtCeiling.get(e.name);
+        if(ceiling!=null&&site!=='pondEdge'&&!newtBank(roads,u,v,ground(u,v),ceiling))continue;
         const weight=support*e.awake;
         if(!(weight>0))continue;
         // A neighbour occupying a slot can exclude a duplicate species but
@@ -116,17 +184,28 @@ export function population(frame,roads,ground,origin,blocked,root){
   }
   function fits(q){
     const {x,z,dx,dz,e,span}=q;
-    if(!terrain(roads,x,z).includes(e.site))return false;
+    const margin=margins.get(e.num)?.[1]===e.site;
+    if(!(margin?localSites(x,z,e.site==='gardenBee'):terrain(roads,x,z)).includes(e.site))return false;
+    const ceiling=newtCeiling.get(e.name);
+    if(ceiling!=null&&!margin&&!newtBank(roads,x,z,ground(x,z),ceiling))return false;
     const wet=e.site==='sea'||e.site==='fresh'||e.site==='shallows';
     const half=Math.max(.24,span*.5)+q.reach;
-    for(const sign of [0,-1,1]){
+    // Swimmers bypass the land route checker. Inspect the swept centre
+    // line too, so separate pools cannot join through dry land or a room.
+    const steps=wet?Math.min(48,Math.ceil(half/.42)):1;
+    for(let i=-steps;i<=steps;i++){
+      const sign=i/steps;
       const u=x+dx*half*sign,v=z+dz*half*sign;
       const y=ground(u,v);
       if(!Number.isFinite(y)||blocked(u,v))return false;
+      if(wet){
+        const surface=roads.surface(u,v);
+        if(surface==='hard'||surface==='court'||roads.indoorHabitat(u,v,y,q.width*.5))return false;
+      }
       if((wet||e.site==='urban'||e.site==='snow'||e.site==='iceCoast')&&!terrain(roads,u,v).includes(e.site))return false;
       if(!wet&&(!roads.clearSite(u,v,Math.max(.35,q.width*.55))||roads.fishingWater(u,v,true)))return false;
     }
-    return wet||roads.campusRange(q,-half,half,Math.max(.35,q.width*.55));
+    return wet||roads.campusRange(q,-half,half,Math.max(.35,q.width*.55),true);
   }
   async function create(q){
     const signal=q.load.signal,e=q.e;
@@ -252,7 +331,11 @@ export function population(frame,roads,ground,origin,blocked,root){
     }
     if(active.size===limit||!table.size)return entries;
     // Compute activity just once per candidate during a refill.
-    for(const options of table.values())for(const e of options)e.awake=activity(e,c);
+    for(const options of table.values())for(const e of options){
+      e.awake=activity(e,c);
+      // This survey has monthly weights but no hourly bee curve.
+      if(e.num===57689&&e.name==='Bombus vosnesenskii')e.awake*=c.day;
+    }
     // At night reuse the authored lawn routes for a single active local
     // forager. Still require a survey, season, safe ground and a free slot.
     const lawns=campus&&frame.home&&c.night>.5&&![...active].some(q=>q.resident)?foxLawns:[];
@@ -278,8 +361,10 @@ export function population(frame,roads,ground,origin,blocked,root){
         yaw=angle*hash2(a,b,149);
       }
       const dist=(x-u)**2+(z-v)**2;
-      if(dist<(resident?1.25:6)**2||dist>32**2||[...active].some(q=>(q.x-u)**2+(q.z-v)**2<8**2))continue;
-      const sites=terrain(roads,u,v);
+      const close=!resident&&dist<36;
+      if(close&&(!table.has('gardenBee')||!c.day||c.rain>=1))continue;
+      if(dist<(resident?1.25:3)**2||dist>32**2||[...active].some(q=>(q.x-u)**2+(q.z-v)**2<8**2))continue;
+      const sites=localSites(u,v,close);
       if(!sites.length||blocked(u,v))continue;
       if(!resident)attempts++;
       const shift=resident?0:hash2(a,b,519),slot=Math.floor(c.window+shift);
@@ -287,7 +372,7 @@ export function population(frame,roads,ground,origin,blocked,root){
       let e=choose(u,v,sites,seed,c,resident);
       const bank=a===899024&&b===283703&&Math.round(lat)===36?nijubashiBank:
         a===-674&&b===409514&&Math.round(lat)===52?stJamesBank:null;
-      if(bank&&!e&&!resident&&!sites.includes('bank')){
+      if(bank&&!e&&!resident&&!close&&!sites.includes('bank')){
         const duck=table.get('bank')?.find(r=>r.num===bank.num&&r.name===bank.name&&r.cl==='Aves'&&
           r.awake&&r.places.some(p=>p.city===bank.city));
         if(duck){

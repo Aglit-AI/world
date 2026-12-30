@@ -117,6 +117,8 @@ function entrance(id,s){
 export function popularData(tiles,write=false){
   const visits=[],unresolved=[],art=[];
   for(const file of [...new Set(Object.values(tiles).flat())].sort()){
+    // Seattle already owns the south approach in atlas.js (recent-space-needle).
+    if(file==='space_needle_2623_5721.js')continue;
     if(!/^[a-z0-9]+_\d+_\d+\.js$/i.test(file))throw Error('Unexpected visit file');
     const id=file.split('_')[0],source=read('visits/'+file);
     const row=entrance(id,source)??terrace(id,source);

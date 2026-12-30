@@ -363,7 +363,8 @@ const portals617=[
 const casework617=Array.from({length:7},(_,i)=>[-15.05+i*1.64,-14.06,1.60,.56,2.12]);
 const work617=[-12.4,-16.14,3.1,.84,.88];
 const meeting617=[3.94,-9,3.24,1.22,.75];
-const chairs617=[-1,1].flatMap(k=>[-1,0,1].map(i=>[3.94+i,-9+k*1.32,.54,.56,.88]));
+// Pulled-out meeting chairs. Leave an aisle on the cushion side.
+const chairs617=[-1,1].flatMap(k=>[-1,0,1].map(i=>[meeting617[0]+i,meeting617[1]+k*2.10,.54,.56,.88]));
 const fixtures617=[...casework617,work617,meeting617,...chairs617];
 const northPlans=wangSource.filter(f=>f.id==='2').map(localizeNorth);
 function localizeNorth(f){
@@ -377,11 +378,14 @@ function localizeNorth(f){
  // Center the target in the aisle, off both solid footprints.
  features.push({id,kind:'service',name:t('wang.loungeTable','Lounge table'),
    x,z:(z-depth/2+table[1]+table[3]/2)/2,to:[]});
+ const seatId='wang-meeting-table', [mx,mz,,md]=meeting617, [,cz,,cd]=chairs617[3];
+ if(!features.some(p=>p.id===seatId))features.push({id:seatId,kind:'service',
+   name:t('wang.meetingTable','Meeting table'),x:mx,z:(mz+md/2+cz-cd/2)/2,to:[]});
  const doors=[...f.doors.slice(0,3),...portals617];
  const rooms=f.rooms.slice(0,3).map((p,i)=>({...p,name:t(['wang.foyer','wang.hall','wang.forum'][i],p.name)}));
  const furniture=[...northLayout.benches,...northLayout.sofaTables,northLayout.column,
    ...northLayout.lounge,northLayout.lowTable,...fixtures617.map(p=>p.slice(0,4))];
- return frontageView({...f,revision:11,doors,furniture,rooms:[...rooms,...wing617],
+ return frontageView({...f,revision:12,doors,furniture,rooms:[...rooms,...wing617],
    doorIds:doors.map((_,i)=>i?'':northEntryId),
    floorLabel:t('wang.second',f.floorLabel),
    features:features.map(p=>p.publicEntry?{...p,entryId:northEntryId}:p)},northGlass);
@@ -544,12 +548,16 @@ function wangLeaves(x,z,yaw,gap,h,track,key,owner=wangId){
      if(origin&&seats.length){
        // Approach chairs from the aisle behind each row. Keep the
        // seat itself eligible when benches reattach on a streamed return.
-       if(key==='north')for(const [a,c,w] of chairs617){
+       if(key==='north')for(const [a,c,w,d] of chairs617){
          const side=Math.sign(c-meeting617[1]),z0=c-side*.04;
          const access={get inside(){
            const p=G.player?.pos;if(!p||Math.abs(p.y-origin.y-y)>1.05)return false;
            const [u,v]=local(p.x-origin.x,p.z-origin.z);
-           return Math.abs(u-a)<.49&&(v-z0)*side>=-.06&&Math.abs(v+9)<3.8;
+           // Reattach only the occupied cushion after a streamed rebuild.
+           if(G.player.seat?.bench)return (u-a)**2+(v-z0)**2<.2**2;
+           const r=Math.max(.4,G.player.shape?.r||0)+.01;
+           return Math.abs(p.y-origin.y-y)<=.12&&Math.abs(u-a)<.46&&
+             (c-v)*side>=d/2+r&&(v-meeting617[1])*side>=meeting617[3]/2+r;
          }};
          addBench(parent,new T.Matrix4().makeRotationY(yaw+(side>0?Math.PI:0))
            .scale(new T.Vector3(w/2.78,.46/.52,1)).setPosition(x+a*C+z0*S,y,z-a*S+z0*C),origin,access);
@@ -821,7 +829,7 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
    for(const [level,x,z,w,d] of entries)if(level===n)doors.push([x,z+mapFront,w,d]);
    if(wing&&!upper)features.push({...meta,kind:'restroom',name:'Restroom',x:-32.25,z:-39.9+mapFront,to:[]});
    const items=furniture.filter(r=>r[0]===n).map(([,x,z,w,d])=>[x,z+mapFront,w,d]);
-   return {...base,building:wangId,revision:wing?861:860,...meta,rooms,doors,
+   return {...base,building:wangId,revision:wing?888:887,...meta,rooms,doors,
      furniture:[...(base.furniture||[]),...items],y:upper?rise:0,features};
  }
  const plans=[plan(pubPlan(wangPlans[0]),false),plan(northPlans[0],true)];
@@ -987,7 +995,8 @@ function wangBridge(ring,ox,oz,holes){
  // Same plane as the sliding leaves and both indoor maps. The outer
  // limit of the canopy banner is still c=projection.
  const turn=yaw+Math.atan(skew),door={x:trackX,z:trackZ,normal:yaw,width:2*gap,length:2*gap,
-   thresholdDepth:projection-northTrack,id:northEntryId,primary:false};
+   thresholdDepth:projection-northTrack,id:northEntryId,primary:false,
+   mapSide:'North bridge',approach:3};
  if(cutsRoom(holes,local,northRooms))return;
  const sliders=wangLeaves(cx,cz,yaw,gap,clearHeight,northTrack,'north');
  // Retain the live per-mount leaf arrays. The front wall contacts end

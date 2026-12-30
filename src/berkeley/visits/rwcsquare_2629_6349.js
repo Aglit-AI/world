@@ -19,9 +19,18 @@ export function apply(data,frame,key,i,j){
   const cell=data.cells.get(cellKey);
   if(cell.sites.some(site=>site.id===id))return;
   const at=(u,v)=>[X+c*u+s*v,Z-s*u+c*v];
+  // OSM 560223780 curves around the east retail pavilion 160654390.
+  // Leave the facade clear, including both end returns. Stop short of
+  // trees 7841938364/5 and the concrete sidewalk 1079138188.
+  const eastWalk=[
+    [20.6,-13.4,29.25,-10.2],
+    [26.95,-10.2,29.25,10.6],
+    [20.6,10.6,29.25,13.5]
+  ];
   function court(x,z){
     const u=c*(x-X)-s*(z-Z),v=s*(x-X)+c*(z-Z);
-    return Math.abs(u)<20.6&&v> -15.1&&v<13.5;
+    return (Math.abs(u)<20.6&&v> -15.1&&v<13.5)||
+      (u>=20.6&&u<=29.25&&eastWalk.some(([l,t,r,b])=>u>=l&&u<=r&&v>=t&&v<=b));
   }
   for(const part of data.cells.values()){
     if(part.trees)part.trees=part.trees.filter(([x,z,kind])=>kind==='mapped'||!court(x,z));
@@ -43,6 +52,19 @@ export function apply(data,frame,key,i,j){
     }
     const buff='#dec9ae',rose='#b98268',cream='#f3dfbf',bronze='#76554a';
     slab(-20.6,-15.1,20.6,13.5,buff,.042);
+    // Graded stone returns carry the central walk to the outer arcade.
+    // The darker joints and inset border are inferred, flush paving only.
+    for(const [l,t,r,b] of eastWalk){
+      slab(l,t,r,b,buff,.042);
+      const along=b-t>r-l;
+      for(let q=(along?t:l)+1.15;q<(along?b:r)-.05;q+=1.15){
+        if(along)slab(l,q-.018,r,q+.018,'#b4997e',.049);
+        else slab(q-.018,t,q+.018,b,'#b4997e',.049);
+      }
+    }
+    slab(20.6,-13.05,28.72,-12.87,rose,.055);
+    slab(28.72,-13.05,28.9,13.15,rose,.055);
+    slab(20.6,12.97,28.72,13.15,rose,.055);
     // Banded central carpet, with unobstructed cross walks at both ends.
     slab(-10.2,-11.2,10.2,9.2,rose,.05);
     slab(-9.85,-10.85,9.85,8.85,cream,.056);

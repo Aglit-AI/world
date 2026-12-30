@@ -140,6 +140,11 @@ function folk(dt) {
   near.sort((a, b) => a[0] - b[0]);
   near.forEach(([d, q, h], i) => {
     const s = q._hands || (q._hands = { wait: 1 + Math.random() * 5, last: '', on: 0 }), J = q.def?.routine?.artVisitor ? admiring : jobOf(q.id, q.def && q.def.title), now = engine.playing(h), speaking = talks && (q._anim === 'talk' || G.dialogue.speaker === q.id);
+    if (h.chatBeat) {
+      if (now && !s.talk) engine.stop(h);
+      s.wait = 2.5;
+      return;
+    }
     if (speaking || (d < 6 && q._anim === 'talk')) {                                        // a gesture with some lines, never the same twice running
       if (now && !s.talk) { engine.stop(h); return; }
       if (fresh && !h.gest && Math.random() < 0.55) { const l = J.talk.filter((x) => x !== s.last), id = l[Math.random() * l.length | 0]; if (id && engine.play(h, id, { dur: MOVES[id].dur || 3, quiet: true })) { s.last = id; s.talk = true; } }

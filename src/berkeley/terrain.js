@@ -11,6 +11,38 @@ import * as T from 'three';
 
 import {N,packEnd} from './projection.js';
 
+// Process the global surface model off the render thread. Keep the original
+// tile until a complete result arrives, even if a worker fails or times out.
+let urbanWorker,urbanId=0;
+const urbanJobs=new Map();
+function urbanTile(raw,i,j,signal,survey){
+  if(signal.aborted)return raw;
+  try{
+    if(!urbanWorker){
+      const worker=new Worker(new URL('./urbanGround.js',import.meta.url),{type:'module'});
+      worker.onmessage=({data})=>urbanJobs.get(data.id)?.(data.raw);
+      worker.onerror=()=>{
+        worker.terminate();
+        if(urbanWorker===worker)urbanWorker=null;
+        for(const finish of urbanJobs.values())finish();
+      };
+      urbanWorker=worker;
+    }
+    return new Promise(resolve=>{
+      const id=++urbanId,abort=()=>finish(),timer=setTimeout(abort,1800);
+      function finish(result){
+        clearTimeout(timer);
+        signal.removeEventListener('abort',abort);
+        urbanJobs.delete(id);
+        resolve(result||raw);
+      }
+      urbanJobs.set(id,finish);
+      signal.addEventListener('abort',abort,{once:true});
+      try{urbanWorker.postMessage({id,i,j,raw,survey})}catch{finish()}
+    });
+  }catch{return raw}
+}
+
 // Cold arrival around Mansudae. Terrarium z14 from elevation-tiles-prod,
 // 100 m lattice, median of nine returns at 16 m spacing, rounded to metres.
 // The regular 10 m mesh samples this only until the local DEM arrives.
@@ -1663,25 +1695,56 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(!signal.aborted)nextGround=Math.max(nextGround,performance.now()+15000);
     }finally{clearTimeout(timer);signal.removeEventListener('abort',stop);stop()}
   }
-  async function terrarium(i,j,t){
-    const url='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/'+((i%N+N)%N)+'/'+j+'.png';
-    const res=await fetch(url,{signal:t.abort.signal});
+  async function elevationPixels(url,signal){
+    const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!res.ok)throw Error('Terrain '+res.status);
-    const bitmap=await createImageBitmap(await res.blob());
+    const bitmap=await createImageBitmap(await res.blob(),{colorSpaceConversion:'none'});
     const c=document.createElement('canvas');
-    let pixels;
     try{
-      if(t.abort.signal.aborted)return;
+      if(signal.aborted)return;
+      if(bitmap.width!==256||bitmap.height!==256)throw Error('Invalid terrain dimensions');
       c.width=c.height=256;
       const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);
-      pixels=ctx.getImageData(0,0,256,256).data;
+      return ctx.getImageData(0,0,256,256).data;
     }finally{bitmap.close();c.width=c.height=0}
+  }
+  // GSI DEM10B resolves street grade where Terrarium includes rooftops
+  // (e.g. Tachikawa). Same z14 pixel centres, signed 24-bit centimetres.
+  // 出典：国土地理院「標高タイル」を加工 https://maps.gsi.go.jp/development/demtile.html
+  async function groundTile(i,j,signal){
+    const path='14/'+i+'/'+j+'.png';
+    const lon=(i+.5)*360/N-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*(j+.5)/N)))*180/Math.PI;
+    let survey;
+    if(lat>24&&lat<46&&lon>123&&lon<146){
+      const ctrl=new AbortController(),stop=()=>ctrl.abort(),timer=setTimeout(stop,4000);
+      signal.addEventListener('abort',stop,{once:true});
+      try{
+        survey=await elevationPixels('https://cyberjapandata.gsi.go.jp/xyz/dem_png/'+path,ctrl.signal);
+      }catch{
+        // Outside survey coverage or offline. Use the global tile below.
+      }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+    }
+    if(signal.aborted)return;
     const raw=new Float32Array(65536);
+    let missing=0;
+    if(survey){
+      for(let k=0;k<65536;k++){
+        const p=k*4,cm=survey[p]<<16|survey[p+1]<<8|survey[p+2];
+        if(!survey[p+3]||cm===0x800000){raw[k]=NaN;missing++;continue}
+        raw[k]=((cm<<8)>>8)/100-96;
+      }
+      if(!missing)return raw;
+    }
+    // Preserve surveyed land on mixed coastal tiles.
+    const protectedPixels=survey&&new Uint8Array(65536);
+    const pixels=await elevationPixels('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+path,signal);
+    if(signal.aborted)return;
     for(let k=0;k<65536;k++){
+      if(survey&&Number.isFinite(raw[k])){protectedPixels[k]=1;continue}
       const meters=pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768;
       raw[k]=(pixels[k*4+3]?meters:0)-96;
     }
-    return raw;
+    return urbanTile(raw,i,j,signal,protectedPixels);
   }
   // Only a stationary Atlas arrival nominates a tile. Never infer it
   // from the rounded grid centre, which can fall in a neighbouring tile.
@@ -1703,11 +1766,31 @@ export function terrain(world,survey,invalidate,frame,lighting){
     try{
       let raw=await bareEarth(i,j,t.abort.signal);
       if(t.abort.signal.aborted)return;
-      if(!raw)raw=await terrarium(i,j,t);
+      if(!raw)raw=await groundTile((i%N+N)%N,j,t.abort.signal);
       if(!raw||t.abort.signal.aborted)return;
       // Perth's coarse DEM includes CBD roofs. Apply ground data once per
       // local tile. Keep the ordinary DEM if the local survey is unavailable.
       const column=(i%N+N)%N;
+      if(column===12918&&j===8133){
+        const patch=await import('./singaporeGround.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        patch?.applySingaporeGround(raw);
+      }
+      if(column===13724&&j===7014){
+        const patch=await import('./taipeiGround.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        patch?.applyTaipeiGround(raw);
+      }
+      if(column===12767&&j===7560){
+        const patch=await import('./bangkokGround.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        patch?.applyBangkokGround(raw,column,j);
+      }
+      if((column===13970||column===13971)&&j===6344){
+        const patch=await import('./seoulPlazaGround.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        patch?.applySeoulPlazaGround(raw,column);
+      }
       if(column===4890&&j===8796){
         const site=await import('./machuPicchuTerraces.js').catch(()=>null);
         if(t.abort.signal.aborted)return;

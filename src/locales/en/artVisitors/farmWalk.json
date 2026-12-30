@@ -78,5 +78,60 @@
     {
       "green_nela": "When I drew Stone River on my map I used blue ink out of habit. Now people ask where the water went. It’s sandstone from buildings that were damaged in earthquakes."
     }
+  ],
+  "10": [
+    "art",
+    "https://yuliapink.com/sima",
+    "Tao and Imani met at SIMA in the McMurtry courtyard. Each thought the other was late. They were sitting on opposite sides of the same sculpture.",
+    {
+      "quad_tao": "I kept hearing someone tap a pencil behind that redwood ridge. Then I heard the rhythm of our class chant. Of course it was Imani.",
+      "quad_imani": "I put a sketch of SIMA in the time capsule. I drew two little arrows pointing to where Tao and I waited for each other."
+    }
+  ],
+  "11": [
+    "campus",
+    "https://art.stanford.edu/about/academic-facilities/art-practice-studios",
+    "Luz carries a little paper frame on her tours. She borrowed the trick from Otto at the painting studios above McMurtry’s courtyard.",
+    {
+      "quad_luz": "I take everyone up to the roof garden and hand them Otto’s paper frame. One kid framed the red leaves. His sister framed his ear.",
+      "quad_otto": "Luz still has my paper viewfinder. She sent me a drawing from the roof garden to say thanks. Just the corner of a planter and one red leaf."
+    }
+  ],
+  "12": [
+    "art",
+    "https://news.stanford.edu/stories/2022/01/sculptor-aristides-aris-demetrios-maker-memclaw-dies-89",
+    "Rina stitched a little book out of the ink tests she made at The Claw. There’s a water stain on every page except the cover.",
+    {
+      "white_rina": "I tried to draw the same jet ten times. By the fourth splash I just held the paper out and let the fountain take a turn.",
+      "quad_otto": "Rina calls it a collaboration. I watched that fountain do most of the work."
+    }
+  ],
+  "13": [
+    "campus",
+    "https://web.stanford.edu/class/engr110/2023/jpg/FloorPlan.jpg",
+    "Nela left a folded map for Rina beside the Lathrop courtyard. It unfolds into a paper staircase.",
+    {
+      "green_nela": "The map kept folding itself shut at the stairs. Rina took one look, folded it twice more and made the stairs stand up.",
+      "white_rina": "At Lathrop, Nela asked me to fix a crease. Now she has a pop-up map. I hope she still knows where the lifts are."
+    }
+  ],
+  "14": [
+    "art",
+    "https://museum.stanford.edu/exhibitions/deborah-kass-oyyo",
+    "Rina cut a round window in the back cover. Hold it up near the Cantor and you can frame the columns twice.",
+    {
+      "white_rina": "Tomás sent me an envelope with a hole in it. I copied it for my book. Try lining up the hole with the yellow O outside the Cantor.",
+      "quad_luz": "I held Rina’s book up to the yellow O. A kid on my tour put his eye to the other side. Best portrait I’ve ever seen."
+    }
+  ],
+  "15": [
+    "art",
+    "https://news.stanford.edu/stories/2022/07/stanford-columns-expands-campus-arts-district",
+    "Rina brought two bookmarks from UCLA to Beverly Pepper’s columns. She folded them along the lines in the drawings so they’d stand up on their own.",
+    {
+      "white_rina": "Tomás and Ivo sent me two crooked lines from a ceramic wall. I folded the paper along each line. Now I’ve got two little towers. Pepper has four. I’ll need more mail.",
+      "quad_otto": "Rina held up her paper towers across from the Anderson Collection. I took one step sideways and the real columns slipped out from behind them.",
+      "green_nela": "Rina asked for a book with room for two towers. I found her a box that opens like a book. Now she wants room for four."
+    }
   ]
 }

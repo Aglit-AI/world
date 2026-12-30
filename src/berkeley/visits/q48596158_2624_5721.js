@@ -41,6 +41,31 @@ export function apply(data,frame,key,i,j){
   if(Math.hypot(last[0]-ring[0][0],last[1]-ring[0][1])>.1||new Set(ring).size!==arcs.length)return
   for(const c of cells)if(c.houses.includes(north)||c.houses.includes(south))
     c.houses=c.houses.filter(h=>h!==north&&h!==south)
+  // SDOT in-service stems along Sixth, Seventh and Lenora. Estimated
+  // crown forms and heights. Keep survey-only building passes untouched.
+  if(typeof key==='function')for(const [lat,lon,label,kind,height] of [
+    [47.615334,-122.339710,"Quercus frainetto 'Schmidt'","tree_round_a",7.3], // TRE-1138727
+    [47.615410,-122.339832,"Quercus frainetto 'Schmidt'","tree_round_a",7.3], // TRE-1138728
+    [47.615486,-122.339954,"Quercus phellos","tree_round_b",8.1], // TRE-1138729
+    [47.615840,-122.339000,"Ulmus 'Frontier'","tree_round_b",7.5], // TRE-1138764
+    [47.615891,-122.339084,"Ulmus 'Frontier'","tree_round_b",7.5], // TRE-1138765
+    [47.615953,-122.339177,"Ulmus 'Frontier'","tree_round_b",7.8], // TRE-1138766
+    [47.616024,-122.339226,"Ulmus 'Frontier'","tree_round_b",7.5], // TRE-1138767
+    [47.616044,-122.339344,"Ulmus 'Frontier'","tree_round_b",7.8], // TRE-1138768
+    [47.615702,-122.339032,"Styrax japonicus","tree_round_c",3.6], // TRE-1138779
+    [47.615640,-122.339118,"Cercidiphyllum japonicum","tree_round_b",8.9], // TRE-1138780
+    [47.615571,-122.339197,"Cercidiphyllum japonicum","tree_round_b",8.3], // TRE-1138781
+    [47.615509,-122.339291,"Cercidiphyllum japonicum","tree_round_b",8.3], // TRE-1138782
+    [47.615434,-122.339378,"Styrax japonicus","tree_round_c",3.6], // TRE-1138783
+    [47.615365,-122.339474,"Styrax japonicus","tree_round_c",3.6], // TRE-1138784
+  ]){
+    const [u,v]=frame.position(lat,lon)
+    if(cells.some(cell=>cell.trees?.some(([a,b,type])=>
+      type==='mapped'&&(a-u)**2+(b-v)**2<4)))continue
+    const k=key(u,v)
+    if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]})
+    data.cells.get(k).trees?.push([u,v,'mapped',{kind,label,height,evergreen:false,footwayRadius:.35}])
+  }
   const id='amazon-spheres'
   const outline=ring.map(([u,v])=>[(u-x)/scale,(v-z)/scale])
   const visit=conservatory(x,z,scale,outline,id,value=>{grade=value})
@@ -247,24 +272,108 @@ function garden(T,parent,x,y,z,scale,outline,grade){
   }
   let state=2021
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-  const greens=[0x265a43,0x377449,0x70a344,0x99b84d,0x538e5d,0x27543d]
-  function spray(p,size,count){
-    for(let k=0;k<count;k++){
-      const theta=2.4*k+rand()*.6,l=size*(.48+.5*rand())
-      const u=V(Math.cos(theta),0,Math.sin(theta)),v=V(-u.z,0,u.x)
-      const m=p.clone().addScaledVector(u,l*.54).add(V(0,l*.45,0))
-      const tip=p.clone().addScaledVector(u,l).add(V(0,l*(rand()-.4),0))
-      const a=m.clone().addScaledVector(v,.23*l),b=m.clone().addScaledVector(v,-.23*l)
-      const ridge=m.clone().add(V(0,.12*l,0))
-      const j=Math.floor(rand()*5)
-      if(p.x> -16&&p.x< -1&&p.z> -10&&p.z<5&&p.y<20&&
-         Math.max(p.x,a.x,b.x,tip.x)> -9.8&&Math.min(p.x,a.x,b.x,tip.x)< -6.15&&
-         Math.max(p.z,a.z,b.z,tip.z)> -5.9&&Math.min(p.z,a.z,b.z,tip.z)<.2)continue
-      face(p,a,ridge,greens[j]);face(ridge,a,tip,greens[j+1])
-      face(p,ridge,b,greens[j+1]);face(ridge,tip,b,greens[j])
+  // Local visual models only, not specimen or collection records.
+  // https://hardyferns.org/wp-content/uploads/2024/01/Summer-2019.pdf#page=5
+  // https://www.seattlespheres.com/plant-press/urban-arboretum-surrounds-spheres-and-amazon
+  // https://www.seattlespheres.com/largest-tree-planted
+  // All model dimensions are in metres. The conservatory stays green year round.
+  const at=(p,u,d,h)=>p.clone().addScaledVector(u,d).add(V(0,h,0))
+  const dir=a=>V(Math.cos(a),0,Math.sin(a))
+  function blade(p,m,end,side,w,light,dark){
+    const l=m.clone().addScaledVector(side,w),r=m.clone().addScaledVector(side,-w)
+    face(p,l,m,light);face(l,end,m,light)
+    face(p,m,r,dark);face(m,end,r,dark)
+  }
+  // Pinnate fronds with separate pinnae and an arched rachis. Use the
+  // narrower, pendant silhouette against the mesh and upright fans on soil.
+  function pinnate(p,r,n,phase,kind){
+    const wall=kind==='chain',bronze=kind==='dwarf',tree=kind==='tree'
+    for(let i=0;i<n;i++){
+      const a=wall?1.57+1.42*Math.sin(i*2.4+phase):phase+i*2.4
+      const u=dir(a),v=dir(a+1.571),l=r*(.69+.29*Math.cos(i*7.1+phase))
+      const hue=bronze&&i===0?0xac6040:i%2?0x568b43:0x387449
+      const tip=t=>at(p,u,l*t*(wall ? .63:.92),l*t*((tree ? .93:1.48)-(wall?2.39:tree?1.16:1.01)*t))
+      const steps=tree?9:5
+      let start=p
+      for(let j=1;j<=steps;j++){
+        const t=j/steps,b=tip(t),root=start.clone().lerp(b,.25)
+        const width=l*.165*Math.sin((t+.02)*2.88)
+        face(start,b,root.clone().addScaledVector(v,.018*l),0x678343)
+        for(const side of [-1,1]){
+          const q=b.clone().addScaledVector(v,width*side)
+          face(root,q,b,side>0?hue:0x27583c)
+        }
+        if(wall&&j===4&&i%2===0)face(b,at(b,u,.06,.12),at(b,v,.08,.05),0x95bf51)
+        start=b
+      }
     }
   }
-  // Layered understory, branching crowns and the vertical living wall.
+  function simple(p,r,phase,type){
+    const silver=type==='brake',blue=type==='blue',ring=type==='begonia'
+    for(let i=0;i<6;i++){
+      const a=silver||blue?1.57+1.42*Math.sin(i*2.4+phase):phase+i*2.4
+      const u=dir(a),v=dir(a+1.57),l=r*(.65+.29*Math.sin(i+phase))
+      const m=at(p,u,.43*l,.63*l),tip=at(p,u,.83*l,(ring ? .46:blue?-.04:.35)*l)
+      const w=l*(ring ? .3:silver ? .075:.13)
+      const color=ring?0x376044:blue?0x568d83:0x39734b
+      blade(p,m,tip,v,w,color,blue?0x376c68:0x254633)
+      if(ring||silver){
+        const ridge=m.clone().add(V(0,.006,0))
+        const lo=p.clone().lerp(ridge,ring ? .54:.1),hi=ridge.clone().lerp(tip,ring ? .46:.98)
+        blade(lo,ridge,hi,v,w*(ring ? .64:.31),0xb3d7a3,0x86b48b)
+      }
+      if(blue||silver)for(const side of [-1,1])for(let j=0;j<(blue?3:1);j++){
+        const t=.15+j*.23
+        face(p.clone().lerp(m,t),m.clone().addScaledVector(v,l*side*.28).addScaledVector(u,t*l*.55),m,color)
+      }
+    }
+  }
+  const models=new Map([
+    ['Woodwardia orientalis',(p,r,a)=>pinnate(p,r,4,a,'chain')],
+    ['Phlebodium aureum',(p,r,a)=>simple(p,r,a,'blue')],
+    ['Pteris cretica',(p,r,a)=>simple(p,r,a,'brake')],
+    ['Begonia sizemoreae',(p,r,a)=>simple(p,r,a,'begonia')],
+    ['Elaphoglossum crinitum',(p,r,a)=>simple(p,r,a,'tongue')],
+    ['Blechnum brasiliense',(p,r,a)=>pinnate(p,r,6,a,'dwarf')],
+    ['Blechnum chilense',(p,r,a)=>pinnate(p,r,6,a,'hard')],
+    ['Pyrrosia sheareri',(p,r,a)=>simple(p,r,a,'felt')],
+    ['Dicksonia antarctica',treeFern],['Cyathea cooperi',treeFern],
+    ['Pseudopanax ferox',lancewood],['Ficus rubiginosa',fig]
+  ])
+  function plant(name,p,r,a){models.get(name)(p,r,a,name)}
+  function treeFern(p,h,a,name){
+    const outside=name==='Dicksonia antarctica',top=at(p,dir(a),.06,h)
+    beam(p,top,outside ? .24:.155,0x58412c)
+    for(let i=0;i<7;i++){
+      const d=dir(a+i*.898)
+      face(at(top,d,.18,0),at(top,d,.31,-.4),at(top,dir(a+i*.898+.7),.15,-.09),0x735034)
+    }
+    pinnate(top,outside?1.55:Math.min(2,h*.66),12,a,'tree')
+  }
+  function lancewood(p,h,a){
+    const top=at(p,dir(a),.08,h)
+    beam(p,top,.042,0x635339)
+    for(let i=0;i<21;i++){
+      const u=dir(i*2.4),v=dir(i*2.4+1.57),b=at(top,u,0,-i*.052)
+      const m=at(b,u,.26,-.19),tip=at(b,u,.48,-.67)
+      blade(b,m,tip,v,.029,0x745836,0x4a512c)
+      for(let j=0;j<5;j++){
+        const q=m.clone().lerp(tip,j/6)
+        face(q,q.clone().addScaledVector(v,j%2 ? .047:-.047),q.clone().lerp(tip,.15),0x968044)
+      }
+    }
+  }
+  function fig(p,r,phase){
+    for(let j=0;j<7;j++){
+      const a=phase+j*2.4,u=dir(a),end=at(p,u,r*.83,(.55-.15*j)*r)
+      beam(p,end,.033,0x776047)
+      for(let n=0;n<8;n++){
+        const b=p.clone().lerp(end,.22+n*.105),angle=a+(n%2?1:-1)*.92
+        const d=dir(angle),v=dir(angle+1.57)
+        blade(b,at(b,d,.135,.065),at(b,d,.27,-.028),v,.079,n%2?0x386944:0x5a8744,0x685331)
+      }
+    }
+  }
   for(const {center,r} of shells){
     for(let i=0;i<100;i++){
       const t=rand()*tau,d=Math.sqrt(rand())*(r-2.9)
@@ -273,88 +382,48 @@ function garden(T,parent,x,y,z,scale,outline,grade){
         (p.x<12&&p.x> -23&&p.z> -5.6&&p.z<14)||
         (p.x>5&&p.x<15&&p.z> -10&&p.z<6)||
         (p.x> -12&&p.x<3&&p.z>8&&p.z<28))continue
-      spray(p,1.8+rand(),8)
-      if(i%8)continue
-      const h=(.38+.53*rand())*(center.y+Math.sqrt(r*r-d*d)-4)
-      const trunk=p.clone().add(V(rand()-1,h*.7,rand()-1))
-      beam(p,trunk,.16,0x68513b)
-      for(let j=0;j<6;j++){
-        const q=trunk.clone().add(V(2*Math.cos(j),h*(rand()*.4-.06),2*Math.sin(j)))
-        beam(trunk,q,.075,0x624933);spray(q,2.8,12)
-      }
+      if(Math.hypot(p.x-16,p.z+8)<2)continue
+      plant(i%3?'Blechnum brasiliense':'Elaphoglossum crinitum',p,.75+rand()*.62,t)
+      if(i%8===0&&d<r-3.2)plant('Cyathea cooperi',p,3+rand()*3.2,t)
     }
   }
-  for(let i=0;i<15;i++)for(let j=0;j<15;j++)
-    spray(V(i-9,j+1.5,-8+.012*(i-7)**2),1.6,6)
-  // Fern rosettes on the raised stone beds. Keep the bottom turn free.
+  // Irregular drifts against the wet wall, facing into the room.
+  for(let i=0;i<20;i++)for(let j=0;j<19;j++){
+    const p=V(-9+i*.72+rand()*.26,1.8+j*.76+rand()*.22,-7.68+.003*(i-10)**2)
+    const zone=Math.sin(i*.59+j*.38)+Math.cos(j*.8)
+    plant(zone>.48?'Phlebodium aureum':zone<-.55?'Pteris cretica':'Woodwardia orientalis',p,.89+rand()*.25,i*3.2+j)
+  }
   for(const [x,z,w,d] of beds){
-    for(let j=0;j<Math.ceil(w*d*1.8);j++){
+    for(let j=0;j<Math.ceil(w*d*2.8);j++){
       const p=V(x+(rand()-.5)*(w-.5),1.7,z+(rand()-.5)*(d-.5))
-      // Keep the entire rosette and blossom in the bed, including at
-      // the west flight. Preserve the atrium sightline to the lift face.
       const reach=Math.min(w/2-Math.abs(p.x-x),d/2-Math.abs(p.z-z))
       const west=x< -11&&z<1
       if(west)p.x=Math.min(p.x,x+w/2-.43)
-      spray(p,Math.min(reach,west ? .64 : 1.2,.54+.58*rand()),10)
-      if(j%6===0){
-        const height=.65+rand()*.5
-        if(west&&p.z<2.2)continue
-        const top=p.clone().add(V(p.x>x?-.14:.14,west ? .52 : height,p.z>z?-.09:.09))
-        beam(p,top,.028,0x537333)
-        for(let r=0;r<6;r++){
-          const v=r*tau/6
-          face(top,top.clone().add(V(.1*Math.cos(v),.17,.1*Math.sin(v))),
-            top.clone().add(V(.17*Math.cos(v+.9),.09,.17*Math.sin(v+.9))),r%2?0xf6ae52:0xca632c)
-        }
-      }
+      const kind=x===13||x===6?'Begonia sizemoreae':x===3.55||x===-14?'Elaphoglossum crinitum':'Blechnum brasiliense'
+      plant(kind,p,Math.min(reach,west ? .64:kind==='Begonia sizemoreae' ? .49:.92),j*.7)
     }
   }
-  // Rubi, the large fig in the Seventh Avenue sphere.
-  // https://www.seattlespheres.com/largest-tree-planted
-  const fork=V(16,8,-8)
+  const fork=V(16,6.4,-8)
   for(let i=0;i<8;i++){
     const t=i*tau/8,dx=Math.cos(t),dz=Math.sin(t)
     beam(V(16+dx,1,-8+dz),fork,.29,0x826d54)
-    const branch=V(16+dx*3.1,11+i%3,-8+dz*3.1)
+    const branch=V(16+dx*(1.6+.36*Math.sin(i)),9+i%4,-8+dz*1.7)
     beam(fork,branch,.26,0x78654b)
-    for(let k=-2;k<=2;k++){
-      const tip=branch.clone().add(V(dx-k*dz,1+rand()*1.7,dz+k*dx))
-      beam(branch,tip,.11,0x806e56)
-      spray(tip,2.6,15)
-      // Dark undersides under the existing fig crown; stay within its
-      // branch spread, clear of the garden floor and the outer panes.
-      for(let j=0;j<9;j++){
-        const angle=t+j*2.4+k*.31
-        const dir=V(Math.cos(angle),0,Math.sin(angle))
-        const side=V(-dir.z,0,dir.x)
-        const mid=tip.clone().addScaledVector(dir,.67).setY(tip.y-.03)
-        const end=tip.clone().addScaledVector(dir,1.24).setY(tip.y-.56-.16*(j%3))
-        const left=mid.clone().addScaledVector(side,.23)
-        const right=mid.clone().addScaledVector(side,-.23)
-        face(tip,left,mid,0x28533b);face(left,end,mid,0x47774a)
-        face(tip,mid,right,0x315e43);face(right,mid,end,0x659051)
-      }
+    for(let j=-2;j<=2;j++){
+      const tip=branch.clone().add(V(dx*.5-j*dz*.49,1+rand()*1.6,dz*.5+j*dx*.49))
+      beam(branch,tip,.084,0x806e56)
+      plant('Ficus rubiginosa',tip,1.03,t+j)
     }
   }
-  // Retain the field-side pockets, including their original random sequence.
-  if(grade)for(const [a,c] of [[20.9,9.1],[6.4,26.4],[-22,13],[-4,-18]]){
+  // Narrow evergreen understory pockets, free of the plaza door and walkway.
+  if(grade)for(const [a,c] of [[-22,13],[-4,-18]]){
+    const ground=(u,v)=>V(u,grade(x+u*scale,z+v*scale)-y,v)
+    plant(a<-10?'Pseudopanax ferox':'Dicksonia antarctica',ground(a,c),a<-10?2.35:2.65,.32)
     for(let n=0;n<40;n++){
       const u=a+rand()*4-2,v=c+rand()*4-2
       const gap=Math.min(...domes.map(([p,q,r])=>Math.hypot(u-p,v-q)-r))
-      if(gap<.31||gap>2.35||.75*u+.66*v>22.2)continue
-      if(a>0){
-        // Retired Lenora scatter consumed one size, ten leaf triples and six tips.
-        for(let j=0;j<37;j++)rand()
-        continue
-      }
-      const base=grade(x+u*scale,z+v*scale)-y
-      const p=V(u,base+.04,v)
-      spray(p,.55+rand()*.57,10)
-      for(let k=0;k<6;k++){
-        const t=k*2.4,l=.33+rand()*.61
-        const q=p.clone().add(V(l*.4*Math.cos(t),l,l*.4*Math.sin(t)))
-        face(p,q,p.clone().add(V(.08,.05,-.07)),greens[k])
-      }
+      if(gap<.35||gap>2.35)continue
+      plant(n%3?'Pyrrosia sheareri':'Blechnum chilense',ground(u,v),Math.min(.69,gap-.05,2.4-gap),n)
     }
   }
   // Lenora St between Sixth and Seventh. Site Workshop, Denny Regrade
@@ -369,32 +438,12 @@ function garden(T,parent,x,y,z,scale,outline,grade){
       const q=(R+r+.045)**2-(t-a)**2
       return q<0?-Infinity:b+Math.sqrt(q)
     }))
-    const shades=[0x1d4436,0x29583c,0x407043,0x62854a,0x89a860]
-    function tuft(t,n,r,h,count){
+    // Shearer's felt fern fronts the pavement. Chilean hard fern fills the
+    // deeper soil behind it. Both stay inside the measured setback.
+    function tuft(t,n,r,row){
       const u=t*nz+n*nx,v=n*nz-t*nx
       const soil=grade(x+u*scale,z+v*scale)-y
-      const foot=V(u,soil-.035,v)
-      const phase=t*3.72
-      // Arched, folded blades with a darker lower side. The tip, shoulders
-      // and midrib all stay inside the same plan radius.
-      for(let j=0;j<count;j++){
-        const angle=phase+j*2.4
-        const dir=V(Math.cos(angle),0,Math.sin(angle)),cross=V(-dir.z,0,dir.x)
-        const reach=r*(.42+.56*rand()),rise=h*(.55+.45*rand())
-        const base=foot.clone().addScaledVector(dir,.13*reach)
-        const mid=base.clone().addScaledVector(dir,.45*reach)
-        mid.y+=rise*.8
-        const ridge=mid.clone().setY(mid.y+.09*rise)
-        const tip=foot.clone().addScaledVector(dir,reach)
-        tip.y+=rise*(.46+.54*rand())
-        const left=mid.clone().addScaledVector(cross,.19*reach)
-        const right=mid.clone().addScaledVector(cross,-.19*reach)
-        const k=Math.floor(rand()*3)
-        face(base,left,ridge,shades[k])
-        face(base,ridge,right,shades[k+1])
-        face(left,tip,ridge,shades[k+2])
-        face(ridge,tip,right,shades[k+1])
-      }
+      plant(row?'Blechnum chilense':'Pyrrosia sheareri',V(u,soil-.012,v),r,t*3.72)
     }
     // The old cutoff constrained stems only. Bound all leaf tips too.
     // Keep a larger setback at the paved notch below the northeast dome.
@@ -409,7 +458,7 @@ function garden(T,parent,x,y,z,scale,outline,grade){
         while(r>.13&&rootLine(t,r)>stop-r)r-=.035
         if(r<=.13)break
         const n=row?rootLine(t,r):stop-r
-        tuft(t,n,r,row ? .53+r*.86 : .34+.18*rand(),row?13:9)
+        tuft(t,n,r,row)
         stop=n-r-.03
       }
     }
@@ -1078,15 +1127,26 @@ function details(T,root,lift,plans,island,long,basin,wallTank,contact,flights,gu
       beam(V(x-1.4,y-.30,v),V(x+1.4,y-.30,v),.16,.20)
     }
   }
-  function fern(p,size){
-    for(let i=0;i<11;i++){
-      const a=i*2.4+p.x,l=size*(.45+.5*random())
+  // https://www.tenji.com/amazon/ — visual candidates only. Submerged
+  // rhizomes get narrow Java fern blades. Above the waterline use the
+  // thicker ovate leaves and long petioles of Anubias barteri.
+  function tankPlant(p,size){
+    const submerged=p.y<1.505
+    const species=submerged?'Microsorum pteropus':'Anubias barteri'
+    const narrow=species==='Microsorum pteropus'
+    for(let i=0;i<9;i++){
+      const a=i*2.4+p.x,l=size*(.55+.43*random())
       const u=V(Math.cos(a),0,Math.sin(a)),v=V(-u.z,0,u.x)
-      const mid=p.clone().addScaledVector(u,l*.41);mid.y+=l*.73
-      const tip=p.clone().addScaledVector(u,l*.72);tip.y+=l*(.21+.82*random())
-      const edge=mid.clone().addScaledVector(v,.16*l)
-      triangle(fixed,p,edge,tip,i%2?0x548537:0x336034)
-      triangle(fixed,p,tip,mid.clone().addScaledVector(v,-.16*l),i%2?0x95bf53:0x659237)
+      const node=p.clone().addScaledVector(v,(i-4)*.009)
+      const mid=node.clone().addScaledVector(u,l*.4);mid.y+=l*.62
+      const tip=node.clone().addScaledVector(u,l*(narrow ? .62 : .84));tip.y+=l*(narrow ? .94 : .57)
+      const base=node.clone().lerp(mid,narrow ? .06 : .57)
+      triangle(fixed,node,base,base.clone().addScaledVector(v,.009),0x647b31)
+      for(const sign of [-1,1]){
+        const edge=mid.clone().addScaledVector(v,sign*(narrow ? .074 : .205)*l)
+        triangle(fixed,base,mid,edge,narrow?0x598c3e:0x285735)
+        triangle(fixed,mid,tip,edge,narrow?0x7d9e41:0x3d7746)
+      }
     }
   }
   for(const [points,[x,z]] of [[island,basin],[long,wallTank]]){
@@ -1109,9 +1169,9 @@ function details(T,root,lift,plans,island,long,basin,wallTank,contact,flights,gu
       const top=bend.clone().add(V(-.2*Math.sin(a),free ? .28+.67*random() : .22,.09*Math.cos(a)))
       stem(foot,bend,.081,.06,0x513921);stem(bend,top,.064,.015,0x745338)
       stem(bend,bend.clone().lerp(top,.68).add(V(.19,.05,0)),.033,.006,0x493426)
-      fern(foot,.22);fern(bend,.19)
-      if(free)fern(top,.27)
-      else for(let m=0;m<9;m++)fern(V(foot.x,1.55+m*.285,-1.01),.32+.18*random())
+      tankPlant(foot,.22);tankPlant(bend,.19)
+      if(free)tankPlant(top,.27)
+      else for(let m=0;m<9;m++)tankPlant(V(foot.x,1.55+m*.285,-1.01),.32+.18*random())
     }
   }
   // One pool of warm light from the suspended track. The rest of the

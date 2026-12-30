@@ -7,7 +7,7 @@ const cache=new Map();
 let directory;
 async function readPage(url){
   const response=await fetch(url,{signal:AbortSignal.timeout(4500)});
-  if(!response.ok)throw Error('Art page unavailable '+response.status);
+  if(!response.ok)throw Object.assign(Error('Art page unavailable '+response.status),{status:response.status});
   return response.json();
 }
 function page(key,revision){
@@ -18,7 +18,8 @@ function page(key,revision){
   else data=readPage(url).catch(error=>{
     // A cold page may time out while the initial street tiles are loading.
     // Retry once inside the same promise so adjacent tiles share the fetch.
-    if(error?.name!=='TimeoutError'||cache.get(url.href)!==data)throw error;
+    const transient=error?.name==='TimeoutError'||[502,503,504].includes(error?.status);
+    if(!transient||cache.get(url.href)!==data)throw error;
     return readPage(url);
   }).catch(error=>{
     if(cache.get(url.href)===data)cache.delete(url.href);

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941">
+<style>
+@media (prefers-reduced-motion:no-preference) {
+ .star {animation:pulse 3s ease-in-out infinite alternate}
+ .late {animation-delay:-2s}
+ .water {animation:flow 1.8s linear infinite}
+ .petal {animation:wind 12s linear infinite;opacity:0}
+ .petal path {animation:turn 3s ease-in-out infinite alternate}
+ .far {animation-duration:20s}
+ .mist {animation:drift 14s ease-in-out infinite alternate}
+ @keyframes pulse {to{opacity:.12}}
+ @keyframes flow {to{stroke-dashoffset:-96}}
+ @keyframes wind {
+  0%{transform:translate(-145px,-160px)}
+  12%,81%{opacity:.92}
+  35%{transform:translate(70px,-48px)}
+  65%{transform:translate(104px,94px)}
+  100%{transform:translate(390px,238px)}
+ }
+ @keyframes turn {from{transform:rotate(-46deg)}to{transform:rotate(136deg) scaleY(.25)}}
+ @keyframes drift {to{transform:translateX(85px);opacity:.32}}
+}
+</style>
+<defs>
+ <radialGradient id="shine"><stop stop-color="#fffbd4"/><stop offset="1" stop-color="#ffdb76" stop-opacity="0"/></radialGradient>
+ <radialGradient id="cloud"><stop stop-color="#fff"/><stop offset="1" stop-color="#e4f6ff" stop-opacity="0"/></radialGradient>
+ <g id="glint"><circle r="31" fill="url(#shine)"/><path fill="#fff" d="M0-24Q1-1 18 0Q1 1 0 24Q-1 1-18 0Q-1-1 0-24"/></g>
+ <linearGradient id="lilac" x2="0" y2="1"><stop stop-color="#fff4ff"/><stop offset="1" stop-color="#bb93ff"/></linearGradient>
+</defs>
+<g class="star"><use href="#glint" x="965" y="398"/><use href="#glint" x="219" y="162"/><use href="#glint" transform="translate(736 66) scale(.38)"/></g>
+<g class="star late"><use href="#glint" x="1476" y="275"/><use href="#glint" x="1043" y="421"/><use href="#glint" transform="translate(1103 107) scale(.45)"/><use href="#glint" transform="translate(641 320) scale(.34)"/></g>
+<path class="water" stroke="white" opacity=".7" fill="none" stroke-width="2" stroke-dasharray="19 39 5 33" d="M838 582v70M873 593v100M878 579v103M1083 597v106M1092 582v141M1260 731v55"/>
+<g class="mist" fill="url(#cloud)" opacity=".72">
+ <ellipse cx="774" cy="706" rx="231" ry="34"/><ellipse cx="1043" cy="743" rx="197" ry="49"/><ellipse cx="521" cy="620" rx="224" ry="20"/>
+</g>
+ <g transform="translate(168 135) scale(1)"><g class="petal" style="animation-delay:-4s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(370 470) scale(0.66)"><g class="petal" style="animation-delay:-9s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(607 381) scale(0.45)"><g class="petal far" style="animation-delay:-2s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(1409 213) scale(0.85)"><g class="petal" style="animation-delay:-5s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(1212 361) scale(0.48)"><g class="petal far" style="animation-delay:-15s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(871 486) scale(0.34)"><g class="petal far" style="animation-delay:-8s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(40 640) scale(1.2)"><g class="petal" style="animation-delay:-7s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(575 767) scale(1)"><g class="petal" style="animation-delay:-5s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(1254 709) scale(0.74)"><g class="petal" style="animation-delay:-3s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(1320 443) scale(1.1)"><g class="petal" style="animation-delay:-9s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(708 654) scale(0.45)"><g class="petal far" style="animation-delay:-17s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(210 325) scale(0.8)"><g class="petal" style="animation-delay:-1s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+ <g transform="translate(946 795) scale(0.65)"><g class="petal" style="animation-delay:-11s"><path fill="url(#lilac)" d="M-14 4Q-4-11 12-4Q7 7-14 4"/></g></g>
+</svg>

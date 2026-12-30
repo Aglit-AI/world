@@ -1,4 +1,6 @@
 import {addClippedShrubs} from './clippedShrubs.js';
+import {G} from '../core.js';
+import {inventoryTrees} from './plantIdentity.js';
 import * as T from 'three';
 import {treeHeight,crownRadius} from './crown.js';
 
@@ -8,6 +10,36 @@ import {treeHeight,crownRadius} from './crown.js';
 // estimates. Leave the east return, its path and the terrace top alone.
 export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,offset){
  const fits=data.treeFits,limbs=[],roots=[];
+ const month=Math.floor(G.sys.real?.climate?.monthPosition??new Date().getUTCMonth());
+ // Lower Arbutus branchlets only. The terrace owns the high canopy.
+ // Images 28537000, 400854934 and 407749621 support the genus locally.
+ const leaves=[],fruit=[];
+ function spray(start,end,phase){
+  leader(start,end,.018);
+  const axis=end.clone().sub(start);
+  for(let j=0;j<11;j++){
+   const t=.15+.085*j,a=phase+j*2.4;
+   const base=start.clone().addScaledVector(axis,t);
+   const reach=.082+.035*Math.sin(t*3);
+   const m=new T.Matrix4().makeRotationY(a)
+    .multiply(new T.Matrix4().makeRotationX(.4+.6*Math.cos(a)+.42*t))
+    .scale(new T.Vector3(reach*.19,reach,reach*.19)).setPosition(base);
+   leaves.push([m,['#244d32','#426739','#537944','#75954a'][j%4]]);
+  }
+  if(month<8||month>11)return;
+  const tip=start.clone().addScaledVector(axis,.8);
+  const drop=tip.clone().add(new T.Vector3(.022,-.09,.018));
+  leader(tip,drop,.004);
+  for(let j=0;j<5;j++){
+   const a=phase+j*2.4;
+   const bell=month>=9&&Math.sin(phase)>0;
+   const r=bell?.006:.013+.003*Math.cos(a);
+   const point=tip.clone().lerp(drop,.3+.17*j);
+   point.x+=r*Math.cos(a);point.z+=r*Math.sin(a);
+   fruit.push([new T.Matrix4().makeScale(r,bell?.01:r,r).setPosition(point),
+    bell?'#fff3dc':['#f3ab32','#da5222','#bc3620'][j%3]]);
+  }
+ }
  const near=(rows,x,z,r)=>rows.some(([a,b])=>(a-x)**2+(b-z)**2<r*r);
  const surveyed=data.trees.find(([x,z])=>x===-104&&z===-91);
  if(!surveyed)return;
@@ -33,8 +65,10 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
   const y=ground(x,z);
   if(!existing&&!planted){
    if(near(trees,x,z,3.15)||!fits(x,z,radius+.1))return;
-   const key='tree_round_a',width=radius/crownRadius[key];
-   kit.put(key,x,y-.16,z,yaw,width,height/treeHeight[key],width,tint);
+   // Arbutus unedo candidate. Reuse the fitted Arbutus crown family
+   // without identifying a particular tree or cultivar in the Journal.
+   const [key]=inventoryTrees.get('Hybrid strawberry tree'),width=radius/crownRadius[key];
+   kit.put(key,x,y-.16,z,yaw,width,height/treeHeight[key],width,tint,undefined,false,true);
    trees.push([x,z,height]);
    shade.push({x,z,r:radius,s:.62});
   }
@@ -55,7 +89,17 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
    leader(root,fork,.158-i*.019);
    leader(fork,bend,.111-i*.014);
    leader(bend,at(d*1.33,.56,.1),.072);
-   leader(fork,at(d*1.93,.45,.48),.069);
+   const side=at(d*1.93,.45,.48);
+   leader(fork,side,.069);
+   // Fork above walking height and stay within the fitted crown.
+   if(h>5.25)for(let k=0;k<4;k++){
+    const tip=at(Math.min(radius-.19,d*(2.32+.13*k)),.45+.025*Math.sin(k+i),.18+k*.19);
+    const elbow=side.clone().lerp(tip,.56);
+    elbow.y+=.085;
+    leader(side,elbow,.029);
+    spray(elbow,tip,a+k*.87);
+    spray(elbow,at(d*2.25,.515,.26+k*.18),a+k*.87+.9);
+   }
   }
   roots.push([x,z]);
  }
@@ -70,18 +114,21 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
 
  // Stagger low mounds beside the walk. Keep the soil visible below the
  // forks. Only accepted positions get a visible and climbable crown.
- const beds=[];
+ // Visual estimates only. Juniperus horizontalis beside walk 238,
+ // Camellia sasanqua along the taller return. Keep survey labels unset.
+ const beds={juniper:[],sasanqua:[]};
  let serial=0;
- function bed(x,z,u,v,count,scale){
+ function bed(x,z,u,v,count,scale,habit='juniper'){
   for(let i=0;i<count;i++){
    const t=i/(count-1),a=++serial*2.39996;
    const px=x+(u-x)*t+.11*Math.sin(a),pz=z+(v-z)*t+.09*Math.cos(a);
    const size=scale*(.91+.09*Math.sin(a*3)),r=crownRadius.bush*size;
    if(!clearBed(px,pz,r)||!open(px,pz,r+.09)||near(trees,px,pz,r+.32)||
      shrubs.some(([sx,sz,sr])=>(px-sx)**2+(pz-sz)**2<(.71*(sr+r))**2))continue;
-   beds.push({x:px,y:ground(px,pz),z:pz,rx:r,rz:r*.91,yaw:a,
-    height:size*(1.18+.17*Math.sin(a)),
-    color:['#849652','#678349','#8f9f55','#6b8146'][serial%4]});
+   const low=habit==='juniper';
+   beds[habit].push({x:px,y:ground(px,pz),z:pz,rx:r,rz:r*.91,yaw:a,
+    height:size*((low?.72:1.78)+.14*Math.sin(a)),
+    color:low?['#62826f','#668268','#738e85','#52765f'][serial%4]:'#6c965f'});
    shrubs.push([px,pz,r]);
    shade.push({x:px,z:pz,r,s:.36});
   }
@@ -91,17 +138,38 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
  bed(-99.15,-94.93,-95.53,-95.6,4,.59);
  bed(-113.75,-88.86,-106.8,-91.1,6,.79);
  bed(-102.7,-93.0,-99.2,-94,4,.59);
- bed(-120.7,-86.5,-117.7,-87.12,3,.84);
- bed(-119.4,-82.7,-117.05,-73.6,7,.84);
- addClippedShrubs(city,beds,{kit,offset});
+ bed(-120.7,-86.5,-117.7,-87.12,3,.84,'sasanqua');
+ bed(-119.4,-82.7,-117.05,-73.6,7,.84,'sasanqua');
+ addClippedShrubs(city,beds.juniper,{kit,offset,habit:'juniper'});
+ addClippedShrubs(city,beds.sasanqua,{kit,offset,habit:'sasanqua',bloom:month>=9||month===0});
  if(!limbs.length)return;
  const stems=new T.InstancedMesh(new T.CylinderGeometry(.63,1,1,8),
-  new T.MeshStandardMaterial({color:0x584537,roughness:.93}),limbs.length);
+  new T.MeshStandardMaterial({color:0x894f36,roughness:.93}),limbs.length);
  limbs.forEach((matrix,i)=>stems.setMatrixAt(i,matrix));
  stems.name='Doe terrace · low forks';
  stems.castShadow=stems.receiveShadow=true;
  stems.userData={glass:false,lightSource:false,estimated:true,roots,shrubs:shrubs.length-prior};
  city.add(stems);
+ // One folded, toothed blade shared by every terminal spray.
+ if(leaves.length){
+  const xyz=[],indices=[];
+  for(let j=0;j<=12;j++){
+   const t=j/12,w=Math.sin(t*Math.PI)*(.75+.36*t)*(j%2?1:.84);
+   xyz.push(-w,t,-.16*w,0,t,.14*w,w,t,-.16*w);
+   if(j)for(const n of [3*j-3,3*j-2])indices.push(n,n+1,n+3,n+1,n+4,n+3);
+  }
+  const blade=new T.BufferGeometry();
+  blade.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  blade.setIndex(indices);blade.computeVertexNormals();
+  function batch(name,geo,rows){
+   const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide}),rows.length);
+   rows.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
+   mesh.name=name;mesh.receiveShadow=true;mesh.userData={estimated:true,glass:false,lightSource:false};
+   city.add(mesh);
+  }
+  batch('Doe · terminal leaf sprays',blade,leaves);
+  if(fruit.length)batch('Doe · hanging clusters',new T.IcosahedronGeometry(1,0),fruit);
+ }
 }
 
 // Keep leaf litter on surveyed ground. Apply after plant acceptance so

@@ -462,20 +462,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       break;
     }
-    case 'vistula-axe': {
-      B(0,7,0,122,14,31,iron);
-      B(-28,52,0,22,96,23,gray,0,-.18);
-      F([[-29,66,12],[46,78,12],[59,21,12],[-31,13,12]],gray);
-      B(10,42,0,81,50,23,gray,0,.12);
-      for(let i=0;i<7;i++){
-       const a=i*10-19,h=25+i%3*6;
-       O(a,h+19,13,4,6,2,iron);
-       F([[a-4,h+14,14],[a+5,h+15,14],[a+6,h-4,14],[a-5,h-3,14]],iron);
-       L([a,h+9,15],[a+9,h+17,15],1,iron);
-      }
-      K(0,0,118,31,77);
-      break;
-    }
+    case 'vistula-axe': gdanskAxe(g); break;
     case 'vistula-post': {
       for(let i=0;i<6;i++){
        const a=i*10-32;
@@ -765,10 +752,255 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
   geo.computeVertexNormals();
   const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.64,metalness:.22});
   reliefFinish(mat);
+  if(id==='vistula-axe'){
+    mat.roughness=.94;
+    mat.metalness=0;
+    const fill=mat.onBeforeCompile;
+    mat.onBeforeCompile=shader=>{
+      fill(shader);
+      shader.vertexShader='varying vec3 stonePos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nstonePos=position;');
+      shader.fragmentShader='varying vec3 stonePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 grain=fract(floor(stonePos*164.)*vec3(.1031,.1030,.0973));
+        grain+=dot(grain,grain.yzx+33.33);
+        float fleck=fract((grain.x+grain.y)*grain.z);
+        diffuseColor.rgb*=1.+(fleck-.5)*.48*(1.-smoothstep(.004,.03,length(fwidth(stonePos))));
+      `);
+    };
+  }
   const mesh=new T.Mesh(geo,mat);
   mesh.position.set(x,g.base,z);
   mesh.name=work.name;
   mesh.castShadow=mesh.receiveShadow=true;
   geo.addEventListener('dispose',()=>mat.dispose());
   parent.add(mesh);
+}
+
+// Gdańsk, Podwale Staromiejskie. Decimetres above the plinth, west face
+// toward +Z. Gedanopedia gives 52 x 68 excluding base. Depth and joints
+// estimated from the two elevations and Oct 2025 oblique views.
+function gdanskAxe(g){
+  const stone=0xbcb6a9, ash=0xaaa699, light=0xcec9bb, cut=0x706d64, edge=0x918d81;
+  const block=(x,y,z,w,h,d,c)=>g.block(x/10,y/10,z/10,w/10,h/10,d/10,c);
+  for(const [i,w,d] of [[0,79,58],[1,72,49],[2,65,40]]){
+    block(0,i*1.6+.7,0,w,1.5,d,0x555353);
+    block(0,i*1.6+1.46,0,w+.3,.28,d+.3,0xa19e96);
+    g.contact(0,0,w/10,d/10,(i+1)*.16);
+  }
+  block(-13,9.9,0,14,10.2,24,ash);
+  block(1,9.9,0,13.94,10.2,21,stone);
+  block(14,9.9,0,11.94,10.2,21,0xb3afa4);
+  g.contact(-1.3,0,1.4,2.4,8.3);
+  g.contact(.7,0,2.6,2.1,6.4);
+
+  // Extrude each cut stone independently. Recessed bevels catch the light
+  // along the bedding planes and around each projecting crest.
+  function prism(points,z,depth,c,b=.12){
+    const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x/10,(15+y)/10)));
+    const geo=new T.ExtrudeGeometry(shape,{depth:(depth-2*b)/10,bevelEnabled:b>0,
+      bevelThickness:b/10,bevelSize:b/10,bevelSegments:1});
+    geo.translate(0,0,(z+b)/10);
+    g.shape(geo,c);
+  }
+  function slab(p,d,c=stone){prism(p,-d,2*d,c,.14)}
+  slab([[-19,.14],[-3,.14],[-4,13],[-22,13],[-22,4]],9,ash);
+  slab([[-2.66,.14],[12,.14],[24,13],[-3.66,13]],9);
+  slab([[-22,13.34],[-4,13.34],[-4,20],[-22,20]],9,0xb6b1a6);
+  slab([[-3.66,13.34],[24.3,13.34],[25.86,17],[25,20],[-3.66,20]],9);
+  slab([[-21.6,20.34],[.4,20.34],[.4,36],[-22,36]],9);
+  slab([[.74,20.34],[13,20.34],[13,36],[.74,36]],9,0xb4afa4);
+  slab([[13.34,20.34],[24.9,20.34],[21.4,36],[13.34,36]],9);
+  slab([[-22,36.34],[-10,36.34],[-10,42],[-22,44]],9,ash);
+  slab([[-9.66,36.34],[5,36.34],[5,40],[-9.66,42]],9);
+  slab([[5.34,36.34],[13,36.34],[13,43],[8,44],[5.34,49]],9,0xb8b3a6);
+  slab([[13.34,36.34],[21.3,36.34],[19,44],[13.34,43]],9);
+  slab([[-22,44.34],[-10,42.34],[-10,52],[-18,55],[-22,54]],9);
+  slab([[-9.66,42.34],[-5,41.7],[-5,53],[-9.66,53]],9.6,ash);
+  slab([[-4.66,41.65],[5,40.34],[5,53],[-4.66,53]],8.7);
+  slab([[-22.4,54.35],[-18,55.35],[-10,52.35],[-10,58],[-18,60],[-22.4,59]],10.4,ash);
+  slab([[-9.66,53.34],[-5,53.34],[-5,58],[-9.66,58]],11.3);
+  slab([[-4.66,53.34],[10,52],[12,53],[12,57],[-4.66,58]],11,light);
+  slab([[-22.4,59.34],[-18,60.34],[-10,58.34],[-5,58.34],[-5,64],[-22,65]],9.5);
+  slab([[-4.66,58.34],[8.6,57.6],[8.6,63],[-4.66,64]],7.8,ash);
+  slab([[-22,65.34],[-10,64.64],[-10,67.86],[-21,67]],10);
+  slab([[-9.66,64.62],[-4,64.3],[-4,67.86],[-9.66,67.86]],11.4,light);
+  slab([[-3.66,64.24],[11,63.2],[10.5,66.5],[-3.66,67.86]],10.7);
+
+  // Shallow, faceted relief. Draw in the viewer's coordinates on either side.
+  let side=1;
+  function tile(p,h=.52,c=light,base=9){
+    prism(p.map(([x,y])=>[side*x,y]),side>0?base-.05:-base-h,h+.05,c,Math.min(.085,h*.25));
+  }
+  function stroke(p,w=.24,c=cut,h=.12,base=9){
+    for(let i=1;i<p.length;i++){
+      const [a,b]=p[i-1],[x,y]=p[i],k=w/(2*Math.hypot(x-a,y-b)),u=(y-b)*k,v=(a-x)*k;
+      const corners=[[a+u,b+v],[x+u,y+v],[x-u,y-v],[a-u,b-v]];
+      const layer=d=>corners.map(([r,t])=>[side*r/10,(15+t)/10,side*d/10]);
+      const top=layer(base+h),foot=layer(base-.035);
+      g.face(top,c);
+      for(let j=0;j<4;j++){
+        const n=(j+1)%4;
+        g.face([foot[j],foot[n],top[n],top[j]],edge);
+      }
+    }
+  }
+  function wheel(x,y,r,n){
+    const pt=(i,d)=>[x+d*Math.cos(i*Math.PI/n),y+d*Math.sin(i*Math.PI/n)];
+    for(const d of [r,.34*r])stroke(Array.from({length:2*n+1},(_,i)=>pt(i,d)),.32,edge,.38);
+    for(let i=0;i<2*n;i+=2)stroke([pt(i,.35*r),pt(i,r*1.18)],.25,light,.5);
+  }
+  function portrait(x,y,s,helmet){
+    const p=a=>a.map(([u,v])=>[x+s*u,y+s*v]);
+    tile(p([[-1,0],[.6,-.3],[1.1,.6],[1,2.4],[-1.1,2.3]]),.57,stone);
+    tile(p(helmet?[[-1.5,2],[-1.1,3.2],[0,3.9],[1.4,3],[1.6,2.3]]:
+      [[-1.2,2],[-1.3,3],[1.4,3.7],[1,2.6]]),.85,light);
+    stroke(p([[-.92,1.65],[-.1,1.8],[.1,.87],[.54,.8]]),.14,cut,.12,9.57);
+    stroke(p([[-.38,.42],[.5,.45]]),.12,cut,.11,9.57);
+  }
+  // Broken feather tips and the ridged banner over the helmets.
+  for(let j=0;j<3;j++){
+    const x=-20+j*2.5;
+    tile([[x,37.6],[x+1,40+j*.42],[x+3.6,38.2],[x+2.5,36.2]],.48+j*.09);
+    stroke([[x+.7,38],[x+2.2,37.3]],.17,edge,.14,9.48+j*.09);
+  }
+  tile([[-9.5,37.5],[-7.3,40.4],[-3,39.8],[4.4,36.7],[-4,37.7]],.51,stone);
+  stroke([[-8,38.1],[-6,39.1],[2,37.1]],.36,light,.24,9.51);
+  for(let j=0;j<3;j++)stroke([[-8+j,35.9],[1+j,35.3],[4,34.5-j*.52]],.23,edge,.23+j*.06);
+  // Gabled roofs and spires behind the heraldic panels.
+  for(const [x,h] of [[6,39],[8,41],[10,40],[12,38],[14,39],[16,41],[18,38]]){
+    stroke([[x,36.6],[x,h],[x+.68,h+1.35],[x+1.36,h],[x+1.36,36.6]],.23,edge,.23);
+    stroke([[x+.68,37],[x+.68,h]],.3,light,.35);
+  }
+  // Eagle, outspread pinions, tank tracks, anchor and ship's wheel.
+  for(const dir of [-1,1]){
+    for(let j=0;j<4;j++){
+      const x=-13+dir*1.65,y=35-j*1.15;
+      tile([[x,y],[x+dir*(6-j*.65),y+2.4],[x+dir*(5-j*.6),y+.85],[x,y-1]],.64-j*.06,j%2?stone:light);
+    }
+  }
+  tile([[-15,35],[-13.6,37],[-15.6,37.6],[-13.3,39],[-12,38],[-11,34],[-13,30]],.86);
+  for(let i=-1;i<=1;i++)tile([[-13,31],[-14+i*1.7,28.4],[-12.5+i*1.7,28.4]],.55,stone);
+  stroke([[-19,22],[-10,22],[-8,24],[-18,24],[-19,22]],.45,edge,.42);
+  tile([[-18,24.6],[-10,24.6],[-12,26.5],[-16,26.5]],.58);
+  stroke([[-12,26],[-6,27]],.48,light,.65);
+  for(let i=0;i<4;i++)wheel(-17+i*2,23,.73,4);
+  wheel(-13,16.6,2.6,8);
+  wheel(19,32,2.1,10);
+  stroke([[-13,11],[-13,3],[-17,6],[-18,8]],.7,light,.64);
+  stroke([[-13,3],[-9,6],[-8,8]],.7,light,.64);
+  stroke([[-16,10],[-10,10]],.62,edge,.5);
+  wheel(-13,11.8,.74,4);
+  // The two sword bearers share the central vertical axis.
+  for(const i of [-1,1]){
+    const x=-2+i*3.25;
+    portrait(x,29,1.34,i<0);
+    tile([[x-2.6,19],[x+2.4,19],[x+2.4,27],[x,28.6],[x-2.6,27]],.5,stone);
+    stroke([[x+i*2,26],[x+i*1.7,22],[x-i*2.4,21]],1.1,light,.47,9.5);
+    stroke([[x-1.7,27],[x+1.4,23]],.3,edge,.18,9.5);
+    const a=-2+i*1.1;
+    tile([[a,1.6],[a+.59,4],[a+.59,18],[a-.59,18],[a-.59,4]],.77);
+    stroke([[a,4],[a,17.7]],.13,edge,.1,9.77);
+    stroke([[a,18],[a,22]],.53,ash,.94);
+    stroke([[a-1,18],[a+1,18]],.64,light,1.05);
+  }
+  for(let j=0;j<3;j++){
+    const x=7+j*4.1;
+    tile([[x-1.8,30],[x+1.8,30],[x+1.55,23],[x,21],[x-1.5,23]],.42,ash);
+    if(j===0){
+      // Griffin in profile with raised forepaw and coiled tail.
+      stroke([[x+.6,22.8],[x-.55,24],[x+.65,25.5],[x+.32,27.6],[x-.8,28.1],[x-.2,28.6]],.42,light,.32,9.42);
+      stroke([[x+.5,26],[x-.72,25.7],[x-1,26.75]],.34,light,.33,9.42);
+      stroke([[x-.3,24],[x+.82,24.1],[x+1,25]],.27,light,.3,9.42);
+    }else if(j===2){
+      for(const i of [-1,1])for(let n=0;n<3;n++)
+        stroke([[x,24.4+n],[x+i*1.1,25.4+n]],.31,light,.25,9.42);
+      stroke([[x,23],[x,28],[x-.62,28.3]],.46,light,.32,9.42);
+    }else for(const y of [24.5,27.7]){
+      stroke([[x-1,y],[x+1,y]],.38,light,.28,9.42);
+      stroke([[x,y-1],[x,y+1]],.39,light,.31,9.42);
+    }
+    portrait(x,31,.87,j===1);
+  }
+  for(const x of [5,10]){
+    stroke([[x,4],[x-1.7,6],[x-1.7,11],[x,12],[x+1.7,11],[x+1.7,6],[x,4]],.55,edge,.34);
+    stroke([[x,5],[x,11]],.52,light,.55);
+  }
+
+  // Block-cut lettering. Each stroke has a dark bed and a sunlit lip.
+  const alphabet={
+    A:'002640 1434',C:'46060040',D:'00063645413000',E:'46060040 0333',
+    G:'460600404323',K:'0006 460340',L:'060040',M:'0006234640',N:'00064046',O:'0006464000',
+    P:'0006464303',R:'0006464303 2340',S:'460603434000',T:'0646 2620',
+    Y:'062346 2320',Z:'06460040','Ś':'460603434000 2738','Ć':'46060040 2738',
+    'Ń':'00064046 2738','Ź':'06460040 2738',
+    0:'0006464000',1:'052620',3:'06464000 1343',4:'060343 4640',
+    5:'460603434000',8:'0006464000 0343',9:'004046060343'
+  };
+  function line(str,x,y,s,d){
+    for(const ch of str){
+      if(ch!==' ')for(const path of alphabet[ch].split(' ')){
+        const p=path.match(/../g).map(([u,v])=>[x+s*u,y+s*v]);
+        stroke(p,.67*s,cut,.09,d);
+        stroke(p.map(([a,b])=>[a+.29*s,b+.27*s]),.32*s,light,.11,d);
+      }
+      x+=s*6;
+    }
+  }
+  line('1410',-19,-4.3,.48,12);
+  line('1945',-19,-8.5,.48,12);
+  line('TYM CO ZA',-5.4,-4.1,.42,10.5);
+  line('POLSKOŚĆ GDAŃSKA',-5.4,-8.1,.26,10.5);
+
+  side=-1;
+  // Eastern panel, city roofs and crosses beneath the blade, grieving
+  // mother shielding a child, fallen figures and a file of lances.
+  for(let i=0;i<7;i++){
+    const x=-20+i*2.45,y=28+(i*7%5);
+    stroke([[x,21],[x,y],[x+1,y+1.6],[x+2,y],[x+2,21]],.36,edge,.31);
+    for(let j=23;j<y;j+=2)stroke([[x+.7,j],[x+1.3,j]],.29,light,.54);
+  }
+  stroke([[-17,32],[-17,40]],.55,light,.67);
+  stroke([[-19,38],[-15,38]],.5,light,.67);
+  tile([[-4,14],[2,14],[1.7,23],[3,28],[1,30],[-2,29],[-3,23]],.61,stone);
+  portrait(-1,30,1.15,false);
+  portrait(1.7,25,.72,true);
+  stroke([[-2.3,28],[-2,23],[1,22],[3,24]],.86,light,.6,9.61);
+  for(const x of [-2,-.6,.8])stroke([[x,21],[x-.65,15]],.3,edge,.24,9.61);
+  for(let j=0;j<4;j++){
+    const x=6+j*3.4,y=28+j%2*2;
+    portrait(x,y,.92,true);
+    tile([[x-1.4,y-1],[x+1.3,y-1],[x+1.15,18],[x,16],[x-1.5,19]],.42,ash);
+    stroke([[x-1,20],[x+1,24],[x+1,27]],.37,light,.28,9.42);
+    stroke([[x+1.55,15],[x+1.55,35]],.27,edge,.74);
+  }
+  for(let j=0;j<3;j++){
+    const x=-3+j*5,y=5+j*2.6;
+    portrait(x,y,.7,false);
+    stroke([[x+1,y+1],[x+4,y+.4],[x+7,y+1.4],[x+10,y+1.6]],.83,light,.57);
+    stroke([[x+1,y+.3],[x+3,y-1],[x+6,y-.6]],.38,edge,.36);
+  }
+  // Broad horizontal weapon and the massed ranks above the procession.
+  tile([[-3,39],[0,41],[15,40.7],[15,37],[0,37]],.4,stone);
+  stroke([[-2.5,39],[1,39.7],[10,39.3]],.34,edge,.18,9.4);
+  for(let i=0;i<4;i++){
+    const x=8+i*1.9;
+    stroke([[x,37.5],[x+.45,39],[x+1.5,39.4],[x+1.2,37.7]],.32,light,.29,9.4);
+    stroke([[x+.9,37.4],[x+.6,36.85]],.22,edge,.25,9.4);
+  }
+  stroke([[16,30],[16,41],[17,44]],.65,light,.52);
+  for(let j=0;j<5;j++)stroke([[16,32+j*1.6],[18,32+j*1.6]],.42,edge,.4);
+  for(let j=0;j<4;j++){
+    const x=6+j*3.4;
+    stroke([[x-1,17.6],[x-.85,13.6],[x-1.4,13.5]],.46,stone,.51);
+    stroke([[x+.2,17.1],[x+.45,13.65],[x,13.6]],.43,light,.48);
+    stroke([[x-1,25],[x,23],[x+1,23]],.44,light,.36,9.42);
+  }
+  for(let j=0;j<3;j++){
+    const x=-13+j*3;
+    stroke([[x,14],[x+.5,17],[x+2.6,17],[x+2.6,19.5]],.48,edge,.36);
+    stroke([[x+.4,19.5],[x+1.8,19.5],[x+1.8,18]],.36,light,.45);
+  }
+  line('1308',7.2,-6,.5,12);
+  line('RZEŹ GDAŃSKA',-18.8,-5,.32,10.5);
 }

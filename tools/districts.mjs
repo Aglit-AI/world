@@ -23,12 +23,32 @@ function read(id){
   try{return JSON.parse(readFileSync(lease(id),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
 }
 const task=rows.find(t=>t.id===arg);
-// Only the audit reads the client map. A broken data import must not block
-// claiming or releasing a route. It never creates a lease or contacts a server.
+// Only the read-only inventory commands load the client map. Ruby Hill
+// imports the ski renderer and its input listeners with its place metadata.
+// Match index.html's import map and isolate those listeners during discovery.
+async function readEpicenters(){
+  const {registerHooks}=await import('node:module');
+  const three=new URL('../assets/vendor/three/build/three.module.js',import.meta.url).href;
+  const hooks=registerHooks?.({resolve(id,context,next){
+    return next(id==='three'?three:id,context);
+  }});
+  const events=new EventTarget(),installed=[];
+  try{
+    for(const key of ['addEventListener','removeEventListener']){
+      if(key in globalThis)continue;
+      globalThis[key]=events[key].bind(events);
+      installed.push(key);
+    }
+    const {popularEpicenters}=await import('../src/berkeley/atlas.js?epicenters');
+    return await popularEpicenters();
+  }finally{
+    hooks?.deregister();
+    for(const key of installed)delete globalThis[key];
+  }
+}
 async function audit(){
   const {detailedAreas}=await import('../src/berkeley/detailedAreas.js');
-  const {popularEpicenters}=await import('../src/berkeley/atlas.js?epicenters');
-  const {stops}=await popularEpicenters();
+  const {stops}=await readEpicenters();
   const authored=rows.filter(r=>r.status==='Authored · map checked');
   const review=rows.filter(r=>r.status.includes('review'));
   const queued=rows.filter(r=>r.status==='Queued');
@@ -164,14 +184,13 @@ if(op==='artist-queue'||op==='artist-lore'||op==='artist-hints'){
   artistBriefs();
 }else if(op==='epicenters'){
   // Read-only inventory. Never claim, dispatch or overwrite a held plan.
-  const {popularEpicenters}=await import('../src/berkeley/atlas.js?epicenters');
   const {visitTiles}=await import('../src/berkeley/visitIndex.js');
   const {canonical}=await import('../src/berkeley/popularRegistry.js');
-  const {before,stops,ids,omitted,merged}=await popularEpicenters();
+  const {before,stops,ids,omitted,merged}=await readEpicenters();
   const modules=[...new Set(Object.values(visitTiles).flat())].sort();
-  const unresolved=modules.filter(f=>!ids.has(canonical(f.split('_')[0])));
-  const anchors=stops.map(({areaId,name,loc,look,yaw,view,mall,buildingId,artId,exhibitId})=>({
-    areaId,label:name,loc,look,yaw,pitch:view?.pitch,underground:mall?.id,buildingId,artId,exhibitId
+  const unresolved=modules.filter(f=>!ids.has(canonical(f.replace(/_\d+_\d+\.js$/,''))));
+  const anchors=stops.map(({areaId,parentId,name,loc,look,yaw,view,mall,buildingId,artId,exhibitId})=>({
+    areaId,parentId,label:name,loc,look,yaw,pitch:view?.pitch,underground:mall?.id,buildingId,artId,exhibitId
   }));
   const counts={before,after:anchors.length,modules:modules.length,unresolved:unresolved.length,
     merged:merged.length,omitted:omitted.length,underground:anchors.filter(p=>p.underground).length};

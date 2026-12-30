@@ -40,10 +40,13 @@ function currentStep() {
 }
 function tune() {
   const s = currentStep();
+  // Keep the title's lower grass and shadow budgets. On desktops already
+  // running at native scale, preserve the same face detail in the picker.
+  const nativeTitle = G.mode==='title' && !Q.held && !compactGraphics && Q.step<2;
 
   // Keep the interface at native resolution. Let the 3D scene shed pixels on
   // sustained slow frames instead of forcing the same canvas at the last two steps.
-  stage.tune(compactGraphics ? { ...s, ratio: Math.min(1.5, s.ratio), msaa: 0 } : s);
+  stage.tune(compactGraphics ? { ...s, ratio: Math.min(1.5, s.ratio), msaa: 0 } : nativeTitle ? { ...s, scale: 1 } : s);
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
 }
 function apply(step, why) {
@@ -225,7 +228,7 @@ export function attach(s) {
   stage = s; renderer = s.renderer; scene = s.scene; lastAt = awayAt = now();
   let from = compactGraphics ? 3 : 0; try { const k = Number(localStorage.getItem(KEY)); if (k > 0 && k <= LAST) from = compactGraphics ? Math.max(2, k) : k; } catch { /* private window */ }
   Q.ceiling = compactGraphics ? 2 : 0;
-  release.init({ renderer, scene, onSweep: started => recordCost('cleanup', started), small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
+  release.init({ renderer, scene, handheld, onSweep: started => recordCost('cleanup', started), small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
   on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); clearWindow(); });
   for(const name of ['pointerdown','pointermove','keydown','wheel'])
@@ -250,6 +253,7 @@ export function attach(s) {
   window.addEventListener('focus', resetSample);
   on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; if (!Q.held) apply(Q.ceiling, 'setting'); release.small(compactGraphics || e.value === 'low'); } });
   G.sys.quality = {
+    handheld,
     get resting() { return resting && autoRate===30 && !!stillSince && G.mode === 'play'; },
     get pace() { return pace(now()); }, frames,
     get rainBudget() {

@@ -36,17 +36,20 @@ function enabled(key){try{return localStorage.getItem(key)==='yes'}catch{return 
 function incident(row){
   if(!row||incidents.size>=8)return;
   const {kind,reason,where,release,phase,client}=row;
-  if(!['exception','graphics_lost','play_interrupted'].includes(kind)||
-     !['Error','TypeError','RangeError','ReferenceError','SyntaxError','SecurityError','QuotaExceededError','NetworkError','AbortError','OutOfMemory','InvalidStateError','WebGL','Discarded','UncleanExit','Unknown'].includes(reason)||
+  if(!['exception','graphics_lost','play_interrupted','npc_reply_error'].includes(kind)||
+     !['Error','TypeError','RangeError','ReferenceError','SyntaxError','SecurityError','QuotaExceededError','NetworkError','AbortError','TimeoutError','OutOfMemory','InvalidStateError','WebGL','Discarded','UncleanExit','Unknown'].includes(reason)||
      !['boot','title','earth','dream','menu','background','graphics','loading'].includes(phase)||
      !['iphone_chrome','iphone_safari','iphone_other','ipad','android','desktop'].includes(client)||
      typeof release!=='string'||!/^[a-f0-9]{12}$/.test(release)||
      typeof where!=='string'||!/^(?:[a-zA-Z0-9_/-]{1,54}\.js:[0-9]{1,6}|runtime|renderer|promise|page|boot|world|npc|peer|welcome|network)$/.test(where))return;
-  const description=reason+' '+where;
-  if(incidents.has(description))return;
-  incidents.add(description);start();
+  const activity=['npc_send','npc_display','npc_apple','npc_android','npc_browser'].includes(row.activity)?row.activity:null;
+  if(kind==='npc_reply_error'&&(!activity||where!=='npc'))return;
+  const description=reason+' '+where+(activity?' '+activity:'');
+  const signature=kind+' '+description;
+  if(incidents.has(signature))return;
+  incidents.add(signature);start();
   tag('event',kind,{send_to:id,description,game_error:description,game_release:release,
-    game_phase:phase,game_client:client,...(kind==='exception'?{fatal:phase==='boot'}:{})});
+    game_phase:phase,game_client:client,...(activity?{game_activity:activity}:{}),...(kind==='exception'?{fatal:phase==='boot'}:{})});
 }
 addEventListener('message',e=>{
   if(parent===window||e.source!==parent||location.origin!==site||e.origin!==site)return;

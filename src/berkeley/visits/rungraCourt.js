@@ -16,6 +16,14 @@ export function hardscape(e,n){
   return x> -31&&x<51&&z> -72&&z<10||x> -29&&x<32&&z>=10&&z<39;
 }
 export function build(T,coarse){
+  const publicEntrances=[],rings=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
+  function outline(l,t,r,b){
+    rings.push([at(l,t),at(r,t),at(r,b),at(l,b)]);
+  }
   const root=new T.Group(),blocks=[],boxes=[],round=[],tri=[],cream=0xe5e1cf,metal=0x535b5c,brick=0x9d6554;
   root.position.set(1007,0,-843);root.rotation.y=yaw;root.name='Rungra Island Restaurant';
   const box=(x,y,z,w,h,d,col,a=0,roll=0)=>boxes.push([x,y,z,w,h,d,col,a,roll]);
@@ -109,7 +117,7 @@ export function build(T,coarse){
   for(const z of [-8.3,8.3])box(0,3.5,z,37,.22,.22,wood);
   sign('식 당',0,3.71,9.36,5.2,1.09);
   for(const z of [-9,9]){
-    doors.push([-4.4,z,8.8,0]);
+    doors.push([0,z,8.8,0]);
     features.push({id:z<0?'garden':'walk',name:z<0?'Garden':'Island walk',x:0,z,kind:'exit',outdoors:true,to:[]});
   }
   // Garden is reached from both the west road and the east promenade.
@@ -140,6 +148,7 @@ export function build(T,coarse){
   // One-storey kitchen wing, compact end rooms and green-roofed stalls.
   // Every bay has a door and a clear aisle from the courtyard.
   function bay(name,x,z,w,d,f,use){
+    outline(x,z,x+w,z+d);threshold(x+(f===1?w:0),z+d/2,f*Math.PI/2);
     room(name,x,z,w,d);
     const face=x+(f===1?w:0),back=face-w*f,X=x+w/2,Z=z+d/2;
     floor(X,Z,w,d,0xe2d3ba,.172);
@@ -163,7 +172,8 @@ export function build(T,coarse){
     box(face+f*.49,3.11,Z,1.45,.19,d,blue);
     box(X,4,Z,w+.42,.24,d+.18,stone);
     solid(X,Z,w,d,4.12,0,3.88);
-    doors.push([face,Z-1.25,0,2.5]);
+    doors.push([face,Z,0,2.5]);
+    features.push({id:'bay-'+features.length,kind:'exit',name:'Courtyard',x:face,z:Z,outdoors:true,to:[]});
     if(use==='dining'){
       // Timber dado, panel joints, coved ceiling and frosted pendants.
       // Decorative joinery is interpretive, with no unverified portraits.
@@ -279,7 +289,7 @@ export function build(T,coarse){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
   root.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
-  const plans=[{id:'1',building:'rungra-court',revision:1,estimated:true,trainingEligible:false,
+  const plans=[{id:'1',building:'rungra-court',revision:2,estimated:true,trainingEligible:false,
     source:'https://www.openstreetmap.org/node/3090689032',floorLabel:'Restaurant and stalls',y:0,rooms,furniture,doors,features}];
   function mapAt(e,n,h){
     const [x,z]=local(e,n);
@@ -287,5 +297,7 @@ export function build(T,coarse){
     if(!current||h<root.position.y-.5||h>root.position.y+4.15)return;
     return {name:'Rungra Island Restaurant',plans,id:'1',x,z,planAngle:-yaw,room:current.name,orientation:'Dolphinarium at bottom',obstacles:[]};
   }
-  return {root,blocks,rings:[],mapAt};
+  outline(-18.4,-9,18.4,9);
+  threshold(0,-9,Math.PI);threshold(0,9,0);
+  return {root,blocks,publicEntrances,rings,mapAt};
 }

@@ -171,6 +171,8 @@ export function lineService(scene,ground,frame,local){
     }
     return true;
   }
+  // Reserve the timetable corridor even outside a station's boarding radius.
+  local.reservedTrack=(x,z)=>!clearTrack(x,z,5,true);
   // Test actual building edges, including long walls with both corners
   // outside the train envelope. Leave elevated structures and authored sites.
   function onTrack(h,inside){
@@ -346,7 +348,9 @@ export function lineService(scene,ground,frame,local){
       });
       waiting=name;
       if(local.train&&local.heavy)local.reset();
-      if(!item||item.at-Date.now()>(item.i?31000:120000))return;
+      // The last 18 seconds are dwell. Start the approach before the
+      // leading cab of the 179 m train reaches the platform.
+      if(!item||item.at-Date.now()>(item.i?55000:120000))return;
       local.reset();local.paused=paused;
       id='CT';prepare(item);return;
     }

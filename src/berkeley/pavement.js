@@ -73,7 +73,7 @@ function pavementMap(T){
   return detailMap=map;
 }
 
-// OpenFreeMap's SF and NYC tiles carry distinct paved footway centrelines.
+// OpenFreeMap may supply separate paved footway centrelines.
 // Unlike a cycleway, platform or stair, a parallel walk may form the back
 // half of the same sidewalk. Join narrow seams only, in the existing canvas.
 function citySlabs(frame,x,z){
@@ -84,9 +84,14 @@ function citySlabs(frame,x,z){
     lat>=40.79&&lat<40.87&&lon> -73.96&&lon< -73.85;
 }
 
-function joinSidewalks(ctx,strokes,roads){
+function joinSidewalks(ctx,strokes,roads,slabs,grade){
   const paths=strokes.get(2.3);
   if(!paths)return;
+  // Keep the wider local treatment in SF and NYC. Elsewhere admit only
+  // sub-metre slivers. OFM 20261227, 14/14553/6450: footway 321327010
+  // runs parallel to 227206760 and 3285318022. Paris 14/8298/5636:
+  // 42213860 beside 346817050. No centreline or end-cap extension.
+  if(!slabs&&!paths.some(p=>!p[7]&&!p.deck&&p.road?.kind==='footway'&&p.road.surface==='paved'))return;
   const bins=new Map(),walks=new Set(),seams=new Path2D();
   const key=(i,j)=>i*65536+j,bin=x=>Math.floor(x/12);
   for(const [w,segments] of strokes)if(w>=7&&w<=12)for(const s of segments){
@@ -98,7 +103,7 @@ function joinSidewalks(ctx,strokes,roads){
   if(!bins.size)return;
   let checks=0;
   for(const foot of paths){
-    if(foot[7]||foot.road?.kind!=='footway'||foot.road.surface!=='paved')continue;
+    if(foot[7]||foot.deck||foot.road?.ramp||foot.road?.kind!=='footway'||foot.road.surface!=='paved')continue;
     const [a,b,dx,dz]=foot,l=Math.hypot(dx,dz);
     if(l<.25||l>3.01)continue;
     let nearest=Infinity,nx,nz;
@@ -116,16 +121,27 @@ function joinSidewalks(ctx,strokes,roads){
       }
     }
     if(!Number.isFinite(nearest))continue;
-    walks.add(foot);
+    if(slabs)walks.add(foot);
     // The roadside stroke extends 1.95 m beyond asphalt. The mapped
     // footway extends 1.15 m either way. Never expand its outer edge.
     const gap=nearest-3.1;
     if(gap<-.16||checks>=64)continue;
+    if(!slabs&&(gap<=0||gap>.7))continue;
     checks++;
     const inset=nearest-1.2;
     let clear=true;
     for(const f of [-1/3,0,1/3]){
       const x=a+dx*f-nx*inset,z=b+dz*f-nz*inset;
+      if(!slabs){
+        // Check the actual gap as well as the road verge. Narrow planted
+        // strips, water and abrupt changes of grade must stay separate.
+        const middle=.75+gap*.5;
+        const u=x+nx*middle,v=z+nz*middle;
+        const kind=roads.surface(u,v);
+        const rise=Math.abs(grade(x,z)-grade(a+dx*f,b+dz*f));
+        if(kind&&kind!=='urban'&&kind!=='hard'&&kind!=='grounds'||
+           !Number.isFinite(rise)||rise>.24){clear=false;break}
+      }
       const surface=roads.surface(x,z);
       if(surface&&surface!=='urban'&&surface!=='hard'&&surface!=='grounds'||
          !roads.treeFits(x,z,1.19+Math.max(0,gap))){clear=false;break}
@@ -137,7 +153,7 @@ function joinSidewalks(ctx,strokes,roads){
     seams.lineTo(right-nx*inset,bottom-nz*inset);
     seams.lineTo(left-nx*inset,top-nz*inset);seams.closePath();
   }
-  if(checks){ctx.fillStyle='#d3cfc5';ctx.fill(seams)}
+  if(checks){ctx.fillStyle=slabs?'#d3cfc5':'#d5c6af';ctx.fill(seams)}
   return walks;
 }
 
@@ -238,7 +254,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#958c89';ctx.stroke();ctx.restore();
     }
     const slabs=citySlabs(frameInfo,x+size/2,z+size/2);
-    const parallel=slabs?joinSidewalks(ctx,strokes,streetIndex()):null;
+    const parallel=!frameInfo.home&&strokes.has(2.3)?joinSidewalks(ctx,strokes,streetIndex(),slabs,pavingBase):null;
     function stroke(w,d,color,walk=false){
       const groups=new Map();
       for(const s of strokes.get(w)){

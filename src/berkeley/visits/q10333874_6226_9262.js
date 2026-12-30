@@ -105,7 +105,7 @@ function visit(rim,world,local,yaw,rear){
   const pieces=[],blocks=[],panes=[],seats=[],lamps=[],rails=[]
   const put=(x,z,y,w,d,h,col,a=0)=>pieces.push({x,z,y,w,d,h,col,a})
   function sheet(code,y){
-    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:8,estimated:true,partial:true,y,
+    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:11,estimated:true,partial:true,y,
       source,rooms:[],features:[],doors:[],links:[],footprints:[],furniture:[],mapOrigin:'generated-collision'}
   }
   const g=sheet('0',0),f=sheet('1',rise),plans=[g,f]
@@ -371,12 +371,69 @@ function visit(rim,world,local,yaw,rear){
       }
     }
   }
+  // Visitor narrative pp.35–37, 67–68. East return beside the garden.
+  // All positions on the existing piazza axis, relative to the lobby datum.
+  const startRamp=-112,endRamp=-184,inside=10.5,rampX=(inside+side)/2
+  const rampH=z=>show*(startRamp-z)/(startRamp-endRamp)
+  const onRamp=(x,z)=>x>=inside&&x<=side&&z<=startRamp&&z>=endRamp
+  const eastDoors=[[-151.5,'Saída leste'],[-179.5,'Casa do Saulo']].map(([z,name],i)=>{
+    const [u,v]=world(side,z),key=id+'-east-'+i
+    g.doorIds[g.doors.length]=key
+    g.doors.push([side,z,0,3.2])
+    g.features.push({id:key,name,kind:'exit',x:side-.55,z,publicEntry:true,outdoors:true,to:[]})
+    return {x:u,z:v,id:key,floorId:'0',length:3.2,normal:yaw+Math.PI/2,primary:false}
+  })
+  for(const L of [g,expo]){
+    const up=L===g
+    L.features.push({id:id+'-ramp-'+L.id,connectionId:id+'-ramp',kind:'stairs',
+      x:rampX,z:up?startRamp+.8:endRamp-.8,name:'Rampa leste',to:[up?'2':'0']})
+    L.doors.push([rampX,up?startRamp:endRamp,side-inside-.36,0])
+  }
+  // Floor plates stop at the slot. Both runs remain connected at their ends.
+  rect(expo,inside,(startRamp+endRamp)/2,.14,startRamp-endRamp)
+  rect(g,inside,-127,.14,30)
+  fixed(inside,-127,show/2,.14,30,show,white)
+  // Close the low wedge below the slope, preserving the lateral crossing
+  // at -143. The top of this return meets only the ramp underside.
+  const wedge=rampH(-142)-.21
+  screen(g,rampX,-142,3.5,.12,wedge)
+  g.doors.push([inside,-143,0,1.78])
+  g.features.push({id:id+'-return',kind:'service',name:'Devolução do cartão',x:11.48,z:-149,to:[]})
+  casework(g,10.96,-149,.62,.62,1.13,metal)
+  put(10.96,-148.68,.95,.36,.02,.06,'#233846')
+  screen(expo,inside,-148,.14,72,1.13)
+  screen(expo,rampX,startRamp,side-inside,.14,1.13)
+  put(inside,-148,show+1.14,.16,72,.04,metal)
+  for(let j=0;j<72;j++){
+    const z=startRamp-j-.5,h=rampH(z)
+    // Segment rails kept below the exhibition floor guard.
+    fixed(inside+.13,z,h+.53,.09,1,1.06,white)
+    put(inside+.13,z,h+1.07,.11,1,.04,metal)
+    if(j%4===0)rect(expo,rampX,z,side-inside,.045,'step')
+  }
   const stages=[['Auditório',-77],['Exposição temporária',-108],['Oficinas',-128],
     ['Laboratório',-146],['Restaurante',rear]]
   let edge=-52
   for(const [label,end] of stages){
-    cross(g,edge,2,5.66)
-    zone(g,label,-14,end,28,edge-end)
+    if(edge===-128){
+      screen(g,-8,edge,12,.18,5.66)
+      screen(g,6.25,edge,8.5,.18,5.66)
+      g.doors.push([0,edge,4,0])
+    }else if(edge===-146){
+      // End the museum in the exit passage and enter the dining room outside.
+      screen(g,-1.75,edge,24.5,.18,5.66)
+      screen(g,inside,-153,.14,18,5.66)
+      screen(g,rampX,-162,3.5,.14,3.1)
+    }else cross(g,edge,2,5.66)
+    zone(g,label==='Restaurante'?'Casa do Saulo':label,-14,end,28,edge-end)
+    if(label==='Laboratório'){
+      g.rooms.at(-1).visitRings=[[[-14,-128],[inside,-128],[inside,-142],[side,-142],[side,-146],[-14,-146]]]
+    }
+    if(label==='Restaurante'){
+      g.rooms.at(-1).visitRings=[[[-14,rear],[side,rear],[side,-162],[inside,-162],[inside,-146],[-14,-146]]]
+      g.rooms.at(-1).labelAt=[0,-166]
+      zone(g,'Corredor leste',inside,-162,3.5,16,'hall')
+    }
     for(const k of signs){
       if(label==='Auditório'||label==='Restaurante'){
         if(label==='Auditório'){
@@ -399,7 +456,12 @@ function visit(rim,world,local,yaw,rear){
   const lifts=signs.map(k=>({x:k*11.55,z:-88,stops:[g,mezz,expo,tech]}))
   for(const L of [mezz,expo,tech]){
     const start=L===expo?lip:-80,end=L===expo?rear:-99
-    slabAt(L,-side,side,-86.7,start);slabAt(L,-side,side,end,-89.3)
+    slabAt(L,-side,side,-86.7,start)
+    if(L===expo){
+      slabAt(L,-side,side,startRamp,-89.3)
+      slabAt(L,-side,inside,endRamp,startRamp)
+      slabAt(L,-side,side,end,endRamp)
+    }else slabAt(L,-side,side,end,-89.3)
     for(const [a,b] of [[-14,-12.85],[-10.25,10.25],[12.85,14]])slabAt(L,a,b,-89.3,-86.7)
     if(L!==expo){
       // Transverse service galleries in the interval before Terra.
@@ -470,21 +532,217 @@ function visit(rim,world,local,yaw,rear){
   marker('Nós',0,-180,'Que escolha você pode fazer hoje para mudar o futuro da sua cidade?')
   for(const k of signs)casework(expo,k*4,-180,1.1,1.1,1.24,wood)
   zone(expo,'Belvedere',-side,rear,2*side,-188-rear)
+  // Visitor narrative, pp.37,41. One continuous west gallery. The path
+  // steps around the west lift rather than running through the car.
+  const timeName='Galeria do Tempo'
+  const timeRing=[[-14,-49],[-9,-49],[-9,-80],[-7.6,-80],[-7.6,-95],
+    [-9,-95],[-9,-186],[-14,-186],[-14,-89.3],[-10.25,-89.3],
+    [-10.25,-86.7],[-14,-86.7]]
+  const inTime=(x,z)=>z<=-49&&z>=-186&&x>=-14&&x<=(z<=-80&&z>=-95?-7.6:-9)&&
+    !(z>=-89.3&&z<=-86.7&&x<=-10.25)
+  zone(expo,timeName,-14,-186,6.4,137,'hall')
+  expo.rooms.at(-1).visitRings=[timeRing]
+  expo.rooms.at(-1).labelAt=[-11.35,-100]
+  // Trim neighboring display footprints at the shared circulation line.
+  for(const r of expo.rooms)if(r.x===-10&&r.w===20){
+    r.x=-9;r.w=19
+  }
+  // Museum visitor guide pp37–41: west Lounge before the time gallery.
+  // Keep the stair approach and the route west from Cosmos open.
+  const loungeEdge=-3.45
+  zone(expo,'Lounge',-side,-49,side+loungeEdge,lip+49,'hall')
+  expo.rooms.at(-1).labelAt=[-5.15,-45.4]
   zone(expo,'Galeria',-side,rear,28,lip-rear,'hall')
+  expo.rooms.at(-1).visitRings=[[[loungeEdge,lip],[side,lip],[side,rear],[-side,rear],
+    [-side,-186],[-9,-186],[-9,-95],[-7.6,-95],[-7.6,-80],[-9,-80],[-9,-49],[loungeEdge,-49]]]
   expo.rooms.at(-1).labelAt=[0,-46]
+  // Align three daylight runs to the retained 7 m facade bays.
+  const timeRuns=[-60.5,-116.5,-158.5],timeWindows=[]
   for(const k of signs)for(let z=-48;z>rear;z-=12){
     const y=z<=-80&&z>=-99?9.45:13.5
     lamps.push([k*9,y,z])
   }
   for(const L of [mezz,tech])for(const k of signs)lamps.push([k*5,L.y+2.5,-90])
   for(const k of signs){
-    wall(k*side,(rear+back)/2,.24,back-rear,14)
-    wall(k*side*.5,rear,side,.22,show)
+    if(k<0){
+      let end=-50
+      const low=show+.72,high=show+5.7
+      // Extend the 7 m west glazing module to the next pier. The shared
+      // jamb at -50 is already drawn by the first Galeria do Tempo run.
+      wall(-side,-41,.24,4,14)
+      wall(-side,-46.5,.24,7,low)
+      fixed(-side,-46.5,(high+14)/2,.24,7,14-high,white)
+      fixed(-side,-46.5,(low+high)/2,.12,7,high-low,null)
+      timeWindows.push({z:-46.5,y:(low+high)/2,h:high-low})
+      put(-side,-46.5,(low+high)/2,.14,.058,high-low,metal)
+      put(-side,-43,(low+high)/2,.2,.14,high-low,white)
+      for(const h of [low,high])put(-side,-46.5,h,.31,7,.085,metal)
+      for(const z of timeRuns){
+        const a=z+10.5,b=z-10.5
+        if(end>a)wall(-side,(end+a)/2,.24,end-a,14)
+        wall(-side,z,.24,21,low)
+        fixed(-side,z,(high+14)/2,.24,21,14-high,white)
+        // One plane per bay, single continuous glass contact and reveal.
+        fixed(-side,z,(low+high)/2,.12,21,high-low,null)
+        for(const j of [-1,0,1]){
+          timeWindows.push({z:z+j*7,y:(low+high)/2,h:high-low})
+          put(-side,z+j*7,(low+high)/2,.14,.058,high-low,metal)
+        }
+        for(const j of [-1.5,-.5,.5,1.5])put(-side,z+j*7,(low+high)/2,.2,.14,high-low,white)
+        for(const h of [low,high])put(-side,z,h,.31,21,.085,metal)
+        end=b
+      }
+      wall(-side,(end+rear)/2,.24,end-rear,14)
+    }
+    else{
+      // Shift the wall off both clear spans; under-ramp headroom at
+      // the closer jamb is over 2.9 m. Open passages, no swinging leaves.
+      for(const [a,b] of [[rear,-181.1],[-177.9,-153.1],[-149.9,back]])
+        screen(g,side,(a+b)/2,.24,b-a,5.66)
+      fixed(side,(rear+back)/2,9.96,.24,back-rear,8.08,white)
+      for(const z of [-151.5,-179.5]){
+        fixed(side,z,4.23,.24,3.2,2.86,white)
+        for(const j of signs)put(side,z+j*1.655,1.4,.38,.11,2.8,metal)
+        put(side,z,2.84,.38,3.42,.08,metal)
+        put(side,z,.006,.49,3.2,.012,metal)
+        put(side+.185,z,2.83,.03,3.14,.036,LANTERN)
+        lamps.push([12.24,2.61,z])
+      }
+    }
+    // Rear dining windows under the existing lookout.
+    fixed(k*7,rear,.28,14,.22,.56,white)
+    fixed(k*7,rear,5.1,14,.22,1.12,white)
+    fixed(k*7,rear,2.55,14,.09,3.98,null)
+    panes.push({x:k*7,z:rear,y:2.55,w:14,h:3.98})
+    g.glazingLines.push([k<0?-14:0,rear,k<0?0:14,rear])
     fixed(k*side*.5,rear,show+3.98,side,.1,7.96,null)
     pane(k*side*.5,rear,show+3.98,side,7.96)
   }
-  expo.glazingLines=[[-side,rear,side,rear]]
+  for(let x=-14;x<=14;x+=2)put(x,rear,2.55,.085,.18,3.98,metal)
+  // Bay-facing dining: keep a central sightline and an aisle behind
+  // each seat. Place settings are original, built from the same table axes.
+  const settings=[]
+  for(const k of signs)for(const dz of [5,11,17]){
+    const x=k*5,z=rear+dz
+    seats.push([x,z+1.88,Math.PI])
+    fixed(x,z+1.88,.26,2.78,.64,.52,null)
+    g.furniture.push([x,z+1.88,2.78,.64])
+    for(const j of signs)put(x+j, z+1.88,.225,.15,.54,.45,metal)
+    for(let j=-2;j<=2;j++)put(x,z+1.88+.13*j,.485,2.78,.12,.07,wood)
+    fixed(x,z,.395,2.45,.88,.79,null)
+    g.furniture.push([x,z,2.45,.88])
+    put(x,z,.74,2.45,.88,.1,wood)
+    for(const j of signs){
+      put(x+j*.91,z,.345,.09,.68,.69,metal)
+      settings.push([x+j*.64,z+.09])
+    }
+    lamps.push([x,3.13,z])
+    put(x,z,4.43,.024,.024,2.46,metal)
+  }
+  // End-of-gallery tactile model and an east return marker.
+  const reliefZ=rear+7
+  casework(expo,-5,reliefZ,3.8,2.16,.81,wood)
+  put(-5,reliefZ,show+.823,3.72,2.1,.026,'#327c94')
+  for(let j=0;j<18;j++){
+    const x=-6.7+j*.2
+    for(const k of signs){
+      const d=.16+.27*(1+Math.sin(.71*j+k))*.5
+      put(x,reliefZ+k*(1.02-d*.5),show+.88,.198,d,.088,stone)
+    }
+  }
+  marker('Baía em Movimento',-5,reliefZ+1.84,'A água doce dos rios encontra o mar na Baía de Guanabara. Procure a passagem entre a baía e o oceano e observe as ilhas pela janela.')
+  for(const z of [-110,-121,-132]){
+    casework(expo,8.15,z,1.12,3,.86,wood)
+    for(let j=-2;j<=2;j++)put(8.15,z+j*.42,show+.98,.62-.13*Math.abs(j),.35,.24,white)
+  }
+  marker('Galeria das Formas',7,-121,'As maquetes convidam a explorar com as mãos as formas da exposição. Para chegar à horta, siga até a rampa junto ao Belvedere.')
+  expo.glazingLines=[[-side,rear,side,rear],[-side,-50,-side,-43],...timeRuns.map(z=>[-side,z-10.5,-side,z+10.5])]
   for(let x=-14;x<=14;x+=2)put(x,rear,show+4,.09,.18,8,white)
+  // Galeria do Tempo, west side, one linked narrative from Cosmos to Nós.
+  // Grouping of the final two subjects on one table is interpretive.
+  const timeX=-11.22,timePanels=[]
+  const timeline=[
+    [
+      ['Matéria','Estrelas','A luz que chega de uma estrela distante partiu há muito tempo. Ao olhar para longe, também olhamos para o passado.'],
+      ['Matéria','Elementos','O carbono se forma no interior de estrelas. Parte desse material volta ao espaço, onde pode compor novas estrelas e planetas.']
+    ],[
+      ['Vida','Oceanos','A vida microscópica já existia muito antes dos grandes animais. Nos oceanos, organismos minúsculos ainda sustentam cadeias alimentares.'],
+      ['Vida','Fotossíntese','Ao usar a luz para produzir alimento, as cianobactérias liberaram oxigênio. Com o tempo, a composição da atmosfera mudou.']
+    ],[
+      ['Pensamento','Memória','Desenhos, histórias e escrita guardam experiências além da vida de quem as criou. Que lembrança da sua cidade você deixaria para outra geração?'],
+      ['Futuro distante','A próxima paisagem','Em milhões de anos, o movimento das placas muda a posição dos continentes. Imagine onde ficaria a costa que vemos pela janela.']
+    ]
+  ]
+  for(const [i,centre] of timeRuns.entries()){
+    const z=centre+1.5,length=i===0?12:14,w=1.08
+    const tone=['#256282','#337361','#995132'][i]
+    fixed(timeX,z,show+.47,w,length,.94,null)
+    expo.furniture.push([timeX,z,w,length])
+    put(timeX,z,show+.08,.68,length-.44,.16,metal)
+    put(timeX,z,show+.45,.61,length-.53,.58,white)
+    put(timeX,z,show+.78,.94,length-.12,.08,tone)
+    put(timeX,z,show+.873,w,length,.106,white)
+    for(const [j,[topic,title,story]] of timeline[i].entries()){
+      const v=z+(j===0?1:-1)*length/4
+      timePanels.push({i,j,v,topic,title,tone,len:length/2-.085})
+      const label=i===2?topic:topic+' · '+title
+      marker(label,timeX+1.32,v,story)
+      exhibits.at(-1).counter=true
+      put(timeX+.545,v,show+.853,.01,length/2-.12,.038,LANTERN)
+    }
+    // Paired ceiling drops and a diffusing strip above the reading surface.
+    const rail=show+3.02
+    for(const k of signs)put(timeX,z+k*(length/2-.94),(14+rail)/2,.025,.025,14-rail,metal)
+    put(timeX,z,rail,.17,length-1.4,.09,metal)
+    put(timeX,z,rail-.055,.14,length-1.46,.02,LANTERN)
+    // Recess the resting point longitudinally beyond the display ends.
+    const seatZ=centre-8.5
+    seats.push([timeX,seatZ,-Math.PI/2,show])
+    expo.furniture.push([timeX,seatZ,.64,2.78])
+    fixed(timeX,seatZ,show+.26,.64,2.78,.52,null)
+    for(const k of signs)put(timeX,seatZ+k*1.02,show+.22,.54,.17,.44,white)
+    for(let t=-2;t<=2;t++)put(timeX+t*.13,seatZ,show+.48,.12,2.78,.08,wood)
+  }
+  // Original interpretive study of the changing waterfront. No borrowed
+  // photos, film or permanent attribution to a temporary exhibition.
+  const projectionX=-7.1,projectionZ=-42.04,seatZ=-47.67
+  const chapters=[
+    ['Perimetral','Antes da reurbanização, o elevado da Perimetral separava a cidade do cais. Veja como a faixa de concreto corta a paisagem.'],
+    ['Praça Mauá','Sem o elevado, a praça se abre para a água. Encontre o píer onde foi construído o Museu do Amanhã.'],
+    ['Orla','Imagine o caminho de quem chega a pé ou de bicicleta. Onde você pararia para descansar junto à baía?']
+  ]
+  let chapter=0
+  marker('Porto em transformação',projectionX,-43.65,chapters[0][1])
+  exhibits.at(-1).panorama=true
+  screen(expo,projectionX,projectionZ,5.84,.22,3.54,dark)
+  for(const j of signs){
+    put(projectionX+j*2.875,projectionZ-.116,show+1.77,.065,.012,3.54,metal)
+    put(projectionX+j*2.45,projectionZ,show+3.87,.06,.085,.66,metal)
+  }
+  put(projectionX,projectionZ,show+4.22,5.52,.13,.08,metal)
+  put(projectionX,projectionZ-.055,show+4.164,5.35,.065,.025,LANTERN)
+  // Slatted bench and stone supports share the standard seating transform.
+  fixed(projectionX,seatZ,show+.26,2.78,.64,.52,null)
+  seats.push([projectionX,seatZ,0,show])
+  expo.furniture.push([projectionX,seatZ,2.78,.64])
+  for(const j of signs)put(projectionX+j*1.07,seatZ,show+.21,.15,.51,.42,stone)
+  put(projectionX,seatZ,show+.44,2.76,.57,.04,metal)
+  for(let j=-2;j<=2;j++)put(projectionX,seatZ+j*.13,show+.49,2.78,.118,.06,wood)
+  // Small relief of the pier next to the window. Read from the inner aisle.
+  const reliefX=-12.43,pierZ=-46.15
+  fixed(reliefX,pierZ,show+.54,1.03,2.96,1.08,null)
+  expo.furniture.push([reliefX,pierZ,1.03,2.96])
+  put(reliefX,pierZ,show+.39,.76,2.68,.78,white)
+  put(reliefX,pierZ,show+.815,1.03,2.96,.07,metal)
+  put(reliefX,pierZ,show+.862,.99,2.92,.024,'#33758a')
+  put(reliefX,pierZ+1.2,show+.898,.99,.52,.048,stone)
+  put(reliefX,pierZ-.12,show+.898,.39,2.12,.048,stone)
+  for(let j=-10;j<=10;j++){
+    const q=1-(j/11)**2
+    put(reliefX,pierZ+j*.112-.12,show+.922+.075*q,.55*q,.091,.15*q,white)
+  }
+  marker('Píer Mauá',-11.24,pierZ,'A cobertura se prolonga além das paredes do museu. Na maquete, siga as nervuras brancas da praça até a ponta do píer.')
+  exhibits.at(-1).pierModel=true
   // Stacked four-panel gates. One car and one set of walls per well.
   for(const lift of lifts){
     const {x,z,stops}=lift
@@ -568,7 +826,12 @@ function visit(rim,world,local,yaw,rear){
 
   for(const k of signs)for(let z=-43;z>rear;z-=7){
     put(k*(side+.16),z,7,.36,.46,14,white)
-    put(k*(side+.14),z,7,.04,6.4,9,metal)
+    if(k<0&&(z===-43||timeRuns.some(c=>Math.abs(z-c)<=10.51))){
+      put(-side-.14,z,4.42,.04,6.4,3.84,metal)
+      continue
+    }
+    if(k<0||z> -147||z< -185)put(k*(side+.14),z,7,.04,6.4,9,metal)
+    else put(k*(side+.14),z,8,.04,6.4,7,metal)
   }
   for(const [start,end] of [[0,-46],[-72,rear]])fixed(0,(start+end)/2,14.1,2*side,start-end,.2,white)
   for(const k of signs)fixed(k*11,-59,14.1,6,26,.2,white)
@@ -613,6 +876,7 @@ function visit(rim,world,local,yaw,rear){
     if(!p||player.ride||player.climb?.on||player.seat)return
     const [x,z]=local(p.x-m.offset.x,p.z-m.offset.z)
     const h=p.y-m.datum
+    if(eastPath(x,z)&&player.grounded&&x<=20&&z>=-185&&z<=-146&&Math.abs(h)<.065)return {}
     if(z<rear||z>0||Math.abs(x)>side)return
     for(const l of lifts){
       if(Math.abs(x-l.x)>=1.2||Math.abs(z-l.z)>=1.2)continue
@@ -633,6 +897,7 @@ function visit(rim,world,local,yaw,rear){
     if(owner)removeOwner(owner)
     retired=null
     owner=m;ground=m.ground;offset=m.offset;base=m.base
+    m.paintPort?.(chapter)
     heights.clear();last=performance.now()
     if(supported){
       const dy=m.datum-prev.datum
@@ -743,6 +1008,27 @@ function visit(rim,world,local,yaw,rear){
       const p=G.player.pos
       it.y=y+show;it.prompt='Examinar'
       if(Math.abs(p.y-it.y)>.45||Math.hypot(p.x-it.x,p.z-it.z)>2||G.player.seat)return false
+      if(e.panorama||e.pierModel){
+        const [u,v]=local(p.x-offset.x,p.z-offset.z)
+        if(v<=-49||v>=lip||u>loungeEdge||u<=-side||!valid(owner))return false
+        if(e.pierModel&&u<reliefX+.515)return false
+        if(e.panorama){
+          if(v>projectionZ-.52||!owner.paintPort)return false
+          it.prompt='Mudar a vista'
+          if(!use)return true
+          const next=(chapter+1)%chapters.length
+          DIALOGUES[e.code]={indoorView:true,lines:[[e.label,chapters[next][1]]]}
+          if(!G.sys.quests.startDialogue(e.code))return false
+          chapter=next
+          owner.paintPort(chapter)
+          return true
+        }
+      }
+      if(e.counter){
+        const [u,v]=local(p.x-offset.x,p.z-offset.z)
+        if(u<timeX+.55||!inTime(u,v))return false
+        it.prompt='Ler'
+      }
       if(!use)return true
       DIALOGUES[e.code]={indoorView:true,lines:[[e.label,e.text]]}
       return !!G.sys.quests.startDialogue(e.code)
@@ -824,6 +1110,45 @@ function visit(rim,world,local,yaw,rear){
       sync(l)
     }
   }
+  // 2024 visitor guide p35: seasonal raised beds, timber tables and benches.
+  // Keep x=15..17 clear throughout. Only the outside rim tapers to the pier.
+  const eastPath=(x,z)=>x>=side&&x<=22&&z>=-187&&z<=-144
+  function pierVertex(x,z,y,soil){
+    const u=Math.min(1,Math.max(0,(x-20)/2,(-185-z)/2,(z+146)/2))
+    if(!u||x===side)return y
+    const h=soil(...world(x,z))
+    return Number.isFinite(h)?y+(h-y)*u:y
+  }
+  function pierAt(x,z){
+    const i=Math.min(21,Math.floor(x)),j=Math.min(-145,Math.floor(z))
+    const h=(a,b)=>pierVertex(a,b,base,ground)
+    const u=x-i,v=z-j,a=h(i,j),c=h(i+1,j+1)
+    return v>=u?(1-v)*a+(v-u)*h(i,j+1)+u*c:(1-u)*a+(u-v)*h(i+1,j)+v*c
+  }
+  const herbs=[]
+  for(const z of [-149,-157,-171,-182]){
+    fixed(19,z,.27,1.64,4,.54,null)
+    put(19,z,.24,1.54,3.9,.48,'#574535')
+    for(const k of signs){
+      put(19+k*.79,z,.27,.06,4,.54,wood)
+      put(19,z+k*1.97,.27,1.52,.06,.54,wood)
+    }
+    for(let i=0;i<9;i++)for(let j=-1;j<=1;j++)
+      herbs.push([19+j*.47,z+(i-4)*.425,.19+.09*Math.cos(i*5+j)])
+  }
+  for(const z of [-162,-166]){
+    seats.push([19,z,-Math.PI/2])
+    fixed(19,z,.26,.64,2.78,.52,null)
+    fixed(17.22,z,.39,.76,2.72,.78,null)
+    for(const k of signs){
+      put(19,z+k*1.08,.22,.56,.12,.44,metal)
+      put(17.22,z+k*1.08,.35,.64,.12,.70,metal)
+    }
+    for(let i=-2;i<=2;i++){
+      put(19+i*.13,z,.48,.12,2.78,.08,wood)
+      put(17.22+i*.15,z,.74,.14,2.72,.08,wood)
+    }
+  }
   const apron=14
   // Shared finish at the glass and apron. Follow district.quad's a-c
   // diagonal on the plaza, including the final row meeting raw grade.
@@ -859,6 +1184,10 @@ function visit(rim,world,local,yaw,rear){
   const low=blocks.filter(p=>!p.stair&&p.y-p.h/2<1.85)
   function galleryHeight(x,z,h){
     for(const l of lifts)if(Math.abs(x-l.x)<1.2&&Math.abs(z-l.z)<1.2)return Math.abs(h-l.y)<1.2?l.y:undefined
+    if(onRamp(x,z)){
+      const hRamp=rampH(z)
+      return z> -142||h>hRamp-1? hRamp:0
+    }
     if(z>lip){
       if(h<rise-.42)return 0
       if(Math.abs(x)<=2.1)return rise+Math.min(7,1+Math.floor((back-z)/run))*.16
@@ -920,6 +1249,7 @@ function visit(rim,world,local,yaw,rear){
         color:'#fff1da',control:'always',groupId:id}}))],
     paved(px,pz,pad=0){
       const [x,z]=local(px,pz)
+      if(x>=side-pad&&x<=22+pad&&z>=-187-pad&&z<=-144+pad)return true
       return Math.abs(x)<=side+pad&&z>=rear-pad&&z<=apron+pad
     },
     blockedAt(px,pz){
@@ -932,6 +1262,7 @@ function visit(rim,world,local,yaw,rear){
     walkAt(px,pz){
       if(base==null||!valid(owner))return
       const [x,z]=local(px,pz)
+      if(eastPath(x,z))return pierAt(x,z)
       if(Math.abs(x)>side||z<rear||z>apron)return
       tick()
       // Solid risers have no lower passage. Two treads per frame used to
@@ -950,6 +1281,8 @@ function visit(rim,world,local,yaw,rear){
       const [x,z]=local(px,pz),feet=y+ground(ox,oz)-base
       if(z>=0||z<rear||Math.abs(x)>side||feet<-.32||feet>tech.y+3)return
       if(z<back){
+        if(onRamp(x,z)&&Math.abs(feet-rampH(z))<.85)
+          return {name,plans,id:feet>show/2?'2':'0',x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true,room:'Rampa leste'}
         const inCar=lifts.some(l=>Math.abs(x-l.x)<1.2&&Math.abs(z-l.z)<1.2)
         const L=inCar?lifts[0].stops.reduce((a,b)=>Math.abs(feet-b.y)<Math.abs(feet-a.y)?b:a):
           feet>=tech.y-.2&&z<=-80&&z>=-99?tech:feet>=show-.11?expo:feet>=rise-.2&&z>lip?f:
@@ -957,7 +1290,7 @@ function visit(rim,world,local,yaw,rear){
         const room=L.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d&&
           (r.name!=='Cosmos'||(x/rx)**2+((z-cz)/rz)**2<=1))
         return {name,plans,id:L.id,x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true,
-          room:inCar?'Elevador':L===f?'Escada':L===g&&z<=-42&&z>=-50&&Math.abs(x)>6?(x<0?'Produção':'Sanitários'):room?.name||L.floorLabel}
+          room:L===expo&&inTime(x,z)?timeName:L===g&&x>inside&&z< -146&&z> -162?'Corredor leste':inCar?'Elevador':L===f?'Escada':L===g&&z<=-42&&z>=-50&&Math.abs(x)>6?(x<0?'Produção':'Sanitários'):room?.name||L.floorLabel}
       }
       const h=tread(x,z)
       if(h!=null&&Math.abs(feet-h)>.6)return
@@ -981,6 +1314,10 @@ function visit(rim,world,local,yaw,rear){
         const h=ground(...world(2*i,back+(rear-back)*j/rows))
         if(Number.isFinite(h))high=Math.max(high,h)
       }
+      for(let i=15;i<=20;i++)for(let j=-185;j<=-146;j++){
+        const h=ground(...world(i,j))
+        if(Number.isFinite(h))high=Math.max(h,high)
+      }
       const base=high+.09
       roofData.set(b,base)
       if(!ctx.store)return
@@ -1002,6 +1339,9 @@ function visit(rim,world,local,yaw,rear){
         ctx.store.add(ctx.solid(u+offset.x,v+offset.z,p.w/2,p.d/2,yaw+(p.a||0),
           y-p.h/2,y+p.h/2,p.stair?'smooth':'wall',p.stair?{stair:true,noGrip:true}:null))
       }
+      const [ru,rv]=world(rampX,(startRamp+endRamp)/2)
+      ctx.store.add(ctx.solid(ru+offset.x,rv+offset.z,(side-inside)/2,36,yaw,
+        base+offset.y-.2,base+offset.y+show,'smooth',{tilt:-show,thick:.2,stair:true,noGrip:true}))
       // Dynamic references are published only on verified scene attachment.
     },
     drawElevation(b,{i,box,quad,T,parent}){
@@ -1009,7 +1349,7 @@ function visit(rim,world,local,yaw,rear){
       const m=pending.get(parent)
       const y0=m?.base??roofData.get(b)??b.base,cache=new Map()
       const offset=m?.offset,ground=m?.ground
-      b.doors.push({...door,y:y0})
+      b.doors.push({...door,y:y0},...eastDoors.map(d=>({...d,y:y0})))
       for(const p of pieces){
         const [u,v]=world(p.x,p.z)
         box(u,y0+p.y,v,p.w,p.h,p.d,yaw+p.a,p.col)
@@ -1026,6 +1366,20 @@ function visit(rim,world,local,yaw,rear){
       for(let i=-side;i<side;i++){
         const j=Math.ceil(rear)
         if(j>rear)quad(tile(i,rear),tile(i,j),tile(i+1,j),tile(i+1,rear),stone)
+      }
+      for(const h of [0,-.2]){
+        quad(pt(inside,h,startRamp),pt(inside,show+h,endRamp),pt(side,show+h,endRamp),pt(side,h,startRamp),stone)
+      }
+      for(const x of [inside,side])quad(pt(x,0,startRamp),pt(x,-.2,startRamp),pt(x,show-.2,endRamp),pt(x,show,endRamp),white)
+      for(let j=1;j<72;j++){
+        const z=startRamp-j
+        quad(pt(inside+.2,rampH(z)+.005,z),pt(inside+.2,rampH(z-.025)+.005,z-.025),
+          pt(side,rampH(z-.025)+.005,z-.025),pt(side,rampH(z)+.005,z),metal)
+      }
+      const pier=(x,z)=>pt(x,ground?pierVertex(x,z,y0,ground)-y0:0,z)
+      for(let x=14;x<22;x++)for(let z=-187;z< -144;z++){
+        const tint=x===15?'#c7bca2':(x+z)%2?'#e5e0d5':'#dcd8cd'
+        quad(pier(x,z),pier(x,z+1),pier(x+1,z+1),pier(x+1,z),tint)
       }
       // Taper measured along the two OSM edges. Ridge is lifted above the hall.
       const levels=[...new Set(rim.map(p=>p[1]))].sort((a,b)=>a-b)
@@ -1059,12 +1413,146 @@ function visit(rim,world,local,yaw,rear){
         group.add(mesh)
       }
       for(const p of panes)panel(root,p.x,p.y,p.z,p.w,p.h)
+      for(const p of timeWindows){
+        const opening=new T.Mesh(plane,glass)
+        opening.rotation.y=Math.PI/2
+        opening.position.set(-side,p.y,p.z)
+        opening.scale.set(6.86,p.h,1)
+        opening.userData.glass=true
+        root.add(opening)
+      }
       for(const z of windows){
         const pane=new T.Mesh(plane,glass)
         pane.rotation.y=-Math.PI/2
         pane.position.set(hall,1.55,z)
         pane.scale.set(3.48,2.94,1)
         root.add(pane)
+      }
+      // One texture per bake. Paint only when the selected view changes.
+      const port=document.createElement('canvas')
+      port.width=1536;port.height=768
+      const brush=port.getContext('2d')
+      const viewMap=new T.CanvasTexture(port)
+      viewMap.colorSpace=T.SRGBColorSpace
+      const view=new T.Mesh(plane,new T.MeshBasicMaterial({map:viewMap,toneMapped:false}))
+      view.rotation.y=Math.PI;view.scale.set(5.54,2.77,1)
+      view.position.set(projectionX,show+1.91,projectionZ-.115);root.add(view)
+      const wash=new T.PointLight(0x87cbe0,15,5.4,2)
+      wash.position.set(projectionX,show+2.05,projectionZ-.62);root.add(wash)
+      const spot=new T.PointLight(0xffe6b4,9,3.8,2)
+      spot.position.set(reliefX,show+2.76,pierZ);root.add(spot)
+      let painted=-1
+      function paintPort(i){
+        if(painted===i)return
+        painted=i
+        const c=brush
+        const sky=c.createLinearGradient(0,0,0,420)
+        sky.addColorStop(0,['#213e54','#267ba0','#304376'][i])
+        sky.addColorStop(1,['#d1c9ac','#ffe3a3','#fa9666'][i])
+        c.fillStyle=sky;c.fillRect(0,0,1536,768)
+        const disk=(x,y,r,color)=>{
+          c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+        }
+        disk(1150,160+i*39,72,'#ffe8a8')
+        for(let n=0;n<3;n++){
+          c.fillStyle=['#8fa9ad','#577989','#295262'][n]
+          c.beginPath();c.moveTo(0,420)
+          for(let x=0;x<=1536;x+=4){
+            const y=277+n*47+32*Math.sin(x/91+n)+20*Math.sin(x/45+n)-104*Math.exp(-(((x-955)/85)**2))
+            c.lineTo(x,y)
+          }
+          c.lineTo(1536,420);c.fill()
+        }
+        c.fillStyle=['#447082','#278da0','#305979'][i];c.fillRect(0,403,1536,365)
+        for(let n=0;n<670;n++){
+          const x=(n*919)%1536,y=408+(n*173)%359
+          c.fillStyle=Math.abs(x-1150)<120?'#ffdf9066':'#c1efec55'
+          c.fillRect(x,y,7+n%35,1+n%3)
+        }
+        const polygon=(color,...points)=>{
+          c.beginPath();c.fillStyle=color
+          for(const [x,y] of points)c.lineTo(x,y)
+          c.closePath();c.fill()
+        }
+        polygon('#d7b685',[0,415],[480,447],[865,768],[0,768])
+        polygon('#95876e',[419,473],[1272,487],[1172,525],[491,529])
+        for(let n=0;n<18;n++){
+          const x=n*26,h=42+n*57%123
+          c.fillStyle=n%3?'#b07955':'#fff0c1';c.fillRect(x,440-h,24,h)
+          c.fillStyle='#3e5157'
+          for(let j=12;j<h;j+=18)c.fillRect(x+5,440-j,11,6)
+        }
+        if(i===0){
+          for(let n=0;n<6;n++){
+            c.fillStyle='#515861';c.fillRect(80+n*140,455+n*26,32,78+n*12)
+          }
+          polygon('#303d4b',[0,383],[955,546],[955,609],[0,452])
+          polygon('#a9a296',[0,373],[955,536],[955,546],[0,383])
+        }else{
+          polygon('#e1eee8',[430,481],[589,407],[1070,418],[1236,492])
+          for(let n=0;n<42;n++){
+            const x=403+20*n,h=104*Math.sin(Math.PI*n/42)
+            polygon('#fffce9',[x,444],[x+14,444],[x+66,437-h],[x+58,437-h])
+            polygon('#4c808a',[x+112,468],[x+119,468],[x+91,443])
+          }
+          if(i===2){
+            polygon('#ad5639',[0,534],[492,512],[722,768],[644,768],[470,544],[0,581])
+            for(let j=0;j<8;j++){
+              const x=52+j*65,y=639+j%3*36
+              c.fillStyle='#23434d';c.fillRect(x-3,y,7,37)
+              disk(x,y-7,8,'#23434d');disk(x+23,y+17,14,'#417867')
+            }
+          }
+        }
+        c.fillStyle='#102738';c.fillRect(0,0,710,100)
+        c.fillStyle='#f9f0d1';c.font='bold 42px sans-serif'
+        c.fillText('0'+(i+1)+'   /   '+chapters[i][0],38,66,630)
+        wash.color.setHex([0x87cbe0,0x97e4db,0xffb184][i])
+        viewMap.needsUpdate=true
+      }
+      paintPort(chapter)
+      if(m)m.paintPort=paintPort
+      parent.addEventListener('removed',function releasePort(){
+        parent.removeEventListener('removed',releasePort)
+        viewMap.dispose();view.material.dispose()
+      })
+      // Original diagram cards. Canvas X maps to local -Z when read
+      // looking west from the inside lane. Only the display carries type.
+      for(const {i,j,v,topic,title,tone,len} of timePanels){
+        const paper=document.createElement('canvas')
+        paper.width=2048;paper.height=320
+        const pen=paper.getContext('2d')
+        pen.fillStyle='#f1ece0';pen.fillRect(0,0,2048,320)
+        pen.fillStyle=tone;pen.fillRect(0,0,620,320)
+        pen.fillStyle='#ffffff';pen.font='bold 54px sans-serif'
+        pen.fillText(topic,42,110,540)
+        pen.font='38px sans-serif';pen.fillText(title,42,190,540)
+        pen.fillStyle=tone;pen.fillRect(650,248,1360,4)
+        for(let t=0;t<=40;t++){
+          const a=656+t*33
+          pen.fillRect(a,247,3,t%5?12:30)
+        }
+        pen.lineWidth=4;pen.strokeStyle=tone
+        for(let t=0;t<8;t++){
+          const x=755+t*163,y=129+30*Math.sin(t+j)
+          pen.beginPath()
+          if(i===0){
+            pen.arc(x,y,9+6*t,0,2*Math.PI);pen.fill()
+            pen.beginPath();pen.arc(x,y,22+6*t,0,2*Math.PI)
+          }else if(i===1){
+            pen.ellipse(x,y,35,64,.42*t,0,2*Math.PI)
+            pen.moveTo(x+13,y);pen.arc(x,y,13,0,2*Math.PI)
+          }else{
+            for(let q=0;q<=20;q++)pen.lineTo(x-76+q*7.6,y+48*Math.sin(.23*q+t))
+          }
+          pen.stroke()
+        }
+        const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace
+        const card=new T.Mesh(plane,new T.MeshStandardMaterial({map,roughness:.56}))
+        card.rotation.order='YXZ';card.rotation.set(-Math.PI/2,Math.PI/2,0)
+        card.position.set(timeX,show+.93,v);card.scale.set(len,1,1);root.add(card)
+        const beam=new T.PointLight(0xfff2dc,11,5,2)
+        beam.position.set(timeX,show+2.86,v);root.add(beam)
       }
       // Original lettering on the solid fascia, facing the central aisle.
       const sign=document.createElement('canvas')
@@ -1092,6 +1580,26 @@ function visit(rim,world,local,yaw,rear){
             bar.scale.set(w,h,.072);bar.position.set(x,y,0);group.add(bar)
           }
         }
+      }
+      const foliage=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshStandardMaterial({color:0xffffff}),herbs.length*5)
+      const leaf=new T.Object3D()
+      let count=0
+      for(const [x,z,h] of herbs)for(let j=0;j<5;j++){
+        const a=j*2.4+z
+        leaf.position.set(x+.063*Math.cos(a),.48+h*.54,z+.063*Math.sin(a))
+        leaf.rotation.set(0,-a,-.59)
+        leaf.scale.set(.052,h*.69,.076);leaf.updateMatrix()
+        foliage.setMatrixAt(count,leaf.matrix)
+        foliage.setColorAt(count++,new T.Color(j%2?0x628348:0x8caa5a))
+      }
+      root.add(foliage)
+      for(const [x,z] of settings){
+        const plate=new T.Mesh(new T.CylinderGeometry(.165,.129,.027,24),frame)
+        plate.position.set(x,.804,z);root.add(plate)
+      }
+      for(const z of [-151.5,-179.5, rear+5,rear+11,rear+17]){
+        const lamp=new T.PointLight(0xffdfaa,28,9,2)
+        lamp.position.set(z> -182?12:0,z> -182?2.49:3.5,z);root.add(lamp)
       }
       // Original point field and luminous wall studies. No museum film.
       const darkSkin=new T.MeshStandardMaterial({color:0x18172a,roughness:.41,side:T.DoubleSide})

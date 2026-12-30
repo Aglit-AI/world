@@ -126,7 +126,8 @@ export function buildDistrict(root,coarse){
   const innerSites=[southRest,youthWalk,moranMetro,flags,partyFounding,goldLane,rungraRollerPark,rungraWaterPark,rungraMiniGolf,rungraDolphinarium,rungraCourt,rungraRides,rungraNorth,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
   const modules=[...innerSites,...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
   const active=new Map(),rings=[],bounds=[];
-  return {rings,
+  const publicEntrances=[];
+  return {rings,publicEntrances,
     follow(e,n){
       active.get(southRest)?.follow(e,n);
       active.get(goldLane)?.follow(e,n);
@@ -158,6 +159,8 @@ export function buildDistrict(root,coarse){
       }
       if(!changed)return false;
       rings.length=bounds.length=0;
+      publicEntrances.length=0;
+      for(const part of active.values())if(part.publicEntrances)publicEntrances.push(...part.publicEntrances);
       for(const part of active.values())for(const ring of part.rings){
         const x=ring.map(p=>p[0]),z=ring.map(p=>p[1]);
         rings.push(ring);

@@ -1,5 +1,5 @@
 // Public, coarse area records only. City IDs are release-local, numeric taxon IDs persist.
-import {amazonSites,amazonRow,amazonSurvey} from './amazonSurvey.js';
+import {surveySites,amazonRow,amazonSurvey,faunaSurvey} from './amazonSurvey.js';
 import {regionalBirdCell,regionalBirdAreas} from './birdRanges.js';
 import {readPage} from '../speciesReader.js';
 import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows,taxonName,cubeCells} from './grid.js';
@@ -62,7 +62,7 @@ export async function journalRange({scientific,group,local,surveyId,sites,kingdo
   const compressed=!!globalThis.DecompressionStream;
   if(!local&&catalogId>=colStart&&compressed){
     const record=await fieldReference(catalogId,signal).catch(()=>{signal.throwIfAborted();return null});
-    if(record?.[0][1]===scientific||(await amazonSites(catalogId,signal)).length)local=catalogId;
+    if(record?.[0][1]===scientific||(await surveySites(catalogId,signal)).length)local=catalogId;
   }
   if(!local&&plant&&scientific&&compressed){
     try{
@@ -112,22 +112,37 @@ export async function possibleAreas(id,scientific,signal){
   // Resolve only pages for this one species, in parallel on cold opens.
   const record=id?.startsWith('catalog_')?animalRow(id,signal):
     readPage('animal-keys.json',signal).then(keys=>animalRow('catalog_'+keys[scientific],signal));
-  const [index,marineCodes,row]=await Promise.all([readPage('index.json',signal),
+  const [index,marineCodes,selected]=await Promise.all([readPage('index.json',signal),
     marineCells(scientific,signal).catch(()=>[]),record]);
+  // Either saved ID must open the same map. Fetch the second range only
+  // for a reviewed pair, never for a name-only match or during movement.
+  const pair=index.faunaPairs?.find(([a,b,name])=>
+    name===selected?.[1]&&(a===selected[0]||b===selected[0]));
+  const row=pair&&pair[1]===selected[0]?await animalRow('catalog_'+pair[0],signal):selected;
   if(!marineCodes.length&&row?.life?.aphia)marineCodes.push(...((await readPage('sea-aliases.bin',signal))[row.life.aphia]||[]));
   const cities=(row?.[8]||[]).map(([i,n,key])=>[...index.cities[i],n===null?key:undefined,index.keys[i]]);
   if(['Sciurus niger','Falco peregrinus','Corvus brachyrhynchos','Spinus psaltria','Aphelocoma californica'].includes(scientific)){
     if(!cities.some(c=>inArea(c,37.8721,-122.259)))cities.unshift(['UC Berkeley',37.8721,-122.259,.62]);
   }
   const num=row?.[0]||Number(id.slice(8));
-  for(const [key] of await amazonSites(num,signal)){
+  const sites=await surveySites(num,signal);
+  for(const [key,,report] of sites){
     const i=index.keys.indexOf(key);
-    if(i>=0&&!cities.some(city=>city[6]===key))cities.push([...index.cities[i],undefined,key]);
+    if(i>=0&&!cities.some(city=>city[6]===key))cities.push([...index.cities[i],undefined,key,!!report]);
   }
-  const [cells,regional]=await Promise.all([
-    Number.isSafeInteger(num)&&num>0?rangeCells(num,signal).catch(()=>[]):[],
-    row?.[5]==='Aves'?regionalBirdAreas(row[0],signal).catch(()=>[]):[]
+  const [cells,regional,related]=await Promise.all([
+    Number.isSafeInteger(num)&&num>0?rangeCells(num,signal,sites).catch(()=>[]):[],
+    row?.[5]==='Aves'?regionalBirdAreas(row[0],signal).catch(()=>[]):[],
+    pair?rangeCells(pair[1],signal).catch(()=>[]):[]
   ]);
+  if(related.length){
+    const seen=new Map(cells.map((p,i)=>[cellAt(p.lat,p.lon),i]));
+    for(const point of related){
+      const i=seen.get(cellAt(point.lat,point.lon));
+      if(i===undefined)cells.push(point);
+      else if((cells[i].reportOnly||cells[i].bits===16)&&point.bits!==16)cells[i]=point;
+    }
+  }
   // A live report may support this species outside its baked areas.
   if(row&&(row[0]<1000000000||row[0]>=colStart)){
     const live=(await import('./nearby.js')).nearbyEvidence(row[0]);
@@ -170,7 +185,7 @@ export async function possibleAreas(id,scientific,signal){
     if(Math.abs(lat)>85)continue;
     cells.push({name:'OBIS speciesgrids · '+lat+'°, '+lon+'°',lat,lon,bits:4,zoom:6});
   }
-  return cities.map(([name,lat,lon,radius,,checklist,key])=>({name,lat,lon,radius,checklist,key,zoom:Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))))})).concat(cells,regional);
+  return cities.map(([name,lat,lon,radius,,checklist,key,reportOnly])=>({name,lat,lon,radius,checklist,key,reportOnly,zoom:Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))))})).concat(cells,regional);
 }
 
 // Keep both directions of the same release in sync. A circle or a grid cell
@@ -203,6 +218,10 @@ export function distribution(){
     clear();areaKey=key;
     if(!sites.length&&!mapped)return areas=null;
     const req=flight=new AbortController();
+    // A reviewed local survey can be nested inside a much broader one.
+    // Read the finer habitat and activity first. Keep the same one-ID draw.
+    if(sites.length>1&&sites.some(i=>faunaSurvey(book.keys[i])))
+      sites.sort((a,b)=>book.cities[a][3]-book.cities[b][3]);
     const requests=sites.map(i=>surveyRows(book.keys[i],req.signal));
     if(mapped)requests.push(cellRows(code,req.signal,grid).catch(()=>null));
     Promise.all(requests).then(pages=>{
@@ -222,15 +241,23 @@ export function distribution(){
           // Broader evidence gets a smaller prior. Never add counts across sources.
           // Retain the finer survey and cap the influence of the wider
           // circle. A shared species still occupies one candidate slot.
-          if(amazon&&!species.localRow){
+          if((amazon||faunaSurvey(areaKey))&&!species.localRow){
             species.localRow=amazonRow(record,areaKey);
-            species.amazon=true;
+            species.amazon=amazon;
           }
           const confidence=areaKey==='yasuni' ? .32 : broad ? .55 : 1;
           const weight=reports===null?1:Math.log2(2+reports)*confidence;
           species.places.push({city:broad?code:book.cities[sites[j]],weight,months});
         }
       });
+      // Keep the local model and its finer timing when the same bird
+      // also occurs under a reviewed grid ID. Keep both spatial bounds.
+      for(const [local,catalog,name] of book.faunaPairs||[]){
+        const a=byId.get(local),b=byId.get(catalog);
+        if(a?.name!==name||b?.name!==name)continue;
+        a.places.push(...b.places);
+        byId.delete(catalog);
+      }
       areas=byId.size?[...byId.values()]:null;
       if(areas&&!hasLand)areas.marineOnly=true;
       flight=null;

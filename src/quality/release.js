@@ -102,7 +102,7 @@ export function sweep(atOnce = false) {
     touch(tex, x, wanted);
     if (done.has(x)) return;
     done.add(x);
-    if (shrinkOn) shrink(x);
+    if (shrinkOn && (!opts.handheld || wanted)) shrink(x);
   };
   walk((o, wanted) => {
     const g = o.geometry;
@@ -116,12 +116,15 @@ export function sweep(atOnce = false) {
     for (const k in m) if (m[k]?.isTexture) seenTex(m[k], wanted);
     if (m.uniforms) for (const k in m.uniforms) seenTex(m.uniforms[k]?.value, wanted);
   }
-  const wait = atOnce ? 0 : HOLD;
+  // Keep a shorter cache on phones. Use the existing sweep so a camera
+  // transition never triggers an extra scene traversal.
+  const hold = opts.handheld ? 12000 : HOLD;
+  const wait = atOnce ? 0 : hold;
   for (const [x, r] of tex) {
     if (r.t === t) continue;                                          // wanted now
     // A discarded model may never have been uploaded, or may have disposed
     // its own texture. Neither goes through our r.freed path.
-    if (!done.has(x) && t - r.t >= HOLD && !live(x)) { forget(x); continue; }
+    if (!done.has(x) && t - r.t >= hold && !live(x)) { forget(x); continue; }
     if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } continue; }   // drawn by something this walk cannot see: leave it alone from now on
     if (r.keep || t - r.t < wait || !live(x) || !safe(x)) continue;
     cool(x); r.freed = true; stats.freedTextures++;
@@ -130,7 +133,7 @@ export function sweep(atOnce = false) {
     if (r.t === t) { r.freed = false; continue; }
     if (!r.freed && t - r.t >= wait && plain(g, users)) { cool(g); r.freed = true; stats.freedShapes++; }
     // Detached effects and figures used to retain their arrays for ten minutes.
-    if (!done.has(g) && t - r.t >= HOLD) forget(g);
+    if (!done.has(g) && t - r.t >= hold) forget(g);
   }
   stats.tracked = tex.size;
 }
@@ -168,7 +171,13 @@ function scheduleSweep(t) {
 /** Once per picture. */
 export function tick(t) {
   if (isAsleep) awake();
-  if (queue.length) { const x = queue.shift(); if (tex.has(x) && safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; } }
+  // Nearby hidden objects also enter the prefetch queue. During phone
+  // dialogue let the renderer upload only what the close-up actually draws.
+  if (opts.handheld && G.mode === 'dialogue') queue.length = 0;
+  else if (queue.length) {
+    const x = queue.shift(), entry = tex.get(x);
+    if (entry && !entry.freed && safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; }
+  }
   if (t - lastAt < EVERY || G.mode === 'boot') return;
   if (G.sys.real) scheduleSweep(t);
   else if (!scheduled) { lastAt = t; sweep(); }

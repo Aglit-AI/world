@@ -2,8 +2,10 @@ import {bindVisitSlab} from '../terrain.js';
 import {taihePlan,taiheDuplicate} from '../timberHall.js';
 import {sodaRooms} from './sodaArrival.js';
 import {preserved} from '../handmade.js';
-// Each reviewed location is a small on-demand module. The main bundle
-// contains only the catchment, viewpoint and load function for each one.
+// The bridge is the floor over open water. Make this pair available
+// before teleport samples the bay. Other sites still load on demand.
+import * as bridgePlan from './bridgePlan.js';
+import * as bridgeSpan from './span.js';
 import * as T from 'three';
 import {box,round,createStore} from '../../climb/solids.js';
 import {compactGraphics as coarse} from '../../quality/index.js';
@@ -40,7 +42,7 @@ const load={
   fushimi:()=>import('./fushimi.js').then(m=>[m,m]),
   rotunda:()=>Promise.all([import('./rotundaPlan.js'),import('./rotunda.js')]),
   tokyo:()=>Promise.all([import('./tokyoPlan.js'),import('./tokyo.js')]),
-  bridge:()=>Promise.all([import('./bridgePlan.js'),import('./span.js')]),
+  bridge:()=>[bridgePlan,bridgeSpan],
   shop:()=>Promise.all([import('./shopPlan.js'),import('./stores.js')]),
   lucky:()=>Promise.all([import('./luckyPlan.js'),import('./stores.js')]),
   school:()=>Promise.all([import('./schoolPlan.js'),import('./stores.js')]),
@@ -63,7 +65,7 @@ export function reviewedSites(G,root,origin,district){
   const kash=()=>frame.home?district.city.userData.kashCafe:null;
   const sodaHost=district.list.find(b=>b.name==='Soda Hall');
   const soda=()=>frame.home?sodaRooms.get(sodaHost):null;
-  let site,node,plan,renderer,epoch=0,rev=-1,cx,cz,dx,dz,basis,next=0;
+  let site,node,plan,renderer,epoch=0,rev=-1,cx,cz,dx,dz,basis,basisZ,basisSpan,next=0;
   // Sample player position again after a deferred import, including
   // teleports between two points within the same Pyongyang catchment.
   let focusX,focusZ;
@@ -109,6 +111,15 @@ export function reviewedSites(G,root,origin,district){
       if(plan.taihe?.central)rings.push(plan.taihe.central.ring,plan.taihe.central.baoRing);
       const x=cx-(newman?356.99:0),z=cz-(newman?723.39:0);
       mapFootprints=rings.map(r=>({rim:[r.map(([u,v])=>[x+u,z+v])]}));
+      // Snapshot active outside thresholds independently of rings. The artist
+      // already rotated them into east/south metres about the site anchor.
+      const data=node?.userData;
+      for(const entries of [node?.publicEntrances,data?.publicEntrances,
+          data?.southMuseum?.publicEntrances,data?.district?.publicEntrances,plan.publicEntrances]){
+        if(!Array.isArray(entries))continue;
+        for(const d of entries)if(d&&Number.isFinite(d.x)&&Number.isFinite(d.z)&&Number.isFinite(d.normal))
+          (mapFootprints.publicEntrances??=[]).push({...d,x:cx+d.x,z:cz+d.z});
+      }
       const draw=plan.walkMap,central=plan.taihe?.central.walkMap;
       if(draw||central)mapFootprints.walkMap=ctx=>{
         if(!newman||node?.userData.newmanReady)draw?.(ctx,x,z);
@@ -156,6 +167,7 @@ export function reviewedSites(G,root,origin,district){
     if(site[0]==='bridge'){
       node.position.set(cx,-origin.y,cz);
       node.rotation.y=-Math.atan2(dz,dx);
+      plan.mountEast?.(T,node,solids,origin,district,cx,cz,dx,dz);
       return;
     }
     // Seoul's plaza ribbon is .082 above the shared terrain triangles.
@@ -284,12 +296,12 @@ export function reviewedSites(G,root,origin,district){
       candidate.west687.every(Number.isFinite);
   }
   async function build(stamp,key){
-    const [module,art]=await load[key]();
+    const [module,art]=key==='bridge'?load.bridge():await load[key]();
     const source=module.default;
     const west=key==='notre'&&typeof module.visitor697==='function'?module.visitor697():null;
     const p=key==='beijing'?taihePlan(source):westReady697(west)?west:source;
     if(epoch!==stamp)return;
-    const subject=key==='newman'?new T.Group():key==='rotunda'?art.sketch(p):key==='bridge'?await art.bridgeStudy(T,coarse,p):
+    const subject=key==='newman'?new T.Group():key==='rotunda'?art.sketch(p):key==='bridge'?art.bridgeStudy(T,coarse,p):
       key==='tokyo'?art.buildTower(T,p,coarse):p.models?art.ordinary(T,p,coarse):art.sculpt(p,coarse);
     if(epoch!==stamp){retire(subject);return}
     node=subject;renderer=art;plan=p;selectBlocks();
@@ -346,8 +358,8 @@ export function reviewedSites(G,root,origin,district){
     publishNewmanEntry();
     if(!immediate&&now<next)return;
     next=now+470;focusX=x;focusZ=z;
-    const changed=basis!==frame.ox;
-    basis=frame.ox;
+    const changed=basis!==frame.ox||basisZ!==frame.oz||basisSpan!==frame.span;
+    basis=frame.ox;basisZ=frame.oz;basisSpan=frame.span;
     const chosen=sites.find(([,lat,lon,r])=>{
       const [a,b]=frame.position(lat,lon);
       return (x-a)**2+(z-b)**2<r*r;
@@ -396,9 +408,23 @@ export function reviewedSites(G,root,origin,district){
     if(node&&(site[0]==='davisShields'||site[0]==='qiusong'))return renderer.surface(x-cx,z-cz,node.position.y);
     if(!node||site[0]!=='bridge')return;
     const s=(x-cx)*dx+(z-cz)*dz,u=(z-cz)*dx-(x-cx)*dz;
+    const east=node.userData.eastHeight?.(s,u);
+    // Keep the lower paths beneath the approach on their own grade.
+    if(east!=null&&(Math.abs(s)<=plan.span*.5||G.player.pos.y>=east-3))return east-origin.y;
     if(Math.abs(s)>plan.span*.5||Math.abs(u)>plan.width*.5)return;
     const [a,b,c]=plan.deck;
     return (a*s+b)*s+c-origin.y;
+  }
+  // The registered reviewed-bridge coordinate is in a traffic lane.
+  // Resolve only that exact approach and its own stationary recheck.
+  function eastArrival(x,z){
+    const [a,b]=frame.position(37.823534098,-122.478921414);
+    if(Math.hypot(x-a,z-b)>.21){
+      if(site?.[0]!=='bridge'||!node||
+         Math.hypot(x-(cx+dx*422-dz*11.85),z-(cz+dz*422+dx*11.85))>.05)return;
+    }else follow(x,z,true);
+    if(site?.[0]!=='bridge'||!node?.parent||!Number.isFinite(node.userData.eastHeight?.(422,11.85)))return;
+    return [cx+dx*422-dz*11.85,cz+dz*422+dx*11.85];
   }
   function arrive(x,z){
     follow(x,z,true);
@@ -413,7 +439,7 @@ export function reviewedSites(G,root,origin,district){
     const approach=site?.[0]==='mansudae'&&Math.hypot(x-cx-61.7,z-cz+11.1)<4;
     if(!site||site[0]==='newman'||!approach&&Math.hypot(x-cx,z-cz)>(site[0]==='rotunda'?34:site[0]==='qiusong'?9:14))return false;
     const bridge=site[0]==='bridge';
-    const u=cx+(bridge?dx*422-dz*8:site[4]),v=cz+(bridge?dz*422+dx*8:site[5]);
+    const u=cx+(bridge?dx*422-dz*11.85:site[4]),v=cz+(bridge?dz*422+dx*11.85:site[5]);
     // Match the authored approach even when Maps selects the hall centre.
     const yaw=site[0]==='beijing'?-Math.PI+.02646:
       bridge?Math.atan2(dx,dz):Math.atan2(cx-u,cz-v);
@@ -434,5 +460,5 @@ export function reviewedSites(G,root,origin,district){
     if(node&&rev!==district.outer.revision)place();
     return !site||!!node;
   }
-  return {syncLanding,surface,follow,arrive,clear,solids,indoorMap,watchFootprints,get mapFootprints(){return mapFootprints}};
+  return {syncLanding,surface,follow,arrive,eastArrival,clear,solids,indoorMap,watchFootprints,get mapFootprints(){return mapFootprints}};
 }

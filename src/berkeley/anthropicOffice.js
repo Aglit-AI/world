@@ -7,7 +7,7 @@
 import * as T from 'three';
 import {G as guest415} from '../core.js';
 import {uberNorth1655} from './uberNorth1655.js';
-import {officePair} from './officeLobby.js';
+import {officePair,diningBay} from './officeLobby.js';
 import {finishBatch,entrancePaving} from './sfOfficePanes.js';
 import {pierpointSpans,firstRise,officeRise} from './pierpointSpans.js';
 import {gatehouse} from './gatehouse.js';
@@ -275,7 +275,7 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
   // map label on the sidewalk even before the detailed block mounts.
   if(arrival&&!data.names.some(([n])=>n===name))data.names.push([name,...arrival,true]);
   function outside(x,z,dx,dz,depth,length){
-    const entry=art.exteriorEntry={campus:art.campus,x:x+dz*depth,z:z-dx*depth,normal:Math.atan2(dz,-dx),
+    const entry=art.exteriorEntry={campus:art.campus,shops:art.shops,x:x+dz*depth,z:z-dx*depth,normal:Math.atan2(dz,-dx),
       id:art.entryId,length,primary:true,side:'Exterior'};
     return [entry.x+dz*art.approach,entry.z-dx*art.approach];
   }
@@ -801,7 +801,7 @@ function entryRuns(side,length){
     [['retail-3',450/1563,1],['retail-2',552/1563,1],['retail-1',693/1563,1],
      ['single-3',773/1563,1],['single-2',1101/1563,1],['single-1',1345/1563,1]];
   return units.map(([id,f,n])=>{
-    const a=length*f,width=n===2?1.92:.96;
+    const a=length*f,width=n===2?1.92:1.48;
     return {id,a,n,width,lo:a-width/2,hi:a+width/2};
   });
 }
@@ -822,7 +822,10 @@ function laneElevation(b,kit){
   const sill=base+.075;
   const capAt=(a,c,h)=>quad(p(a,h,back),p(c,h,back),p(c,h,0),p(a,h,0),'#b0997d');
   capAt(0,l,sill);
-  capAt(0,l,top);
+  if(office){
+    capAt(0,office.a+diningBay.x,top);
+    capAt(office.a+diningBay.x+diningBay.width,l,top);
+  }else capAt(0,l,top);
   band(l/2,head,0,l,.1,.11,bronze);
   band(l/2,top-.06,0,l,.12,.14,frame);
   const rail=(a,c)=>band((a+c)/2,base+.09,0,c-a,.09,.12,frame);
@@ -863,7 +866,7 @@ function laneElevation(b,kit){
 
     for(const edge of [lo,hi]){
       band(edge,(base+top)/2,.015,.105,top-base,.16,frame);
-      if(id!=='office'&&id!=='retail-south')quad(p(edge,base,back),p(edge,top,back),p(edge,top,0),p(edge,base,0),'#64544a');
+
     }
     pane(id+'/upper',lo,hi,head,top-.06);
     if(id==='retail-south'){
@@ -872,13 +875,13 @@ function laneElevation(b,kit){
       b.doors.push(officePair(kit.parent,shop,sill,true));
       kit.signs.push({name:shop.shopName,theme:{tint:'#31544c'},plaque:base+3.61,
         front:{a:x,c:z,nx:dz,nz:-dx,l:3.6}});
-    }else if(id!=='office')for(let j=0;j<n;j++){
-      const a0=lo+j*width/n,a1=lo+(j+1)*width/n;
-      pane(id+'/'+j,a0,a1,base+.075,head);
-      if(j)band(a0,(base+head)/2,.02,.072,head-base,.09,frame);
-      const pull=j===0?a1-.15:a0+.15;
-      band(pull,base+1.19,.135,.043,.85,.052,cap);
-      for(const h of [.82,1.56])band(pull,base+h,.074,.043,.043,.12,cap);
+    }else if(id!=='office'){
+      const [x,,z]=p(a,0,0),normal=Math.atan2(dz,-dx);
+      const unit=b.campusArt.units.get(id);
+      const shop={...unit,x,z,normal,half:width/2,unit:true,id:'sf-pierpoint-'+id};
+      b.doors.push(officePair(kit.parent,shop,sill,true));
+      kit.signs.push({name:shop.shopName,theme:{tint:shop.tint},plaque:base+3.61,
+        front:{a:x,c:z,nx:dz,nz:-dx,l:Math.min(3.2,shop.right-shop.left-.2)}});
     }
     if(id==='office'){
       b.doors.push(officePair(kit.parent,b.campusArt.exteriorEntry,base+.075,true));
@@ -892,6 +895,7 @@ function laneElevation(b,kit){
       const lights=finishBatch(kit,'1515/soffit',true),y=top-.21;
       for(const s of [-1,1])for(let j=0;j<3;j++){
         const t=a+s*(1.2+j*1.64);
+        if(t-a>diningBay.x&&t-a<diningBay.x+diningBay.width)continue;
         // Keep the emitting lens just below its non-emitting housing.
         // Extend through gaps in the slats to the backing at top-.06.
         band(t,y+.081,1.14,.21,.158,.21,frame);
@@ -981,6 +985,9 @@ function thirdWall(b,kit){
     const glass=['#496577','#678796','#96b7bd','#aecbd0','#628398'];
     for(let k=0;k<rows;k++){
       const y=lobby+k*step;
+      // A return under each pane closes the space from the floor
+      // edge to the outboard glass, including under the bronze blades.
+      if(kit.clearPanes)band(m,y-.085,.055,l,.16,.33,bronze);
       face(0,l,y,.14,bronze);
       for(let j=0;j<n;j++){
         const a=j*w,c=a+w;
@@ -1002,7 +1009,7 @@ function thirdWall(b,kit){
         const left=a+.05,right=c-.05,rail=y+step*.29;
         const reflection=pane(y-base+step*.65,['#65a1b7','#94cbd5','#789faf','#bbe0df','#80b4c7'][(j+3*k)%5]);
         face(left,right,y+.14,rail-y-.14,pane(y-base+.5,j%3?'#46657a':'#354f61',-10));
-        if(cuts.some(q=>q.y===y&&left<q.a+1.52&&right>q.a-1.52)){
+        if(cuts.some(q=>q.y===y&&left<q.a+q.half&&right>q.a-q.half)){
           face(left,right,rail,y+step-rail,reflection);
           continue;
         }
@@ -1361,27 +1368,55 @@ function thirdHardware([x,z],[u,v],ground,kit,store,offset){
 // The span centre is projected separately onto each slightly skewed face.
 function officeLinks(data,house){
   let tower;
-  const links=[];
+  const bridges=[];
   for(const cell of data.cells.values())for(const b of cell.houses){
     if(b.campusArt?.wall===towerWall)tower=b;
-    if(b.campusArt?.officeSpan)links.push({x:b.x,z:b.z,i:b.campusArt.upper?5:3});
+    if(b.campusArt?.officeSpan)bridges.push(b);
   }
-  if(!tower||!links.length)return;
-  const campus={links,owners:new Map()};
+  if(!tower||!bridges.length)return;
+  // Each long edge meets the opposite buildings at different offsets.
+  // Intersect both edges with the real curtain walls, retaining the
+  // original winding and the two independent diagonal bearings.
+  const face=(r,dir)=>r.map((p,i)=>[p,r[(i+1)%r.length]])
+    .filter(([[x],[u]])=>Math.abs(u-x)>30)
+    .sort((a,b)=>dir*(a[0][1]-b[0][1]))[0];
+  const north=face(tower.rim[0],-1),south=face(house.rim[0],1);
+  if(!north||!south)return;
+  const meet=([x,z],[u,v],[[a,b],[c,d]])=>{
+    const t=((a-x)*(d-b)-(b-z)*(c-a))/((u-x)*(d-b)-(v-z)*(c-a));
+    return [x+t*(u-x),z+t*(v-z)];
+  };
+  const links=[];
+  for(const bridge of bridges){
+    const r=bridge.rim[0],ring=r.map((p,j)=>{
+      const other=r[(j+1)%4],q=Math.abs(p[1]-other[1])>10?other:r[(j+3)%4];
+      return meet(p,q,p[1]<q[1]?north:south);
+    });
+    const ends=ring.slice().sort((a,b)=>a[1]-b[1]);
+    const [nw,ne]=ends.slice(0,2).sort((a,b)=>a[0]-b[0]);
+    const [sw,se]=ends.slice(2).sort((a,b)=>a[0]-b[0]);
+    if(!ring.every(([x,z])=>Number.isFinite(x+z)))continue;
+    bridge.rim=[ring];
+    bridge.campusArt.deck=[nw,ne,se,sw];
+    links.push({i:bridge.campusArt.upper?5:3,ring:[nw,ne,se,sw]});
+  }
+  const campus={links,owners:new Map(),north:tower.rim[0],south:house.rim[0]};
   tower.campusArt.campus=house.campusArt.campus=campus;
 }
 
 // Split an axis-aligned facade strip at a physical bridge landing. Only
 // the walls at the ends are cut. The bridge sides retain their own glass.
 function bridgeCuts(campus,x,z,dx,dz,base){
-  return (campus?.links??[]).map(q=>({
-    a:(q.x-x)*dx+(q.z-z)*dz,y:base+firstRise+(q.i-1)*officeRise
-  }));
+  return (campus?.links??[]).map(q=>{
+    const end=dx<0?q.ring.slice(0,2):q.ring.slice(2);
+    const [l,r]=end.map(([u,v])=>(u-x)*dx+(v-z)*dz);
+    return {a:(l+r)/2,half:Math.abs(r-l)/2+.08,y:base+firstRise+(q.i-1)*officeRise};
+  });
 }
 function withoutBridge(a,b,y,h,cuts,draw){
-  const cut=cuts.find(q=>y<q.y+3.28&&y+h>q.y&&a<q.a+1.52&&b>q.a-1.52);
+  const cut=cuts.find(q=>y<q.y+3.28&&y+h>q.y&&a<q.a+q.half&&b>q.a-q.half);
   if(!cut)return draw(a,b,y,h);
-  const l=Math.max(a,cut.a-1.52),r=Math.min(b,cut.a+1.52);
+  const l=Math.max(a,cut.a-cut.half),r=Math.min(b,cut.a+cut.half);
   if(l>a)draw(a,l,y,h);
   if(r<b)draw(r,b,y,h);
   if(y<cut.y)draw(l,r,y,cut.y-y);
@@ -1404,7 +1439,26 @@ function thirdVolumes(data,h,wells){
   // upper indices, material samples, and both bridge attachment points.
   const turn=length*(1-southFraction),deep=walk+5*.3048;
   if(art.campus)art.campus.southEdge=length-entryRuns('south',length-turn).find(r=>r.id==='office').a;
+  const doorV=length-entryRuns('south',length-turn).find(r=>r.id==='office').a;
+  if(art.campus)art.campus.storefrontTurn=doorV-turn;
+  const bayStart=doorV-diningBay.x-diningBay.width,bayEnd=doorV-diningBay.x;
   const ground=[at(walk,0),b,c,at(deep,length),at(deep,turn),at(walk,turn)];
+  // Estimated individual shop bays. No unverified business attribution.
+  const units=art.units=new Map(),shops=[];
+  for(const side of ['lane','north']){
+    const lane=side==='lane',l=lane?width-walk:turn;
+    const entries=entryRuns(side,l);
+    for(const [i,{id,a}] of entries.entries()){
+      const span=lane?6:Math.min(5.4,...entries.filter(r=>r.id!==id).map(r=>Math.abs(a-r.a)-.16));
+      const depth=lane?4.8:5.35;
+      const tint=['#346259','#8b4436','#38566e','#7f693e'][(i+(lane?2:0))%4];
+      units.set(id,{display:(i+(lane?2:0))%4,left:-span/2,right:span/2,depth,tint,street:lane?'Pierpoint Lane':'Third Street',
+        shopName:(lane?'Pierpoint ':'Third ')+(i+1)});
+      shops.push(lane?[doorV-depth,a+walk-deep-span/2,depth,span]:
+        [doorV-turn+a-span/2,walk-deep,span,depth]);
+    }
+  }
+  art.shops=shops;
   const [x,z]=at((walk+width)/2,0);
   // Sample the perimeter once per bake. Both connected buildings and
   // their bridges need the same level deck above the underlying terrain.
@@ -1558,8 +1612,12 @@ function thirdVolumes(data,h,wells){
     // Third Street soffit, SHoP project photo 007. Approximate the
     // mirrored recess with folded cheeks below the intact slab.
     const pt=(u,v,h)=>{const [x,z]=at(u,v);return [x,kit.base-h,z]};
-    const strip=(u,r,h,t,paint,start=0,end=length)=>
-      kit.quad(pt(u,start,h),pt(r,start,t),pt(r,end,t),pt(u,end,h),paint);
+    // Open the soffit as well as the finished floor over Third Street.
+    function strip(u,r,h,t,paint,start=0,end=length){
+      const piece=(a,b)=>{if(b>a)kit.quad(pt(u,a,h),pt(r,a,t),pt(r,b,t),pt(u,b,h),paint)};
+      piece(start,Math.min(end,bayStart));
+      piece(Math.max(start,bayEnd),end);
+    }
     strip(0,1.42,.025,.025,'#503729');
     for(let j=0;j<10;j++){
       const u=.025+j*.14;
@@ -1670,7 +1728,7 @@ function towerWall(b,kit){
     panel(0,l,base-9,9.075,0,iron);
     if(west){
       const a=15*w,[x,,z]=p(a,0,0),normal=Math.atan2(dz,-dx);
-      const shop={x,z,normal,id:'sf-third-1r02',shopName:'1R-02',left:18.3-a,right:28-a,depth:9.87};
+      const shop={x,z,normal,id:'sf-third-1r02',shopName:'1R-02',left:18.3-a,right:l-a,depth:9.87};
       b.doors.push(officePair(kit.fixtureKit.parent,shop,base+.075,true));
       kit.fixtureKit.signs.push({name:shop.shopName,theme:{tint:iron},plaque:base+3.63,
         front:{a:x,c:z,nx:dz,nz:-dx,l:3.4}});
@@ -1703,7 +1761,7 @@ function towerWall(b,kit){
   // Ten occupied levels above the storefront, then the mechanical screen.
   for(let k=0;k<11;k++){
     const y=floor+k*step;
-    band(m,y+.11,.22,l,.22,.38,iron);
+    band(m,y+.11,.16,l,.22,.5,iron);
     band(m,y+.235,.406,l,.055,.07,rim);
     for(let j=0;j<n;j++){
       const a=j*w+.05,c=(j+1)*w-.05,f=1-(j+.5)/n;
@@ -1717,7 +1775,7 @@ function towerWall(b,kit){
         glazing.face('upper/'+k+'/'+j+'/'+lo+'/'+left,p(left,lo,d),p(left,lo+h,d),p(right,lo+h,d),p(right,lo,d)));
       else panel(a,c,y+.24,step-.26,d,'#577483');
       if(bay){
-        for(const edge of [a,c])quad(p(edge,y+.24,.08),p(edge,y+step,.08),
+        for(const edge of [a,c])if(!cuts.some(q=>Math.abs(q.y-y)<.05&&Math.abs(edge-q.a)<q.half))quad(p(edge,y+.24,.08),p(edge,y+step,.08),
           p(edge,y+step,d),p(edge,y+.24,d),'#42555e');
       }
     }
@@ -1727,7 +1785,7 @@ function towerWall(b,kit){
       k===2?[0,.7]:k===3?[0,.49]:k===4?[0,.26]:k===9?[.58,.76]:null;
     if(run)for(let t=1;t<14;t++)
       panel(l*run[0],l*run[1],y+.19+t*(step-.25)/14,.09,.16,'#b88760');
-    if(south&&k>=3&&k<=6){
+    if(south&&k>=3&&k<=6&&!cuts.some(q=>Math.abs(q.y-y)<.05||Math.abs(q.y-y-step)<.05)){
       const a=l*(.86-(k-3)*.215),c=a-l*.17;
       // Inclined cherry stringer, landing and guard inside the outer grid.
       for(const h of [0,1.04]){
@@ -1737,7 +1795,7 @@ function towerWall(b,kit){
       band(c-l*.0225,y+step,.29,l*.045,.18,.16,bronze);
     }
     for(let j=west?1:3;j<n-2;j+=8){
-      if(k===2||k===4||k===10)continue;
+      if(k===2||k===4||k===10||cuts.some(q=>Math.abs(q.y-y)<.05&&j*w<q.a+q.half&&(j+2)*w>q.a-q.half))continue;
       const a=j*w,c=a+2*w,h=y+step-.18;
       band(a+w,h,.47,w*2,.11,.3,bronze);
       for(const s of [a,c])quad(p(s-.045,y+.34,.71),p(s+.045,y+.34,.71),p(s+.045,h,.45),p(s-.045,h,.45),rim);

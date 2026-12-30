@@ -1,12 +1,19 @@
-import {uclouvain} from './popularAreas.js';
+import {meadow,palm} from './tourOrigins.js';
+import {artRoutes} from './outdoorArt.js';
+import {uclouvain,popularAreas,popularSights} from './popularAreas.js';
+import {squareViews} from './popularSights.js';
 import {machuPicchu} from './machuPicchu.js';
 // Only public approaches with an installed map. Draft is a request for
 // feedback, independent of the model's Tier 1 protection or review status.
 import {t} from '../i18n.js';
 import {monumentCities} from './popularMonuments.js';
-import {shibuya,bund,authored} from './search.js';
+import {shibuya,bund,authored,fold} from './search.js';
 
 const interiors=[
+  // Six metres outside the primary doors in the visit frames. Lathrop's
+  // Lasuen Mall portal is (-22,22), rotated .262. Broad faces the plaza.
+  ['stanford-lathrop','Stanford · Lathrop Library',[37.429074564,-122.167695096],Math.PI/2-.262],
+  ['ucla-broad-art','UCLA · Eli and Edythe Broad Art Center',[34.075856211,-118.440763627],Math.PI],
   ['dc-washington',t('art.washingtonVisit','Washington, DC · Washington Monument · Ground level'),[38.8894998,-77.0350214],-1.859584],
   ['giza-khufu','Giza · Great Pyramid of Khufu',[29.98028424,31.13403707],1.2017829],
   ['ny-liberty','Liberty Island · Statue of Liberty',[40.68957231,-74.04482302],0.575],
@@ -231,6 +238,16 @@ outside.push(
 
 const obelisco=authored.find(p=>p.artId==='buenos-aires-obelisco');
 export const places=[
+  {buildingId:'tobihino',name:t('tour.nara','Nara Park · Tobihino deer'),
+    searchTerms:'Japan Nara Park Tobihino deer feeding sika crackers shika senbei 奈良公園 飛火野 ciervos Japón',
+    loc:meadow,yaw:0,resume:true,view:{pitch:.12},outdoor:true,tier:0,status:'draft'},
+  {buildingId:'palmdropzone',name:t('tour.dubai','Dubai · Palm Dropzone skydiving'),
+    searchTerms:'UAE Dubai Skydive sky diving skydiving parachute Palm Jumeirah freefall paracaidismo Dubái',
+    loc:palm,yaw:-2.65,resume:true,view:{pitch:.12,palmTour:true},outdoor:true,tier:0,status:'draft'},
+  ...authored.filter(p=>p.artId==='csula-golden-eagle').map(p=>({
+    buildingId:p.artId,name:p.title,loc:p.loc,yaw:p.yaw,view:p.view,resume:true,
+    searchTerms:'CSULA Cal State LA California State University Los Angeles',outdoor:true,status:'draft',tier:0
+  })),
   ...(obelisco?[{buildingId:obelisco.artId,name:'Buenos Aires · Obelisco',loc:obelisco.loc,
     yaw:obelisco.yaw,view:obelisco.view,resume:true,outdoor:true,status:'draft',tier:0}]:[]),
   {buildingId:'ny-ground-zero',searchTerms:"Survivor Tree Callery pear árbol superviviente",name:t('atlas.groundZero','New York · Ground Zero · 9/11 Memorial'),
@@ -255,3 +272,30 @@ export const places=[
     buildingId,name,loc,yaw,resume:true,view:{art},outdoor:true,status:'draft',tier:0
   }))
 ];
+
+// Reuse authored pedestrian views and multilingual search terms. Preserve
+// the dedicated routes above and exclude search-only works inside venues.
+const listed=new Set(places.map(p=>p.buildingId));
+const publicArt=new Set(artRoutes.map(row=>row[8]));
+for(const p of authored){
+  if(!publicArt.has(p.artId)||listed.has(p.artId)||!p.view?.art)continue;
+  listed.add(p.artId);
+  places.push({buildingId:p.artId,artId:p.artId,name:p.title||p.name,searchTerms:p.key,
+    loc:p.loc,yaw:p.yaw,view:p.view,resume:true,outdoor:true,status:'draft',tier:0});
+}
+
+// These drafts cover the outdoor view only. Keep existing square route IDs
+// so saved destinations and the Popular registry share the same approach.
+const squares=new Set(squareViews);
+const sights=new Set(popularSights);
+for(const row of popularAreas){
+  const [lat,lon,name,category,id,heading,tilt]=row;
+  if(category!=='Sights'||(!id&&!squares.has(row))||
+     !Number.isFinite(heading)||!Number.isFinite(tilt))continue;
+  const buildingId=id||'route-'+lat+','+lon+'-'+fold(name).replaceAll(' ','-');
+  if(listed.has(buildingId))continue;
+  listed.add(buildingId);
+  places.push({buildingId,name,category,subjectFirst:sights.has(row),loc:[lat,lon],
+    yaw:(180-heading)*Math.PI/180,view:{pitch:(90-tilt)*Math.PI/180,streetView:true},
+    resume:true,outdoor:true,status:'draft',tier:0});
+}

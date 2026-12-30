@@ -7,6 +7,7 @@ let provider = null, checking, sequence = 0, retryAfter = 0;
 const apple = window.webkit?.messageHandlers?.worldModel;
 const android = window.worldModel;
 const native = !!(apple || android);
+export const replyActivity = apple ? 'npc_apple' : android ? 'npc_android' : 'npc_browser';
 const key = 'world.smartConvo.' + (native ? 'native' : 'web');
 let enabled = native;
 try {

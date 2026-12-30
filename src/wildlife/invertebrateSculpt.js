@@ -6,6 +6,11 @@ const add=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z];
 const mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
 const tone=(c,k)=>Math.min(255,(c>>16)*k)<<16|Math.min(255,(c>>8&255)*k)<<8|Math.min(255,(c&255)*k)|0;
 const sizes={
+ 'Aglais io':.062,'Aglais urticae':.048,'Hypolimnas bolina':.081,
+ 'Cacyreus marshalli':.022,'Pararge aegeria':.044,'Danaus chrysippus':.076,
+ 'Papilio polytes':.093,'Papilio demoleus':.09,'Lampides boeticus':.029,'Junonia villida':.043,
+ 'Graphium sarpedon':.078,'Pieris rapae':.047,'Pseudozizeeria maha':.026,'Hypolimnas misippus':.073,
+ 'Acraea horta':.051,'Vanessa itea':.055,'Vanessa kershawi':.052,'Vanessa annabella':.048,
  'Danaus plexippus':.098,'Vanessa cardui':.063,'Vanessa atalanta':.061,'Papilio rutulus':.097,
  'Apis mellifera':.013,'Bombus vosnesenskii':.017,'Coccinella septempunctata':.007,
  'Phidippus audax':.012,'Latrodectus hesperus':.011,'Argiope aurantia':.022,
@@ -99,6 +104,130 @@ export function invertebrateSculpt(row,tri){
   }
  }
  if(group==='Insecta'){
+  // Adult field marks. Museums Victoria, Plague Soldier Beetle, UC IPM,
+  // Mealybug Destroyer, and Australia's BMSB field guide (Erthesina).
+  // Metre-scale estimates for art only. Location comes from survey data.
+  const soldier=name==='Chauliognathus lugubris',destroyer=name==='Cryptolaemus montrouzieri';
+  const spotted=name==='Erthesina fullo',marmorated=name==='Halyomorpha halys';
+  const seven=name==='Coccinella septempunctata',asian=name==='Harmonia axyridis',transverse=name==='Coccinella transversalis';
+  const marked=seven||asian||transverse,round=marked||destroyer;
+  if(marked||soldier||destroyer||spotted||marmorated){
+   S=marked?(transverse?.006:.007):soldier?.015:destroyer?.0037:spotted?.019:.016;
+   const shield=spotted||marmorated,orange=0xe79132,coal=0x23232b,ochre=0xf1c255;
+   const w=soldier?.139:round?.327:.319,y=round?.211:soldier?.139:.165;
+   const shell=spotted?0x49362b:marmorated?0x795242:coal;
+   const head=[0,y+.018,.398],leg=shield?0x644431:destroyer?0x843e20:coal;
+   oval(head,soldier?.092:.117,.081,.105,destroyer?orange:shell,9);
+   eyes(head,soldier?.082:.105,.02,.031,.025);
+   // Articulated legs, antenna segments and two clubbed tips on the ladybird.
+   for(const s of sides){
+    for(let i=-1;i<=1;i++){
+     const a=[s*w*.56,y-.04,.05+i*.191],b=[s*(w+.092),y+.024,.057+i*.292];
+     const c=[s*(w+.16),.023,.02+i*(soldier?.51:.38)];
+     link(a,b,.021,.016,leg,5);link(b,c,.014,.009,leg,4);
+     if(spotted)link(mix(b,c,.35),mix(b,c,.61),.014,.013,ochre);
+     link(c,add(c,s*.052,-.016,i*.052),.011,.004,leg);
+    }
+    let u=add(head,.052*s,.021,.069);
+    const n=round?4:soldier?10:5;
+    for(let j=0;j<n;j++){
+     const v=add(u,s*(round?.034:.043+.024*sin(j*.7)),.014,(round?.024:.066)+.014*cos(j));
+     link(u,v,.011,.009,leg,4);
+     if(marmorated&&j>=3)link(u,mix(u,v,.35),.012,.011,cream,4);
+     u=v;
+    }
+    if(round)oval(u,.019,.017,.036,0x78341e,5);
+   }
+   if(!shield){
+    oval([0,y,.237],w*.85,soldier?.079:.142,.151,asian?cream:destroyer?orange:coal,10);
+    oval([0,y-.018,-.121],w,soldier?.079:.132,.38,marked?coal:orange,12);
+    if(soldier)oval([0,y+.011,.174],w*.89,.081,.035,orange,10);
+    // Paired tapered elytra share a median seam. The soldier's shorter
+    // covers expose a narrow strip of orange abdomen on either side.
+    for(const s of sides){
+     let prev;
+     for(let i=0;i<=10;i++){
+      const t=i/10,z=(soldier?.145:.253)-t*(soldier?.568:.704);
+      const taper=Math.sqrt(Math.max(.004,1-(2*t-1)**2));
+      const span=w*(soldier?.85*(.58+.42*taper):taper);
+      const row=[];
+      for(let j=0;j<=6;j++){
+       const a=j*PI/12;
+       const h=soldier?.082+.035*taper:.252*taper;
+       row.push([s*(.003+span*sin(a)),y+.012+h*cos(a),z]);
+       if(!j||!prev)continue;
+       const c=marked?tone(seven?0xed341c:asian?0xff9022:0xff5321,1.08-j*.052):soldier?[0x364333,0x5d703c,0x808a47,0x53653e,0x465637,0x293d31][j-1]:
+         [0x26262b,0x373941,0x46474a,0x37373c,0x282932,0x20232a][j-1];
+       face(prev[j-1],prev[j],row[j],c);face(prev[j-1],row[j],row[j-1],tone(c,.94));
+      }
+      prev=row;
+     }
+    }
+    // Adult forms after University of Maine Extension and Sydney Olympic Park.
+    // Show one common orange succinea example of variable H. axyridis.
+    if(marked){
+     const surface=(x,z)=>[x*w,y+.017+.252*Math.sqrt(Math.max(0,1-x*x-z*z)),-.099+.352*z];
+     const mark=(x,z,r,color=coal)=>{
+      const edge=a=>surface(x+r*cos(a),z+r*sin(a));
+      for(let i=0;i<9;i++)face(surface(x,z),edge(i*T/9),edge((i+1)*T/9),color);
+     };
+     const band=(a,b,r)=>{
+      for(let i=0;i<16;i++){
+       const p=(j,t)=>surface(a[0]+(b[0]-a[0])*j/16+t*r,a[1]+(b[1]-a[1])*j/16);
+       face(p(i,-1),p(i,1),p(i+1,1),coal);
+       face(p(i,-1),p(i+1,1),p(i+1,-1),coal);
+      }
+     };
+     if(transverse)band([0,-.99],[0,.99],.092);
+     else mark(0,.715,seven?.164:.112);
+     for(const s of sides){
+      if(transverse){
+       for(const z of [.27,-.31]){
+        band([s*.16,z+.18],[s*.44,z-.08],.099);
+        band([s*.44,z-.08],[s*.69,z+.12],.099);
+       }
+      }else{
+       const dots=seven?[[.29,.066],[.71,.18],[.39,-.505]]:
+        [[.38,.619],[.69,.41],[.209,.32],[.51,.13],[.801,-.054],[.231,-.121],[.599,-.334],[.33,-.51],[.129,-.737]];
+       for(const [x,z] of dots)mark(s*x,z,seven?.139:.09);
+      }
+      if(asian){
+       const a=[s*.158,y+.114,.334],b=[s*.083,y+.151,.242];
+       link(a,b,.022,.026,coal,5);link(b,[0,y+.139,.315],.026,.02,coal,5);
+      }else oval([s*.176,y+.092,.288],.056,.025,.061,transverse?orange:cream,7);
+     }
+    }
+    return soldier?'soldier beetle':'ladybird';
+   }
+   oval([0,y-.017,-.09],.289,.107,.397,shell,12);
+   const ridge=[0,y+.146,.126],tip=[0,y+.064,-.314];
+   for(const s of sides){
+    const shoulder=[s*.347,y+.052,.162],neck=[s*.125,y+.085,.358],base=[s*.205,y+.096,.109];
+    face(neck,[0,y+.119,.36],ridge,tone(shell,1.14));
+    face(neck,ridge,shoulder,shell);face(shoulder,ridge,base,tone(shell,.86));
+    face(ridge,base,tip,tone(shell,1.34));
+    const tail=[0,y+.013,-.492];
+    face(tip,base,tail,tone(shell,.83));
+    let p=shoulder;
+    for(let j=1;j<=12;j++){
+     const t=j/12,q=[s*(.334-.012*t)*sqrt(1-t*t),y+.085-.068*t,.162-.654*t];
+     const a=mix(p,[0,y+.155,.03],.108),b=mix(q,[0,y+.155,.03],.108);
+     const col=j%2?coal:spotted?ochre:0xe6cba0;
+     face(p,q,a,col);face(a,q,b,col);face(a,b,base,tone(shell,.84+.24*rnd()));
+     p=q;
+    }
+    for(let j=0;j<32;j++){
+     const a=mix(base,j%2?neck:tip,rnd()),p=mix(a,ridge,rnd()*.9);
+     dot(add(p,0,.005,0),.006+.006*rnd(),spotted?ochre:(j%3?0x432d24:0xcba883));
+    }
+   }
+   if(spotted){
+    link([0,y+.105,.487],[0,y+.13,.353],.011,.013,ochre,5);
+    link([0,y+.13,.353],ridge,.013,.011,ochre,5);
+    link(ridge,mix(ridge,tip,.6),.012,.003,ochre,5);
+   }
+   return 'shield bug';
+  }
   const lep=o==='Lepidoptera',odon=o==='Odonata',beetle=o==='Coleoptera',ant=f==='Formicidae',bee=f==='Apidae',
    fly=o==='Diptera',wasp=o==='Hymenoptera'&&!ant&&!bee,grass=o==='Orthoptera',mantis=o==='Mantodea',
    stick=o==='Phasmida',bug=o==='Hemiptera',skate=f==='Gerridae',lady=f==='Coccinellidae',stag=f==='Lucanidae',
@@ -159,6 +288,207 @@ export function invertebrateSculpt(row,tri){
   }
   if(lep){
    oval(abd,width*.78,width*.71,butterfly?.113:.144,body);
+   // Machu Picchu. Dorsal marks and proportions are illustrative.
+   // Inkaterra butterfly guide no. 13 and Learn Butterflies, Brazilian Painted Lady.
+   // Dorsal exemplars, not sex records. Naturalis (Graphium), SANBI (Hypolimnas),
+   // Babbel Blues 5 (Acraea), Australian Museum and BAMONA (Vanessa).
+   const bottle=name==='Graphium sarpedon',smallWhite=name==='Pieris rapae',grassBlue=name==='Pseudozizeeria maha';
+   const eggfly=name==='Hypolimnas misippus',garden=name==='Acraea horta';
+   const admiral=name==='Vanessa itea',aussie=name==='Vanessa kershawi',west=name==='Vanessa annabella';
+   // Exemplars from NParks Singapore, CDFA, OBSAM, Australian Museum and Naturblick.
+   const mormon=name==='Papilio polytes',lime=name==='Papilio demoleus',pea=name==='Lampides boeticus';
+   const meadow=name==='Junonia villida',redAdmiral=name==='Vanessa atalanta',painted=name==='Vanessa cardui';
+   // Dorsal adult examples. Butterfly Conservation Europe and Yorkshire,
+   // Ionian Butterfly Conservation, Australian Lepidoptera and NParks.
+   const peacock=name==='Aglais io',tortoise=name==='Aglais urticae',wood=name==='Pararge aegeria';
+   const bronze=name==='Cacyreus marshalli',great=name==='Hypolimnas bolina',plain=name==='Danaus chrysippus';
+   if(peacock||tortoise||wood||bronze||great||plain||
+      mormon||lime||pea||meadow||redAdmiral||painted||
+      bottle||smallWhite||grassBlue||eggfly||garden||admiral||aussie||west||
+      name==='Battus madyes'||name==='Vanessa braziliensis'){
+    const madyes=name==='Battus madyes',dark=madyes?0x162b29:0x2e2225;
+    const gold=0xffdf65,salmon=0xf88753,pearl=0xfff4dc;
+    // Each sector follows one vein. Forewing projects just above the hindwing.
+    const fore=madyes||bottle||lime||mormon?[[.044,.09],[.17,.176],[.32,.23],[.449,.258],[.5,.244],[.472,.169],[.439,.094],[.398,.026],[.349,-.025],[.265,-.062],[.134,-.054],[.028,-.024]]:
+     [[.044,.079],[.171,.165],[.316,.218],[.442,.244],[.49,.222],[.475,.177],[.491,.144],[.441,.086],[.425,.029],[.372,-.019],[.297,-.054],[.145,-.055],[.025,-.025]];
+    const hind=madyes||bottle||lime||mormon?[[.046,.005],[.183,.016],[.312,-.011],[.366,-.061],[.384,-.128],[.354,-.195],[.309,-.252],[.249,-.296],[.184,-.313],[.126,-.292],[.076,-.243],[.033,-.122]]:
+     [[.04,.009],[.15,.012],[.258,.002],[.33,-.038],[.371,-.093],[.369,-.155],[.34,-.214],[.286,-.257],[.216,-.274],[.15,-.258],[.089,-.217],[.03,-.107]];
+    for(const s of sides)for(const edge of [hind,fore]){
+     const front=edge===fore;
+     const root=[s*.018,h+(front?.026:.009),front?.063:.012];
+     const rounded=bronze||wood||great||pea||grassBlue||smallWhite||eggfly;
+     const wing=edge.map(([x,z],j)=>{
+      if(rounded&&front){
+       // Convex margin instead of the Vanessa notch.
+       const arc=[[.372,.229],[.442,.197],[.476,.135],[.462,.073],[.425,.02],[.376,-.02]];
+       if(j>=3&&j<=8)[x,z]=arc[j-3];
+      }
+      if((pea||grassBlue||bronze)&&!front){x*=1.08;z*=1.1}
+      if(bottle&&!front)z*=1.12;
+      if(garden){x*=front?1:.88;z*=front?.78:1.07}
+      return add(root,s*x,.29*x+.017*sin(7*x),z);
+     });
+     function spot(p,r,c){
+      for(let i=0;i<8;i++){
+       const point=a=>add(p,s*r*cos(a),.29*r*cos(a),.83*r*sin(a));
+       face(p,point(i*PI/4),point((i+1)*PI/4),c);
+      }
+     }
+     for(let i=0;i<wing.length-1;i++){
+      const a=wing[i],b=wing[i+1],mid=mix(a,b,.5);
+      const rim=mix(root,mid,front?.996:madyes?.946:.974);
+      const raised=(p,t)=>add(p,0,t,0);
+      const mark=(t,r,c,l=.003)=>spot(raised(mix(root,mid,t),l),r,c);
+      if(peacock||tortoise||wood||bronze||great||plain){
+       const night=0x211c21,brown=0x573729,sun=0xf68c2b;
+       const deep=peacock?0x9f3221:tortoise?(front?sun:0x44271d):wood?brown:bronze?0x684735:great?0x1e1a28:0xe78027;
+       const cap=front&&i>=2&&i<=6;
+       const field=plain&&cap?night:tortoise&&!front?sun:deep;
+       const u=mix(root,a,.54),v=mix(root,b,.54),p=mix(root,a,.867),q=mix(root,b,.867);
+       const edge=bronze&&i%2?0xe8d8bf:peacock?0x4d3533:night;
+       face(root,u,v,deep);face(u,p,q,field);face(u,q,v,field);
+       face(p,a,rim,edge);face(p,rim,q,edge);face(q,rim,b,edge);
+       if(peacock){
+        if(front&&i===1)mark(.71,.029,night);
+        if(i===(front?4:5)){
+         mark(.674,.069,front?0xffd662:0x544743);
+         mark(.674,.055,night,.005);mark(.679,.035,0x485ebc,.007);
+         mark(.693,.016,0xbde4fa,.009);
+        }
+        if(front&&i>=6&&i<=8)mark(.798,.011,pearl);
+       }
+       if(tortoise){
+        if(front&&i<=4)mark(.788,i===4?.022:.032,i%2?gold:night);
+        if(front&&(i===6||i===8))mark(.544,.023,night);
+        if(i>=4&&i<=9)mark(.924,.012,0x6f9ddd);
+       }
+       if(wood){
+        if((front&&i>=2&&i<=8)||(!front&&i>=4&&i<=8))mark(.72,.029,0xf3ce91);
+        if(front?i===4:(i===4||i===6||i===8)){
+         mark(.72,.021,night,.005);mark(.72,.006,pearl,.007);
+        }
+        if(i===3||i===6||i===8)mark(.408,.015,0xffdb9a);
+       }
+       if(bronze&&!front&&i===8){
+        face(mix(a,b,.34),add(mid,-s*.014,0,-.087),mix(a,b,.66),night);
+        mark(.804,.023,pearl);mark(.804,.019,night,.005);
+       }
+       if(great&&i===5){
+        mark(.547,front?.082:.091,0x56369e);
+        mark(.547,front?.058:.069,0xfffcfa,.005);
+       }
+       if(great&&front&&i===3)mark(.779,.018,pearl);
+       if(plain){
+        if(cap)mark(.624,i<=3?.026:.016,pearl);
+        if(i>=3&&i<=9)mark(.918,.008,pearl);
+        if(!front&&(i===5||i===7))mark(.53,.014,night);
+       }
+       continue;
+      }
+      if(mormon||lime||pea||meadow||redAdmiral){
+       const night=0x211f28,redBand=0xf04624,lemon=0xffeb92;
+       const ground=pea?0x8984c9:meadow?0x79533a:night;
+       const inside=redAdmiral?(front?.42+i*.023:.765):.47;
+       const outside=pea?.92:redAdmiral?(front?inside+.166:.945):meadow?.86:.714;
+       const band=redAdmiral?(!front||i>=1&&i<=9?redBand:night):
+        (mormon||lime)&&!front&&i>=2&&i<=8?(mormon?pearl:lemon):ground;
+       const step=redAdmiral&&front?.023:0;
+       const u=mix(root,a,inside),v=mix(root,b,inside+step),p=mix(root,a,outside),q=mix(root,b,outside+step);
+       face(root,u,v,ground);face(u,p,q,band);face(u,q,v,band);
+       face(p,a,rim,night);face(p,rim,q,night);face(q,rim,b,night);
+       if(!redAdmiral)face(raised(u,.001),raised(a,.001),raised(mix(a,b,pea?.028:.071),.001),night);
+       if(!front&&((mormon&&i===6)||(pea&&i===8))){
+        const tip=add(mid,-s*.021,-.01,mormon?-.127:-.069);
+        face(mix(a,b,mormon?.22:.42),tip,mix(a,b,mormon?.78:.58),night);
+        if(mormon)spot(add(tip,0,0,.012),.013,night);
+       }
+       if(mormon&&i>=3&&i<=8)mark(.881,front?.007:.01,pearl);
+       if(lime){
+        if(i>=2&&i<=9)mark(.858,i%2?.013:.018,lemon);
+        if(front&&i>=1&&i<=9)mark(.53+.12*sin(i*.82),i%3?.021:.032,lemon);
+        if(!front&&i===8){mark(.752,.033,0xc9391d);mark(.62,.019,0x5280cf,.005)}
+       }
+       if(pea&&!front&&(i===7||i===8)){
+        mark(.788,.023,0xf5af45);mark(.788,.016,night,.005);
+       }
+       if(meadow){
+        if(front&&(i===2||i===3||i===7))mark(.71,.024,0xf7d6a9);
+        if(i===5||i===8){
+         const r=i===5?.042:.027;
+         mark(.68,r,night);mark(.68,r*.84,0xf68d3b,.004);
+         mark(.68,r*.61,night,.005);mark(.68,r*.36,0x75b5da,.006);
+        }
+        if(i>=3&&i<=9)mark(.928,.01,0xe1b98a);
+       }
+       if(redAdmiral&&i>=2&&i<=7)mark(front?.829:.858,front&&i===2?.03:.011,front?pearl:night);
+       continue;
+      }
+      if(bottle||smallWhite||grassBlue||eggfly||garden){
+       const base=smallWhite?0xfffcec:grassBlue?0x94ade4:garden?0xe34e26:0x1d2027;
+       const turquoise=front?0x50dad3:0x91ede0;
+       const tip=smallWhite&&front&&i>=2&&i<=5;
+       const inner=bottle?(front?.48:.32):garden&&front?.51:.65;
+       const outer=bottle?(front?.72:.61):grassBlue?.884:garden?.93:tip?.78:.975;
+       const stripe=bottle?(front?i>=2&&i<=9:i<=6)?turquoise:base:
+        garden&&front?0xb99c85:base;
+       const border=smallWhite&&!tip?0xb7b79e:garden&&front?0x55443b:dark;
+       const u=mix(root,a,inner),v=mix(root,b,inner),p=mix(root,a,outer),q=mix(root,b,outer);
+       face(root,u,v,base);face(u,p,q,stripe);face(u,q,v,stripe);
+       face(p,a,rim,border);face(p,rim,q,border);face(q,rim,b,border);
+       if(!eggfly&&!smallWhite){
+        const vein=grassBlue?0x627cae:dark;
+        face(raised(u,.001),raised(a,.001),raised(mix(a,b,bottle&&i<6?.09:.036),.001),vein);
+       }
+       if(bottle&&!front&&i>=3&&i<=8)mark(.838,.012,turquoise);
+       if(smallWhite&&((front&&i===7)||(!front&&i===3)))mark(.66,.02,0x484642);
+       if(grassBlue&&!front&&i>=4&&i<=8)mark(.929,.006,0xccdef4);
+       if(eggfly){
+        if(i===5){
+         mark(.57,front?.073:.078,0x4d45a2);
+         mark(.57,front?.055:.061,0xfffbee,.005);
+        }
+        if(front&&i===3)mark(.815,.029,0xfffbee);
+        if(i>=3&&i<=9)mark(.918,.007,0xb2a497);
+       }
+       if(garden){
+        if(front&&i===5)mark(.53,.022,dark);
+        if(!front&&i>=2&&i<=9){
+         mark(.938,.011,base);
+         mark(.52+.098*sin(i*2),.014,dark);
+        }
+       }
+       continue;
+      }
+      const inner=madyes?(front?.692:.626):.6;
+      const start=mix(root,a,inner),end=mix(root,b,inner);
+      const left=mix(root,a,.853),right=mix(root,b,.853);
+      const stripe=admiral?(front?(i>=6&&i<=9?0xffdf74:dark):0xd45026):madyes?(i>=2&&i<=8?gold:dark):
+       front?(i>=2&&i<=6?dark:salmon):0xffa265;
+      const core=painted&&front&&i===5?dark:admiral?(front?0x3e2e2a:0x6d3925):
+       aussie&&front&&i%3===0?0x84472b:west&&front&&i===2?0xf2963f:madyes?(i%2?0x192c29:0x233b36):front&&[1,3,7,9].includes(i)?dark:salmon;
+      face(root,start,end,core);
+      face(start,left,right,stripe);face(start,right,end,stripe);
+      face(left,a,rim,dark);face(left,rim,right,dark);face(right,rim,b,dark);
+      const lift=(p,y)=>add(p,0,y,0);
+      face(lift(mix(root,a,.19),.001),lift(a,.001),lift(mix(a,b,.045),.001),dark);
+      if(west&&front&&i===1){
+       face(raised(start,.003),raised(left,.003),raised(right,.003),0xff9d41);
+       face(raised(start,.003),raised(right,.003),raised(end,.003),0xff9d41);
+      }
+      if(madyes&&front&&i===5)spot(lift(mix(root,mid,.765),.002),.024,dark);
+      if(!madyes&&front&&i>=2&&i<=6)spot(lift(mix(root,mid,i===2?.72:.811),.003),i===2?.032:.012,pearl);
+      if(!front&&i>=4&&i<=(west||aussie||admiral||painted?7:8)){
+       const c=mix(root,mid,.754);
+       if(!madyes){
+        spot(lift(c,.002),.018,dark);
+        if(!painted)spot(lift(c,.003),west?.012:aussie?.006:.008,aussie?0x55cafa:0x86bdce);
+       }
+       spot(lift(mix(root,mid,.912),.003),.007,madyes?gold:pearl);
+      }
+     }
+    }
+    return 'butterfly';
+   }
    const tail=(f==='Papilionidae'&&g!=='Parnassius'&&name!=='Battus polydamas')||g==='Actias';
    const monarch=g==='Danaus'||name==='Limenitis archippus',white=f==='Pieridae',tiger=/^(rutulus|glaucus|eurymedon|machaon|xuthus|zelicaon)$/.test(name.split(' ')[1]);
    const stripe=/^(Limenitis|Neptis|Adelpha)$/.test(g)&&!monarch;

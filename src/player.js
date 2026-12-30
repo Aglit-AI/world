@@ -1662,14 +1662,20 @@ function updateHumanoid(h, dt, move01) {
     if (h.blinkOn) { h.blinkOn = 0; h.blinkT = 2.2 + Math.random() * 3.2; } else { h.blinkOn = 1; h.blinkT = 0.11; }
     h.faceTex.offset.y = h.blinkOn ? 0 : 0.5;
   }
-  if (h.mood === 'talk' || h.anim === 'talk') {
+  const beat = h.chatBeat;
+  const speaking = beat && !beat.listening && performance.now() < beat.end;
+  if (beat && !beat.localChat && !speaking) delete h.chatBeat;
+  if (beat ? speaking : h.mood === 'talk' || h.anim === 'talk') {
     h.talkT -= dt;
     if (h.talkT <= 0) {
       h.talkT = 0.09 + Math.random() * 0.1;
       h.talkOpen = !h.talkOpen;
       h.faceTex.offset.x = (h.talkOpen ? MOOD_COL.talk : MOOD_COL.neutral) / MOODS.length;
     }
-  } else if (h.talkOpen) { h.talkOpen = false; h.faceTex.offset.x = MOOD_COL[h.mood] / MOODS.length; }
+  } else if (h.talkOpen || (beat && h.mood === 'talk')) {
+    h.talkOpen = false;
+    h.faceTex.offset.x = MOOD_COL[h.mood === 'talk' ? 'neutral' : h.mood] / MOODS.length;
+  }
 
   // --- secondary motion: hair, cape, scarf, skirt, lantern, kite streamers
   const mo = h.motion, t = h.time;
@@ -1719,6 +1725,7 @@ const COYOTE = 0.12, JUMP_BUFFER = 0.13, INPUT_BUFFER = 0.3, STOW_DELAY = 5, STE
 const S = {
   ready: false, scene: null, camera: null,
   models: {}, active: null, prebuildT: 3,
+  shoreLift: 0, waterY: 0, waterFrom: 0,
   base: 'ground', baseT: 0,           // physics state; the public label G.player.state adds 'hitstun' / 'dead'
   dead: false, stunned: false, tumble: null,
   moveMul: 1, costMul: 1, snared: false,
@@ -1747,11 +1754,32 @@ function questFlag(name) { return !!(G.quests && G.quests.flags && G.quests.flag
 function statusPower(id) { const s = G.partyFx.statuses[id]; return s && !(s.t <= 0) ? (s.power || 0) : 0; }
 function hasStatus(id) { const s = G.partyFx.statuses[id]; return !!s && !(s.t <= 0); }
 
+// A tour jump is armed only by the map's explicit skydive action.
+function clearSkydive(){
+  P.skydiving=false;P.chuteOpen=false;
+}
+export function startSkydive(){
+  if(!G.sys.real||P.ride||P.deck||P.seat||S.dead||S.stunned||!S.ready)return false;
+  const floor=G.sys.real.footHeight(P.pos.x,P.pos.z);
+  if(!Number.isFinite(floor))return false;
+  setBase('air');
+  P.skydiving=true;P.chuteOpen=false;P.grounded=false;
+  P.airTime=0;P.pos.y=P.fallStart=Math.max(0,floor)+650;
+  P.vel.x=P.vel.y=P.vel.z=0;
+  S.jumped=S.launched=false;S.coyoteT=S.jumpBufT=0;
+  if(S.active)placeModel(S.active);
+  CAM.snap=true;refreshLabel();
+  return true;
+}
 function setBase(b) {
+  if(b!=='air'&&P.skydiving)clearSkydive();
   if (b !== 'ground') S.resumeUntil = 0;
   if (S.base === b) return;
   if (S.base === 'glide') S.active?.flap?.(0, 'ground');
   if (b !== 'air') S.launched = false;
+  // Keep the rendered height continuous even on a quick reversal at the shore.
+  S.waterFrom = S.waterY;
+  S.shoreLift = 0;
   S.base = b; S.baseT = 0;
 }
 function refreshLabel() {
@@ -2341,7 +2369,11 @@ function stepGround(dt, act) {
   }
   const p = P.pos, v = P.vel;
   if (!P.ride && !P.seat && !P.deck && G.sys.real?.oceanAt?.(p.x,p.z) && !onDeck(p.x,p.z,p.y)) {
+    // A deliberate stride gets a small push-off. Skip it on arrival, after
+    // landing from a jump, or while turning back before the feet have settled.
+    const stride = S.baseT > .24 && wishMag > .1 ? smoothstep(1, C.SPRINT_SPEED, P.speed) : 0;
     enterSwim(false);
+    S.shoreLift = .26 * Math.sqrt(stride);
     stepSwim(dt,act);
     return;
   }
@@ -2437,7 +2469,9 @@ function stepDash(dt, act) {
     return;
   }
   if (S.dashT <= 0) {
-    const keep = (act.sprint && wishMag > 0.2 ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul * (wishMag > 0.1 ? 1 : 0.35);
+    // Carry the held sprint through the frame that returns to ground.
+    P.sprinting = act.sprint && wishMag > 0.2 && !S.exhausted && P.stamina > 0;
+    const keep = (P.sprinting ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul * (wishMag > 0.1 ? 1 : 0.35);
     v.x = S.dashX * keep; v.z = S.dashZ * keep;
     setBase('ground');
   }
@@ -2449,7 +2483,12 @@ function stepAir(dt, act) {
   P.airTime += dt;
   P.sprinting = false;
   if (!act.jumpHeld) S.holdLatch = false;
-  if (!plunge) {
+  if(P.skydiving){
+    // Leave lateral input and landing contacts to the normal air controller.
+    const clearance=p.y-Math.max(0,floorOf(p.x,p.z,p.y));
+    if(act.jump||clearance<=130)P.chuteOpen=true;
+    S.jumpBufT=0;
+  }else if (!plunge) {
     if (S.jumpBufT > 0 && S.coyoteT > 0 && !S.sliding) { doJump(); }
     else {
       const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
@@ -2477,7 +2516,11 @@ function stepAir(dt, act) {
   const elapsed=G.sys.real&&!plunge?(G.time.fallDt??dt):dt;
   let dy;
   if(G.sys.real&&!plunge&&!S.launched){
-    earthFall(v,elapsed);
+    if(P.chuteOpen){
+      // Air resistance under canopy, with a flare at the end of the descent.
+      const height=p.y-Math.max(0,floorOf(p.x,p.z,p.y));
+      v.y=damp(v.y,height<5?-2.5:-6,2.6,elapsed);
+    }else earthFall(v,elapsed);
     dy=(vy0+v.y)*.5*elapsed;
   }else{
     const fallingTime = clamp((vy0 + C.TERMINAL_FALL) / gravity, 0, elapsed);
@@ -2947,12 +2990,14 @@ export function update(dt) {
           name=P.speed>.12?'walk':'idle';
           sp01=P.speed/C.SPRINT_SPEED;
         }else{
-          name=sea?.cat?'ride':'swim';
+          name=sea?.cat?'ride':S.shoreLift > .04 && S.baseT < .16 ? 'jump' : 'swim';
           sp01=P.speed/C.SWIM_FAST_SPEED;
         }
         break;
       }
-      case 'dash': name = 'dash'; break;
+      // Keep the current footfall through the burst. The dash moves
+      // faster than a run, but the legs should stay at running cadence.
+      case 'dash': name = 'sprint'; sp01 = 1; break;
       default: break;                                     // 'action': the attack animation is already playing
     }
   }
@@ -2966,7 +3011,7 @@ export function update(dt) {
     }
   }
   if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
-  else if (P.deck && name && name !== 'death') name = P.deck.windowSeat ? 'sit' : P.deck.cabin || P.deck.bus ? (P.deck.walking ? 'walk' : 'idle') : P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit';
+  else if (P.deck && name && name !== 'death') name = P.deck.tourPose || (P.deck.windowSeat ? 'sit' : P.deck.cabin || P.deck.bus ? (P.deck.walking ? 'walk' : 'idle') : P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit');
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   if (G.sys.real?.ski?.riding && P.grounded && ['idle','walk','run','sprint'].includes(name)) name='ski';
@@ -2983,7 +3028,17 @@ export function update(dt) {
   S.tilt = damp(S.tilt, S.base === 'climb' ? P.climb && P.climb.on ? 0 : clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : runLean(run, S.mvAcc), 10, dt);
   const floatOffset=S.base!=='swim'||G.sys.real?.underwater?.walking?0:G.sys.real?
     FLOAT_Y + G.sys.real.waveAt(p.x,p.z) : Math.sin(G.time.now * 2.1)*.035;
-  h.root.position.set(p.x,p.y+S.hopVis+floatOffset,p.z);
+  // Match the descent to the swim crossfade. Only the rig leaves the ground,
+  // so steering, dive input and the camera remain live throughout the arc.
+  const push = S.shoreLift > .04;
+  const settle = S.base === 'swim' ? .25 : .2;
+  const start = push ? .16 : 0;
+  S.waterY = lerp(S.waterFrom, floatOffset, smoothstep(start, start + settle, S.baseT));
+  if (push) {
+    const t = clamp01(S.baseT / .32);
+    S.waterY += S.shoreLift * 4 * t * (1 - t);
+  }
+  h.root.position.set(p.x,p.y+S.hopVis+S.waterY,p.z);
   if(P.rocketExit!=null){
     // Only the rendered body steps out. The controller and its hitbox
     // are already free to walk, jump or fall from the point of contact.
@@ -3037,6 +3092,7 @@ export function teleport(x, z, yaw, indoorLanding, savedFeet) {
   if (!deep) { P.safeX = x; P.safeZ = z; }
   S.knockX = 0; S.knockZ = 0; S.sliding = false; S.jumped = false; S.hop = 0; S.hopVis = 0;
   S.landLockT = 0; S.landAnimT = 0; S.rollT = 0; S.coyoteT = 0; S.jumpBufT = 0; S.graceT = 0.6; S.pushT = 0;
+  S.waterY = S.waterFrom = S.shoreLift = 0;
   setBase(deep ? 'swim' : 'ground');
   if (S.active) placeModel(S.active);
   CAM.snap = true;
@@ -3529,7 +3585,12 @@ export function updateCamera(dt) {
   // A short collision boom is still third person. Keep the avatar, easing
   // out the lens and aiming slightly toward the shoulders in tight passages.
   const squeeze = shot || artFrame || P.ride?.car ? 0 : clamp01((1.65 - CAM.dist) / 1.05);
-  cam.fov = damp(cam.fov, baseFov() + 12 * squeeze + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
+  // On portrait phones, leave more of the street visible ahead of the player.
+  // Keep the collision-resolved lens, zoom limits, and tight-space fitting.
+  const phone = mode === 'play' && !shot && !artFrame && !P.ride && !P.seat && !P.lockOn &&
+    !G.combat.inCombat && !G.boss.tall && !S.launched && !G.sys.travelCamera
+    ? (1-smoothstep(.54,1,camera.aspect)) * (1-squeeze) * (1-CAM.dlg) : 0;
+  cam.fov = damp(cam.fov, baseFov() + 5 * phone + 12 * squeeze + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // The wall probe can stop almost on top of a head, particularly when
   // the follow point lags behind a corner. Measure from the resolved lens.
   const rider = P.ride && !P.ride.car && !P.ride.space;
@@ -3545,6 +3606,7 @@ export function updateCamera(dt) {
     for (const model of G.sys.mount?.flightRoots?.() || []) model.visible = false;
   }
   let targetY = oy - .14 * squeeze * cp + tallView(cx, cy, cz, lx, oy, lz, dt);
+  targetY += phone * .07 * CAM.dist * Math.tan(cam.fov * PI / 360) * cp;
   // A collision can shorten the boom in one frame. Fit the on-foot
   // figure from the resolved lens, without moving it through the wall.
   if (!CAM.insideActor && squeeze > 0 && G.sys.real && S.active && mode === 'play' && !P.ride &&
@@ -3583,7 +3645,7 @@ export function updateCamera(dt) {
       // descent on camera frames so that load time cannot consume the shot.
       flight.elapsed = (flight.elapsed || 0) + Math.min(dt, 0.08);
       const t=clamp01((flight.elapsed-0.36)/2.45);
-      if (!flight.skip && (P.moving || it.lookX || it.lookY || it.zoom)) flight.skip=now;
+      if (!G.sys.mapTravelLocked && !flight.skip && (P.moving || it.lookX || it.lookY || it.zoom)) flight.skip=now;
       const remaining=(1-smoothstep(0,1,t))*(flight.skip ? 1-smoothstep(0,1,(now-flight.skip)/320) : 1);
       // Open on the skyline side of the block. Tuck back over the landing
       // point before roof height, then ease into the collision-resolved boom.
@@ -3622,6 +3684,7 @@ function tallView(cx, cy, cz, lx, oy, lz, dt) {
 // 7. INIT + EVENTS
 // =============================================================================
 function resetController() {
+  clearSkydive();
   S.tumble = null;
   S.dead = false; S.stunned = false;
   S.coyoteT = 0; S.jumpBufT = 0; S.jumped = false; S.fallHoldT = 0; S.holdLatch = false; S.glideCdT = 0;
@@ -3646,6 +3709,7 @@ function onGameStart() {
   const p = P.pos, gh = heightAt(p.x, p.z), deep = gh < -C.SWIM_DEPTH;
   p.y = deep ? FLOAT_Y : gh;
   P.grounded = !deep; P.fallStart = p.y;
+  S.waterY = S.waterFrom = S.shoreLift = 0;
   S.launched = false; S.base = deep ? 'swim' : 'ground'; S.baseT = 0;
   if (S.scene) {
     const h = showHero(P.heroId);

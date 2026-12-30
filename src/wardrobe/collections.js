@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { cityOutfits, topNames } from './tailoring.js';
 import { EXTRAS } from './look.js';
 
 // Contemporary, place-inspired looks. Each city has a cut family, four dyes,
@@ -130,7 +131,7 @@ const label = (id, name) => t('collection.' + id, name);
 function looksFor([city, , palette]) {
   const [family, a, b, c, d, localHat, bits] = palette.split(' ');
   const dyes = [[a,b,c,d], [a,b,d,c], [b,a,c,d], [d,b,c,a], [b,d,a,c], [a,d,c,b]];
-  return cuts[family].map(([id, name, recipe], index) => {
+  const looks=cuts[family].map(([id, name, recipe], index) => {
     const [coat, lower, sleeve, boot, collar, cape, hat='*', hem, extra] = recipe.split(' ');
     const [main, legs, trim, scarf] = dyes[index];
     const look = { coat, lower, sleeve, boot, main, legs, trim, scarf, accent:trim,
@@ -150,20 +151,40 @@ function looksFor([city, , palette]) {
     const guard=city==='london' && id==='sentry';
     return [guard ? label('royalGuard','British Royal Guard') : label(id,name), look];
   });
+  const local=cityOutfits.find(([id])=>id===city)?.[1];
+  if(local)looks.unshift([t('designer.coat.'+local.coat,topNames[local.coat]),local]);
+  return looks;
 }
 
-// Keep ceremonial uniforms and elaborate headwear in the manual picker.
-export function casualDestinations(frame) {
-  const allowed=frame==='male' ? ['studio','long','sailor'] : ['studio','long','sailor','fieldday','cove','dawn'];
-  return places.flatMap(place=>looksFor(place).map(([,look])=>look))
-    .filter(look=>allowed.includes(look.coat) && !look.hat && !look.cape &&
-      (frame==='female'||['wide','tapered'].includes(look.lower)));
+// The randomizer and manual picker draw from the same collection.
+export function destinationOutfits(){
+  return places.flatMap(place=>looksFor(place).map(([,look])=>look));
 }
 
 // Share the selector between the title editor and the in-game wardrobe.
 // Only expand one destination at a time, even on a phone.
 export function collectionPicker(row, apply) {
   const city=document.createElement('select'), style=document.createElement('select');
+  const part=document.createElement('select');
+  const groups={
+    all:['Whole outfit',null],
+    top:['Top only',['coat','main','trim','accent','sleeve','collar','scarf','topWeave']],
+    bottom:['Bottoms only',['lower','legs','hem','weave','legwear']],
+    shoes:['Footwear only',['boot','shoes']],
+    hat:['Headwear only',['hat','bits']]
+  };
+  const wear=label('wearPart','Wear');
+  part.setAttribute('aria-label',wear);
+  for(const [id,[name]] of Object.entries(groups))part.add(new Option(label('wear'+id,name),id));
+  let current;
+  function options(){
+    style.replaceChildren(new Option(t('designer.message.chooseSet','Choose a set…'),''));
+    looks.forEach(([name,set],i)=>{
+      if(part.value!=='hat'||set.hat)style.add(new Option(name,i));
+    });
+    if(current)sync(current);
+  }
+  part.onchange=options;
   const destination=label('destination','Destination'), outfit=label('style','Local style');
   city.setAttribute('aria-label',destination);
   style.setAttribute('aria-label',outfit);
@@ -175,19 +196,29 @@ export function collectionPicker(row, apply) {
   let looks;
   city.onchange=()=>{
     looks=looksFor(choices[city.selectedIndex][1]);
-    style.replaceChildren(new Option(t('designer.message.chooseSet','Choose a set…'),''));
-    looks.forEach(([name],i)=>style.add(new Option(name,i)));
+    options();
   };
   style.onchange=()=>{
     if (!style.value) return;
     const [name,look]=looks[+style.value];
-    apply(look,name);
+    const keys=groups[part.value][1];
+    if(!keys)apply(look,name);
+    else{
+      const next={...current};
+      delete next.design;
+      for(const key of keys)next[key]=look[key];
+      apply(next,name);
+    }
   };
   city.onchange();
   row(destination).append(city);
+  row(wear).append(part);
   row(outfit).append(style);
-  return look=>{
-    const index=looks.findIndex(([,set])=>Object.entries(set).every(([key,value])=>look[key]===value));
+  function sync(look){
+    current=look;
+    // Always allow reapplying a single piece after editing a different one.
+    const index=part.value==='all'?looks.findIndex(([,set])=>Object.entries(set).every(([key,value])=>look[key]===value)):-1;
     style.value=index<0?'':String(index);
-  };
+  }
+  return sync;
 }

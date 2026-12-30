@@ -31,6 +31,20 @@ export function pierpointSpans(data,frame){
 // through both elevations, retaining the roof and lifted collision volume.
 const iron='#27343b',edge='#b59c78',joint='#18252c';
 function spanElevation(b,kit){
+  if(kit.i===0&&b.campusArt.deck){
+    const {base,quad}=kit;
+    // Both caps follow the skewed span, even when the first edge is short.
+    const [nw,ne,se,sw]=b.campusArt.deck;
+    const at=(a,b,t,y)=>[a[0]+t*(b[0]-a[0]),y,a[1]+t*(b[1]-a[1])];
+    for(let j=0;j<16;j++){
+      const t=j/16,u=(j+1)/16;
+      for(const [y,color] of [[base,j%2?'#39454a':'#455159'],[base-.18,j%2?'#293438':'#344045']]){
+        const corners=[at(nw,sw,t,y),at(nw,sw,u,y),at(ne,se,u,y),at(ne,se,t,y)];
+        quad(...(y===base?corners:corners.reverse()),color);
+      }
+    }
+    for(const [a,b] of [[nw,sw],[se,ne]])quad(at(a,b,0,base),at(a,b,1,base),at(a,b,1,base-.18),at(a,b,0,base-.18),iron);
+  }
   if(kit.l<10){
     // The bridge continues through both end walls at walking height.
     const {x,z,u,v,l,base,top}=kit;
@@ -46,21 +60,6 @@ function spanWall(b,kit,open=false){
   let {x,z,u,v}=kit;
   if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
   const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
-  if(i===0){
-    // The ordinary lifted shell is open from below. Close it at the exact
-    // clearance and split the soffit into transverse dark metal panels.
-    const r=b.rim[0],a=r.findIndex(([x,z],i)=>Math.hypot(x-r[(i+1)%4][0],z-r[(i+1)%4][1])>10);
-    const at=(t,k)=>{
-      const [x,z]=r[(a+3*k)%4],[u,v]=r[(a+1+k)%4];
-      return [x+(u-x)*t,base,z+(v-z)*t];
-    };
-    for(let j=0;j<16;j++){
-      const t=j/16,s=t+.059;
-      for(const [start,end,tint] of [[t,s,j%2?'#39454a':'#455159'],[s,(j+1)/16,joint]]){
-        quad(at(start,0),at(end,0),at(end,1),at(start,1),tint);
-      }
-    }
-  }
   const h=wall-base;
   if(l<10){
     // End shoes tuck into the existing curtain walls. No ground posts.

@@ -17,6 +17,14 @@ export function hardscape(e,n){
   return Math.abs(x+3)<68&&z> -106&&z<32;
 }
 export function build(T,coarse){
+  const publicEntrances=[],rings=[];
+  function threshold(u,v,angle){
+    const [x,z]=at(u,v);
+    publicEntrances.push({x,z,normal:yaw+angle});
+  }
+  function outline(l,t,r,b){
+    rings.push([at(l,t),at(r,t),at(r,b),at(l,b)]);
+  }
   const root=new T.Group(),blocks=[],V=T.Vector3,pi=Math.PI;
   root.position.set(anchor[0],0,anchor[1]);root.rotation.y=yaw;
   root.name='릉라물놀이장';
@@ -392,5 +400,7 @@ export function build(T,coarse){
     }
     for(let j=0;j<9;j++)tree(-66+rand()*1.3,-.1,-57+j*4.25,6.6+rand()*3.7,j%3===1);
   });
-  return {root,blocks,mapAt,rings:[]};
+  outline(-60,-12.5,60,12.5);
+  for(const u of access)for(const sign of [-1,1])threshold(u,12.4*sign,sign<0?Math.PI:0);
+  return {root,blocks,publicEntrances,mapAt,rings};
 }

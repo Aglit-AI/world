@@ -18,6 +18,11 @@ function winterScale(row){
 function crown(row,name) {
   const [,tint,,persistent,unknown,species]=row;
   if(persistent)return tint;
+  if(name.includes('@')){
+    if(winter()||seasonMonth===3)return species==='Cornus sericea'?'#8b3735':'#876451';
+    if(seasonMonth>=10)return /^(Acer rubrum|Quercus coccinea|Cotoneaster|Cornus)/.test(species)?'#b44431':'#cd9e43';
+    return tint;
+  }
   const seed=leafSeed(row);
   if(winter()||seasonMonth>=9){
     const cold=winter();
@@ -68,6 +73,15 @@ function buildGrove(grove){
       const r=palm?.29:Math.min(.63,rx*.19);
       vertex(r,0,0,.67,wood);vertex(-r*.5,0,.87*r,.7,wood);vertex(-r*.5,0,-.87*r,.76,wood);
       index.push(foot,foot+2,foot+1,foot,foot+3,foot+2,foot,foot+1,foot+3);
+      if(set.parts.bare){
+        for(let j=0;j<5;j++){
+          const a=j*1.257,u=rx*Math.cos(a),v=rz*Math.sin(a);
+          const start=vertex(cx+u*.1,base+h*.37,cz+v*.1,.85,wood);
+          vertex(cx+u*.8,base+h*(.82+.08*(j%3)),cz+v*.8,.97,wood);
+          index.push(foot,start,start+1,foot,start+1,start);
+        }
+        continue;
+      }
       // Scale only the crown around its centre, keeping the trunk attached.
       const scale=palm||set.name==='London plane'?1:winterScale(set.rows[i]);
       const middle=base+h*.5;
@@ -123,6 +137,10 @@ export function canopy(){
   const growth=new T.Matrix4(),centre=new T.Vector3();
   function update(set,refresh=false){
     const {rows,groups,levels,bush}=set;
+    // The generic distant crown would put leaves back on pruned planes.
+    const showLimbs=set.name==='London plane'&&(winter()||seasonMonth===3);
+    if(refresh&&set.name.includes('@'))for(const group of groups)
+      group.forEach(({mesh},i)=>{mesh.material=set.parts[i].material});
     let changed=refresh;
     for(let i=0;i<rows.length;i++){
       const e=rows[i][0].elements,dx=e[12]-px,dz=e[14]-pz,dy=e[13]-py;
@@ -131,7 +149,7 @@ export function canopy(){
       // Stagger the hand-off by tree position so a flat grove cannot switch
       // all at once when seen from directly above. Bushes still stop nearby.
       const far=(bush?82:215+((e[12]*13+e[14]*17)&31))+(levels[i]<groups.length?12:0);
-      const level=d>far*far?bush||d>(horizon+30)**2?4:3:
+      const level=d>far*far?bush||d>(horizon+30)**2?4:showLimbs?2:3:
         d<close*close?0:bush||d<mid*mid?1:2;
       if(!bush&&(level===3)!==(levels[i]===3))dirty.add(set.grove);
       if(level!==levels[i]){changed=true;levels[i]=level}

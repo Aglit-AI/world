@@ -406,6 +406,10 @@ const centers=[
   [-33.87,151.21,"Sydney","#d6c7ae","#b5b9b7","#b5b2a7","#726f69","#e6e1d3","#577e92","ribbon","deck"],
   [-23.55,-46.63,"São Paulo","#cdc6b7","#a6a89e","#9f9b92","#a25740","#e6dece","#5e7375","ribbon","deck"],
   [25.04,121.56,"Taipei","#c4bdb0","#a2aeaa","#8b9e92","#606f71","#5a6867","#588888","screen","deck"],
+  // Faret office blocks v1. Light cladding, dark plinths, blue-grey
+  // ribbon glazing, estimated from the streets behind works 28, 39
+  // and the mask (en.faretart.jp/art/220/, /875/, /802/). Dec 2026.
+  [35.70225,139.4141,"Faret Tachikawa","#c6c9cd","#979fa8","#8c9899","#73787d","#454c55","#708da5","ribbon","deck",.235],
   [35.69,139.69,"Tokyo","#dddcd4","#858f99","#a6a9a7","#565c62","#d6dcdf","#4c5965","vertical","deck"],
   [43.65,-79.38,"Toronto","#c4bfb3","#858d91","#a0a3a3","#62686a","#31383e","#607988","vertical","deck"],
   [49.28,-123.12,"Vancouver","#d9dcd8","#a2b4b3","#a3aca9","#627470","#f2efde","#609692","balcony","deck"],
@@ -680,6 +684,13 @@ export function districtLook(lat,lon){
   return {region,code,regionCode,city,underlay:city?.name==='Camayenne'?conakry:null,campus:campusAt(lat,lon,100),weight};
 }
 export function finishFor(context,seed,building){
+  if(context.city?.name==='Faret Tachikawa'){
+    const b=building;
+    if(!b||b.height<12||b.size<300||b.authored||b.protected||b.model||b.profile||
+       b.glass||b.mappedCanopy||b.metadata?.historic||b.metadata?.architecture||
+       b.kind&&!/^(office|commercial|retail)$/.test(b.kind)||
+       b.metadata?.use&&!/^(yes|office|commercial|retail)$/.test(b.metadata.use))return context.region;
+  }
   // The Camayenne reference shows apartments. Its 750 m reach falls
   // within Conakry's full-strength core for the built-up peninsula.
   if(context.underlay){

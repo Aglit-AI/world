@@ -5,6 +5,7 @@
 // and the server checks every 'tp' message. Other players see the puff at both ends through net/heroes.js jump().
 import * as THREE from 'three';
 import { G, emit, heightAt, slopeAt, inWorld } from '../core.js';
+import { recordTeleport } from '../teleportHistory.js';
 import { WAYPOINTS } from '../data.js';
 import * as audio from '../audio.js';   // sfxOut may be missing in older audio.js: then travel is silent
 import { whyNot as homeWhyNot, goHome } from '../home/travel.js';
@@ -133,6 +134,8 @@ function stepJob(dt) {
     if (job.t < FOLD) return;
     const ok = jump(job.target);
     if (!ok) { job.phase = 'pop'; job.t = 0; job.failed = true; return; }  // refused: unfold where we stood
+    const lamp = job.target.kind === 'lamp' && WAYPOINTS.find(w => w.id === job.target.id);
+    recordTeleport(P.pos.x, P.pos.z, lamp?.name, true);
     if (job.target.kind !== 'friend') traveled();
     if (job.target.kind !== 'home') emit('travel:arrived');
     clearOfFriends();

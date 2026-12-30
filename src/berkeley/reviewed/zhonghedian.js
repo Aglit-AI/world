@@ -21,6 +21,7 @@ import {baoHD} from './baohd.js'
 // A thin finish over the shared upper course returns to Taihe via both
 // shoulders. Heights follow its existing 9 m datum, not absolute survey.
 const angle=-.02646,c=Math.cos(angle),s=Math.sin(angle)
+const southBay=5.34
 const ox=-.25,oz=-64.4,deck=9.06,y=deck+.72
 const red='#aa3628',wood='#70251e',gold='#e3ad43',ink='#322e28',jade='#36766c',
   blue='#193f58',stone='#dbd3c2',signs=[-1,1]
@@ -28,6 +29,8 @@ const point=(x,z)=>[x*c-z*s,x*s+z*c]
 export function central(parts){
   const pieces=[]
   const exits=[],obstacles=[],footprints=[]
+  const south={z:8.45,depth:.12,bay:southBay,levels:[.34,1.16],pierFace:8.27}
+  const returns=[-7.92,-2.67,2.67,7.92]
   const room={id:'zhonghedian-hall',name:'Hall of Central Harmony',kind:'hall',
     x:-8,z:-8,w:16,d:16}
   function mark(x,z,w,d,lo,hi){
@@ -54,7 +57,9 @@ export function central(parts){
     const b=[...point(x,z),w,d,angle+a]
     const part={b,y:[lo,hi],w:t,taiheMember:true,taiheStone:true,central:true,stair:shape==='step'}
     // sites.sampleTop subtracts 3 from grade and adds the high end.
-    if(shape==='imperial'||shape==='cheek')part.grade=t=>3-.36*(2-Math.max(0,Math.min(2,t)))
+    const lateral=shape==='westCheek'||shape==='eastCheek'
+    if(lateral)part.b=[...point(x,z),d,w,angle+(shape==='eastCheek'?-1:1)*Math.PI/2]
+    if(shape==='imperial'||shape==='cheek'||lateral)part.grade=t=>3-.36*(2-Math.max(0,Math.min(2,t)))
     if(shape==='rake'){
       // Normalise the longitudinal axis to the local z of the sampled box.
       part.b=[...point(x,z),d,w,angle+Math.PI/2]
@@ -112,29 +117,60 @@ export function central(parts){
       outer=inner
     }
   }
-  const mapRails=[]
+  // The Bao returns begin at x −23 and +20.5, z −83.18.
+  // One terminal socket per bend, seated on the flush apron.
+  const mapRails=[],terminalPosts=[]
+  function terminal(x){
+    const z=-83.18
+    terminalPosts.push([x,z])
+    add(x,z,.44,.36,deck,deck+1.02,stone,true)
+    add(x,z,.4,.34,deck+1.02,deck+1.09,'#b8ad99',true)
+    add(x,z,.42,.36,deck+1.09,deck+1.14,'#eee6d6',true)
+    add(x,z,.30,.30,deck+1.14,deck+1.30,stone,true,'post')
+    add(x,z,.245,.245,deck+1.30,deck+1.35,'#eee6d6',true,'post')
+  }
   function rail(x,z,length,side=false,fence=false){
     mapRails.push([x,z,length,side,fence])
     const t=fence?red:stone
     const bar=(u,w,d,l,h,t,hit)=>add(side?x:x+u,side?z+u:z,side?d:w,side?w:d,deck+l,deck+h,t,hit)
+    if(fence){
+      // Seat the two end uprights on the pavement at the exact ends
+      // of the mapped span. Butt the rails into their inner faces.
+      const width=.10,span=length-2*width
+      for(const k of signs)bar(k*(length-width)/2,width,.22,0,1.15,t,true)
+      bar(0,span,.19,0,.38,t,true)
+      bar(0,span,.21,.83,1.02,t,true)
+      const count=Math.ceil(length/.43)-2
+      for(let i=1;i<=count;i++){
+        const u=(length-width)*(i/(count+1)-.5)
+        bar(u,width,.22,.38,.83,t,false)
+        bar(u,width,.22,1.02,1.15,t,false)
+      }
+      return
+    }
     bar(0,length,.19,0,.38,t,true)
     bar(0,length,.21,.83,1.02,t,true)
-    const n=Math.ceil(length/(fence ? .43:1.95))
-    for(let i=0;i<n;i++)bar((i+.5)*length/n-length/2,fence ? .1:.22,.22,.38,1.15,t,false)
+    const n=Math.ceil(length/1.95)
+    for(let i=0;i<n;i++)bar((i+.5)*length/n-length/2,.22,.22,.38,1.15,t,false)
   }
   for(const k of signs){
+    terminal(k>0?20.28:-22.78)
     rail(k*52.78,-6.0875,51.825,true)
     rail(k>0?36.75:-38,-31.8,k>0?32.5:30)
     for(const [a,b] of (k>0?[[-83,-61.85],[-55.05,-32]]:[[-83,westZ-halfFlight],[westZ+halfFlight,-32]]))rail(k>0?20.28:-22.78,(a+b)/2,b-a,true)
   }
-  rail(ox,oz+15.2,31,false,true)
+  // Retain the full transverse guard. Both ends return to the
+  // shared upper course, never a step through the middle.
+  const guardZ=oz+15.2,guardHalf=15.5
+  rail(ox,guardZ,2*guardHalf,false,true)
   const B=(x,z,w,d,l,h,t,hit=false,shape='',a=0)=>add(ox+x,oz+z,w,d,y+l,y+h,t,hit,shape,a)
   // Separate the fired-brick bed from the marble gallery, with a
   // single bearing face beneath each and a continuous public floor.
-  B(0,0,15.44,15.44,-.72,0,ink,true)
+  const roomSpan=15.44
+  B(0,0,roomSpan,roomSpan,-.72,0,ink,true,'firedBed')
   for(const k of signs){
-    B(0,k*9.61,23,3.78,-.72,0,stone,true,'pave')
-    B(k*9.61,0,3.78,15.44,-.72,0,stone,true,'pave')
+    B(0,k*9.61,23,3.78,-.72,0,stone,true,k<0?'northLanding':'southLanding')
+    B(k*9.61,0,3.78,15.44,-.72,0,stone,true,k<0?'westLanding':'eastLanding')
   }
   for(const k of signs){
     // Palace Museum 236464. Axial cloud dragons between the flanking flights.
@@ -146,14 +182,16 @@ export function central(parts){
     }
   }
   // DPM 236464: scroll-cut marble strings on the flanking stairs.
-  // Butt against the north treads, never narrow either four-metre run.
-  for(const k of signs)for(const edge of [3.8,8.2])
-    B(k*edge,-12.5,.4,2,-.72,.19,stone,true,'cheek',Math.PI)
+  // Both axial pairs have four metres clear between the strings.
+  for(const end of signs)for(const k of signs)for(const edge of [3.8,8.2])
+    B(k*edge,end*12.5,.4,2,-.72,.19,stone,true,'cheek',end<0?Math.PI:0)
+  for(const side of signs)for(const k of signs)
+    B(side*12.5,k*2.2,2,.4,-.72,.19,stone,true,side<0?'westCheek':'eastCheek')
   // The outer colonnade and inner room share one plinth. No middle
   // column or floor step across the sightline.
   for(const k of signs)for(const i of [-10.7,-3.56,3.56,10.7]){
     for(const [x,z] of [[i,k*10.7],...(Math.abs(i)<4?[[k*10.7,i]]:[])]){
-      B(x,z,1,1,0,.36,stone,true,'post')
+      B(x,z,1,1,0,.36,stone,true,'northShoe')
       B(x,z,.78,.78,.36,6.5,red,true,'post')
       for(let j=0;j<4;j++){
         const w=1+j*.42
@@ -169,25 +207,41 @@ export function central(parts){
     for(let j=-10;j<=10;j++)F(j,11.05,.52,.06,6.19,6.38,gold)
     // One shared pier per corner. Stop lintels against the adjacent
     // return and meet the underside of the ceiling at +8.10.
-    F(0,8,face%2?15.66:16.34,.34,4.55,8.1,wood,true)
+    if(face===2)B(0,-8,16.34,.34,4.55,8.1,wood,true,'northLintel',a)
+    else if(face===1)B(-8,0,.34,15.66,4.55,8.1,wood,true,'westLintel')
+    else if(face===3)B(8,0,.34,15.66,4.55,8.1,wood,true,'eastLintel')
+    else B(0,8,16.34,.34,4.55,8.1,wood,true,'southLintel')
     for(const x of [-2.67,2.67,8])F(x,8,.54,.54,0,4.55,red,true)
-    for(const u of [-5.34,0,5.34]){
+    if(face===0){
+      // Butt the two rails to each post face through the existing
+      // reveal. Keep the entire gallery side of the rail clear.
+      const near=south.z-south.depth/2,run=near-south.pierFace
+      for(const centre of returns){
+        for(const h of south.levels)
+          F(centre,south.pierFace+run/2,.18,run,h-.06,h+.06,wood,true)
+      }
+    }
+    for(const u of [-south.bay,0,south.bay]){
       if(face===0){
         // Open folded leaves and a real two-rail barrier in each bay.
         for(const k of signs){
-          F(u+k*2.23,7.29,.32,1.62,0,4.55,wood,true)
-          F(u+k*2.23,8.13,.21,.06,.41,4.39,gold)
+          // Twelve leaves in six folded pairs, retained as six solids.
+          B(u+k*2.23,7.29,.32,1.62,0,4.55,wood,true,'southFold')
+          for(const j of signs)F(u+k*2.23+j*.08,8.13,.105,.06,.41,4.39,gold)
         }
-        for(const h of [.34,1.16])F(u,8.45,4.79,.12,h-.06,h+.06,'#9b7a49',true)
+        for(const h of south.levels)
+          F(u,south.z,south.bay,south.depth,h-.06,h+.06,'#9b7a49',true)
         for(let j=-8;j<=8;j++)for(const [lo,hi] of [[0,.28],[.4,1.10]])
-          F(u+j*.28,8.45,.052,.06,lo,hi,ink,true)
+          F(u+j*.28,south.z,.052,.06,lo,hi,ink,true)
       }else{
         // Museum 236464 specifies four leaves in the centre bay on
         // each return and at the back. Two fixed folded pairs frame a
         // flush opening. Each pair sits inside its own 32 cm pocket.
         if(!u){
           const dx=-Math.round(Math.sin(a)),dz=Math.round(Math.cos(a))
-          exits.push({x:8*dx,z:8*dz,width:4.03,a,
+          // The two plates are the nearest opposing surfaces.
+          const throat=2.015,skin=2.05
+          exits.push({x:8*dx,z:8*dz,width:2*throat,a,
             name:['','West gallery','North gallery','East gallery'][face]})
           for(const k of signs){
             for(let i=0;i<2;i++){
@@ -196,32 +250,33 @@ export function central(parts){
               F(centre,7.4,.13,1.2,1.4,4.55,'#c4b9a5',true)
               for(const j of signs)F(centre,7.4+j*.55,.16,.1,1.4,4.55,wood)
             }
-            F(k*2.065,7.4,.03,.98,.15,1.2,red)
+            F(k*2.065,7.4,.03,.98,.15,1.2,red,true)
             F(k*2.06,7.4,.04,1.18,1.29,1.37,gold)
             for(let i=-2;i<=2;i++)F(k*2.08,7.4+i*.19,.03,.035,1.4,4.55,wood)
             for(let i=0;i<9;i++)F(k*2.05,7.4,.03,1.18,1.51+i*.36,1.56+i*.36,wood)
-            F(k*2.025,7.4,.02,.18,.96,1.14,gold)
+            // Seat the bronze plate against the red panel. Carry the
+            // face of the folded leaf and its plate into the low plan.
+            F(k*(skin+throat)/2,7.4,skin-throat,.18,.96,1.14,gold,true)
           }
           continue
         }
         const span=4.79
         const middle=Math.sign(u)*5.335
+        // Museum 236464: lattice windows over fired grey brick.
+        // Recess the infill to the inside of the registered 200 mm frame.
         if(face===2){
-          // North return, DPM 236464. Keep the complete sill and window
-          // contacts. Seat both lattice faces inside the 200 mm frame.
           B(-middle,-8,span,.24,0,1.4,'#626363',true,'northBrick')
           B(-middle,-8,span,.2,1.4,4.55,'#c4b9a5',true,'northLight')
-          for(const k of signs){
-            for(let j=-8;j<=8;j++)F(middle+j*.28,8+k*.048,j%4 ? .038:.11,.036,1.4,4.55,wood)
-            for(let j=0;j<9;j++)F(middle,8+k*.083,span,.034,1.48+j*.37,1.53+j*.37,wood)
-          }
-          continue
+        }else{
+          const side=face===1?-1:1
+          B(8*side,-side*middle,.24,span,0,1.4,'#626363',true,side<0?'westBrick':'eastBrick')
+          B(8*side,-side*middle,.2,span,1.4,4.55,'#c4b9a5',true,side<0?'westLight':'eastLight')
         }
-        F(middle,8,span,.24,0,1.4,'#626363',true)
-        F(middle,8,span,.2,1.4,4.55,'#c4b9a5',true)
         for(const k of signs){
-          for(let j=-8;j<=8;j++)F(middle+j*.28,8+k*.13,j%4 ? .038:.11,.06,1.4,4.55,wood)
-          for(let j=0;j<9;j++)F(middle,8+k*.185,span,.05,1.48+j*.37,1.53+j*.37,wood)
+          for(let j=-8;j<=8;j++)F(middle+j*.28,8+k*.048,j%4 ? .038:.11,.036,1.4,4.55,wood)
+          if(face===3)for(const edge of signs)
+            F(middle+edge*(span/2-.05),8+k*.048,.10,.036,1.4,4.55,red)
+          for(let j=0;j<9;j++)F(middle,8+k*.083,span,.034,1.48+j*.37,1.53+j*.37,wood)
         }
       }
     }
@@ -271,7 +326,7 @@ export function central(parts){
     }
   }
   // The relief and sloping strings flank the usable runs.
-  const strings=pieces.filter(p=>p.shape==='cheek')
+  const strings=pieces.filter(p=>p.shape==='cheek'||p.shape==='westCheek'||p.shape==='eastCheek')
   const porch=pieces.filter(p=>p.shape==='step'&&p.lo===deck&&p.t===stone)
   function walkMap(ctx,x,z){
     ctx.save()
@@ -289,9 +344,12 @@ export function central(parts){
       if(side){
         const north=v-length/2,south=Math.min(5,v+length/2)
         if(south>north)ctx.fillRect(u-.21,north,.42,south-north)
-      }else ctx.fillRect(u-length/2,v-.21,length,.42)
+      }else if(fence)ctx.fillRect(u-length/2,v-.11,length,.22)
+      else ctx.fillRect(u-length/2,v-.21,length,.42)
     }
     baoHD.walkMap(ctx)
+    ctx.fillStyle='#827663'
+    for(const [u,v] of terminalPosts)ctx.fillRect(u-.22,v-.18,.44,.36)
     ctx.fillStyle='#e1d7c4'
     ctx.fillRect(20.5,eastZ-3.4,toe-20.5,6.8)
     ctx.fillRect(westToe,westZ-halfFlight,westLip-westToe,2*halfFlight)
@@ -320,10 +378,13 @@ export function central(parts){
     ctx.fillStyle='#786f60'
     for(const p of strings)ctx.fillRect(p.x-p.w/2,p.z-p.d/2,p.w,p.d)
     // Show both gallery column lines before the turn onto the steps.
-    for(const p of pieces)if(p.shape==='post'&&p.lo===y)
+    for(const p of pieces)if((p.shape==='post'||p.shape==='northShoe')&&p.lo===y)
       ctx.fillRect(p.x-p.w/2,p.z-p.d/2,p.w,p.d)
     ctx.fillStyle='#773520'
-    ctx.fillRect(ox-7.755,oz+8.27,15.51,.5)
+    // South is a viewing edge only. Reuse the actual outer rail face.
+    const lip=south.z+south.depth/2
+    ctx.fillRect(ox-1.5*south.bay,oz+lip-.42,3*south.bay,.42)
+    // Weight the line inward like the terrace rails, keeping the outer edge exact.
     for(const e of exits){
       ctx.save()
       ctx.translate(ox+e.x,oz+e.z)
@@ -357,8 +418,13 @@ export function central(parts){
     // beneath all three doorways. Furniture keeps its own contacts.
     if(a<=11.5&&b<=11.5)return y
     if(a<=13.5&&b<=13.5){
-      for(const p of strings)if(Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<=p.d/2)
-        return p.hi-.36*(p.z+p.d/2-z)
+      for(const p of strings){
+        if(p.shape==='westCheek'||p.shape==='eastCheek'){
+          if(Math.abs(z-p.z)<p.d/2&&Math.abs(x-p.x)<=p.w/2)
+            return p.hi-.36*(p.w/2+(p.shape==='eastCheek'?x-p.x:p.x-x))
+        }else if(Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<=p.d/2)
+          return p.hi-.36*(p.d/2+Math.sign(p.z-oz)*(z-p.z))
+      }
       for(const step of porch)if(Math.abs(x-step.x)<=step.w/2&&
         Math.abs(z-step.z)<=step.d/2)return step.hi
     }
@@ -367,12 +433,19 @@ export function central(parts){
     // Same solid neck, all the way to Bao's south apron at -83.
     // Join the north landing to the existing east bypass. The former
     // |x-ox|<15 and x>16 strips left a 1.25 m break on the same slab.
-    // Stay inside the guard and above the north edge of the east flight.
-    if(z>=-83&&z<oz-2&&x>=ox+13.5&&x<=19)return deck
-    if(a<=15&&z>=-83&&z<oz-13.5)return deck
+    // Keep a half-metre inset along the 20.28 m rail. The stair takes precedence.
+    if(z>=-83&&z<=oz+14.5&&x>=ox+13.5&&x<=19.78)return deck
+    // All of the landing is one stone course up to the apron.
+    // Keep 0.5 m inside the rail axes, including the terminal sockets.
+    if(z>=-83&&z<oz-13.5&&x>=-22.28&&x<=19.78)return deck
+    // The .6 m query inset left an unreported strip on the continuous
+    // course ahead of the fence. Wrap its tips into the side routes
+    // on that same bearing. Porch contacts above still take priority.
+    // Keep the stone bearing under both end posts and the full
+    // transverse guard. The physical rails still bar the crossing.
+    if(z>=oz+13.5&&z<=guardZ+1.5&&Math.abs(x)<=17.5&&
+       (z<=guardZ+.11||a>guardHalf))return deck
     if(a<15&&b<14.6&&!(a<=2&&b>=11.5&&b<=13.5))return deck
-    if(x>=13.25&&x<=18.9&&Math.abs(z-oz)<=2)return deck
-    if(x>=14&&x<=18.9&&z>=oz-2&&z<=eastZ+3)return deck
     // West portico to the shared neck and both upper shoulders. Stay
     // inside the course edges. Keep the full south viewing barrier.
     if(x>westLip&&x< -13.5&&z>=-83&&z<=-32){
@@ -464,11 +537,7 @@ function centralDisplay({T,emit,box,drum}){
   function border(x,z,w,d,h,t,r){
     ribbon(t,r,[[x-w,z-d,h],[x-w,z+d,h],[x+w,z+d,h],[x+w,z-d,h],[x-w,z-d,h]],'floor')
   }
-  // Fired tile joints, shallow carpeted platform and woven key borders.
-  for(let i=-7;i<=7;i++){
-    ribbon('#47433c',.014,[[-7.7,i,.003],[7.7,i,.003]],'floor')
-    ribbon('#47433c',.014,[[i,-7.7,.003],[i,7.7,.003]],'floor')
-  }
+  // Shallow carpeted platform and woven key borders.
   block(0,-.92,7.96,6.36,0,.14,ebony)
   block(0,-.92,7.87,6.27,.14,.19,brass)
   block(0,-.92,7.81,6.21,.19,.31,rose)
@@ -484,8 +553,8 @@ function centralDisplay({T,emit,box,drum}){
     const x=k*1.62,w=k?1.32:1.92,h=k?3.17:3.59
     block(x,-2.64,w,.24,.36,h,rose)
     block(x,-2.49,w-.16,.06,.56,h-.09,brass)
-    block(x,-2.44,w-.22,.045,.61,h-.14,ebony)
-    block(x,-2.405,w-.32,.035,.75,h-.23,linen)
+    block(x,-2.43875,w-.22,.0425,.61,h-.14,ebony)
+    block(x,-2.4025,w-.32,.03,.75,h-.23,linen)
     for(const s of signs){
       block(x+s*(w/2-.06),-2.435,.07,.16,.36,h+.025,rose)
       const arch=[[0,.11],[.28,.11],[.36,.07],[.42,0],[.5,0]]
@@ -587,11 +656,29 @@ function centralDisplay({T,emit,box,drum}){
 
 // Recess the field under the bearing edges. Carved ridges are in the
 // pavilion colour batch, with no material or collider per stroke.
+function sideTread(p){
+  const across=Math.abs(p.x-ox)
+  return p.shape==='step'&&p.lo===deck&&p.d===4&&across>11.5&&across<13.5
+}
+function southTread(p){
+  return p.shape==='step'&&p.lo===deck&&p.w===4&&p.z>oz+11.5&&p.z<oz+13.5
+}
+function northTread(p){
+  return p.shape==='step'&&p.lo===deck&&p.w===4&&p.z<oz-11.5&&p.z>oz-13.5
+}
+// Side pieces retain actual plan dimensions for contacts and maps.
+// Only the shared carving routines use a temporary north-facing frame.
 function cloudStone({T,emit},pieces){
   const layers=new Map()
+  let turn=0
   function face(t,a,b,c,d){
     if(!layers.has(t))layers.set(t,[])
-    layers.get(t).push(...a,...b,...c,...a,...c,...d)
+    const vertices=layers.get(t)
+    if(turn===2){
+      for(const [u,h,v] of [a,b,c,a,c,d])vertices.push(2*ox-u,h,2*oz-v)
+    }else if(turn){
+      for(const [u,h,v] of [a,b,c,a,c,d])vertices.push(ox-turn*(v-oz),h,oz+turn*(u-ox))
+    }else vertices.push(...a,...b,...c,...a,...c,...d)
   }
   // A continuous bevel with varying width, expressed in the slab plane.
   function cut(at,path,h,w,shade,light){
@@ -611,7 +698,129 @@ function cloudStone({T,emit},pieces){
   }
   // Grey fired brick below the two north lights. Alternate half
   // closers at the piers. Tile the faces instead of overlaying a box.
-  for(const {x,z,lo,hi,shape,w,d} of pieces){
+  for(const item of pieces){
+    const kind=item.shape
+    const string=kind==='westCheek'||kind==='eastCheek'
+    turn=(string||kind==='westBrick'||kind==='eastBrick'||kind==='westLintel'||
+      kind==='eastLintel'||sideTread(item))?Math.sign(item.x-ox):0
+    // Half-turn the south approach into the same carving frame.
+    // Keep winding and return the finished faces to their actual contacts.
+    if((item.z>oz&&(kind==='cheek'||kind==='imperial'))||southTread(item))turn=2
+    const p=turn===2?{...item,x:2*ox-item.x,z:2*oz-item.z}:
+      turn?{x:ox+turn*(item.z-oz),z:oz-turn*(item.x-ox),lo:item.lo,hi:item.hi,
+      w:item.d,d:item.w,shape:string?'cheek':kind.replace(/^(west|east)/,'north')}:item
+    const {x,z,lo,hi,shape,w,d}=p
+    if(northTread(p)){
+      // Closed by the contiguous supporting stones: flanks are seated
+      // in the strings, rear in the higher step or north gallery plinth.
+      const l=x-w/2,r=x+w/2,n=z-d/2,f=z+d/2
+      const seam=x+(Math.round((hi-deck)/.18)%2 ? .31 : -.31)
+      const strip=(a,b,v,u,t)=>face(t,[a,hi,v],[a,hi,u],[b,hi,u],[b,hi,v])
+      strip(l,r,n,n+.042,'#ece4d4')
+      strip(l,seam-.005,n+.042,f-.012,'#d4cbb9')
+      strip(seam-.005,seam+.005,n+.042,f-.012,'#ac9f8c')
+      strip(seam+.005,r,n+.042,f-.012,'#ded6c5')
+      strip(l,r,f-.012,f,'#b1a593')
+      // The two vertical sections meet the scroll and the nosing.
+      const riser=(a,b,t)=>face(t,[l,a,n],[l,b,n],[r,b,n],[r,a,n])
+      riser(hi-.18,hi-.023,stone)
+      riser(hi-.023,hi,'#ece4d4')
+    }
+    if(shape==='southFold'){
+      for(const k of signs){
+        const plane=(u,v,h)=>[x+k*(w/2-.012+h),lo+v,z-k*u]
+        const bar=(a,b)=>cut(plane,[a,b],.012,.015,wood,red)
+        // The diagonal lattice stopped 30 mm shy of both stiles and
+        // 20 mm shy of the rails. Seat it in a narrow red perimeter
+        // rebate on the same pale backing, within the folded envelope.
+        const band=(l,r,b,t)=>{
+          const outer=(u,v)=>plane(u,v,.012)
+          face(red,outer(l,b),outer(r,b),outer(r,t),outer(l,t))
+        }
+        for(const j of signs){
+          band(j<0?-.69:.66,j<0?-.66:.69,1.59,4.33)
+          band(-.66,.66,j<0?1.59:4.31,j<0?1.61:4.33)
+          const u=j*.66,v=2.96+j*1.35
+          face(wood,plane(u,2.96-j*1.35),plane(u,2.96-j*1.35,.012),
+            plane(u,2.96+j*1.35,.012),plane(u,2.96+j*1.35))
+          face(wood,plane(j*.66,v),plane(j*.66,v,.012),
+            plane(-j*.66,v,.012),plane(-j*.66,v))
+        }
+        // Six divisions along the panel. Centre on the vertical line,
+        // with opposing diagonals meeting at each lattice node.
+        const X=i=>-.66+.22*i,Y=j=>1.61+.225*j
+        for(let i=0;i<=6;i++){
+          bar([X(i),Y(0)],[X(i),Y(12)])
+          if(i<6)for(let j=0;j<12;j+=2){
+            bar([X(i),Y(j)],[X(i+1),Y(j+2)])
+            bar([X(i+1),Y(j)],[X(i),Y(j+2)])
+          }
+        }
+      }
+      continue
+    }
+    if(shape==='northLintel'||shape==='southLintel'){
+      // DPM 243800: paired dragons and pearl in the central field.
+      // Bind the painted relief directly to each side of the existing
+      // lintel. No projecting sign or new obstruction in the opening.
+      const bays=shape==='southLintel'?[-southBay,0,southBay]:[0]
+      for(const centre of bays)for(const k of signs){
+        const plane=z+k*d/2
+        const at=(u,v,h=0)=>[x+centre+k*u,lo+v,plane+k*h]
+        // Replace the face locally by a thin solid carved fascia.
+        const relief=(u,v,h=0)=>at(u,v,.035+h)
+        for(const [a,b,t] of [[-2.55,-2.36,red],[-2.36,-1.55,jade],
+          [-1.55,1.55,blue],[1.55,2.36,jade],[2.36,2.55,red]]){
+          face(t,relief(a,.08),relief(b,.08),relief(b,.93),relief(a,.93))
+          face(wood,at(a,.08),at(b,.08),relief(b,.08),relief(a,.08))
+          face(wood,at(b,.93),at(a,.93),relief(a,.93),relief(b,.93))
+        }
+        for(const j of signs){
+          const u=j*2.55
+          face(wood,at(u,.505-j*.425),at(u,.505+j*.425),
+            relief(u,.505+j*.425),relief(u,.505-j*.425))
+        }
+        const gild=(path,r=.023)=>cut(relief,path,.014,r,'#b98738','#f3d37c')
+        for(const v of [.14,.87])gild([[-2.52,v],[0,v],[2.52,v]])
+        for(const j of signs){
+          const sweep=(p,r)=>gild(p.map(([u,v])=>[j*u,v]),r)
+          sweep([[2.39,.17],[2.39,.5],[2.39,.84]],.032)
+          sweep([[1.7,.16],[1.52,.31],[1.46,.5],[1.52,.7],[1.7,.85]],.034)
+          sweep([[2.26,.25],[1.96,.3],[1.8,.48],[1.93,.68],[2.16,.71],
+            [2.22,.55],[2.11,.46],[2.03,.52]])
+          sweep([[1.34,.34],[1.18,.57],[1,.63],[.81,.41],[.63,.37],
+            [.53,.6],[.34,.67],[.22,.56],[.3,.49],[.42,.51]],.059)
+          sweep([[.45,.65],[.54,.76],[.72,.78]])
+          sweep([[.88,.47],[.94,.28],[1.12,.25]])
+        }
+        gild([[0,.39],[.105,.5],[0,.61],[-.105,.5],[0,.39]],.033)
+      }
+    }
+    if(shape==='firedBed'){
+      // Museum 236464 and Men Xinning, Forbidden City 2023/1 pp.149–150.
+      // Two-chi class fitted to the existing room. Same plane all the
+      // way to the marble. Butt the joints rather than overlaying lines.
+      const a0=x-w/2,a1=x+w/2,n0=z-d/2,n1=z+d/2
+      const rim=[[a0,n0],[a0,n1],[a1,n1],[a1,n0]]
+      face(ink,...rim.slice().reverse().map(([u,v])=>[u,lo,v]))
+      for(let k=0;k<4;k++){
+        const [a,n]=rim[k],[b,f]=rim[(k+1)%4]
+        face(ink,[a,lo,n],[b,lo,f],[b,hi,f],[a,hi,n])
+      }
+      const count=24,pitch=w/count,grout=.005
+      const tones=['#333231','#353433','#383735','#343332']
+      const span=(a,b,n,f,t)=>face(t,[a,hi,n],[a,hi,f],[b,hi,f],[b,hi,n])
+      for(let i=0;i<count;i++){
+        const n=z-d/2+i*pitch,f=n+pitch,v=i?n+grout:n
+        if(i)span(x-w/2,x+w/2,n,v,'#484540')
+        for(let j=0;j<count;j++){
+          const a=x-w/2+j*pitch,b=a+pitch,u=j?a+grout:a
+          if(j)span(a,u,v,f,'#484540')
+          span(u,b,v,f,tones[(j*13+i*7+Math.floor((i+3)*(j+5)/7))%4])
+        }
+      }
+      continue
+    }
     if(shape==='northBrick'){
       const left=x-w/2,right=x+w/2,N=z-d/2,S=z+d/2
       const mortar='#92928c',tones=['#656d72','#707579','#696f73']
@@ -642,7 +851,7 @@ function cloudStone({T,emit},pieces){
     }
     if(shape==='step'&&lo===deck&&Math.abs(z-oz)<14&&Math.abs(x-ox)<14){
       const k=Math.sign(w>1?z-oz:x-ox)
-      const at=(u,v,h)=>w>1?[x+u,hi-.09+v,z+k*(.25+h)]:[x+k*(.25+h),hi-.09+v,z+u]
+      const at=(u,v,h)=>w>1?[x+k*u,hi-.09+v,z+k*(.25+h)]:[x+k*(.25+h),hi-.09+v,z+u]
       for(const j of signs)cut(at,[[.12,0],[.38,.045],[.68,0],[1,-.046],
         [1.36,.02],[1.62,.045],[1.74,0],[1.65,-.04],[1.53,-.015]].map(([a,b])=>[j*a,b]),
         .007,.017,'#a99d87','#f0e9d7')
@@ -652,34 +861,42 @@ function cloudStone({T,emit},pieces){
       // fillets and a shallow alternating scroll in the stone plane.
       const at=(u,v,h=0)=>[x+u,hi-.36*(2-v)+h,z-1+v]
       const foot=(u,v)=>[x+u,lo,z-1+v]
-      const section=[[-.2,-.026],[-.175,0],[-.143,0],[-.13,-.012],
-        [.13,-.012],[.143,0],[.175,0],[.2,-.026]]
+      const section=[[-.2,-.01],[-.175,0],[-.143,0],[-.13,-.012],
+        [.13,-.012],[.143,0],[.175,0],[.2,-.01]]
       for(let i=1;i<section.length;i++){
         const [a,l]=section[i-1],[b,r]=section[i]
         face(i===4?'#d1c6b3':i%2?'#b8aa96':'#f1e8d8',
           at(a,0,l),at(a,2,l),at(b,2,r),at(b,0,r))
         face('#c4b8a5',foot(a,0),at(a,0,l),at(b,0,r),foot(b,0))
-        face(stone,foot(b,2),at(b,2,r),at(a,2,l),foot(a,2))
+        face(stone,at(b,2,-.19),at(b,2,r),at(a,2,l),at(a,2,-.19))
       }
       for(const k of signs){
         const a=k*.2,m=1-k,n=1+k
-        face('#c9bca7',foot(a,m),at(a,m,-.026),at(a,n,-.026),foot(a,n))
+        face('#c9bca7',foot(a,m),at(a,m,-.01),at(a,n,-.01),foot(a,n))
       }
-      for(let i=0;i<4;i++)cut((u,v,h)=>at(u,v,h-.011),
+      for(let i=0;i<4;i++)cut((u,v,h)=>at(-u,v,h-.012),
         [[0,0],[.058,.067],[.09,.16],[.065,.265],[-.03,.32],
           [-.09,.27],[-.075,.19],[-.025,.185],[-.018,.227]]
           .map(([u,v])=>[i%2?-u:u,.048+i*.48+v]),.008,.016,'#a59680','#f4ecd8')
       continue
     }
     if(shape!=='imperial')continue
-    const k=Math.sign(z-oz)
+    const k=-1
     const at=(u,v,h=0)=>[x+k*u,hi-.36*(2-v)+h,z+k*(1-v)]
     const foot=(u,v)=>[x+k*u,lo,z+k*(1-v)]
     const edge='#d8cfba',dark='#ae9f87',pale='#eee6d3'
     for(const j of signs){
       const v=j+1
-      face(edge,foot(-2*j,v),foot(2*j,v),at(2*j,v),at(-2*j,v))
-      face(edge,foot(j*2,0),at(j*2,0),at(j*2,2),foot(j*2,2))
+      // The old four normals pointed into the slab. At the uphill end
+      // expose only the raised part above the level of the gallery.
+      const base=u=>v===0?foot(u,v):[x+k*u,y,z+k*(1-v)]
+      const q=2*j
+      for(const [a,b,t] of [[-.34,-.295,'#afa38e'],[-.295,-.06,edge],
+        [-.06,-.035,'#c5b69d'],[-.035,0,pale]]){
+        const low=u=>a===-.34?base(u):at(u,v,a)
+        face(t,low(q),low(-q),at(-q,v,b),at(q,v,b))
+      }
+      face(edge,foot(q,0),foot(q,2),at(q,2),at(q,0))
     }
     // Mitered border and sunken bed.
     let outer
@@ -762,7 +979,88 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
   for(const p of pieces){
     if(p.shape==='imperial'||p.shape==='cheek'||p.shape==='rake'||p.shape==='levelRail')continue
     const {x,z,w,d,lo,hi,t,shape,a}=p
-    if(shape==='northBrick')continue
+    if(shape==='firedBed'||shape==='northBrick'||shape==='westBrick'||shape==='eastBrick'||shape==='westCheek'||shape==='eastCheek'||northTread(p)||southTread(p)||sideTread(p))continue
+    if(shape==='northShoe'){
+      drum(x,z,lo,lo+.115,.5,.5,'#b9ac98',20)
+      drum(x,z,lo+.115,lo+.155,.5,.47,'#e6dcc9',20)
+      drum(x,z,lo+.155,lo+.205,.47,.445,'#c6b9a5',20)
+      drum(x,z,lo+.205,lo+.29,.445,.49,stone,20)
+      drum(x,z,lo+.29,lo+.33,.49,.49,'#eee6d3',20)
+      drum(x,z,lo+.33,hi,.49,.435,'#ad9e8b',20)
+      continue
+    }
+    if(shape==='southFold'){
+      // Two red stiles at each turned edge and a pale lattice field.
+      // Ends touch the existing gold edge trim at z = 8.10.
+      const core=w-.024
+      box(x,lo+.795,z,core,1.59,d,wood)
+      box(x,lo+2.96,z,core,2.74,d-.24,'#c4b9a5')
+      for(const k of signs)box(x,lo+2.96,z+k*(d/2-.06),core,2.74,.12,wood)
+      box(x,hi-.11,z,core,.22,d,wood)
+      for(const j of signs){
+        const u=x+j*(w/2-.006)
+        box(u,lo+.675,z,.012,1.05,d-.24,red)
+        for(const k of signs)box(u,lo+2.275,z+k*(d/2-.06),.012,4.55,.12,wood)
+        for(const [a,b,t] of [[0,.15,wood],[1.2,1.33,wood],[1.33,1.38,gold],
+          [1.38,1.59,wood],[4.33,4.55,wood]])
+          box(u,lo+(a+b)/2,z,.012,b-a,d-.24,t)
+      }
+      continue
+    }
+    if(shape==='westLanding'||shape==='eastLanding'){
+      const side=shape==='eastLanding'?1:-1
+      // Keep the full existing slab contact. This 14 mm finish replaces
+      // the paving in the jamb band, with no second face below the sill.
+      const depth=.56,mid=x-side*(w-depth)/2,span=4.8,wing=(d-span)/2
+      box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
+      paving(w-depth,d,hi,{T,emit:(g,t)=>emit(g,t,x+side*depth/2,0,z)})
+      for(const k of signs){
+        box(mid,hi-.007,z+k*(span+wing)/2,depth,.014,wing,t)
+        box(mid+k*.27,hi-.007,z,.02,.014,span,'#93836a')
+        box(mid+k*.24,hi-.007,z,.04,.014,span,'#eee5d1')
+      }
+      box(mid,hi-.007,z,.44,.014,span,'#b5a995')
+      continue
+    }
+    if(shape==='southLanding'){
+      // Three flush sill stones beneath the viewing edge. Butt the
+      // joints against the pier widths, keeping the full gallery level.
+      const depth=.56,mid=z-(d-depth)/2,clear=southBay-.54
+      const wing=(w-clear)/2-southBay
+      box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
+      paving(w,d-depth,hi,{T,emit:(g,t)=>emit(g,t,x,0,z+depth/2)})
+      for(const k of signs){
+        box(x+k*(w-wing)/2,hi-.007,mid,wing,.014,depth,t)
+        box(x+k*southBay/2,hi-.007,mid,.54,.014,depth,t)
+      }
+      for(const u of [-southBay,0,southBay]){
+        for(const k of signs){
+          box(x+u,hi-.007,mid+k*.27,clear,.014,.02,'#93836a')
+          box(x+u,hi-.007,mid+k*.24,clear,.014,.04,'#eee5d1')
+        }
+        box(x+u,hi-.007,mid,clear,.014,.44,'#b5a995')
+      }
+      continue
+    }
+    if(shape==='northLanding'){
+      // Retain the single bearing and cut the threshold out of the
+      // finish, flush with the fired floor and the gallery, never over it.
+      const depth=.56,back=z+d/2,mid=back-depth/2
+      const clear=4.80,wing=(w-clear)/2
+      box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
+      paving(w,d-depth,hi,{T,emit:(g,t)=>emit(g,t,x,0,z-depth/2)})
+      for(const k of signs){
+        box(x+k*(clear+wing)/2,hi-.007,mid,wing,.014,depth,t)
+        box(x,hi-.007,mid+k*.27,clear,.014,.02,'#93836a')
+        box(x,hi-.007,mid+k*.24,clear,.014,.04,'#eee5d1')
+      }
+      box(x,hi-.007,mid,clear,.014,.44,'#b5a995')
+      continue
+    }
+    if(shape==='westLight'||shape==='eastLight'){
+      box(x,(lo+hi)/2,z,.06,hi-lo,d,t)
+      continue
+    }
     if(shape==='northLight'){
       // 60 mm backing, two 36 mm grids and two 34 mm cross rails.
       box(x,(lo+hi)/2,z,w,hi-lo,.06,t)
@@ -780,7 +1078,33 @@ export function drawCentral({pieces,mount},{T,emit,box,drum,paving,root}){
     }else if(shape==='post')drum(x,z,lo,hi,w/2,w/2,t,14)
     else if(shape==='pave'){
       box(x,(lo+hi-.014)/2,z,w,hi-lo-.014,d,t)
-      paving(w,d,hi,{T,emit:(g,t)=>emit(g,t,x,0,z)})
+      if(w!==43.5||d!==51||x!==-1.25||z!==-57.5||hi!==deck){
+        paving(w,d,hi,{T,emit:(g,t)=>emit(g,t,x,0,z)})
+        continue
+      }
+      // Retain the 20 x 38 neck grid. Split on multiples of three
+      // so the surrounding paving keeps both pitch and colour phase.
+      const dx=w/20,dz=d/38
+      const X=i=>x-w/2+i*dx,Z=j=>z-d/2+j*dz
+      for(const [a,b,m,n] of [[0,20,0,21],[0,20,27,38],[0,3,21,27],[18,20,21,27]]){
+        const cx=(X(a)+X(b))/2,cz=(Z(m)+Z(n))/2
+        paving(dx*(b-a),dz*(n-m),hi,{T,emit:(g,t)=>emit(g,t,cx,0,cz)})
+      }
+      // Close the 14 mm finish down to the bearing across the two
+      // returns. Joint at the toe, with a single unbroken stone
+      // beneath each fence end. Nothing laid over the old faces.
+      const colour=['#d1caba','#cbc3b4','#d5ccbc','#9e9584']
+      const side=oz+13.5,course=j=>j===24?side:Z(j)
+      const fill=(l,r,n,f,t)=>box((l+r)/2,hi-.007,(n+f)/2,r-l,.014,f-n,t)
+      for(let j=21;j<27;j++){
+        const n=course(j),f=course(j+1),joint=.023
+        for(let i=3;i<18;i++){
+          const l=X(i),r=X(i+1)
+          fill(l,r-joint,n,f-joint,colour[(i*7+j*5+i*j)%3])
+          fill(r-joint,r,n,f-joint,colour[3])
+        }
+        fill(X(3),X(18),f-joint,f,colour[3])
+      }
     }else box(x,(lo+hi)/2,z,w,hi-lo,d,t,-a)
   }
   baoHD.baoRoof({T,emit,box,drum})

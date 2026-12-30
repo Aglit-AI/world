@@ -1,3 +1,4 @@
+import {landmarkDetail,streetWindow} from './landmarkDetail.js';
 import {houseDistrict,sameHouse} from './houseDistricts.js';
 import {durantBuildings} from './durantBuildings.js';
 import {outline} from './outline.js';
@@ -100,7 +101,7 @@ export function attributes(frame,refresh){
   // Keep only a nearby, bounded trail of mapped shop points in this coordinate frame.
   let shops=new Map();
   const shopCells=new Map(),roadside=roadIndex(),furniture=furnitureIndex(),planting=plantingIndex();
-  let seeded,durant;
+  let seeded,durant,detailOwner;
   function indexShops(){
     shopCells.clear();
     function add(p){
@@ -113,7 +114,7 @@ export function attributes(frame,refresh){
     if(durant&&!shops.has(durant.cafe.id))add(durant.cafe);
   }
   function reset(){
-    shops.clear();shopCells.clear();roadside.reset();furniture.reset();planting.reset();seeded=null;durant=null;
+    detailOwner=null;shops.clear();shopCells.clear();roadside.reset();furniture.reset();planting.reset();seeded=null;durant=null;
     request?.abort();request=null;last=null;failures=0;limited=false;next=0;ways.length=0;cells.clear();finishesByCell.clear();names.length=features.length=0;revision++;
   }
   function follow(x,z){
@@ -160,11 +161,26 @@ export function attributes(frame,refresh){
         store.then(m=>m?.allowed(r)&&m.save(key,'OpenStreetMap contributors / ODbL',[s,w,n,e],endpoint+'?'+new URLSearchParams({data}),raw));
       return result;
     }
-    windowData().then(result=>{
-        if(signal.aborted||!current())return;
+    // The local layer can arrive before or after the network. Retire it on
+    // travel or a newer window, even if that request has already finished.
+    const windowOwner=detailOwner=owner;
+    let local=[],live;
+    const nearby=landmarkDetail(frame,x,z);
+    if(nearby)nearby.then(rows=>{
+      if(!rows.length||detailOwner!==windowOwner||frame.ox!==ox||frame.oz!==oz||frame.span!==span)return;
+      local=rows;
+      install(live||{elements:[]},!live);
+      refresh();
+    }).catch(error=>console.warn('Landmark detail unavailable',error));
+    function install(response,seedOnly=false){
+        const result={...response,elements:streetWindow(response.elements,local,frame,x,z)};
         if(!Array.isArray(result.elements))throw Error('Missing building attributes');
-        cells.clear();finishesByCell.clear();names.length=features.length=0;
-        failures=0;limited=!!result.remark;
+        if(!seedOnly){
+          cells.clear();finishesByCell.clear();names.length=features.length=0;
+          failures=0;limited=!!result.remark;
+        }else{
+          for(let i=names.length-1;i>=0;i--)if(names[i][4]==='shop')names.splice(i,1);
+        }
         const incoming=[],fresh=new Map(),doors=new Map();
         // Only a node belonging to the matched way can locate its entrance.
         for(const r of result.elements){
@@ -250,11 +266,11 @@ export function attributes(frame,refresh){
         }
         // Street controls have their own limits, so a dense crossing never
         // displaces a building. Keep the previous window on incomplete data.
-        if(!result.remark){
+        if(!result.remark||local.length){
           const seen=new Set(result.elements.filter(r=>r.type==='node').map(r=>r.id));
           roadside.replace(result.elements.concat(berkeleySignals(frame,x,z).filter(r=>!seen.has(r.id))),frame,x,z);
           furniture.replace(result.elements,frame,x,z);
-          planting.replace(result.elements,frame,x,z,reach);
+          planting.replace(result.elements,frame,x,z,local.length?320:reach);
         }
         // Two query windows at most. A new point for the same OSM object wins.
         for(const [id,p] of shops){
@@ -264,9 +280,16 @@ export function attributes(frame,refresh){
         shops=fresh;indexShops();
         for(const p of shops.values())names.push([p.name,p.x,p.z,false,'shop']);
         limited ||= incoming.length>=600;
-        const previous=ways.filter(h=>Math.hypot(x-h.x,z-h.z)<560);
-        ways.length=0;ways.push(...incoming,...previous.slice(0,600));
+        if(!seedOnly){
+          const previous=ways.filter(h=>Math.hypot(x-h.x,z-h.z)<560);
+          ways.length=0;ways.push(...incoming,...previous.slice(0,600));
+        }
         revision++;
+    }
+    windowData().then(result=>{
+        if(signal.aborted||!current())return;
+        install(result);
+        live=result;
       }).catch(()=>{if(current()){last=null;limited=true;next=performance.now()+(++failures===1?12500:90000)}})
       .finally(()=>{
         clearTimeout(timer);

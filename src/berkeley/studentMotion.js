@@ -1,5 +1,6 @@
 // The villager and its shared distance model both call the same two pose
 // hooks. Keep the instruments on these moving bones while the outfit loads.
+import {bumpApology} from './bumpApology.js';
 import * as T from 'three';
 import {G} from '../core.js';
 import {reach,RSH,fkArm} from '../anime/hold/arm.js';
@@ -212,7 +213,7 @@ export function poseBumpedStudent(n,h,pose,facing,dt){
   if(t>=.52 && h.anim==='hit')h.setAnim('idle');
   if(t>=.53 && !pose.apologized) {
     pose.apologized=true;
-    n.bark={text:pose.pet?'Whoa! Sorry, little buddy!':'Oops, sorry! Are you okay?',t:2.6};
+    n.bark={text:pose.pet?'Whoa! Sorry, little buddy!':bumpApology(),t:2.6};
     n._barkCd=5;
   }
   h.update(dt,0);

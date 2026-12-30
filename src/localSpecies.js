@@ -4,12 +4,12 @@ import {readPage} from './speciesReader.js';
 import {cellAt,areaDirectory,cellRows,surveyRows} from './wildlife/grid.js';
 import {regionalBirds} from './wildlife/birdRanges.js';
 import {inArea} from './wildlife/distribution.js';
-import {amazonSurvey} from './wildlife/amazonSurvey.js';
+import {amazonSurvey,faunaSurvey,checklistRows} from './wildlife/amazonSurvey.js';
 import {guideLabel} from './fieldLabels.js';
 
 // Load names only alongside an actual survey or mapped cell. A missing name
 // page must not prevent a scientific name, a portrait or a map from working.
-function reader(signal){
+function reader(signal,book){
   const pending=new Map();
   return async function read(area){
     const code=area.key?cellAt(area.lat,area.lon):area.code;
@@ -19,13 +19,16 @@ function reader(signal){
         readPage('journal-labels-'+bucket+'.bin',signal).catch(()=>{signal.throwIfAborted();return {}}):{};
       pending.set(bucket,names);
     }
-    const [rows,names]=await Promise.all([
-      area.key?surveyRows(area.key,signal):cellRows(code,signal,area.directory),pending.get(bucket)
+    const key=area.key||'@'+code;
+    const [base,names,extra]=await Promise.all([
+      area.key?surveyRows(area.key,signal):cellRows(code,signal,area.directory),pending.get(bucket),
+      book.checklists?.[key]!=null?checklistRows(key,signal):[]
     ]);
-    return rows.map(([num,name,cl,family,order,habitat,active,,,,,form,label,spanish,inat,gbif])=>{
+    const rows=extra.length?base.concat(extra):base;
+    return rows.map(([num,name,cl,family,order,habitat,active,,,,,form,label,spanish,inat,gbif],i)=>{
       const [en,es]=names[num]||[];
       const entry={num,name,cl,family,order,habitat,active,form,en,es,key:area.key};
-      if(amazonSurvey(area.key))Object.assign(entry,{en:label||en,es:spanish||es,inat,gbif});
+      if(i>=base.length||amazonSurvey(area.key)||faunaSurvey(area.key))Object.assign(entry,{en:label||en,es:spanish||es,inat,gbif});
       return entry;
     });
   };
@@ -33,17 +36,17 @@ function reader(signal){
 
 // A single marker lists only its own evidence. This keeps its total in sync
 // with the map legend even when a survey and a wider grid cell overlap.
-export function areaSpecies(area,signal){
-  return reader(signal)(area);
+export async function areaSpecies(area,signal){
+  return reader(signal,await readPage('index.json',signal))(area);
 }
 
 export async function nearbySpecies(book,point,signal){
-  const read=reader(signal),{lat,lon}=point;
+  const read=reader(signal,book),{lat,lon}=point;
   const code=cellAt(lat,lon),surveys=[];
   book.cities.forEach((city,i)=>{
     if(inArea(city,lat,lon))surveys.push({key:book.keys[i],lat:city[1],lon:city[2]});
   });
-  const grid=areaDirectory(signal).then(directory=>directory[code]?read({code,directory}):[]);
+  const grid=areaDirectory(signal).then(directory=>directory[code]||book.checklists?.['@'+code]!=null?read({code,directory}):[]);
   const birds=regionalBirds(lat,lon,signal).catch(()=>{signal.throwIfAborted();return []});
   const sheets=await Promise.all([...surveys.map(read),grid,birds]);
   signal.throwIfAborted();

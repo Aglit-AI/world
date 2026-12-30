@@ -12,8 +12,11 @@ export function lotusHall(kit,{x,z,parent,store,outlineOnly}){
   const cream=0xffedba,gold=0xeeb940,amber=0xac671c,red=0x9a2322,dark=0x57202a,
     jade=0x197066,tile=0xdecec0,rose=0xec477d,pink=0xff92ac,leaf=0x458338;
   const sides=[-1,1],floor=2.52;
+  const doors=[],doorIds=[],features=[],glazingLines=[];
   function at(u=0,v=0,t=0){frame(c*u+s*v,c*v-s*u,yaw+t)}
+  const obstacles=[];
   function wall(u,v,w,d,y,h,k){
+    if(y>=floor&&abs(v)<=14.5)obstacles.push([u,y,v,w,h,d]);
     B(u,y+h/2,v,w,h,d,k);contact(u,v,w,d,y+h,0,y);
   }
   function petal(size,k){
@@ -105,12 +108,16 @@ export function lotusHall(kit,{x,z,parent,store,outlineOnly}){
       L([u,3.34,j*14.45],[u,.91,j*19.35],.24,gold);
       O(u,1.08,j*19.35,.35,.69,.36,gold);
       contact(u,j*16.9,.46,5.03,3.41);
-      const door=i*3.72;
+      const door=i*3.72,end=j*10,clear=1.06-.18/2;
+      const id='lotus-'+(j>0?'east':'west')+'-'+(i>0?'north':'south');
+      doors.push([door,end,2*clear,0]);
+      doorIds.push(id);
+      features.push({kind:'exit',id,x:door,z:end,outdoors:true,publicEntry:true,to:[]});
       wall(i*5.43,j*10,1.42,.37,floor,10.2,cream);
       B(door,9.38,j*10,2.04,6.8,.42,cream);
       B(door,6,j*10,2.54,.27,.65,red);
       for(const side of sides){
-        B(door+side*1.06,4.29,j*10,.18,3.54,.64,gold);
+        wall(door+side*(clear+.09),end,.18,.64,floor,3.54,gold);
       }
       for(let m=0;m<10;m++){
         const w=3.1-.29*m;
@@ -132,6 +139,7 @@ export function lotusHall(kit,{x,z,parent,store,outlineOnly}){
       wall(j*5.95,v,.34,1.96,3.64,2.24,cream);
       if(n===3)continue;
       const q=v+1.65;
+      glazingLines.push([j*5.95,q-.635,j*5.95,q+.635]);
       for(const i of sides){
         B(j*6.15,4.76,q+i*.73,.34,2.62,.19,gold);
         B(j*5.72,4.76,q+i*.98,.14,2.34,.6,red);
@@ -325,7 +333,20 @@ export function lotusHall(kit,{x,z,parent,store,outlineOnly}){
   }
   if(store&&parent){
     const local=(X,Z)=>[c*(X-x)-s*(Z-z),s*(X-x)+c*(Z-z)];
+    const name='Lotus Ubosot of Wat Muang';
+    const plans=[{building:'siam-lotus',id:'1',revision:1,floorLabel:'F1',y:floor,
+      rooms:[{x:-5.95,z:-10,w:11.9,d:20,kind:'hall',name},
+        ...sides.map(j=>({x:-6.2,z:j<0?-14.5:10,w:12.4,d:4.5,kind:'terrace',name:'Porch'}))],
+      doors,doorIds,features,windows:[],glazingLines,
+      furniture:[[0,-6.68,5.52,3.42],...sides.flatMap(i=>sides.map(j=>[i*1.94,j*13.75,.53,.53]))]}];
     parent.userData.lotusDeck={
+      door:{x,z},
+      mapAt(X,Z,height){
+        const [u,v]=local(X,Z),porch=abs(v)>10;
+        if(abs(height-floor)>.72||abs(v)>14.5||abs(u)>(porch?6.2:5.95))return;
+        return {name,room:porch?'Porch':name,id:'1',plans,x:u,z:v,planAngle:-yaw,
+          obstacles,outline:true,outdoors:porch};
+      },
       walkAt(X,Z){
         const [u,v]=local(X,Z),i=abs(u),j=abs(v);
         if(i<=6.2&&j<=14.5)return base+floor;

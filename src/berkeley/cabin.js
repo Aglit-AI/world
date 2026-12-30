@@ -54,7 +54,8 @@ export function walkCabin(train,seat,origin,dt){
   if(seat.localRail)row=T.MathUtils.clamp(row,-half+.6,half-.6);
   else if(row>pitch/2&&seat.index>0){seat.index--;row-=pitch}
   else if(row< -pitch/2&&seat.index<count-1){seat.index++;row+=pitch}
-  seat.row=T.MathUtils.clamp(row,seat.index===count-1?-half+.47:-pitch/2,seat.index===0?half-.47:pitch/2);
+  const end=train.userData.cabLimit??(half-.47);
+  seat.row=T.MathUtils.clamp(row,seat.index===count-1?-end:-pitch/2,seat.index===0?end:pitch/2);
   const car=seat.carriage=train.children[seat.index];
   worldPoint(car,seat.row,floor,seat.across,origin,point);
   // Blend the two moving end frames along the gangway on curves.

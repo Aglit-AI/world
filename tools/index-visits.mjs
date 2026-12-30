@@ -44,8 +44,12 @@ try{
   let count=0;
   for(const [key,files] of Object.entries(JSON.parse(previous.slice(header.length,-2)))){
     for(const name of files){
-      if(pattern.test(name)||!/^[a-z0-9]+_\d+_\d+\.js$/.test(name))continue;
-      if(!names.has(name)&&!lstatSync(path.join(dir,name),{throwIfNoEntry:false})?.isFile())continue;
+      if(typeof name==='string'&&pattern.test(name))continue;
+      // Preserve exact legacy keys such as marinaM. A rebuild is not a removal.
+      if(name!=='space_needle_2623_5721.js'&&(typeof name!=='string'||!/^[a-zA-Z0-9]+_\d+_\d+\.js$/.test(name)))
+        throw Error('Unsupported registered visit on '+key+': '+JSON.stringify(name)+'. Preserving existing index.');
+      if(!names.has(name)&&!lstatSync(path.join(dir,name),{throwIfNoEntry:false})?.isFile())
+        throw Error('Missing registered visit on '+key+': '+name+'. Preserving existing index.');
       (tiles[key]??=[]).push(name);
       count++;
     }
@@ -59,6 +63,13 @@ try{
     const x=Number(hit[1]),y=Number(hit[2]);
     if(x>=16384||y>=16384)throw Error('Invalid zoom 14 tile in '+name);
     (tiles[x+','+y]??=[]).push(name);
+    count++;
+  }
+  // Spectrum's theater court crosses the north edge of its owning tile.
+  // Both rows use the same scene module. apply partitions the mounts.
+  const spectrum='q6074378_2833_6564.js';
+  if(tiles['2833,6564']?.includes(spectrum)){
+    (tiles['2833,6563']??=[]).push(spectrum);
     count++;
   }
   const next=header+JSON.stringify(tiles)+';\n';

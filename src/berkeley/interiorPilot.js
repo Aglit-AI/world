@@ -115,7 +115,7 @@ function registeredEntry(b,door){
   if(door.officeLobby&&Number.isFinite(door.y)&&door.createLobby){
     return {name:door.shopName??b.name,site,yaw:normal-Math.PI/2,outward:normal,floor:door.y,
       depth:8,half:4,ceiling:3.75,offset:.8,radius:1,inferred:true,
-      exit:door.shopName?'Third Street':door.id==='sf-third-1455'?'Pierpoint Lane':door.id==='sf-third-1515'?'Third Street':'Foundry Square',
+      exit:door.shopName?(door.street??'Third Street'):door.id==='sf-third-1455'?'Pierpoint Lane':door.id==='sf-third-1515'?'Third Street':'Foundry Square',
       doorType:'hinged',glazedEntry:true,create:door.createLobby};
   }
   if(b.name==='South Hall'&&door.id==='cal-south-main'&&door.southRoom&&Number.isFinite(door.y)){

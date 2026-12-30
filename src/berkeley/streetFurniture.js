@@ -1,3 +1,4 @@
+import {streetFixture,facing,drawFixture} from './streetFixture.js';
 import {streetTags} from './streetRegions.js';
 const materials=new Map([['wood','#875637'],['metal','#58666a'],['steel','#77828a'],
   ['concrete','#b3aca1'],['stone','#9b9588'],['cast_iron','#35443d']]);
@@ -44,8 +45,19 @@ function mapped(row,frame){
 export function furnitureIndex(){
   const cells=new Map();
   function replace(rows,frame,x,z){
-    const bins=new Map(),seen=new Set();
+    const bins=new Map(),seen=new Set(),fittings=new Map();
+    let count=0;
     for(const row of rows){
+      if(row.id<0&&row.tags?.fixture){
+        if(count>=144)continue;
+        const p=streetFixture(row,frame);
+        const k=Math.floor(p.x/128)+','+Math.floor(p.z/128);
+        if(!fittings.has(k))fittings.set(k,[]);
+        const group=fittings.get(k);
+        if(group.length<18){group.push(p);count++}
+        continue;
+      }
+      if(seen.size>=96)continue;
       const p=mapped(row,frame);
       if(!p||!(Math.hypot(x-p.x,z-p.z)<320))continue;
       const t=row.tags;
@@ -57,7 +69,10 @@ export function furnitureIndex(){
       if(!bins.has(k))bins.set(k,[]);
       const points=bins.get(k);
       if(points.length<12)points.push(p);
-      if(seen.size>=96)break;
+    }
+    // Seat placement keeps first choice of space, including mapped patios.
+    for(const [k,group] of fittings){
+      bins.set(k,(bins.get(k)||[]).concat(group));
     }
     for(const [k,points] of bins){
       const fingerprint=JSON.stringify(points);
@@ -80,12 +95,15 @@ export function placeFurniture(paths,sites,cell,houses,inside,clear,surface){
   const placed=[];
   // Prefer individual surveyed points over filling an area that contains them.
   for(const p of cell.points){
-    const {yaw,type,ring}=p,c=Math.cos(yaw),s=Math.sin(yaw);
+    const {type,ring}=p;
+    const yaw=p.radius?facing(paths,p.x,p.z):p.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
     if(ring&&cell.points.some(q=>!q.ring&&inside(q.x,q.z,ring)))continue;
-    const r=type==='bench'?.92:type==='table'?.8:1.3;
+    const r=p.radius|| (type==='bench'?.92:type==='table'?.8:1.3);
     for(const shift of ring?[0,-2.9,2.9]:[0]){
-      if(placed.length>=12)return;
+      if(!p.radius&&placed.length>=12)break;
       const x=p.x+c*shift,z=p.z-s*shift;
+      if(p.radius&&(sites.some(q=>(q.x-x)**2+(q.z-z)**2<(r+.65)**2)||
+         paths.some(path=>!path.road?.drivable&&overlaps(x,z,Math.min(r,.35),path))))continue;
       if(ring&&!inside(x,z,ring))continue;
       if(placed.some(q=>Math.hypot(x-q.x,z-q.z)<r+q.r))continue;
       if(!clear(x,z,r)||houses.some(h=>!h.lift&&h.rim?.length&&inside(x,z,h.rim[0])&&
@@ -93,11 +111,11 @@ export function placeFurniture(paths,sites,cell,houses,inside,clear,surface){
       if(paths.some(path=>path.road?.drivable&&overlaps(x,z,r,path)))continue;
       if(sites.some(q=>q.kind==='platform'&&(q.seg?overlaps(x,z,r,q.seg):q.ring&&inside(x,z,q.ring))))continue;
       const blocked=(a,b)=>ring&&!inside(a,b,ring)||['water','court'].includes(surface?.(a,b));
-      const w=type==='table'?.65:.9,d=type==='bench'?.26:type==='table'?.45:1;
+      const w=p.radius||(type==='table'?.65:.9),d=p.radius||(type==='bench'?.26:type==='table'?.45:1);
       if(blocked(x,z)||blocked(x+c*w+s*d,z-s*w+c*d)||blocked(x-c*w+s*d,z+s*w+c*d)||
          blocked(x+c*w-s*d,z-s*w-c*d)||blocked(x-c*w-s*d,z+s*w-c*d))continue;
       placed.push({x,z,r});
-      sites.push({kind:'monument',type,x,z,yaw,tint:p.tint,draw});
+      sites.push({kind:'monument',type,x,z,yaw,tint:p.tint,draw:p.radius?drawFixture:draw});
     }
   }
 }

@@ -6,6 +6,7 @@
 //   or { design }: a whole outfit of its own as packed text, checked by design.js; it stands alone, without the fields above.
 // Unspecified fields inherit the character's measurements and colors.
 // =============================================================================
+import { topNames, bottomNames } from './tailoring.js';
 import { PALETTE } from '../creator/objects.js';
 import { unpack, tintsOf } from './design.js';
 
@@ -28,13 +29,17 @@ export const EXTRAS = Object.freeze({
 });
 export const PLACES = Object.freeze(['hat', 'face', 'back', 'hip', 'aura']);
 /** Another cut for a part of the outfit, or for the hair. One per part, for every hero. */
+export const textiles=Object.freeze({
+  check:'Plaid',diamond:'Diamonds',stripe:'Woven bands',dot:'Polka dots',
+  pinstripe:'Pinstripes',herringbone:'Herringbone'
+});
 export const SHAPES = Object.freeze({
   cut: { bramble:'Feathered bob', spikes:'Brushed crop', fringe:'Split bangs', hime:'Hime cut', pony:'Low ponytail', tails:'Twin bunches', wispy:'Wispy layers', swept:'Windswept', part:'Curtain part', ivy:'Ivy part', shag:'Tousled shag', knot:'High knot', curls:'Soft crop', low:'Twin braids', sweep: 'Side sweep', lob: 'Wavy lob', bob: 'Short bob', tail: 'High ponytail', twins: 'Twin tails', buns: 'High pigtails', long: 'Long and loose', braid: 'Long braid' },
-  coat: { cove:'Cove shirt and tie', grove:'Grove uniform', coast:'Coast hoodie', bay:'Bay jacket', dawn:'Dawn knit', fieldday:'Field shirt', studio:'Studio pullover', club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie', guard:'Parade tunic' },
+  coat: { ...topNames, cove:'Cove shirt and tie', grove:'Grove uniform', coast:'Coast hoodie', bay:'Bay jacket', dawn:'Dawn knit', fieldday:'Field shirt', studio:'Studio pullover', club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie', guard:'Parade tunic' },
   sleeve: { bell: 'Bell sleeves', puff: 'Puff sleeves', cuff: 'Wide cuffs' },
   legwear: { bare:'Bare legs', socks:'Knee socks', tights:'Tights' },
-  weave: { check:'Plaid', diamond:'Diamonds', stripe:'Woven bands', dot:'Polka dots' },
-  lower: { tapered:'Tapered trousers', pleats: 'Pleated skirt', tiers: 'Layered skirt', wide: 'Wide trousers' },
+  topWeave:textiles, weave:textiles,
+  lower: { ...bottomNames, tapered:'Tapered trousers', pleats: 'Pleated skirt', tiers: 'Layered skirt', wide: 'Wide trousers' },
   boot: { tall: 'Tall boots', snow: 'Snow boots', laced: 'Laced boots' },
   cape: { short: 'Shoulder cape', long: 'Long cape', hood: 'Hooded cape' },
   collar: { fur: 'Fur collar', ruffle: 'Ruffled collar', high: 'High collar' },
@@ -42,13 +47,13 @@ export const SHAPES = Object.freeze({
 // Length belongs to the skirt, independently of the coat and fabric dye.
 export const HEMS = Object.freeze({short:'Short', knee:'Knee-length', midi:'Mid-calf', maxi:'Ankle-length'});
 export function wearsSkirt(lower,coat,female) {
-  if(lower)return lower==='pleats'||lower==='tiers';
+  if(lower)return lower==='aline'||lower==='pleats'||lower==='tiers';
   return coat==='robe'||coat==='long'||(female&&coat!=='field');
 }
 export const PARTS = Object.freeze(Object.keys(SHAPES));
-export const PART_NAME = Object.freeze({ weave:'Fabric pattern', cut: 'Hairstyle', coat: 'Coat', sleeve: 'Sleeves', lower: 'Trousers or skirt', legwear: 'Legwear', boot: 'Boots', cape: 'Cape', collar: 'Collar' });
+export const PART_NAME = Object.freeze({ topWeave:'Top pattern', weave:'Bottom pattern', cut: 'Hairstyle', coat: 'Coat', sleeve: 'Sleeves', lower: 'Trousers or skirt', legwear: 'Legwear', boot: 'Boots', cape: 'Cape', collar: 'Collar' });
 /** Which colour a shape takes. A hero without that colour field gets it with the shape. */
-export const TINT = Object.freeze({ coat: 'main', sleeve: 'main', lower: 'legs', boot: 'shoes', cape: 'scarf', collar: 'trim' });
+export const TINT = Object.freeze({ topWeave:'trim', weave:'trim', coat: 'main', sleeve: 'main', lower: 'legs', boot: 'shoes', cape: 'scarf', collar: 'trim' });
 const TINT_NAME = { main: 'Coat', legs: 'Trousers or skirt', shoes: 'Boots', scarf: 'Cape', trim: 'Trim' };
 /** The colours this hero can choose while wearing `look`: [[field, name]…]. */
 export function fieldsOf(hero, look) {
@@ -72,7 +77,7 @@ export const FRINGES = { curtain:'Curtain bangs', wisps:'Wispy fringe', side:'De
 export const BEARDS={ moustache:'Moustache', full:'Short beard', long:'Long beard' };
 export const DETAILS = { lines:'Fine lines', weathered:'Deep lines', freckles:'Freckles', beauty:'Beauty mark' };
 export const MIN_STATURE = 60, MAX_STATURE = 125;
-const measurements = ['flare','volume','hairLength','waist','hips','eyeSpace','eyeSize','eyeTilt','eyeOpen','brow','nose','mouth','smile','chin','cheeks','jawWidth','shoulders','headSize','posture'];
+const measurements = ['flare','volume','hairLength','waist','hips','eyeSpace','eyeSize','eyeTilt','eyeOpen','brow','browSlope','nose','mouth','smile','chin','cheeks','jawWidth','shoulders','headSize','posture'];
 export function features(raw) {
   const body = {};
   if (['male','female','any'].includes(raw?.gender)) body.gender=raw.gender;

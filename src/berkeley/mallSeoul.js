@@ -24,6 +24,10 @@ const north=[
 const gate=[37.5060148,127.0038235];
 const access={
   id:'goto-mall-8-1',name:'8-1',width:3.6,rise:5,
+  // Sinbanpo-ro sidewalk, OSM way 831108563 (paving stones, width 3 m).
+  // In the gate frame its centre passes 4.53 m north at t=-3.6 m.
+  // Fit the return to that line, keeping the existing sidewalk clear.
+  approach:{start:-4.8,end:-.8,left:-4.53,right:1.8},
   route(frame){
     const [x,z]=frame.position(...gate);
     const [a,b]=frame.position(...north[2]),[u,v]=frame.position(...north[3]);
@@ -34,9 +38,11 @@ const access={
   },
   // X runs across the mouth. Negative Z runs down the stairs.
   landingPlan(){
-    const {id,width,rise}=this;
-    return {id:'F1',floorLabel:'F1',building:'goto-mall',revision:2,y:rise,
-      rooms:[{kind:'hall',name:'',x:-width/2,z:-3,w:width,d:3},
+    const {id,width,rise,approach:a}=this;
+    return {id:'F1',floorLabel:'F1',building:'goto-mall',revision:3,y:rise,
+      rooms:[{kind:'hall',name:'',x:a.left,z:-a.end,w:a.right-a.left,d:a.end-a.start},
+        {kind:'hall',name:'',x:-width/2,z:0,w:width,d:-a.end},
+        {kind:'hall',name:'',x:-width/2,z:-3,w:width,d:3},
         {kind:'stairs',name:'',x:-width/2,z:-8.6,w:width,d:5.6}],
       doors:[[0,0,width,0]],doorIds:[id],footprints:[],
       features:[{id,kind:'entrance',publicEntry:true,x:0,z:0,name:'',to:[]},
@@ -76,6 +82,19 @@ const access={
   // The street shell and the stair share a 3 m deep landing at grade.
   hood(kit){
     const box=kit.box;
+    const {start,end,left,right}=this.approach;
+    const length=end-start,span=right-left;
+    box('#867f77',(start+end)/2,-.034,(left+right)/2,length,.1,span);
+    // Half-metre paving modules. Break alternate joints at the outer edge.
+    const palette=['#b3aca0','#bcb5ab','#c5bfb3','#a9a69f'];
+    for(let row=0;row<12;row++){
+      const v=left+(row+.5)*span/12;
+      for(let col=0;col<8+(row%2);col++){
+        const a=Math.max(0,col-(row%2)*.5),b=Math.min(8,col+1-(row%2)*.5);
+        box(palette[(row*3+col*7+row*col)%4],start+(a+b)*length/16,.021,v,
+          (b-a)*length/8-.012,.01,span/12-.012);
+      }
+    }
     // Include the outside apron, from 0.8 m before the mouth to the first flight.
     box('#bdb6a8',1.1,-.05,0,3.8,.1,this.width);
     for(const side of [-1,1]){

@@ -14,6 +14,19 @@ const pools=[
   ['south',40.711045,-74.013090,'9/11 Memorial · South Pool']
 ]
 
+// Fulton Street approach via the west side of the North Pool.
+// Pool-local metres, clipped at the existing south apron. No new grade.
+const inner=edge+.82, outer=inner+10*.3048
+const fultonWalk=[
+  [-outer,-4*1.524,inner,outer],
+  [-outer,-inner,-inner,inner],
+  [-outer,-16,-outer,-inner],
+  [-19.048,-16,-44.88,-outer]
+]
+function inWalk(u,v){
+  return fultonWalk.some(([l,r,n,f])=>u>=l&&u<=r&&v>=n&&v<=f)
+}
+
 export function apply(data,frame,key,i,j){
   if(i!==4823||j!==6160)return
   for(const [side,lat,lon,label] of pools){
@@ -27,15 +40,57 @@ export function apply(data,frame,key,i,j){
     const d=side==='north'?34:-34
     data.names.push([name,x+s*d,z+c*d,true])
     for(const part of data.cells.values()){
-      part.trees=part.trees.filter(([u,v])=>{
+      part.trees=part.trees.filter(([u,v,kind])=>{
         const a=u-x,b=v-z
+        if(side==='north'&&kind!=='mapped'&&inWalk(a*c-b*s,a*s+b*c))return false
         return Math.max(Math.abs(a*c-b*s),Math.abs(a*s+b*c))>edge+4
       })
     }
   }
 }
 
-function draw({x,z,id},ground,{box,parent},store,offset){
+// Two inward-facing pedestrian approaches. Keep the native walking grade.
+// PWP module sizes. Limits, bond, joint width and tones are estimates.
+// https://www.pwpla.com/national-911-memorial/landscape-design/
+function approach(x,z,side,ground,quad){
+  // Rotate both axes together to retain upward winding on the south walk.
+  const point=(u,v)=>{
+    const px=x+side*(c*u+s*v), pz=z+side*(c*v-s*u)
+    return [px,ground(px,pz)+.018,pz]
+  }
+  const stone=['#bbb9b2','#b4b3ad','#c4c2ba','#bdbcb6','#b8b8b3']
+  const half=4*1.524, joint=.003
+  let near=edge+.82
+  function course(row,length,width,tones,leftEdge=-half,rightEdge=half){
+    const far=near+width
+    let left=leftEdge+joint
+    let a=point(left,near+joint), b=point(left,far-joint)
+    for(let col=0;left<rightEdge-joint-.001;col++){
+      const end=Math.min(rightEdge,left-joint+(row%2&&col===0?length/2:length))
+      const right=end-joint
+      const d=point(right,near+joint), e=point(right,far-joint)
+      quad(a,b,e,d,tones[(row*13+col*7+row*col)%tones.length])
+      left=end+joint
+      if(left>=rightEdge-joint-.001)break
+      a=point(left,near+joint)
+      b=point(left,far-joint)
+    }
+    near=far
+  }
+  for(let row=0;row<20;row++)course(row,1.524,.3048,stone)
+  for(let row=0;row<2;row++)course(row,.381,.0762,['#949490','#999995','#8d8e8c'])
+  if(side===1){
+    for(const [left,right,start,end] of fultonWalk){
+      near=start
+      for(let row=0;near<end-2*joint;row++){
+        course(row,1.524,Math.min(.3048,end-near),stone,left,right)
+      }
+    }
+  }
+}
+
+function draw({x,z,id},ground,{box,parent,quad},store,offset){
+  approach(x,z,id==='ny-ground-zero-north'?1:-1,ground,quad)
   const base=ground(x,z)
   bindVisitSlab(ground,parent,[x,z,c,s],[[-edge,edge,-edge,edge]])
   const dark='#182529', granite='#343b3d'

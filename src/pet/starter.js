@@ -1,5 +1,6 @@
 // The title has a model only. It never registers another follower, offers
 // interactions, or changes a save while somebody is still trying out colours.
+import { landing } from './landing.js';
 import { Vector3 } from 'three';
 import { CHOICES, PRESETS, SIZE, NAME_MAX, cleanLook, randomLook, sameLook } from './look.js';
 import { buildSlime } from './model.js';
@@ -72,6 +73,7 @@ export function createStarter(title){
   done.onclick=back.onclick;done.type='button';
   const past=[],future=[],projected=new Vector3();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let impact,nextHop=2.4;
   let fig=null,editing=false,clock=0,bounce=0,focus=0;
   root.hidden=back.hidden=deck.hidden=true;
   function sync(){
@@ -115,11 +117,11 @@ export function createStarter(title){
   function hide(){
     if(editing)open(false);
     root.hidden=true;focus=0;
-    if(fig){fig.dispose();fig=null;}
+    if(fig){impact.dispose();fig.dispose();fig=null;bounce=0;}
   }
   function draw(dt,scene,camera,c,hero,show){
-    if(!show||!chosen||!scene){if(fig)fig.root.visible=false;root.hidden=true;return;}
-    if(!fig){fig=buildSlime(chosen);scene.add(fig.root);}
+    if(!show||!chosen||!scene){if(fig){fig.root.visible=false;impact.clear();}root.hidden=true;return;}
+    if(!fig){fig=buildSlime(chosen);scene.add(fig.root);impact=landing(scene);}
     root.hidden=false;fig.root.visible=true;
     const split=camera.aspect>1.1&&(innerWidth>=850||innerHeight<=600);
     const dx=Math.sin(c.yaw),dz=Math.cos(c.yaw);
@@ -131,11 +133,17 @@ export function createStarter(title){
     const side=separation*(1-focus);
     const x=hero.x-side*dz+.08*dx,z=hero.z+side*dx+.08*dz;
     const r=fig.root;
-    clock+=reduced.matches?0:dt;bounce=Math.max(0,bounce-dt);
+    clock+=reduced.matches?0:dt;
+    if(!editing && clock>=nextHop && !bounce){bounce=.4;nextHop=clock+5.6;}
+    const airborne=bounce>0;
+    bounce=Math.max(0,bounce-dt);
     const hop=reduced.matches?0:.113*Math.sin(Math.PI*bounce/.4);
     r.position.set(x,hero.y+.021,z);r.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z)+.1*Math.sin(clock*1.3);
     r.scale.setScalar(size*(1-focus)+chosen.size*.93*focus);
-    fig.body.position.y=hop;fig.squash(1+.024*Math.sin(clock*3.4)-.095*hop);fig.setMood(clock%4.7>4.54?'blink':'calm');
+    if(airborne && !bounce && !reduced.matches){impact.hit(r,.88);nextHop=clock+5.6;}
+    const settle=impact.step(dt);
+    fig.shadow.scale.setScalar(1-1.8*hop+.15*settle);
+    fig.body.position.y=hop;fig.squash(1+.024*Math.sin(clock*3.4)+.38*hop-.21*settle);fig.setMood(clock%4.7>4.54?'blink':'calm');
     if(!editing){
       camera.updateMatrixWorld();
       projected.copy(r.position).project(camera);

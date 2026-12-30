@@ -2,6 +2,10 @@
 // Adult proportions and markings informed by the Cornell Lab's All About Birds ID guides.
 // Each mantle runs from the undertail to the crown without a joint at the neck.
 const birds = new Map([
+  // Western Amazon representatives. Peru Aves, Ramphastos tucanus and
+  // R. vitellinus. Both have white throats and a yellow culmen here.
+  ['Ramphastos tucanus',[.553,0x161924,0xfff9eb,0x11131b,0x222633,0x13151e,0x151824,0x201c25,'White-throated Toucan · long bill']],
+  ['Ramphastos vitellinus',[.445,0x191d26,0xfffbed,0x11151e,0x252938,0x131625,0x171c27,0x191923,'Channel-billed Toucan · yellow bill base']],
   // length (m), mantle, breast, crown, wing, primaries, tail, bill, label
   // https://australian.museum/learn/animals/birds/laughing-kookaburra/
   // https://animals.sandiegozoo.org/animals/laughing-kookaburra
@@ -72,7 +76,13 @@ export function birdDetail(row,tri,compact=false){
   }
   // Short tarsi, a deep chest and a broad, almost square kingfisher head.
   // Low sloping mantle and flattened crown above a full, forward-set throat.
-  const rings=magpie?[
+  const longBill=name==='Ramphastos tucanus',toucan=longBill||name==='Ramphastos vitellinus';
+  const rings=toucan?[
+    [9,-5,-5,0],[11,-13,5,6],[14,-21,11,9],[18,-25,14,10],
+    [22,-23,16,11],[24,-20,16.6,11],[26,-17,17,10.7],[29,-13,17,10],
+    [33,-8,17,8.8],[37,-4,18,8.3],[41,-3,18,8.5],[45,-2,17,7.7],
+    [48,1,15,6],[50,4,12,3.6],[50.8,8,8,0]
+  ]:magpie?[
     [13,-3,-3,0],[14,-9,2,4],[16,-13,8,7.4],[18,-20,12,8.8],
     [20,-25,15,9.8],[23,-26,18,10.4],[26,-24,20,10.5],[29,-21,21.4,10.1],
     [32,-16,22.4,9.4],[35,-9,23.8,8.5],[38,-1,25.2,7.4],[40,6,26.6,6.7],
@@ -103,6 +113,16 @@ export function birdDetail(row,tri,compact=false){
   }
   function plumage(y,a){
     const f=cos(a);
+    if(toucan){
+      if(y<15&&f<-.45)return 0xcb2934;
+      if(y>17&&y<24&&f<-.86)return cream;
+      const bib=longBill?22:24;
+      if(y>=bib&&y<44&&f>.67-(y-bib)*.043){
+        if(y<bib+2)return 0xc92b32;
+        return breast;
+      }
+      return y>34?head:back;
+    }
     if(magpie){
       if(y>34)return head;
       if(y<16)return back;
@@ -147,6 +167,56 @@ export function birdDetail(row,tri,compact=false){
       if(i<rings.length-1)face(curr[j],curr[next],previous[next],c);
     }
     previous=curr;
+  }
+  if(toucan){
+    // Closed cross sections around the culmen, cutting edge and lower
+    // mandible. The shorter bill carries a broader yellow basal plate.
+    const reach=longBill?35:29,tip=14+reach,gold=0xffcb44;
+    const profile=[[0,1],[.55,.89],[.93,.5],[1,.05],[.93,-.08],[.77,-.57],
+      [0,-.78],[-.77,-.57],[-.93,-.08],[-1,.05],[-.93,.5],[-.55,.89]];
+    let prev;
+    for(const [t,y,r,w] of [[0,39,6,5],[.09,39,7,5.5],[.19,39,7.4,5.4],
+         [.49,39,7,4.2],[.74,38.8,5.5,3],[.91,38,3.5,1.8],[.98,36.7,1.7,.9],[1,34.8,0,0]]){
+      const ring=profile.map(([z,h])=>[14+reach*t,y+h*r,z*w]);
+      if(prev)for(let j=0;j<profile.length;j++){
+        const k=(j+1)%profile.length,top=j===0||j===11;
+        const color=top&&t<.98?gold:t<=(longBill?.09:.19)?
+          (j>=4&&j<=7?longBill?0x963837:0x879ba0:longBill?0xeee7bc:gold):
+          j===3||j===8?0x080914:j===1||j===10?0x383544:bill;
+        face(prev[j],prev[k],ring[j],color);
+        if(w)face(ring[j],prev[k],ring[k],color);
+      }
+      prev=ring;
+    }
+    for(const s of [-1,1]){
+      // Bare blue orbit, iris, pupil and catchlight against the black hood.
+      const disc=(x,y,z,r,c)=>{
+        const n=compact?10:18;
+        const point=i=>[x+r*cos(i*2*PI/n),y+r*sin(i*2*PI/n),z*s];
+        for(let i=0;i<n;i++)face(point(i),point(i+1),[x,y,(z+.23)*s],c);
+      };
+      disc(9,41,8.55,3.9,0x439bca);
+      disc(9,41,8.88,2.05,0x92d9dc);
+      disc(9,41,9.17,1.57,ink);
+      disc(9.48,41.52,9.46,.43,0xffffff);
+      for(let i=0;i<5;i++){
+        const z=s*(9.8-i*.43);
+        feather([4,28-i*1.8,z],[-24-i*.55,17-i*.68,s*(6-i*.42)],
+          [0,2.45,s*.38],[0,.45,s*1.9],i<2?wing:primary);
+      }
+      for(let i=0;i<3;i++)feather([-16,17,s*(i+.45)*1.7],
+        [tip-100+i*1.1,13+i*.65,s*(i+.44)*2.8],[0,0,1.83],[0,1.35,0],tail);
+      const ankle=[-2,5,s*4],foot=[1,1.1,s*4],blue=0x57778b;
+      stem([0,14,s*4],ankle,1.65,1.1,blue);
+      stem(ankle,foot,1.1,.86,blue);
+      // Zygodactyl feet, two toes in each direction.
+      for(const d of [-1,1])for(const k of [-1,1]){
+        const end=[1+d*(k>0?5:4),.58,s*(4+1.54*k)];
+        stem(foot,end,.63,.4,blue);
+        stem(end,[end[0]+d,.05,end[2]],.4,0,ink);
+      }
+    }
+    return label;
   }
   // Layer short tips directly over the loft so plumage wraps around the throat and crown.
   function fleck(y,a,h,w,c,slant=0){

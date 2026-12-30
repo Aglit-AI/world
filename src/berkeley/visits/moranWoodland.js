@@ -1,3 +1,4 @@
+import {slope,bank} from './pyongyangPlanting.js';
 // Pyongyang, OFM z14/13915/6259 wood polygons. 15 m staggered grid,
 // clipped against roads, walks, water, buildings and sightlines. These
 // are inferred planting positions, not a species or trunk survey.
@@ -142,15 +143,15 @@ export function hillPlanting(frame,key){
     const x=points[i],z=points[i+1];
     const pine=rand()<(x>554&&z< -660&&z> -880?.68:.31);
     const scale=.87+.46*rand();
-    plant(x,z,pine?{kind:'pine_b',height:8+rand()*5}:{
+    plant(x,z,slope(x,z,pine?{kind:'pine_b',height:8+rand()*5}:{
       kind:['tree_round_a','tree_round_b','tree_round_c'][Math.floor(rand()*3)],
       label:'Broadleaf tree',spread:scale,rise:scale*(1+.22*rand()),
       tint:['#568742','#729c51','#456f40','#71994a','#507947'][Math.floor(rand()*5)]
-    },'wood');
+    }),'wood');
     // Loose understorey groups leave open glades around the taller crowns.
     if(rand()<.42){
       const a=rand()*6.283;
-      for(let j=0;j<3;j++)plant(x+2.6*Math.cos(a+j*.52),z+2.6*Math.sin(a+j*.52),{kind:'shrub',height:.68+rand()*.64},'scrub');
+      for(let j=0;j<3;j++)plant(x+2.6*Math.cos(a+j*.52),z+2.6*Math.sin(a+j*.52),bank(x,z,.68+rand()*.64),'scrub');
     }
   }
   // Chollima Street, OFM 49154780. KCTV / MITV, 14 Nov 2025.
@@ -172,8 +173,12 @@ export function hillPlanting(frame,key){
   ];
   for(let i=0;i<avenue.length;i+=2){
     const x=avenue[i],z=avenue[i+1];
-    plant(x,z,{kind:'tree_round_b',label:'Ginkgo',spread:.87+rand()*.21,
-      rise:1.04+rand()*.31,phase:rand()*6.28,gold:true,tint:'#e9b52c'},'wood');
+    // KCTV, 14 November 2025. Mixed maple and ginkgo. Row breaks inferred.
+    const spread=.87+rand()*.21,rise=1.04+rand()*.31,phase=rand()*6.28;
+    const maple=(Math.floor(i/8)%5===3)&&Math.hypot(x+1492,z-1216)>40;
+    plant(x,z,{kind:'tree_round_b',leaf_cycle:'deciduous',phase,spread,
+      ...(maple?{candidate:'Acer pictum subsp. mono',rise:rise*.93,tint:'#60863e'}
+        :{label:'Ginkgo',rise,tint:'#95af3d'})},'wood');
   }
   return cells;
 }

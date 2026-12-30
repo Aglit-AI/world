@@ -579,6 +579,9 @@ function updateNpcs(dt) {
   if ((lateCd -= dt) <= 0) { lateCd = 1; if (Object.keys(NPCS).length !== list.length) { buildNpcs(); applyNpcVisibility(); } }
   if (globalBarkCd > 0) globalBarkCd -= dt;
   const talking = dlg.active ? dlg.npc : null;
+  // A close-up can turn the camera toward a new crowd. Keep the speaker,
+  // nearby actors and existing rigs, but defer distant builds until play resumes.
+  const closeUp = G.mode === 'dialogue' && G.sys.quality?.handheld;
   const belowCampus = G.sys.real?.belowCampus;
   walkers?.begin();
   for (let i = 0; i < list.length; i++) {
@@ -600,6 +603,7 @@ function updateNpcs(dt) {
     const d2 = distSq2(p.x, p.z, npc.x, npc.z) + dy * dy;
     const campus=!!(G.sys.real && routine && npc!==talking);
     let h = npc.humanoid;
+    const deferRig = closeUp && !h && npc !== talking && npc !== bumped && !npc.down && d2 > 25*25;
     // Local guest trial. Build the current 105 m neighbourhood before
     // view culling. Keep the normal animation and visibility rules.
     if(!h&&camera&&d2<=105*105&&G.sys.guestFrameCosts?.loadArea){
@@ -612,7 +616,7 @@ function updateNpcs(dt) {
     // outside the view. Never substitute a standing pose for a seated actor.
     if (campus && routine.pedestrian && routine.distantStanding !== false &&
         !npc.down && npc !== bumped && d2 < 112*112 &&
-        (d2 > (h?.root.visible ? 56*56 : 49*49) || (!h && npcBuildCd > 0 && d2 > 25*25))) {
+        (d2 > (h?.root.visible ? 56*56 : 49*49) || (!h && (npcBuildCd > 0 || deferRig) && d2 > 25*25))) {
       if (h) h.root.visible=false;
       studentBounds.center.set(npc.x,npc.y+1,npc.z);
       if (studentView.intersectsSphere(studentBounds)) {
@@ -627,7 +631,7 @@ function updateNpcs(dt) {
       if (h) h.root.visible = false;
       continue;
     }
-    if (!h && (npcBuildCd > 0 || d2 > 105 * 105)) continue;
+    if (!h && (deferRig || npcBuildCd > 0 || d2 > 105 * 105)) continue;
     if(campus && camera && d2>12*12){
       studentBounds.center.set(npc.x,npc.y+1,npc.z);
       if(!studentView.intersectsSphere(studentBounds)){

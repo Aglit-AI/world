@@ -13,13 +13,18 @@ function add(map,id,value){
 // Independently simplified tile buffers can intersect their common edge
 // at slightly different points. Weld only reciprocal, aligned continuations.
 // Both the lane graph and the rendered surface consume these same segments.
+// Keep the original tile cut for the lifetime of its segment. A neighbour
+// can be unloaded and decoded again while this side is still resident.
+// Averaging a fitted end with a fresh cut repeatedly moves the junction.
+const originalCuts=new WeakMap();
 function joinClips(parts){
   const bins=new Map(),tips=[];
   function tip(s,p,k){
-    const l=Math.hypot(s[2],s[3]);
+    const cut=originalCuts.get(s)??s;
+    const l=Math.hypot(cut[2],cut[3]);
     if(l<.01)return;
-    const x=s[0]+k*s[2]/2,z=s[1]+k*s[3]/2;
-    const a={x,z,s,p,k,l,u:k*s[2]/l,v:k*s[3]/l,d:Infinity};
+    const x=cut[0]+k*cut[2]/2,z=cut[1]+k*cut[3]/2;
+    const a={x,z,s,p,k,l,u:k*cut[2]/l,v:k*cut[3]/l,d:Infinity};
     tips.push(a);
     for(let i=Math.floor(x)-1;i<=Math.floor(x)+1;i++)
     for(let j=Math.floor(z)-1;j<=Math.floor(z)+1;j++){
@@ -44,10 +49,16 @@ function joinClips(parts){
   }
   for(const a of tips){
     const b=a.other;
-    if(!b||b.other!==a||a.d<1e-6)continue;
-    const {p,s,k}=a,dx=(b.x-a.x)/2,dz=(b.z-a.z)/2;
-    // Don't invert a short sliver at a grazing intersection.
-    if(Math.min(a.l,b.l)<=a.d*.6)continue;
+    const {p,s,k}=a;
+    // Reject inversions at grazing intersections. Retire a previous weld
+    // when its neighbour disappears or the reciprocal match changes.
+    const weld=b&&b.other===a&&Math.min(a.l,b.l)>a.d*.6;
+    if(!weld&&!originalCuts.has(s))continue;
+    const x=weld?(a.x+b.x)/2:a.x,z=weld?(a.z+b.z)/2:a.z;
+    const dx=x-(s[0]+k*s[2]/2),dz=z-(s[1]+k*s[3]/2);
+    if(Math.hypot(dx,dz)<1e-6)continue;
+    if(!originalCuts.has(s))originalCuts.set(s,s.slice(0,4));
+    // Move only this end. The opposite end can have a separate weld.
     s[0]+=dx/2;s[1]+=dz/2;s[2]+=k*dx;s[3]+=k*dz;
     p.deckVersion=(p.deckVersion||0)+1;
   }
@@ -70,6 +81,7 @@ export function fitDecks(parts,ground,clearTrack){
     n.tip||=tip;
     return n;
   }
+  const walking=kind=>kind==='footway'||kind==='pedestrian'||kind==='path';
   function link(s,layer,approach=false){
     const [x,z,dx,dz,w,,,route,t]=s,l=Math.hypot(dx,dz);
     const a=node(x-dx/2,z-dz/2,layer,approach||t-l/2<.02);
@@ -77,7 +89,8 @@ export function fitDecks(parts,ground,clearTrack){
     if(a===b)return;
     if(route?.taedong)a.taedong=b.taedong=true;
     if(route?.okryu)a.okryu=b.okryu=true;
-    a.joins.push({to:b,l,w});b.joins.push({to:a,l,w});
+    const foot=w<5&&walking(s.road?.kind)&&!route?.teaGarden&&!route?.rungraLink;
+    a.joins.push({to:b,l,w,foot});b.joins.push({to:a,l,w,foot});
     // Only locally annotated overhead approaches constrain shared nodes.
     if(s.deckFloor)for(const n of [a,b])n.deckFloor=n.base+s.deckFloor(n.x,n.z);
     links.push({a,b,s,l,approach});
@@ -86,18 +99,32 @@ export function fitDecks(parts,ground,clearTrack){
   for(const p of parts)for(const s of p.roads){
     if(s[7])link(s,s[7].layer);
   }
+  const footEnds=new Map();
   if(links.length){
     // Only the last 50 m of a road can be an approach. Avoid indexing
     // thousands of unrelated street segments on dense urban tiles.
-    const approaches=new Set();
+    const approaches=new Set(),footApproaches=new Set();
+    // Track the smaller search area for footbridges separately. A crossing
+    // street below the deck must never act as a pedestrian continuation.
     const bucket=(x,z)=>Math.floor(x/64)*262144+Math.floor(z/64);
     for(const n of nodes)if(n.joins.length===1)
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)approaches.add(bucket(n.x+64*i,n.z+64*j));
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const cell=bucket(n.x+64*i,n.z+64*j);
+        approaches.add(cell);
+        if(n.joins[0].foot)footApproaches.add(cell);
+      }
     for(const p of parts){
       for(const r of p.rails)add(track,railKey(r[0],r[1]),r);
       for(const s of p.roads){
         const [x,z,dx,dz,w,,,route]=s;
-        if(route||w<5||!approaches.has(bucket(x,z)))continue;
+        if(route||!approaches.has(bucket(x,z)))continue;
+        if(w<5){
+          if(footApproaches.has(bucket(x,z))){
+            add(footEnds,key(x-dx/2,z-dz/2),s);
+            add(footEnds,key(x+dx/2,z+dz/2),s);
+          }
+          continue;
+        }
         add(ends,key(x-dx/2,z-dz/2),s);
         add(ends,key(x+dx/2,z+dz/2),s);
       }
@@ -109,11 +136,17 @@ export function fitDecks(parts,ground,clearTrack){
   for(const start of nodes.slice()){
     if(start.taedong||start.joins.length!==1)continue;
     let here=start,from=start.joins[0].to;
-    const width=start.joins[0].w,run=width>=12?50:width>=7?33:14;
+    const {w:width,foot}=start.joins[0];
+    if(width<5&&!foot)continue;
+    const run=foot?6:width>=12?50:width>=7?33:14;
     for(let reach=0;reach<run;){
-      const choices=ends.get(here.id)?.filter(s=>!used.has(s));
+      // Require the exact mapped endpoint and a single onward path.
+      // Stop at stairs, forks, carriageways and previously fitted joins.
+      if(foot&&ends.has(here.id))break;
+      const choices=(foot?footEnds:ends).get(here.id)?.filter(s=>!used.has(s));
       if(choices?.length!==1)break;
       const s=choices[0],[x,z,dx,dz,w]=s;
+      if(foot&&(!walking(s.road?.kind)||Math.abs(w-width)>.1||s.road.surface==='unpaved'))break;
       const ux=x-here.x,uz=z-here.z,vx=here.x-from.x,vz=here.z-from.z;
       if(w<width*.5||ux*vx+uz*vz<.72*Math.hypot(ux,uz)*Math.hypot(vx,vz))break;
       const pair=link(s,start.layer,true);
@@ -249,7 +282,7 @@ export function fitDecks(parts,ground,clearTrack){
   for(const {a,b,s,approach} of links){
     const w=s[4],near=Math.min(a.merge,b.merge);
     const roadside=!a.noPier&&!b.noPier&&!approach&&near>7&&(a.y+b.y-a.base-b.base)>7;
-    fitted.set(s,{start:cross(a,b,w),end:cross(b,a,w),barrier:near>9,piers:roadside});
+    fitted.set(s,{start:cross(a,b,w),end:cross(b,a,w),barrier:near>9&&!(approach&&w<5),piers:roadside});
   }
   for(const p of parts){
     let changed=false;

@@ -31,17 +31,18 @@
 <!-- Everything the interface draws lives in here (src/ui.js). -->
 <div id="ui-root"></div>
 
-<!-- Static boot screen: visible before any script runs. ui.js fills the bar and removes it on 'boot:ready'. -->
+<!-- Independent sky animation. The live opening camera controls the reveal. -->
 <div id="boot-screen" role="status" aria-live="polite">
+  <canvas aria-hidden="true"></canvas>
+  <div class="boot-title"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="Aglit"></div>
+  <div class="boot-sub">The world as we know it</div>
   <div class="boot-card">
-    <div class="boot-title"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="Aglit"></div>
-    <!-- Reserve the subtitle line until the selected language is ready. -->
-    <div class="boot-sub">&nbsp;</div>
     <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
     <div id="boot-label" class="boot-label">0%</div>
   </div>
 </div>
 
+<script async src="src/bootSky.js"></script>
 <!-- Boot watchdog: if the game cannot start, say which part failed and offer Reload instead of waiting forever. -->
 <script>
 (function () {

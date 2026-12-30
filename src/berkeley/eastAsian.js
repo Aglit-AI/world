@@ -33,6 +33,9 @@ const centerX=-188.8-axis*7.6,centerZ=-159.4-axis*26;
 const join=6.245,end=23.408,width=3.02,fall=entry+4.48;
 const inner=s=>Math.max(0,s-join)*(3.4554/19.306);
 const level=s=>entry-fall*Math.max(0,s-join)/(end-join);
+// Path 214 and the level overlook meet at the same station but the
+// face-fixed landing glass sits farther out than the bridge shoe.
+const outerGlass=width-.082,insideGlass=.061,landingGlass=bridgeDepth+.01;
 
 function northWalk(t,point,quad,solid,pane,block,ground){
   // The edge artist owns fascia and guard. Supply an already graded frame
@@ -81,17 +84,29 @@ function northWalk(t,point,quad,solid,pane,block,ground){
   for(let i=0;i<28;i++){
     const a=join+i*pitch,b=a+pitch,m=(a+b)/2;
     solid(m,inner(m)+width/2,pitch,width,level(b)-.34,level(a),level(b)-level(a));
-    solid(m,inner(m)+width-.08,pitch,.095,level(b)-.1,level(a)+1.095);
-    solid(m,inner(m)+.06,pitch,.095,level(b)-.1,level(a)+1.095);
-    for(const h of [.04,1.06]){
-      quad(at(a,.04,h),at(b,.04,h),at(b,.04,h+.04),at(a,.04,h+.04),'#655e56');
-      quad(at(a,.04,h+.04),at(b,.04,h+.04),at(b,.09,h+.04),at(a,.09,h+.04),'#8b837a');
-    }
+    // The deck is sheared in plan. Turn each guard contact to follow
+    // the actual pane tangent. Keep the deck tilt along station as before.
+    const drift=inner(b)-inner(a),length=Math.hypot(pitch,drift);
+    for(const d of [outerGlass,insideGlass])
+      solid(m,inner(m)+d,length,.095,level(b)-.1,level(a)+(d===insideGlass?1.10:1.095),
+        0,-Math.atan2(drift,pitch));
   }
-  pane('north/inside',(u,v)=>at(join+(end-join)*u,.061,.06+v));
+  // Close the inner shoe down to the stone and the cap over the pane.
+  // Emit end faces only at the abutments, never at the 27 shared joints.
+  for(const [lo,hi] of [[0,.08],[1.06,1.10]]){
+    const section=s=>[at(s,.04,lo),at(s,.04,hi),at(s,.09,hi),at(s,.09,lo)];
+    const l=section(join),r=section(end);
+    for(let k=0;k<4;k++){
+      const j=(k+1)%4;
+      if(k!==3||lo>0)quad(l[k],l[j],r[j],r[k],k===1?'#8b837a':'#655e56');
+    }
+    quad(l[3],l[2],l[1],l[0],'#655e56');
+    quad(r[0],r[1],r[2],r[3],'#655e56');
+  }
+  pane('north/inside',(u,v)=>at(join+(end-join)*u,insideGlass,.08+.98*v));
   pane('north/guard',(u,v)=>{
     const s=join+(end-join)*u;
-    return at(s,width-.082,.15+.892*v);
+    return at(s,outerGlass,.15+.892*v);
   });
 
 
@@ -471,10 +486,10 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
       contact(x,z,w,depth,yaw,low,high);
     }));
     // In this frame local +Z follows the facade after a quarter turn.
-    function solid(s,d,w,depth,lo,hi,tilt=0){
+    function solid(s,d,w,depth,lo,hi,tilt=0,turn=0){
       if(!contact)return;
       const [x,,z]=point(t+s,0,d);
-      const q=contact(x,z,depth,w,yaw+Math.PI/2,lo,hi);
+      const q=contact(x,z,depth,w,yaw+Math.PI/2+turn,lo,hi);
       if(tilt&&q){q.tilt=tilt;q.thick=.34}
     }
     const bridge=entry-.27;
@@ -539,8 +554,15 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
         for(const y of [-.23,-.09])block(s,entry+y,.065,.055,.065,h,'#554f4c');
       }
     }
-    edge('bridge/guard',stairHead,3.21,join,3.21);
-    edge('bridge/return',stairHead+.02,3.21,stairHead+.02,7.14);
+    edge('bridge/guard',stairHead,landingGlass,join,landingGlass);
+    edge('bridge/return',stairHead+.02,landingGlass,stairHead+.02,7.14);
+    // Short return along the exposed end of the landing. Butt into
+    // the existing corner post and bridge shoe without a second post.
+    const gap=landingGlass-outerGlass,center=(landingGlass+outerGlass)/2;
+    pane('north/return',(u,v)=>point(t+join,entry+.15+.89*v,outerGlass+gap*u));
+    solid(join,center,.08,gap,entry-.1,entry+1.095);
+    block(t+join,entry+.075,.055,.15,gap,center,rim);
+    block(t+join,entry+1.065,.055,.05,gap-.0275,center-.01375,rim);
     edge('bridge/south',-5.71,.46,-5.71,7.14);
     pane('bridge/canopy',(u,v)=>point(t+(u-.5)*12.14,entry+3.53,3.52*v-.08));
     for(let k=-3;k<=3;k++)block(t+k*1.91,entry+3.47,.064,.09,3.34,1.72,rim);

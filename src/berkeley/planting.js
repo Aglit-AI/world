@@ -40,7 +40,16 @@ export function plantingIndex(){
       const k=Math.floor(u/128)+','+Math.floor(v/128);
       let rows=next.get(k);
       if(!rows)next.set(k,rows=[]);
-      if(rows.length>=40||rows.some(([a,b])=>(a-u)**2+(b-v)**2<(species(plant)==='shrub'?1:4)))return;
+      // Keep the first 40 positions. Let a crowded cell admit up to 16
+      // more of the underrepresented type within the same district budget.
+      const shrub=species(plant)==='shrub';
+      if(rows.length>=56)return;
+      let peers=0;
+      for(const [a,b,,other] of rows){
+        if((a-u)**2+(b-v)**2<(shrub?1:4))return;
+        if((species(other)==='shrub')===shrub)peers++;
+      }
+      if(rows.length>=40&&peers>=16)return;
       rows.push([u,v,'mapped',plant]);
       count++;
     }
@@ -52,11 +61,13 @@ export function plantingIndex(){
       if(row.type==='node'&&valid(row)&&count<192){
         if(t.natural==='tree'||t.natural==='shrub'||t.natural==='bush')
           add(...frame.position(row.lat,row.lon),specimen(t.natural==='tree'?mappedTreeKind(t):'shrub',t));
-      }else if(row.type==='way'&&ways.length<32&&row.geometry?.length<=128&&
+      }else if(row.type==='way'&&ways.length<32&&row.geometry?.length<=512&&
           (t.barrier==='hedge'||t.natural==='tree_row')&&t.area!=='yes')ways.push(row);
     }
     // Carry spacing across bends. Break at missing coordinates instead of
     // drawing through gaps. A row alone cannot identify individual palms.
+    // Resolve tree rows before dense hedges spend the sampling budget.
+    ways.sort((a,b)=>Number(a.tags.barrier==='hedge')-Number(b.tags.barrier==='hedge'));
     for(const {tags,geometry} of ways){
       const hedge=tags.barrier==='hedge',step=hedge?1.5:8;
       const kind=hedge?'shrub':mappedPalm(tags)?'tree_round_a':mappedTreeKind(tags);
@@ -74,8 +85,10 @@ export function plantingIndex(){
         for(let i=1;i<points.length&&count<288&&samples<768;i++){
           const [a,b]=points[i-1],[u,v,len]=points[i];
           for(;d<len&&count<288&&samples<768;d+=spacing){
+            const px=a+(u-a)*d/len,pz=b+(v-b)*d/len;
+            if(Math.abs(px-x)>reach||Math.abs(pz-z)>reach)continue;
             samples++;
-            add(a+(u-a)*d/len,b+(v-b)*d/len,plant);
+            add(px,pz,plant);
           }
           d-=len;
         }
@@ -120,6 +133,9 @@ export function mergePlanting(base,rows){
     if(i<0)out.push(row);
     else{
       if(out[i][3]?.spread)continue;
+      // A guessed street crown cannot supply dimensions or phenology to a known tree.
+      if(plant?.drawTree&&(out[i][3]?.label||species(out[i][3])!=='tree_round_a'||
+        out[i][3]?.evergreen!=null||out[i][3]?.leaf_cycle||out[i][3]?.type||out[i][3]?.height))continue;
       const prior=species(out[i][3]);
       const keep=prior&&(kind==='tree_round_a'||kind==='needleleaf'&&prior==='pine_b'||
         kind==='palm'&&prior!=='tree_round_a'||!['tree_round_a','needleleaf','palm'].includes(prior));

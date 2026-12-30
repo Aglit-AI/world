@@ -143,6 +143,92 @@ function visit([X,Z],[U,V],edge,W){
       room(p,label,a,b,l,r)
       if(n===9||n===8&&a===-11)continue
       const x=(a+b)/2,z=(l+r)/2,w=Math.min(4.5,(b-a)*.56)
+      if(n===0&&label==='カードラボ'){
+        // Station entrance right-hand side. Not the 9F play floor.
+        // https://www.c-labo.jp/shop/kaitoricenter/ and /access/
+        // Owner's 1F sheet and IMG_0296-2: two open fronts, red posted
+        // returns, cabinet run, freestanding packs. Fit and stock inferred.
+        const shop=p.rooms[p.rooms.length-1]
+        shop.name='カードラボ 買取センター'
+        shop.labelAt=[-6.81,-17.43]
+        shop.estimated=true
+        const ruby='#b52324',trim='#f3ead9',wine='#77191c'
+        const gateX=-3.44,gateZ=-17.43
+        function pier(u,v,W,D,color){
+          block(null,u,0,v,W,3.51,D,color)
+          p.footprints.push({kind:'partition',points:[[u-W/2,v-D/2],[u+W/2,v-D/2],
+            [u+W/2,v+D/2],[u-W/2,v+D/2]]})
+        }
+        // Clear spans [-5,-1.88] and [-18.78,-16.08]. Slim reveals
+        // finish on the solid side of each opening. No third exterior door.
+        pier(-1.06,r,1.64,.16,ruby)
+        pier(-6.92,r,3.84,.16,ruby)
+        pier(a+.08,-15,.16,2.16,ruby)
+        pier(a+.08,-19.15,.16,.74,ruby)
+        pier(-4.62,l,8.76,.16,trim)
+        block(null,gateX,2.48,r,3.12,1.03,.16,ruby)
+        block(null,a+.08,2.48,gateZ,.16,1.03,2.70,ruby)
+        p.doors.push([gateX,r,3.12,0],[a+.08,gateZ,0,2.7])
+        for(const k of [-1,1]){
+          add(gateX+k*1.60,1.24,r+.092,.08,2.48,.024,trim)
+          add(a-.012,1.24,gateZ+k*1.39,.024,2.48,.08,trim)
+        }
+        for(const u of [-7.94,-7.17,-6.4,-5.63,-1.3]){
+          add(u,1.48,r+.092,.69,2.54,.024,wine)
+          for(let j=0;j<5;j++){
+            const h=.67+j*.452
+            add(u,h,r+.111,.56,.399,.014,trim)
+            add(u,h+.142,r+.12,.52,.071,.008,ruby)
+            for(let m=0;m<4;m++)add(u,h+.044-m*.061,r+.121,.46,.018,.01,m%2?steel:ink)
+          }
+        }
+        for(let j=0;j<5;j++){
+          add(a-.012,.65+j*.45,-15,.024,.399,1.5,trim)
+          add(a-.029,.78+j*.45,-15,.012,.08,1.42,wine)
+        }
+        // Thin timber finish over the existing 1F slab. Flush entries.
+        const wood=['#d6af7c','#dcb986','#d8b383','#e2c194']
+        for(let j=0;j<26;j++)
+          add(-4.54,.0025,-19.41+j*.209,8.58,.005,.207,wood[(j*7)%4])
+        for(const u of [-7.66,-5.6,-3.44,-1.24]){
+          add(u,3.39,z,.073,.064,4.6,trim)
+          for(let j=0;j<5;j++)lit.push([u,3.31,-18.8+j,.18,.09,.18])
+        }
+        // Cards behind glass on the west wall, with a matching obstacle.
+        const palette=['#d66c29','#4473a1','#a59165','#685a93','#578578']
+        for(let j=0;j<3;j++){
+          const u=-6.72+j*1.48
+          block(p,u,0,-19.19,1.45,2.18,.64,null)
+          add(u,.16,-19.19,1.45,.32,.64,ruby)
+          add(u,1.25,-19.48,1.45,1.86,.058,ink)
+          for(let i=0;i<=6;i++){
+            const h=.34+i*.3
+            add(u,h,-19.19,1.45,.036,.602,steel)
+            if(i<6)for(let m=0;m<7;m++){
+              const t=u+(m-3)*.195
+              add(t,h+.14,-19.16,.177,.239,.027,palette[(m+j+i)%5])
+              add(t,h+.059,-19.142,.15,.04,.009,trim)
+            }
+          }
+          for(const k of [-1,1])add(u+.705*k,1.24,-19.19,.04,1.84,.61,steel)
+          glass.push([u,1.24,-18.882,1.36,1.76,.02])
+          lit.push([u,2.104,-18.928,1.34,.023,.037])
+        }
+        // Standalone sleeve and pack rack. Viewing points on the customer side.
+        block(p,-5.59,0,-15.67,1.12,1.62,.67,null)
+        add(-5.59,.81,-15.65,1.12,1.62,.63,ink)
+        for(let i=0;i<5;i++)for(let j=0;j<5;j++)
+          add(-5.59+(i-2)*.2,.25+j*.28,-15.985,.175,.232,.04,palette[(i+2*j)%5])
+        block(p,-1.78,0,-17.93,.85,1.044,2.47,null)
+        add(-1.78,.49,-17.93,.82,.98,2.44,wine)
+        add(-1.78,1.012,-17.93,.85,.064,2.47,trim)
+        block(null,-1.671,1.044,-18.48,.118,.406,.53,null)
+        add(-1.66,1.247,-18.48,.095,.406,.53,ink)
+        add(-1.718,1.25,-18.48,.023,.32,.45,'#4b7189')
+        p.features.push({id:id+'-buyback',kind:'service',name:'買取カウンター',
+          x:-3.44,z:-17.43,to:[],estimated:true})
+        continue
+      }
       if(n===0&&label==='The AkiBa'){
         // Stepped souvenir island, open above. Keep both end aisles.
         // Fitted to the prior shelf width, package placement inferred.
@@ -268,7 +354,7 @@ function visit([X,Z],[U,V],edge,W){
     lit.push([-44,y+3.4,-20.5,2,.08,.23])
     room(p,n===9?'10F ホール':p.floorLabel+' · '+title[n],-48,0,-W,0,'hall')
     for(const x of [-6,-15,-34,-42])for(const z of [-6,-14,-18])
-      if(!(x===-42&&z===-18))lit.push([x,y+3.46,z,3,.064,.19])
+      if(!(x===-42&&z===-18)&&!(n===0&&x===-6&&(z===-14||z===-18)))lit.push([x,y+3.46,z,3,.064,.19])
     if(n){
       glass.push([-.12,y+1.68,-W/2,.08,3.08,W-1])
       p.glazingLines.push([0,-W+.5,0,-.5])
@@ -562,7 +648,7 @@ function visit([X,Z],[U,V],edge,W){
   // https://akihabara-radiokaikan.co.jp/floor-guide/?f=1 (north down)
   // https://signalrosso.com/akiba-giftshop-entry 2018: open red portal,
   // central endcap and stacked confectionery. Fitted, not a measured fit-out.
-  lo.revision=3
+  lo.revision=4
   const gift=lo.rooms.find(r=>r.name==='The AkiBa')
   // 1F directory and Signal Rosso R0195018-1. The geometric
   // room centre is the display itself. Navigate to its customer face.
@@ -922,7 +1008,15 @@ function visit([X,Z],[U,V],edge,W){
       root.add(bulbs)
       const lamp=new T.PointLight(0xffdfaf,74,17,1.7)
       lamp.position.set(mouth,basement+2.91,-10);root.add(lamp)
+      function buyback(g){
+        g.fillStyle='#cc1c19';g.fillRect(0,0,896,192)
+        g.fillStyle='#fff5da';g.font='bold 100px sans-serif'
+        g.fillText('C-Labo',30,130,338)
+        g.font='bold 91px sans-serif';g.fillText('買取センター',396,130,466)
+      }
       const maps=[grainMap,
+        panel(-3.44,2.91,-13.904,3.08,.66,896,192,buyback,0),
+        panel(-9.016,2.91,-17.43,2.68,.63,896,192,buyback,-Math.PI/2),
         panel(mouth,basement+3.08,west-.09,2.4,.57,768,170,g=>{
           g.fillStyle='#ffe1a5';g.font='bold 125px sans-serif';g.fillText('銀座ライオン',19,128,728)
         },Math.PI),
