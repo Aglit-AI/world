@@ -1937,10 +1937,8 @@ function pickFocus() {
       choices.splice(choices.indexOf(best), 1);
       choices.unshift(best);
     }
-    // Only the actions collected so far share F. The saddle has its own R key.
-    if (choices.length > 1) {
-      for (let i = 0; i < choices.length && i < 9; i++) G.numberedChoices.push(choices[i]);
-    }
+    // The first action keeps F. Number only later F actions before inserting the R saddle.
+    for (let i = 1; i < choices.length && i <= 9; i++) G.numberedChoices.push(choices[i]);
     if (ride) choices.splice(1, 0, ride);
   }
 }
