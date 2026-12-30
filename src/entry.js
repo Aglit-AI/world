@@ -1,10 +1,51 @@
 import { t } from './i18n.js';
 import { brandHeader } from './worldMenu.js';
 
-const acceptedKey='world.playTerms.20261226.2';
+// Imported through ui before main reads the session query. Keep Dev tools
+// on the same spelling even when a tester opens a bare ?Dev link.
+function devPlay(){
+  if(!document.getElementById('dev-version')||
+    (location.origin!=='https://world.dev.aglit.ai'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)))return false;
+  const url=new URL(location.href);
+  const flags=[...url.searchParams].filter(([key])=>key.toLowerCase()==='dev');
+  if(flags.length!==1)return false;
+  const [[key,value]]=flags;
+  if(value!==''&&value!=='1')return false;
+  if(key!=='dev'||value!=='1'){
+    url.searchParams.delete(key);
+    url.searchParams.set('dev','1');
+    history.replaceState(history.state,'',url);
+  }
+  return true;
+}
+const testing=devPlay();
+
+// Bump when either document or the required confirmation changes.
+const revision='20261226.2',cookie='world.playTerms=';
+const policyURL=page=>new URL('/src/legal/'+page+'.html?v='+revision,location.origin).href;
+const lifetime=365*86400;
 let accepted=false, pending=false;
 export function confirmed(){
-  try{return accepted||sessionStorage.getItem(acceptedKey)==='yes'}catch{return accepted}
+  if(testing||accepted)return true;
+  try{
+    const pair=document.cookie.split(';').map(item=>item.trim()).find(item=>item.startsWith(cookie));
+    if(!pair)return false;
+    const receipt=JSON.parse(decodeURIComponent(pair.slice(cookie.length)));
+    const age=Date.now()-Date.parse(receipt.acceptedAt);
+    return receipt.revision===revision&&receipt.terms===policyURL('terms')&&
+      receipt.privacy===policyURL('privacy')&&age>=0&&age<lifetime*1000;
+  }catch{return false}
+}
+function rememberAcceptance(){
+  accepted=true;
+  // Keep the versioned client path, never query parameters or sign-in fragments.
+  const receipt={acceptedAt:new Date().toISOString(),revision,
+    terms:policyURL('terms'),privacy:policyURL('privacy'),
+    page:location.origin+location.pathname,client:new URL(import.meta.url).pathname};
+  try{
+    document.cookie=cookie+encodeURIComponent(JSON.stringify(receipt))+
+      '; Path=/; Max-Age='+lifetime+'; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+  }catch{} // Storage blocked: remember only for this page.
 }
 // Use a native modal to keep the title, keyboard shortcuts and game behind it inert.
 function promptPlayer(stats){
@@ -38,7 +79,7 @@ function promptPlayer(stats){
     const copy=terms.nextElementSibling;
     function policy(page,title){
       const link=add(copy,'a',title);
-      link.href='/src/legal/'+page+'.html';link.target='_blank';link.rel='noopener';
+      link.href=policyURL(page);link.target='_blank';link.rel='noopener';
     }
     copy.append(t('entry.acceptTerms','I agree to the')+' ');
     policy('terms',t('entry.terms','Terms of Service'));
@@ -69,8 +110,7 @@ function promptPlayer(stats){
         }
         stats.beginSharing();
       }
-      accepted=true;
-      try{sessionStorage.setItem(acceptedKey,'yes')}catch{}
+      rememberAcceptance();
       finish(true);
     };
     document.body.append(dialog);

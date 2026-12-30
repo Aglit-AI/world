@@ -152,7 +152,7 @@ async function launch(){
   frame.title='World · artwork and interaction QA · published fits only';
   // New tabs do not inherit credentialless storage. Keep external navigation
   // (including Google Street View) out of the user's regular browser profile.
-  // Guest Play submits the same native age and privacy form on both allowed origins.
+  // Without Dev mode, guest play still uses the native confirmation form.
   frame.sandbox='allow-scripts allow-same-origin allow-pointer-lock allow-forms';
   frame.allow='fullscreen; gamepad';
   frame.style.cssText='position:fixed;inset:0;border:0;width:100%;height:100%';
@@ -186,7 +186,8 @@ async function launch(){
     document.addEventListener('visibilitychange',visibility);
     visibility();
   }
-  if(query.getAll('dev').length===1&&query.get('dev')==='1')target.searchParams.set('dev','1');
+  const devFlags=[...query].filter(([key])=>key.toLowerCase()==='dev');
+  if(devFlags.length===1&&['','1'].includes(devFlags[0][1]))target.searchParams.set('dev','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('loadArea')==='1')target.searchParams.set('loadArea','1');
   const fps=query.get('fps');
