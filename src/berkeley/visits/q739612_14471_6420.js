@@ -169,7 +169,18 @@ function keep(X,Z,base,{box,quad,tri}){
       if(veranda){
         rail(0,.08,.47,length+1.9,.16,1.05,wood);
         for(const level of [.49,1.02])rail(0,level,.9,length+1.9,.09,.1,red);
-        for(let k=0;k<=count;k++)rail((k/count-.5)*length,.55,.9,.1,1.1,.1,red);
+        // Carry the vermilion railing to the returns of the moon-viewing deck.
+        // The long sides own the shared corner posts.
+        const span=length+1.8,bays=Math.ceil(span/1.55);
+        for(let k=0;k<=bays;k++){
+          const u=(k/bays-.5)*span,corner=k===0||k===bays;
+          if(!corner||side){
+            const width=corner?.16:.12;
+            rail(u,.65,.9,width,1.04,width,red);
+            rail(u,1.19,.9,width+.04,.06,width+.04,wood);
+          }
+          if(k<bays)rail(u+span/(2*bays),.58,.9,.07,.82,.07,red);
+        }
       }
     }
     const half=Math.max(1.1,a-b*.76);
