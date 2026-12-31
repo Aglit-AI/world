@@ -187,7 +187,10 @@ async function launch(){
     visibility();
   }
   const devFlags=[...query].filter(([key])=>key.toLowerCase()==='dev');
-  if(devFlags.length===1&&['','1'].includes(devFlags[0][1]))target.searchParams.set('dev','1');
+  // Local guest previews can request Solo testing with #dev alone.
+  // Explicit query flags take precedence, including an opt-out or duplicates.
+  const localPreview=!hosted&&location.hash==='#dev'&&devFlags.length===0;
+  if(localPreview||(devFlags.length===1&&['','1'].includes(devFlags[0][1])))target.searchParams.set('dev','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('loadArea')==='1')target.searchParams.set('loadArea','1');
   const fps=query.get('fps');
