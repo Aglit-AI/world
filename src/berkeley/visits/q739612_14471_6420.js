@@ -362,12 +362,19 @@ function tiledGable(g,cap,{quad,tri},angle,b){
     for(let k=-15;k<=15;k++){
       const u=k*.217;
       const q=[p(u-.025,v,.28),p(u+.025,v,.28),p(u+.025,0,1.42),p(u-.025,0,1.42)];
-      quad(...(sign>0?q:q.reverse()),'#727980');
+      // Seat the raised tiles on the slope and close the exposed eave ends.
+      const face=(points,color)=>quad(...(sign>0?points:points.reverse()),color);
+      const left=p(u-.05,v,.24),right=p(u+.05,v,.24);
+      face([left,q[0],q[3],p(u-.05,0,1.38)],'#484f59');
+      face([q[1],right,p(u+.05,0,1.38),q[2]],'#484f59');
+      face([left,right,q[1],q[0]],'#535967');
+      face(q,'#727980');
     }
     const end=sign*a;
     tri(p(end,v,.24),p(end,-v,.24),p(end,0,1.38),'#e7dfcd');
     quad(p(end,v,0),p(end,-v,0),p(end,-v,.24),p(end,v,.24),'#3d2921');
     const t=sign*.11;
+    quad(p(end,0,1.38),p(end,-t,high(t)),p(end,0,1.56),p(end,t,high(t)),'#555b66');
     const ridge=[p(-a,t,high(t)),p(a,t,high(t)),p(a,0,1.56),p(-a,0,1.56)];
     quad(...(sign>0?ridge:ridge.reverse()),'#636974');
   }
