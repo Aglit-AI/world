@@ -1163,6 +1163,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(!room)return;
     const p=G.player.pos;
     if(!localSource(x,z,p.y)){
+      // An exposed roof ends at the footprint. Extending its floor would
+      // give a departing player an invisible ledge outside the building.
+      if(room.roofExit&&room.openAir)return;
       // slopeAt and normalAt sample up to 1.5 m past the avatar. Extend
       // the supporting floor through masonry for those probes only.
       // Keep the physical boundary for collision, entry and exit.
@@ -1200,6 +1203,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   function resolveWalk(from,x,z,r,feet,out,walking){
     if(!room||(!room.sweepEntry&&!room.venue.wing&&room.venue.id!=='cal-doe-main')||!inside())return false;
     if(room.exitLanding?.(from.x,from.z,x,z))return false;
+    // On an open terrace keep the actual rails and pavilion contacts,
+    // but hand a clear crossing to the outdoor solver like a stair exit.
+    const roof=room.roofExit&&room.openAir;
     const dx=x-from.x,dz=z-from.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.09));
     let a=from.x,b=from.z,hit=false;
     // The two linings have slightly different yaw. Sweep both sides
@@ -1231,6 +1237,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         const start={x:a,z:b};
         sweep(u,v,start);
         if(!allowed(out.x,out.z)){
+          if(roof&&!hit&&!out.hit)return false;
           hit=true;
           // Try the requested components in the room's rotated frame.
           // Each must clear the same walls, gate and floor mask.
@@ -1246,12 +1253,14 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
           out.x=bx;out.z=bz;
         }
       }else{
-        if(!allowed(u,v)){hit=true;break}
+        if(!roof&&!allowed(u,v)){hit=true;break}
         room.solids.resolve(u,v,r,feet,out);
+        if(roof&&!hit&&!out.hit&&!allowed(out.x,out.z))return false;
       }
       if(!allowed(out.x,out.z)||Math.hypot(out.x-a,out.z-b)>.24){hit=true;break}
       a=out.x;b=out.z;hit=hit||out.hit;
-      if((a-room.x)*room.c-(b-room.z)*room.s>0&&from.y>=room.y-.5){
+      // The lobby door below should never truncate a rooftop stride.
+      if(!roof&&(a-room.x)*room.c-(b-room.z)*room.s>0&&from.y>=room.y-.5){
         const lateral=(a-room.x)*room.s+(b-room.z)*room.c;
         if((room.sillDistance?.(lateral)??Math.abs(lateral))<1.2&&
            !(room.venue.id==='cal-doe-main'&&room.extendsRoom?.((a-room.x)*room.c-(b-room.z)*room.s,lateral)))break;

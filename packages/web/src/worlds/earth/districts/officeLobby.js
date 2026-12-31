@@ -1101,7 +1101,7 @@ function thirdRooms(parent,entry,half){
       contact(-z-d/2,y+3.76,x+w/2,d,.16,w,'smooth',0,room);
     }
     const bind=lift.prepareBind((x,z)=>contact(-z,1.28,x,.12,2.56,1.57),base);
-    return {dimensions:{depth:D,half:Math.max(-L,R),ceiling:H},totalHeight:H,seats,
+    return {dimensions:{depth:D,half:Math.max(-L,R),ceiling:H},totalHeight:H,seats,roofExit:true,
       extendsRoom:(u,v,h=G.player.pos.y)=>!north&&h<base+H&&u>=0&&v<=R&&
         (h>=base+levels[1]-.22?u<=-front&&v>=L:u<=recess&&v>=returnX),
       contains:(u,v,h=G.player.pos.y)=>v>=(h<base+4.7?groundLeft:L)&&v<=R&&u>=-D&&!(north&&v> -5.4&&u< -18.3&&h<base+4.7),sillDistance:v=>entry.officeTwin?Math.min(Math.abs(v),Math.abs(v-entry.officeTwin.v)):Math.abs(v),
