@@ -4041,11 +4041,15 @@ function showArrivalScenery() {
     // Even a cached destination needs a painted loading cue. The first
     // update can occur in the same long task as the destination change.
     a.firstFrame ??= now;
-    if (now-a.firstFrame < 450 || cover.classList.contains('await-orbit') ||
+    if (trip.fromMap) {
+      // Paint the cover once without waiting for optional globe art.
+      if (now === a.firstFrame) return;
+      cover.classList.remove('await-orbit');
+    } else if (now-a.firstFrame < 450 || cover.classList.contains('await-orbit') ||
         (cover.classList.contains('from-orbit') && now-a.start < 450)) return;
     // The next normal camera update frames the actual streamed buildings.
     // Clouds screen the change of lens, then reveal the live render.
-    a.flight = G.sys.travelCamera = {world:real,start:now,elapsed:0};
+    a.flight = G.sys.travelCamera = {world:real,start:now,elapsed:0,mapTrip:!!trip.fromMap};
     cover.classList.add('arrival-ready');
     return;
   }
