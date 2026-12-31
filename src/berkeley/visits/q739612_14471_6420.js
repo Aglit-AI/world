@@ -535,8 +535,10 @@ function keep(X,Z,base,{box,quad,tri}){
           quad(...strip,j%2?'#352d29':'#403630');
         }
       }
-      block(x,e-.09,z+s*b,2*a,.18,.16,ridge);
-      block(x+s*a,e-.09,z,.16,.18,2*b,ridge);
+      // Run the front and back fascia through the corners. Butt the sides
+      // against their inside faces to avoid a notch and overlapping caps.
+      block(x,e-.09,z+s*b,2*a+.16,.18,.16,ridge);
+      block(x+s*a,e-.09,z,.16,.18,2*b-.16,ridge);
       block(x+s*half,e+rise+.23,z,.23,.64,.29,ridge);
       // Gabled ends over the main third stage, Inui tower and southeast turret.
       if(y===10.2||y===8.9||y===4.35){
