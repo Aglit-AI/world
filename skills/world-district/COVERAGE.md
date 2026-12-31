@@ -1,5 +1,11 @@
 # World building coverage
 
+**Keep the expansion queue moving.** In a batch, check the existing receipt, local maps and the most relevant available reference first. When those leave a gap, record the missing evidence and the next useful source once. Continue with a supported feature in the assigned area. Missing floor plans do not block exterior work. Use a lower tier only when its own requirements are met. Preserve stronger existing evidence.
+
+If no supported change remains, return the assignment with “no change” and the reason so the scheduler can dispatch the next eligible site. Do not hold a worker, set a retry timer or repeat the same search solely because data is missing. Keep deferred verification on the original receipt. Respect ownership, access restrictions, reservations and explicit holds. Never take over another assignment.
+
+For every actual change, include the mapped feature ID or georeferenced outline, component, level, evidence tier, source, prior and served revision hashes in the private receipt when available. Identify the actual surface for paths and facade details. Exclude unchanged features and unknown areas from expansion measurements.
+
 **Detail and evidence are separate.** Follow [Living streets and floor plans](SKILL.md#living-streets-and-floor-plans-at-every-tier). Even Tier 3 includes ambient NPCs, contextual artwork, plausible local vegetation and fauna, and floor plans inferred from windows, floor elevations, stairs, landings and entries. At Tiers 2, 1 and 0 aim for full detail inside and outside. A roof image cannot verify a floor plan. Mark inferred and mixed layouts per floor, keep unresolved details open and retain higher-quality evidence. Verify the integrated result in play.
 
 **Precedence is 0 → 1 → 2 → 3 → 4.** Resolve overlaps at the exact covered footprint, level and component. Retain higher-priority work through loading and refresh. A lower tier may fill a gap without downgrading the owner.
