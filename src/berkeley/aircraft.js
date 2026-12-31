@@ -1,9 +1,9 @@
 import {cityHeaders} from '../session.js';
 import { choice } from '../net/choice.js';
 import * as T from 'three';
-import {t as tr,number,locale} from '../i18n.js';
+import {t as tr,number} from '../i18n.js';
 import {aircraftLights} from './aircraftLights.js';
-const kilometers=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
+const closeRange=650; // True camera distance in metres, before sky compression.
 
 // Two shared silhouettes. ADS-B weight classes only approximate type. Unit length, nose north (-Z).
 function fleet(light,trim=false){
@@ -388,7 +388,7 @@ export function aircraft(root,frame,ground){
       lights.add(p,pose.matrix,d,time,surface,eye);
       // Reserve one close-up for the followed jet, then the most centered
       // jet in the label cone, then the nearest. Feed order can change.
-      if(models&&!light&&d<650&&dimensions){
+      if(models&&!light&&d<closeRange&&dimensions){
         const rank=locked===p.id?2:score>.996?score:-d;
         if(rank>priority){
           // Restore the previous candidate to the shared silhouette batch.
@@ -403,15 +403,16 @@ export function aircraft(root,frame,ground){
     lights.commit();
     if(focused){
       project(focused,trackCourse,onSurface,now,terrain,skyDepth);
+      if(!locked&&line.visible&&focused.height!==null&&focused.speed>=8)api.pursuit={id:focused.id,target,velocity};
+    }
+    if(focused&&range<closeRange){
       const name=models?.airline(focused);
-      const km=range<1000?number(Math.round(range))+' m':kilometers.format(range/1000)+' km';
-      tag.name=[name?'≈ '+name:null,focused.flight||tr('sky.plane','Aircraft'),focused.type,km,
+      tag.name=[name?'≈ '+name:null,focused.flight||tr('sky.plane','Aircraft'),focused.type,number(Math.round(range))+' m',
         phases[phase],line.visible?tr('sky.estimate','Projection up to 30 s'):null,
         'adsb.lol (ODbL)'].filter(Boolean).join(' · ');
-      if(!locked&&line.visible&&focused.height!==null&&focused.speed>=8)api.pursuit={id:focused.id,target,velocity};
       api.tag=tag;
     }
-    if(choice()!=='alone')describeOrigin(focused,now);
+    if(choice()!=='alone')describeOrigin(api.tag?focused:null,now);
     if(closeJet){
       if(!detail){detail=models.airliner();root.add(detail.group)}
       detail.paint(closeJet);
