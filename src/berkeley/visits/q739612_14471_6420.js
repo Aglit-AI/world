@@ -377,7 +377,27 @@ function gatePassage(g){
       }
       if(runs&&i<2){
         const opposite=openings[i+2];
-        quad(point(l,beam),point(r,beam),point(opposite[1],beam),point(opposite[2],beam),'#38261c');
+        // Infer recessed boards between crossbeams. Keep the lowest timber
+        // on the existing contact plane and follow the skew of the passage.
+        const at=(u,v)=>[0,1].map(k=>{
+          const near=l[k]+u*(r[k]-l[k]);
+          return near+v*(opposite[2][k]+u*(opposite[1][k]-opposite[2][k])-near);
+        });
+        const soffit=(u,v,h=0)=>point(at(u,v),beam+h);
+        const span=(u,w,v,t,h,color)=>quad(soffit(u,v,h),soffit(w,v,h),
+          soffit(w,t,h),soffit(u,t,h),color);
+        span(0,1,0,.05,0,'#38261c');
+        for(let bay=0;bay<4;bay++){
+          const v=bay*.2375+.05,t=(bay+1)*.2375;
+          span(0,1,t,Math.min(1,t+.05),0,'#38261c');
+          const corners=[[0,v],[1,v],[1,t],[0,t]];
+          for(let j=0;j<4;j++){
+            const a=corners[j],b=corners[(j+1)%4];
+            quad(soffit(...a),soffit(...b),soffit(...b,.16),soffit(...a,.16),'#493025');
+          }
+          for(let j=0;j<12;j++)
+            span(j/12,(j+1)/12,v,t,.16,j%2?'#724c35':'#66432f');
+        }
       }
       return true;
     }
