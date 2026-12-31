@@ -32,7 +32,7 @@ export async function clientAssets(root) {
 }
 
 // Both full clients stay in the verified archive. Only the final static upload
-// shares data. Never alias modules, or families with a changed, new or missing file.
+// shares data. Only share non-module files with matching names and bytes.
 export function staticUpload(versions, current, count) {
   const omit = new Set(), rules = [], probes = [];
   const previous = [...versions.keys()].find(key => key !== current);
@@ -43,20 +43,29 @@ export function staticUpload(versions, current, count) {
     // file changed, keep sharing only the individually verified families.
     stems.unshift('assets/species/');
     stems.push('assets/space/', 'src/worlds/earth/districts/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
+    stems.push(...['music/districts','music/regions','anime','fonts','ski','museums','voice','woa23','italy','atlas','vendor']
+      .map(dir => 'assets/' + dir + '/'));
+    // Keep the mutable outline index versioned separately from hashed tiles.
+    for (const digit of '0123456789abcdef') stems.push('assets/art-index/outlines/' + digit);
+    stems.push('src/berkeley/heightGrid/');
+    const currentFiles = new Map(versions.get(current).map(file => [file.name, file]));
     const shared = [];
     for (const stem of stems) {
       if (shared.some(parent => stem.startsWith(parent))) continue;
-      const group = key => versions.get(key).filter(f => f.name.startsWith(stem));
-      const a = group(current), b = group(previous);
-      if (!a.length || a.length !== b.length || a.some(file => /\.m?js$/i.test(file.name)) ||
-          a.some((file, i) => file.name !== b[i].name || file.digest !== b[i].digest)) continue;
+      const target = stem === 'src/berkeley/heightGrid/' && !versions.get(current).some(f => f.name.startsWith(stem))
+        ? 'src/worlds/earth/districts/heightGrid/' : stem;
+      const files = versions.get(previous).filter(f => f.name.startsWith(stem));
+      // Extra files in the newer directory are fine. Every old URL must
+      // still resolve to its exact content, including after directory moves.
+      if (!files.length || files.some(file => /\.m?js$/i.test(file.name) ||
+          currentFiles.get(target + file.name.slice(stem.length))?.digest !== file.digest)) continue;
       shared.push(stem);
-      rules.push(previous + '/' + stem + '* ' + current + '/' + stem + ':splat 200');
-      for (const file of b) omit.add(previous.slice(1) + '/' + file.name);
-      probes.push({ url: previous + '/' + b[0].name, digest: b[0].digest });
+      rules.push(previous + '/' + stem + '* ' + current + '/' + target + ':splat 200');
+      for (const file of files) omit.add(previous.slice(1) + '/' + file.name);
+      probes.push({ url: previous + '/' + files[0].name, digest: files[0].digest });
     }
   }
-  if (count - omit.size > 20000) throw Error('Client export would exceed the free static file limit');
+  if (count - omit.size > 20000) throw Error('Client export would exceed the free static file limit: ' + (count - omit.size));
   return { omit, rules, probes };
 }
 

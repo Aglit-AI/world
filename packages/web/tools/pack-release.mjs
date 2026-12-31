@@ -31,15 +31,24 @@ await mkdir(out);                                              // refuses a fold
 // have their own immutable client prefix, including the previous atlas.
 const art = path.resolve(root, 'assets/art-index');
 let activeArt;
+const corrections = new Set();
 if (settings.public && settings.environment === 'production' && !settings.preview) {
-  const { folder, revision } = JSON.parse(await readFile(path.join(art, 'directory.json'), 'utf8'));
+  const { folder, revision, recordPages = {} } = JSON.parse(await readFile(path.join(art, 'directory.json'), 'utf8'));
   if (!/^rev-[a-f0-9]{16}\/$/.test(folder) || folder !== 'rev-' + revision + '/') throw Error('Invalid atlas revision');
   activeArt = folder.slice(0, -1);
+  for (const [page, id] of Object.entries(recordPages)) {
+    if (!/^[0-9]+$/.test(page) || !/^[a-f0-9]{16}$/.test(id)) throw Error('Invalid atlas correction');
+    const file = path.join(art, 'rev-' + id, 'p' + page + '.json');
+    if (!(await lstat(file)).isFile()) throw Error('Missing atlas correction');
+    corrections.add(file);
+  }
   if (!(await lstat(path.join(art, activeArt))).isDirectory()) throw Error('Missing atlas revision');
 }
 const keep = (src) => {
   const b = path.basename(src);
-  if (activeArt && path.dirname(path.resolve(src)) === art && /^rev-[a-f0-9]{16}$/.test(b)) return b === activeArt;
+  if (activeArt && path.dirname(path.resolve(src)) === art && /^rev-[a-f0-9]{16}$/.test(b)) return b === activeArt || [...corrections].some(file => path.dirname(file) === src);
+  if (activeArt && path.dirname(path.dirname(src)) === art && /^rev-/.test(path.basename(path.dirname(src))) &&
+      path.basename(path.dirname(src)) !== activeArt) return corrections.has(src);
   return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
 for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part === 'server' ? '../server' : part), path.join(out, part), { recursive: true, filter: keep, mode: constants.COPYFILE_FICLONE });
 if (settings.public && settings.environment === 'production' && !settings.preview) {

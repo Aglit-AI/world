@@ -19,10 +19,22 @@ read -r nonce mode sha prefix digest rest <<< "$proof"
 [[ "$proof" = "$nonce $mode $sha $prefix $digest" ]]
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-remote "cat '$root/public.tar'" > "$tmp/public.tar"
-[[ "$(shasum -a 256 "$tmp/public.tar" | cut -d' ' -f1)" = "$digest" ]]
+# Optionally reuse a verified preflight stream on the credential device.
+# The request digest covers every byte, including names and metadata.
+archive="$tmp/public.tar"
+if [ -n "${WORLD_CDN_CACHE:-}" ]; then
+  [[ "$WORLD_CDN_CACHE" = /* && -d "$WORLD_CDN_CACHE" && -O "$WORLD_CDN_CACHE" && ! -L "$WORLD_CDN_CACHE" ]]
+  archive="$WORLD_CDN_CACHE/$digest.tar"
+fi
+if [ ! -e "$archive" ]; then
+  remote "cd '$root/cdn' && COPYFILE_DISABLE=1 tar -cf - index.html _headers offline.js src r .well-known/apple-app-site-association .well-known/assetlinks.json" > "$tmp/stream"
+  [[ "$(shasum -a 256 "$tmp/stream" | cut -d' ' -f1)" = "$digest" ]]
+  mv "$tmp/stream" "$archive"
+fi
+[[ -f "$archive" && ! -L "$archive" ]]
+[[ "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$digest" ]]
 mkdir "$tmp/client"
-tar -xf "$tmp/public.tar" -C "$tmp/client"
+tar -xf "$archive" -C "$tmp/client"
 export WORLD_SERVER_VERSION=${rev:0:12}
 node "${AGLITICA_CDN_AUTH_HELPER:?managed credential helper}" -- node tools/ship/publish-cdn.mjs "$step" "$tmp/client" "$prefix"
 if [ "$step" = publish ]; then

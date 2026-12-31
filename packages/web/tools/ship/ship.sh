@@ -153,11 +153,10 @@ cdn_command() (
     # the approved connection. Match one response to this exact operation.
     local request proof digest
     request=$(node -p 'require("node:crypto").randomUUID()')
-    if [ ! -e "$scratch/public.tar" ]; then
-      (cd "$scratch/cdn" && COPYFILE_DISABLE=1 tar -cf "$scratch/public.tar" index.html _headers offline.js src r \
-        .well-known/apple-app-site-association .well-known/assetlinks.json)
-    fi
-    digest=$(shasum -a 256 "$scratch/public.tar" | cut -d' ' -f1)
+    # Hash the exact public stream without a second multi-gigabyte copy.
+    # The credential device reconstructs it from the same read-only export.
+    digest=$(cd "$scratch/cdn" && COPYFILE_DISABLE=1 tar -cf - index.html _headers offline.js src r \
+      .well-known/apple-app-site-association .well-known/assetlinks.json | shasum -a 256 | cut -d' ' -f1)
     proof="$request $1 $commit $prefix $digest"
     echo "Waiting for the paired CDN $1 on the credential device."
     echo "$proof" > "$scratch/request"
@@ -166,9 +165,6 @@ cdn_command() (
     for ((i=0; i<600; i++)); do
       if [ -f "$scratch/$request.ok" ] && grep -Fxq "$proof" "$scratch/$request.ok"; then
         rm -f "$work/cdn-request"
-        # Recreate the transfer from the same export for Publish. Do not keep
-        # a second full client on disk through server preparation and backup.
-        rm -f "$scratch/public.tar"
         return 0
       fi
       sleep 1
