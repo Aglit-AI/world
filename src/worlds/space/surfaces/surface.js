@@ -31,9 +31,13 @@ export function surface(G,observer,signal){
   let cadence=1,walkRate=0,settle=0,mountHeading=null;
   // The foreground belongs to the same player throughout a flight.
   function clear(){
-    rig.removeFromParent();rig.clear();actors.clear();settle=0;mountHeading=null;
+    rig.removeFromParent();rig.clear();settle=0;mountHeading=null;
     deck?.dispose();deck=null;arcs?.dispose();arcs=null;
-    patch?.dispose();patch=walk=body=mesh=null;walking=aim=false;
+    // Let the patch release the helmet and shadows while they are still
+    // in its scene. The reusable group must not retain the previous land.
+    patch?.dispose();
+    actors.removeFromParent();actors.clear();delete actors.userData.heightAt;
+    patch=walk=body=mesh=null;walking=aim=false;
     h=Infinity;walkRate=hold=vertical=jump=0;groundedAt=null;
   }
   function coordinates(){
