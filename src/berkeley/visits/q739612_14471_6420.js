@@ -7,13 +7,24 @@ export function apply(data,frame,key,i,j){
   const [X,Z]=frame.position(36.2386,137.9689);
   // Kōrai Gate, OSM way 300077894. Follow pedestrian passage 686828772.
   for(const cell of data.cells.values())for(const g of cell.houses){
-    // Castle Park toilets, OSM way 300077896. Infer tilework from the gate.
-    if(Math.hypot(g.x-X-72.57,g.z-Z-121.38)<.5&&Math.abs(g.size-18.67)<.6&&
+    const toilets=Math.hypot(g.x-X-72.57,g.z-Z-121.38)<.5&&Math.abs(g.size-18.67)<.6;
+    const annex=Math.hypot(g.x-X-70.29,g.z-Z-128)<.25&&Math.abs(g.size-8.35)<.25;
+    if((toilets||annex)&&
        g.rim.length===1&&g.rim[0].length===4&&!preserved(g)&&g.detailTier!==2&&
        g.coverageTier!==2&&!g.authored&&!g.claimed&&!g.model&&!g.profile&&!g.campusArt&&
        !g.part&&!g.lift&&!g.edited&&!g.reviewedShell&&!g.plan&&!g.owner&&!g.reserved&&
        !g.measured&&!g.heritage&&!g.styleInfo&&g.pitched&&!g.shape&&!g.roofHeight&&
        !g.pitchedRoof&&!g.roof&&!g.fittings){
+      // OSM 300077881 has no use or entrance tags. Infer tiles from the gate.
+      if(annex){
+        g.campusArt={id:'w300077881',detailTier:3,streetEdges:new Set(),
+          roof(b,cap,kit){
+            const {height}=tiledGable(b,cap,kit,1.713,1.54,2.06);
+            return {clipped:true,height};
+          }};
+        continue;
+      }
+      // Castle Park toilets, OSM way 300077896.
       g.campusArt={id:'w300077896',detailTier:3,streetEdges:new Set(),
         drawElevation:boothFront,
         splitContact:(i,wall)=>boothEntry(g,i)?.split(wall)??false,
