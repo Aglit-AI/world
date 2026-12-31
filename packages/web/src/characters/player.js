@@ -3695,12 +3695,14 @@ export function updateCamera(dt) {
       // Streaming a new district can stall the main thread. Advance the
       // descent on camera frames so that load time cannot consume the shot.
       flight.elapsed = (flight.elapsed || 0) + Math.min(dt, 0.08);
-      const t=clamp01((flight.elapsed-0.36)/2.45);
+      // Sync map arrivals to the cloud reveal even on slow frames.
+      const t=flight.mapTrip ? clamp01((now-flight.start-300)/800)
+                             : clamp01((flight.elapsed-0.36)/2.45);
       if (!G.sys.mapTravelLocked && !flight.skip && (P.moving || it.lookX || it.lookY || it.zoom)) flight.skip=now;
       const remaining=(1-smoothstep(0,1,t))*(flight.skip ? 1-smoothstep(0,1,(now-flight.skip)/320) : 1);
       // Open on the skyline side of the block. Tuck back over the landing
       // point before roof height, then ease into the collision-resolved boom.
-      const lift=5*Math.expm1(Math.log(25)*remaining);
+      const lift=5*Math.expm1(Math.log(flight.mapTrip ? 5 : 25)*remaining);
       const offset=lift*(.035+.52*smoothstep(25,105,lift));
       const back=offset/Math.max(.5,Math.hypot(cx-lx,cz-lz));
       writeCamera(cx+(cx-lx)*back,cy+lift,cz+(cz-lz)*back,lx,targetY,lz);
