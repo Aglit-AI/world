@@ -483,11 +483,15 @@ function keep(X,Z,base,{box,quad,tri}){
         for(let k=0;k<count;k++){
           const u=(k+.5)*step-length/2;
           const opening=h*.48-.5;
-          rail(u,h*.76-.25,-.1,step-.77,opening,.22,veranda?lime:'#343239');
-          // Split timber shutters stand proud of the recessed black board backing.
+          // Center the shutter in each bay. Half boards close the two corners
+          // without carrying the first shutter past the end of the wall.
+          const board=step-.77;
+          if(k===0)rail(-length/2+board/4,h*.76-.25,-.1,board/2,opening,.22,veranda?lime:'#343239');
+          const last=k===count-1;
+          rail(u+step/2-(last?board/4:0),h*.76-.25,-.1,last?board/2:board,opening,.22,veranda?lime:'#343239');
           for(const offset of [-.27,0,.27])
-            rail(u-step/2+offset,h*.76-.25,-.08,.065,opening,.13,'#594838');
-          rail(u-step/2,h*.52+.035,.03,.92,.09,.21,wood);
+            rail(u+offset,h*.76-.25,-.08,.065,opening,.13,'#594838');
+          rail(u,h*.52+.035,.03,.92,.09,.21,wood);
         }
         rail(0,h*.52,.025,length,.12,.13,ridge);
       }
