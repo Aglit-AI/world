@@ -1,6 +1,7 @@
 // Resolve labels before selecting a render kit. Only explicit species tags
 // can identify a mapped plant. No nearby sighting upgrades a surveyed point.
 const synonyms = new Map([
+  ['Musa','Banana plant'],['Musa × paradisiaca','Banana plant'],['Musa x paradisiaca','Banana plant'],
   ["Arbutus 'Marina'",'Hybrid strawberry tree'],['Chamaerops humilis','Mediterranean fan palm'],
   ['Quercus virginiana','Southern live oak'],
   ['Ginkgo biloba','Ginkgo'],['은행나무','Ginkgo'],
@@ -24,7 +25,7 @@ export const inventoryTrees=new Map([
 ]);
 // An explicit inventory silhouette is already fitted at its own scale.
 export const thirdEvergreens=new Set(['Hybrid strawberry tree','Mediterranean fan palm','Southern live oak']);
-const treeKinds=new Map([['Ginkgo','tree_round_a'],['London plane','tree_round_a'],['Coast live oak','coastOak'],
+const treeKinds=new Map([['Banana plant','banana'],['Ginkgo','tree_round_a'],['London plane','tree_round_a'],['Coast live oak','coastOak'],
   ['Coast redwood','redwood'],['Fan palm','fanPalm'],['Feather palm','featherPalm']]);
 export function treeKind(mapped){
   if(!mapped?.label||mapped.spread||mapped.kind==='shrub')return mapped?.kind??mapped;
@@ -41,10 +42,34 @@ export function mappedName(tags) {
 // Mesh, foliage, relative height and flower colour. Shape changes only
 // vertically so the district's horizontal clearance check stays valid.
 export const gardenShrubs = new Map([
+  ['Baccharis latifolia',['bush','#518149',1.1]],
+  ['Fuchsia boliviana',['bush_flowers','#356347',1.16,'#ce294c']],
   ['Toyon',['bush','#44673d',1.48]],['California coffeeberry',['bush','#47724d',1.19]],
   ['Coyote brush',['bush','#88a052',.76]],['Blueblossom',['bush_flowers','#486d50',.88,'#6685e4']],
   ['Red-flowering currant',['bush_flowers','#648343',1.21,'#dc5374']],
 ]);
+// Illustrative understory from the local Plantae page (cube 186, cell 27467).
+// Keep surveyed stems and routes intact. Cultivated Musa is a modern valley
+// garden example only, never a species observation or an Inca crop.
+export function sanctuaryPlants(frame,rows){
+  if(!rows.length)return rows;
+  const [a,b]=frame.coords(rows[0][0],rows[0][1]);
+  if(Math.abs(a+13.16)>.04||Math.abs(b+72.54)>.05)return rows;
+  return rows.map(row=>{
+    const [x,z,habitat,mapped]=row;
+    if(mapped||!['wood','forest','scrub','orchard','garden'].includes(habitat))return row;
+    const [lat,lon]=frame.coords(x,z);
+    const seed=Math.abs(Math.sin(Math.round(lat*111320)*4.17+Math.round(lon*108400)*7.35)*827.51)%1;
+    if(habitat==='garden'||habitat==='orchard'){
+      if(Math.abs(lat+13.1558)<.005&&Math.abs(lon+72.524)<.007&&seed<.32)
+        return [x,z,habitat,{kind:'banana',label:'Banana plant'}];
+      return row;
+    }
+    if(Math.abs(lat+13.163)>.012||Math.abs(lon+72.545)>.012||seed>(habitat==='scrub'?.76:.18))return row;
+    return [x,z,habitat,{kind:'shrub',label:seed<(habitat==='scrub'?.52:.09)?'Baccharis latifolia':'Fuchsia boliviana'}];
+  });
+}
+
 // These are regional examples in generated understory, never surveyed IDs.
 export function bayShrub(x,z,bloom){
   const seed=Math.abs(Math.sin(x*4.17+z*7.35)*827.51)%1;

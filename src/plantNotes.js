@@ -5,6 +5,10 @@ import {marineByName} from './worlds/ocean/life/marineLife.js';
 import {t,number} from './i18n.js';
 
 const notes=new Map([
+  ['Banana plant',['Musa','New leaves unfurl from a cylinder of overlapping leaf bases. The stalk dies back after fruiting and new shoots grow from the base.','Cultivated in warm gardens. The valley garden example represents modern cultivation.']],
+  ['Baccharis latifolia',['Baccharis latifolia','Look for toothed leaves with three strong veins and clusters of tiny flower heads.','Andean scrub and forest edges. The sanctuary planting illustrates a regional record.']],
+  ['Fuchsia boliviana',['Fuchsia boliviana','Long red flower tubes hang in bunches below the leaves. Hummingbirds visit them for nectar.','Moist Andean forest margins. The sanctuary planting illustrates a regional record.']],
+  ['Masdevallia veitchiana',['Masdevallia veitchiana','The orange flower of the wakanki orchid has three tapering tips.','Rocky slopes in the Peruvian Andes, including Machu Picchu.']],
   ['Amazon broadleaf tree',['','Look for the wide roots that flare out from some trunks. Compare the crowns above you with the young trees growing in gaps below.','The Puma plot at Tiputini in Ecuador has tall evergreen forest. When a tree falls, light reaches the forest floor and new growth fills the gap.']],
   ['Ginkgo',['Ginkgo biloba',
     'Fan-shaped leaves have repeatedly forked veins and often a central notch. They turn yellow in autumn.',

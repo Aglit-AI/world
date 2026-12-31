@@ -22,6 +22,7 @@ import {treeClearance} from './treeSpace.js';
 import {inventoryTrees} from './plantIdentity.js';
 import {downtownPlants} from './downtownPlants.js';
 import {plantRadius} from './plants.js';
+import {sanctuaryPlants} from '../worlds/earth/ecology/plantIdentity.js';
 import {woodlandBlock} from './visits/pyongyangWoods.js';
 import {hillPlanting} from './visits/moranWoodland.js';
 import {mappedTreeKind,mergePlanting,specimen} from './planting.js';
@@ -2493,6 +2494,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           // Store inferred stems with the block. Late mask checks compare
           // candidates by identity to avoid rebaking an unchanged grove.
           if(!frame.home){
+            candidates=sanctuaryPlants(frame,candidates);
             const [px,pz]=plotCenter();
             if(Math.abs(px)<14000&&Math.abs(pz)<14000)candidates=pumaTrees(frame,k,cell,candidates);
           }
