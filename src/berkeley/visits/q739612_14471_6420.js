@@ -15,10 +15,11 @@ export function apply(data,frame,key,i,j){
        !g.measured&&!g.heritage&&!g.styleInfo&&g.pitched&&!g.shape&&!g.roofHeight&&
        !g.pitchedRoof&&!g.roof&&!g.fittings){
       g.campusArt={id:'w300077896',detailTier:3,streetEdges:new Set(),
+        drawElevation:boothFront,
+        splitContact:(i,wall)=>boothEntry(g,i)?.split(wall)??false,
         roof(b,cap,kit){
-          const {height}=tiledGable(b,cap,kit,.103,1.94,4.15);
-          // Retain the shell's default contact interval and door handling.
-          return {clipped:true,height};
+          const roof=tiledGable(b,cap,kit,.103,1.94,4.15);
+          return boothEntry(b,2)?roof:{clipped:true,height:roof.height};
         }};
       continue;
     }
@@ -187,13 +188,13 @@ function approach(X,Z,floor,{box,quad,tri}){
   beam(wall,end+.14,0,3.98,.2,.17,edge);
 }
 
-// Inferred service glazing along the south and east approaches.
-// Inferred west staff opening. Share jamb positions between wall art and contact.
+// Inferred west booth opening and north park entrance facing path 300077916.
 function boothEntry(b,i){
-  if(i!==1||b.height<3.4||b.mappedEntry||b.measured||b.outlets?.length||
+  const park=b.campusArt?.id==='w300077896';
+  if(i!==(park?2:1)||b.height<3.4||b.mappedEntry||b.measured||b.outlets?.length||
      b.physicsDoors?.length||b.doors?.length||!b.campusArt?.roof)return;
   const [x,z]=b.rim[0][i],[u,v]=b.rim[0][i+1],l=Math.hypot(u-x,v-z);
-  if(z-v<6||l>6.6)return;
+  if(park?(u-x<6||l>7.5):(z-v<6||l>6.6))return;
   const left=l/2-.8,right=l/2+.8;
   const point=t=>[x+(u-x)*t/l,z+(v-z)*t/l];
   return {left,right,split(wall){
@@ -204,8 +205,8 @@ function boothEntry(b,i){
 }
 
 function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
-  // On this clockwise footprint the south edge runs west and the east edge south.
-  if(Math.max(Math.abs(x-u),Math.abs(v-z))<=5||l<5||top-base<3.4||b.mappedEntry||b.outlets?.length||
+  const park=b.campusArt?.id==='w300077896';
+  if((park?l<2:Math.max(Math.abs(x-u),Math.abs(v-z))<=5)||top-base<3.4||b.mappedEntry||b.outlets?.length||
      b.physicsDoors?.length||b.doors?.length)return false;
   const dx=(u-x)/l,dz=(v-z)/l;
   const at=(t,y,p)=>[x+t*dx+p*dz,y,z+t*dz-p*dx];
@@ -224,7 +225,7 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
     paint(left-.22,right+.22,head,head+.16,.08,wood);
   }
   panel(0,l,base-8,base+.24,0,'#77716a');
-  const service=x-u>5||v-z>5;
+  const service=!park&&(x-u>5||v-z>5);
   if(service){
     // Leave the glazing band open through the plaster, including the fanlights.
     panel(0,l,base+.24,sill+.07,0,'#ede5d2');
@@ -240,8 +241,8 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
   for(const y of [sill,head,top-.16])panel(0,l,y-.07,y+.07,.05,wood);
   // Inferred timber returns with screened transoms away from the public path.
   if(!service){
-    const bay=(l-.4)/3;
-    for(let j=0;j<3;j++){
+    const bays=l<4?1:3,bay=(l-.4)/bays;
+    for(let j=0;j<bays;j++){
       const a=.2+j*bay,c=a+bay;
       if(j)panel(a-.055,a+.055,sill,top-.16,.045,wood);
       // Cut through the plaster and timber backing between the lattice bars.
