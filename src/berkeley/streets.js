@@ -2494,7 +2494,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           // Store inferred stems with the block. Late mask checks compare
           // candidates by identity to avoid rebaking an unchanged grove.
           if(!frame.home){
-            candidates=sanctuaryPlants(frame,candidates);
+            candidates=sanctuaryPlants(frame,candidates,k,cell);
             const [px,pz]=plotCenter();
             if(Math.abs(px)<14000&&Math.abs(pz)<14000)candidates=pumaTrees(frame,k,cell,candidates);
           }

@@ -51,7 +51,29 @@ export const gardenShrubs = new Map([
 // Illustrative understory from the local Plantae page (cube 186, cell 27467).
 // Keep surveyed stems and routes intact. Cultivated Musa is a modern valley
 // garden example only, never a species observation or an Inca crop.
-export function sanctuaryPlants(frame,rows){
+// The hotel garden paths in OpenFreeMap 14/4891/8796 have no garden
+// polygon. These illustrative offsets sit inside the eastern path loop,
+// east of the pool. Run them through normal water, wall and route checks.
+const valleyBeds=[
+  [10,-7,'banana','Banana plant'],[18,-5,'banana','Banana plant'],
+  [8,1,'shrub','Fuchsia boliviana'],[15,2,'shrub','Baccharis latifolia'],
+  [22,1,'shrub','Fuchsia boliviana']
+];
+function valleyPlants(frame,rows,block,cell){
+  const [cx,cz]=frame.position(-13.158,-72.523);
+  const [i,j]=block.split(',').map(Number);
+  if(cx+22<i*cell||cx+8>=(i+1)*cell||cz+2<j*cell||cz-7>=(j+1)*cell)return rows;
+  const out=rows.slice();
+  for(const [east,south,kind,label] of valleyBeds){
+    const x=cx+east,z=cz+south;
+    if(Math.floor(x/cell)!==i||Math.floor(z/cell)!==j)continue;
+    if(rows.some(([a,b])=>(a-x)**2+(b-z)**2<16))continue;
+    out.push([x,z,'garden',{kind,label}]);
+  }
+  return out;
+}
+export function sanctuaryPlants(frame,rows,block,cell){
+  if(block)rows=valleyPlants(frame,rows,block,cell);
   if(!rows.length)return rows;
   const [a,b]=frame.coords(rows[0][0],rows[0][1]);
   if(Math.abs(a+13.16)>.04||Math.abs(b+72.54)>.05)return rows;
