@@ -347,14 +347,26 @@ function gatePassage(g){
         const length=Math.hypot(d[0]-a[0],d[1]-a[1]);
         const dx=(d[0]-a[0])/length,dz=(d[1]-a[1])/length;
         const p=(t,y,out)=>[a[0]+dx*t+dz*out,y,a[1]+dz*t-dx*out];
-        function timber(start,end,low,high,out,colour){
+        function timber(start,end,low,high,out,colour,back=0){
           const A=p(start,high,out),B=p(end,high,out),C=p(end,low,out),D=p(start,low,out);
-          const E=p(start,high,0),F=p(end,high,0),G=p(end,low,0),H=p(start,low,0);
+          const E=p(start,high,back),F=p(end,high,back),G=p(end,low,back),H=p(start,low,back);
           quad(A,B,C,D,colour);
           quad(E,F,B,A,'#573822');
           quad(D,C,G,H,'#39251c');
           quad(E,A,D,H,'#593820');
           quad(B,F,G,C,'#593820');
+        }
+        // Frame both mouths outside the mapped clear span. Post sizes and
+        // iron straps inferred from the castle gate photographs.
+        const jamb=(length-3.3)/2;
+        for(const start of [jamb-.32,length-jamb]){
+          timber(start,start+.32,base+.32,beam,.15,'#805134');
+          timber(start,start+.32,base-.24,base+.32,.18,'#817769');
+          for(const y of [base+.53,beam-.38]){
+            timber(start,start+.32,y,y+.12,.17,'#302e30',.15);
+            for(const x of [start+.075,start+.245])
+              timber(x-.022,x+.022,y+.038,y+.082,.19,'#686264',.17);
+          }
         }
         timber(.08,length-.08,beam+.38,beam+.51,.09,'#623d27');
         for(let k=0;k<9;k++){
