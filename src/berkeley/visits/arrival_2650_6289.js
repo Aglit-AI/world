@@ -41,20 +41,34 @@ export function apply(data,frame,key,i,j){
       h.rim?.length===1 && h.rim[0].length===ring.length &&
       h.rim[0].every(([x,z],n)=>Math.hypot(x-ring[n][0],z-ring[n][1])<.001)
   }
-  let target
-  for(const cell of data.cells.values()){
-    if(cell.sites?.some(s=>s.id===id))return
-    for(const h of cell.houses)if(matches(h)){
-      if(target)return
-      target={h,cell}
+  // Overture outlines arrive after the base tile. Chain the tile's
+  // existing parcel pass so fresh groups get the same guarded treatment.
+  function attach(groups){
+    let target
+    for(const cell of groups.values()){
+      if(cell.sites?.some(s=>s.id===id))return
+      for(const h of cell.houses)if(matches(h)){
+        if(target)return
+        target={h,cell}
+      }
     }
+    if(!target?.cell.sites)return
+    const {h,cell}=target
+    cell.sites.push({id,kind:'monument',x:h.x,z:h.z,draw(site,ground,{box}){
+      if(!cell.houses.includes(h)||!matches(h))return
+      const top=ground(h.x,h.z)+h.height
+      if(!Number.isFinite(top))return
+      for(const n of [3,5])southFace(ring[n],ring[n+1],top,box)
+    }})
   }
-  if(!target?.cell.sites)return
-  const {h,cell}=target
-  cell.sites.push({id,kind:'monument',x:h.x,z:h.z,draw(site,ground,{box}){
-    if(!cell.houses.includes(h)||!matches(h))return
-    const top=ground(h.x,h.z)+h.height
-    if(!Number.isFinite(top))return
-    for(const n of [3,5])southFace(ring[n],ring[n+1],top,box)
-  }})
+  attach(data.cells)
+  const previous=data.applyParcels
+  if(typeof previous!=='function'||previous.nurseryTile===id)return
+  function withNursery(groups){
+    const result=previous.call(this,groups)
+    attach(groups)
+    return result
+  }
+  withNursery.nurseryTile=id
+  data.applyParcels=withNursery
 }
