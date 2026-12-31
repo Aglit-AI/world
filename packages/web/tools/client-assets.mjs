@@ -65,21 +65,20 @@ export function staticUpload(versions, current, count) {
       for (const file of files) omit.add(previous.slice(1) + '/' + file.name);
       probes.push({ url: previous + '/' + files[0].name, digest: files[0].digest });
     }
-    // City directories mix data with executable modules. Share only exact
-    // matching form URLs, leaving both versions of the code independently pinned.
+    // A 200 rewrite counts against the dynamic rule budget even for
+    // an exact URL. Only group data files when every old match is identical.
     if (count - omit.size > 20000) {
-      let formRules = 0;
-      for (const { name, digest } of versions.get(previous)) {
-        if (!/^src\/worlds\/earth\/regions\/[a-z]{2}\/[a-z0-9-]+\/form\.json$/.test(name) ||
-            currentFiles.get(name)?.digest !== digest) continue;
-        if (formRules >= 1800) break;
-        omit.add(previous.slice(1) + '/' + name);
-        rules.push(previous + '/' + name + ' ' + current + '/' + name + ' 200');
-        formRules++;
-        if (formRules === 1) probes.push({ url: previous + '/' + name, digest });
+      const forms = versions.get(previous).filter(f =>
+        /^src\/worlds\/earth\/regions\/[^/]+\/[^/]+\/form\.json$/.test(f.name));
+      if (forms.length && forms.every(f => currentFiles.get(f.name)?.digest === f.digest)) {
+        const pattern = '/src/worlds/earth/regions/:country/:city/form.json';
+        rules.push(previous + pattern + ' ' + current + pattern + ' 200');
+        for (const file of forms) omit.add(previous.slice(1) + '/' + file.name);
+        probes.push({ url: previous + '/' + forms[0].name, digest: forms[0].digest });
       }
     }
   }
+  if (rules.length > 100) throw Error('Client export would exceed the dynamic rewrite limit');
   if (count - omit.size > 20000) throw Error('Client export would exceed the free static file limit: ' + (count - omit.size));
   return { omit, rules, probes };
 }
