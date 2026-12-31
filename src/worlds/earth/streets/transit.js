@@ -619,6 +619,13 @@ export function transit(frame,roads,origin,ground,blocked){
     if(G.trafficSpeaker===speaker)G.trafficSpeaker=null;
     speaker=null;
   }
+  const ramLines=[
+    t('traffic.ohDear','Oh dear!'),
+    t('traffic.whoa','Whoa!'),
+    t('traffic.hangOn','Hang on!'),
+    t('traffic.myWheels','My wheels!'),
+  ];
+  let nextRamLine=0;
   function driverLine(car,ram,hello=null){
     if(!car)return;
     const now=performance.now();
@@ -627,7 +634,8 @@ export function transit(frame,roads,origin,ground,blocked){
       if(speaker?.hello)clearDriver();
       car.speechUntil=now+3250;
     }
-    const text=hello||(ram?t('traffic.ohDear','Oh dear!'):bumpApology());
+    const text=hello||(ram?ramLines[nextRamLine]:bumpApology());
+    if(!hello&&ram)nextRamLine=(nextRamLine+1)%ramLines.length;
     const name=car.bounds?t('traffic.operator','Train operator'):narrow(car.type)?t('traffic.rider','Rider'):
       car.type===5?t('traffic.passenger','Passenger'):driverName(car)+' · '+t('traffic.driver','Driver');
     speaker={car,hello,bark:{text,t:2.7},def:{name,model:{height:1.5}}};

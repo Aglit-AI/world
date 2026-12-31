@@ -625,6 +625,7 @@ export default {
   'bump.time':'Sin prisa. ¿Estás bien? Perdona.',
   'bump.knock':'¡Vaya golpe! ¿Estás bien?',
   'bump.walk':'¡Perdón! ¿Necesitas sentarte un momento?',
+  'traffic.whoa':'¡Uy!', 'traffic.hangOn':'¡Agárrense!', 'traffic.myWheels':'¡Mis ruedas!',
   'traffic.driver':'Conductor','traffic.sorry':'¡Perdón! ¿Estás bien?','traffic.ohDear':'¡Ay, Dios mío!',
   'transit.boardBus':'Subir al autobús','transit.boardTrain':'Subir al tren','transit.boardTram':'Subir al tranvía',
   'transit.exit':'Bajar','transit.stay':'Seguir a bordo','transit.request':'Solicitar parada',
