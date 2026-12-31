@@ -267,6 +267,66 @@ export function plush(id,look){
   const size=cat?.81:duck?(look.size||1):1;
   root.scale.setScalar(size);
   let time=0,step=0,stride=0,gallop=0,sprint=0,air=0,landing=0;
+  // All four legs pivot about X. Cache the bottom profile of the actual
+  // paw or hoof once, including the longer toes of the hare's hind feet.
+  let floorAt;
+  const feet=cat?[]:limbs.map(limb=>{
+    const leg=limb.leg||limb, sole=limb.foot||leg;
+    const vertices=sole.children[0].geometry.attributes.position;
+    const bins=new Map();
+    for(let i=0;i<vertices.count;i++){
+      const y=vertices.getY(i),z=vertices.getZ(i),key=Math.round(z*100);
+      if(y<(bins.get(key)?.y??Infinity))bins.set(key,{y,z});
+    }
+    return {leg,sole,profile:[...bins.values()],matrix:new T.Matrix4(),lift:0};
+  });
+  function plant(st){
+    if(cat||st.air||st.swim)return;
+    torso.updateMatrix();
+    const yaw=root.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw);
+    let lowest=Infinity;
+    for(const f of feet){
+      const {leg,sole,matrix}=f;
+      leg.updateMatrix();
+      matrix.multiplyMatrices(torso.matrix,leg.matrix);
+      if(duck){
+        sole.parent.updateMatrix();sole.updateMatrix();
+        matrix.multiply(sole.parent.matrix).multiply(sole.matrix);
+      }
+      const m=matrix.elements;
+      let low=Infinity,toe=0;
+      for(const p of f.profile){
+        const y=m[13]+m[5]*p.y+m[9]*p.z;
+        if(y<low){low=y;toe=m[14]+m[6]*p.y+m[10]*p.z}
+      }
+      // The controller owns gravity. Reject cliffs and overhead surfaces.
+      const base=root.position.y;
+      const floor=floorAt?.(root.position.x+size*(cos*m[12]+sin*toe),
+        root.position.z+size*(cos*toe-sin*m[12]),base);
+      const ground=Math.abs(floor-base)<.28*size?(floor-base)/size:0;
+      f.lift=duck?Math.max(0,low):f.swing;
+      lowest=Math.min(lowest,f.lift);
+      f.ground=ground;f.low=low;f.toe=toe;
+    }
+    // Preserve relative swing heights. Move the supporting leg with the
+    // terrain without moving the rider, camera or collision capsule.
+    const vertical=torso.matrix.elements[5];
+    for(let i=0;i<feet.length;i++){
+      // Hind and fore feet on the same side share a local slope estimate.
+      // Test the toe and heel against it without more collision queries.
+      const f=feet[i],other=feet[i^1],span=other.toe-f.toe;
+      const slope=Math.abs(span)>.32?(other.ground-f.ground)/span:0;
+      let gap=f.low-f.ground;
+      if(Math.abs(slope)>.005&&Math.abs(slope)<.48){
+        const m=f.matrix.elements;
+        for(const p of f.profile){
+          const z=m[14]+m[6]*p.y+m[10]*p.z;
+          gap=Math.min(gap,m[13]+m[5]*p.y+m[9]*p.z-f.ground-slope*(z-f.toe));
+        }
+      }
+      f.leg.position.y+=T.MathUtils.clamp(f.lift-lowest-gap,-.24,.24)/vertical;
+    }
+  }
   function duckStride(dt,st){
     const speed=Math.min(28,(st.speed||0)/size);
     const ease=1-Math.exp(-11*dt), airborne=st.air&&!st.swim;
@@ -337,7 +397,7 @@ export function plush(id,look){
     time+=dt;
     eyes.scale.y=Math.min(1,.08+Math.abs(time%3.6-3.45)*12);
     eyes.position.z=.024*(1-eyes.scale.y);
-    if(duck)return duckStride(dt,st);
+    if(duck){duckStride(dt,st);plant(st);return}
     // Ease the buffalo out of its footfalls so flight speed cannot shake the head.
     if(buffalo)air+=((st.air?1:0)-air)*(1-Math.exp(-16*dt));
     step+=dt*(3+st.speed*1.1)*(1-air);
@@ -355,7 +415,15 @@ export function plush(id,look){
     }
     torso.position.y=.016*Math.sin(time*2.7)+walk*.042*Math.abs(Math.sin(step));
     tail.rotation.y=(cat?-.44:0)+(cat?.46:.24)*Math.sin(cat?step:time*3);
-    limbs.forEach((l,i)=>l.rotation.x=st.air?.53:walk*.58*Math.sin(step)*(i===0||i===3?1:-1));
+    limbs.forEach((l,i)=>{
+      const diagonal=i===0||i===3?1:-1;
+      l.rotation.x=st.air?.53:walk*.58*Math.sin(step)*diagonal;
+      if(!cat){
+        l.position.y=.876;
+        feet[i].swing=.15*walk*Math.max(0,-diagonal*Math.cos(step))**2;
+      }
+    });
+    plant(st);
     wings.forEach((w,i)=>{
       const fold=cat||st.air?0:1;
       w.rotation.y=sides[i]*fold*.89;
@@ -364,6 +432,7 @@ export function plush(id,look){
   }
   tick(0,{speed:0});
   return {root,look,seatY:1.5*size*torso.scale.y,headY:2.08*size*torso.scale.y,tick,
+    ground(sample){floorAt=sample},
     get saddleLift(){
       return size*(torso.position.y + 1.5*torso.scale.y*(Math.cos(torso.rotation.x)-1));
     },

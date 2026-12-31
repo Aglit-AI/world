@@ -75,13 +75,21 @@ export function groundFeet(sk,p,dt,s,solve) {
   const sample=seabed(sk.h)?.footHeight||surface;
   const size=sk.scale*s.scale, heelRest=sk.ankleY*size+sk.footLift*s.scale;
   const toeRest=sk.toeY*size+sk.footLift*s.scale;
+  // Some run clips lift both soles above the planting threshold. Measure
+  // the shared rise first so only the lower foot carries the stride.
+  let rise=Infinity;
+  for (const {index:j} of s.feet) {
+    rise=Math.min(rise,worldPoint(sk,P[j],ankle).y-heelRest-base,
+      worldPoint(sk,P[j+1],toe).y-toeRest-base);
+  }
+  const flight=s.walking ? .025*smoothstep(rise,.05,.18) : 0;
   let drop=0;
   for (const f of s.feet) {
     const j=f.index, hip=P[j-2];
     worldPoint(sk,P[j],ankle);
     worldPoint(sk,P[j+1],toe);
     const clearance=Math.min(ankle.y-heelRest,toe.y-toeRest)-base;
-    const support=1-smoothstep(clearance,.024,.11);
+    const support=1-smoothstep(clearance-Math.max(0,rise),.024,.11);
     // Hold only the weight-bearing part of a step in world coordinates.
     // Release on a pivot, push-off, big correction or change of gait.
     if (!s.walking || s.turning || clearance>.055) f.locked=false;
@@ -107,8 +115,9 @@ export function groundFeet(sk,p,dt,s,solve) {
       .applyMatrix4(world).sub(s.last).add(ankle);
     const gap=Math.min(ankle.y-heelRest-back,toe.y-toeRest-front);
     // Never pull a swinging foot down, or damp a rise through a stair edge.
-    const dy=clamp(.012-gap+Math.max(0,clearance)*(1-support),-.25*support,.30);
-    f.dy=Math.max(dy,ease(f.dy,dy,26,dt));
+    const dy=clamp(.004-gap+flight*support+Math.max(0,clearance)*(1-support),-.30*support,.30);
+    // Follow touchdown immediately. Smooth the release into the swing.
+    f.dy=dy+(1-support)*Math.max(0,ease(f.dy,dy,26,dt)-dy);
     ankle.y+=f.dy*sk.plant;
     f.goal.copy(ankle).applyMatrix4(inv);
     f.goal.y-=sk.footLift;f.goal.multiplyScalar(1/sk.scale);
