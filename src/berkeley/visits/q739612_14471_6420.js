@@ -13,10 +13,46 @@ export function apply(data,frame,key,i,j){
     // Retain the mapped ground shell, its contacts and any existing door spans.
     h.height=4.2;
     h.colour='#746e63';
-    h.campusArt={id:'w300077872',detailTier:3,streetEdges:new Set(),
+    h.campusArt={id:'w300077872',detailTier:3,streetEdges:new Set(),drawElevation:stonework,
       roof(b,cap,kit){return keep(X,Z,cap,kit)}};
     return;
   }
+}
+
+// Irregular granite courses beneath the timber frame. Keep the district's
+// subsurface skirt and leave all doorway spans to its original wall builder.
+const granite=['#8c8171','#a19886','#786f65','#918b80','#b2a38e','#857e76'];
+function stonework(b,{i,x,z,u,v,l,base,top,quad}){
+  if(i===b.entryEdge||b.outlets?.some(o=>o.front?.i===i)||b.physicsDoors?.length||
+     b.mappedEntry||l<.65||!(top>base))return false;
+  if(b.doors?.some(door=>{
+    const t=((door.x-x)*(u-x)+(door.z-z)*(v-z))/(l*l);
+    return !Number.isFinite(t)||Math.hypot(x+t*(u-x)-door.x,z+t*(v-z)-door.z)<.35&&t>=0&&t<=1;
+  }))return false;
+  const ring=b.rim[0];
+  const sense=Math.sign(ring.reduce((sum,[a,c],j)=>{
+    const [d,e]=ring[(j+1)%ring.length];
+    return sum+a*e-c*d;
+  },0));
+  if(!sense)return false;
+  const dx=(u-x)/l,dz=(v-z)/l;
+  const at=(t,y,p)=>[x+t*dx+sense*dz*p,y,z+t*dz-sense*dx*p];
+  const face=(a,c,d,e,tint)=>sense>0?quad(a,c,d,e,tint):quad(c,a,e,d,tint);
+  face(at(0,top,0),at(l,top,0),at(l,base-9,0),at(0,base-9,0),'#504b45');
+  const rows=7,step=(top-base)/rows;
+  for(let r=0;r<rows;r++){
+    const n=Math.max(1,Math.round(l/(1.36-.075*r))+(r%2));
+    const joint=(k,y)=>k===0?0:k===n?l:(k+.16*Math.sin(k*81+r*43+y*13+i))/n*l;
+    for(let k=0;k<n;k++){
+      const lo=base+step*r+.012,hi=lo+step-.026;
+      const tone=(i*17+r*31+k*13+Math.floor(3*Math.sin(k+r)))%granite.length;
+      const relief=.025+.075*(1-r/rows);
+      const a=at(joint(k,1)+.013,hi,relief),c=at(joint(k+1,1)-.013,hi,relief);
+      const d=at(joint(k+1,0)-.013,lo,relief+.012),e=at(joint(k,0)+.013,lo,relief+.012);
+      face(a,c,d,e,granite[tone]);
+    }
+  }
+  return true;
 }
 
 function keep(X,Z,base,{box,quad,tri}){
