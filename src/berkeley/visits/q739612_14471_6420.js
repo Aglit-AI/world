@@ -311,7 +311,14 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
       panel(a+.06,c-.06,lo,hi,.02,wood);
     for(const [lo,hi] of [[sill+.13,head-.37],[head-.31,head-.1]])
       glassSheet(at(a+.06,lo,0),at(c-.06,lo,0),hi-lo);
-    panel(a+.1,c-.1,sill+.12,sill+.19,.04,'#ab8662');
+    // Seat the timber sill against the lower rail, below the clear pane.
+    const left=a+.06,right=c-.06,low=sill+.07,high=sill+.13;
+    const front=.115,back=.02;
+    paint(left,right,low,high,front,'#ab8662');
+    quad(at(left,high,back),at(right,high,back),at(right,high,front),at(left,high,front),'#c49c73');
+    quad(at(left,low,front),at(right,low,front),at(right,low,back),at(left,low,back),'#563e2e');
+    for(const [t,p,q] of [[left,back,front],[right,front,back]])
+      quad(at(t,high,p),at(t,high,q),at(t,low,q),at(t,low,p),'#79583e');
   }
   return true;
 }
