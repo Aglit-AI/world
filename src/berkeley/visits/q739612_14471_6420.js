@@ -7,6 +7,21 @@ export function apply(data,frame,key,i,j){
   const [X,Z]=frame.position(36.2386,137.9689);
   // Kōrai Gate, OSM way 300077894. Follow pedestrian passage 686828772.
   for(const cell of data.cells.values())for(const g of cell.houses){
+    // Castle Park toilets, OSM way 300077896. Infer tilework from the gate.
+    if(Math.hypot(g.x-X-72.57,g.z-Z-121.38)<.5&&Math.abs(g.size-18.67)<.6&&
+       g.rim.length===1&&g.rim[0].length===4&&!preserved(g)&&g.detailTier!==2&&
+       g.coverageTier!==2&&!g.authored&&!g.claimed&&!g.model&&!g.profile&&!g.campusArt&&
+       !g.part&&!g.lift&&!g.edited&&!g.reviewedShell&&!g.plan&&!g.owner&&!g.reserved&&
+       !g.measured&&!g.heritage&&!g.styleInfo&&g.pitched&&!g.shape&&!g.roofHeight&&
+       !g.pitchedRoof&&!g.roof&&!g.fittings){
+      g.campusArt={id:'w300077896',detailTier:3,streetEdges:new Set(),
+        roof(b,cap,kit){
+          const {height}=tiledGable(b,cap,kit,.103,1.94,4.15);
+          // Retain the shell's default contact interval and door handling.
+          return {clipped:true,height};
+        }};
+      continue;
+    }
     // Booth beside pedestrian way 624348266. Keep existing access and explicit roof geometry.
     if(Math.hypot(g.x-X-89.67,g.z-Z-48.41)<.55&&Math.abs(g.size-33.41)<1&&
        g.rim.length===1&&g.rim[0].length===4&&!preserved(g)&&g.detailTier!==2&&
@@ -346,8 +361,8 @@ function gateRoof(g,cap,kit){
   return tiledGable(g,cap,kit,.176,2.18);
 }
 
-function tiledGable(g,cap,{quad,tri},angle,b){
-  const c=Math.cos(angle),s=Math.sin(angle),a=3.45;
+function tiledGable(g,cap,{quad,tri},angle,b,a=3.45){
+  const c=Math.cos(angle),s=Math.sin(angle),rows=Math.floor((a-.1)/.217);
   const p=(u,v,h)=>[g.x+c*u-s*v,cap+h,g.z+s*u+c*v];
   const high=v=>.24+1.14*(1-Math.abs(v)/b);
   for(const sign of [-1,1]){
@@ -359,7 +374,7 @@ function tiledGable(g,cap,{quad,tri},angle,b){
       quad(...(sign>0?q:q.reverse()),color);
     };
     strip(-a,a,v,0,'#512e22');
-    for(let k=-15;k<=15;k++){
+    for(let k=-rows;k<=rows;k++){
       const u=k*.217;
       const q=[p(u-.025,v,.28),p(u+.025,v,.28),p(u+.025,0,1.42),p(u-.025,0,1.42)];
       // Seat the raised tiles on the slope and close the exposed eave ends.
