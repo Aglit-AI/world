@@ -188,7 +188,7 @@ function boothEntry(b,i){
   }};
 }
 
-function boothFront(b,{i,x,z,u,v,l,base,top,quad}){
+function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
   // On this clockwise footprint the south edge runs west and the east edge south.
   if(Math.max(Math.abs(x-u),Math.abs(v-z))<=5||l<5||top-base<3.4||b.mappedEntry||b.outlets?.length||
      b.physicsDoors?.length||b.doors?.length)return false;
@@ -209,12 +209,18 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad}){
     paint(left-.22,right+.22,head,head+.16,.08,wood);
   }
   panel(0,l,base-8,base+.24,0,'#77716a');
-  panel(0,l,base+.24,top,0,'#ede5d2');
+  const service=x-u>5||v-z>5;
+  if(service){
+    // Leave the glazing band open through the plaster, including the fanlights.
+    panel(0,l,base+.24,sill+.07,0,'#ede5d2');
+    panel(0,l,head-.07,top,0,'#ede5d2');
+    for(const t of [0,l-.55])panel(t,t+.55,sill+.07,head-.07,0,'#ede5d2');
+  }else panel(0,l,base+.24,top,0,'#ede5d2');
   for(let j=0;j<24;j++)panel(j*l/24,(j+1)*l/24,base+.24,sill,.016,j%2?'#3e342d':'#483b33');
   for(const p of [0,l-.2])panel(p,p+.2,base+.24,top,.035,wood);
   for(const y of [sill,head,top-.16])panel(0,l,y-.07,y+.07,.05,wood);
   // Inferred timber returns with screened transoms away from the public path.
-  if(u-x>5||z-v>5){
+  if(!service){
     const bay=(l-.4)/3;
     for(let j=0;j<3;j++){
       const a=.2+j*bay,c=a+bay;
@@ -231,9 +237,11 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad}){
   const step=(l-1.1)/3;
   for(let j=0;j<3;j++){
     const a=.55+j*step,c=a+step;
-    panel(a,c,sill+.07,head-.07,.02,wood);
-    panel(a+.06,c-.06,sill+.13,head-.37,.025,'#354447');
-    panel(a+.06,c-.06,head-.31,head-.1,.025,'#829393');
+    for(const t of [a,c-.06])panel(t,t+.06,sill+.07,head-.07,.02,wood);
+    for(const [lo,hi] of [[sill+.07,sill+.13],[head-.37,head-.31],[head-.1,head-.07]])
+      panel(a+.06,c-.06,lo,hi,.02,wood);
+    for(const [lo,hi] of [[sill+.13,head-.37],[head-.31,head-.1]])
+      glassSheet(at(a+.06,lo,0),at(c-.06,lo,0),hi-lo);
     panel(a+.1,c-.1,sill+.12,sill+.19,.04,'#ab8662');
   }
   return true;
