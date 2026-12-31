@@ -520,6 +520,21 @@ function keep(X,Z,base,{box,quad,tri}){
       if(s>0)quad(l,r,q,p,tile);else quad(r,l,p,q,tile);
       const front=point(s*a,b,0),back=point(s*a,-b,0);
       if(s>0)tri(front,back,q,tile);else tri(back,front,p,tile);
+      // Close the exposed underside from the timber core to the inner fascia.
+      // Miter the corners so the four board runs share edges without overlap.
+      const edge=(inset,side)=>{
+        const u=a-inset,v=b-inset;
+        return side?[point(s*u,-v,-.18),point(s*u,v,-.18)]:
+          [point(-u,s*v,-.18),point(u,s*v,-.18)];
+      };
+      for(const side of [false,true]){
+        for(let j=0;j<5;j++){
+          const outer=edge(.08+j*.25,side),inner=edge(.08+(j+1)*.25,side);
+          const strip=[...outer,inner[1],inner[0]];
+          if(side?s<0:s>0)strip.reverse();
+          quad(...strip,j%2?'#352d29':'#403630');
+        }
+      }
       block(x,e-.09,z+s*b,2*a,.18,.16,ridge);
       block(x+s*a,e-.09,z,.16,.18,2*b,ridge);
       block(x+s*half,e+rise+.23,z,.23,.64,.29,ridge);
