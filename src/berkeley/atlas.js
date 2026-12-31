@@ -887,6 +887,17 @@ for(const [city,children] of [
 const machuViews=monumentWalks.length?machuPicchuWalks.map(([id,name,loc,look,pitch,aliases])=>({
   ...walk('visit-'+id,machuPicchu.name+' · '+name,loc,look,pitch),aliases:fold(name+' '+aliases)
 })):[];
+// Keep a single Popular landing. The picker only previews each approach
+// until the player confirms Travel, including the return to the overlook.
+const overlook=cityCenters.get(machuPicchu.siteId);
+if(overlook&&machuViews.length){
+  const group=[overlook,...machuViews];
+  for(const stop of group){
+    nearbyCards.set(stop,group);
+    exactWalks.set(fold(stop.name),stop);
+  }
+  for(const alias of ['Machu Pichu','Machu Pichhu','Machupicchu'])exactWalks.set(fold(alias),overlook);
+}
 // One overview for Popular, Lucky and the Seattle suggestion. The original
 // lobby walk remains a navigation choice only, never a second draw.
 const needle=recentRoute('recent-space-needle');
@@ -2342,7 +2353,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(parts.some(w=>w.length>=4)&&(words.length>1||
          ['inti','sacris','ornamen','sacerdote'].some(prefix=>key.startsWith(prefix))))
         for(const other of machuViews)if(parts.every(w=>other.aliases.split(' ').some(a=>a.startsWith(w))))
-          starts.push({...other,key});
+          starts.push({...other,key,nearbyRoute:other});
     }
     if(key==='yc'&&extraVisits.includes(ycOffice))starts.push({...ycOffice,key});
     if(key.length>=3)for(const other of extraVisits){
