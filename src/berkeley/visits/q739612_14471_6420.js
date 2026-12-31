@@ -153,19 +153,35 @@ function keep(X,Z,base,{box,quad,tri}){
         const at=s*(edge+out);
         block(x+(side?at:u),y+v,z+(side?u:at),side?p:l,t,side?l:p,c);
       };
-      rail(0,h*.26,-.1,length,h*.52,.22,wood);
-      rail(0,h-.25,-.1,length,.5,.22,lime);
       const count=Math.max(3,Math.round(length/2.45)),step=length/count;
-      for(let k=0;k<count;k++){
-        const u=(k+.5)*step-length/2;
-        const opening=h*.48-.5;
-        rail(u,h*.76-.25,-.1,step-.77,opening,.22,veranda?lime:'#343239');
-        // Split timber shutters stand proud of the recessed black board backing.
-        for(const offset of [-.27,0,.27])
-          rail(u-step/2+offset,h*.76-.25,-.08,.065,opening,.13,'#594838');
-        rail(u-step/2,h*.52+.035,.03,.92,.09,.21,wood);
+      if(veranda&&(!side||s>0)){
+        // The moon-viewing room opens on three sides. Keep the solid west link.
+        // Recessed shadow panels stop at the existing core until the room is built.
+        rail(0,h-.25,-.1,length,.5,.22,lime);
+        rail(0,h-.54,0,length,.14,.24,wood);
+        rail(0,.22,0,length,.12,.28,'#654834');
+        for(let k=0;k<=count;k++){
+          const u=k*step-length/2;
+          if(side||k===0)rail(u,h/2-.16,0,.18,h-.62,.18,'#50392c');
+          if(k===count)break;
+          rail(u+step/2,h/2-.16,-.14,step-.16,h-.88,.12,'#18171b');
+          rail(u+step/2,h-.98,-.025,step-.16,.095,.14,'#78563b');
+          for(let j=1;j<5;j++)rail(u+j*step/5,h-.79,-.02,.045,.37,.09,'#997658');
+        }
+      }else{
+        rail(0,h*.26,-.1,length,h*.52,.22,wood);
+        rail(0,h-.25,-.1,length,.5,.22,lime);
+        for(let k=0;k<count;k++){
+          const u=(k+.5)*step-length/2;
+          const opening=h*.48-.5;
+          rail(u,h*.76-.25,-.1,step-.77,opening,.22,veranda?lime:'#343239');
+          // Split timber shutters stand proud of the recessed black board backing.
+          for(const offset of [-.27,0,.27])
+            rail(u-step/2+offset,h*.76-.25,-.08,.065,opening,.13,'#594838');
+          rail(u-step/2,h*.52+.035,.03,.92,.09,.21,wood);
+        }
+        rail(0,h*.52,.025,length,.12,.13,ridge);
       }
-      rail(0,h*.52,.025,length,.12,.13,ridge);
       if(veranda){
         rail(0,.08,.47,length+1.9,.16,1.05,wood);
         for(const level of [.49,1.02])rail(0,level,.9,length+1.9,.09,.1,red);
