@@ -191,6 +191,18 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     {end:-1,tip:[12,1421],near:[41,1441],kind:'motorway',a:[553,1677],b:[-64,1385]},
     {end:-1,tip:[1199,1463],near:[1189,1482],kind:'motorway',a:[1194,1480],b:[1204,1449],layer:2,toRamp:true}
   ]:null;
+  // 유화문, southwest of Geunjeongmun. OpenFreeMap 14/13970/6344.
+  // The four flat map components partition the same parent exactly.
+  // Two have six vertices. Keep the generic hip detector unchanged.
+  const yuhwaKeys=column===13970&&row===6344?[
+    '3402,414 3429,415 3428,456 3400,455',
+    '3400,455 3409,447 3420,447 3428,456',
+    '3428,456 3420,447 3414,447 3414,424 3422,424 3429,415',
+    '3402,414 3429,415 3422,424 3410,424',
+    '3402,414 3410,424 3414,424 3414,447 3409,447 3400,455',
+  ]:null;
+  const yuhwaPieces=yuhwaKeys?new Map():null;
+  const yuhwaKey=([x,z])=>Math.round((x-x0)*4096/span)+','+Math.round((z-z0)*4096/span);
   const deck=pedestrianDeck(inside);
   const batches=tileBatches(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
@@ -362,6 +374,14 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         // A single vector feature can contain unrelated buildings. Match
         // each exterior separately before inferring the surrounding block.
         restoreBuilding?.(house,tags,preview);
+        if(yuhwaKeys&&(r.length===4||r.length===6)){
+          const key=r.map(yuhwaKey).join(' ');
+          if(yuhwaKeys.includes(key)){
+            const plain=unknown&&!lift&&mapped===5&&!tags.hide_3d&&
+              Object.keys(tags).every(k=>k==='render_height'||k==='render_min_height');
+            yuhwaPieces.set(key,plain&&!yuhwaPieces.has(key)?house:null);
+          }
+        }
         if(tags.hide_3d)hidden.push(house);
         else at(x,z).houses.push(house);
       }
@@ -538,6 +558,23 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
   for(const batch of batches){
     batch();
     if(performance.now()>=until)await giveTime();
+  }
+  if(yuhwaPieces?.size===5){
+    const pieces=yuhwaKeys.map(key=>yuhwaPieces.get(key));
+    const live=new Set();
+    for(const cell of cells.values())for(const h of cell.houses)live.add(h);
+    // All five must still be plain ground shells. Never remove a partial
+    // set, a replacement, a protected roof, or the independent connector.
+    if(pieces.every((h,i)=>h&&live.has(h)&&h.rim.length===1&&
+      h.rim[0].map(yuhwaKey).join(' ')===yuhwaKeys[i]&&h.unknown&&h.height===5&&
+      !installed(h)&&!h.protected&&!h.edited&&!h.reviewedShell&&!h.model&&!h.profile&&!h.lift&&
+      !h.part&&!h.levels&&!h.shape&&!h.roofHeight&&!h.entryId&&!h.draw&&
+      !h.surveyHeight&&!h.measured&&!h.colour&&!h.tile&&!h.glass&&
+      (h.detailTier==null||h.detailTier===4)&&(h.coverageTier==null||h.coverageTier===4))&&
+      Math.abs(pieces[0].size-pieces.slice(1).reduce((s,h)=>s+h.size,0))<.01){
+      const redundant=new Set(pieces.slice(1));
+      for(const cell of cells.values())cell.houses=cell.houses.filter(h=>!redundant.has(h));
+    }
   }
   deck.resolve();
   if(column===13489&&row===6207)taiheWings(cells,x0,z0,span);
