@@ -335,7 +335,8 @@ async function askNeighbor(input, direct) {
   }
 }
 
-let agentRequest = null;
+import { previewCard, previewRequest, requestSnapshot } from './agentPreview.js';
+let agentRequest = null, previewOwner;
 const sharedAgent = location.origin === 'https://world.dev.aglit.ai' &&
   !!document.getElementById('dev-version');
 function localAgentEnabled() {
@@ -347,10 +348,17 @@ function localAgentEnabled() {
 async function askAgent(input, message) {
   if (!message || agentRequest) return;
   const request = agentRequest = new AbortController();
-  let label;
+  let label, revision;
+  previewOwner = request;
   try {
+    const preview = previewRequest(message, globalThis.worldPreview);
     const camera = G.sys.space?.camera ?? G.three.camera;
     const place = locationForFeedback(G);
+    if (place.world === 'World') {
+      const real = G.sys.real, district = real?.musicDistrict?.();
+      place.city = district?.city || real?.city || real?.mapCity || undefined;
+      place.district = district?.name;
+    }
     const view = {
       place, map: sharedView(G),
       // Space renders relative to the observer. Supply its simulation coordinates in km.
@@ -360,22 +368,26 @@ async function askAgent(input, message) {
       fov: camera.fov, aspect: camera.aspect,
       version: document.getElementById('dev-version').dataset.revision || import.meta.url.split('/v/')[1]?.split('/')[0]
     };
+    const draft = input.value;
     input.value = '';
     closeTalk();
+    const screenshot = await requestSnapshot(globalThis.worldPreview, request.signal).catch(() => undefined);
     const response = await fetch('/dev/aglit', {
       credentials: 'same-origin', referrerPolicy: 'no-referrer',
       method: 'POST', signal: request.signal, redirect: 'error',
       headers: { 'Content-Type': 'application/json', 'X-World-Agent': '1' },
-      body: JSON.stringify({ message, view })
+      body: JSON.stringify({ message: preview.message, view, screenshot })
     });
     if ([401,403,409,502].includes(response.status)) {
-      if (!input.value) input.value = '@aglit ' + message;
+      if (!input.value) input.value = draft;
       if (response.status === 401) return line('Sign in to World Dev to message Aglit.');
       if (response.status === 403) return line('The World Dev host has disabled Aglit chat.');
       if (response.status === 502) return line('The Staging connection failed. Check Aglit before retrying.');
-      return line('Aglit is still working on another request.');
+      return line('Both World requests are in progress. Your draft is saved. Try again shortly.');
     }
+    if (request.signal.aborted) return;
     if (!response.ok || !response.body) throw Error();
+    push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft))]));
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
     for (;;) {
@@ -389,11 +401,31 @@ async function askAgent(input, message) {
         if (event.final && label) {
           label.textContent = chatText('chat.agentFinal', 'Aglit · Final reply') + ': ';
           showHistory();
+          const current = () => previewOwner === request && label.isConnected && localAgentEnabled() &&
+            !G.sys.space && G.three.camera === camera &&
+            camera.getWorldPosition(camera.position.clone()).distanceTo(camera.position.clone().fromArray(view.position)) < 12 &&
+            camera.getWorldDirection(camera.position.clone()).dot(camera.position.clone().fromArray(view.direction)) > .85;
+          preview.capture(revision, current, image => {
+            const card = previewCard(image, () => {
+              if (!localAgentEnabled() || heldDraft !== null) return;
+              if (input.value && !draftRecipient(input.value)?.agent) {
+                line(chatText('chat.previewDraft','Finish your current message before replying to @aglit.'));
+                return;
+              }
+              openTalk();
+              if (composing && !input.value) { input.value = '@aglit '; aim(); }
+            });
+            label.parentNode.append(card);
+            for (const old of [...log.querySelectorAll('.net-preview')].slice(0,-3)) old.remove();
+            showHistory();
+          });
           return;
         }
         if (typeof event.text !== 'string') throw Error();
         label = el('b', 'net-mention', 'Aglit: ');
-        push(el('div', 'net-private', null, [label, document.createTextNode(event.text)]));
+        const parsed = preview.parse(event.text);
+        revision = parsed.revision;
+        push(el('div', 'net-private', null, [label, document.createTextNode(parsed.text)]));
       }
     }
   } catch {
@@ -450,7 +482,7 @@ function syncSendButton() {
 }
 let agentHintSend = null, bearingDirection;
 function updateAgentHint(send) {
-  let hint = chatText('chat.agentHint', 'Private to Aglit · Includes your game location and camera view');
+  let hint = chatText('chat.agentHint', 'Private to Aglit · Sends game screenshot, location and camera direction');
   const camera = G.three?.camera;
   if (!G.sys.space && camera) {
     const { x, z } = camera.getWorldDirection(bearingDirection ??= camera.position.clone());

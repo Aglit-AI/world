@@ -355,6 +355,9 @@ export function watch(state,G){
       last=v.id;
       if(!files){info?.(last,'reload needed',null);queueUpdate('Revision history unavailable');return}
       const result=await swap(files,v.id,state);
+      if(!result.pending && result.changed.some(name=>!name.endsWith('.css') && !/ on (mount|next entry)$/.test(name))){
+        state.sceneUpdate={id:v.id,time:performance.now()};
+      }
       if(!paused)info?.(last,result.pending||pending?'reload needed':'preview checked',files);
       const label=result.changed.length?'Preview · '+result.changed.join(', ')+' · '+last:'Build '+last;
       if(result.pending||pending)queueUpdate(label);

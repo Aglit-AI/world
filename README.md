@@ -28,7 +28,10 @@ Start `node packages/web/tools/dev-server.mjs --origin http://localhost:8801 --p
 Use a trusted checkout. Local game code can submit work to that employee with your CLI access.
 
 In chat, type `@aglit Fix the doorway in front of me`. Each send starts a private chat with the
-request, game location, camera coordinates and direction, and Dev revision. No screenshot is taken.
+request, game location, city and district when available, camera coordinates and direction, and Dev revision.
+Dev also sends a JPEG of the game canvas only (up to 640×384). If no frame is ready within
+350 ms, the request still goes through. The bridge gives the agent a temporary local image path.
+The image may be processed by the agent's model. Keep private information out of the game view.
 Visible assistant messages appear in the game, with the last one marked as the final reply.
 Leaving the conversation stops the display. Work already sent can continue in Aglit.
 Remove the configuration and restart the server to disable the integration.
