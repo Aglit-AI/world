@@ -318,7 +318,7 @@ async function askNeighbor(input, direct) {
   const waiting = el('div', 'net-private', direct.name + ' …');
   try {
     const answer = await G.sys.talk.askNearby(direct.npc, direct.name, direct.body, request.signal, () => {
-      push(el('div', 'net-private', null, [speaker(myHandle()), document.createTextNode(cleanMessage(draft))]));
+      push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft))]));
       push(waiting);
     });
     if (request.signal.aborted || !answer) return;
@@ -806,10 +806,15 @@ export function remoteChat(author, name, text) {
 }
 export function direct(m, text) {
   const sent = m.p === net.you, input = talk.firstChild;
+  // Restore the addressed draft only when its body matches the moderated echo.
+  const draft = sent && pending?.addressed ? pending.text.trim() : '';
+  const recipient = draft && mention(draft.replace(/\s+/g, ' '));
+  const original = recipient?.name?.toLowerCase() === m.n?.toLowerCase() &&
+    recipient?.body === text ? draft : '';
   if (sent) clearPending();
   const row = el('div', 'net-private', null, [
-    speaker(sent ? myHandle() : m.n), document.createTextNode(text),
-    sent ? el('i', 'net-where', ' · Private to ', [el('span', 'net-mention', '@' + m.n)]) : el('i', 'net-where', ' · Private'),
+    speaker(sent ? myHandle() : m.n), original ? markedText(original) : document.createTextNode(text),
+    sent && !original ? el('i', 'net-where', ' · Private to ', [el('span', 'net-mention', '@' + m.n)]) : el('i', 'net-where', ' · Private'),
   ]);
   const acts = m.author ? moderation(m.author) : el('span', 'net-moderate');
   const add = (label, fn) => {
