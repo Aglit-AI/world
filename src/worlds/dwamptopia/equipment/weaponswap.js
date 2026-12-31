@@ -36,7 +36,7 @@ html.tc-on .arm-s button{min-height:44px}.arm-s svg{width:1.500em;height:1.500em
 const last = {};                                           // hero -> { type: uid } carried in this session
 const btns = []; let selecting = false, strip = null, wish = null, nextT = 0, hideT = 0, sig = '', stripSig = '';
 const now = () => performance.now();
-const mayUse = () => G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state && G.sys.carry.state());
+const mayUse = () => !G.sys.real && G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state && G.sys.carry.state());
 const typeOf = (w) => WEAPONS[w.id] && WEAPONS[w.id].type;
 
 /** What this hero can change to, one weapon a type, the one in hand among them. */
@@ -105,6 +105,20 @@ function draw() {
 }
 function remember() { for (const id in G.party.heroes) { const w = weaponByUid(G.party.heroes[id].weapon), t = w && typeOf(w); if (knownType(t)) (last[id] || (last[id] = {}))[t] = w.uid; } }
 function tick() {
+  if (G.sys.real) {
+    // A trip out of Dwamptopia can keep the same HUD and input listeners.
+    if (btns.length || strip) {
+      for (const b of btns) b.remove();
+      btns.length = 0;
+      strip?.remove();
+      strip = null;
+      sig = stripSig = '';
+    }
+    wish = null;
+    selecting = false;
+    hideT = 0;
+    return;
+  }
   if (!G.party || !G.party.heroes) return;
   if (wish) { if (wish.id !== activeHeroId() || now() > wish.until || !mayUse() || loadoutLock()) wish = null; else if (now() >= nextT) change(wish.uid); }
   if (G.mode === 'play') { place(); draw(); }
