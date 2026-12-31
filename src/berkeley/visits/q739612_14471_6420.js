@@ -256,8 +256,19 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
   };
   if(entry){
     const {left,right}=entry;
-    for(const t of [left-.14,right])paint(t,t+.14,base-.3,head,.075,wood);
-    paint(left-.22,right+.22,head,head+.16,.08,wood);
+    // Return the timber into the opening, keeping the full contact gap clear.
+    const frameMember=(a,c,lo,hi,p)=>{
+      const back=-.065,shade='#30211b';
+      paint(a,c,lo,hi,p,wood);
+      paint(c,a,lo,hi,back,wood);
+      quad(at(a,hi,back),at(a,hi,p),at(a,lo,p),at(a,lo,back),shade);
+      quad(at(c,hi,p),at(c,hi,back),at(c,lo,back),at(c,lo,p),shade);
+    };
+    for(const t of [left-.14,right])frameMember(t,t+.14,base-.3,head,.075);
+    const a=left-.22,c=right+.22,h=head+.16;
+    frameMember(a,c,head,h,.08);
+    quad(at(a,h,-.065),at(c,h,-.065),at(c,h,.08),at(a,h,.08),'#624635');
+    quad(at(a,head,.08),at(c,head,.08),at(c,head,-.065),at(a,head,-.065),'#30211b');
   }
   panel(0,l,base-8,base+.24,0,'#77716a');
   const service=!park&&(x-u>5||v-z>5);
