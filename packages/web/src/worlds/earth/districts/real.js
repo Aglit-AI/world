@@ -1320,6 +1320,8 @@ async function build(coordinates){
   let entryFrame;
   function enter(destination,checkpoint,returnSky,link){
     entryFrame=G.time.frame;
+    // A new Earth entry can resume in the same city as the last one.
+    cityStats.teleported?.();
     visits.beginMusic();
     previewStart=!!destination?.hot;previewFlight=null;
     api.returnSky=returnSky;
