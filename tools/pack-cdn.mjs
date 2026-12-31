@@ -49,7 +49,7 @@ const cfg = JSON.parse(await readFile(path.join(root, 'server/hosted.json'), 'ut
 const frames = (cfg.frame || []).filter(f => f !== cfg.origin && /^https:\/\/(?:[a-z0-9-]+\.)*aglit\.ai$/.test(f));
 const csp = policy(root, frames, false, true);
 // The CDN serves the entry page before requests reach the game server.
-const entryCsp = cfg.public === true && cfg.environment === 'production' && !cfg.preview && cfg.origin === 'https://world.aglit.ai'
+const entryCsp = cfg.public === true && cfg.environment === 'production' && !cfg.preview
   ? policy(root, ['https://console.aglit.ai'], false, true)
   : csp;
 if (Math.max(csp.length, entryCsp.length) > 1950) throw Error('Review the CSP before exporting the CDN header');
@@ -88,7 +88,7 @@ await writeFile(path.join(out, '_headers'), [
   '  X-Content-Type-Options: nosniff',
   '  Cross-Origin-Resource-Policy: same-origin',
   '  Referrer-Policy: same-origin',
-  ...(entryCsp === csp ? [] : ['/', '/index.html'].flatMap(route => [
+  ...(entryCsp === csp ? [] : ['https://world.aglit.ai/', 'https://world.aglit.ai/index.html'].flatMap(route => [
     route,
     '  ! Content-Security-Policy',
     '  Content-Security-Policy: ' + entryCsp
