@@ -179,7 +179,11 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'pacific-commuter':{
       frame(0,0,3.142);
       const horse=[[-.96,.87],[-.79,1.36],[.36,1.3],[.73,1.81],[.79,1.63],[1.21,1.44],[1.14,1.27],[.8,1.34],[.57,.86],[.86,.1],[.67,.1],[.28,.81],[-.51,.79],[-.94,.08],[-1.12,.08],[-.8,.71]];
-      B(0,.052,0,2.44,.104,.91,iron);
+      // Seat the plinth below the downhill edge without moving its level top.
+      let bottom=0;
+      for(const dx of sides)for(const dz of sides)
+        bottom=Math.min(bottom,ground(x+dx*1.22,z+dz*.455)-base-.005);
+      B(0,(.104+bottom)/2,0,2.44,.104-bottom,.91,iron);
       plate(horse,0,.15,rust);plate(horse,.09,.03,steel);
       C([[-.76,1.29,0],[-1.13,1.17,0],[-1.19,.61,0]],.06,iron);
       O(-.17,1.68,0,.179,.44,.092,iron,.14);
@@ -229,6 +233,8 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         C(P(21,t=>[s*(.03+.98*sin(t*PI*1.05)),2.33-.81*cos(t*PI*1.05),.39]),.046,bronze);
       }
       L([0,2.49,.08],[0,.29,.37],.029,0x91cbdb);contact(0,0,1.92,.91,3.15);
+      // The raised front rim extends past the central contact on both sides.
+      contact(0,.39,2.112,.094,3.186,0,1.473);
       break;
     }
     case 'pacific-sol-and-lunas':{

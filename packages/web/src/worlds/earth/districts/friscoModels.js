@@ -109,7 +109,7 @@ function pierNine({frame,grade,block,contact}){
 }
 
 export function frisco({id,x,z,work,art},ground,{parent},store,offset){
-  const {base,vertices,rgb,indices,frame,grade,shape,contact,post,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
+  const {base,vertices,rgb,indices,frame,point,grade,shape,contact,post,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const {PI,cos,sin,sqrt}=Math,tau=2*PI;
   const silver=0xb9cbd2,bright=0xeef8fd,edge=0x637888,gold=0xe9ac42,bronze=0x99613b,blue=0x237bb1,
     ink=0x1b2030,cream=0xf5e5c9,red=0xc52d30,rose=0xef6962;
@@ -239,7 +239,16 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
         for(const s of pair){
           const p=[.95*cos(v)*s,.69+.67*s,.95*sin(v)*s];
           beam([0,.69,0],p,.143,col,j===0?.032:.111);
-          if(j!==0)oval(...p,.194,.194,.194,col);
+          if(j!==0){
+            const r=.194;
+            oval(...p,r,r,r,col);
+            // The raised steel balls extend beyond the central post at torso height.
+            if(store&&s>0){
+              const [u,h,w]=point(...p),y=offset.y+base+h;
+              store.add({x:x+offset.x+u,z:z+offset.z+w,r,lo:y-r,top:y+r,
+                kind:'thing',fixed:true,crossbar:true});
+            }
+          }
         }
       });post(0,0,.6,1.32);
     }break;
@@ -250,7 +259,8 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
     for(let i=0;i<word.length;i++){
       const c=word[i];
       if(c===' ')continue;
-      frame((i-(word.length-1)/2)*1.79,0,0);
+      const first=vertices.length,center=(i-(word.length-1)/2)*1.79;
+      frame(center,0,0);
       for(const part of strokes[c].split('/')){
         const p=part.split(' ').map(s=>[(Number(s.slice(0,-1))-1.5)*.394,Number(s.at(-1))*.442+.176]);
         for(let j=1;j<p.length;j++){
@@ -259,7 +269,18 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
           block((a+b)/2,(y+h)/2,.282,l+.305,.324,.02,0xe0c19a,0,t);
         }
       }
-      contact(0,0,1.49,.59,2.14);
+      if(id==='sf-kind')contact(0,0,1.49,.59,2.14);
+      else if(store){
+        // The sloping M projects into the walk-through i gap. Bound each
+        // letter separately using its framed strokes and front facing.
+        let left=Infinity,right=-Infinity,back=Infinity,front=-Infinity,top=-Infinity;
+        for(let k=first;k<vertices.length;k+=3){
+          left=Math.min(left,vertices[k]);right=Math.max(right,vertices[k]);
+          top=Math.max(top,vertices[k+1]);
+          back=Math.min(back,vertices[k+2]);front=Math.max(front,vertices[k+2]);
+        }
+        contact((left+right)/2-center,(back+front)/2,right-left,front-back,top);
+      }
     }break;
   }
   case 'sf-naga':{
@@ -303,7 +324,18 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
         return [s*r*sin(a),h,r*cos(a)];
       }
       for(let j=0;j<=14;j++)tube(path(18,u=>seed(j/14,u*18/17)),.039,silver);
-      for(let j=1;j<14;j++)tube(path(17,u=>seed(u*17/16,j/14)),.038,0xe2c68f);
+      for(let j=1;j<14;j++){
+        const rib=path(17,u=>seed(u*17/16,j/14)),r=.038;
+        tube(rib,r,0xe2c68f);
+        // Follow the two torso-height ribs on the sloped lawn, leaving the central aisle clear.
+        if(store&&(j===4||j===5))for(let i=1;i<rib.length;i++){
+          const [a,h,b]=point(...rib[i-1]),[u,,v]=point(...rib[i]),y=offset.y+base+h;
+          const t=Math.atan2(b-v,u-a);
+          store.add({x:x+offset.x+(a+u)/2,z:z+offset.z+(b+v)/2,
+            hx:Math.hypot(u-a,v-b)/2,hz:r,c:cos(t),s:sin(t),lo:y-r,top:y+r,
+            kind:'thing',fixed:true,crossbar:true});
+        }
+      }
       oval(.48*s,.46,0,.71,.11,1.23,cream);contact(s*.56,0,1.03,2.4,.52);
     }break;
   case 'sf-axis':{

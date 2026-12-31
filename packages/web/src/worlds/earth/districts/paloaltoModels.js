@@ -71,16 +71,18 @@ export function paloalto({id,x,z},ground,{quad,tri},store,offset){
     for(let i=0;i<count;i++){
       const right=sample(i+1),plate=Math.floor(i/16),color=steel[plate]
       for(const e of [-half,half]){
-        const face=(a,b,c,d,tint)=>e<0?quad(a,b,c,d,tint):quad(d,c,b,a,tint)
+        const face=(a,b,c,d,tint)=>e<0?quad(a,d,c,b,tint):quad(d,a,b,c,tint)
         face(left(0,e),right(0,e),right(.055,e),left(.055,e),'#703921')
         face(left(.055,e),right(.055,e),right(.88,e),left(.88,e),color)
         face(left(.88,e),right(.88,e),right(1,e),left(1,e),plate%2?'#a85b36':'#a4603c')
       }
-      quad(left(1,-half),right(1,-half),right(1,half),left(1,half),'#bf7950')
-      quad(left(0,half),right(0,half),right(0,-half),left(0,-half),'#522e22')
+      quad(left(1,-half),left(1,half),right(1,half),right(1,-half),'#bf7950')
+      quad(left(0,half),left(0,-half),right(0,-half),right(0,half),'#522e22')
       if(!i||i===count-1){
-        const end=i?right:left
-        quad(end(0,-half),end(1,-half),end(1,half),end(0,half),'#66301e')
+        // Match the side seams on both leaning ends and wind each cap outward.
+        const end=i?right:left,e=i?half:-half
+        for(const [lo,hi] of [[0,.055],[.055,.88],[.88,1]])
+          quad(end(lo,-e),end(hi,-e),end(hi,e),end(lo,e),'#66301e')
       }
       if(store&&offset){
         // Approximate the lean with four height bands, leaving both edges
@@ -171,10 +173,10 @@ function albersWall(x,z,ground,quad,store,offset){
     for(let i=1;i<pts.length;i++){
       const [a,b]=pts[i-1],[u,v]=pts[i],len=Math.hypot(u-a,v-b)
       const dx=(b-v)/len,dy=(u-a)/len
-      for(const k of paired?[0,.052]:[0]){
-        const q=(r,y,w)=>p(-r-(k+w)*dx,y+(k+w)*dy,-.164)
-        quad(q(a,b,-.011),q(u,v,-.011),q(u,v,.011),q(a,b,.011),'#d7d9d4')
-      }
+      // Paired runs already have their centerline in the main path.
+      const k=paired ? .052 : 0
+      const q=(r,y,w)=>p(-r-(k+w)*dx,y+(k+w)*dy,-.164)
+      quad(q(a,b,-.011),q(u,v,-.011),q(u,v,.011),q(a,b,.011),'#d7d9d4')
     }
   }
   // Rectified from the oblique granite view. The far pair is inferred.

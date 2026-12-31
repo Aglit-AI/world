@@ -460,6 +460,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       block(.047,1.767,.427,.794,.161,.058,d);
       glyphs('MIHAILS TĀLS',.047,1.774,.461,.076,brassEdge);
       side(t,PI,0);plaque(0,.634,.393,.463,.292,slate,lightStone);
+      contact(0,0,1.408,.842,1.129);
       contact(0,0,1.266,.842,2.792);
       break;
     }
@@ -485,6 +486,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         chip([x,y-.059,z],[x,y+.197,z+.05],.042,oxide,.017);
         facet([x,y+.22,z+.05],.059,.071,.057,j%3?gilt:cream);
       });
+      contact(0,0,1.464,1.233,.773);
       contact(0,0,1.376,1.296,4.3);
       break;
     }
@@ -621,6 +623,10 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         tube([[0,2.567,-.093],[0,2.701+j*.031,-.226],[0,2.472+j*.066,-.357]],.024,c,false,5,7);
       }
       contact(0,0,.86,1.143,3);
+      // The donkey projects past the stone at both ends. Keep the corners clear.
+      post(0,.875,.13,1.38);
+      post(0,-.589,.22,1.26);
+      contact(.065,-.893,.112,.286,1.08);
       break;
     }
     case 'baltica-5058728632':{

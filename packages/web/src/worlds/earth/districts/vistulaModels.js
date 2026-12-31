@@ -623,7 +623,9 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-lancer': {
-      base(12,36,36);
+      base(12,36,36,gray,.06/s);
+      g.post(0,0,8*s,67*s,12*s);
+      g.post(0,0,13*s,71*s,67*s);
       D(12,55,9,white,7);
       D(67,4,13,white);
       O(0,80,0,12,6,5,green,.25);
@@ -714,7 +716,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-bamberka': {
-      D(0,8,44,gray);
+      // Extend only the underside through the downhill paving.
+      D(-2,10,44,gray);
       D(8,21,23,white,20,8);
       D(29,6,31,gray,35);
       H(0,36,0,32,3,white,PI/2);
@@ -733,7 +736,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-industrialist': {
-      base(62,37,33,iron);
+      base(62,37,33,iron,.05/s);
       B(0,46,12,16,10,1,bronze);
       L([0,62,0],[0,76,0],11,bronze,17);
       O(0,76,0,18,6,10,bronze);

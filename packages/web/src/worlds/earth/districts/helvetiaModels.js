@@ -815,9 +815,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,2.747);
       const c=patina,d=iron;
       slab(0,0,2.196,1.765,.187,grey);
-      pedestal([[.187,1.978,1.619,.236,marble],[.423,1.654,1.391,1.86,lightStone],[2.283,1.784,1.547,.198,marble],[2.481,2.081,1.692,.116,grey],[2.597,1.517,1.434,.121,c]]);
+      const courses=[[.187,1.978,1.619,.236,marble],[.423,1.654,1.391,1.86,lightStone],[2.283,1.784,1.547,.198,marble],[2.481,2.081,1.692,.116,grey],[2.597,1.517,1.434,.121,c]];
+      pedestal(courses);
       glyphs('ROUSSEAU',0,1.612,.704,.178,d);
-      contact(0,0,1.891,1.62,2.711);contact(0,0,1.227,1.247,4.611);
+      // Keep the projecting base and cornice out of the shaft contact.
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
+      contact(0,0,1.227,1.247,4.611);
       block(0,3.138,-.231,1.044,.816,.702,d);
       block(0,3.623,-.536,1.046,.898,.134,c);
       folds([0,2.786,.061],.559,.956,.479,c,d,11);
@@ -972,7 +975,13 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-1614556142':{
       const t=-.256,c='#546459',d='#354638';
       frame(0,0,t);
-      slab(0,0,1.69,3.8,.185,ash);
+      // The riverbank falls away under the bridgehead. Keep the slab
+      // level and carry its sides down to the lowest rotated edge.
+      let bottom=-.12;
+      if(store)for(const u of [-.845,0,.845])for(const v of [-1.9,-.95,0,.95,1.9])
+        bottom=Math.min(bottom,grade(u,v)-.12);
+      block(0,(.185+bottom)/2,0,1.69,.185-bottom,3.8,ash);
+      contact(0,0,1.69,3.8,.185);
       stone(.185,1.564,3.659,.124,lightStone,.052);
       block(0,1.224,0,1.401,1.831,3.548,shade);
       block(0,2.192,0,1.058,.104,3.324,d);
@@ -1044,7 +1053,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-4100030173':{
       const t=.454,c='#4d7366',d='#375146';
       frame(0,0,t);
-      slab(0,0,2.61,2.726,.196,grey);
+      // Carry the level plinth down the slope toward the Limmat.
+      let bottom=-.12;
+      if(store)for(const u of [-1.305,0,1.305])for(const v of [-1.363,0,1.363])
+        bottom=Math.min(bottom,grade(u,v)-.12);
+      block(0,(.196+bottom)/2,0,2.61,.196-bottom,2.726,grey);
+      contact(0,0,2.61,2.726,.196);
       stone(.196,2.387,2.471,.222,shade,.081);
       pedestal([[.418,2.106,2.143,.396,lightStone],[.814,2.167,2.238,.126,grey]]);
       stone(.94,1.856,1.969,2.548,lightStone,.1);

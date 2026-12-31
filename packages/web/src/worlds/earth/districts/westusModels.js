@@ -214,7 +214,17 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           }
         }
       }
-      stroke([[0,.55],[1.02,2.07],[1.03,2.27],[.93,2.45],[.75,2.49]],.2,white,.12,.24);
+      const brace=[[0,.55],[1.02,2.07],[1.03,2.27],[.93,2.45],[.75,2.49]];
+      stroke(brace,.2,white,.12,.24);
+      // Follow the diagonal with short head-height checks so the high end stays open.
+      if(store){
+        const [run,end]=brace[1],start=brace[0][1],slope=(end-start)/run;
+        const half=.1*Math.hypot(1,slope),step=run/12;
+        for(let i=0;i<12;i++){
+          const u=(i+.5)*step,[a,,b]=P(u,0,0),y=offset.y+base+start+u*slope;
+          store.add(solid(offset.x+a,offset.z+b,step/2,.12,yaw,y-half,y+half,'thing',{fixed:true,crossbar:true}));
+        }
+      }
       for(let i=1;i<5;i++)slab(i*.129,1.49+i*.095,0,.025,1.86-i*.194,.042,'#b9bab5');
       function cabinet(rows){
         for(let i=1;i<rows.length;i++){
@@ -291,6 +301,8 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
   }
   if(key==='naramore-fountain'){
+    // Continue the concrete footing below grade on the downhill (north) side.
+    turn(0,0,[[-.26,1],[-.1,1]],'#aea391',24);
     turn(0,0,[[-.1,1],[.43,1.1],[.48,.99],[.36,.96],[.36,0]],j=>j===3?'#528c92':'#aea391',24);
     post(0,0,.36,4.5,.12,'#264c46');
     for(let k=0;k<7;k++){

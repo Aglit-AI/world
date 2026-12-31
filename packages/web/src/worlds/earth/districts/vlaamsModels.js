@@ -630,7 +630,10 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       stone(.834,2.203,1.912,1.764,bluestone,.119);
       block(0,1.791,.894,1.293,1.43,.089,granite);
       pedestal([[2.598,2.064,1.823,.146,aged],[2.744,2.27,2.049,.179,lightStone],[2.923,2.133,1.929,.081,c]]);
-      contact(0,0,2.407,2.142,3.004);
+      // The lower ledge projects beyond the shaft and upper cornice.
+      contact(0,0,2.513,2.167,.452);
+      contact(0,0,2.499,2.19,.834);
+      contact(0,0,2.27,2.049,3.004);
       oval(0,1.891,.889,.538,.538,.075,v,0,0,17);
       hoop(0,1.891,.939,.495,.056,cream);
       oval(0,1.654,.949,.307,.182,.118,c,0,0,11);
@@ -876,7 +879,7 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       slab(0,0,1.319,3.229,.156,bluestone);
       pedestal([[.156,1.216,3.018,.551,slate],[.707,1.191,3.001,.074,d]]);
-      contact(0,0,1.207,3.039,.79);contact(0,0,.773,2.043,2.658);
+      contact(0,0,1.216,3.018,.707);contact(0,0,1.191,3.001,.781);contact(0,0,.773,2.043,2.658);
       const h=mount(.781,s,c,d,0,.351);
       reins(h,s,d);
       oval(0,2.314,-.133,.453,.136,.498,d,0,0,11);

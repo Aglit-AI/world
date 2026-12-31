@@ -208,6 +208,7 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     }
     case 'harbour-5213502531':{
       disk(0,0,-.19,.28,.43,steel);
+      post(0,0,.43,.09,-.19);
       const k=[.135,4.29,-.04];
       beam([0,.09,0],k,.161,graphite,.097,16);
       const pod=(p,q,w,c)=>{
@@ -395,7 +396,12 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           const p=shell(i/10,.529+j*.106);
           facet(p,r*.048,.057,.058,(j+i)%3?'#dbd4bb':'#819586');
         }
-        post(0,0,r*.922,b+r*.74);
+        // Follow the rounded shoulders instead of carrying the crown
+        // height out to the rim. Keep each rise within a walking step.
+        post(0,0,r*.922,b+r*.32);
+        post(0,0,r*.825,b+r*.46);
+        post(0,0,r*.68,b+r*.59);
+        post(0,0,r*.46,b+r*.71);
       }
       break;
     }
@@ -430,6 +436,7 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'harbour-5903627931':{
       const alloy='#b5c6cf';
       disk(0,0,-.169,.202,.851,steel);
+      post(0,0,.851,.033,-.169);
       // Short inlaid strokes stand in for the rhythm of laser cutting.
       // No invented quotations or text copied from the artist.
       const cuts=(rows,n)=>{

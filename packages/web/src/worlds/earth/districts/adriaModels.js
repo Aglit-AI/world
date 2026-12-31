@@ -415,7 +415,16 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-grounded':{
-    oval(0,.99,0,1,1,1,0xbf8b39,0,0,42);
+    const segments=42, stride=segments+1;
+    oval(0,.99,0,1,1,1,0xbf8b39,0,0,segments);
+    // Share the bronze sphere's UV seam and poles before averaging normals.
+    const south=g.vertices.length/3-stride;
+    for(let i=0;i<g.indices.length;i++){
+      const j=g.indices[i];
+      if(j<stride)g.indices[i]=0;
+      else if(j>=south)g.indices[i]=south;
+      else if(j%stride===segments)g.indices[i]=j-segments;
+    }
     disk(0,0,-.08,.108,.27,0x714e2c,.23);
     for(let i=0;i<32;i++){
       const t=i*2.4;
@@ -489,7 +498,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'adria-poet':{
     frame(0,0,-.46);
-    slab(2.23,.23,1.66,shade);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(1.115*a,.83*b))));
+    slab(2.23,.23-foot,1.66,shade,foot);
     loft([[.2,-.3,.46,.5],[.69,.14,.91,.79],[1.36,0,1.16,.91],[2.01,-.12,.96,.73],[2.35,-.28,.48,.32]].map(([y,x,w,d])=>path(7,t=>[x+w*sin(t*tau),y,d*cos(t*tau)])),[stone,chalk,stone,shade,chalk,white,stone],chalk);
     face([[-.33,1.72,.89],[.1,1.83,.87],[.29,1.1,1.16]],chalk);
     face([[.1,1.83,.87],[.29,1.1,1.16],[.47,1.16,.76]],shade);
@@ -631,7 +641,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-gregory':{
-    slab(3.83,.34,3.06,shade);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(1.915*a,1.53*b))));
+    slab(3.83,.34-foot,3.06,shade,foot);
     const {head,arm}=carving(4.12,0x34453e,edge);
     for(const s of both)oval(s*.65,.532,1.01,.45,.27,.88,bronze);
     for(let i=0;i<5;i++)oval(-.41-i*.152,.581,1.89-i*.05,.134-i*.012,.139,.214,i?edge:0xe1ac4c);

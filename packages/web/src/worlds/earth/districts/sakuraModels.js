@@ -422,7 +422,13 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     O(a+s*.154,y,-.114+k*.063,.103,.097,.097,[green,red,gold,white][k%4],0,0,7);
     O(a+s*.236,y,-.088+k*.063,.027,.031,.029,black,0,0,6)}}O(0,.338,0,.693,.157,.544,0x1a3dc9);
     O(0,.512,-.381,.594,.289,.239,0x1e45d9);
-    contact(0,0,1.62,1.24,1.04);
+    // Keep the seat below the curved back and the two raised figures.
+    contact(0,0,1.62,1.24,.495);
+    contact(0,-.381,1.19,.478,.801);
+    for(let s of pair){
+      contact(s*.515,-.299,.58,.488,.917);
+      contact(s*.515,-.194,.42,.42,1.037);
+    }
     break;
   }
   case 'sakura-vertical':{
@@ -433,7 +439,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     L([.167,.859,0],[.167,2.184,0],.008,red,.172);
     B(.708,.92,0,.19,1.955,.25,shadow,0,.379);
     Tub([[-1.417,.737,0],[-.53,.974,0],[.469,1.532,0],[1.407,2.279,0]],.028,black);
-    contact(0,0,2.9,.4,2.3);
+    // Beyond x=1.18 only the raised steel tip remains, above 2.05 m.
+    contact(-.135,0,2.63,.4,2.3);
+    contact(1.315,0,.27,.06,2.301,0,2.05);
     break;
   }
   case 'sakura-yellow':{
@@ -443,7 +451,11 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     L([-.501,.608,0],[1.24,.608,0],.406,0xb2aca1,.397,11);
     L([-.49,.384,0],[-.699,.384,0],.129,gold,.056);
     for(let i=0;i<11;i++)B(-1.139+.049*sin(i*.46),.051+i*.103,0,.06,.115,.721-i*.06,0x955d45);
-    contact(0,0,2.5,.84,1.15);
+    // Keep the low bronze base between the stone and upright walkable.
+    contact(-.708,0,1.089,.789,.044);
+    contact(.36875,0,1.7425,.814,1.014);
+    contact(-.5945,0,.209,.258,.513);
+    contact(-1.139,0,.158,.721,1.1385);
     break;
   }
   case 'sakura-grid':{

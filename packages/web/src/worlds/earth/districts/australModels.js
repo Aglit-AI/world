@@ -109,13 +109,14 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'austral-the-parcel': {
-      block(0,.61,0,1.94,1.18,1.34,0x365f50);
+      // Carry the marble and bindings below the sloping plaza, keeping their tops fixed.
+      block(0,.585,0,1.94,1.23,1.34,0x365f50);
       for(const s of sides){
-        block(s*.52,.61,0,.063,1.22,1.37,light);
+        block(s*.52,.595,0,.063,1.25,1.37,light);
         for(const k of sides)face([[s*.97,.04,k*.68],[s*.97,1.2,k*.68],[s*.46,.64,k*.68]],patina);
         tube([[s*.9,1.21,-.57],[s*.68,1.24,-.1],[s*.87,1.21,.6]],.022,patina);
       }
-      block(0,.61,0,1.98,1.23,.065,light);
+      block(0,.5975,0,1.98,1.255,.065,light);
       block(.24,1.235,.29,.29,.02,.22,stone,.15);
       contact(0,0,2,1.4,1.25);
       break;
@@ -393,14 +394,18 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       plate([[-.36,1.01],[.3,1.01],[.3,1.34]],0,.028,patina);
       around(24,(t,i)=>beam([.51*cos(t),1.015,.51*sin(t)],[(i%2?.44:.35)*cos(t),1.015,(i%2?.44:.35)*sin(t)],.009,gold));
       around(10,t=>oval(.38*cos(t),.49,.38*sin(t),.063,.24,.065,stone));
-      post(0,0,.65,1.25);
+      post(0,0,.72,1.25);
       break;
     }
     case 'austral-platypus-seat': {
       for(const s of sides){
         block(s*.5,.46,0,.93,.11,.61,bronze);
         block(s*.5,.71,-.29,.91,.56,.09,patina,0,0,-.17);
-        for(const k of sides)beam([s*.83,0,k*.22],[s*.83,.48,k*.22],.052,bronze);
+        for(const k of sides){
+          const a=s*.83,b=k*.22,r=.052;
+          const foot=Math.min(0,...sides.flatMap(i=>sides.map(j=>ground(x+a+i*r,z+b+j*r)-base-.01)));
+          beam([a,foot,b],[a,.48,b],r,bronze);
+        }
       }
       block(0,.58,0,.14,.22,.57,bronze);
       oval(0,.77,0,.124,.091,.23,bronze);

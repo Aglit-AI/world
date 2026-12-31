@@ -282,6 +282,12 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
   }
   case 'brussels-skater':{
     slab(1.69,.21,.89);
+    // The low plinth is a step. Keep the bronze solid above it.
+    contact(-.17,0,.70,.44,1,0,.21);
+    contact(.17,.09,.43,.32,1.48,0,.21);
+    post(.31,.14,.12,1.655,.21);
+    contact(-.71,-.15,.38,.18,.52,0,.21);
+    contact(.54,.14,.46,.14,1.36,0,.21);
     figure([-.12,.89,0],[.15,1.27,.09],[.31,1.51,.14],[[[-.41,.65,0],[-.73,.44,-.16]],[[.27,.63,.11],[.03,.34,.12]]],[[[-.21,1.13,.08],[-.5,1.02,.03]],[[.49,1.17,.12],[.73,1.32,.17]]],.121);
     loft([[-.17,.74,0,.35,.26],[-.06,1,0,.17,.15]],k);
     for(const [x,y,z] of [[-.73,.44,-.16],[.03,.34,.12]]){
@@ -649,9 +655,12 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     break;
   }
   case 'brussels-fighting-riders':{
-    slab(6.43,.57,3.17);
+    // Include the projecting stone lip in the walking contact.
+    B(0,.245,0,6.43,.65,3.17,g);
+    B(0,.54,0,6.47,.06,3.21,g);
+    contact(0,0,6.47,3.21,.57);
     B(0,.891,0,6.17,.69,2.92,g);
-    contact(0,0,6.18,2.94,1.26);
+    contact(0,0,6.17,2.92,1.236);
     for(const s of S){
       const a=s*.91,d=.65*s;
       O(a,2.57,d,1.23,.54,.478,b,s*.18);
@@ -691,12 +700,15 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     break;
   }
   case 'brussels-air-heroes':{
-    slab(6.71,.39,3.41);
+    // Match the projecting stone edges and their walking heights.
+    B(0,.155,0,6.71,.47,3.41,g);
+    B(0,.36,0,6.75,.06,3.45,g);
+    contact(0,0,6.75,3.45,.39);
     B(0,1.06,0,5.82,1.41,2.72,g);
     B(0,1.78,0,6.03,.22,2.91,g);
     B(0,2.36,0,3.78,1.07,1.81,g);
-    contact(0,0,5.97,2.87,1.93);
-    contact(0,0,3.78,1.84,3.03);
+    contact(0,0,6.03,2.91,1.89);
+    contact(0,0,3.78,1.81,2.895);
     loft([[0,2.86,-.24,1.11,.64],[0,3.83,-.24,.66,.46],[0,4.71,-.3,.359,.31],[0,5.24,-.28,.621,.36],[0,5.42,-.28,.19,.184]],b);
     head(0,5.64,-.27,.211);
     for(const s of S){

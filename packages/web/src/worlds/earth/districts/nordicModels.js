@@ -7,7 +7,7 @@ const {sin,cos,PI}=Math, tau=2*PI;
 const steel='#a4b6bd',light='#e2eced',dark='#39464e',rock='#908780',red='#bc352f',bronze='#49675d',gold='#c49455';
 const polar=(a,r,y)=>[r*sin(a),y,r*cos(a)];
 export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
-  const {base,vertices,rgb,indices,frame,contact,post,shape,grid,block:B,oval:O,beam:L,disk:D,tube:C,hoop:H,path:P}=sculpture(x,z,ground,store,offset);
+  const {base,grade,vertices,rgb,indices,frame,contact,post,shape,grid,block:B,oval:O,beam:L,disk:D,tube:C,hoop:H,path:P}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1];
   const line=(p,r,c,n=8)=>p.slice(1).forEach((v,j)=>L(p[j],v,r,c,r,n));
   const slab=(w,h,d,c=rock,y=0)=>{B(0,y+h/2-.03,0,w,h+.06,d,c);contact(0,0,w,d,y+h)};
@@ -41,7 +41,9 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'nordic-early-one-morning':{ // Early One Morning, Eternity Sculpture
-    const p=[[-4,0,1],[-4,2.7,1],[-4,2.7,-1],[-4,.5,-1],[-2,.5,-1],[-2,.5,2],[-2,1.6,2],[0,1.6,2],[0,1.6,-3],[0,0,-3],[2,0,-3],[2,4,-3],[2,4,-1],[2,.5,-1],[4,.5,-1],[4,.5,2],[1,.5,2],[1,0,2]];
+    // Seat the downhill end in the square without tilting the bench runs.
+    const foot=Math.min(0,grade(-4,1));
+    const p=[[-4,foot,1],[-4,2.7,1],[-4,2.7,-1],[-4,.5,-1],[-2,.5,-1],[-2,.5,2],[-2,1.6,2],[0,1.6,2],[0,1.6,-3],[0,0,-3],[2,0,-3],[2,4,-3],[2,4,-1],[2,.5,-1],[4,.5,-1],[4,.5,2],[1,.5,2],[1,0,2]];
     p.slice(1).forEach(([a,y,b],i)=>{
       const [u,h,v]=p[i],w=Math.abs(a-u)+.24,d=Math.abs(b-v)+.24;
       B((a+u)/2,(h+y)/2,(b+v)/2,w,Math.abs(y-h)+.24,d,i%3?'#ec8db6':'#f69cc3');
@@ -117,6 +119,10 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       }
     }
     H(0,.05,0,.9,.018,light,PI/2);
+    // Both inlaid discs share the paving slope. Keep the mirror planar.
+    const dx=(ground(x+1.8,z)-ground(x-1.8,z))/3.6;
+    const dz=(ground(x,z+1.8)-ground(x,z-1.8))/3.6;
+    for(let i=0;i<vertices.length;i+=3)vertices[i+1]+=vertices[i]*dx+vertices[i+2]*dz;
     break;
   }
   case 'nordic-himmeli':{ // Himmeli
@@ -227,9 +233,14 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       const f=(u,v)=>[2.25*cos(u*PI),.17+sin(u*PI)*(.89+.39*cos(v*tau)+.49*s*cos(u*PI))*(s>0?2:1.34),s*(.69+.57*sin(v*tau)*sin(u*PI))];
       grid(36,16,f,steel);
       for(let j=1;j<44;j++)C(P(15,v=>f(j/44,v)),.017,j%3?light:dark,true,4,18);
-      contact(0,s*.7,4.3,1.21,s>0?3.2:2.2);
+      // Follow the crest and tapered ends of each steel bank.
+      for(let j=-4;j<=4;j++){
+        const u=Math.acos(j/4.5)/PI;
+        contact(j*.5,s*.69,.5,1.14*sin(u*PI)+.034,f(u,0)[1]+.017);
+      }
     }
-    post(0,0,2.85,.19);
+    post(0,0,2.85,.16);
+    post(0,0,2.67,.18);
     break;
   }
   case 'nordic-temple-of-love':{ // Rakkauden temppeli / Temple of Love

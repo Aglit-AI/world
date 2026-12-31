@@ -44,7 +44,14 @@ export function baysteps({id,x,z,work},ground,{parent},store,offset){
     floor(0,0,w*.84,d*.84,.1,shade);
     layer(1,-.04,.2,shade);layer(.957,.16,.09,stone);
     layer(.915,.25,h-.4,0xb2aca0);layer(.935,h-.15,.095,stone);layer(.854,h-.055,.055,dark);
-    contact(0,0,w,d,h);
+    if(roundBase){
+      // Follow McCovey’s oval rim above the low rectangular footing.
+      post(0,0,.84,h);
+      for(const i of pair){
+        post(i*.25,0,.807,h);
+        post(i*.49,0,.655,h);
+      }
+    }else contact(0,0,w,d,h);
     const z=d*.46;
     block(0,h*.53,z,.68,.435,.043,dark);
     block(0,h*.53,z+.023,.627,.383,.012,bronze);

@@ -824,7 +824,10 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
     case 'istanbul-1120852418':{
       surround(-.71,4.24);
       frame(0,0,-.71);
-      slab(0,0,6.832,6.832,.23,shade);
+      // Keep the lowest course seated across the slope inside the railings.
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*3.416,j*3.416))))-.12;
+      block(0,(.23+bottom)/2,0,6.832,.23-bottom,6.832,shade);
+      contact(0,0,6.832,6.832,.23);
       for(let j=0;j<4;j++){
         const w=6.385-j*.592;
         block(0,.23+.23*(j+.5),0,w,.23,w,j===2?aged:paleStone);

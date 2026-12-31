@@ -169,7 +169,7 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       D(0,0,1.89,1.42,.698,black,.68);
       for(let j=0;j<13;j++)D(0,0,3.31+j*.198,.198,.68*Math.sqrt(1-(j/13)**2),j%3?black:0x313337,.68*Math.sqrt(1-((j+1)/13)**2));
       for(const h of [.24,1.88,2.98,3.34,4.09])H(0,h,0,h>4?.647:.69,.021,steel,PI/2);
-      P(0,0,.72,5.9);
+      P(0,0,.82,5.9); // Include the flared granite foot on the downhill side.
       break;
     }
     case 'bohemia-loos': {
@@ -313,11 +313,12 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'bohemia-lamp': {
       D(0,0,-.12,.48,.74,grey,.69,8);
       for(let j=0;j<6;j++){
-       const r=.42-.034*j,h=.36+j*.54;
+       // Each upper edge shares the next course's narrower hexagon.
+       const r=.42-.034*j,h=.36+j*.54,top=(.42-.034*Math.min(j+1,5))*.69;
        for(let i=0;i<6;i++){
         const t=i*PI/3,p=(a,y,w)=>[sin(a)*w,y,cos(a)*w];
-        const a=p(t,h,r*.69),b=p(t+PI/3,h,r*.69),d=p(t+PI/6,h+.27,r),e=p(t-PI/6,h+.27,r),f=p(t,h+.54,r*.69);
-        F([a,b,d],chalk);F([a,d,e],grey);F([f,e,d],light);F([f,d,p(t+PI/3,h+.54,r*.69)],stone);
+        const a=p(t,h,r*.69),b=p(t+PI/3,h,r*.69),d=p(t+PI/6,h+.27,r),e=p(t-PI/6,h+.27,r),f=p(t,h+.54,top);
+        F([a,b,d],chalk);F([a,d,e],grey);F([f,e,d],light);F([f,d,p(t+PI/3,h+.54,top)],stone);
        }
       }
       D(0,0,3.6,.67,.19,0xffe7aa,.39,6);D(0,0,4.27,.33,.49,dark,.05,6);

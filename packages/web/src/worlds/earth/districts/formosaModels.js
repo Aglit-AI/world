@@ -95,7 +95,12 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'formosa-heavens': {
       ring(8,(a,i)=>{const x=3*C(a),z=3*S(a);
-      grid(22,8,(u,v)=>[x+.98*C(u*tau)*C(v*P/2),S(v*P/2),z+.98*S(u*tau)*C(v*P/2)],i%2?0xc69484:0xb9887b);
+      // Keep the eight dome profiles intact and close exposed rims on the slope.
+      grid(22,9,(u,v)=>{
+        const t=Math.max(0,(v*9-1)/8)*P/2,r=.98*C(t);
+        const px=x+r*C(u*tau),pz=z+r*S(u*tau);
+        return [px,v?S(t):Math.min(0,grade(px,pz))-.02,pz];
+      },i%2?0xc69484:0xb9887b);
       post(x,z,.98,1)});
       break;
     }
@@ -327,7 +332,10 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'formosa-idea': {
-      B(0,.25,0,3.2,.5,1.3,bronze);
+      // Extend the plinth downhill while keeping the crank and deck level.
+      const foot=Math.min(0,grade(-1.6,-.65),grade(1.6,-.65),
+        grade(-1.6,.65),grade(1.6,.65))-.02;
+      B(0,(.5+foot)/2,0,3.2,.5-foot,1.3,bronze);
       D(0,0,.5,2.84,.153,bronze);
       for(let i=0;i<6;i++)D(0,0,3.24+i*.087,.068,.33,steel);
       ring(16,a=>{const f=(y,r)=>[r*C(a),y,r*S(a)];
@@ -343,7 +351,11 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'formosa-gate': {
       for(let i=0;i<9;i++){const z=i*1.08-4.32,w=2.63+.27*C(i*.79),h=7.67-.83*S(i*P/8);
-      for(const k of pair){B(k*w,h/2,z,.42,h,.54,0x484745);
+      for(const k of pair){
+      // Seat each post on the downhill edge without tilting the lintel.
+      const a=k*w,foot=Math.min(0,grade(a-.21,z-.27),grade(a+.21,z-.27),
+        grade(a-.21,z+.27),grade(a+.21,z+.27))-.02;
+      B(a,(h+foot)/2,z,.42,h-foot,.54,0x484745);
       contact(k*w,z,.42,.54,h);
       B(k*w,h*.47,z+.28,.095,h*.84,.023,steel)}B(0,h,z,w*2+.42,.54,.54,0x5e5854);
       contact(0,z,w*2,.54,h+.27,0,h-.27)};

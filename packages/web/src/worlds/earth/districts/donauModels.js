@@ -638,10 +638,15 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
     }
     case 'donau-1849526053':{
       const t=-.719;
+      // Keep each chair level while its legs follow the sloping riverbank.
+      function leg(x,z,w,d,top){
+        const foot=grade(x,z)-.06;
+        block(x,(top+foot)/2,z,w,top-foot,d,steel);
+      }
       frame(0,0,t);
       for(let k of sides)for(let j of sides){
         const z=k*.548,x=j*.549;
-        block(x,6.182,z,.105,12.491,.105,steel);
+        leg(x,z,.105,.105,12.4275);
         block(x,12.375,0,.099,.107,1.173,aluminium);
         contact(x,z,.113,.113,12.384);
         if(k<0)block(x,13.623,z,.106,2.754,.106,steel);
@@ -650,13 +655,15 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
       block(0,14.94,-.553,1.194,.119,.104,steel);
       for(let k of sides)for(let j=0;j<4;j++){
         turn(t,k*(1.223+j%2*.998),j<2?-.692:.681);
-        block(0,.482,0,.491,.048,.475,aluminium);
-        block(0,.862,-.226,.497,.288,.036,steel);
+        const y=grade(0,0);
+        block(0,y+.482,0,.491,.048,.475,aluminium);
+        block(0,y+.862,-.226,.497,.288,.036,steel);
         for(let a of sides){
-          block(a*.214,.461,-.224,.039,1.071,.04,steel);
-          block(a*.214,.212,.221,.04,.529,.041,steel);
+          leg(a*.214,-.224,.039,.04,y+.9965);
+          leg(a*.214,.221,.04,.041,y+.4765);
         }
-        contact(0,0,.477,.473,.501);
+        contact(0,0,.491,.475,y+.506);
+        contact(0,-.226,.497,.036,y+1.006,0,y+.718);
       }
       break;
     }
@@ -1242,6 +1249,7 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       slab(0,0,3.647,2.932,.143,grey);
       pedestal([[.143,3.309,2.639,.183,marble],[.326,2.787,2.471,.214,tuff],[.54,2.606,2.229,1.881,marble],[2.421,2.752,2.343,.149,cream],[2.57,2.968,2.481,.145,white],[2.715,2.462,2.114,.116,shade]]);
+      contact(0,0,3.309,2.639,.326);
       contact(0,0,2.793,2.43,2.821);contact(0,0,1.888,1.826,5.241);
       glyphs('SCHUBERT',0,2.069,1.126,.173,slate);
       for(let k of [0,-1,1]){
@@ -1487,8 +1495,16 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
     case 'donau-309374238':{
       const t=-2.392,c='#55766a',d='#293e38';
       frame(0,0,t);
-      for(let j=0;j<3;j++)trim(-.084+.206*j,2.662-.153*j,4.334-.217*j,1.226-.171*j,.211,j===0?grey:shade);
-      contact(0,0,5.243,6.008,.561);contact(0,0,3.244,8.637,.561);
+      // Follow each tread separately so the lower steps stay climbable.
+      for(let j=0;j<3;j++){
+        const h=-.084+.206*j,w=2.662-.153*j,d=4.334-.217*j,cut=1.226-.171*j;
+        trim(h,w,d,cut,.211,j===0?grey:shade);
+        contact(0,0,2*w,2*(d-cut),h+.211);
+        contact(0,0,2*(w-cut),2*d,h+.211);
+        // Rotated squares fill the four chamfers without crossing their edges.
+        const edge=cut*Math.SQRT2;
+        for(const a of sides)for(const b of sides)contact(a*(w-cut),b*(d-cut),edge,edge,h+.211,PI/4);
+      }
       trim(.534,2.084,3.683,.813,.286,aged);
       loft([oct(.82,2.051,3.61,.843),oct(1.108,1.856,3.394,.755),oct(1.489,1.821,3.252,.733)],tuff);
       trim(1.489,1.644,3.143,.594,2.307,'#cfbdb0');

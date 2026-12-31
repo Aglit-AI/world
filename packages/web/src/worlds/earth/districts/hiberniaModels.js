@@ -24,7 +24,8 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     B(0,h/2,0,w,h-.16,d,c);
     B(0,h-.065,0,w*1.13,.13,d*1.13,c);
     B(0,h-.16,0,w*1.04,.065,d*1.04,slate);
-    contact(0,0,w*1.16,d*1.16,h);
+    const footprint=(id==='hibernia-mathew'||id==='hibernia-gray'||id==='hibernia-grattan')?1.2:1.16;
+    contact(0,0,w*footprint,d*footprint,h);
   }
   // Stacked elliptical sections [height, width and depth radii, lateral and forward drift].
   function carve(rows,c,n=12){

@@ -860,7 +860,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     rod([0,6.387,1.112],[0,5.921,1.614],.251,metal,.133);
     ball(0,5.923,1.616,.164,.143,.17,metal);
     for(const k of pair){
-      rod([k*.125,6.504,1.112],[k*.146,6.71,1.098],.064,metal,.015);
+      rod([k*.125,6.4,1.112],[k*.146,6.71,1.098],.064,metal,.015);
       ball(k*.196,6.294,1.312,.047,.04,.047,dark);
       rod([k*.16,5.922,1.587],[k*.212,6.377,1.161],.022,dark);
       rod([k*.16,5.922,1.587],[k*.259,6.086,.351],.019,dark);
@@ -1038,10 +1038,13 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       rod([a+.021,grade(a,0),.048],[a+.021,6.387,.048],.011,shine);
       post(a,0,.09,6.46);
     }
-    for(let i=0;i<26;i++){
-      const coil=j=>[.553*cos(j*PI/12),.619+.553*sin(j*PI/12),.009*(j-12)];
-      rod(coil(i),coil(i+1),.055,steel);
-    }
+    // Turn both ends of the spring into the upright, keeping the open loop.
+    const coil=j=>{
+      const t=Math.max(0,1-Math.min(j,26-j)/3);
+      return [.553*cos(j*PI/12)*(1-t)+.554*t,.619+.553*sin(j*PI/12),
+        .009*(j-12)*(1-t)+.034*Math.sign(j-12)*t];
+    };
+    for(let i=0;i<26;i++)rod(coil(i),coil(i+1),.055,steel);
     for(let i=0;i<14;i++){
       const cap=j=>[.546*cos(j*PI/14),6.395+.548*sin(j*PI/14),0];
       rod(cap(i),cap(i+1),.065,steel);
@@ -1497,7 +1500,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     limb([-.113,4.182,.011],[-.214,3.709,.067],[-.238,3.237,.091],.147,green,.54);
     limb([.126,4.178,0],[.128,3.724,.173],[.186,3.228,-.108],.166,patina,.5);
     for(const k of pair){
-      boot([k*.201,3.218,-k*.092],green);
+      boot([k*.201,3.208,-k*.092],green);
       rod([.167*k,4.838,.061],[.273*k,3.838,-.066],.104,patina,.13);
       rod([k*.079,4.804,.219],[k*.173,4.522,.197],.043,edge,.018);
     }
@@ -1513,7 +1516,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     rod([-.524,4.309,.482],[-.666,4.252,.478],.029,green,.009);
     limb([.175,4.771,.096],[.341,4.515,.077],[.23,4.589,.333],.13,patina);
     hand(.238,4.583,.333,edge);
-    rod([.249,3.15,.331],[.239,4.67,.333],.024,green);
+    rod([.249,3.135,.331],[.239,4.67,.333],.024,green);
     contact(0,0,2.25,1.86,5.32);
   }else if(id==='clyde-tannahill'){
     frame(0,0,1.96);

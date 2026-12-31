@@ -181,11 +181,15 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
       for(const p of [[-8.316,.217,.538],[7.842,.217,3.478],[2.683,.217,-6.51]]){
         const q=mix(p,hub,1.165);
         girder(p,q,.72,.86,red,lip);
-        block(p[0],.056,p[2],1.524,.371,1.549,joint);
+        // Keep the bolt plane level and seat the downhill corners in the forecourt.
+        const w=1.524,d=1.549;
+        let bottom=-.1295;
+        for(const e of sides)for(const k of sides)bottom=Math.min(bottom,grade(p[0]+e*w/2,p[2]+k*d/2)-.02);
+        block(p[0],(.2415+bottom)/2,p[2],w,.2415-bottom,d,joint);
         for(const e of sides)for(const k of sides)disk(p[0]+e*.538,p[2]+k*.541,.233,.108,.078,iron,.081,6);
         const crossbar=mix(p,hub,.428);
         beam(crossbar,[.274,21.067,.193],.031,iron,.029,6);
-        post(p[0],p[2],.889,.898);
+        contact(p[0],p[2],w,d,.2415);
         for(let j=0;j<4;j++){
           const foot=mix(p,hub,j*.075);
           post(foot[0],foot[2],.54,foot[1]+.53,foot[1]-.472);
@@ -400,7 +404,7 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
     case 'gre-267':{
       // Slotted slabs of pale pink aggregate with real circular apertures.
       // Alternating directions give the interlocking panels their depth.
-      const aggregate='#c8ab96';
+      const aggregate='#c8ab96',bevel=.012;
       for(const [a,z,t,h,w,r,y] of [[-.811,0,0,3.375,2.629,.721,2.296],[.473,.148,PI/2,2.327,3.527,.818,1.239],
         [1.161,-.691,0,2.639,1.744,.481,1.864],[-1.513,.543,PI/2,1.737,2.226,.442,.951]]){
         frame(a,z,.212+t);
@@ -408,8 +412,8 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         profile.moveTo(-w/2,-.137);profile.lineTo(-w/2,h);profile.lineTo(w/2,h);profile.lineTo(w/2,-.137);profile.closePath();
         const hole=new T.Path();
         hole.absarc(0,y,r,0,tau,false);profile.holes.push(hole);
-        shape(new T.ExtrudeGeometry(profile,{depth:.191,bevelEnabled:true,bevelSize:.012,bevelThickness:.015,bevelSegments:1,curveSegments:24}).translate(0,0,-.097),aggregate);
-        contact(0,0,w,.223,h);
+        shape(new T.ExtrudeGeometry(profile,{depth:.191,bevelEnabled:true,bevelSize:bevel,bevelThickness:.015,bevelSegments:1,curveSegments:24}).translate(0,0,-.097),aggregate);
+        contact(0,0,w+2*bevel,.223,h+bevel);
         for(const e of sides)hoop(0,y,e*.11,r+.014,.017,pink,0,0,44);
       }
       frame(0,0,.212);
@@ -441,12 +445,13 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         [5.049,.559,.449,.202],[5.786,.442,.387,.337],[6.167,.181,.241,.54]],lime,8,.074,.246);
       plate([[-.511,2.987,.195],[-.872,3.767,.238],[-.557,4.979,.323],[-.162,4.067,.454]],[0,0,-.673],cream,'#a69c86');
       plate([[.515,3.652,.273],[.752,3.462,.281],[1.218,4.348,.19],[.562,4.054,.29]],[0,0,-.484],lime,cream);
-      post(0,0,.765,6.16);
+      // Follow each carved lower profile so walkers can pass its shallow faces.
+      contact(0,0,1.38,1.10,6.167);
       frame(1.705,.856,.192);
       carve([[.135,.513,.426],[2.153,.517,.434],[2.514,.449,.39],[3.367,.462,.423],
         [4.328,.593,.391],[4.651,.341,.324],[4.771,.316,.349],[5.927,.427,.391],[6.169,.29,.324,-.087]],cream,8,.066,.173);
       for(let i=0;i<3;i++)bar([-.467,3.432+i*.21,.423],[.478,3.614+i*.21,.413],.036,.046,'#aa9b7c');
-      post(0,0,.613,6.17);
+      contact(0,0,1.07,.89,6.169);
       frame(0,-1.969,-.33);
       carve([[.133,.574,.503],[1.019,.607,.486],[2.913,.442,.411],[4.784,.471,.507],[5.147,.266,.294],
         [5.792,.386,.349],[6.161,.322,.287]],'#bcae93',9,.089,.391);
@@ -454,7 +459,7 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         plate([[.168*e,2.216,-.398],[.681*e,3.137,-.366],[.799*e,4.896,-.403],[.262*e,4.237,-.39]],[0,0,.39],lime,'#9a8872');
         for(let j=0;j<4;j++)bar([e*(.351+j*.032),3.196+j*.232,-.006],[.751*e,3.634+j*.281,-.006],.021,.02,cream);
       }
-      post(0,0,.655,6.158);frame();post(0,0,3.603,.163);break;
+      contact(0,0,1.26,1.02,6.161);frame();post(0,0,3.609,.166);break;
     }
     case 'gre-363':{
       // The wave is a solid, forward-curling stone. Each oblique cut interrupts

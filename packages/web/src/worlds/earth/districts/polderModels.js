@@ -4,7 +4,7 @@ import {sculpture} from './artGeometry.js';
 // Metric studies from BKOR descriptions and dimensions. Local +Z faces the
 // selected pavement. Rotation, depth, small details and plinths are estimates.
 export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
-  const {base,vertices,rgb,indices,frame,shape:addShape,contact:C,post:P,face:F,grid:G,block:B,
+  const {base,vertices,rgb,indices,frame,grade,shape:addShape,contact:C,post:P,face:F,grid:G,block:B,
     oval:oval,beam:L,disk:D,tube:Tub,hoop:H,path}=sculpture(x,z,ground,store,offset);
   const {sin,cos,PI,atan2,hypot}=Math, tau=2*PI, pair=[-1,1];
   const [ex,,ez]=work.pose[0],yaw=atan2(ex,ez);
@@ -167,7 +167,8 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     case 'polder-elevazione': {
       for(let j=0;j<4;j++){
         local(0,0,j*PI/2+.4);
-        L([2.38,0,0],[2.13,4.1,0],.15,wood,.08);
+        // Seat each leaning alder below its own grade while keeping the crown fixed.
+        L([2.38,grade(2.38,0)-.025,0],[2.13,4.1,0],.15,wood,.08);
         P(2.38,0,.18,4.1);
         Tub([[0,3,0],[.48,2.55,0],[1.7,2.21,.1],[2.29,2.33,0],[2.66,2.02,.07]],.125,dark);
         for(let k=0;k<4;k++){
@@ -258,7 +259,9 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(const s of pair){
         local(s*.96,0,-s*.24);
         const c=s>0?pink:blue;
-        B(0,.34,0,1.38,.56,1.28,c);
+        // Keep the seat level and extend the ceramic base to the low corner.
+        const bottom=Math.min(0,grade(-.69,-.64),grade(-.69,.64),grade(.69,-.64),grade(.69,.64))-.015;
+        B(0,(.62+bottom)/2,0,1.38,.62-bottom,1.28,c);
         O(0,.62,.1,.68,.16,.63,yellow);
         O(0,.94,-.5,.75,.56,.23,c);
         for(const j of pair){
@@ -482,7 +485,7 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'polder-scheepshoorn': {
-      D(0,0,0,.14,.45,slate);
+      D(0,0,-.025,.165,.45,slate);
       D(0,0,.14,1.32,.095,steel);D(0,0,1.24,.22,.134,slate);
       Tub([[0,1.2,0],[-.4,1.5,-.21],[-.42,1.67,-.52],[0,1.6,-.44]],.079,steel);
       G(40,20,(u,v)=>{

@@ -655,6 +655,7 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       portrait(0,2.998,0,.322);
       oval(0,2.886,.097,.121,.115,.116,deep);
       post(0,0,.436,2.813);
+      post(0,0,.14,3.172,2.813);
       break;
     }
     case 'chileno-ohiggins':{
@@ -675,6 +676,7 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const j of pair)oval(.133*j,3.122,-.051,.066,.121,.109,deep);
       beam([.286,2.183,0],[.395,1.234,-.261],.027,shine);
       post(0,0,.457,2.966);
+      post(0,0,.14,3.262,2.966);
       break;
     }
     case 'chileno-libertad':{
@@ -873,7 +875,12 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'chileno-valdivia':{
-      pad(4.57,1.04,1.89,0x926851);
+      // Bury the downhill corner and keep the projecting cap walkable.
+      const foot=Math.min(-.18,grade(-2.285,-.945)-.06,grade(-2.285,.945)-.06,
+        grade(2.285,-.945)-.06,grade(2.285,.945)-.06);
+      block(0,(1.04+foot)/2,0,4.57,1.04-foot,1.89,0x926851);
+      contact(0,0,4.57,1.89,1.04);
+      contact(0,0,4.63,1.96,1.165,0,1.035);
       block(0,1.1,0,4.63,.13,1.96,deep);
       oval(-.25,3.04,0,1.58,.718,.617,bronze);
       oval(-1.27,3.12,0,.77,.752,.641,bronze);
@@ -907,6 +914,11 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       oval(-.24,5.492,.054,.245,.195,.263,shine);
       oval(-.251,5.623,.051,.306,.201,.049,deep);
       for(const j of pair)post(1.26*j,0,.628,3.41);
+      // Leave the space below the belly clear between the legs.
+      contact(0,0,1.68,1.08,3.75,0,2.36);
+      post(-.24,.05,.32,4.98,3.75);
+      post(-.24,.05,.21,5.68,4.98);
+      contact(-.251,.051,.46,.08,5.824,0,5.65);
       break;
     }
     case 'chileno-san-martin':{

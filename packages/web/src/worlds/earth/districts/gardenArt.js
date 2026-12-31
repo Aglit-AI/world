@@ -157,7 +157,9 @@ export const gardenArt={
     fact:"One frog seems to be swallowing another. In Claude Torricini’s drinking fountain the little frog sitting inside the larger mouth is the spout. The curved granite seats around them give this tiny performance an audience.",
     source:"https://www.parisladefense.com/fr/territoire/oeuvres-art/fontaine-boire",
     center:[48.888821,2.247145],view:[48.8888007,2.24716221],pitch:0.307,
-    model:'garden',radius:3.64,clearance:0,pose:[[1.9,1.32,3.05],[0,0.73,0],35]
+    model:'garden',radius:3.64,clearance:0,pose:[[1.9,1.32,3.05],[0,0.73,0],35],
+    // Way 186981691 also maps the frog as a building. Replace its shell at the plinth.
+    buildingFootprint:[1.88,1.88,0]
   },
   // OpenStreetMap way/186981693
   'pld-pouce':{
