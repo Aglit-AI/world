@@ -386,11 +386,11 @@ function gatePassage(g){
         const length=Math.hypot(d[0]-a[0],d[1]-a[1]);
         const dx=(d[0]-a[0])/length,dz=(d[1]-a[1])/length;
         const p=(t,y,out)=>[a[0]+dx*t+dz*out,y,a[1]+dz*t-dx*out];
-        function timber(start,end,low,high,out,colour,back=0){
+        function timber(start,end,low,high,out,colour,back=0,cap=true){
           const A=p(start,high,out),B=p(end,high,out),C=p(end,low,out),D=p(start,low,out);
           const E=p(start,high,back),F=p(end,high,back),G=p(end,low,back),H=p(start,low,back);
           quad(A,B,C,D,colour);
-          quad(E,F,B,A,'#573822');
+          if(cap)quad(E,F,B,A,'#573822');
           quad(D,C,G,H,'#39251c');
           quad(E,A,D,H,'#593820');
           quad(B,F,G,C,'#593820');
@@ -399,13 +399,28 @@ function gatePassage(g){
         // iron straps inferred from the castle gate photographs.
         const jamb=(length-3.3)/2;
         for(const start of [jamb-.32,length-jamb]){
-          timber(start,start+.32,base+.32,beam,.15,'#805134');
+          timber(start,start+.32,base+.32,beam,.15,'#805134',0,false);
           timber(start,start+.32,base-.24,base+.32,.18,'#817769');
           for(const y of [base+.53,beam-.38]){
             timber(start,start+.32,y,y+.12,.17,'#302e30',.15);
             for(const x of [start+.075,start+.245])
               timber(x-.022,x+.022,y+.038,y+.082,.19,'#686264',.17);
           }
+        }
+        // Seat the projecting lintel on both jambs. Only the clear span
+        // needs a soffit, flush with the existing passage ceiling.
+        const left=jamb-.32,right=length-left,high=beam+.34;
+        const A=p(left,high,.15),B=p(right,high,.15),C=p(right,beam,.15),D=p(left,beam,.15);
+        quad(A,B,C,D,'#70452d');
+        quad(p(left,high,0),p(right,high,0),B,A,'#89593b');
+        quad(p(left,high,0),A,D,p(left,beam,0),'#523523');
+        quad(B,p(right,high,0),p(right,beam,0),C,'#523523');
+        quad(p(jamb,beam,.15),p(length-jamb,beam,.15),
+          p(length-jamb,beam,0),p(jamb,beam,0),'#38261c');
+        for(const t of [jamb-.16,length-jamb+.16]){
+          timber(t-.09,t+.09,beam+.02,high-.02,.17,'#373434',.15);
+          for(const y of [beam+.09,beam+.25])
+            timber(t-.024,t+.024,y-.024,y+.024,.19,'#736c66',.17);
         }
         timber(.08,length-.08,beam+.38,beam+.51,.09,'#623d27');
         for(let k=0;k<9;k++){
