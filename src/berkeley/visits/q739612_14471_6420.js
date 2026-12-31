@@ -18,6 +18,7 @@ export function apply(data,frame,key,i,j){
       // OSM 300077881 has no use or entrance tags. Infer tiles from the gate.
       if(annex){
         g.campusArt={id:'w300077881',detailTier:3,streetEdges:new Set(),
+          drawElevation:boothFront,
           roof(b,cap,kit){
             const {height}=tiledGable(b,cap,kit,1.713,1.54,2.06);
             return {clipped:true,height};
@@ -217,13 +218,15 @@ function boothEntry(b,i){
 
 function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
   const park=b.campusArt?.id==='w300077896';
-  if((park?l<2:Math.max(Math.abs(x-u),Math.abs(v-z))<=5)||top-base<3.4||b.mappedEntry||b.outlets?.length||
+  const annex=b.campusArt?.id==='w300077881';
+  if(((park||annex)?l<2:Math.max(Math.abs(x-u),Math.abs(v-z))<=5)||top-base<3.4||b.mappedEntry||b.outlets?.length||
      b.physicsDoors?.length||b.doors?.length)return false;
   const dx=(u-x)/l,dz=(v-z)/l;
   const at=(t,y,p)=>[x+t*dx+p*dz,y,z+t*dz-p*dx];
   const paint=(a,c,lo,hi,p,color)=>quad(at(a,hi,p),at(c,hi,p),at(c,lo,p),at(a,lo,p),color);
   const wood='#412e25',sill=base+1.04,head=base+2.38;
-  const entry=boothEntry(b,i);
+  // No surveyed opening on the small annex. Leave contacts to the district.
+  const entry=annex?null:boothEntry(b,i);
   const panel=(a,c,lo,hi,p,color)=>{
     if(!entry||lo>=head||c<=entry.left||a>=entry.right)return paint(a,c,lo,hi,p,color);
     if(a<entry.left)paint(a,entry.left,lo,hi,p,color);
