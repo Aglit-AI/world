@@ -166,7 +166,11 @@ function entryRecess(h,X,Z){
     for(const t of [left-postWidth/2,right+postWidth/2])
       box(edge(t)+.04,base+1.3,t,.19,2.8,postWidth,0,'#513829');
     box((l+r)/2,lintel,z,.29,.21,2.65,0,'#30231f');
-    for(let k=-4;k<=4;k++)box(back+.03,base+1.28,z+k*.24,.06,2.56,.04,0,'#765642');
+    // Seat the rear battens between continuous rails within their original depth.
+    const railHeight=.09,span=lintel-base-2*railHeight;
+    for(const y of [base+railHeight/2,lintel-railHeight/2])
+      box(back+.03,y,z,.06,railHeight,right-left,0,'#62432e');
+    for(let k=-4;k<=4;k++)box(back+.03,base+railHeight+span/2,z+k*.24,.06,span,.04,0,'#765642');
     return true;
   }
   return {contact,draw};
