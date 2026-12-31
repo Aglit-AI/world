@@ -13,8 +13,17 @@ export function apply(data,frame,key,i,j){
     // Retain the mapped ground shell, its contacts and any existing door spans.
     h.height=4.2;
     h.colour='#746e63';
-    h.campusArt={id:'w300077872',detailTier:3,streetEdges:new Set(),drawElevation:stonework,
-      roof(b,cap,kit){return keep(X,Z,cap,kit)}};
+    const porch=entryRecess(h,X,Z);
+    h.campusArt={id:'w300077872',detailTier:3,streetEdges:new Set(),
+      splitContact:porch?.contact,
+      drawElevation(b,kit){
+        return porch?.draw(b,kit)||stonework(b,kit);
+      },
+      roof(b,cap,kit){
+        const profile=keep(X,Z,cap,kit);
+        if(porch)approach(X,Z,cap-h.height,kit);
+        return profile;
+      }};
     return;
   }
 }
@@ -53,6 +62,81 @@ function stonework(b,{i,x,z,u,v,l,base,top,quad}){
     }
   }
   return true;
+}
+
+// Match the surveyed connector only. Move the same boundary inward at
+// the sheltered landing, keeping the remainder of the keep enclosed.
+function entryRecess(h,X,Z){
+  const ring=h.rim[0],z=Z-13.8;
+  const i=ring.findIndex(([x,a],k)=>{
+    const [u,b]=ring[(k+1)%ring.length];
+    return Math.abs(x-X+1)<.25&&Math.abs(u-X+1)<.25&&a<z-2&&b>z+2;
+  });
+  if(i<0||h.outlets?.length||h.doors?.length||h.physicsDoors?.length)return;
+  const [x,a]=ring[i],[u,b]=ring[(i+1)%ring.length];
+  const edge=t=>x+(u-x)*(t-a)/(b-a);
+  const left=z-1.13,right=z+1.13,back=X-2.8;
+  const path=[[x,a],[edge(left),left],[back,left],[back,right],[edge(right),right],[u,b]];
+  function occupied(building){
+    return building.physicsDoors?.length||building.outlets?.some(o=>o.front?.i===i)||
+      building.mappedEntry||building.doors?.some(d=>!Number.isFinite(d.x+d.z)||
+        Math.abs(d.x-edge(d.z))<.35&&d.z>=a&&d.z<=b);
+  }
+  function contact(n,wall){
+    if(n!==i||occupied(h))return false;
+    for(let j=1;j<path.length;j++)wall(...path[j-1],...path[j]);
+    return true;
+  }
+  function draw(building,kit){
+    if(kit.i!==i||occupied(building))return false;
+    const {base,top,quad,box}=kit;
+    const lintel=base+2.65;
+    for(let j=1;j<path.length;j++){
+      const [x,z]=path[j-1],[u,v]=path[j];
+      if(j===1||j===5){
+        stonework({...building,entryEdge:-1},{...kit,x,z,u,v,l:Math.hypot(u-x,v-z)});
+      }else quad([x,lintel,z],[u,lintel,v],[u,base-9,v],[x,base-9,z],j===3?'#39291f':'#5e4837');
+    }
+    const l=edge(left),r=edge(right);
+    quad([l,top,left],[r,top,right],[r,lintel,right],[l,lintel,left],'#514135');
+    quad([l,lintel,left],[r,lintel,right],[back,lintel,right],[back,lintel,left],'#332720');
+    for(const t of [left,right])box(edge(t)+.04,base+1.3,t,.19,2.8,.16,0,'#513829');
+    box((l+r)/2,lintel,z,.29,.21,2.65,0,'#30231f');
+    for(let k=-4;k<=4;k++)box(back+.03,base+1.28,z+k*.24,.06,2.56,.04,0,'#765642');
+    return true;
+  }
+  return {contact,draw};
+}
+
+// The east pedestrian way (OSM 686828794) reaches the narrow passage
+// between the keeps. Suspend the timber shelter above its centreline.
+function approach(X,Z,floor,{box,quad,tri}){
+  const z=Z-13.8,wall=X-1.04,end=X+3.6,half=1.65;
+  const timber='#543829',edge='#342a27',plaster='#dbcfb2';
+  const point=(x,t,h=0)=>[x,floor+3.94-.48*Math.abs(t)+h,z+t];
+  const beam=(a,b,t,y,w,h,c)=>box((a+b)/2,floor+y,z+t,b-a,h,w,0,c);
+  for(const s of [-1,1]){
+    const t=s*half;
+    const panel=(a,b,c,d,color)=>s>0?quad(a,b,c,d,color):quad(d,c,b,a,color);
+    panel(point(wall,t),point(end,t),point(end,0),point(wall,0),'#775844');
+    panel(point(wall,0,-.12),point(end,0,-.12),point(end,t,-.12),point(wall,t,-.12),edge);
+    for(let i=1;i<7;i++){
+      const p=t*i/7;
+      beam(wall,end,p,3.94-.48*Math.abs(p),.055,.065,'#99785a');
+    }
+    beam(wall,end,t,3.075,.14,.19,edge);
+    beam(wall,end-.16,s*1.25,3.02,.18,.23,timber);
+    const bar=[point(end,t,.07),point(end,0,.07),point(end,0,-.16),point(end,t,-.16)];
+    if(s>0)bar.reverse();
+    quad(...bar,timber);
+    // Short corbels flank the route without planting columns in the path.
+    for(let j=0;j<3;j++)beam(wall,wall+.48+j*.32,s*1.25,2.53+j*.15,.24,.15,timber);
+  }
+  const front=end-.22;
+  tri([front,floor+3,z+half],[front,floor+3,z-half],point(front,0,-.1),plaster);
+  box(front,floor+3,z,.19,.19,3.18,0,edge);
+  box(front+.04,floor+3.41,z,.16,.8,.17,0,timber);
+  beam(wall,end+.14,0,3.98,.2,.17,edge);
 }
 
 function keep(X,Z,base,{box,quad,tri}){
