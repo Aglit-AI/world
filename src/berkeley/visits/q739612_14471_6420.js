@@ -17,7 +17,7 @@ export function apply(data,frame,key,i,j){
     h.campusArt={id:'w300077872',detailTier:3,streetEdges:new Set(),
       splitContact:porch?.contact,
       drawElevation(b,kit){
-        return porch?.draw(b,kit)||stonework(b,kit);
+        return porch?.draw(b,kit)||stonework(b,kit,X,Z);
       },
       roof(b,cap,kit){
         const profile=keep(X,Z,cap,kit);
@@ -31,7 +31,7 @@ export function apply(data,frame,key,i,j){
 // Irregular granite courses beneath the timber frame. Keep the district's
 // subsurface skirt and leave all doorway spans to its original wall builder.
 const granite=['#8c8171','#a19886','#786f65','#918b80','#b2a38e','#857e76'];
-function stonework(b,{i,x,z,u,v,l,base,top,quad}){
+function stonework(b,{i,x,z,u,v,l,base,top,quad},X,Z){
   if(i===b.entryEdge||b.outlets?.some(o=>o.front?.i===i)||b.physicsDoors?.length||
      b.mappedEntry||l<.65||!(top>base))return false;
   if(b.doors?.some(door=>{
@@ -60,6 +60,18 @@ function stonework(b,{i,x,z,u,v,l,base,top,quad}){
       const d=at(joint(k+1,0)-.013,lo,relief+.012),e=at(joint(k,0)+.013,lo,relief+.012);
       face(a,c,d,e,granite[tone]);
     }
+  }
+  // White lower wall below the moon-viewing gallery. Stop at the turret
+  // junction on the long south edge, following the mapped wall tangent.
+  const start=Math.max(x,u)-X;
+  if(start>18&&start<19&&Math.min(z,v)-Z>4.5&&Math.max(z,v)-Z<12.1){
+    const end=dx<-.9?Math.min(l,(x-X-12.85)/-dx):l;
+    const strip=(a,b,lo,hi,p,c)=>face(at(a,hi,p),at(b,hi,p),at(b,lo,p),at(a,lo,p),c);
+    const sill=base+(top-base)*3/7;
+    strip(0,end,sill,top,.085,'#eee9dc');
+    strip(0,end,sill-.08,sill+.14,.115,'#393537');
+    strip(0,end,top-.24,top,.12,'#442f28');
+    for(const t of [0,end-.15])strip(t,t+.15,sill+.14,top-.24,.1,'#534137');
   }
   return true;
 }
