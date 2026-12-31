@@ -13,11 +13,20 @@ const outline=[[1882,3956],[1845,4042],[1781,4007],[1782,4005],[1775,4004],
   [1857,3943],[1858,3941],[1882,3952]]
 
 function stock(h){
-  return h.height===5 && h.rim?.length===1 && !preserved(h) &&
+  // OpenFreeMap uses 5 for an unknown height. estimateHeights can
+  // replace it before visits run. Accept only its ordinary floor formula.
+  const estimated=Number.isInteger(h.estimate)&&h.estimate>=1&&h.estimate<=6&&
+    Math.abs(h.height-(3.2*h.estimate+.85))<1e-6
+  return h.unknown===true && !h.levels && (h.height===5||estimated) &&
+    h.pitched===(h.height<16) && h.rim?.length===1 && !preserved(h) &&
     !(h.claimed||h.owner||h.reserved||h.authored||h.edited||h.model||
       h.draw||h.campusArt||h.profile||h.reviewedShell||h.structureKind||
       h.lift||h.part||h.hidden||h.tiered||h.stepped||h.heritage||h.plan||
-      h.roofPhoto||h.roofEvidence||h.roofHeight||h.pitched||h.pitchedRoof||
+      h.roofPhoto||h.roofEvidence||h.roofHeight||h.pitchedRoof||
+      h.measured||h.surveyHeight||h.houseDistrict||h.inferred||h.partSlope||
+      h.metadata?.roofShape||h.metadata?.roofMaterial||h.metadata?.['roof:shape']||
+      h.metadata?.['roof:height']||h.metadata?.['roof:material']||h.tile||
+      h.roofBudget||h.ridges?.length||h.plateau||h.east||h.styleInfo?.mode||
       h.shape||h.styleInfo?.spec||h.metadata?.historic||h.mountedFloor||
       h.fittings?.length||(h.detailTier??4)<=3||(h.coverageTier??4)<=3)
 }
@@ -46,7 +55,18 @@ export function apply(data,frame,key,i,j){
   cell.sites.push({id,kind:'monument',detailTier:3,x:h.x,z:h.z,
     draw(site,ground,kit){
       if(!cell.houses.includes(h)||!matches(h))return
-      const eave=h.eave??((h.base??ground(h.x,h.z))+h.height)
+      // Visits draw before footprint() builds a separate shell. Mirror its
+      // support grade and district.js roof reserve for this 532 m² wing.
+      const datum=h.anchor||h
+      let grade=ground(datum.x,datum.z)
+      for(const [x,z] of datum.supportPoints||[]){
+        const y=ground(x,z)
+        if(Number.isFinite(y))grade=Math.max(grade,y)
+      }
+      const deck=['urban','brick','limestone','rowhouse','glass','masonry'].includes(h.design)||
+        (!h.design&&(h.height>17||['museum','library','school'].includes(h.kind)))
+      const rise=deck?0:Math.min(h.height-2.9,3,h.height*.23,Math.sqrt(h.size)*.16)
+      const eave=h.eave??(grade+h.height-rise)
       if(Number.isFinite(eave))gable(points[8],points[9],eave,kit)
     }})
 }
@@ -58,12 +78,16 @@ function gable([x,z],[a,b],top,{box,quad,tri,parent}){
   const yaw=-Math.atan2(s,c)
   const brick='#a45e48', stone='#d7c4a4', slate='#465457', iron='#35444a'
   function pt(u,y,v){
+    // The generated 6.09 m wing reaches past edge 8. Project the front
+    // beyond its apron and keep the return embedded in the existing slope.
+    if(project)v-=.9
     u+=length*.52
     return [x+c*u-s*v,top+y,z+s*u+c*v]
   }
   function block(u,y,v,w,h,d,t,role){
     box(...pt(u,y,v),w,h,d,yaw,t,role)
   }
+  let project=false
   const mid=-length*.02
   block(mid,-.07,-.06,length,.14,.2,stone)
   block(mid,.045,-.08,length,.09,.26,slate)
@@ -74,6 +98,8 @@ function gable([x,z],[a,b],top,{box,quad,tri,parent}){
     block(end/2+side,.35,.06,span,.07,.4,slate)
     for(let k=0;k<9;k++)block(side*(2.1+k*(span-.2)/8),.19,-.09,.14,.18,.15,stone)
   }
+  project=true
+  block(0,.03,.45,3.84,.16,1.2,stone)
   const rear=2.7, half=1.9, shoulder=1.85, peak=4.1
   block(0,.19,.01,3.8,.38,.32,brick)
   block(0,.39,-.04,3.88,.1,.46,stone)
