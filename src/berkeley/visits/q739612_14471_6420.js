@@ -7,13 +7,16 @@ export function apply(data,frame,key,i,j){
   const [X,Z]=frame.position(36.2386,137.9689);
   // Kōrai Gate, OSM way 300077894. Follow pedestrian passage 686828772.
   for(const cell of data.cells.values())for(const g of cell.houses){
-    // Booth beside pedestrian way 624348266. Keep existing access and roof.
+    // Booth beside pedestrian way 624348266. Keep existing access and explicit roof geometry.
     if(Math.hypot(g.x-X-89.67,g.z-Z-48.41)<.55&&Math.abs(g.size-33.41)<1&&
        g.rim.length===1&&g.rim[0].length===4&&!preserved(g)&&g.detailTier!==2&&
        g.coverageTier!==2&&!g.authored&&!g.claimed&&!g.model&&!g.profile&&!g.campusArt&&
        !g.part&&!g.lift&&!g.edited&&!g.reviewedShell&&!g.plan&&!g.owner&&!g.reserved&&
        !g.mappedEntry&&!g.doors?.length&&!g.measured&&!g.heritage&&!g.styleInfo){
       g.campusArt={id:'w300077890',detailTier:3,streetEdges:new Set(),drawElevation:boothFront};
+      // Inferred tiled gable parallel to the south wall, clear of the gate.
+      if(g.pitched&&!g.shape&&!g.roofHeight&&!g.pitchedRoof&&!g.roof&&!g.fittings)
+        g.campusArt.roof=(b,cap,kit)=>tiledGable(b,cap,kit,.022,3.58);
       continue;
     }
     if(Math.hypot(g.x-X-91,g.z-Z-59.37)>.65||Math.abs(g.size-18.33)>1||
@@ -260,8 +263,12 @@ function gatePassage(g){
   };
 }
 
-function gateRoof(g,cap,{quad,tri}){
-  const c=Math.cos(.176),s=Math.sin(.176),a=3.45,b=2.18;
+function gateRoof(g,cap,kit){
+  return tiledGable(g,cap,kit,.176,2.18);
+}
+
+function tiledGable(g,cap,{quad,tri},angle,b){
+  const c=Math.cos(angle),s=Math.sin(angle),a=3.45;
   const p=(u,v,h)=>[g.x+c*u-s*v,cap+h,g.z+s*u+c*v];
   const high=v=>.24+1.14*(1-Math.abs(v)/b);
   for(const sign of [-1,1]){
@@ -289,7 +296,7 @@ function gateRoof(g,cap,{quad,tri}){
   return {clipped:true,contactBounds:{underside:cap,top:cap+1.56},
     height(x,z){
       const u=c*(x-g.x)+s*(z-g.z),v=Math.abs(c*(z-g.z)-s*(x-g.x));
-      return cap+(Math.abs(u)<=a&&v<=b?Math.max(high(v),1.56-2.16*v):0);
+      return cap+(Math.abs(u)<=a&&v<=b?Math.max(high(v),1.56-(1.56-high(.11))*v/.11):0);
     }};
 }
 
