@@ -213,7 +213,7 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'toronto-highlanders':{
-      foot(0,0,5,4,.32,grey);B(0,.55,0,4.2,.5,3.45,stone);
+      foot(0,0,5,4,.32,grey);B(0,.55,0,4.2,.5,3.45,stone);C(0,0,4.2,3.45,.8);
       taper(.8,8.5,1.56,1.32,.94,.9,pale);C(0,0,3.13,2.7,9);
       for(let j=-1;j<=1;j++)for(const s of sides){
        B(.68*j,9,s*.91,.39,2.36-abs(j)*.51,.38,stone);
@@ -613,9 +613,12 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'toronto-model-home':{
       const paint=0xeeeeed;
       for(const a of [-2.5,-.64,.78,2.5]){
-       foot(a,-1.5,.095,.114,.12,paint);B(a,1.48,-1.5,.076,3,.087,paint);
+       foot(a,-1.5,.095,.114,.12,paint);B(a,1.48,-1.5,.076,3,.087,paint);C(a,-1.5,.076,.087,2.98);
       }
-      B(0,2.91,-1.5,5.1,.13,.12,paint);C(0,-1.5,5.1,.15,3);
+      B(0,2.91,-1.5,5.1,.13,.12,paint);
+      // Only the left bay is filled with shelves. Keep both open bays clear below the beam.
+      C(0,-1.5,5.1,.12,2.975,0,2.845);
+      C(-1.56,-1.5,1.93,.37,2.49);
       for(let j=0;j<4;j++){
        const y=.48+j*.56;
        B(-1.56,y,-1.5,1.93,.057,.37,paint);

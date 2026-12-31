@@ -70,6 +70,11 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         beam(spine(.46),net(a/tau,.15),.11,iron);
         disk(X,Z,grade(X,Z)-.15,.28,.53,iron);
         post(X,Z,.45,3);
+        // The legs sweep inward by about 1.2 m at walking head height.
+        for(const t of [1.5/22,3/22]){
+          const [u,y,v]=spine(t);
+          post(u,v,.41,y+.55);
+        }
       }
       for(let j=0;j<36;j++)tube(path(16,t=>net(j/36,t*16/15)),.047,j%4?silver:bright,false,6,20);
       for(let j=0;j<=16;j++)tube(path(48,u=>net(u,j/16)),(j===16||j===0) ? .13 : .038,j%3?bright:silver,true,6,72);
@@ -213,6 +218,8 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
       const rock='#a6a099',red='#825848';
       for(const [y,h,w,ink] of [[-.24,.44,4.1,slate],[.2,.24,3.68,rock],[.44,.24,3.15,'#81796f'],[.68,.25,2.73,rock],[.93,1.63,2.17,'#bcb2a8'],[2.56,.14,2.39,red],[2.7,.12,2.51,rock],[2.82,.25,2.16,red],[3.07,.25,1.91,rock],[3.32,.22,1.48,'#756c63']]){
         block(0,y+h*.5,0,w,h,w,ink);
+        // Support the four granite steps outside the central shaft contact.
+        if(w>2.65)contact(0,0,w,w,y+h);
       }
       for(let j=0;j<4;j++){
         frame(0,0,j*PI*.5);
@@ -322,6 +329,7 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
       const hues=['#258ec0','#db5163','#f3b635','#76ae99','#f2783f'];
       const center=7.4,r=5.67,axles=[];
       disk(0,0,-.37,.61,1.43,slate,1.38);
+      post(0,0,1.38,.24); // Walkable top of the tapered plinth.
       for(let side of [-1,1]){
         beam([side*.65,.2,0],[side*1.5,2.12,0],.28,silver,.17);
         hoop(0,center,.12*side,r,.12,silver);

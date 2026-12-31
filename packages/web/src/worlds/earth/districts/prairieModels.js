@@ -63,7 +63,10 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         const floor=g.grade(0,0);
         // One solid per footprint. Independent datum at each end.
         C(0,0,6.64,4.52,floor+16);
-        B(0,floor+.12,0,6.64,.24,4.52,0x283742);
+        // Seat the downhill edge without moving the cap or contact volume.
+        const foot=Math.min(floor,g.grade(-3.32,-2.26),g.grade(3.32,-2.26),
+          g.grade(-3.32,2.26),g.grade(3.32,2.26));
+        B(0,(foot+floor+.24)/2,0,6.64,floor+.24-foot,4.52,0x283742);
         B(0,floor+15.94,0,6.62,.12,4.5,0x5a8891);
         for(let side=0;side<4;side++){
           const w=side%2?4.52:6.64,d=side%2?3.32:2.26;
@@ -154,7 +157,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-interior':{
-      D(0,0,0,.18,1,stone);
+      // Seat the downhill rim without tilting the top of the plinth.
+      let bottom=0;
+      radial(8,t=>{bottom=Math.min(bottom,g.grade(c(t),s(t)));});
+      if(bottom<0)bottom-=.01;
+      D(0,0,bottom,.18-bottom,1,stone);
       G(36,32,(u,v)=>{
         const r=.24+.59*Math.exp(-55*(v-.17)**2)+.26*Math.exp(-64*(v-.72)**2);
         return [.28*s(8*v)+r*c(tau*u),.18+2.79*v+.09*s(tau*u),.51*r*s(tau*u)+.14*c(7*v)];
@@ -166,7 +173,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-reading':{
       for(const j of [-1,1]){
-        const pt=(u,v,b)=>[j*(.86+4.6-(4.6-.56*v+b)*c(u)),v*5.1816,4.8*s(u)];
+        const pt=(u,v,b)=>{
+          const a=j*(.86+4.6-(4.6-.56*v+b)*c(u)),depth=4.8*s(u);
+          // Extend only the downhill foot of each steel face into the grade.
+          return [a,v?v*5.1816:Math.min(0,g.grade(a,depth)-.01),depth];
+        };
         for(const b of [0,.07])G(32,5,(u,v)=>pt(2*u-1,v,b),b?0x88412d:0x713a29);
         G(32,1,(u,v)=>pt(2*u-1,1,v*.07),0x9d5840);
         for(let i=0;i<16;i++){

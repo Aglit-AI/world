@@ -1,4 +1,4 @@
-import {box as solid} from '../../../mechanics/climb/solids.js';
+import {box as solid,round} from '../../../mechanics/climb/solids.js';
 
 // Original faceted studies. Local metres, +z south. The park axis tilts east of north.
 export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
@@ -398,7 +398,12 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       }
       rod([0,1.65,.79],[0,1.65,2.6],.11,'#6b482f');
       for(const b of [1.04,2.33])rod([0,1.65,b],[0,3.58,b],.024,dark);
-      wall(0,0,5,5,.37);wall(0,0,1.43,1.43,3.53,.98);wall(0,1.67,.26,1.9,1.78,1.51);
+      wall(0,0,5,5,.37);
+      // The suspended bell and striker meet the walker above the step probe.
+      if(store)for(const [dz,w,d,top,low] of [[0,1.43,1.43,3.53,.98],[1.67,.26,1.9,1.78,1.51]]){
+        const y=offset.y+base;
+        store.add({...solid(offset.x+x,offset.z+z+dz,w/2,d/2,0,y+low,y+top,'wall'),crossbar:true});
+      }
       wall(0,0,4.9,4.9,4.76,3.54);return;
     }
     case 'eastasia-clock':{
@@ -412,14 +417,21 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
           path.push([r*sin(a),.5+j*.96,r*cos(a)]);
         }
         line(path,.19,'#919d9a',8);
-        oval(0,18.5,1.12,1.04,1.04,.11,light,24);
+        // The dial must clear the spherical housing at its centre.
+        rod([0,18.5,1.06],[0,18.5,1.51],1.04,light,1.04,24);
         for(let j=0;j<12;j++){
           const a=j*PI/6;
-          rod([.81*sin(a),18.5+.81*cos(a),1.24],[.96*sin(a),18.5+.96*cos(a),1.24],.027,ink);
+          rod([.81*sin(a),18.5+.81*cos(a),1.53],[.96*sin(a),18.5+.96*cos(a),1.53],.027,ink);
         }
-        for(const [a,l] of [[8.25*PI/6,.55],[PI/2,.8]])rod([0,18.5,1.26],[l*sin(a),18.5+l*cos(a),1.26],.042,ink);
+        for(const [a,l] of [[8.25*PI/6,.55],[PI/2,.8]])rod([0,18.5,1.55],[l*sin(a),18.5+l*cos(a),1.55],.042,ink);
       }
-      yaw=0;wall(0,0,2.8,2.8,.56);wall(0,0,2.3,2.3,17.4);wall(0,0,2.87,2.87,20,17.1);return;
+      if(store){
+        const u=offset.x+x,v=offset.z+z,h=offset.y+base;
+        store.add(round(u,v,1.45,-Infinity,h+.56));
+        store.add(round(u,v,1.22,h+.5,h+17.8));
+        store.add(round(u,v,1.84,h+17,h+20));
+      }
+      return;
     }
     case 'eastasia-pledge':{
       turn(0,0,0,[[0,1.52],[.19,1.52],[.27,1.44],[.27,0]],'#494c50',32);

@@ -98,7 +98,7 @@ export const euroArt={
     source:"https://www.sculptureinternationalrotterdam.nl/en/collection/the-destroyed-city/",
     hint:"Find the raised hands beside the Maritime Museum.",
     fact:"Ossip Zadkine tore the heart out of his bronze figure. The patch of sky between its ribs stands for the city centre Rotterdam lost to bombing.",
-    center:[51.9173356,4.4836651],view:[51.91731,4.48361],pitch:-0.45,width:3.2,height:7.6,radius:1.6,clearance:0,
+    center:[51.9176368,4.4830665],view:[51.91761,4.483015],pitch:-0.45,width:3.2,height:7.6,radius:1.6,clearance:0,
     pose:[[-5,2,13],[0,3.8,0],45]
   },
   // SIR pin and 2.4 × 6.5 m. Estimated braid pitch and end binding.
@@ -110,7 +110,7 @@ export const euroArt={
     source:"https://www.sculptureinternationalrotterdam.nl/en/collection/the-plait/",
     hint:"Follow the sculpture terrace beside the Westersingel canal.",
     fact:"Kalliopi Lemos cut a braid free and stood it upright. This steel lock of hair, taller than a giraffe, was unveiled on International Women’s Day.",
-    center:[51.9188421,4.4715841],view:[51.918891,4.47159],pitch:-0.31,width:2.4,height:6.5,radius:1.2,clearance:0,
+    center:[51.9187479,4.471937],view:[51.91879359,4.47190161],pitch:-0.31,width:2.4,height:6.5,radius:1.2,clearance:0,
     pose:[[4,2,-11],[0,3.25,0],46]
   },
   // SIR pin and 2 m bronze. Estimated 20 cm mounting course and knot depth.
@@ -170,7 +170,7 @@ export const euroArt={
     source:"https://www.sculptureinternationalrotterdam.nl/en/collection/lost-luggage-depot-en/",
     hint:"Walk to the end of Wilhelmina Pier beside Hotel New York.",
     fact:"Jeff Wall cast abandoned luggage in iron where emigrants once boarded ships for America. The travellers have gone, but even the smallest bag is too heavy to carry away.",
-    center:[51.9041171,4.4841778],view:[51.90416,4.484246],pitch:-0.04,width:8.6,height:1.83,radius:4.3,clearance:0,
+    center:[51.90430665,4.4830831],view:[51.90433,4.4832],buildingFootprint:[8.6,8.6,0],pitch:-0.04,width:8.6,height:1.83,radius:4.3,clearance:0,
     pose:[[7,5,-11],[0,0.88,0],43]
   },
 };

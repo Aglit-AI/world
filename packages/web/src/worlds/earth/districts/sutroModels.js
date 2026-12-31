@@ -51,7 +51,8 @@ export function sutro({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     case 'sutro-furuseth':{
       // Tall splayed granite shaft and recessed union tablet.
       const granite=0xb6b2aa;
-      block(0,.05,0,1.524,.18,1.37,stone);
+      // Keep the top at +14 cm and seat the downhill edge on Harrison Street.
+      block(0,-.01,0,1.524,.30,1.37,stone);
       grid(4,1,(u,v)=>{
         const [a,b]=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]][Math.round(u*4)];
         return [a*(.735-.33*v),.13+2.88*v,b*(.65-.27*v)];

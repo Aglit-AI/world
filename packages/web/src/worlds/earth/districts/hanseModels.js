@@ -101,11 +101,12 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'hanse-brick-pair':{
-    B(-2.7,2.46,0,1.86,4.92,1.86,R);
+    // Extend the masonry 10 cm below datum over the Schlossplatz slope.
+    B(-2.7,2.41,0,1.86,5.02,1.86,R);
     contact(-2.7,0,2.06,2.06,4.92);
     repeat(4,(i,a)=>{
       frame(-2.7,0,a);
-      for(const s of [-1,1])B(s*.78,2.46,.97,.5,4.92,.12,0x984a32);
+      for(const s of [-1,1])B(s*.78,2.41,.97,.5,5.02,.12,0x984a32);
       B(0,4.52,.97,1.12,.8,.12,R);
       repeat(18,j=>{
         const b=(j+.5)*p/18;
@@ -113,10 +114,10 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       });
       repeat(49,j=>B(0,j*.1,.931,1.1,.008,.01,0x653928));
       frame(2,0,a);
-      B(0,.25,1.31,1.5,.5,1.41,R);B(.98,.18,1.1,.46,.34,1.04,0x9a5036,0,0,.22);
+      B(0,.2,1.31,1.5,.6,1.41,R);B(.98,.18,1.1,.46,.34,1.04,0x9a5036,0,0,.22);
       contact(0,1.16,2.4,1.72,.5);
     });
-    B(0,.25,0,1.5,.5,1.5,R);contact(0,0,1.5,1.5,.5);
+    B(0,.2,0,1.5,.6,1.5,R);contact(0,0,1.5,1.5,.5);
     break;
   }
   case 'hanse-bodenobjekt':{
@@ -285,8 +286,9 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'hanse-sieben':{
     const blocks=[[-.54,-.55],[.54,-.55],[-.54,.55],[.54,.55],[-.51,-.44],[.53,-.4],[0,.57],[0,0]];
     blocks.forEach(([u,v],i)=>{
-      const y=i<4?.53:i<7?1.59:2.65;
-      B(u,y,v,1.02-.043*sin(i),1.056,.99+.04*cos(i),[0x93624c,G,0xbb8d75,0x453c39,0x815749,0xaa8b76,0x645148,0x5e453c][i],.067*sin(i),.017*cos(i));
+      // Seat the bottom row in the slope beside Kennedybrücke.
+      const embed=i<4?.06:0,y=i<4?.53:i<7?1.59:2.65;
+      B(u,y-embed/2,v,1.02-.043*sin(i),1.056+embed,.99+.04*cos(i),[0x93624c,G,0xbb8d75,0x453c39,0x815749,0xaa8b76,0x645148,0x5e453c][i],.067*sin(i),.017*cos(i));
     });
     contact(0,0,2.18,2.2,2.12);contact(0,0,1.05,1.05,3.2,0,2.12);
     break;
@@ -300,7 +302,7 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'hanse-orbit':{
-    D(0,0,0,.18,1.31,A);
+    D(0,0,-.08,.26,1.31,A);
     repeat(3,(i,a)=>{
       const u=.67*sin(a),v=.67*cos(a);
       D(u,v,.18,2.44,.044,S);

@@ -175,7 +175,14 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
       break;
     }
     case 'denver-union-spire':{
-      foot(0,0,.48,.16,stone);
+      // The bridge approach slopes away under the downhill rim.
+      let bottom=-.08;
+      for(let i=0;i<12;i++){
+        const t=tau*i/12;
+        bottom=Math.min(bottom,grade(.48*sin(t),.48*cos(t))-.08);
+      }
+      disk(0,0,bottom,.16-bottom,.48,stone,.48,12);
+      post(0,0,.48,.16);
       disk(0,0,.16,3.8,.36,iron,.36,8);
       const p=(j,y,r=.364)=>[r*sin(j*PI/4),y,r*cos(j*PI/4)];
       for(let j=0;j<8;j++)for(let i=0;i<12;i++){
@@ -508,16 +515,23 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
     case 'denver-light-chamber':{
       for(let i=0;i<24;i++){
         const a=tau*i/24,pt=(r,h)=>[r*cos(a),h,r*sin(a)];
-        tube([pt(1.02,0),pt(1.76,4),pt(1.48,6.6),pt(.46,8.95)],.041,steel,false,5,11);
-        if(i%6===0)tube([pt(2.27,0),pt(3,3.5),pt(4.46,5.6),pt(5,5.85)],.11,steel,false,6,10);
+        // Seat each tilted tube rim below the sloping plaza.
+        const toe=(r,depth)=>pt(r,grade(r*cos(a),r*sin(a))-depth);
+        tube([toe(1.02,.02),pt(1.76,4),pt(1.48,6.6),pt(.46,8.95)],.041,steel,false,5,11);
+        if(i%6===0)tube([toe(2.27,.045),pt(3,3.5),pt(4.46,5.6),pt(5,5.85)],.11,steel,false,6,10);
       }
       for(let i=0;i<14;i++){
         const y=i*.59,r=1.1+.67*sin(y*.41);
-        grid(26,1,(u,v)=>[r*cos(u*tau),y+v*.051,r*sin(u*tau)],iron);
+        grid(26,1,(u,v)=>{
+          const x=r*cos(u*tau),z=r*sin(u*tau);
+          return [x,(i?y:grade(x,z))+v*.051,z];
+        },iron);
       }
       for(let j=0;j<4;j++)for(let k=0;k<11;k++)grid(12,1,(t,v)=>{
         const a=(t+j)*PI/2,r=2.3+k*.108;
-        return [r*cos(a),k*(.46-.21*sin(t*PI))+.11*v,r*sin(a)];
+        // Ease the grade out over the first three bands to keep them apart.
+        const x=r*cos(a),z=r*sin(a),rise=k*(.46-.21*sin(t*PI));
+        return [x,rise+.11*v+(k<3?(1-k/3)*grade(x,z):0),z];
       },steel);
       post(0,0,2.96,5);
       break;
@@ -527,7 +541,13 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
       for(const j of [-1,1]){
         const u=.42*j,h=j===1?3.44:3.26;
         const r=t=>.041+.341*sin(PI*t)**1.56+.009*sin(247*t);
-        grid(14,84,(a,t)=>[u+r(t)*cos(tau*a),t*h+grade(u,0)*(1-t),r(t)*.69*sin(tau*a)],j===1?0xad874f:0x977547);
+        const bronze=j===1?0xad874f:0x977547,base=grade(u,0);
+        const rim=(a,t)=>[u+r(t)*cos(tau*a),t*h+base*(1-t),r(t)*.69*sin(tau*a)];
+        grid(14,84,rim,bronze);
+        // Close the casting at both ends using the exact elliptical edge.
+        const cap=t=>Array.from({length:14},(_,i)=>rim(i/14,t));
+        face(cap(0),bronze);
+        face(cap(1).reverse(),bronze);
         for(let i=1;i<32;i++)disk(u,0,h*i/32,.009,r(i/32)*.72,0x785633,r(i/32)*.72,9);
         post(u,0,.38,h);
       }

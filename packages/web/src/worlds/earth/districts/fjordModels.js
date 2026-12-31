@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {box as solidBox} from '../../../mechanics/climb/solids.js';
 import {sculpture,reliefFinish} from './artGeometry.js';
 
 // Sculptural studies in World metres. See fjordArt for artwork, artist,
@@ -458,11 +459,12 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
 
     case 'fjord-436763190':{
       // The paving continues through the shadow beneath the higher end.
-      frame(0,0,-.287);
+      const yaw=-.287;
+      frame(0,0,yaw);
       bed(0,0,9.07,2.23,.084,slate);
       bed(-3.2,0,.637,2.36,.642,'#868580');
       bed(3.99,0,.693,2.07,.139,bluestone);
-      const point=(a,b,d)=>[a,.373-.061*a+b,d];
+      const height=a=>.373-.061*a,point=(a,b,d)=>[a,height(a)+b,d];
       const colors=['#294b91','#34558d','#2e548f','#274785','#284b8f','#2b4c8d'];
       prism(rect(.37,8.97,2.11).map(([a,y,b])=>point(a,-.213,b)),rect(.37,8.97,2.11).map(([a,y,b])=>point(a,.481,b)),'#143367');
       for(let i=0;i<9;i++)for(let j=0;j<2;j++){
@@ -473,7 +475,12 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
           face([point(x,.491,z),point(x+.118,.491,z+.036),point(x+.163,.491,z-.007)],k%2?'#47629a':'#1b427e');
         }
       }
-      contact(0,0,9,2.16,1.14);
+      // Feet follow the same inclined plane as the blue facing tiles.
+      if(store){
+        const cx=x+offset.x,cz=z+offset.z,cy=base+offset.y,c=cos(yaw),s=sin(yaw);
+        const sampleTop=(u,v)=>cy+height((u-cx)*c-(v-cz)*s)+.49;
+        store.add(solidBox(cx,cz,4.5,1.08,yaw,-Infinity,cy+height(-4.5)+.49,'thing',{fixed:true,sampleTop}));
+      }
       break;
     }
 
@@ -596,14 +603,15 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       // Each arc sweeps through 233.5 degrees. Stagger along the
       // normal to keep four open blades visible in every group.
       const t=-1.981;
-      frame(0,0,t);
-      post(0,0,1.792,3.44);
       for(let j=0;j<3;j++)for(let k=0;k<4;k++){
         const a=t+j*tau/3+(k-1.5)*.045;
         side(0,a,-.073-.146*k);
         const h=1.736+.014*cos(1.6*k+j),mid=PI+(k-1.5)*.121+.14*cos(j*4),sweep=233.5*PI/180;
         const pt=(u,v,w)=>{const angle=mid+(u-.5)*sweep;return [v*cos(angle),h+v*sin(angle),w]};
         const hue=['#753e2b','#8c502f','#9d5935','#7d422c'][k],edge='#ac6b47';
+        // Bound each blade in its own frame so walkers can approach the gaps.
+        const right=Math.max(pt(0,1.746,0)[0],pt(1,1.746,0)[0]);
+        contact((right-1.746)/2,0,right+1.746,.146,h+1.746);
         for(let v of [1.551,1.746])grid(36,1,(u,r)=>pt(u,v,r*.146-.073),hue);
         for(let w of [-.073,.073])grid(36,1,(u,r)=>pt(u,1.551+.195*r,w),w<0?ore:edge);
         for(let u of [0,1])face([pt(u,1.551,-.073),pt(u,1.746,-.073),pt(u,1.746,.073),pt(u,1.551,.073)],hue);
@@ -790,6 +798,8 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       beam(add(right,[0,-.038,0]),p(-1.394,2.687,.706),.008,patina,.006);
       // The second player is seated in front of the rock shelf.
       turn(t,.007,2.604,-.236);
+      // Fossegrimen projects beyond the stone ring.
+      contact(0,.074,.96,.596,1.72,0,.14);
       const n=.244;
       const at=torso([0,1.012,-.143],n,green,oxide,-.268,.394,[[-1.546,1.104,.672,-1.734,2.016,.927],[1.249,1.209,.581,1.059,2.283,.995]],true);
       for(let k of sides)stance(at(k*.482,.14,.055),at(k*1.128,-.569,1.493),at(k*1.57,-3.333,1.652),.122,green);

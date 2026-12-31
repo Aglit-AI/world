@@ -545,6 +545,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       frame(0,0,-.143);
       slab(0,0,1.961,1.537,.192,grey);
       pedestal([[.192,1.701,1.264,.171,paleStone],[.363,1.336,.998,1.446,shade],[1.809,1.588,1.136,.194,paleStone],[2.003,1.375,.952,.125,oxide]]);
+      contact(0,0,1.701,1.264,.363);
       contact(0,0,1.411,1.044,4.571);
       plaque(0,1.042,.512,1.011,.681,patina,glint,6);
       for(let k of sides){
@@ -626,7 +627,9 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       frame(0,0,1.417);
       slab(0,0,4.756,1.962,.417,shade);
       stone(.417,4.741,1.961,.098,paleStone,.039);
+      contact(0,0,4.663,1.883,.515); // Flat top inside the stone bevel.
       block(0,.548,0,4.282,.067,1.596,oxide);
+      contact(0,0,4.282,1.596,.5815);
       contact(0,0,4.137,1.48,1.536);
       // Height rings drift laterally. The neck leans into an offset shoulder,
       // while the highest knee folds over a much smaller load-bearing ankle.
@@ -675,7 +678,8 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       break;
     }
     case 'fogbelt-605977669':{
-      frame(-.57,0,1.403);
+      const yaw=1.403,dx=-.57;
+      frame(dx,0,yaw);
       const basalt='#464e50',rock='#737978';
       for(let k of sides){
         const oct=y=>[[3.541,.988],[3.541,1.483],[1.469,3.55],[-1.469,3.55],[-3.541,1.483],[-3.541,.988]].map(([a,b])=>[a,y,b*k]);
@@ -683,8 +687,34 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
         prism(oct(.927),oct(.974),slate);
         block(0,.441,.985*k,6.973,.904,.038,basalt);
         for(let j=0;j<6;j++)block(0,.246+j*.091,.957*k,4.649+.571*sin(j),.021,.016,shade);
-        contact(0,1.754*k,6.993,1.591,.973);
-        contact(0,3.029*k,3.963,1.038,.973);
+        // Follow the cut stone at the four chamfers beside the pools.
+        if(store){
+          const cx=x+offset.x+dx,cz=z+offset.z;
+          const rim=oct(0).map(([a,,b])=>[cx+a*cos(yaw)+b*sin(yaw),cz+b*cos(yaw)-a*sin(yaw)]);
+          const edges=rim.map(([u,v],i)=>{
+            const [p,q]=rim[(i+1)%rim.length],du=p-u,dv=q-v,len=Math.hypot(du,dv);
+            return {u,v,du,dv,nx:k*dv/len,nz:-k*du/len};
+          });
+          function project(px,pz,out,exit=false){
+            let inside=true,best=Infinity;
+            for(const {u,v,du,dv,nx,nz} of edges){
+              const a=px-u,b=pz-v;
+              if(a*nx+b*nz>0)inside=false;
+              const t=Math.max(0,Math.min(1,(a*du+b*dv)/(du*du+dv*dv)));
+              const d=(a-du*t)**2+(b-dv*t)**2;
+              if(d>=best)continue;
+              best=d;out.x=u+du*t;out.z=v+dv*t;
+              if(exit){out.nx=nx;out.nz=nz}
+            }
+            if(exit)return out;
+            if(inside){out.x=px;out.z=pz}
+            out.u=out.x-cx;out.v=out.z-cz;
+            return inside?0:Math.sqrt(best);
+          }
+          store.add({x:cx,z:cz,r:3.85,lo:-Infinity,top:base+offset.y+.974,kind:'thing',
+            fixed:true,project,boundary:(u,v)=>project(u,v,{},true)});
+          contact(0,.977*k,6.973,.022,.893);
+        }
         const angle=(t,n)=>k*(PI*.5+(n+t-1.5)*.911);
         for(let j=0;j<3;j++){
           const h=.306-.042*j;

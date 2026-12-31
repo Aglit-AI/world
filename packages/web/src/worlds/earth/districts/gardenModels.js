@@ -283,7 +283,12 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         face([q,tip,mid],leaf[1+i%4]);face([tip,l,mid],leaf[i%5]);
       }
       for(let j=0;j<8;j++)block((j-3.5)*1.392,15.475,0,1.256,.178,5.311,iron);
-      contact(0,0,11.57,6.263,15.822);contact(0,0,9.461,7.34,15.814);break;
+      // Follow the rounded trellis corners while keeping both axial extents.
+      contact(0,0,11.57,4,15.822);
+      contact(0,0,11.1,5.06,15.822);
+      contact(0,0,10.44,5.94,15.822);
+      contact(0,0,9.461,6.64,15.814);
+      contact(0,0,8,7.34,15.814);break;
     }
     case 'pld-personnages-fantastiques':{
       frame(0,0,PI+axis);
@@ -617,18 +622,29 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         '#304b9a','#1071b8','#56b5c6','#633775','#994772','#c67182','#5a474c','#f1ebe1','#90999e','#412e3d'];
       const widths=path(672,(_,j)=>j%67===0?.294:.02+.125*random()**3.25);
       const length=widths.reduce((a,b)=>a+b,0),r=length/tau;
-      disk(0,0,-.26,32.156,r-.014,iron,r-.014,96);
+      // Sink the shaft and tube skirts below the downhill rim without
+      // moving the level crown or changing the painted tube pattern.
+      let skirt=-.11;
+      for(let i=0;i<96;i++){
+        const [u,,v]=radial(tau*i/96,r,0);
+        skirt=Math.min(skirt,grade(u,v)-.06);
+      }
+      const bottom=Math.min(-.26,skirt);
+      disk(0,0,bottom,31.896-bottom,r-.014,iron,r-.014,96);
       let cursor=0;
+      post(0,0,r+.086,32);
       for(let j=0;j<672;j++){
         const radius=widths[j]*.496,angle=(cursor+radius)/r;
         const [a,,b]=radial(angle,r,0);
         const col=palette[(~~(j/27)*4+~~(random()*8)+~~(j/5))%19];
-        grid(8,1,(u,t)=>[a+radius*sin(tau*u),-.11+t*32.11,b+radius*cos(tau*u)],col);
+        grid(8,1,(u,t)=>[a+radius*sin(tau*u),t?32:skirt,b+radius*cos(tau*u)],col);
         if(widths[j]>.074)face(path(8,t=>[a+radius*sin(tau*t),32,b+radius*cos(tau*t)]),col);
+        // Only the ten oversize tubes project beyond the central contact.
+        if(radius>.086)post(a,b,radius,32);
         cursor+=widths[j];
       }
       hoop(0,31.981,0,r-.082,.068,iron,PI/2,0,95);
-      post(0,0,r+.086,32);break;
+      break;
     }
     default:return;
   }

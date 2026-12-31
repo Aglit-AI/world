@@ -242,9 +242,14 @@ function oyYo(x,z,ground,tri,quad,store,offset){
   const outline=[A,B,C,D,E,F,G,H,I,A]
   for(let i=0;i<9;i++)edge(outline[i],outline[i+1],['#be7e07','#df9603','#efa603','#ffdf18','#d69502','#ffc806','#ffe229','#ffc006','#efae07'][i])
   contact(-1.278,.766,2*d,h,h+1.086)
+  // Sample each arm at slice mid-height. The two outer slopes differ.
+  const step=(D[1]-C[1])/12
   for(let i=0;i<12;i++){
-    const t=(i+.5)/12,outer=.383+.835*t,inner=Math.max(0,(t-.417)*.68)
-    for(const k of [-1,1])contact(-1.278+k*(outer+inner)/2,outer-inner,2*d,h+1.086+i*.1127,h+1.086+(i+1)*.1127)
+    const y=C[1]+i*step,mid=y+step/2
+    const at=(p,q)=>p[0]+(q[0]-p[0])*Math.max(0,(mid-p[1])/(q[1]-p[1]))
+    const arm=(left,right)=>contact((left+right)/2,right-left,2*d,h+y,h+y+step)
+    arm(at(I,H),at(F,G))
+    arm(at(F,E),at(C,D))
   }
   for(const a of [-1.278,ox])for(const b of [-.45,.45]){
     const foot=(i,y)=>pt(a+.132*Math.cos(i*Math.PI/8),y,b+.132*Math.sin(i*Math.PI/8))

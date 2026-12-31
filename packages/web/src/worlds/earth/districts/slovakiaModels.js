@@ -42,7 +42,10 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     block(0,1.904,0,.92,2.25,.86,m);
     block(0,3.07,0,1.02,.1,.95,cool);
     block(0,3.18,0,1.12,.12,1,m);
-    contact(0,0,1.36,1.3,.78);
+    contact(0,0,1.82,1.7,.32);
+    contact(0,0,1.53,1.44,.46);
+    contact(0,0,1.33,1.22,.66);
+    contact(0,0,1.13,1.04,.78);
     contact(0,0,1,1,4.19);
     block(0,3.29,0,.79,.1,.59,patina);
     egg(0,3.395,0,.433,.147,.247,patina,0,0,11);
@@ -177,6 +180,7 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       const a=j*.217,b=.896-.386*a*a,y=.591+.23*a*a;
       beam([a,grade(a,b),b],[a,y+.08,b],.017,h);
       egg(a,y+.088,b,.027,.04,.027,clay);
+      post(a,b,.027,y+.128);
       if(j===4)continue;
       const k=a+.217,l=.896-.386*k*k;
       for(const d of [0,.316])beam([a,y-d,b],[k,.591+.23*k*k-d,l],.018,h);
@@ -187,7 +191,11 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
         });
         stroke(path,.009,c,5);
       }
-      contact(a+.108,(b+l)/2,.265,.095,y+.08,Math.atan2(b-l,.217));
+      // Follow the sloping top rail independently of the taller finials.
+      for(const t of [.25,.75]){
+        contact(a+.217*t,b+(l-b)*t,Math.hypot(.217,l-b)/2,.036,
+          y+.23*(k*k-a*a)*t+.018,Math.atan2(b-l,.217));
+      }
     }
   }else if(id==='slovakia-pribina'){
     frame(0,0,-.19);
@@ -670,6 +678,7 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     const chalk=0xe0dacf,cool=0xbfb9ac,d=0x827c73;
     foot(0,0,1.32,1.25,.095,0x918b83);
     block(0,.193,0,1.13,.196,1.069,0xb9ada0);
+    contact(0,0,1.13,1.069,.291);
     block(0,1.046,0,.764,1.51,.749,0xbab3aa);
     contact(0,0,.92,.92,3.52);
     for(let i=0;i<9;i++)block((i-4)*.056,1.37,.384,.031,i%2?.041:.075,.021,d);

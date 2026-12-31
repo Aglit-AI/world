@@ -552,7 +552,10 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'maple-memoire-ardente': {
-      foot(0,0,1.86,1.86,.13,steel);
+      // Seat the steel plinth below the downhill edge of the promenade.
+      const bottom=Math.min(0,grade(-.93,-.93),grade(-.93,.93),grade(.93,-.93),grade(.93,.93))-.08;
+      B(0,(.13+bottom)/2,0,1.86,.13-bottom,1.86,steel);
+      C(0,0,1.86,1.86,.13);
       for(let j=0;j<4;j++){
        frame(0,0,j*pi/2);
        for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){

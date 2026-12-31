@@ -320,7 +320,10 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       break;
     }
     case 'straits-explorer':{
-      D(0,0,0,.22,1.39,stone);
+      // Keep the cap level and bury the downhill edge of the plinth.
+      let foot=0;
+      repeat(16,(_,t)=>{foot=Math.min(foot,grade(1.39*cos(t),1.39*sin(t))-.02)});
+      D(0,0,foot,.22-foot,1.39,stone);
       L([0,.2,0],[0,5.87,0],.142,steel);
       for(const [a,y,r] of [[0,1.29,1.12],[.26,3.16,.82],[-.14,4.54,.63],[.06,5.55,.44],[.1,6.12,.19]]){
         O(a,y,0,r,r,r,y>5?gold:dark);
@@ -440,8 +443,18 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       // the museum frame when the inspection camera moves off axis.
       frame(0,0,work.yaw??pi/3);
       person(-.47,.03,.98,[-.33,.84,.09],[.45,.855,.09],.12);
-      L([-.81,.025,.284],[-.795,.855,.118],.022,deep);
       person(.275,0,.63,[-.475,1.328,.193],[.38,1.99,-.248],.31);
+      // Seat the shoes on the sloping forecourt. Fade the local slope
+      // out below the joined hands and leave the balcony on its own datum.
+      const dx=ground(x+.5,z)-ground(x-.5,z),dz=ground(x,z+.5)-ground(x,z-.5);
+      for(let i=0;i<vertices.length;i+=3){
+        const y=vertices[i+1];
+        if(y<.45){
+          const rise=dx*vertices[i]+dz*vertices[i+2];
+          vertices[i+1]+=Math.max(-.15,Math.min(.15,rise))*Math.min(1,(.45-y)/.32);
+        }
+      }
+      L([-.81,grade(-.81,.284),.284],[-.795,.855,.118],.022,deep);
       L([.275,.28,0],[.275,.61,0],.175,br,.105);
       O(.275,1.031,-.052,.116,.112,.091,deep);
       R(-.47,.03,.39,1.67);R(.275,0,.31,1.23);
@@ -838,9 +851,11 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       }
       // Bronze support follows the sweep of the branch above the swing.
       C([[-.74,0,-.45],[-.8,1.29,-.51],[-.72,2.49,-.48],[-.49,2.78,-.42],[-.14,2.8,-.41],[.76,2.73,-.39]],.054,br);
-      L([-.74,-.03,-.45],[-.8,1.29,-.51],.104,br,.054);
+      L([-.74,grade(-.74,-.45)-.04,-.45],[-.8,1.29,-.51],.104,br,.054);
       R(-.76,-.47,.104,2.72);
-      K(0,.25,.78,1.39,1.66,0,.57);
+      // The low seat blocks walkers even on the downhill side.
+      K(0,.25,.78,1.39,1.66);
+      K(0,.99,.46,.24,.83);
       break;
     }
     case 'straits-mama':{

@@ -755,7 +755,7 @@ export function bayside({id,x,z,work},ground,{parent},store,offset){
     case 'bayside-sun':{
       frame(0,0,-.32);
       const rose='#905242',tawny='#a36955';
-      pedestal([[-.15,2.019,1.834,.268,slate],[.118,1.78,1.537,.126,tawny],[.244,1.643,1.464,.773,rose],
+      pedestal([[-.25,2.019,1.834,.368,slate],[.118,1.78,1.537,.126,tawny],[.244,1.643,1.464,.773,rose],
         [1.017,1.718,1.532,.082,tawny]]);
       marks(0,.621,.737,1.23,.414,5,cream);
       contact(0,0,1.99,1.826,1.101);

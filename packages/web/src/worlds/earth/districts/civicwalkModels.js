@@ -126,13 +126,18 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         [-4.281,1.162,.713],[-2.431,1.636,.635],[-1.13,1.779,.535],[.042,1.576,.475],
         [1.216,.941,.389],[2.22,.226,.331],[2.601,.128,.354],[2.992,.23,.426]];
       const curve=new T.CatmullRomCurve3(handle.map(([u,h,w])=>V([u,h,w])));
+      const rows=Array.from({length:47},(_,j)=>curve.getPoint(j/46));
       grid(14,46,(u,v)=>{
-        const p=curve.getPoint(v),a=u*tau;
+        const p=rows[Math.round(v*46)],a=u*tau;
         return [p.x,p.y+.139*Math.sign(sin(a))*Math.pow(Math.abs(sin(a)),.69),p.z*cos(a)];
       },silver);
-      for(let j=1;j<handle.length;j++){
-        const [x0,h0,w0]=handle[j-1],[x1,h1,w1]=handle[j];
-        contact((x0+x1)/2,0,x1-x0,w0+w1,Math.max(h0,h1)+.119,0,Math.min(h0,h1)-.129);
+      // Sweep two mesh spans per box. Test the raised handle at torso height.
+      if(store)for(let j=0;j<46;j+=2){
+        const a=rows[j],b=rows[j+1],d=rows[j+2],base=offset.y+g.base;
+        const [dx,,dz]=g.point((a.x+d.x)/2,0,0);
+        store.add({x:x+offset.x+dx,z:z+offset.z+dz,hx:(d.x-a.x)/2,hz:Math.max(a.z,b.z,d.z),
+          c:cos(yaw),s:sin(yaw),lo:base+Math.min(a.y,b.y,d.y)-.139,
+          top:base+Math.max(a.y,b.y,d.y)+.139,kind:'thing',fixed:true,crossbar:true});
       }
       const bowl=(u,v,t)=>{
         const f=2*u-1,a=PI*v,w=2.0574*Math.pow(Math.max(0,sin(a)),.553)*(.925+.144*v);
@@ -425,7 +430,16 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         for(const v of [0,1])face([p(0,v,-1),p(1,v,-1),p(1,v,1),p(0,v,1)],0x3d3538);
         const u=side*1.002,lo=Math.min(-.04,grade(u,0)-.08);
         block(u,lo/2,0,1.016,-lo,.1143,0x332e31);
-        for(let i=0;i<6;i++)contact(p(.5,(i+.5)/6,0)[0],0,1.047,.126,h*(i+1)/6,0,i===0?-Infinity:h*i/6);
+        // Sweep each band across its mesh rows. Keep the base above step height.
+        if(store)for(let i=1;i<13;i++){
+          const centers=(i===1?[-2,-1,0,1,2]:[0,1,2]).map(j=>p(.5,(2*i+j)/26,0)[0]);
+          const left=Math.min(...centers),right=Math.max(...centers);
+          const [dx,,dz]=g.point((left+right)/2,0,0);
+          const base=offset.y+g.base;
+          store.add({x:x+offset.x+dx,z:z+offset.z+dz,hx:.51+(right-left)/2,hz:.059,
+            c:cos(yaw),s:sin(yaw),lo:i===1?-Infinity:base+h*i/13,top:base+h*(i+1)/13,
+            kind:'thing',fixed:true,crossbar:true});
+        }
       }
       break;
     }
@@ -450,7 +464,19 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
           const du=.0017+.003*(1+sin(n)),dv=.008+.018*(1+cos(n*9));
           face([pt(u-du,v,i*1.009),pt(u,v+dv,i*1.009),pt(u+du,v,i*1.009),pt(u,v-dv,i*1.009)],n%5?rust[(j+1)%5]:0x965d42);
         }
-        for(let k=0;k<3;k++)contact((a+c)*.5+s*(k+.5)/3,(b+d)*.5+t*(k+.5)/3,w,.137,2.4384*(k+1)/3,theta,k===0?-Infinity:k*.8128);
+        // Sweep each band over its lean. Upper bands must stop the torso
+        // even when the player's feet clear the lower edge.
+        if(store){
+          const n=6,angle=yaw+theta;
+          const hx=w/2+Math.abs(s*cos(theta)-t*sin(theta))/(2*n);
+          const hz=.036+Math.abs(s*sin(theta)+t*cos(theta))/(2*n);
+          for(let k=0;k<n;k++){
+            const [u,,v]=g.point(...pt(.5,(k+.5)/n,0));
+            const level=i=>offset.y+g.base+bottom+(2.4384-bottom)*i/n;
+            store.add({x:x+offset.x+u,z:z+offset.z+v,hx,hz,c:cos(angle),s:sin(angle),
+              lo:k?level(k):-Infinity,top:level(k+1),kind:'thing',fixed:true,crossbar:true});
+          }
+        }
       }
       for(const i of pair){
         const a=[-1.697*i,.017,1.482*i],b=[1.641*i,.017,2.599*i];

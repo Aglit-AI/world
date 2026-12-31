@@ -374,6 +374,14 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     frame(0,0,t);
     const at=(u,b,Y)=>{const a=u*tau,l=1+scallop*cos(petals*a);return [sin(a)*(w*l-b),Y,cos(a)*(d*l-b)]};
     const levels=[[-.196,.038],[.1*y,0],[.24*y,.044],[y-.085,.044],[y,0],[y+.085,r*.32],[y+.087,r-.024],[y-.009,r],[y-.133,r]];
+    // Piazza della Signoria falls below the north edge of Neptune's basin.
+    // Extend only the footing so the rim and water stay level.
+    if(id==='italia-159395911'){
+      for(let i=0;i<n;i++){
+        const [x,,z]=at(i/n,levels[0][1],0);
+        levels[0][0]=Math.min(levels[0][0],grade(x,z)-.12);
+      }
+    }
     for(let i=1;i<levels.length;i++)grid(n,1,(u,v)=>{const [h,a]=levels[i-1+v];return at(u,a,h)},i===3?wash:c);
     grid(n,1,(u,v)=>v?at(u,r-.031,y-.121):[0,y-.121,0],pool);
     for(let i=0;i<2;i++)grid(n,1,(u,v)=>at(u,r+.092+.183*i+v*.034,y-.114),'#84bcac');
@@ -383,6 +391,16 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       const radius=Math.min(w,d);
       for(let j=0;j<4;j++){
         contact(0,0,2*radius*cos(PI/8),2*radius*sin(PI/8),y+.087,(j+.5)*PI/4);
+      }
+      return;
+    }
+    if(id==='italia-99368270'){
+      // Piazza Mattei's octagon is stretched. Run each strip inward
+      // from its own marble edge, keeping the corners off the paving.
+      for(let j=0;j<n;j++){
+        const [x,,z]=at(j/n,0,0),[u,,v]=at((j+1)/n,0,0);
+        const angle=Math.atan2(z-v,u-x);
+        contact((x+u)/2-sin(angle),(z+v)/2-cos(angle),Math.hypot(u-x,v-z),2,y+.087,angle);
       }
       return;
     }
@@ -1731,7 +1749,11 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     case 'italia-138802520':{
       const t=-.491;
       frame(0,0,t);
-      slab(0,0,5.018,5.018,.144,slate);
+      // The Campo slopes away beneath the west corner of the rotated plinth.
+      const half=2.509;
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*half,j*half))))-.12;
+      block(0,(.144+bottom)/2,0,2*half,.144-bottom,2*half,slate);
+      contact(0,0,2*half,2*half,.144);
       stone(.144,4.729,4.729,.514,grey,.691);
       stone(.658,3.377,3.377,.399,shade,.442);
       pedestal([[1.057,2.582,2.582,.284,slate],[1.341,2.236,2.236,.265,grey],[1.606,1.924,1.924,1.787,'#908f8c'],[3.393,2.08,2.08,.218,slate],[3.611,2.104,2.104,.226,shade],[3.837,1.502,1.502,.075,patina]]);

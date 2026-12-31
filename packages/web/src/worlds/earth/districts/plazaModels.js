@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {box as steelBox} from '../../../mechanics/climb/solids.js';
 import {sculpture} from './artGeometry.js';
 
 // Original studies, local metres. Profiles, section thicknesses and compass
@@ -96,12 +97,19 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'plaza-transparent-horizon':{
-      block(0,.11,0,6.35,.24,2.4,black);contact(0,0,6.36,2.4,.23);
-      for(const [a,h,b] of [[-2.25,2.75,.3],[-1.1,3.35,-.4],[.35,4.85,0],[1.45,5.44,.33],[2.41,4.54,-.4]]){
+      // MIT List Center overall envelope, 252 × 97 × 240 inches.
+      block(0,.115,0,6.4008,.23,2.4638,black);contact(0,0,6.4008,2.4638,.23);
+      for(const [a,h,b] of [[-2.25,2.75,.3],[-1.1,3.35,-.4],[.35,4.85,0],[1.45,5.475,.33],[2.33,4.54,-.4]]){
         beam([a,0,b],[a,h,b],.17,black);post(a,b,.4,h);
         for(let j=0;j<6;j++){
           const s=j%2?1:-1,y=h*(.18+j*.115);
           plate([[a,y],[a+s*.87,y+.63],[a+s*.21,y+.47]],b+j*.024,.09,black);
+          // Bound the projecting steel beyond each post in three rising strips.
+          if(store)for(let k=0;k<3;k++){
+            const u=.4+k*.47/3,v=u+.47/3,base=offset.y+g.base+y;
+            store.add(steelBox(offset.x+x+a+s*(u+v)/2,offset.z+z+b+j*.024,
+              (v-u)/2,.045,0,base+.63*u/.87,base+.47+.16*(v-.21)/.66,'thing',{fixed:true,crossbar:true}));
+          }
         }
         if(a>0)for(const s of sides)oval(a+s*.21,h,b+s*.13,.32,.69,.09,black,-s*.51);
       }
@@ -206,6 +214,7 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     case 'plaza-scientia':{
       function bark(i,j){
+        i%=22; // Share the first bark sample at the closing edge.
         const a=tau*i/22,h=j/34,r=.97+.76*h+.11*sin(i*7+j*.34)+.12*cos(a*5+h*8);
         return [r*cos(a)+.13*sin(h*8),h*(7.47+.15*sin(4*a)),r*.82*sin(a)];
       }
@@ -508,7 +517,7 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'plaza-red-flower':{
-      disk(0,0,0,.16,.45,iron);
+      disk(0,0,-.02,.18,.45,iron); // Seat the downhill rim while keeping the top at 16 cm.
       tube([[0,.13,0],[-.14,1.1,-.09],[.13,2.05,0],[0,3.63,0]],.11,red);
       for(let i=0;i<7;i++){
         frame(0,0,i*tau/7);

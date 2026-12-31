@@ -600,7 +600,11 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
         const a=i*PI/2;
         l([1.88*cos(a),.33,1.88*sin(a)],[1.96*cos(a),.33,1.96*sin(a)],.048,B);
       }
-      post(0,0,2.2,.34);post(0,0,1.12,2.91);
+      post(0,0,2.2,.34);
+      // The corner-balanced cube projects to a hexagon. Span each
+      // pair of opposite edges with one rectangle.
+      const side=1.61*Math.sqrt(2/3);
+      for(let i=0;i<3;i++)contact(0,0,side*Math.sqrt(3),side,2.9243,.37+i*PI/3);
       break;
     }
     case 'lusitania-ardina':{
@@ -609,6 +613,8 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       for(let j=0;j<6;j++)b(-.18,1.09+j*.027,.28,.48,.022,.24,j%2?G:B,-.2,.17);
       b(.59,1.68,.23,.31,.28,.037,G,.27,.28);for(let j=0;j<4;j++)b(.59,1.62+j*.046,.26,.24,.011,.013,D,.27,.28);
       post(0,0,.48,1.75);
+      // The tilted newspaper projects beyond the body, including its raised print.
+      contact(.59,.24,.376,.058,1.858,.27);
       break;
     }
     case 'lusitania-abundancia':{
@@ -712,7 +718,9 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       head(0,1.56,0,.69,B);
       o(0,1.81,-.06,.27,.099,.279,D,-.13);o(0,1.77,.188,.248,.036,.206,D);
       for(const s of pair)l([s*.26,1.32,.09],[0,1.09,.236],.058,G,.013);
-      post(0,0,.48,1.9);
+      // Project the broad shoulders separately from the head and cap.
+      contact(0,0,1.06,.502,1.38);
+      post(0,0,.395,1.915);
       break;
     }
     default:return;

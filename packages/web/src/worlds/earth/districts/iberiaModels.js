@@ -337,22 +337,30 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'iberia-topos': {
+    function support(x,z,w,h,d){
+      let bottom=0;
+      for(const i of pair)for(const j of pair)
+        bottom=Math.min(bottom,grade(x+i*w/2,z+j*d/2)-.03);
+      B(x,(h+bottom)/2,z,w,h-bottom,d,rust);
+    }
     for(const s of pair){
      const wall=(x,y,z,w,h,d)=>B(x,y,z,w,h,d,rust);
      for(let k=0;k<22;k++){
       const t=(k+.5)/22,a=s*(.09+1.5*t),h=2.2-(.69+.82*sqrt(1-(2*t-1)**2));
       wall(a,2.2-h/2,0,.071,h,.39);
      }
-     wall(1.52*s,.78,0,.19,1.56,.39);
-     wall(.65*s,1.08,-.55,.24,2.16,1.25);
+     support(1.52*s,0,.19,1.56,.39);
+     support(.65*s,-.55,.24,2.16,1.25);
     }
-    B(0,1.1,0,.23,2.2,.4,rust);
+    support(0,0,.23,2.2,.4);
     C(0,-.44,3.2,1.43,2.2);
     break;
   }
   case 'iberia-cara': {
     const red=0xd72719,blue=0x1056a5;
-    B(0,6.25,0,4.7,12.5,1,pale);
+    const bottom=Math.min(0,grade(-2.35,-.5)-.03,grade(-2.35,.5)-.03,
+      grade(2.35,-.5)-.03,grade(2.35,.5)-.03);
+    B(0,(12.5+bottom)/2,0,4.7,12.5-bottom,1,pale);
     for(let j=0;j<15;j++)for(let i=-2;i<=2;i++)L([i*.86, .47+j*.83,.48],[i*.86,.47+j*.83,.59],.26,red,.26,9);
     for(const [a,c] of [[[-2,1,-.1,-2.34,-1.39,.21,1.66],blue],[[1.72,-1.05,-1.78,.1,2.25,1.96,.5],0xf2c347]]){
      const path=a.map((u,i)=>[u,.65+i*2.28,.91]);
@@ -365,7 +373,10 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'iberia-pluja': {
-    radial(48,a=>L([2.6*cos(a),0,2.6*sin(a)],[2.6*cos(a),3.9,2.6*sin(a)],.034,edge));
+    radial(48,a=>{
+     const u=2.6*cos(a),v=2.6*sin(a);
+     L([u,Math.min(0,grade(u,v)-.03),v],[u,3.9,v],.034,edge);
+    });
     for(const h of [.14,3.78])H(0,h,0,2.6,.069,edge,PI/2);
     radial(5,(a,j)=>{
      const x=1.47*cos(a),z=1.47*sin(a);

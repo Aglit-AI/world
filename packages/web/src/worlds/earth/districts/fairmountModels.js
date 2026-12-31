@@ -422,7 +422,8 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
         return [1.12+r*cos(t),5.02+(2.42+1.12*k)*sin(t),1.86*k*sin(t*.5)+.64*sin(t)+.045*s];
       },s===1?0x454a46:0x313934);
     }
-    post(0,0,1.52,3);
+    // The bronze sits above the square plinth. Keep the ground approach clear.
+    post(0,0,1.52,3,1.98);
     break;
   }
   case 'fairmount-two-lines':{
@@ -1011,8 +1012,11 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     plinth(2.684,.237,4.01,granite,.154);
     plinth(2.355,.151,3.817,shadow,.391);
     plinth(2.127,2.062,3.574,granite,.542);
-    plinth(2.247,.153,3.711,shadow,2.604);
-    plinth(2.396,.199,3.93,granite,2.757);
+    // The projecting cap clears walkers on the lower steps.
+    for(const [w,h,d,color,y] of [[2.247,.153,3.711,shadow,2.604],[2.396,.199,3.93,granite,2.757]]){
+      block(0,y+h/2,0,w,h,d,color);
+      contact(0,0,w,d,y+h,0,y);
+    }
     plinth(1.255,.092,3.696,trim,2.956);
     for(const j of S){
       ridge(Array.from({length:17},(_,i)=>[.383*cos(i*PI/8),1.756+.416*sin(i*PI/8),j*1.803]),.026,trim,4);
