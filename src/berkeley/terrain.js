@@ -631,6 +631,16 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(!tile)approach=1-streetBlend;
     }
     const a=(u-i)*256-.5,b=(v-j)*256-.5;
+    // Seoul's cold arrival must use the same courtyard datum as the
+    // loaded DEM below. Keep the blend inside this tile, off the north seam.
+    let seoulBlend=1;
+    if(!tile&&!frame.home&&i===13970&&j===6344){
+      const east=(a-220.663174)*7.57222,south=(b-12.260780)*7.57222;
+      const x=.999196*east+.04010*south,z=.999196*south-.04010*east;
+      const d=Math.hypot(Math.max(0,Math.abs(x)-59),Math.max(0,-43-z,z-101));
+      if(d<=14.2)return 39.22265625-96;
+      seoulBlend=T.MathUtils.smoothstep(d,14.2,46);
+    }
     const col=Math.floor(a),row=Math.floor(b),dx=a-col,dz=b-row;
     const localGrade=!tile&&i>=13912&&i<=13918&&j>=6256&&j<=6262?pyongyangApproach(u,v):undefined;
     let y;
@@ -647,7 +657,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       y=(read(col,row)*(1-dx)+read(col+1,row)*dx)*(1-dz)+(read(col,row+1)*(1-dx)+read(col+1,row+1)*dx)*dz;
     }else{
       // Continue the nearest loaded contour while its neighbour is arriving.
-      if(!tiles.size&&localGrade===undefined)return frame.home?survey(x,z):palaceY||-95*approach;
+      if(!tiles.size&&localGrade===undefined)return frame.home?survey(x,z):seoulBlend<1?T.MathUtils.lerp(39.22265625-96,0,seoulBlend):palaceY||-95*approach;
       const ca=clamp(col,0,254),cb=clamp(row,0,254);
       let weight=0,sum=0;
       for(let side=-1;side<=1;side+=2){
@@ -667,8 +677,9 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(localGrade!==undefined){
         const reach=weight?T.MathUtils.smoothstep(1/Math.sqrt(weight),0,10):1;
         y=weight?T.MathUtils.lerp(sum/weight,localGrade,reach):localGrade;
-      }else if(!weight)return frame.home?survey(x,z):palaceY||-95*approach;
+      }else if(!weight)return frame.home?survey(x,z):seoulBlend<1?T.MathUtils.lerp(39.22265625-96,0,seoulBlend):palaceY||-95*approach;
       else y=T.MathUtils.lerp(sum/weight,-95,approach);
+      if(seoulBlend<1)y=T.MathUtils.lerp(39.22265625-96,y,seoulBlend);
       if(innerCourt<64)y=T.MathUtils.lerp(53.70703125-96,y,T.MathUtils.smoothstep(innerCourt,0,64));
     }
     // Remove only returns above the court under the authored plinths
