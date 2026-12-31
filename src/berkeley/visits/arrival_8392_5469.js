@@ -16,12 +16,21 @@ export function apply(data, frame, key, i, j) {
         h.authored || h.owner || h.claimed || h.edited || h.inferred || h.model ||
         h.part || h.lift || h.draw || h.plan || h.profile || h.campusArt || h.reviewedShell ||
         h.name || h.kind || h.design || h.styleInfo || h.measured || h.surveyHeight ||
-        h.levels || h.shape || h.pitched || h.roofHeight || h.roofEvidence || h.tile ||
+        h.levels || h.shape || h.roofHeight != null || h.roofEvidence || h.tile ||
+        h.roofShape || h.roofMaterial || h.roofPhoto || h.pitchedRoof || h.roofWarm ||
+        h.nearTile || h.tiered || h.stepped || h.houseDistrict || h.estimate ||
+        h.metadata?.roofMaterial || h.metadata?.roofHeight != null ||
+        Object.keys(h.metadata || {}).some(k => /^(building:)?roof:/.test(k)) ||
         h.colour || h.glass || h.nearCoat || h.streetscape?.roofs?.length ||
         h.doorType || h.mappedEntry || h.entryId || h.front?.entrance != null ||
         h.tenants?.length || h.outlets?.length || h.fittings?.length ||
         h.metadata?.historic || h.metadata?.architecture || h.metadata?.roofShape ||
         h.detailTier < 3 || h.coverageTier < 3) continue;
+
+    // streets.js marks every short extrusion pitched, even when no roof
+    // was surveyed. Accept only the unestimated 5 m or one-storey fallback.
+    if (h.pitched && (h.pitched !== true || h.unknown !== true ||
+        (h.height !== 5 && h.height !== 4.4))) continue;
 
     const ring = h.rim[0];
     const points = ring.map(([x,z]) => [
@@ -40,7 +49,7 @@ export function apply(data, frame, key, i, j) {
       // The shared frontage solver projects the portal onto this wall and
       // supplies the same opening to glazing, door motion and collision.
       Object.assign(h, {
-        levels:2, height:7.6, shape:"flat", kind:"retail", doorType:"glazed",
+        levels:2, height:7.6, shape:"flat", pitched:false, kind:"retail", doorType:"glazed",
         mappedEntry:[x+(u-x)*t,z+(v-z)*t]
       });
       break;
