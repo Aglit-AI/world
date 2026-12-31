@@ -13,7 +13,8 @@ export function apply(data,frame,key,i,j){
        g.coverageTier!==2&&!g.authored&&!g.claimed&&!g.model&&!g.profile&&!g.campusArt&&
        !g.part&&!g.lift&&!g.edited&&!g.reviewedShell&&!g.plan&&!g.owner&&!g.reserved&&
        !g.mappedEntry&&!g.doors?.length&&!g.measured&&!g.heritage&&!g.styleInfo){
-      g.campusArt={id:'w300077890',detailTier:3,streetEdges:new Set(),drawElevation:boothFront};
+      g.campusArt={id:'w300077890',detailTier:3,streetEdges:new Set(),drawElevation:boothFront,
+        splitContact:(i,wall)=>boothEntry(g,i)?.split(wall)??false};
       // Inferred tiled gable parallel to the south wall, clear of the gate.
       if(g.pitched&&!g.shape&&!g.roofHeight&&!g.pitchedRoof&&!g.roof&&!g.fittings)
         g.campusArt.roof=(b,cap,kit)=>tiledGable(b,cap,kit,.022,3.58);
@@ -172,14 +173,41 @@ function approach(X,Z,floor,{box,quad,tri}){
 }
 
 // Inferred service glazing along the south and east approaches.
-function boothFront(b,{x,z,u,v,l,base,top,quad}){
+// Inferred west staff opening. Share jamb positions between wall art and contact.
+function boothEntry(b,i){
+  if(i!==1||b.height<3.4||b.mappedEntry||b.measured||b.outlets?.length||
+     b.physicsDoors?.length||b.doors?.length||!b.campusArt?.roof)return;
+  const [x,z]=b.rim[0][i],[u,v]=b.rim[0][i+1],l=Math.hypot(u-x,v-z);
+  if(z-v<6||l>6.6)return;
+  const left=l/2-.8,right=l/2+.8;
+  const point=t=>[x+(u-x)*t/l,z+(v-z)*t/l];
+  return {left,right,split(wall){
+    wall(x,z,...point(left));
+    wall(...point(right),u,v);
+    return true;
+  }};
+}
+
+function boothFront(b,{i,x,z,u,v,l,base,top,quad}){
   // On this clockwise footprint the south edge runs west and the east edge south.
   if(Math.max(Math.abs(x-u),Math.abs(v-z))<=5||l<5||top-base<3.4||b.mappedEntry||b.outlets?.length||
      b.physicsDoors?.length||b.doors?.length)return false;
   const dx=(u-x)/l,dz=(v-z)/l;
   const at=(t,y,p)=>[x+t*dx+p*dz,y,z+t*dz-p*dx];
-  const panel=(a,c,lo,hi,p,color)=>quad(at(a,hi,p),at(c,hi,p),at(c,lo,p),at(a,lo,p),color);
+  const paint=(a,c,lo,hi,p,color)=>quad(at(a,hi,p),at(c,hi,p),at(c,lo,p),at(a,lo,p),color);
   const wood='#412e25',sill=base+1.04,head=base+2.38;
+  const entry=boothEntry(b,i);
+  const panel=(a,c,lo,hi,p,color)=>{
+    if(!entry||lo>=head||c<=entry.left||a>=entry.right)return paint(a,c,lo,hi,p,color);
+    if(a<entry.left)paint(a,entry.left,lo,hi,p,color);
+    if(c>entry.right)paint(entry.right,c,lo,hi,p,color);
+    if(hi>head)paint(Math.max(a,entry.left),Math.min(c,entry.right),head,hi,p,color);
+  };
+  if(entry){
+    const {left,right}=entry;
+    for(const t of [left-.14,right])paint(t,t+.14,base-.3,head,.075,wood);
+    paint(left-.22,right+.22,head,head+.16,.08,wood);
+  }
   panel(0,l,base-8,base+.24,0,'#77716a');
   panel(0,l,base+.24,top,0,'#ede5d2');
   for(let j=0;j<24;j++)panel(j*l/24,(j+1)*l/24,base+.24,sill,.016,j%2?'#3e342d':'#483b33');
