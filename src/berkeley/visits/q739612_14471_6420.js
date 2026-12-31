@@ -312,6 +312,27 @@ function gatePassage(g){
       panel(a,d,beam,beam+.38,'#42281e');
       panel(a,d,beam+.38,top-.18,'#efe7d5');
       panel(a,d,top-.18,top,'#362821');
+      if(runs){
+        // Project the rafter tails over both approaches, above the passage beam.
+        const length=Math.hypot(d[0]-a[0],d[1]-a[1]);
+        const dx=(d[0]-a[0])/length,dz=(d[1]-a[1])/length;
+        const p=(t,y,out)=>[a[0]+dx*t+dz*out,y,a[1]+dz*t-dx*out];
+        function timber(start,end,low,high,out,colour){
+          const A=p(start,high,out),B=p(end,high,out),C=p(end,low,out),D=p(start,low,out);
+          const E=p(start,high,0),F=p(end,high,0),G=p(end,low,0),H=p(start,low,0);
+          quad(A,B,C,D,colour);
+          quad(E,F,B,A,'#573822');
+          quad(D,C,G,H,'#39251c');
+          quad(E,A,D,H,'#593820');
+          quad(B,F,G,C,'#593820');
+        }
+        timber(.08,length-.08,beam+.38,beam+.51,.09,'#623d27');
+        for(let k=0;k<9;k++){
+          const t=.32+k*(length-.64)/8;
+          timber(t-.09,t+.09,beam+.51,top-.18,.14,'#53321f');
+          timber(t-.12,t+.12,top-.18,top,.39,'#ae7848');
+        }
+      }
       if(runs&&i<2){
         const opposite=openings[i+2];
         quad(point(l,beam),point(r,beam),point(opposite[1],beam),point(opposite[2],beam),'#38261c');
