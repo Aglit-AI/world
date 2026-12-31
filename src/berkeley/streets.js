@@ -1732,6 +1732,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }
         if(t.controller.signal.aborted)return;
       }
+      // Apply the mapped ruin only after higher-detail visit art has first refusal.
+      if(tx===4890&&j===8796&&!streetError&&document.getElementById('dev-version')){
+        const ruins=await import('./machuPicchuRuinStock.js').catch(missingScenery);
+        if(t.controller.signal.aborted)return;
+        try{ruins?.apply(result,Object.assign(projection(),{ox,oz,span}),tx,j)}
+        catch(error){missingScenery(error)}
+      }
       if(tx===14166&&j===6547&&!preview&&!streetError){
         // Tokiwa Park, Ube. OSM contributors, ways 287208656 and
         // 287208663. Retain grass and surveyed trees. No new paving.
