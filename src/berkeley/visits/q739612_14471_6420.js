@@ -7,6 +7,15 @@ export function apply(data,frame,key,i,j){
   const [X,Z]=frame.position(36.2386,137.9689);
   // Kōrai Gate, OSM way 300077894. Follow pedestrian passage 686828772.
   for(const cell of data.cells.values())for(const g of cell.houses){
+    // Booth beside pedestrian way 624348266. Keep existing access and roof.
+    if(Math.hypot(g.x-X-89.67,g.z-Z-48.41)<.55&&Math.abs(g.size-33.41)<1&&
+       g.rim.length===1&&g.rim[0].length===4&&!preserved(g)&&g.detailTier!==2&&
+       g.coverageTier!==2&&!g.authored&&!g.claimed&&!g.model&&!g.profile&&!g.campusArt&&
+       !g.part&&!g.lift&&!g.edited&&!g.reviewedShell&&!g.plan&&!g.owner&&!g.reserved&&
+       !g.mappedEntry&&!g.doors?.length&&!g.measured&&!g.heritage&&!g.styleInfo){
+      g.campusArt={id:'w300077890',detailTier:3,streetEdges:new Set(),drawElevation:boothFront};
+      continue;
+    }
     if(Math.hypot(g.x-X-91,g.z-Z-59.37)>.65||Math.abs(g.size-18.33)>1||
        g.rim.length!==1||g.rim[0].length!==4||preserved(g)||g.detailTier===2||
        g.coverageTier===2||g.authored||g.claimed||g.model||g.profile||g.campusArt||
@@ -159,7 +168,31 @@ function approach(X,Z,floor,{box,quad,tri}){
   beam(wall,end+.14,0,3.98,.2,.17,edge);
 }
 
-// Long axis follows the gate sill, perpendicular to pedestrian way 686828772.
+// Inferred service glazing along the south and east approaches.
+function boothFront(b,{x,z,u,v,l,base,top,quad}){
+  // On this clockwise footprint the south edge runs west and the east edge south.
+  if(!(x-u>5||v-z>5)||l<5||top-base<3.4||b.mappedEntry||b.outlets?.length||
+     b.physicsDoors?.length||b.doors?.length)return false;
+  const dx=(u-x)/l,dz=(v-z)/l;
+  const at=(t,y,p)=>[x+t*dx+p*dz,y,z+t*dz-p*dx];
+  const panel=(a,c,lo,hi,p,color)=>quad(at(a,hi,p),at(c,hi,p),at(c,lo,p),at(a,lo,p),color);
+  const wood='#412e25',sill=base+1.04,head=base+2.38;
+  panel(0,l,base-8,base+.24,0,'#77716a');
+  panel(0,l,base+.24,top,0,'#ede5d2');
+  for(let j=0;j<24;j++)panel(j*l/24,(j+1)*l/24,base+.24,sill,.016,j%2?'#3e342d':'#483b33');
+  for(const p of [0,l-.2])panel(p,p+.2,base+.24,top,.035,wood);
+  for(const y of [sill,head,top-.16])panel(0,l,y-.07,y+.07,.05,wood);
+  const step=(l-1.1)/3;
+  for(let j=0;j<3;j++){
+    const a=.55+j*step,c=a+step;
+    panel(a,c,sill+.07,head-.07,.02,wood);
+    panel(a+.06,c-.06,sill+.13,head-.37,.025,'#354447');
+    panel(a+.06,c-.06,head-.31,head-.1,.025,'#829393');
+    panel(a+.1,c-.1,sill+.12,sill+.19,.04,'#ab8662');
+  }
+  return true;
+}
+
 function gatePassage(g){
   const ring=g.rim[0];
   const openings=ring.map(([x,z],i)=>{
