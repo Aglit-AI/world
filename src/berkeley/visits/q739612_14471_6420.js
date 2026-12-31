@@ -197,7 +197,21 @@ function approach(X,Z,floor,{box,quad,tri}){
     for(let j=0;j<3;j++)beam(wall,wall+.48+j*.32,s*1.25,2.53+j*.15,.24,.15,timber);
   }
   const front=end-.22;
-  tri([front,floor+3,z+half],[front,floor+3,z-half],point(front,0,-.1),plaster);
+  // Seat both plaster faces on the tie beam and follow the underside pitch
+  // all the way to the eaves. The landing sees the inward face.
+  for(const sign of [-1,1]){
+    const x=front+(sign-1)*.02;
+    for(const s of [-1,1]){
+      const t=s*half;
+      const face=[[x,floor+3,z],[x,floor+3,z+t],point(x,t,-.12),point(x,0,-.12)];
+      if(s===sign)face.reverse();
+      quad(...face,plaster);
+    }
+  }
+  for(const t of [-.72,.72]){
+    const height=.82-.48*(Math.abs(t)+.05)-.095;
+    box(front-.02,floor+3.095+height/2,z+t,.14,height,.1,0,timber);
+  }
   box(front,floor+3,z,.19,.19,3.18,0,edge);
   box(front+.04,floor+3.41,z,.16,.8,.17,0,timber);
   beam(wall,end+.14,0,3.98,.2,.17,edge);
