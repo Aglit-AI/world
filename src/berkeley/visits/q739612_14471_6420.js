@@ -5,6 +5,14 @@ import {preserved} from '../handmade.js';
 export function apply(data,frame,key,i,j){
   if(i!==14471||j!==6420)return;
   const [X,Z]=frame.position(36.2386,137.9689);
+  // Kōrai Gate, OSM way 300077894. Leave the passage and booth untouched.
+  for(const cell of data.cells.values())for(const g of cell.houses){
+    if(Math.hypot(g.x-X-91,g.z-Z-59.37)>.65||Math.abs(g.size-18.33)>1||
+       g.rim.length!==1||g.rim[0].length!==4||preserved(g)||g.detailTier===2||
+       g.coverageTier===2||g.authored||g.claimed||g.model||g.profile||g.campusArt||
+       g.part||g.lift||g.edited||g.reviewedShell||g.plan||g.owner||g.reserved||g.mappedEntry)continue;
+    g.campusArt={id:'w300077894',detailTier:3,streetEdges:new Set(),roof:gateRoof};
+  }
   for(const cell of data.cells.values())for(const h of cell.houses){
     if(Math.hypot(h.x-X-2.82,h.z-Z+2.76)>1.6||Math.abs(h.size-583)>16||
        h.rim.length!==1||preserved(h)||h.detailTier===2||h.coverageTier===2||
@@ -149,6 +157,40 @@ function approach(X,Z,floor,{box,quad,tri}){
   box(front,floor+3,z,.19,.19,3.18,0,edge);
   box(front+.04,floor+3.41,z,.16,.8,.17,0,timber);
   beam(wall,end+.14,0,3.98,.2,.17,edge);
+}
+
+// Long axis follows the gate sill, perpendicular to pedestrian way 686828772.
+function gateRoof(g,cap,{quad,tri}){
+  const c=Math.cos(.176),s=Math.sin(.176),a=3.45,b=2.18;
+  const p=(u,v,h)=>[g.x+c*u-s*v,cap+h,g.z+s*u+c*v];
+  const high=v=>.24+1.14*(1-Math.abs(v)/b);
+  for(const sign of [-1,1]){
+    const v=sign*b;
+    const panel=(...points)=>quad(...(sign>0?points:points.reverse()),'#404650');
+    panel(p(-a,v,.24),p(a,v,.24),p(a,0,1.38),p(-a,0,1.38));
+    const strip=(l,r,t,h,color)=>{
+      const q=[p(l,t,h),p(r,t,h),p(r,t,high(t)),p(l,t,high(t))];
+      quad(...(sign>0?q:q.reverse()),color);
+    };
+    strip(-a,a,v,0,'#512e22');
+    for(let k=-15;k<=15;k++){
+      const u=k*.217;
+      const q=[p(u-.025,v,.28),p(u+.025,v,.28),p(u+.025,0,1.42),p(u-.025,0,1.42)];
+      quad(...(sign>0?q:q.reverse()),'#727980');
+    }
+    const end=sign*a;
+    tri(p(end,v,.24),p(end,-v,.24),p(end,0,1.38),'#e7dfcd');
+    quad(p(end,v,0),p(end,-v,0),p(end,-v,.24),p(end,v,.24),'#3d2921');
+    const t=sign*.11;
+    const ridge=[p(-a,t,high(t)),p(a,t,high(t)),p(a,0,1.56),p(-a,0,1.56)];
+    quad(...(sign>0?ridge:ridge.reverse()),'#636974');
+  }
+  quad(p(-a,-b,0),p(a,-b,0),p(a,b,0),p(-a,b,0),'#422f27');
+  return {clipped:true,contactBounds:{underside:cap,top:cap+1.56},
+    height(x,z){
+      const u=c*(x-g.x)+s*(z-g.z),v=Math.abs(c*(z-g.z)-s*(x-g.x));
+      return cap+(Math.abs(u)<=a&&v<=b?Math.max(high(v),1.56-2.16*v):0);
+    }};
 }
 
 function keep(X,Z,base,{box,quad,tri}){
