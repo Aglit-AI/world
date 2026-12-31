@@ -1,3 +1,4 @@
+import {views as viewsb202612310033} from './vistab202612310033.js';
 import {views as viewsb202612310017} from './vistab202612310017.js';
 import {views as scenicViews} from './vistasites.js';
 // One registry for the Dev map, Lucky and the expansion inventory.
@@ -99,6 +100,8 @@ export function registry(original,groups){
     stops.push(stop);ids.set(identity,stop);routes.set(signature,{stop,explicit:!!key});
   }
   for(const p of original)add(p,'original');
+  for(const [areaId,name,loc,look] of viewsb202612310033)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
   for(const [areaId,name,loc,look] of viewsb202612310017)
     add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
   for(const [areaId,name,loc,look] of scenicViews)
