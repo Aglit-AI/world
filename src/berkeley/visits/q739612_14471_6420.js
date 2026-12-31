@@ -161,7 +161,10 @@ function entryRecess(h,X,Z){
     const l=edge(left),r=edge(right);
     quad([l,top,left],[r,top,right],[r,lintel,right],[l,lintel,left],'#514135');
     quad([l,lintel,left],[r,lintel,right],[back,lintel,right],[back,lintel,left],'#332720');
-    for(const t of [left,right])box(edge(t)+.04,base+1.3,t,.19,2.8,.16,0,'#513829');
+    // Align the inside faces, not the post centers, with the contact returns.
+    const postWidth=.16;
+    for(const t of [left-postWidth/2,right+postWidth/2])
+      box(edge(t)+.04,base+1.3,t,.19,2.8,postWidth,0,'#513829');
     box((l+r)/2,lintel,z,.29,.21,2.65,0,'#30231f');
     for(let k=-4;k<=4;k++)box(back+.03,base+1.28,z+k*.24,.06,2.56,.04,0,'#765642');
     return true;
