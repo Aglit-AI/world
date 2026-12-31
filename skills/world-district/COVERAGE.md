@@ -1,5 +1,9 @@
 # World building coverage
 
+**Fast frontage lookup.** For an assigned z14 tile, first read `tools/_local/world-frontages/arrival_X_Y.json` if available. This private shortlist uses local map packs and is ordered by distance to the first arrival. Check the origin and pack hash against the active tile. Each candidate has a ring in 4096 tile units, a zero-based nearest edge and a local ring key. Reuse the outline and source feature ID when present. Confirm the actual exposed frontage and ownership before editing. Record the changed ring key, affected edges and source in the private receipt. Never credit an entire footprint to a path, trim, or a facade change.
+
+A missing pack or empty shortlist does not establish empty land. Check existing authored sources and the local site receipt, then move to the next supported feature. A candidate does not establish a default, permission, visual evidence, tier or approval. Keep private packets out of commits.
+
 **Keep the expansion queue moving.** In a batch, check the existing receipt, local maps and the most relevant available reference first. When those leave a gap, record the missing evidence and the next useful source once. Continue with a supported feature in the assigned area. Missing floor plans do not block exterior work. Use a lower tier only when its own requirements are met. Preserve stronger existing evidence.
 
 If no supported change remains, return the assignment with “no change” and the reason so the scheduler can dispatch the next eligible site. Do not hold a worker, set a retry timer or repeat the same search solely because data is missing. Keep deferred verification on the original receipt. Respect ownership, access restrictions, reservations and explicit holds. Never take over another assignment.
