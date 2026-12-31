@@ -41,7 +41,8 @@ export function staticUpload(versions, current, count) {
       .map(family => 'assets/species/' + family);
     // Prefer one rule for an identical species directory. If a species
     // file changed, keep sharing only the individually verified families.
-    stems.unshift('assets/species/');
+    stems.unshift('assets/species/', 'assets/art-index/', 'src/locales/es/art/',
+      'src/worlds/earth/districts/roofColors/');
     stems.push('assets/space/', 'src/worlds/earth/districts/heightGrid/', 'assets/art-index/outlines/', 'assets/geography/');
     stems.push(...['music/districts','music/regions','anime','fonts','ski','museums','voice','woa23','italy','atlas','vendor']
       .map(dir => 'assets/' + dir + '/'));
@@ -63,6 +64,20 @@ export function staticUpload(versions, current, count) {
       rules.push(previous + '/' + stem + '* ' + current + '/' + target + ':splat 200');
       for (const file of files) omit.add(previous.slice(1) + '/' + file.name);
       probes.push({ url: previous + '/' + files[0].name, digest: files[0].digest });
+    }
+    // City directories mix data with executable modules. Share only exact
+    // matching form URLs, leaving both versions of the code independently pinned.
+    if (count - omit.size > 20000) {
+      let formRules = 0;
+      for (const { name, digest } of versions.get(previous)) {
+        if (!/^src\/worlds\/earth\/regions\/[a-z]{2}\/[a-z0-9-]+\/form\.json$/.test(name) ||
+            currentFiles.get(name)?.digest !== digest) continue;
+        if (formRules >= 1800) break;
+        omit.add(previous.slice(1) + '/' + name);
+        rules.push(previous + '/' + name + ' ' + current + '/' + name + ' 200');
+        formRules++;
+        if (formRules === 1) probes.push({ url: previous + '/' + name, digest });
+      }
     }
   }
   if (count - omit.size > 20000) throw Error('Client export would exceed the free static file limit: ' + (count - omit.size));
