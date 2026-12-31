@@ -190,21 +190,35 @@ function gatePassage(g){
     },
     drawElevation(b,{i,base,top,quad}){
       const runs=spans(i);
-      if(!runs||!clear(b))return false;
+      if(!clear(b)||(!runs&&b.doors?.length))return false;
       const point=([x,z],y)=>[x,y,z];
       const panel=(a,c,lo,hi,color)=>quad(point(a,hi),point(c,hi),point(c,lo),point(a,lo),color);
       const beam=top-1.2;
-      for(const [a,c] of runs){
+      // Carry the head beam and plaster around the two solid gable ends.
+      // Split the boardwork at the corner posts without cutting new contacts.
+      const [a,l,r,d]=openings[i]||[ring[i],null,null,ring[(i+1)%4]];
+      if(!runs){
+        const cut=t=>[a[0]+t*(d[0]-a[0]),a[1]+t*(d[1]-a[1])];
+        panel(a,d,base-8,base+.32,'#766f64');
+        const sill=base+1.92;
+        for(let k=0;k<16;k++){
+          const post=k===0||k===15;
+          const left=cut(k/16),right=cut((k+1)/16);
+          panel(left,right,base+.32,post?beam:sill,post?'#482d20':k%2?'#302b29':'#3d3530');
+        }
+        const left=cut(1/16),right=cut(15/16);
+        panel(left,right,sill,sill+.14,'#482d20');
+        panel(left,right,sill+.14,beam,'#efe7d5');
+      }else for(const [a,c] of runs){
         const cut=t=>[a[0]+t*(c[0]-a[0]),a[1]+t*(c[1]-a[1])];
         panel(a,c,base-8,base+.32,'#766f64');
         for(let k=0;k<6;k++)panel(cut(k/6),cut((k+1)/6),base+.32,beam,
           k===0||k===5?'#482d20':k%2?'#69422c':'#775039');
       }
-      const [a,l,r,d]=openings[i];
       panel(a,d,beam,beam+.38,'#42281e');
       panel(a,d,beam+.38,top-.18,'#efe7d5');
       panel(a,d,top-.18,top,'#362821');
-      if(i<2){
+      if(runs&&i<2){
         const opposite=openings[i+2];
         quad(point(l,beam),point(r,beam),point(opposite[1],beam),point(opposite[2],beam),'#38261c');
       }
