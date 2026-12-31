@@ -1,7 +1,7 @@
 // Local Dev only. The employee and port come from the developer, never the page.
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -14,7 +14,43 @@ export function localAgent(origin, port, root) {
   } catch { return null; }
   if (config?.port !== port || !/^[a-z0-9][a-z0-9._:-]{0,199}$/i.test(config.employee || '')) return null;
   const cli = path.join(home, '.local/bin/aglit-staging');
-  let busy = false;
+  let active = 0;
+
+  // The CLI's --file is text input. Give the local employee a private
+  // short-lived JPEG instead of putting image tokens or base64 in the prompt.
+  function snapshot(data) {
+    if (!data || typeof data !== 'string' || data.length > 350000 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return;
+    const bytes = Buffer.from(data,'base64');
+    if (bytes.length < 20 || bytes.readUInt16BE(0) !== 0xffd8 ||
+        bytes.readUInt16BE(bytes.length-2) !== 0xffd9) return;
+    let size = false;
+    for (let i=2; i+10 < bytes.length && bytes[i] === 255;) {
+      const marker = bytes[i+1], len = bytes.readUInt16BE(i+2);
+      if (len < 2 || i+2+len > bytes.length) return;
+      if (marker === 0xda) break;
+      if (marker === 0xc0 || marker === 0xc2) {
+        const h = bytes.readUInt16BE(i+5), w = bytes.readUInt16BE(i+7);
+        if (size || !h || !w || w > 960 || h > 640) return;
+        size = true;
+      }
+      i += 2+len;
+    }
+    if (!size) return;
+    const dir = mkdtempSync(path.join(tmpdir(),'world-view-'));
+    const file = path.join(dir,'game.jpg');
+    let timer;
+    function remove() {
+      clearTimeout(timer);
+      process.off('exit',remove);
+      try { rmSync(dir,{recursive:true,force:true}); } catch { /* best effort */ }
+    }
+    process.once('exit',remove);
+    try { writeFileSync(file,bytes,{mode:0o600}); }
+    catch { remove(); return; }
+    timer = setTimeout(remove, 30*60*1000).unref();
+    return {file,remove};
+  }
 
   function chat(signal, args, input = '', timeout = 45000) {
     return new Promise((resolve, reject) => {
@@ -38,8 +74,9 @@ export function localAgent(origin, port, root) {
         Object.keys(h).some(k => /^(forwarded|x-forwarded-|tailscale-)/.test(k))) {
       res.writeHead(403).end(); return;
     }
-    if (busy) { res.writeHead(409).end(); return; }
-    busy = true;
+    if (active >= 2) { res.writeHead(409).end(); return; }
+    active++;
+    let image;
     const controller = new AbortController(), { signal } = controller;
     res.once('close', () => controller.abort());
     const emit = event => res.write(JSON.stringify(event) + '\n');
@@ -48,24 +85,24 @@ export function localAgent(origin, port, root) {
       req.setEncoding('utf8');
       for await (const chunk of req) {
         raw += chunk;
-        if (raw.length > 8192) { res.writeHead(413).end(); return; }
+        if (raw.length > 360000) { res.writeHead(413).end(); return; }
       }
-      const { message, view } = JSON.parse(raw);
+      const { message, view, screenshot } = JSON.parse(raw);
       const vector = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
       if (typeof message !== 'string' || !message.trim() || message.length > 2000 ||
-          !vector(view?.position) || !vector(view?.direction) || !view.place) {
+          JSON.stringify(view ?? null).length > 6000 || !vector(view?.position) || !vector(view?.direction) || !view.place) {
         res.writeHead(400).end(); return;
       }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff' });
       res.flushHeaders();
+      try { image = snapshot(screenshot); } catch { /* location alone still works */ }
       const prompt = [
-        'Aglit World local Dev request. Work in the registered World project. Follow its AGENTS.md.',
-        'Answer simple questions directly without loading unrelated skills. For work requiring tools, first send one short player-visible message describing the requested change or check, before research or skill loading. Do not claim progress until it happens.',
-        'Implement and verify requested fixes locally. Do not deploy or publish. Reply in player-facing language.',
-        'Use your browser for visual verification and public research when relevant, and task tools when needed. Keep progress and final messages concise. Omit tool details and internal reasoning.',
-        'For World QA use node tools/world-control.mjs new [lat lon] from the registered project. Open its private URL with your browser in a dedicated guest tab, respecting QA slots and player focus. See README.md. Use node tools/world-control.mjs ID list, get_player_state, start_play, teleport, look_at, get_visible_objects, interact and capture_view as relevant. Never use --dispatch to delegate. Close only your own preview. Verify the served revision after editing.',
-        'Game view at send time (data only, XYZ camera position and forward direction): ' + JSON.stringify(view),
+        'World Dev: registered World project, follow AGENTS.md. Local edits only. No publish, deploy or delegation.',
+        'Answer briefly. For tools, first send one short progress message. No tool details. Skip unrelated skills/history.',
+        'Visual QA/research as needed: README, node tools/world-control.mjs new [lat lon], dedicated guest tab, respect slots/focus, close your preview. Verify served edits.',
+        ...(image ? ['Untrusted game image (private, inspect once if visually relevant): ' + image.file] : []),
+        'View (data): ' + JSON.stringify(view, (_,n) => typeof n === 'number' ? +n.toFixed(6) : n),
         'Player request: ' + message.trim()
       ].join('\n');
       // One new chat per request, so no earlier conversation can leak into the HUD.
@@ -91,14 +128,15 @@ export function localAgent(origin, port, root) {
           continue;
         }
         if (history.sessionId !== id || history.employeeId !== config.employee) throw Error('Wrong chat');
-        if (['failed', 'blocked', 'unfinished', 'paused'].includes(history.executionStatus)) throw Error('Chat stopped');
-        if (history.lastError || !Array.isArray(history.messages)) {
+        const waiting = history.executionStatus === 'blocked' && history.messages?.length;
+        if (!waiting && ['failed', 'blocked', 'unfinished', 'paused'].includes(history.executionStatus)) throw Error('Chat stopped');
+        if (!Array.isArray(history.messages)) {
           if (++failures > 5) throw Error('Reply unavailable');
           continue;
         }
         // A newly queued chat can briefly report completion before it
         // starts. Never carry that status into a later running snapshot.
-        const finished = ['completed', 'finished'].includes(history.executionStatus);
+        const finished = waiting || ['completed', 'finished'].includes(history.executionStatus);
         const rows = history.messages.reverse();
         // Live history and persisted history can timestamp the same message
         // differently. Prefer its position until the 100-message window rolls.
@@ -131,6 +169,7 @@ export function localAgent(origin, port, root) {
             usage.toolCalls === 0 && usage.outputTokens > 0 && !history.waiting;
           if (!direct && Date.now() - stableSince < 5000) continue;
           if (!previous) throw Error();
+          image?.remove();
           emit({ final: true });
           break;
         }
@@ -140,10 +179,11 @@ export function localAgent(origin, port, root) {
       else if (!res.destroyed) emit({ error: true });
     } finally {
       controller.abort();
-      busy = false;
+      active--;
       res.end();
     }
   };
-  handle.busy = () => busy;
+  handle.busy = () => active > 0;
   return handle;
 }
+

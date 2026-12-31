@@ -332,6 +332,7 @@ const draw = dt => {
     // stage.render returns true only after a normal draw, never on a skipped frame.
     ui.releaseArrivalChart?.();
     G.sys.real?.tours?.capture();
+    if (G.mode === 'play') globalThis.worldPreview?.agentFrame?.(canvas);
   }
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */

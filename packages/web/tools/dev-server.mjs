@@ -21,7 +21,7 @@ import { surveys } from '../../server/survey.mjs';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { constants, readFileSync, statSync } from 'node:fs';
+import { constants, readFileSync, statSync, watch } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +63,30 @@ const historyRoot=data||(own?path.join(root,'tools','_local'):null);
 const historyPath=historyRoot&&(own||origin==='https://world.dev.aglit.ai')
   ?path.join(historyRoot,'dev-versions-'+port):null;
 const versions = createVersions({ root, historyPath, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
-setInterval(() => versions.tick(), 1000).unref();
+// Several Dev origins share one checkout. On Mac, avoid walking the whole
+// tree on every idle second. Poll during edits and periodically for lost events.
+let pathsChanged = null, idleChecks = 0, polling = true;
+if (process.platform === 'darwin') {
+  const changed = file => {
+    if (!file) pathsChanged = null;
+    else pathsChanged?.add(file);
+  };
+  const fallback = () => { polling = true; };
+  try {
+    const options = { persistent:false };
+    watch(path.join(root,'src'), {...options,recursive:true}, (_,file) => changed(file && 'src/'+file)).on('error',fallback);
+    watch(root, options, (_,file) => { if (!file || file === 'index.html') changed(file); }).on('error',fallback);
+    polling = false;
+  } catch { fallback(); }
+}
+setInterval(() => {
+  const audit = polling || ++idleChecks >= 60;
+  if (!audit && pathsChanged?.size === 0 && !versions.pending) return;
+  if (audit) idleChecks = 0;
+  const batch = pathsChanged;
+  pathsChanged = new Set();
+  versions.tick(false, audit ? null : batch);
+}, 1000).unref();
 
 // Each optional local map source gets one bounded worker. Never pass any
 // client-supplied filenames, URLs or options to the interpreter.
