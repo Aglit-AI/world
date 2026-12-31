@@ -174,7 +174,7 @@ function approach(X,Z,floor,{box,quad,tri}){
 // Inferred service glazing along the south and east approaches.
 function boothFront(b,{x,z,u,v,l,base,top,quad}){
   // On this clockwise footprint the south edge runs west and the east edge south.
-  if(!(x-u>5||v-z>5)||l<5||top-base<3.4||b.mappedEntry||b.outlets?.length||
+  if(Math.max(Math.abs(x-u),Math.abs(v-z))<=5||l<5||top-base<3.4||b.mappedEntry||b.outlets?.length||
      b.physicsDoors?.length||b.doors?.length)return false;
   const dx=(u-x)/l,dz=(v-z)/l;
   const at=(t,y,p)=>[x+t*dx+p*dz,y,z+t*dz-p*dx];
@@ -185,6 +185,21 @@ function boothFront(b,{x,z,u,v,l,base,top,quad}){
   for(let j=0;j<24;j++)panel(j*l/24,(j+1)*l/24,base+.24,sill,.016,j%2?'#3e342d':'#483b33');
   for(const p of [0,l-.2])panel(p,p+.2,base+.24,top,.035,wood);
   for(const y of [sill,head,top-.16])panel(0,l,y-.07,y+.07,.05,wood);
+  // Inferred timber returns with screened transoms away from the public path.
+  if(u-x>5||z-v>5){
+    const bay=(l-.4)/3;
+    for(let j=0;j<3;j++){
+      const a=.2+j*bay,c=a+bay;
+      if(j)panel(a-.055,a+.055,sill,top-.16,.045,wood);
+      panel(a+.14,c-.14,head+.23,head+.76,.022,wood);
+      panel(a+.2,c-.2,head+.29,head+.7,.027,'#354447');
+      for(let k=1;k<8;k++){
+        const t=a+.2+k*(bay-.4)/8;
+        panel(t-.022,t+.022,head+.29,head+.7,.04,'#73513c');
+      }
+    }
+    return true;
+  }
   const step=(l-1.1)/3;
   for(let j=0;j<3;j++){
     const a=.55+j*step,c=a+step;
