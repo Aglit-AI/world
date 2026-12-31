@@ -114,7 +114,9 @@ async function compileSegments(out,name,sections){
     for(const row of groups[index].sort((a,b)=>a[1]-b[1])){
       const size=row[2]+(row[3]??0);
       if(row[1]!==end||end+size>bytes.length)throw Error('Bad terrain offset');
-      if(end>base&&end+size-base>512*1024)await emit();
+      // Preserve the original neighborhood packs for secondary street and
+      // depth layers. Landing and terrain tiles still load independently.
+      if(name==='terrainLayers'&&end>base&&end+size-base>512*1024)await emit();
       row[0]=published.length;
       row[1]-=base;
       end+=size;
