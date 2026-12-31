@@ -38,8 +38,12 @@ function keep(X,Z,base,{box,quad,tri}){
       const count=Math.max(3,Math.round(length/2.45)),step=length/count;
       for(let k=0;k<count;k++){
         const u=(k+.5)*step-length/2;
-        rail(u,h*.76-.25,-.1,step-.77,h*.48-.5,.22,lime);
-        rail(u-step/2,h*.76-.25,-.05,.09,h*.48-.5,.16,wood);
+        const opening=h*.48-.5;
+        rail(u,h*.76-.25,-.1,step-.77,opening,.22,veranda?lime:'#343239');
+        // Split timber shutters stand proud of the recessed black board backing.
+        for(const offset of [-.27,0,.27])
+          rail(u-step/2+offset,h*.76-.25,-.08,.065,opening,.13,'#594838');
+        rail(u-step/2,h*.52+.035,.03,.92,.09,.21,wood);
       }
       rail(0,h*.52,.025,length,.12,.13,ridge);
       if(veranda){
@@ -59,6 +63,31 @@ function keep(X,Z,base,{box,quad,tri}){
       block(x,e-.09,z+s*b,2*a,.18,.16,ridge);
       block(x+s*a,e-.09,z,.16,.18,2*b,ridge);
       block(x+s*half,e+rise+.23,z,.23,.64,.29,ridge);
+      // Gabled ends over the main third stage, Inui tower and southeast turret.
+      if(y===10.2||y===8.9||y===4.35){
+        const reach=a-.22,width=b*.55,peak=rise+.88;
+        const inner=y===10.2?half:0;
+        const at=(u,v,t)=>point(s*u,v,t);
+        const apex=at(reach,0,peak);
+        const left=at(reach,-width,.1),right=at(reach,width,.1);
+        if(s>0)tri(left,apex,right,wood);else tri(right,apex,left,wood);
+        for(const side of [-1,1]){
+          const edge=side*width;
+          const span=[at(reach+.16,0,peak),at(reach+.16,edge,.1),
+            at(inner,edge,.1),at(inner,0,peak)];
+          if(s*side>0)span.reverse();
+          quad(...span,tile);
+          const trim=[at(reach+.17,0,peak),at(reach+.17,edge,.1),
+            at(reach+.17,edge,.32),at(reach+.17,0,peak+.22)];
+          if(s*side>0)trim.reverse();
+          quad(...trim,lime);
+        }
+        if(inner||s>0)block(x+(inner?s*(reach+inner)/2:0),e+peak+.12,z,
+          inner?reach-inner+.62:2*reach+.62,.24,.25,ridge);
+        block(x+s*reach,e+peak+.32,z,.18,.48,.18,ridge);
+        roofs.push((u,v)=>s*(u-x)>=inner&&s*(u-x)<=reach+.16&&Math.abs(v-z)<=width?
+          e+peak-(peak-.1)*Math.abs(v-z)/width:0);
+      }
     }
     block(x,e+rise,z,2*half+.25,.29,.34,ridge);
     roofs.push((u,v)=>Math.abs(u-x)<=a&&Math.abs(v-z)<=b?e+high(u-x,v-z):0);
