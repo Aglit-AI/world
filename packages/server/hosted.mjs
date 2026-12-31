@@ -148,6 +148,10 @@ export async function start(root, attach, serverDir = path.join(root, 'server'))
   const visitor = cfg.forwarded === true ? (req) => addrKey(last(req)) : () => '';      // '' = asked on this machine itself, such as a health check: not counted
   const limits = storeLimits(process.env), count = visitors(visitor);
   const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor, clientPrefix: cfg.clientPrefix }), csp = policy(root, frame, false, open && cfg.environment === 'production'), campusCsp = policy(root, frame, true);
+  // Only the public game entry document can be embedded by Production Console.
+  const gameCsp = open && cfg.environment === 'production' && origin === 'https://world.aglit.ai'
+    ? policy(root, ['https://console.aglit.ai'], false, true)
+    : csp;
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   const receiveDiagnostic=diagnostics(origin,root);
   const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor,accountOf:req=>accountOf?.(req)});
@@ -185,7 +189,8 @@ export async function start(root, attach, serverDir = path.join(root, 'server'))
     if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
       const page=req.url.split('?')[0];
       // The game itself keeps its existing script and connection policy.
-      out.setHeader('Content-Security-Policy', avatarWorker(page) ? avatarPolicy : page === '/src/analytics/visits.html' ? metricsPolicy : page === '/src/worlds/earth/districts/index.html' ? campusCsp : csp);
+      out.setHeader('Content-Security-Policy', avatarWorker(page) ? avatarPolicy : page === '/src/analytics/visits.html' ? metricsPolicy : page === '/src/worlds/earth/districts/index.html' ? campusCsp :
+        (page === '/' || page === '/index.html') ? gameCsp : csp);
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }
