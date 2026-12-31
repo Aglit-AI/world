@@ -5,13 +5,13 @@ import {preserved} from '../handmade.js';
 export function apply(data,frame,key,i,j){
   if(i!==14471||j!==6420)return;
   const [X,Z]=frame.position(36.2386,137.9689);
-  // Kōrai Gate, OSM way 300077894. Leave the passage and booth untouched.
+  // Kōrai Gate, OSM way 300077894. Follow pedestrian passage 686828772.
   for(const cell of data.cells.values())for(const g of cell.houses){
     if(Math.hypot(g.x-X-91,g.z-Z-59.37)>.65||Math.abs(g.size-18.33)>1||
        g.rim.length!==1||g.rim[0].length!==4||preserved(g)||g.detailTier===2||
        g.coverageTier===2||g.authored||g.claimed||g.model||g.profile||g.campusArt||
        g.part||g.lift||g.edited||g.reviewedShell||g.plan||g.owner||g.reserved||g.mappedEntry)continue;
-    g.campusArt={id:'w300077894',detailTier:3,streetEdges:new Set(),roof:gateRoof};
+    g.campusArt={id:'w300077894',detailTier:3,streetEdges:new Set(),...gatePassage(g)};
   }
   for(const cell of data.cells.values())for(const h of cell.houses){
     if(Math.hypot(h.x-X-2.82,h.z-Z+2.76)>1.6||Math.abs(h.size-583)>16||
@@ -160,6 +160,59 @@ function approach(X,Z,floor,{box,quad,tri}){
 }
 
 // Long axis follows the gate sill, perpendicular to pedestrian way 686828772.
+function gatePassage(g){
+  const ring=g.rim[0];
+  const openings=ring.map(([x,z],i)=>{
+    const [u,v]=ring[(i+1)%4],l=Math.hypot(u-x,v-z);
+    if(l<5||l>6)return null;
+    const at=t=>[x+(u-x)*t,z+(v-z)*t];
+    return [at(0),at(.5-1.65/l),at(.5+1.65/l),at(1)];
+  });
+  const clear=b=>!b.physicsDoors?.length&&!b.outlets?.length&&!b.mappedEntry&&!b.measured;
+  if(openings.filter(Boolean).length!==2||g.doors?.length||!clear(g))return {roof:gateRoof};
+  function spans(i){
+    const side=openings[i],other=openings[(i+2)%4];
+    if(!side||!other)return;
+    const [a,b,c,d]=side;
+    return [[a,b],[c,d],[b,other[2]]];
+  }
+  return {
+    roof(b,cap,kit){
+      const roof=gateRoof(b,cap,kit);
+      if(clear(b))roof.contactBounds.underside=cap-1.2;
+      return roof;
+    },
+    splitContact(i,wall){
+      const runs=spans(i);
+      if(!runs||!clear(g))return false;
+      for(const [a,b] of runs)wall(...a,...b);
+      return true;
+    },
+    drawElevation(b,{i,base,top,quad}){
+      const runs=spans(i);
+      if(!runs||!clear(b))return false;
+      const point=([x,z],y)=>[x,y,z];
+      const panel=(a,c,lo,hi,color)=>quad(point(a,hi),point(c,hi),point(c,lo),point(a,lo),color);
+      const beam=top-1.2;
+      for(const [a,c] of runs){
+        const cut=t=>[a[0]+t*(c[0]-a[0]),a[1]+t*(c[1]-a[1])];
+        panel(a,c,base-8,base+.32,'#766f64');
+        for(let k=0;k<6;k++)panel(cut(k/6),cut((k+1)/6),base+.32,beam,
+          k===0||k===5?'#482d20':k%2?'#69422c':'#775039');
+      }
+      const [a,l,r,d]=openings[i];
+      panel(a,d,beam,beam+.38,'#42281e');
+      panel(a,d,beam+.38,top-.18,'#efe7d5');
+      panel(a,d,top-.18,top,'#362821');
+      if(i<2){
+        const opposite=openings[i+2];
+        quad(point(l,beam),point(r,beam),point(opposite[1],beam),point(opposite[2],beam),'#38261c');
+      }
+      return true;
+    }
+  };
+}
+
 function gateRoof(g,cap,{quad,tri}){
   const c=Math.cos(.176),s=Math.sin(.176),a=3.45,b=2.18;
   const p=(u,v,h)=>[g.x+c*u-s*v,cap+h,g.z+s*u+c*v];
