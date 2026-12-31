@@ -215,7 +215,11 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
     panel(0,l,base+.24,sill+.07,0,'#ede5d2');
     panel(0,l,head-.07,top,0,'#ede5d2');
     for(const t of [0,l-.55])panel(t,t+.55,sill+.07,head-.07,0,'#ede5d2');
-  }else panel(0,l,base+.24,top,0,'#ede5d2');
+  }else{
+    panel(0,l,base+.24,head+.29,0,'#ede5d2');
+    panel(0,l,head+.7,top,0,'#ede5d2');
+    for(const t of [0,l-.2])panel(t,t+.2,head+.29,head+.7,0,'#ede5d2');
+  }
   for(let j=0;j<24;j++)panel(j*l/24,(j+1)*l/24,base+.24,sill,.016,j%2?'#3e342d':'#483b33');
   for(const p of [0,l-.2])panel(p,p+.2,base+.24,top,.035,wood);
   for(const y of [sill,head,top-.16])panel(0,l,y-.07,y+.07,.05,wood);
@@ -225,8 +229,11 @@ function boothFront(b,{i,x,z,u,v,l,base,top,quad,glassSheet}){
     for(let j=0;j<3;j++){
       const a=.2+j*bay,c=a+bay;
       if(j)panel(a-.055,a+.055,sill,top-.16,.045,wood);
-      panel(a+.14,c-.14,head+.23,head+.76,.022,wood);
-      panel(a+.2,c-.2,head+.29,head+.7,.027,'#354447');
+      // Cut through the plaster and timber backing between the lattice bars.
+      for(const t of [a,c-.2])panel(t,t+.2,head+.29,head+.7,0,'#ede5d2');
+      for(const t of [a+.14,c-.2])panel(t,t+.06,head+.29,head+.7,.022,wood);
+      for(const y of [head+.23,head+.7])panel(a+.14,c-.14,y,y+.06,.022,wood);
+      glassSheet(at(a+.2,head+.29,0),at(c-.2,head+.29,0),.41);
       for(let k=1;k<8;k++){
         const t=a+.2+k*(bay-.4)/8;
         panel(t-.022,t+.022,head+.29,head+.7,.04,'#73513c');
