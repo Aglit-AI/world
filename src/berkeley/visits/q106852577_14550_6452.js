@@ -690,7 +690,10 @@ function chozuya(h,axis){
           }
         }
         box(h.x,cap+.412,h.z,width,.066,.117,yaw,'#677d71');
-        return {clipped:true,height:(x,z)=>height((x-h.x)*s+(z-h.z)*c),
+        return {clipped:true,height:(x,z)=>{
+          const v=(x-h.x)*s+(z-h.z)*c;
+          return Math.abs(v)<=.117/2&&Math.abs((x-h.x)*c-(z-h.z)*s)<=half?cap+.445:height(v);
+        },
           contactBounds:{underside:cap-.159,top:cap+.445}};
       }
     }

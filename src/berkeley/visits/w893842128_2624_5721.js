@@ -329,8 +329,8 @@ export function apply(data,frame,key,i,j){
         const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length]
         const len=Math.hypot(u-x,v-z),angle=-Math.atan2(v-z,u-x),count=Math.ceil(len/1.64)
         if(i===edge){
-          window(-halfEdge,0,entry-half,0,.12,3.22)
-          window(entry+half,0,halfEdge,0,.12,3.22)
+          window(-halfEdge,0,entry-half,0,0,3.22)
+          window(entry+half,0,halfEdge,0,0,3.22)
           window(-halfEdge,0,halfEdge,0,3.29,H)
           paint(0,3.255,0,halfEdge*2,.07,.15,iron,0,'windowFrame')
           for(const k of [-1,1])paint(entry+k*(half+.047),1.61,0,.094,3.22,.15,iron,0,'windowFrame')

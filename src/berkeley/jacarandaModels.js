@@ -487,7 +487,8 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
           grid(7,1,(u,v)=>flap(u,j,-v*.062),corten);
         }
         plate([flap(0,0),flap(1,0),[k*.041,2.531,.004],[k*.029,-.157,.041]],[0,0,.074],k===1?lightRust:corten,rust);
-        contact(k*.979,k*.763,1.976,.15,3.471,-.62);
+        contact(k*.979,k*.706-.031,1.87,.41,3.48,-.62);
+        contact(k*.165,.049+k*.098,.37,.24,2.531,-.5);
       }
       break;
     }
@@ -766,7 +767,9 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-512188051':{
       frame(0,0,.747);
       const pink='#ad897c',frock='#3e5049';
-      slab(0,0,8.8,4.15,.437,pink);
+      const foot=Math.min(0,grade(-4.4,-2.075),grade(-4.4,2.075),grade(4.4,-2.075),grade(4.4,2.075))-.12;
+      block(0,(.437+foot)/2,0,8.8,.437-foot,4.15,pink);
+      contact(0,0,8.8,4.15,.437);
       pedestal([[.437,8.142,3.994,.474,shade],[.911,7.983,3.867,.387,pink],[1.298,6.987,3.418,2.951,pink],[4.249,7.361,3.671,.217,shade],[4.466,6.96,3.42,.534,pink]]);
       for(let k of sides){
         block(k*3.617,2.231,0,.769,2.371,3.494,pink);
@@ -789,6 +792,11 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       for(let j=0;j<7;j++)oval(.293*sin(j*.71-.6),8.388+.068*sin(j*.66),.361-.219*cos(j*.63-.442),.138,.177,.131,patina,0,0,8);
       oval(0,8.068,.66,.162,.059,.052,patina,0,0,10);
       contact(0,0,7.182,3.412,5.016);
+      contact(0,-.215,2.43,1.479,6.426,0,5);
+      contact(0,-.681,2.19,.42,7.794,0,6.426);
+      for(const k of sides)contact(k*.57,.7,.49,.56,6.62,0,5.04);
+      contact(0,.04,1.33,.91,7.81,0,6.4);
+      post(0,.386,.327,8.6,7.81);
       break;
     }
     case 'jacaranda-555852184':{
@@ -817,7 +825,14 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'jacaranda-751061171':{
-      disk(0,0,-.334,.603,4.291,shade);
+      // Keep both bowls level on the sloping plaza. Sample the approach
+      // at walking radius and extend the footing below the downhill edge.
+      let lift=0,foot=-.334;
+      around(32,a=>{
+        lift=Math.max(lift,grade(4.75*sin(a),4.75*cos(a))-.1);
+        foot=Math.min(foot,grade(4.3*sin(a),4.3*cos(a))-.12);
+      });
+      disk(0,0,foot-lift,.269+lift-foot,4.291,shade);
       lathe([[.267,4.251],[.521,4.28],[.601,4.333],[.648,4.317],[.663,4.126],[.507,4.062],[.261,4.021]],cream);
       disk(0,0,.263,.144,4.148,water);
       lathe([[.343,1.324],[.631,1.239],[.779,.907],[1.233,.581],[1.495,.618],[1.667,1.838],[1.828,2.117],[2.019,2.156],[2.123,2.049],[2.071,1.971],[1.924,1.821]],alabaster);
@@ -840,8 +855,15 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
         beam([k*.087,2.751,0],[k*.273,2.357,.162],.164,alabaster,.113);
       }
       oval(0,3.563,.059,.135,.168,.136,cream);
-      post(0,0,4.28,.647);
-      post(0,0,1.372,2.661);
+      for(let i=1;i<vertices.length;i+=3)vertices[i]+=lift;
+      post(0,0,4.333,lift+.663);
+      post(0,0,1.239,lift+.779,lift+.343);
+      post(0,0,.75,lift+1.495,lift+.779);
+      post(0,0,1.838,lift+1.667,lift+1.495);
+      post(0,0,2.156,lift+2.123,lift+1.667);
+      post(0,0,.55,lift+2.465,lift+2.123);
+      post(0,0,.31,lift+3.73,lift+2.465);
+      post(0,0,.25,lift+3.999,lift+3.73);
       break;
     }
     case 'jacaranda-4640796824':{
@@ -904,6 +926,12 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,1.58);
       const stone='#b7ac9e',sun='#cdc2ae',low='#8b8072';
       slab(0,0,1.82,2,1.72,'#a99683');
+      // Keep the stone figure solid above the climbable plinth.
+      contact(0,0,1.34,1.34,1.84,0,1.72);
+      contact(0,-.19,1.04,.84,2.98,0,1.84);
+      for(const k of sides)post(.405*k,.28,.19,k>0?3.23:2.81,1.84);
+      contact(0,-.04,.76,.62,4.30,0,2.98);
+      post(.018,.04,.26,5,4.30);
       profiles([[1.72,.701,.707],[1.84,.688,.713],[2.176,.542,.447,0,-.192],[2.714,.504,.418,0,-.265],[2.978,.322,.332,0,-.222]],stone,10);
       profiles([[2.451,.35,.335,0,-.208],[3.023,.419,.361,0,-.124],[3.502,.336,.304],[3.938,.471,.369],[4.156,.503,.338],[4.303,.273,.271]],stone,16);
       for(let k of sides){
@@ -931,6 +959,8 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-2081876311':{
       frame(0,0,.617);
       slab(0,0,.46,.39,1.6,'#ad9f93');
+      contact(0,.01,.4,.24,1.88,0,1.6);
+      post(0,.014,.14,2.2,1.88);
       block(0,1.212,.204,.349,.254,.02,patina);
       marks(0,1.224,.221,.274,.157,6,amber);
       const alloy='#4f6051';
@@ -950,7 +980,15 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-2087120718':{
       frame(0,0,1.596);
       const body='#4d4d3b',light='#6e7057',deep='#343831';
-      slab(0,0,2.97,1.8,1.44,slate);
+      // Embed the downhill edge and follow the narrowing bronze above the granite.
+      const foot=Math.min(-.12,...sides.flatMap(i=>sides.map(j=>grade(i*1.485,j*.9)-.08)));
+      block(0,(1.44+foot)/2,0,2.97,1.44-foot,1.8,slate);
+      contact(0,0,2.97,1.8,1.44);
+      contact(0,0,2.22,1.22,1.94,0,1.44);
+      contact(-.17,.035,1.46,1.04,2.32,0,1.94);
+      contact(-.18,.17,1.14,.86,2.63,0,2.32);
+      post(-.24,-.15,.38,3.03,2.63);
+      post(-.253,-.08,.226,3.65,3.03);
       marks(-.265,.803,.905,1.114,.705,13,shade);
       bar([.872,.364,.918],[.872,1.175,.918],.045,.032,shade);
       bar([.634,1.01,.918],[1.098,1.01,.918],.036,.035,shade);
@@ -972,7 +1010,18 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-4272498210':{
       frame(0,0,2.366);
       slab(0,0,2.25,2.25,.179,grey);
-      pedestal([[.179,1.98,1.98,.072,slate],[.251,1.811,1.81,.647,shade],[.898,1.899,1.899,.072,grey],[.97,1.967,1.967,.09,alabaster],[1.06,1.41,1.08,.144,alabaster]]);
+      const courses=[[.179,1.98,1.98,.072,slate],[.251,1.811,1.81,.647,shade],[.898,1.899,1.899,.072,grey],[.97,1.967,1.967,.09,alabaster],[1.06,1.41,1.08,.144,alabaster]];
+      pedestal(courses);
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
+      // Keep the projecting plinth clear above its cap and separate the legs.
+      for(const k of sides){
+        const t=k===1?.168:-.208;
+        post(.259*k,t+.128,.14,1.434,1.204);
+        post(.264*k,t,.162,2.11,1.31);
+      }
+      contact(0,0,.81,.52,3.43,0,2.11);
+      post(-.024,0,.17,3.68,3.43);
+      post(-.053,.042,.265,4.279,3.68);
       marks(0,.62,.91,1.172,.154,1,slate);
       for(let k of sides){
         const t=k===1?.168:-.208;
@@ -998,7 +1047,8 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-4690414591':{
       frame(0,0,-2.901);
       slab(0,0,2.87,2.87,.249,slate);
-      pedestal([[.249,2.514,2.514,.211,grey],[.46,2.222,2.222,.113,shade],[.573,2.075,2.075,.132,grey],[.705,1.884,1.884,1.468,'#a6a49d'],[2.173,1.961,1.961,.062,grey],[2.235,2.048,2.048,.117,shade],[2.352,1.823,1.823,.096,grey],[2.448,1.649,1.649,.148,shade]]);
+      const courses=[[.249,2.514,2.514,.211,grey],[.46,2.222,2.222,.113,shade],[.573,2.075,2.075,.132,grey],[.705,1.884,1.884,1.468,'#a6a49d'],[2.173,1.961,1.961,.062,grey],[2.235,2.048,2.048,.117,shade],[2.352,1.823,1.823,.096,grey],[2.448,1.649,1.649,.148,shade]];
+      pedestal(courses);
       for(let k of sides){
         block(0,1.435,k*.942,1.248,.984,.041,grey);
         block(0,1.435,k*.964,1.157,.903,.03,shade);
@@ -1013,12 +1063,26 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
         face([upper[i],upper[j],[0,8.78,0]],shade);
         for(let t of [.278,.551,.773,.996])bar(mix(lower[i],upper[i],t),mix(lower[j],upper[j],t),.014,.014,grey);
       }
-      contact(0,0,1.91,1.91,8.78);
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
+      // Enclose each taper from its wider edge, within 9 cm per side.
+      for(const [bottom,top,r0,r1] of [[2.596,8.092,.674,.34],[8.092,8.78,.34,0]]){
+        for(let i=0;i<4;i++){
+          const w=2*(r0+(r1-r0)*i/4),step=(top-bottom)/4;
+          contact(0,0,w,w,bottom+(i+1)*step,0,bottom+i*step);
+        }
+      }
       break;
     }
     case 'jacaranda-9223973118':{
       frame(0,0,-2.391);
       slab(0,0,.62,.58,.67,slate);
+      // Keep the granite ledge free around the marble and its raised arm.
+      post(0,0,.273,.775,.67);
+      post(.012,0,.188,1.596,.775);
+      post(-.013,0,.229,2.16,1.596);
+      post(-.026,.012,.135,2.41,2.16);
+      post(-.206,.006,.071,2.42,2.16);
+      contact(-.111,.014,.27,.107,2.448,0,2.34);
       block(0,.43,.294,.388,.141,.012,grey);
       marks(0,.434,.304,.315,.046,1,shade);
       profiles([[.662,.267,.25],[.722,.279,.259],[.775,.206,.218]],alabaster,24);
@@ -1042,6 +1106,12 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       slab(0,0,1.1,1.1,3.3,'#a49b90');
       marks(0,2.445,.558,.761,.166,1,graphite);
       profiles([[3.298,.49,.489],[3.397,.454,.455]],patina,14);
+      // Keep the bronze inside the granite ledge.
+      post(0,0,.47,3.397,3.298);
+      for(const k of sides)post(.155*k,.163*k+.047,.107,4.41,3.397);
+      post(0,.016,.291,4.58,4.297);
+      contact(0,0,.514,.383,5.273,0,4.58);
+      post(-.008,.059,.182,5.855,5.273);
       for(let k of sides){
         oval(.163*k,3.474,.194*k+.086,.103,.074,.221,coat,0,0,11);
         limb([.126*k,4.479,.036],[.156*k,4.051,.158*k+.071],[.163*k,3.501,.194*k],.144,coat,.526);
@@ -1068,6 +1138,10 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-4983985824':{
       frame(0,0,.112);
       slab(0,0,.711,.619,1.369,'#a99e98');
+      // Keep the granite corners clear beside the narrower bronze bust.
+      post(0,-.021,.199,1.624,1.369);
+      post(-.023,.025,.235,1.969,1.624);
+      post(-.026,-.054,.166,2.108,1.969);
       for(let j=0;j<48;j++){
         const w=.003+random()*.01;
         block(-.331+random()*.66,.051+random()*1.293,.31,w,w*1.4,.003,j%2?grey:shade,0,random());
@@ -1129,6 +1203,7 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,-2.055);
       const alloy='#46594d',lapel='#608173',hair='#2d392f';
       slab(0,0,1.599,1.376,.187,slate);
+      contact(0,0,.994,.911,2.2);
       pedestal([[.187,1.355,1.154,.135,grey],[.322,1.21,1.017,.129,slate],[.451,.994,.911,1.642,grey],[2.093,1.041,.943,.071,slate],[2.164,.853,.782,.036,shade]]);
       marks(0,1.56,.46,.689,.125,1,iron);
       marks(0,1.29,.46,.633,.229,3,iron);
@@ -1154,6 +1229,7 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       // The original pointed ears are missing on the São Paulo marble.
       frame(0,0,.115);
       slab(0,0,1.8,.93,.23,'#a5a096');
+      contact(-.03,.015,1.44,.55,.997);
       profiles([[.227,.739,.301],[.286,.762,.32],[.324,.654,.262]],shade,22);
       oval(.041,.476,-.064,.534,.186,.173,alabaster,.017,0,16);
       oval(.391,.443,-.074,.207,.145,.172,alabaster,.211,0,12);
@@ -1179,6 +1255,11 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
     case 'jacaranda-5057375121':{
       frame(0,0,1.316);
       slab(0,0,1.94,1.2,1.27,'#afa8a1');
+      contact(0,0,1.49,.77,1.377,0,1.265);
+      contact(-.31,-.04,.81,.36,1.81,0,1.357);
+      post(.041,.042,.129,2.09,1.72);
+      post(.436,0,.17,1.95,1.357);
+      post(.267,.023,.115,2.265,1.90);
       profiles([[1.265,.791,.409],[1.332,.787,.423],[1.377,.708,.371]],alabaster,21);
       oval(-.309,1.602,-.066,.422,.218,.199,alabaster,.057,0,15);
       oval(-.554,1.52,.043,.176,.15,.163,white,.179,0,10);
@@ -1207,6 +1288,13 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       const c='#496252',high='#587266',dark='#314a3f';
       slab(0,0,3.6,1.6,.86,'#b0a198');
       profiles([[.854,1.304,.315],[.922,1.314,.318],[.952,1.21,.279]],dark,29);
+      // Keep the granite rim clear around the reclining bronze.
+      contact(0,0,2.38,.46,.952,0,.854);
+      contact(-.759,0,.517,.373,1.856,0,1.358);
+      post(-1.017,.016,.145,2.16,1.777);
+      contact(-.198,0,.634,.396,1.411,0,.952);
+      contact(.57,-.078,.411,.26,1.583,0,1.217);
+      contact(.619,.177,.897,.214,1.301,0,1.008);
       // Longitudinal rings keep the hip, waist and shoulder continuous.
       const sections=[[-1.04,1.655,.11,.152],[-.872,1.682,.21,.211],[-.689,1.588,.217,.238],[-.511,1.429,.164,.178],[-.323,1.276,.187,.203],[-.182,1.173,.264,.27],[.039,1.126,.185,.232],[.207,1.109,.116,.192]];
       grid(sections.length-1,20,(u,v)=>{
@@ -1229,6 +1317,12 @@ export function jacaranda({id,x,z,work},ground,{parent},store,offset){
       slab(0,0,1.22,1.66,2.4,'#9c938a');
       marks(0,1.894,.835,.754,.216,2,iron);
       block(0,2.461,0,1.157,.132,.962,patina);
+      // Keep the pedestal ledge clear around the bronze base and figure.
+      contact(0,0,1.157,.962,2.527,0,2.395);
+      post(-.19,.1,.122,3.733,2.525);
+      post(.19,-.15,.122,3.733,2.525);
+      contact(0,0,.61,.422,4.89,0,3.514);
+      post(.005,.039,.173,5.38,4.89);
       for(let k of sides){
         const t=k>0?-.204:.126;
         limb([.162*k,3.733,-.023],[k*.192,3.203,t+.056],[k*.217,2.641,t],.164,c,.43);

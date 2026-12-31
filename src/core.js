@@ -487,6 +487,8 @@ export function biomeAt(x, z) {
 }
 /** Depth of water above the ground at (x,z); 0 on dry land. */
 export function waterDepthAt(x, z) {
+  const water=G.sys.real?.water;
+  if(water?.local(x,z))return water.depthAt(x,z)??0;
   const h = heightAt(x, z);
   return h < C.SEA_LEVEL ? C.SEA_LEVEL - h : 0;
 }

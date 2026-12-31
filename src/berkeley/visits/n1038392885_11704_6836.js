@@ -369,7 +369,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     }
   }
   for(let i=0;i<13;i++){
-    const z=9.39+4.51*i
-    path([[-1.38,z],[1.38,z],[1.38,z+4.53],[-1.38,z+4.53]])
+    const z=9.39+4.51*i,end=i===12?z+4.53:9.39+4.51*(i+1)
+    path([[-1.38,z],[1.38,z],[1.38,end],[-1.38,end]])
   }
 }

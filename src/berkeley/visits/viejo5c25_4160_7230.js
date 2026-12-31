@@ -340,6 +340,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     hit(2.74*s,1.79,3.51,.185,H+.61,H+2.48)
     hit(s*4.49,0,.17,3.61,H+.61,H+2.48)
     block(.98*s,H+1.222,1.804,.157,2.45,.221,'#503323')
+    hit(.98*s,1.804,.157,.221,H-.003,H+2.447)
     for(let j=0;j<4;j++)block(.98*s,H+1.85+.067*j,1.804,.195,.04,.256,j%2?red:chalk)
   }
   hit(0,-1.79,9.04,.187,H+.61,H+2.48)

@@ -327,6 +327,8 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     for(let i=1;i<levels.length;i++)grid(n,1,(u,v)=>{const [h,a]=levels[i-1+v];return at(u,a,h)},i===3?wash:c);
     grid(n,1,(u,v)=>v?at(u,r-.031,y-.121):[0,y-.121,0],pool);
     for(let i=0;i<2;i++)grid(n,1,(u,v)=>at(u,r+.092+.183*i+v*.034,y-.114),'#84bcac');
+    // Match the circular Jardin Anglais rim without blocking the walk along it.
+    if(id==='helvetia-664910728')return post(0,0,w,y+.087);
     // A few overlapping elliptical chords, to leave the surrounding
     // pavement passable and fit the long sides of oval basins.
     for(let j=-3;j<=3;j++){
@@ -566,7 +568,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
         oval(a,h,z,.049,.031,.028,d,.334,0,7);
         facet([a-.007,h+.024,z+.01],.022,.011,.022,washed);
       }
-      contact(.031,0,1.099,.284,1.424);
+      // Follow the folded train and back below the raised head.
+      contact(-.488,0,.204,.284,.838);
+      contact(-.303,0,.166,.284,.964);
+      contact(.035,0,.51,.314,1.106);
+      contact(.365,0,.25,.142,1.424);
+      contact(.53,0,.08,.064,1.399);
       break;
     }
     case 'helvetia-2819021182':{
@@ -618,7 +625,9 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-375681338':{
       frame(0,0,-.316);
       // Rough stone beneath Tell contrasts with the polished marble.
-      disk(0,0,-.163,.389,1.391,slate,1.429,13);
+      // Bury the downhill rim on the sloping promenade, keeping the cap level.
+      const drop=store ? .14 : 0;
+      disk(0,0,-.163-drop,.389+drop,1.391,slate,1.429,13);
       profiles([[.22,1.306,1.19],[.716,1.113,1.098],[1.261,.878,.821],[1.962,.706,.702],[2.387,.483,.426]],grey,11,.109);
       for(let i=0;i<3;i++)around(9,(a,j)=>facet(radial(a+.27*i,1.045-.243*i,.63+.645*i),.381,.492+.14*cos(a),.352,(j+i)%3?gneiss:ash));
       post(0,0,1.311,.761);post(0,0,.784,2.169);post(0,0,.407,4.53);
@@ -643,7 +652,14 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     }
     case 'helvetia-9563258199':{
       frame(0,0,-1.239);
-      cutStone(1.497,1.5,.266);
+      // Carry the lower course below the downhill corner on the park slope.
+      const w=1.497,d=1.5,h=.266,top=h*.798;
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*w/2,j*d/2))))-.12;
+      block(0,(top+bottom)/2,0,w,top-bottom,d,gneiss);
+      contact(0,0,w,d,top);
+      block(0,h*.841,0,w*.973,h*.096,d*.973,grey);
+      stone(h*.889,w,d,h*.111,lightStone,.018);
+      contact(0,0,w,d,h);
       pedestal([[.265,1.391,1.387,.132,marble],[.397,1.186,1.173,1.748,lightStone],[2.145,1.312,1.302,.128,cream],[2.273,1.382,1.374,.132,marble]]);
       contact(0,0,1.236,1.171,2.389);contact(0,.019,.902,.889,3.681);
       block(0,2.689,-.206,.733,.564,.551,white);
@@ -663,7 +679,9 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-4596271884':{
       const c='#544b41',d='#302b28',skin='#776450';
       frame(0,0,.435);
-      const left=[-.239,.128,-.124],right=[.176,.131,.248];
+      // Seat the forward sole on the downhill side of the path.
+      const rightHeight=store?Math.min(.131,grade(.176,.322)+.104):.131;
+      const left=[-.239,.128,-.124],right=[.176,rightHeight,.248];
       trousers([-.142,1.064,0],[-.171,.63,.005],left,.167,c,d);
       trousers([.126,1.069,.022],[.147,.649,.283],right,.161,c,d);
       profiles([[.983,.298,.192,.013,.008],[1.271,.256,.183,.018,.035],[1.56,.329,.201,.039,.116],[1.864,.363,.224,.06,.187],[1.934,.25,.189,.073,.236]],c,17,.047);
@@ -694,7 +712,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-566200177':{
       const t=-1.091,c='#415448',d='#303d34';
       frame(0,0,t);
-      slab(0,0,5.952,8.204,.178,grey);
+      // Extend the level base into the downhill side of Place de Neuve.
+      let bottom=-.12;
+      if(store)for(const u of [-2.976,0,2.976])for(const v of [-4.102,-2.051,0,2.051,4.102])
+        bottom=Math.min(bottom,grade(u,v)-.12);
+      block(0,(.178+bottom)/2,0,5.952,.178-bottom,8.204,grey);
+      contact(0,0,5.952,8.204,.178);
       pedestal([[.178,5.32,7.65,.166,lightStone],[.344,4.777,7.112,.177,shade],[.521,4.212,6.589,.175,marble],[.696,3.536,5.749,.167,ash],[.863,3.097,5.131,.232,marble],[1.095,2.76,4.863,.311,shade]]);
       stone(1.406,2.547,4.644,2.392,cream,.106);
       pedestal([[3.798,2.539,4.609,.142,tuff],[3.94,2.776,4.781,.181,white],[4.121,1.813,4.369,.131,patina]]);
@@ -815,9 +838,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,2.747);
       const c=patina,d=iron;
       slab(0,0,2.196,1.765,.187,grey);
-      pedestal([[.187,1.978,1.619,.236,marble],[.423,1.654,1.391,1.86,lightStone],[2.283,1.784,1.547,.198,marble],[2.481,2.081,1.692,.116,grey],[2.597,1.517,1.434,.121,c]]);
+      const courses=[[.187,1.978,1.619,.236,marble],[.423,1.654,1.391,1.86,lightStone],[2.283,1.784,1.547,.198,marble],[2.481,2.081,1.692,.116,grey],[2.597,1.517,1.434,.121,c]];
+      pedestal(courses);
       glyphs('ROUSSEAU',0,1.612,.704,.178,d);
-      contact(0,0,1.891,1.62,2.711);contact(0,0,1.227,1.247,4.611);
+      // Keep the projecting base and cornice out of the shaft contact.
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
+      contact(0,0,1.227,1.247,4.611);
       block(0,3.138,-.231,1.044,.816,.702,d);
       block(0,3.623,-.536,1.046,.898,.134,c);
       folds([0,2.786,.061],.559,.956,.479,c,d,11);
@@ -972,7 +998,13 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-1614556142':{
       const t=-.256,c='#546459',d='#354638';
       frame(0,0,t);
-      slab(0,0,1.69,3.8,.185,ash);
+      // The riverbank falls away under the bridgehead. Keep the slab
+      // level and carry its sides down to the lowest rotated edge.
+      let bottom=-.12;
+      if(store)for(const u of [-.845,0,.845])for(const v of [-1.9,-.95,0,.95,1.9])
+        bottom=Math.min(bottom,grade(u,v)-.12);
+      block(0,(.185+bottom)/2,0,1.69,.185-bottom,3.8,ash);
+      contact(0,0,1.69,3.8,.185);
       stone(.185,1.564,3.659,.124,lightStone,.052);
       block(0,1.224,0,1.401,1.831,3.548,shade);
       block(0,2.192,0,1.058,.104,3.324,d);
@@ -1010,7 +1042,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       block(0,.576,0,1.241,.237,1.164,lightStone);
       stone(.694,1.134,1.091,2.478,gneiss,.063);
       pedestal([[3.172,1.109,1.077,.142,shade],[3.314,1.331,1.164,.182,lightStone],[3.496,1.267,1.083,.084,d]]);
-      contact(0,0,1.173,1.172,3.576);
+      contact(0,0,1.499,1.431,.458);
+      contact(0,0,1.241,1.164,.6945);
+      contact(0,0,1.134,1.091,3.172);
+      contact(0,0,1.109,1.077,3.314,0,3.172);
+      contact(0,0,1.331,1.164,3.496,0,3.314);
+      contact(0,0,1.267,1.083,3.58,0,3.496);
       glyphs('PESTALOZZI',0,2.495,.509,.113,soot);
       marks(0,2.24,.511,.531,.071,1,soot);
       const o=[.228,3.58,-.032],s=2.446;
@@ -1039,7 +1076,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     case 'helvetia-4100030173':{
       const t=.454,c='#4d7366',d='#375146';
       frame(0,0,t);
-      slab(0,0,2.61,2.726,.196,grey);
+      // Carry the level plinth down the slope toward the Limmat.
+      let bottom=-.12;
+      if(store)for(const u of [-1.305,0,1.305])for(const v of [-1.363,0,1.363])
+        bottom=Math.min(bottom,grade(u,v)-.12);
+      block(0,(.196+bottom)/2,0,2.61,.196-bottom,2.726,grey);
+      contact(0,0,2.61,2.726,.196);
       stone(.196,2.387,2.471,.222,shade,.081);
       pedestal([[.418,2.106,2.143,.396,lightStone],[.814,2.167,2.238,.126,grey]]);
       stone(.94,1.856,1.969,2.548,lightStone,.1);
@@ -1333,7 +1375,8 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
         const half=Math.asin(chord*.5/radius);
         const pos=(u,v,w=0)=>{
           const a=(u*2-1)*half,R=radius+(.5-v)*(i?-.528:.528)+w*.027;
-          return [k*(edge+rise-radius+R*cos(a)),3.7*v,R*sin(a)];
+          // Embed the lower returns across the slight Theaterplatz grade.
+          return [k*(edge+rise-radius+R*cos(a)),store&&v===0?-.08:3.7*v,R*sin(a)];
         };
         const tone=k<0?(i?'#804631':'#91583c'):(i?'#965439':'#744030');
         for(let j of sides){
@@ -1405,8 +1448,8 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       profiles([[ledge+.001,.464,.279,.295,-.674],[.338+ledge*.73,.301,.241,.16,-.481],[.813+ledge*.32,.19,.141,.189,-.421],[1.164,.306,.144,.307,-.356],[1.267,.251,.198,.282,-.205]],c,24,.059);
       turn(t,-.447,-.706,PI-.29);
-      ovalShield([0,ledge+.529,0],.524,c,d);
-      block(0,ledge+.518,.082,.447,.133,.039,a);block(0,ledge+.518,.082,.133,.447,.039,a);
+      ovalShield([0,ledge+.524,0],.524,c,d);
+      block(0,ledge+.513,.082,.447,.133,.039,a);block(0,ledge+.513,.082,.133,.447,.039,a);
       contact(0,0,.834,.192,ledge+1.048);
       frame(0,0,t);
       const start=[-1.051,ledge+.024,-1.086],end=[.925,1.294+ledge*.436,store?-.574:.016];

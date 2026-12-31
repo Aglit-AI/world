@@ -7,19 +7,24 @@ export function surfaceFlock(T,parent,compact,wave){
   let controller,code,mesh,row,span,group,homeX,homeZ,seed,retry=0;
   const clock={value:0},pose=new T.Object3D(),points=[];
   function clear(){
-    controller?.abort();controller=null;code=undefined;
+    controller?.abort();controller=null;code=undefined;retry=0;
     if(mesh){
       parent.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();
       mesh=null;row=null;points.length=0;
     }
   }
-  async function load(loc,signal){
+  async function load(loc,signal,shoreProfile){
+    if(shoreProfile){build(shoreProfile);return}
     const bird=await surfaceBird(loc,seed,signal);
     if(!bird||signal.aborted)return;
-    row=bird.row;span=bird.profile[2];group=bird.profile[3];
+    row=bird.row;
+    build(bird.profile);
+  }
+  function build(profile){
+    span=profile[2];group=profile[3];
     const glider=group==='albatross',storm=group==='storm';
     const count=glider?1+(seed%2):compact?3:5;
-    const geometry=oceanFigure(T,'bird',row[0],{row});
+    const geometry=oceanFigure(T,'bird',row?.[0]??0,row?{row}:{shoreProfile:profile});
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     material.onBeforeCompile=shader=>{
       shader.uniforms.flightTime=clock;
@@ -37,19 +42,19 @@ export function surfaceFlock(T,parent,compact,wave){
       `);
     };
     mesh=new T.InstancedMesh(geometry,material,count);
-    mesh.name=row[1];mesh.frustumCulled=false;mesh.visible=false;
+    mesh.name=row?.[1]??profile[1];mesh.frustumCulled=false;mesh.visible=false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     for(let i=0;i<count;i++)points.push(new T.Vector3());
     parent.add(mesh);
   }
-  function update(loc,x,z,time,night,stormy){
-    const next=cellAt(...loc);
+  function update(loc,x,z,time,night,stormy,shoreProfile,originY=0){
+    const next=shoreProfile?-1:cellAt(...loc);
     if(code!==next){
       clear();code=next;homeX=x;homeZ=z;
       seed=Math.imul(next^Math.floor(Date.now()/1800000),0x45d9f3b)>>>0;
       controller=new AbortController();
       const {signal}=controller;
-      load(loc,signal).catch(error=>{
+      load(loc,signal,shoreProfile).catch(error=>{
         if(!signal.aborted){retry=time+30;console.warn('Seabird reports unavailable',error)}
       });
     }
@@ -64,7 +69,7 @@ export function surfaceFlock(T,parent,compact,wave){
       const a=(seed%628)*.01+time*(long?.49:low?.72:.62)+i*.37;
       const s=Math.sin(a),c=Math.cos(a);
       const u=homeX+radius*c,v=homeZ+radius*s-(long?14:low?4:8);
-      const h=low?.55:long?3.8:1.9,climb=long?2.2:low?.21:.85;
+      const h=shoreProfile?6.2-originY:low?.55:long?3.8:1.9,climb=long?2.2:low?.21:.85;
       const y=wave(u,v)+h+climb*Math.sin(2*a+i*.6);
       points[i].set(u,y,v);
       pose.position.copy(points[i]);
@@ -76,7 +81,7 @@ export function surfaceFlock(T,parent,compact,wave){
     mesh.instanceMatrix.needsUpdate=true;mesh.visible=true;
   }
   function subjects(test){
-    if(mesh?.visible)for(let i=0;i<mesh.count;i++)test(points[i],row,span*(1-.025*i));
+    if(row&&mesh?.visible)for(let i=0;i<mesh.count;i++)test(points[i],row,span*(1-.025*i));
   }
   return {update,subjects,clear};
 }

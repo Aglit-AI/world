@@ -181,7 +181,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   function opening(a,b,line,c,w,vertical=false,y=H,col=peach){
     const piece=(u,v,h,k)=>{if(v-u>.01)part(vertical?line:(u+v)/2,vertical?(u+v)/2:line,vertical?.18:v-u,vertical?v-u:.18,y+h,k,col)}
     piece(a,c-w/2,0,3.28);piece(c+w/2,b,0,3.28);piece(c-w/2,c+w/2,2.42,.86)
-    for(const s of sides)block(vertical?line:c+s*w/2,y+1.2,vertical?c+s*w/2:line,vertical?.255:.085,2.4,vertical?.085:.255,wood)
+    for(const s of sides)solidBox(vertical?line:c+s*w/2,vertical?c+s*w/2:line,vertical?.255:.085,vertical?.085:.255,y,2.4,wood)
   }
   const milk='#fff2cf',rail='#49312a',sand='#d79b70',blue='#3c7393',ebony='#392924'
   function fence(x,z,w,y){

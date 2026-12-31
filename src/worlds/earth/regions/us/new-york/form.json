@@ -1,0 +1,14 @@
+{
+  "city": "New York",
+  "hip": 20,
+  "gable": 35,
+  "midrisePitch": 5,
+  "frontage": "pilasters",
+  "wideFrom": 16,
+  "wideFrontage": "bands",
+  "fronts": [
+    ["40711607,-74012967", 87, 3, "bands", "#53616a"],
+    ["40709498,-74012654", 351, 4, "bays", "#54483f"],
+    ["40711158,-74016521", 114, 4, "eaves", "#394848"]
+  ]
+}

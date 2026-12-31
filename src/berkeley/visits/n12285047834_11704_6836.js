@@ -56,7 +56,7 @@ export function apply(data,frame,key,i,j){
     const [x,z]=local(a,b)
     if(abs(x)>28||abs(z)>24)return
     const y=(G.player?.pos?.y??0)-state.offset.y-state.Y
-    if(abs(x+4)<1&&z>=6&&z<=15)return state.Y+5.24*(15-z)/9
+    if(abs(x+4)<1&&z>=6&&z<=15)return state.Y+state.foot+(5.24-state.foot)*(15-z)/9
     if((abs(x)<1.97&&z< -4.18&&z>=-6)||(abs(z)<1.97&&abs(x)>4.18&&abs(x)<=6)){
       const edge=state.ground(...world(abs(x)>2?Math.sign(x)*6.01:0,z< -2?-6.01:0))-state.Y
       if(edge>H+.09)return state.Y+H+(edge-H)*(max(abs(x),abs(z))-4.18)/1.82
@@ -112,7 +112,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     parent.addEventListener('removed',function close(){release?.();parent.removeEventListener('removed',close)})
   }
   const Y=ground(...world(axis,toe)),walk=[]
-  if(offset)Object.assign(state,{ground,Y,walk,offset})
+  const foot=min(5.24,ground(...world(-4,15))-Y)
+  if(offset)Object.assign(state,{ground,Y,walk,offset,foot})
   let seed=Math.round(lat*1e7)
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const pick=(a=stone)=>a[Math.floor(rnd()*a.length)]
@@ -203,7 +204,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
 
   deck(0,0,12,12,H,-.42,joint)
   deck(0,0,12,12,5.24,4.68,shadow)
-  stairs(0,-4,0,15,6,2,0,5.24,31,.17)
+  stairs(0,-4,0,15,6,2,foot,5.24,31,.17)
   // Meet the uphill edge of the terrain cut, retaining the bank on either side.
   for(const t of [0,PI/2,-PI/2]){
     const c=Math.round(cos(t)),s=Math.round(sin(t))

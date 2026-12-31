@@ -2,6 +2,7 @@
 // scoped to this browser and account. No coordinates or map search history.
 import {t,htmlText,locale} from './i18n.js';
 import {locationKey} from './berkeley/atlas.js';
+import {keepsakes,say} from './berkeley/lanternBook.js';
 import {visitLabel} from './submaps/circulation.js';
 
 const limit=500;
@@ -54,7 +55,7 @@ export function passport(host){
   find('small').textContent=temporary?t('passport.session','Stored for this session only.'):
     t('passport.limit','Your {limit} most recent World stamps stay in this browser.',{limit});
   const date=new Intl.DateTimeFormat(locale,{year:'numeric',month:'short',day:'numeric'});
-  const items=rows.map(s=>{
+  const items=[...keepsakes(locationKey()),...rows].map(s=>{
     const card=document.createElement('article');
     card.className='passport-stamp';
     const hue=Array.from(s.region||s.name).reduce((n,c)=>n+c.codePointAt(0),0)%4;
@@ -66,6 +67,16 @@ export function passport(host){
     </svg><div><h4></h4><p></p><small></small></div>`;
     card.querySelector('h4').textContent=visitLabel(s.name);
     card.querySelector('p').textContent=visitLabel(s.region,true)||'World';
+    if(s.detail){
+      card.querySelector('small').textContent=s.detail;
+      if(s.toggle){
+        const btn=document.createElement('button');btn.className='btn sm';
+        const sync=()=>{btn.textContent=s.toggle.show?say('Hide light','Ocultar luz'):say('Show light','Mostrar luz')};
+        btn.onclick=()=>{s.toggle.show=!s.toggle.show;s.toggle.save();sync()};
+        sync();card.querySelector('div').append(btn);
+      }
+      return {card,search:fold(s.name+' '+s.region)};
+    }
     const first=date.format(s.first),last=date.format(s.last);
     card.querySelector('small').textContent=first===last?first:t('passport.dates','First {first} · Last {last}',{first,last});
     return {card,search:fold(s.name+' '+s.region)};
@@ -75,7 +86,7 @@ export function passport(host){
     const matches=items.filter(item=>item.search.includes(query));
     grid.replaceChildren(...matches.map(item=>item.card));
     find('.passport-pages').scrollTop=0;
-    find('[role=status]').textContent=!rows.length?t('passport.first','Explore the World to collect your first stamp.'):
+    find('[role=status]').textContent=!items.length?t('passport.first','Explore the World to collect your first stamp.'):
       !matches.length?t('passport.empty','No places match your search.'):'';
   }
   input.oninput=show;

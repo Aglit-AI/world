@@ -286,7 +286,7 @@ function build([letter,title,n,H,rects,stair,ports],at,local){
    for(const s of [-1,1])part(x+s*.51,4.09,.22,.2,8.1,.28,limestone)
   }
   for(const s of [-1,1]){
-   part(s*17.6,2.2,1,4.4,0,8.55,plaster,true)
+   part(s*17.6,2.2,1,4.4,0,8.56,plaster,true)
    for(let j=0;j<13;j++)part(s*17.6,4.42,1.08,.13,j*.65,.075,limestone)
   }
   part(0,2.22,36,4.45,8.56,.44,plaster,true);part(0,4.46,36.5,.38,8.89,.17,limestone)
@@ -461,7 +461,7 @@ function build([letter,title,n,H,rects,stair,ports],at,local){
    }
    const doorPaint=new T.MeshStandardMaterial({color:0x7696ad}),trim=new T.MeshStandardMaterial({color:0xe7dbc0})
    for(const g of sliders)for(const l of g.leaves){
-    const group=l.mesh=new T.Group();group.rotation.y=-angle+(g.axis?Math.PI/2:0)
+    const group=l.mesh=new T.Group();group.rotation.y=-angle+(g.axis?-Math.PI/2:0)
     group.userData={entryId:g.key,id:g.key+'-'+l.sign}
     for(const [x,y,w,h,mat] of [[0,0,1.05,2.6,doorPaint],[0,.38,.81,1.43,trim],[0,-.81,.81,.68,trim],[0,.38,.73,1.35,doorPaint],[0,-.81,.73,.6,doorPaint],[-l.sign*.4,-.2,.045,.42,trim]]){
      const m=new T.Mesh(unit,mat)

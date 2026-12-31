@@ -22,7 +22,7 @@ const sets=[
     'lime orange lemon mint basil cucumber ginger rosemary lychee boba'],
   ['Café','latte cappuccino flat-white macchiato cold-brew frappe milkshake iced-latte steamer milk-tea',cafe,
     'cream cacao-nibs marshmallow almonds biscuit pearls white-chocolate nutmeg caramel-drizzle wafer'],
-  ['Classics','hamburger cheeseburger double-cheeseburger plain-fries plain-naan croissant espresso orange-juice chai lasagna cheese-sticks shrimp-tempura potato-croquette dosa dal burrito birria breakfast-burrito ham-croissant lanzhou-beef spicy-noodles bone-noodles xiaolongbao folded-wrap meatball-sub chicken-katsu pyongyang-raengmyon pyongyang-onban','plain','none']
+  ['Classics','hamburger cheeseburger double-cheeseburger plain-fries plain-naan croissant espresso orange-juice chai lasagna cheese-sticks shrimp-tempura potato-croquette dosa dal burrito birria breakfast-burrito ham-croissant lanzhou-beef spicy-noodles bone-noodles xiaolongbao folded-wrap meatball-sub chicken-katsu pyongyang-raengmyon pyongyang-onban popcorn corn-dog','plain','none']
 ];
 
 export const families=sets.map(([name,forms,mains,finishes])=>({

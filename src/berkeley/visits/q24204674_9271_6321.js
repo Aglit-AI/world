@@ -20,7 +20,7 @@ function layout({block,course,drum,floor,slabs,limestone,marble}){
  course(0,-9.45,12.18,.74,.226,marble)
  for(const side of [-1,1]){
    for(let k=0;k<4;k++){
-     const x=side*(.772+1.544*k),z=-8.76
+     const x=side*(1.235+(5.404-1.235)*k/3),z=-8.76
      block(x,z,1.16,1.16,-.14,.425,marble[(k+2)%5])
      drum(x,z,.55,.36,'#e5ddca')
      drum(x,z,.482,.424,'#c0b5a1')

@@ -1,10 +1,10 @@
 import * as T from 'three';
+import {createStore,round} from '../../../climb/solids.js';
 
-// Only infer a footway along paved, ordinary surface streets. Widths 13
-// and 14 are trunk and motorway, including streets with a named subtype.
+// Narrow managed lanes can be the same width as a city street.
 export function hasWalk(s){
   return s[4]>=7&&s[4]<=12&&!s.deck&&!s[7]&&s.road?.drivable&&
-    !s.road.ramp&&s.road.surface!=='unpaved';
+    !s.road.fast&&!s.road.ramp&&s.road.surface!=='unpaved';
 }
 
 // One shared lathe per silhouette. Black vertices take the instance's pole
@@ -98,7 +98,7 @@ export function streetLight(origin){
       let count=0;
       ctx.save();ctx.resetTransform();
       // Keep only mapped fixtures. A road centreline gives no evidence of a lamp.
-      for(const {kind,x,z,streetStyle} of sites){
+      for(const {kind,x,z,streetStyle,id} of sites){
         if(kind!=='lamp')continue;
         if(!Number.isFinite(x+z)||!roads.treeFits(x,z,.32)||
           ['water','court','snow','sand'].includes(roads.surface(x,z))||
@@ -109,7 +109,7 @@ export function streetLight(origin){
         const y=ground(x,z);
         if(!Number.isFinite(y))continue;
         const style=streetStyle?.lamp==='modern'?1:0;
-        batches[style].push({x,y:y+.03,z,streetStyle});lights.push([x,z,5.8]);
+        batches[style].push({x,y:y+.03,z,streetStyle,id});lights.push([x,z,5.8]);
         if(++count>=8)break;
       }
       ctx.restore();
@@ -119,9 +119,15 @@ export function streetLight(origin){
         material??=fixtureMaterial(night);
         const mesh=new T.InstancedMesh(fixtures[style],material,lamps.length);
         const m=new T.Matrix4(),color=new T.Color();
-        lamps.forEach(({x,y,z,streetStyle},i)=>{
+        lamps.forEach(({x,y,z,streetStyle,id},i)=>{
           const height=streetStyle?.lampHeight;
           const scale=Number.isFinite(height)&&height>0?height/fixtureHeight:1;
+          // Only visible posts get contacts. Royce South already registers
+          // these two rows against the finished lamp mesh in district.js.
+          if(origin&&!/^ucla-royce-south\/(dickson\/janss\/lamp-|wilson\/walk-lamp-)/.test(id||'')){
+            const store=parent.userData.climb??=createStore();
+            store.add(round(origin.x+x,origin.z+z,.14,origin.y+y,origin.y+y+fixtureHeight*scale,'wall',{material:'metal'}));
+          }
           mesh.setMatrixAt(i,m.makeScale(1,scale,1).setPosition(x,y,z));
           mesh.setColorAt(i,color.set(streetStyle?.pole??'#324150'));
         });

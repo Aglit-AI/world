@@ -85,7 +85,7 @@ export const eastasiaArt={
     hint:"Stand south of the arch on the museum axis.",
     fact:"Kenzo Tange gave the names of the dead a roof. The stone chest beneath it holds registers to which Hiroshima still adds names each year.",
     source:"https://peace-tourism.com/en/spot/entry-46.html",
-    center:[34.393002,132.452588],view:[34.392927,132.45256],pitch:-0.04,radius:4.6,clearance:0,
+    buildingFootprint:[4,6.4,-.29],center:[34.393002,132.452588],view:[34.392927,132.45256],pitch:-0.04,radius:4.6,clearance:0,
     height:3.6,pose:[[-4,1.65,12],[0,0.75,0],36]
   },
   'eastasia-flame':{
@@ -96,7 +96,7 @@ export const eastasiaArt={
     hint:"Follow the path beside the long pool toward its raised flame.",
     fact:"Kenzo Tange joined two wrists below the fire. The wings sweep up like open palms for the people who died asking for water.",
     source:"https://peace-tourism.com/en/spot/entry-47.html",
-    center:[34.393456,132.452757],view:[34.393423,132.452897],pitch:-0.09,radius:6,clearance:0,
+    buildingFootprint:[11.4,3.5,-.29],center:[34.393456,132.452757],view:[34.393423,132.452897],pitch:-0.09,radius:6,clearance:0,
     height:3.4,pose:[[5,3.6,18],[0,0.6,0],35]
   },
   'eastasia-crane':{
@@ -129,7 +129,7 @@ export const eastasiaArt={
     hint:"Find the hanging bell beside the lotus pond.",
     fact:"Masahiko Katori cast a world without borders on the bell. The striker lands on an atomic symbol, and a mirror on the other side returns the visitor’s gaze.",
     source:"https://peace-tourism.com/en/spot/entry-78.html",
-    center:[34.394876,132.452433],view:[34.394817,132.45245],pitch:-0.08,radius:3.4,clearance:0,
+    buildingFootprint:[4,4.4,0],center:[34.394876,132.452433],view:[34.394817,132.45245],pitch:-0.08,radius:3.4,clearance:0,
     height:4.8,pose:[[6,2,9],[0,1.15,0],43]
   },
   'eastasia-clock':{

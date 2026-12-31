@@ -1010,7 +1010,9 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
       // to paving, and no invisible seat or interaction in the basin.
       post(0,0,.704,.936,.884);
       post(0,0,.827,.991,.936);
-      post(0,0,.853,1.21,.991);
+      // The overhanging rim meets the torso before the feet reach the stem.
+      if(store)store.add({x:x+offset.x,z:z+offset.z,r:.853,lo:offset.y+base+.991,
+        top:offset.y+base+1.21,kind:"thing",fixed:true,crossbar:true});
       disk(0,0,1.039,.478,.321,alabaster,.293,32);
       for(let h of [1.04,1.417,1.526])disk(0,0,h,.067,.408,fawn,.393,18);
       // Swags descend from the front boss. No replacement taps or cups.

@@ -302,6 +302,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       slab(0,0,1.827,1.004,.223,shade);
       stone(.223,1.823,.998,.081,paleStone,.052);
       block(0,.336,0,1.616,.064,.887,oxide);
+      contact(0,0,1.616,.887,.368);
       post(-.375,0,.472,2.544);
       post(.441,0,.409,1.987);
       trousers([-.488,1.433,.004],[-.516,.93,.074],[-.594,.469,.106],.142,patina,oxide);
@@ -498,7 +499,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       pedestal([[.292,1.555,1.852,.893,paleStone],[1.185,1.613,1.905,.104,shade],[1.289,1.461,1.702,.076,oxide]]);
       glyphs('LINCOLN',0,.951,.931,.149,shadow);
       marks(.074,.606,.934,.912,.354,6,grey);
-      contact(0,0,1.406,1.738,3.329);
+      contact(0,0,1.555,1.852,3.329);
       block(0,2.244,-.536,1.154,1.418,.156,patina,0,0,-.085);
       block(0,1.989,-.147,1.183,.168,.813,patina);
       for(let k of sides){
@@ -545,6 +546,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       frame(0,0,-.143);
       slab(0,0,1.961,1.537,.192,grey);
       pedestal([[.192,1.701,1.264,.171,paleStone],[.363,1.336,.998,1.446,shade],[1.809,1.588,1.136,.194,paleStone],[2.003,1.375,.952,.125,oxide]]);
+      contact(0,0,1.701,1.264,.363);
       contact(0,0,1.411,1.044,4.571);
       plaque(0,1.042,.512,1.011,.681,patina,glint,6);
       for(let k of sides){
@@ -626,7 +628,9 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       frame(0,0,1.417);
       slab(0,0,4.756,1.962,.417,shade);
       stone(.417,4.741,1.961,.098,paleStone,.039);
+      contact(0,0,4.663,1.883,.515); // Flat top inside the stone bevel.
       block(0,.548,0,4.282,.067,1.596,oxide);
+      contact(0,0,4.282,1.596,.5815);
       contact(0,0,4.137,1.48,1.536);
       // Height rings drift laterally. The neck leans into an offset shoulder,
       // while the highest knee folds over a much smaller load-bearing ankle.
@@ -675,7 +679,8 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       break;
     }
     case 'fogbelt-605977669':{
-      frame(-.57,0,1.403);
+      const yaw=1.403,dx=-.57;
+      frame(dx,0,yaw);
       const basalt='#464e50',rock='#737978';
       for(let k of sides){
         const oct=y=>[[3.541,.988],[3.541,1.483],[1.469,3.55],[-1.469,3.55],[-3.541,1.483],[-3.541,.988]].map(([a,b])=>[a,y,b*k]);
@@ -683,8 +688,34 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
         prism(oct(.927),oct(.974),slate);
         block(0,.441,.985*k,6.973,.904,.038,basalt);
         for(let j=0;j<6;j++)block(0,.246+j*.091,.957*k,4.649+.571*sin(j),.021,.016,shade);
-        contact(0,1.754*k,6.993,1.591,.973);
-        contact(0,3.029*k,3.963,1.038,.973);
+        // Follow the cut stone at the four chamfers beside the pools.
+        if(store){
+          const cx=x+offset.x+dx,cz=z+offset.z;
+          const rim=oct(0).map(([a,,b])=>[cx+a*cos(yaw)+b*sin(yaw),cz+b*cos(yaw)-a*sin(yaw)]);
+          const edges=rim.map(([u,v],i)=>{
+            const [p,q]=rim[(i+1)%rim.length],du=p-u,dv=q-v,len=Math.hypot(du,dv);
+            return {u,v,du,dv,nx:k*dv/len,nz:-k*du/len};
+          });
+          function project(px,pz,out,exit=false){
+            let inside=true,best=Infinity;
+            for(const {u,v,du,dv,nx,nz} of edges){
+              const a=px-u,b=pz-v;
+              if(a*nx+b*nz>0)inside=false;
+              const t=Math.max(0,Math.min(1,(a*du+b*dv)/(du*du+dv*dv)));
+              const d=(a-du*t)**2+(b-dv*t)**2;
+              if(d>=best)continue;
+              best=d;out.x=u+du*t;out.z=v+dv*t;
+              if(exit){out.nx=nx;out.nz=nz}
+            }
+            if(exit)return out;
+            if(inside){out.x=px;out.z=pz}
+            out.u=out.x-cx;out.v=out.z-cz;
+            return inside?0:Math.sqrt(best);
+          }
+          store.add({x:cx,z:cz,r:3.85,lo:-Infinity,top:base+offset.y+.974,kind:'thing',
+            fixed:true,project,boundary:(u,v)=>project(u,v,{},true)});
+          contact(0,.977*k,6.973,.022,.893);
+        }
         const angle=(t,n)=>k*(PI*.5+(n+t-1.5)*.911);
         for(let j=0;j<3;j++){
           const h=.306-.042*j;
@@ -891,6 +922,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
         contact(0,0,w,w,.102+h*(j+1));
       }
       block(0,.854,-.362,2.418,.271,2.321,paleStone);
+      contact(0,-.362,2.418,2.321,.9895);
       block(0,1.096,-.362,2.147,.247,2.02,grey);
       prism(rect(1.213,1.856,1.664,0,-.36),rect(2.621,1.666,1.518,0,-.36),paleStone);
       block(0,2.637,-.36,1.816,.133,1.684,grey);
@@ -926,6 +958,11 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       frame(0,0,-2.88);
       slab(0,0,1.752,1.371,.168,shade);
       stone(.168,1.593,1.249,.177,paleStone,.116);
+      // Follow the sloped granite reveal in eight narrow contact bands.
+      for(let i=1;i<=8;i++){
+        const inset=.116*i/8;
+        contact(0,0,1.593-2*inset,1.249-2*inset,.168+.177*i/8);
+      }
       stone(.345,1.24,1.008,.865,grey,.077);
       pedestal([[1.21,1.227,.942,.121,shade],[1.331,1.347,1.143,.089,paleStone],[1.42,1.252,1.024,.061,patina]]);
       contact(0,0,1.273,1.02,3.332);

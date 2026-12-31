@@ -215,6 +215,7 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
     for(let i=0;i<19;i++){
       const y=(i+1)*2.98/19
       block(s*3.81,y/2,18.4-i*.44,1.03,y+.39,.44,pick(old))
+      hit(s*3.81,18.4-i*.44,1.03,.44,-.195,y+.195)
     }
     for(let j=0;j<3;j++)block(0,2.46+.16*j,8.65+s*(1.08-.18*j),8.43,.165,.39,pick())
   }

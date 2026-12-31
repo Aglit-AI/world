@@ -78,7 +78,8 @@ export function apply(data,frame,key,i,j){
         }
         for(const d of [-1,1])hit(d*w/2,-1.28,.49,3.18,level[i]+4.79,6.6,'smooth')
         hit(0,-2.18,w,1.54,level[i]+.73,2.4,'smooth')
-        hit(0,-2.84,w,.33,level[i]+4.92,6.5,'smooth')
+        const cap=(i<4?5.19:4.62)+.125
+        hit(0,-2.84,w,.33,level[i]+cap,cap+1.58,'smooth')
         hit(0,-.7,w,1.4,level[i],.7,'roof')
         for(let k=0;k<5;k++)for(let j=0;j<8;j++){
           const p=(k-2)*w/5,q=(j+.5)*1.95/8

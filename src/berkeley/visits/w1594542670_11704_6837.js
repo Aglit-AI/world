@@ -89,7 +89,7 @@ export function apply(data,frame,key,i,j){
     }
     for(let j=0;j<3;j++){
       const [u,v]=p(0,3.01)
-      box(u,3.82+j*.13,v,6.56,.122,.85+.22*j,j===1?ivory:brick,a)
+      box(u,3.82+j*.13,v,6.56,.13,.85+.22*j,j===1?ivory:brick,a)
     }
     for(let j=-8;j<=8;j++){
       const [u,v]=p(.83*j,7.54)

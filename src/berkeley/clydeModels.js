@@ -50,7 +50,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   if(id==='clyde-kelvin'){
     frame(0,0,.13);
     const granite=0xc5afa7;
-    for(const [y,w,h,d,c] of [[-.12,2.72,.34,2.21,grey],[.22,2.45,.14,2,granite],[.36,2.26,.14,1.9,pale],[.5,1.98,1.04,1.67,granite],[1.54,2.13,.1,1.78,grey],[1.64,2.36,.14,1.91,pale],[1.78,1.88,.12,1.63,dark]])
+    for(const [y,w,h,d,c] of [[-.17,2.72,.39,2.21,grey],[.22,2.45,.14,2,granite],[.36,2.26,.14,1.9,pale],[.5,1.98,1.04,1.67,granite],[1.54,2.13,.1,1.78,grey],[1.64,2.36,.14,1.91,pale],[1.78,1.88,.12,1.63,dark]])
       block(0,y+h/2,0,w,h,d,c);
     // Scroll-ended tablet and raised KELVIN lettering.
     block(0,.63,1.01,1.45,.45,.19,pale);
@@ -340,7 +340,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       [3.09,3.49,2.13,3.22],[4.76,4.32,2.78,.24,pale],[5.21,4.23,2.69,.65,dark],[5.65,4.63,2.96,.24,pale],
       [5.912,4.156,2.679,.289],[6.133,3.96,2.36,.153,patina]]);
     for(const k of pair){
-      lines(3.779,k*1.078,1.903,10,rock,.142);
+      lines(3.779,k*1.071,1.903,10,rock,.142);
       for(const j of pair){
         const a=k*1.76,b=j*1.076;
         disk(a,b,1.47,.261,.343,pale,.263,9);
@@ -384,7 +384,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     rod([.731,7.677,0],[1.105,8.499,0],.402,patina,.218);
     rod([1.127,8.52,0],[1.649,8.105,0],.239,patina,.144);
     for(const k of pair){
-      rod([1.129,8.622,k*.093],[1.18,8.893,k*.146],.07,patina,.013);
+      rod([1.129,8.545,k*.093],[1.18,8.893,k*.146],.07,patina,.013);
       ball(1.316,8.458,k*.178,.049,.046,.036,gloss);
       rod([1.559,8.137,k*.173],[.28,8.266,k*.191],.02,gloss);
       limb([-.176,8.025,.194*k],[.253,7.686,.456*k],[.083,7.125,.486*k],.147,dark);
@@ -718,7 +718,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     lines(2.74,.906,1.12,3,grey,.12);
     lines(2.169,.906,.743,5,rock,.083);
     for(const k of pair){
-      boot([k*.168,3.975,-k*.093],dark);
+      boot([k*.168,3.963,-k*.093],dark);
       limb([k*.143,5.058,0],[k*.174,4.466,.068],[k*.168,4,-k*.093],.153,bronze,.677);
       for(let i=0;i<4;i++)rod([k*(.249-i*.033),5.528,.076-i*.06],[k*(.371-i*.087),4.166+i*.042,.094-i*.137],.093,i===1?dark:bronze,.137);
     }
@@ -807,7 +807,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     contact(0,0,3.11,3,6.02);
   }else if(id==='clyde-pasionaria'){
     const rust=0x915d45,lit=0xb68163;
-    courses([[.065,1.94,1.092,.222,dark],[1.025,.723,.567,1.698,rock],[1.956,1.777,.747,.164,dark],[2.084,1.557,.655,.092,rock]]);
+    courses([[.038,1.94,1.092,.276,dark],[1.025,.723,.567,1.698,rock],[1.956,1.777,.747,.164,dark],[2.084,1.557,.655,.092,rock]]);
     block(0,1.118,.29,.658,.873,.027,bronze);
     lines(1.416,.309,.562,9,pale,.071);
     lines(1.978,.38,1.449,2,pale,.062);
@@ -860,7 +860,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     rod([0,6.387,1.112],[0,5.921,1.614],.251,metal,.133);
     ball(0,5.923,1.616,.164,.143,.17,metal);
     for(const k of pair){
-      rod([k*.125,6.504,1.112],[k*.146,6.71,1.098],.064,metal,.015);
+      rod([k*.125,6.4,1.112],[k*.146,6.71,1.098],.064,metal,.015);
       ball(k*.196,6.294,1.312,.047,.04,.047,dark);
       rod([k*.16,5.922,1.587],[k*.212,6.377,1.161],.022,dark);
       rod([k*.16,5.922,1.587],[k*.259,6.086,.351],.019,dark);
@@ -1038,10 +1038,13 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       rod([a+.021,grade(a,0),.048],[a+.021,6.387,.048],.011,shine);
       post(a,0,.09,6.46);
     }
-    for(let i=0;i<26;i++){
-      const coil=j=>[.553*cos(j*PI/12),.619+.553*sin(j*PI/12),.009*(j-12)];
-      rod(coil(i),coil(i+1),.055,steel);
-    }
+    // Turn both ends of the spring into the upright, keeping the open loop.
+    const coil=j=>{
+      const t=Math.max(0,1-Math.min(j,26-j)/3);
+      return [.553*cos(j*PI/12)*(1-t)+.554*t,.619+.553*sin(j*PI/12),
+        .009*(j-12)*(1-t)+.034*Math.sign(j-12)*t];
+    };
+    for(let i=0;i<26;i++)rod(coil(i),coil(i+1),.055,steel);
     for(let i=0;i<14;i++){
       const cap=j=>[.546*cos(j*PI/14),6.395+.548*sin(j*PI/14),0];
       rod(cap(i),cap(i+1),.065,steel);
@@ -1091,7 +1094,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }else if(id==='clyde-lister'){
     frame(0,0,-1.01);
     const ash=0xc6c1ae;
-    courses([[.037,2.187,2.576,.274,rock],[.239,2.008,2.389,.13,grey],[.982,1.913,2.297,1.356,ash],[1.762,2.112,2.431,.204,ash],[1.92,1.72,2.12,.112,dark]]);
+    courses([[-.028,2.187,2.576,.404,rock],[.239,2.008,2.389,.13,grey],[.982,1.913,2.297,1.356,ash],[1.762,2.112,2.431,.204,ash],[1.92,1.72,2.12,.112,dark]]);
     for(const k of pair){
       block(k*.796,.992,1.162,.159,1.314,.104,pale);
       block(k*.822,1.674,1.168,.231,.084,.126,grey);
@@ -1119,7 +1122,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }else if(id==='clyde-tigress'){
     frame(0,0,-.467);
     const red=0x955f52,hide=0x46534a,edge=0x6c7762;
-    courses([[.091,1.95,3.295,.35,rock],[.339,1.742,3.09,.146,red],[.849,1.49,2.831,.874,red],[1.381,1.782,3.126,.19,red],[1.524,1.638,2.98,.096,dark]]);
+    courses([[.031,1.95,3.295,.47,rock],[.339,1.742,3.09,.146,red],[.849,1.49,2.831,.874,red],[1.381,1.782,3.126,.19,red],[1.524,1.638,2.98,.096,dark]]);
     ball(0,1.657,.094,.787,.193,1.426,hide);
     ball(.145,1.816,.659,.624,.262,.709,hide);
     ball(.183,2.573,-.153,.347,.431,.959,hide,0,-.19);
@@ -1497,7 +1500,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     limb([-.113,4.182,.011],[-.214,3.709,.067],[-.238,3.237,.091],.147,green,.54);
     limb([.126,4.178,0],[.128,3.724,.173],[.186,3.228,-.108],.166,patina,.5);
     for(const k of pair){
-      boot([k*.201,3.218,-k*.092],green);
+      boot([k*.201,3.208,-k*.092],green);
       rod([.167*k,4.838,.061],[.273*k,3.838,-.066],.104,patina,.13);
       rod([k*.079,4.804,.219],[k*.173,4.522,.197],.043,edge,.018);
     }
@@ -1513,7 +1516,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     rod([-.524,4.309,.482],[-.666,4.252,.478],.029,green,.009);
     limb([.175,4.771,.096],[.341,4.515,.077],[.23,4.589,.333],.13,patina);
     hand(.238,4.583,.333,edge);
-    rod([.249,3.15,.331],[.239,4.67,.333],.024,green);
+    rod([.249,3.135,.331],[.239,4.67,.333],.024,green);
     contact(0,0,2.25,1.86,5.32);
   }else if(id==='clyde-tannahill'){
     frame(0,0,1.96);
@@ -1656,7 +1659,7 @@ export function clyde({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       ball(0,6.541,1.864*k,.453,.485,.119,grey);
       for(const j of pair)rod([j*.268,6.84,k*1.963],[-j*.268,6.313,k*1.963],.051,pale);
     }
-    lines(3.689,1.87,1.749,5,rock,.174);
+    lines(3.689,1.868,1.749,5,rock,.174);
     oval(0,8.993,.041,.393,.494,1.081,iron,0,0,10);
     rod([0,9.043,.706],[0,9.773,1.042],.331,iron,.219);
     rod([0,9.797,1.044],[0,9.475,1.499],.234,iron,.147);

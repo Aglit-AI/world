@@ -77,7 +77,45 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       line([[-1.8,h+1,j*.19],[-1,h+.77,j*.46],[-.33,h+1.32,j*.24]],.025,dark);
     }
     line([[1.05,h+.46,0],[1.49,h+.04,0],[1.62,h-.63*stretch,.13],[1.46,h-1.14*stretch,.15]],.17,dark);
-    C(0,0,2.75,1.1,h+.8,h-.41);
+    if(store){
+      // Match the 14 meridians and five upper bands of the body oval.
+      const X=x+offset.x,Z=z+offset.z,Y=g.base+offset.y+h+.21;
+      const edges=[];
+      repeat(14,t=>{
+        const [a,,b]=g.point(1.42*cos(t),0,.59*sin(t));
+        const [u,,v]=g.point(1.42*cos(t+tau/14),0,.59*sin(t+tau/14));
+        const dx=u-a,dz=v-b,len=Math.hypot(dx,dz);
+        edges.push({a,b,dx,dz,len,nx:dz/len,nz:-dx/len,k:a*dz-b*dx});
+      });
+      function project(px,pz,out,rim=false){
+        const u=px-X,v=pz-Z;
+        let best=Infinity,inside=true;
+        for(const e of edges){
+          const a=u-e.a,b=v-e.b;
+          if(a*e.nx+b*e.nz>0)inside=false;
+          const t=Math.min(1,Math.max(0,(a*e.dx+b*e.dz)/(e.len*e.len)));
+          const d=(a-t*e.dx)**2+(b-t*e.dz)**2;
+          if(d<best){
+            best=d;out.x=X+e.a+t*e.dx;out.z=Z+e.b+t*e.dz;
+            out.nx=e.nx;out.nz=e.nz;
+          }
+        }
+        if(rim)return out;
+        if(inside){out.x=px;out.z=pz}
+        out.u=(out.x-X)*cos(yaw)-(out.z-Z)*sin(yaw);
+        out.v=(out.x-X)*sin(yaw)+(out.z-Z)*cos(yaw);
+        return inside?0:Math.sqrt(best);
+      }
+      function sampleTop(px,pz){
+        let r=0;
+        for(const e of edges)r=Math.max(r,((px-X)*e.dz-(pz-Z)*e.dx)/e.k);
+        const step=PI/10,t=Math.min(4,Math.floor(Math.asin(Math.min(1,r))/step))*step;
+        const f=(Math.min(1,r)-sin(t))/(sin(t+step)-sin(t));
+        return Y+.61*(cos(t)*(1-f)+cos(t+step)*f);
+      }
+      store.add({x:X,z:Z,hx:1.42,hz:.59,c:cos(yaw),s:sin(yaw),kind:'thing',fixed:true,
+        lo:Y-.61,top:Y+.61,project,sampleTop,boundary:(a,b)=>project(a,b,{},true)});
+    }
   }
   switch(id){
     case 'bohemia-slavoj': {
@@ -131,16 +169,18 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       D(0,0,1.89,1.42,.698,black,.68);
       for(let j=0;j<13;j++)D(0,0,3.31+j*.198,.198,.68*Math.sqrt(1-(j/13)**2),j%3?black:0x313337,.68*Math.sqrt(1-((j+1)/13)**2));
       for(const h of [.24,1.88,2.98,3.34,4.09])H(0,h,0,h>4?.647:.69,.021,steel,PI/2);
-      P(0,0,.72,5.9);
+      P(0,0,.82,5.9); // Include the flared granite foot on the downhill side.
       break;
     }
     case 'bohemia-loos': {
-      B(0,1.2,-.55,2.7,2.4,.42,grey);
+      // Bury only the concrete feet below the sloping plaza. Keep the cap and sill level.
+      const bury=.02-Math.min(0,...sides.flatMap(i=>[grade(i*1.351,-.76),grade(i*1.351,.78)]));
+      B(0,1.2-bury/2,-.55,2.7,2.4+bury,.42,grey);
       for(const i of sides){
-       B(i*.946,1.2,.2,.81,2.4,1.1,chalk);
+       B(i*.946,1.2-bury/2,.2,.81,2.4+bury,1.1,chalk);
        B(i*.543,1.02,.21,.018,1.98,1.06,0xd5aa73);
       }
-      B(0,2.2,.2,1.16,.4,1.1,chalk);B(0,.1,.23,1.14,.2,1.1,grey);
+      B(0,2.2,.2,1.16,.4,1.1,chalk);B(0,.1-bury/2,.23,1.14,.2+bury,1.1,grey);
       C(0,0,2.7,1.54,2.4);
       break;
     }
@@ -148,7 +188,10 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       figure(0,0,0,1.145,bronze,[[[-.32,1.11,.22],[-.04,1.19,.33]],[[.33,1.11,.21],[.03,1.24,.32]]],[],.028,.36,2);
       O(0,1.53,-.074,.438,.396,.29,dark);
       L([0,1.56,.35],[0,1.25,.36],.021,gold);B(0,1.47,.36,.18,.035,.03,gold);
-      ball(.32,.183,.49,.19,0x8d7953);P(0,0,.48,2.31);P(.32,.49,.2,.36);
+      // The cylindrical plinth meets the robe. Seat the separate ball on its own paving.
+      D(0,0,-.09,.166,.45,bronze);
+      const seat=grade(.32,.49);
+      ball(.32,seat+.183,.49,.19,0x8d7953);P(0,0,.48,2.31);P(.32,.49,.2,seat+.373);
       break;
     }
     case 'bohemia-mozart': {
@@ -157,7 +200,7 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(let i=-8;i<=8;i++){B(i*.069,3.103,.22,.064,.04,.22,bronze);if(i%3)B(i*.069,3.14,.15,.034,.04,.12,black)}
       figure(0,3.12,0,.65,0x776751,[[[-.61,1.27,.04],[-.92,1.52,.09]],[[.38,1.23,0],[.71,1.46,.17]]],[[[-.14,.49,0],[-.04,.08,.02]],[[.34,.61,-.13],[.62,.59,-.25]]],-.19,0,5,-.09);
       O(-.19,4.31,0,.18,.18,.16,bronze);for(let i=0;i<5;i++)O(.21+i*.039,4.19,-.15,.047,.33-i*.028,.064,bronze,-.6);
-      P(0,0,.41,3.1);
+      P(0,0,.508,3.1); // Widest exposed radius of the tapered plinth on the square.
       break;
     }
     case 'bohemia-justice': {
@@ -171,7 +214,7 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       L([0,.9,-.14],[0,1.57,.08],.413,bronze);
       ball(0,1.69,.22,.266,bronze);
       L([-1.1,2.18,0],[1.1,2.18,0],.414,dark,.414,24);
-      P(0,0,.82,2);C(0,0,2.2,.83,2.6,1.76);
+      P(0,0,.82,2);C(0,0,2.2,.83,2.6,0,1.76);
       break;
     }
     case 'bohemia-suit': {
@@ -188,6 +231,8 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const i of sides)L([0,1.65,.58],[i*.31,2.48,.51],.062,dark);
       figure(0,2,0,.855,dark,[[[-.43,1,.24],[-.41,.78,.51]],[[.42,1.11,.27],[.27,.89,.57]]],sides.map(i=>[[i*.55,.65,.64],[i*.47,.19,.67]]),0,0,1);
       C(0,0,1.54,1.12,2.5,1.12);
+      P(0,0,.21,3.32,2.5);
+      P(0,.02,.135,3.73,3.32);
       break;
     }
     case 'bohemia-kafka': {
@@ -246,12 +291,13 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
        for(let k=-6;k<=6;k++)B(k*.064,y+1.47,1.804,.023+.007*(k%3),.6,.025,bronze);
        for(const i of sides){
         L([i*.49,y+1,.48],[i*.63,y+.17,.87],.22,bronze,.15);
-        O(i*.64,y+.12,1,.181,.113,.31,bronze);
+        const palm=grade(i*.64,1)+.113;
+        O(i*.64,palm,1,.181,.113,.31,bronze);
         O(i*.39,y+.45,-.54,.33,.46,.52,bronze);
         L([i*.45,y+.22,-.55],[i*.51,y+.19,-1.38],.237,bronze,.136);
-        for(let k=-2;k<=2;k++)ball(i*.64+.061*k,y+.095,1.226,.047,bronze);
+        for(let k=-2;k<=2;k++)ball(i*.64+.061*k,palm-.025,1.226,.047,bronze);
        }
-       C(0,.1,1.63,2.91,y+1.85);
+       C(0,.21,1.642,3.22,y+2.28);
       }
       break;
     }
@@ -274,11 +320,12 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'bohemia-lamp': {
       D(0,0,-.12,.48,.74,grey,.69,8);
       for(let j=0;j<6;j++){
-       const r=.42-.034*j,h=.36+j*.54;
+       // Each upper edge shares the next course's narrower hexagon.
+       const r=.42-.034*j,h=.36+j*.54,top=(.42-.034*Math.min(j+1,5))*.69;
        for(let i=0;i<6;i++){
         const t=i*PI/3,p=(a,y,w)=>[sin(a)*w,y,cos(a)*w];
-        const a=p(t,h,r*.69),b=p(t+PI/3,h,r*.69),d=p(t+PI/6,h+.27,r),e=p(t-PI/6,h+.27,r),f=p(t,h+.54,r*.69);
-        F([a,b,d],chalk);F([a,d,e],grey);F([f,e,d],light);F([f,d,p(t+PI/3,h+.54,r*.69)],stone);
+        const a=p(t,h,r*.69),b=p(t+PI/3,h,r*.69),d=p(t+PI/6,h+.27,r),e=p(t-PI/6,h+.27,r),f=p(t,h+.54,top);
+        F([a,b,d],chalk);F([a,d,e],grey);F([f,e,d],light);F([f,d,p(t+PI/3,h+.54,top)],stone);
        }
       }
       D(0,0,3.6,.67,.19,0xffe7aa,.39,6);D(0,0,4.27,.33,.49,dark,.05,6);
@@ -287,16 +334,19 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'bohemia-palach': {
-      // One memorial with two surveyed footprints. Anchor at midpoint.
+      // OSM 1377787726 and 1377787727 have distinct bearings.
+      // Keep the roof level and bury the low edge on the sloping bank.
       for(const i of [0,1]){
-       g.frame((i-.5)*5.84,(i-.5)*7.74,.65);
-       const c=i?rust:steel,h=grade(0,0);
-       B(0,h+1.77,0,3.55,3.68,3.55,c);
+       g.frame((i-.5)*5.84,(i-.5)*7.74,i ? .63 : -.30);
+       const c=i?rust:steel,h=grade(0,0),r=1.35;
+       const bottom=Math.min(grade(-r,-r),grade(-r,r),grade(r,-r),grade(r,r))-.07;
+       const roof=h+3.61;
+       B(0,(roof+bottom)/2,0,2*r,roof-bottom,2*r,c);
        for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){
-        L([a*.49,h+3.6,b*.49],[a*.49,h+7.81,b*.49],.332,c,.005,4);
+        L([a*.385,roof-.01,b*.385],[a*.385,h+7.3,b*.385],.26,c,.005,4);
        }
-       B(0,h+1.73,1.78,.42,.13,.03,black);
-       C(0,0,3.56,3.56,h+7.8);
+       B(0,h+1.73,r+.005,.42,.13,.03,black);
+       C(0,0,2*r,2*r,h+7.3);
       }
       break;
     }
@@ -326,7 +376,13 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'bohemia-dvorak': {
-      base(1.9,1.32,1.68,grey);
+      // Keep the plinth level and bury its downhill edge on the sloping square.
+      const bottom=Math.min(-.14,grade(-.95,-.84)-.04,grade(.95,-.84)-.04,
+        grade(-.95,.84)-.04,grade(.95,.84)-.04);
+      B(0,(.2112+bottom)/2,0,1.9,.2112-bottom,1.68,grey);
+      B(0,.726,0,1.672,1.056,1.4784,grey);
+      B(0,1.254,0,1.824,.132,1.6128,grey);
+      C(0,0,1.9,1.68,1.32);
       figure(0,1.32,0,1.42,bronze,[[[-.38,1.11,.18],[-.09,1.02,.29]],[[.35,1.18,.19],[.18,1.43,.24]]],[],.03,0,2);
       O(.04,3.71,.212,.18,.222,.128,dark);
       for(const i of sides)B(i*.238,2.68,-.12,.32,1.27,.44,bronze,0,i*.094);
@@ -403,7 +459,11 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'bohemia-hus': {
       O(0,.33,0,7,.87,4.6,grey);O(0,1.21,0,4.9,1.19,2.72,stone);
-      C(0,0,11.9,7,1.52);
+      C(0,0,14,2.6,1.52);
+      C(0,0,12.4,4.8,1.52);
+      C(0,0,10,6.6,1.52);
+      C(0,0,7,8,1.52);
+      C(0,0,4,8.97,1.52);
       figure(0,2.21,0,2.36,bronze,[[[-.33,1.06,.16],[-.14,.93,.29]],[[.34,1.08,.27],[.12,.96,.29]]],[],.035,.39,4);
       O(.09,6.26,.39,.24,.34,.19,dark);
       for(const i of sides)for(let j=0;j<6;j++){
@@ -453,6 +513,10 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'bohemia-eliska': {
       base(1.58,.91,1.49,grey);
+      // Seat the hem on the cap and keep raised walkers outside the marble.
+      D(0,0,.9,.078,.48,chalk,.47,8);
+      P(0,0,.47,2.55,.91);
+      P(0,0,.18,3.1375,2.55);
       figure(0,.91,0,1.1,chalk,sides.map(i=>[[i*.34,1.14,.12],[i*.105,1.02,.29]]),[],.016,.43,3);
       D(0,0,2.13,.422,.49,chalk,.217,16);ball(0,2.51,.24,.071,light);
       L([-.32,2.06,.32],[.28,2.01,.34],.055,light);
@@ -509,7 +573,11 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'bohemia-svetla': {
-      for(let j=0;j<3;j++)B(0,.074+j*.15,0,2.69-j*.24,.16,1.54-j*.12,grey);
+      for(let j=0;j<3;j++){
+        const y=.074+j*.15,w=2.69-j*.24,h=.16,d=1.54-j*.12;
+        B(0,y,0,w,h,d,grey);
+        C(0,0,w,d,y+h/2);
+      }
       B(0,1.27,0,1.13,1.66,1.01,grey);
       for(const i of sides)B(i*.77,.75,0,.47,.71,.94,grey);
       O(0,2.26,0,.67,.31,.33,bronze);O(-.04,2.73,0,.25,.331,.261,bronze);
@@ -519,7 +587,8 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
        O(-.04+i*.098,2.775,.239,.043,.017,.018,dark);
        line([[i*.46,2.44,.08],[i*.21,2.28,.32],[i*.09,2.11,.34]],.083,dark);
       }
-      C(0,0,2.7,1.51,.45);C(0,0,1.24,1.12,2.34);
+      C(0,0,1.24,1.12,2.34);
+      for(const i of sides)C(i*.77,0,.47,.94,1.105);
       break;
     }
     case 'bohemia-palacky': {
@@ -621,7 +690,7 @@ export function bohemia({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'bohemia-flag': {
       base(5.9,1.26,5.1,stone);
       B(0,2.73,0,3.21,3.02,2.94,grey);B(0,4.22,0,3.49,.25,3.16,stone);C(0,0,3.49,3.16,4.35);
-      figure(0,4.34,0,2,bronze,[[[-.44,1.03,.23],[-.6,.89,.39]],[[.58,1.62,.21],[.87,1.89,.31]]],[[[-.27,.55,-.15],[-.35,.08,-.24]],[[.22,.59,.25],[.36,.08,.34]]],.09);
+      figure(0,4.34,0,2,bronze,[[[-.44,1.03,.23],[-.616,.89,.153]],[[.58,1.62,.21],[.87,1.89,.31]]],[[[-.27,.55,-.15],[-.35,.08,-.24]],[[.22,.59,.25],[.36,.08,.34]]],.09);
       D(.18,0,8.14,.36,.41,bronze,.26);B(.18,7.11,0,1.35,.137,.94,dark);
       L([-2.63,4.51,.63],[.56,8.19,-.11],.067,bronze);
       for(let j=0;j<7;j++)line([[-1.1,6.14,.4],[-1.53,5.42,.38+j*.071],[-2.41+j*.131,4.37,.29]],.114,bronze);

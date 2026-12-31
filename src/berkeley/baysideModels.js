@@ -460,7 +460,7 @@ export function bayside({id,x,z,work},ground,{parent},store,offset){
             oval(x+dx,y-.181,.065*e,.274,.126,.014,rails,0,0,11);
             for(const s of sides)block(x+dx+s*.058,y+.09,.078*e,.045,.013,.005,shade);
           }else{
-            marks(x,y,.066*e,.577,.496,7,bronze);
+            marks(x,y,.064*e,.577,.496,7,bronze);
           }
         }
       }
@@ -755,7 +755,7 @@ export function bayside({id,x,z,work},ground,{parent},store,offset){
     case 'bayside-sun':{
       frame(0,0,-.32);
       const rose='#905242',tawny='#a36955';
-      pedestal([[-.15,2.019,1.834,.268,slate],[.118,1.78,1.537,.126,tawny],[.244,1.643,1.464,.773,rose],
+      pedestal([[-.25,2.019,1.834,.368,slate],[.118,1.78,1.537,.126,tawny],[.244,1.643,1.464,.773,rose],
         [1.017,1.718,1.532,.082,tawny]]);
       marks(0,.621,.737,1.23,.414,5,cream);
       contact(0,0,1.99,1.826,1.101);

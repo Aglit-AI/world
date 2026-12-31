@@ -42,7 +42,10 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     block(0,1.904,0,.92,2.25,.86,m);
     block(0,3.07,0,1.02,.1,.95,cool);
     block(0,3.18,0,1.12,.12,1,m);
-    contact(0,0,1.36,1.3,.78);
+    contact(0,0,1.82,1.7,.32);
+    contact(0,0,1.53,1.44,.46);
+    contact(0,0,1.33,1.22,.66);
+    contact(0,0,1.13,1.04,.78);
     contact(0,0,1,1,4.19);
     block(0,3.29,0,.79,.1,.59,patina);
     egg(0,3.395,0,.433,.147,.247,patina,0,0,11);
@@ -177,6 +180,7 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       const a=j*.217,b=.896-.386*a*a,y=.591+.23*a*a;
       beam([a,grade(a,b),b],[a,y+.08,b],.017,h);
       egg(a,y+.088,b,.027,.04,.027,clay);
+      post(a,b,.027,y+.128);
       if(j===4)continue;
       const k=a+.217,l=.896-.386*k*k;
       for(const d of [0,.316])beam([a,y-d,b],[k,.591+.23*k*k-d,l],.018,h);
@@ -187,7 +191,11 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
         });
         stroke(path,.009,c,5);
       }
-      contact(a+.108,(b+l)/2,.265,.095,y+.08,Math.atan2(b-l,.217));
+      // Follow the sloping top rail independently of the taller finials.
+      for(const t of [.25,.75]){
+        contact(a+.217*t,b+(l-b)*t,Math.hypot(.217,l-b)/2,.036,
+          y+.23*(k*k-a*a)*t+.018,Math.atan2(b-l,.217));
+      }
     }
   }else if(id==='slovakia-pribina'){
     frame(0,0,-.19);
@@ -318,8 +326,21 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     // Flush triangular paving. Lamp spacing and azimuth estimated from the gallery.
     const stone=0xc3beb6, rim=0x88827b;
     const corners=[[-3.51,.016,2.035],[3.51,.016,2.035],[0,.016,-4.068]];
-    g.face(corners,0x726c65);
-    for(let i=0;i<3;i++)stroke([corners[i],corners[(i+1)%3]],.017,rim);
+    // Follow the plaza grade, keeping the stone ball level on its centre pad.
+    const low=Math.min(...Array.from({length:32},(_,k)=>grade(.22*cos(k*PI/16),.22*sin(k*PI/16))))-.005;
+    disk(0,0,low,.016-low,.22,0xaaa69f,.22,32);
+    const paving=(x,z)=>[x,.016+grade(x,z),z];
+    const center=[0,.016,0];
+    for(let i=0;i<3;i++){
+      const [x,,z]=corners[i], [u,,v]=corners[(i+1)%3];
+      let prev=paving(x,z);
+      for(let j=1;j<=8;j++){
+        const next=paving(x+(u-x)*j/8,z+(v-z)*j/8);
+        g.face([center,next,prev],0x726c65);
+        stroke([prev,next],.017,rim);
+        prev=next;
+      }
+    }
     const profile=[[0,.22],[.052,.332],[.14,.454],[.243,.544],[.37,.608],[.52,.644],[.63,.65],[.742,.641],[.827,.622],[.836,.601],[.851,.601],[.861,.613],[.94,.576],[.96,.569]];
     for(let i=1;i<profile.length;i++){
       const [h,r]=profile[i-1],[top,R]=profile[i];
@@ -388,7 +409,11 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     }
     for(const s of pair){
       const a=s*.887;
-      contact(a,0,.66,.65,1.15);
+      // Keep the seat clear between the arm rails and the sloping back.
+      contact(a,0,.47,.51,.48);
+      contact(a+s*.24,0,.114,.566,1.1);
+      contact(a+s*.274,0,.074,.15,1.2);
+      for(const k of pair)contact(a,k*.232,.462,.038,.705);
       beam([s*.3,.744,0],[a,.436,0],.037,iron);
       for(const k of pair){
         for(const l of pair){
@@ -453,7 +478,8 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     foot(0,0,1.38,1.965,.145,polish);
     block(0,.292,0,1.29,.294,1.82,rose);
     block(0,1.0945,0,1.17,1.311,1.65,rose);
-    contact(0,0,1.29,1.82,1.75);
+    contact(0,0,1.29,1.82,.439);
+    contact(0,0,1.17,1.65,1.75);
     contact(0,0,1.17,1.48,4.4);
     for(const [h,n] of [[1.39,14],[1.22,8],[1.066,9]]){
       for(let i=0;i<n;i++){
@@ -656,6 +682,7 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     const chalk=0xe0dacf,cool=0xbfb9ac,d=0x827c73;
     foot(0,0,1.32,1.25,.095,0x918b83);
     block(0,.193,0,1.13,.196,1.069,0xb9ada0);
+    contact(0,0,1.13,1.069,.291);
     block(0,1.046,0,.764,1.51,.749,0xbab3aa);
     contact(0,0,.92,.92,3.52);
     for(let i=0;i<9;i++)block((i-4)*.056,1.37,.384,.031,i%2?.041:.075,.021,d);
@@ -689,7 +716,8 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     block(0,.581,1.027,1.092,.53,.041,0xd1cbbf);
     for(let j=0;j<3;j++)block(0,.699-j*.097,1.05,.814-.071*j,.023,.007,0x977e51);
     block(0,1.057,0,1.7,.086,1.7,bronze);
-    contact(0,0,2.05,2.05,1.1);
+    contact(0,0,2.048,2.048,1.013);
+    contact(0,0,1.7,1.7,1.1);
     contact(0,0,1.89,1.48,4.51);
     // Weight on the upright partisan's forward boot. His companion sags across his arm.
     for(const [a,v,k,t] of [[-.53,.393,-.413,.38],[-.082,-.368,-.11,-.182]]){
@@ -1025,12 +1053,13 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     for(const s of pair)for(const t of pair){
       const a=.81*s,b=.81*t;
       block(a,3.17,b,.55,6.2,.55,0x5b625f);
-      contact(a,b,.59,.59,6.3);
+      contact(a,b,.644,.644,6.3);
       for(let j=0;j<4;j++){
         const angle=j*PI/2;
         function corner(i,k){
-          const dx=i*.295,dz=.304+.018*sin(2*k+i+j);
-          return [a+dx*cos(angle)+dz*sin(angle),.08+.62*k+(k&&k<10?.19*i*cos(k+j):0),b+dz*cos(angle)-dx*sin(angle)];
+          const seam=(j+(i>0?1:0))%4;
+          const dz=.304+.018*sin(2*k+seam),dx=i*dz;
+          return [a+dx*cos(angle)+dz*sin(angle),.08+.62*k+(k&&k<10?.19*cos(k+seam):0),b+dz*cos(angle)-dx*sin(angle)];
         }
         for(let k=0;k<10;k++){
           const p=corner(-1,k),q=corner(1,k),r=corner(1,k+1),l=corner(-1,k+1);
@@ -1437,6 +1466,7 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     disk(0,0,low,.093-low,2.32,0xaca69b,2.32,40);
     post(0,0,2.32,.093);
     block(0,.156,0,2.91,.136,2.91,0x789495);
+    contact(0,0,2.91,2.91,.224);
     for(let j=0;j<4;j++){
       frame(0,0,-2.66+j*PI/2);
       block(0,.269,1.45,3,.36,.094,0x879b9c);
@@ -1514,7 +1544,12 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       egg(a,grade(a,.96)+.047,.96,.056,.047,.118,shine);
       for(let k=-2;k<=2;k++)egg(a+.019*k,grade(a,.96)+.037,1.057-.004*k*k,.011,.016,.028,br);
     }
-    contact(.623,.509,.99,1.132,1.078);
+    // Keep the paving beside the feet clear of the seated torso.
+    contact(.645,.285,.35,.29,y+1.06);
+    contact(.917,.278,.35,.112,y+.44);
+    contact(.333,.504,.298,.25,y+.556);
+    contact(.716,.57,.55,.238,y+.202);
+    for(const a of [.201,.525])contact(a,.863,.14,.444,grade(a,.96)+.158);
   }else if(id==='slovakia-rozarium'){
     frame(0,0,2.84);
     const stone=0xa08181;

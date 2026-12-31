@@ -96,6 +96,9 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
       if(inside(u,v)>-1.25||!soil(u,v,1.25))continue;
       const size=.55+rand()*.68;
       if(!tree||!fits(u,v,crownRadius.bush*size+.6))continue;
+      // Leave the Mining Circle turf open beneath mapped crowns.
+      // Filter only after sampling so the next tree keeps its random seed.
+      if((u-73.4)**2+(v+180.8)**2<28**2)continue;
       if(besideDurantPlant(u,v)||approachBeds?.reserved(u,v))continue;
       const name=bayShrub(u,v,j===0),[mesh,tint,rise]=gardenShrubs.get(name);
       kit.put(mesh,u,ground(u,v)-.13,v,a,size,size*rise,size,tint,name);
@@ -116,6 +119,16 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
       seed<.5?'#719748':'#68a54d',londonPlanes.has(x+','+z)?'London plane':undefined);
     trees.push([x,z,tree.h*heights[tree.key]]);
     shade.push({x,z,r:tree.r,s:.56});
+  }
+  // Toyon in the South Fork restoration palette. Estimated bank pockets,
+  // not individual observations at the Dwinelle crossing.
+  // https://creeks.berkeley.edu/sites/default/files/publications/2016.wfc_.asbuiltreport.final__0.pdf#page=5
+  const [shrub,leaves,rise]=gardenShrubs.get('Toyon');
+  for(const [x,z,size] of [[-272,224.2,.87],[-270,225.4,.64],[-264,226,.73],
+    [-255.5,226.3,.62],[-253.6,226.4,.8],[-247,226.8,.94],
+    [-264.7,217.1,.8],[-256.1,217.4,.68],[-249.7,216.8,.79]]){
+    if(soil(x,z,1.25)&&fits(x,z,crownRadius.bush*size+.6)&&!nearby(trees,x,z,1.65))
+      kit.put(shrub,x,ground(x,z)-.13,z,size*9,size,size*rise,size,leaves,'Toyon');
   }
   approachBeds?.finish();
   if(city)doeTerracePlanting(city,data,kit,ground,soil,trees,shade,terraceShrubs,offset);

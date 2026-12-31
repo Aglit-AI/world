@@ -149,7 +149,8 @@ export function fortWood({parent,store,offset,ground,p,tri,yaw,base}){
     guard([s*edge,rise,balcony],[s*edge,rise,end]);
     block(s*edge,(balcony+end)/2,.11,end-balcony,rise-.03,rise+1);
     guard([s*flight,0,start],[s*flight,rise,end]);
-    block(s*flight,(start+end)/2,.11,end-start,0,rise+1);
+    const side=block(s*flight,(start+end)/2,.11,end-start,0,rise+1);
+    side.sampleTop=(x,z)=>stair.sampleTop(x,z)+1;
     guard([s*flight,rise,end],[s*edge,rise,end]);
     block(s*(flight+edge)/2,end,edge-flight,.11,0,rise+1);
     box(limestone,s*flight,.5*rise+.22,(start+end)/2,.14,.44,Math.hypot(end-start,rise),-Math.atan2(rise,end-start));

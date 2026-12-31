@@ -74,6 +74,8 @@ function adapt(art,frame,slope){
   const feet=()=>(G.player?.pos?.y??floor+oy)-oy-floor
   function deck(x,z,y){
     y-=grade(x,slope)
+    // Bridge the Androne slab to the second opening.
+    if(Math.abs(y)<1.15&&Math.abs(x-20.92)<=1.08&&z>=-9.18&&z<=-8.649)return [0,0,"Androne"]
     for(const [lo,hi,l,t,len] of flights)if(x>=l&&x<=l+len&&Math.abs(t-z)<1.05){
       const h=levels[lo][1]+(levels[hi][1]-levels[lo][1])*(x-l)/len
       if(Math.abs(y-h)<1.1)return [x<l+len/2?lo:hi,h,'Scala']
@@ -130,6 +132,7 @@ function adapt(art,frame,slope){
   }
 }
 function slabs(k,add){
+  if(!k)add(20.92,-8.9145,2.16,.531)
   for(const [x,z,w,d] of levels[k][2]){
     const cut=flights.find(([lo,hi,a,b])=>hi===k&&a>=x&&a<x+w&&b>=z&&b<z+d)
     if(!cut){

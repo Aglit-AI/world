@@ -225,6 +225,31 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
         Math.hypot(a-x-18.16,b-z+9.09)<4||
         Math.hypot(a-x-20.06,b-z+24.42)<3.5;
       (data.artFootprints??=[]).push(covers);
+    }else if(regional&&id==='pld-pouce'&&models.garden){
+      // OSM way 186981693 is the thumb itself, packed as a 12 m
+      // building. Match its vertex mean inside the bronze base.
+      covers=(a,b)=>Math.hypot(a-x-.234,b-z+.322)<.25;
+      (data.artFootprints??=[]).push(covers);
+    }else if(regional&&id==='polder-nieuwe-delftse-poort'&&models.polder){
+      // The open gate itself is also packed as building 34190800.
+      // Its supplemental outline has the same vertex mean.
+      covers=(a,b)=>Math.hypot(a-x-2.524,b-z+7.521)<.25;
+      (data.artFootprints??=[]).push(covers);
+    }else if(regional&&id==='bohemia-ardo'&&models.bohemia){
+      // Prague's three mapped memorial shells center within 0.54 m
+      // of the statue. Stay inside the stone pedestal.
+      covers=(a,b)=>Math.hypot(a-x,b-z)<.6;
+      (data.artFootprints??=[]).push(covers);
+    }else if(regional&&id==='harbour-9484'&&models.harbour){
+      // The two Wellington Cenotaph shells center within 1.14 m of
+      // the monument. Keep the override inside the central marble block.
+      covers=(a,b)=>Math.hypot(a-x,b-z)<1.25;
+      (data.artFootprints??=[]).push(covers);
+    }else if(regional&&id==='bayside-peace'&&models.bayside){
+      // The mapped core and five roof shells all center within 0.51 m
+      // of the pagoda. Keep the override inside its central pedestal.
+      covers=(a,b)=>Math.hypot(a-x,b-z)<1;
+      (data.artFootprints??=[]).push(covers);
     }else if(regional&&id==='siam-muang'){
       // The raised podium steps inward at the paired halls. Keep the
       // separate buildings and the four public stair approaches.

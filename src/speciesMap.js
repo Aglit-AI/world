@@ -1,3 +1,4 @@
+import {speciesCredits} from './dataCredits.js';
 // Journal coverage is a read-only projection of published area pages.
 // Do not load the global name catalogue, change discovery flags or place pins.
 import {locale,t} from './i18n.js';
@@ -54,19 +55,7 @@ function credits(){
     const a=element('a','',label);
     a.href=url;a.rel='noopener noreferrer';a.target='_blank';info.append(a);
   }
-  source('Natural Earth · 1:110m','https://www.naturalearthdata.com/');
-  source('iNaturalist','https://www.inaturalist.org/');
-  source('Bánki et al. · Catalogue of Life 2026 Base · CC BY 4.0','https://doi.org/10.48580/dgzzv');
-  source('GBIF · CC0','https://www.gbif.org/occurrence/search');
-  source('M. Trekels (2026) · Global Biodiversity Data Cube v2 · CC BY 4.0','https://doi.org/10.5281/zenodo.18474988');
-  source('GBIF · 2026-01-05','https://doi.org/10.15468/dl.7q6xex');
-  source(t('heat.sample','Sampled records · 1950–2025'),new URL('../assets/species/cube-credits.json',import.meta.url));
-  source('GeoNames · CC BY 4.0','https://www.geonames.org/');
-  source('Imani et al. (2026) · eBird · Cornell Lab of Ornithology · GBIF','https://doi.org/10.15468/aomfnb');
-  source('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/');
-  source('eBird + GBIF',new URL('../assets/species/bird-credits.json',import.meta.url));
-  source('OBIS · UNESCO',new URL('../assets/species/obis-credits.json',import.meta.url));
-  source('OBIS · speciesgrids',new URL('../assets/species/sea-credits.json',import.meta.url));
+  speciesCredits(source);
   return info;
 }
 async function localRows(p,key,signal){

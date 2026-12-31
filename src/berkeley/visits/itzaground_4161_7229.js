@@ -73,6 +73,7 @@ export function apply(data,frame,key,i,j){
     }
   }
   function path(x,z,r){
+    if(Math.hypot(x+52.5,z+148.5)<r)return true
     return index.get(bucket(x,z))?.some(([u,v,c,s,l])=>{
       const dx=x-u,dz=z-v,t=dx*c+dz*s
       return t>=-.19&&t<=l+.19&&Math.abs(dx*s-dz*c)<r
@@ -137,6 +138,26 @@ export function apply(data,frame,key,i,j){
           pave([pt(from,w),pt(from,d),pt(to,d),pt(to,w)],h,color,ground,tri)
         }
         const h=.097+.003*Math.sin(u*.45+v*.81),width=1.14+.08*Math.sin(u+v)
+        // Round the outer bend of way 103150022 between the two
+        // extended strip ends. Their shared intersection anchors the fan.
+        if(u===-52.5&&v===-148.5){
+          const [x,z]=walks[0][1][0],len=Math.hypot(x-u,z-v)
+          const a=(x-u)/len,b=(z-v)/len
+          const t=-.12/(1+a*c+b*s)
+          function point(dx,dz){
+            const px=X+k*(u+dx),pz=Z+k*(v+dz)
+            return [px,ground(px,pz)+h,pz]
+          }
+          const pivot=point(t*(a+c),t*(b+s))
+          const radius=1.14,offset=Math.asin(.12/radius)
+          const start=Math.atan2(-a,b)-offset,end=Math.atan2(c,-s)+offset
+          function arc(i){
+            const theta=start+(end-start)*i/6
+            return point(radius*Math.cos(theta),radius*Math.sin(theta))
+          }
+          for(let i=0;i<6;i+=2)
+            pave([pivot,arc(i),arc(i+1),arc(i+2)],h,'#cdb994',ground,tri)
+        }
         strip(-.12,l+.12,-width,width,h,'#cdb994')
         for(const side of [-1,1]){
           const r=side*width

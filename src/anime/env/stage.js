@@ -78,6 +78,7 @@ export function updateVisible(node) {
 }
 let earth = false, waterVisible = true;
 export function renderPortrait(root, lens) { return look?.renderPortrait(root, lens); }
+const portraitAxis=new THREE.Vector3(), portraitBase=new THREE.Vector3();
 export function render(dt, afterRender, subject = null, opening = false) {
   const d = saver.before(dt);
   if (d < 0) return;
@@ -85,9 +86,20 @@ export function render(dt, afterRender, subject = null, opening = false) {
   const started = performance.now();
   // Keep the avatar in the scene for shadow casting, lighting and antialiasing.
   scene.userData.portraitLight=worldStyle !== 'ink' && worldStyle !== 'paper' && !!subject?.visible;
+  const savedNear=camera.near;
   try {
+    // Clip foreground trees in the title portrait only. Leave room for the
+    // full silhouette and account for lens pitch on uneven terrain.
+    if(subject?.visible && camera.isPerspectiveCamera){
+      camera.getWorldDirection(portraitAxis);
+      subject.getWorldPosition(portraitBase).sub(camera.position);
+      const depth=portraitBase.dot(portraitAxis)+Math.min(0,2.35*portraitAxis.y);
+      const near=Math.min(camera.far*.5,depth-.65);
+      if(near>savedNear){camera.near=near;camera.updateProjectionMatrix();}
+    }
     if (look.render(d, earth ? updateVisible : null, null, opening) === false) return;
   } finally {
+    if(camera.near!==savedNear){camera.near=savedNear;camera.updateProjectionMatrix();}
     scene.userData.portraitLight=false;
   }
   saver.recordCost('draw', started);

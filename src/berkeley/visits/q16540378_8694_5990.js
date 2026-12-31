@@ -18,6 +18,9 @@ function layout({room,entry,block}){
   for(const side of [-1,1]){
     block(side*4.5,0,.26,16.6)
     block(side*2.8,8.16,3.66,.28)
+    block(side*1.12,8.42,.37,.37,3.68)
+    block(side*1.1,7.63,.12,1.29,3.48)
+    block(side*2.49,8.68,.65,.63,.55)
     for(let j=0;j<5;j++)block(side*2.05,4.54-j*1.31,2.16,.51,.96)
   }
 }

@@ -1,3 +1,4 @@
+import {stockForm,roofChoice,mappedFront} from '../regions/stockForms.js';
 import * as T from 'three';
 import {mixedRoof,campusAt,districtLook,finishFor,inferredFinish,roofTone,shadeTone} from './buildingRegions.js';
 import {preserved} from '../../../berkeley/handmade.js';
@@ -1218,8 +1219,12 @@ function blockFinish(b,look,seed,coords){
   let pattern=b.size>650&&areaPattern&&mixedRoof(areaPattern)?{...areaPattern,largeDeck:true}:areaPattern;
   // Keep the transfer separate from mapped roof facts. The final roof
   // fitter still checks area, storeys, attachments and corner clearance.
+  const form=pattern&&(pattern===c.place?.city||pattern===c.place?.region)&&!b.roofPhoto&&!b.tagged&&
+    !b.mappedCanopy&&!b.mappedPost&&!b.steps&&!b.colonnade&&!c.place.campus?
+    stockForm(b,pattern):undefined;
+  const shapeChoice=roofChoice(form,seed,b.height>13);
   const mid=b.height>13&&b.height<=22&&b.size>=70&&b.size<=600&&
-    pattern&&pattern===c.place.city&&pattern.roof!=='deck'&&ridgeDistricts.has(pattern.name)&&
+    pattern&&(form?!!shapeChoice:pattern===c.place.city&&pattern.roof!=='deck'&&ridgeDistricts.has(pattern.name))&&
     (!c.place.campus||c.place.campus.requiresGround&&!b.campusGround)&&!b.previewPart&&!b.towerSection&&!b.protected&&
     !b.tagged&&!b.mappedCanopy&&!b.mappedPost&&!b.glass&&!b.steps&&!b.colonnade&&
     (b.levels||b.estimate||4)>=3&&(b.levels||b.estimate||4)<=6;
@@ -1238,8 +1243,8 @@ function blockFinish(b,look,seed,coords){
       pattern.name==='Ouagadougou'||pattern.name==='Abobo'||pattern.name==='Douala')||
       (pattern.name==='Mogadishu'||pattern.name==='Gazipur')&&(seed>>>10&1)===0;
     const pitch=regionalPitch.has(pattern.name)?c.place.region.roof:pattern.roof;
-    look.roofHint=terrace||pitch==='deck'?'flat':pitch==='clay'&&
-      pattern.facade!=='brick'&&((seed>>>9)&3)!==0?'hip':'gable';
+    look.roofHint=shapeChoice??(terrace||pitch==='deck'?'flat':pitch==='clay'&&
+      pattern.facade!=='brick'&&((seed>>>9)&3)!==0?'hip':'gable');
   }
   const originalPattern=pattern;
   if(region===5)pattern=gulfCapeFinish(b,coords,pattern);
@@ -1256,7 +1261,7 @@ function blockFinish(b,look,seed,coords){
     look.coat=harmonize(local?tones.wall:base,c.wallTone);
     if(local){
       const reference=section?.finish;
-      const style=reference||localFit||frontagePattern(pattern,b,seed);
+      const style=reference||localFit||mappedFront(b,frontagePattern(pattern,b,seed),coords);
       if(localFit)look.coat=inferredFinish(localFit,seed,high,true).wall;
       look.districtStyle=style;
       look.frame=style.trim;

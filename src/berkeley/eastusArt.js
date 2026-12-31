@@ -44,7 +44,7 @@ export const eastusArt={
     source:'https://associationforpublicart.org/artwork/love/',
     hint:"Find the tilted O at the southeast end of LOVE Park.",
     fact:"Robert Indiana lent Philadelphia these four letters for the Bicentennial. The O had already traveled the country on a postage stamp.",
-    center:[39.953896,-75.16534], view:[39.953941,-75.1653987], pitch:-0.04,
+    center:[39.953896,-75.16534], view:[39.95379778,-75.16534], pitch:-0.04,
     height:3.96, width:2.44, radius:2, clearance:0, pose:[[2,1.8,6.8],[0,1.15,0],52]
   },
   'eastus-split-button':{
@@ -85,7 +85,7 @@ export const eastusArt={
     source:'https://associationforpublicart.org/artwork/the-china-gate/',
     hint:"Look up from the sidewalk on Tenth Street at Arch.",
     fact:"Sabrina Soong supervised the design of this 88-ton gateway. Look high for dragons and tiny roof animals, then down for flowers cut into stone.",
-    center:[39.953771,-75.156261], view:[39.953861,-75.1561906], pitch:-0.37,
+    center:[39.9537194,-75.15626515], view:[39.953861,-75.1561906],buildingFootprint:[10.36,3.05,-0.154], pitch:-0.37,
     height:12.7, width:10.36, radius:6, clearance:0, pose:[[4,3,21],[0,3.68,0],52]
   },
   'eastus-whispering-bells-a-tribute-to-crispus-attucks':{

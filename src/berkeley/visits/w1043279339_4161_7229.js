@@ -139,7 +139,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     for(let i=0;i<count;i++){
       const run=length/count,v=from-(i+.5)*run,y=lo+(hi-lo)*(i+1)/count
       const [a,b]=at(0,v)
-      block(a,(lo+y)/2-.15,b,w,y-lo+.3,run+.006,pick(),t)
+      block(a,(lo+y)/2-.15,b,w,y-lo+.3,run,pick(),t)
       const [u,r]=at(0,v+run*.44)
       block(u,y-.048,r,w+.02,.078,.075,light,t)
       if(cheeks)for(const sign of sides){

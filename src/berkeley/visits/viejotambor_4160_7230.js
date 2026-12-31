@@ -132,7 +132,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     hit(...at(0,mid),w,length,lo-.28,hi,t,{stair:true,sampleTop:(a,b)=>Y+offset.y+slope(...local(a-offset.x,b-offset.z))})
     walk.push((a,b)=>{
       const u=(a-x)*c+(b-z)*s,v=(b-z)*c-(a-x)*s
-      return abs(u)<=w/2&&v<=from&&v>=to?level(v):null
+      return abs(u)<=w/2&&v<=from+.001&&v>=to-.001?level(v):null
     })
     for(let i=0;i<count;i++){
       const run=length/count,v=from-(i+.5)*run,y=lo+(hi-lo)*(i+1)/count

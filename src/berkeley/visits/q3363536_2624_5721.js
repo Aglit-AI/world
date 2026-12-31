@@ -63,7 +63,7 @@ export function apply(data,frame,key,i,j){
   room('foyer','Foyer',-6.85,6.85,-12.42,-4.82,10.6)
   room('arch','Archway',-3.8,3.8,-15.32,-12.42,4.1)
   room('retail','Retail Sales',-3.8,4.1,-22.65,-15.32,7.4)
-  const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
+  const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z-1e-8&&z<=r.z+r.d+1e-8)
   const wall=(x,z,w,d,t=4.1)=>part(x,z,t/2,w,t,d,cream,true)
   for(const k of [-1,1]){
     const x=k<0?-6.36:4.56
@@ -243,7 +243,7 @@ export function apply(data,frame,key,i,j){
       }
       for(const p of blocks)solid(p.x,p.z,p.y,p.w,p.t,p.d,p.y<=0?'roof':'smooth')
       for(const [l,r] of [[7-len,-6.3],[4.5,7]])solid((l+r)/2,-1,15,r-l,36,.2,'smooth')
-      solid(0,-1,18.4,10.8,29.5,.16,'smooth')
+      solid(-.9,-1,18.4,10.8,29.5,.16,'smooth')
       solid(-.9,-1,-.7,10.8,1.4,.14,'smooth')
     },
     drawElevation(b,{i,T,parent,box,tri,signs,x,z,u,v,l,base,top}){

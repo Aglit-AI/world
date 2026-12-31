@@ -18,7 +18,7 @@ import {recordCost} from '../quality/index.js';
 import {openThreshold} from './openThreshold.js';
 import {scenicHost,scenicVenue} from './hewlettScenic.js';
 import {playhouse} from './playhouseFoyer.js';
-import {box,createStore,createSolids} from '../climb/solids.js';
+import {box,createStore,createSolids,covers,surfaceOf} from '../climb/solids.js';
 import {amazonName,amazonSite} from './mlk.js';
 import {storeSite,storeYaw,joinRoom} from './mlkEntries.js';
 import {layout as unionLayout,unionDoor} from './mlkPlan.js';
@@ -168,9 +168,9 @@ function registeredEntry(b,door){
   // McCone ground level. Use the actual stair and ramp landing rather
   // than the terrain beneath it. West and service doors stay separate.
   if(b.name==='McCone Hall'&&door.primary&&door.glazedEntry&&
-      Number.isFinite(door.havilandSill)&&Math.hypot(x+155.2,z+192.7)<.85){
+      door.entranceId==='cal-mccone-south'&&Number.isFinite(door.havilandSill)&&door.setEntranceProgress){
     return {name:b.name,site,floor:door.havilandSill,yaw:normal-Math.PI/2,outward:normal,
-      doorType:door.doorType??'unknown',portico:true,glazedEntry:true,previewGlass:true,
+      doorType:door.doorType,permanentArrival:true,portico:true,glazedEntry:true,previewGlass:true,
       depth:74.2,half:2.18,ceiling:3.07,offset:.8,radius:1,exit:'Outside',inferred:true,
       async create(origin,floor,site,yaw){
         const {mcconeHall}=await import('./mcconeHall.js');
@@ -1144,6 +1144,25 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   // Coordinates relative to the actual wall, not the offset prompt.
   // These hot queries use world metres, like the climb stores.
+  // Room bounds select a set of contacts. They are not a parapet. Prefer
+  // explicit open-air areas, including courts and connected terraces. For
+  // unmarked upper decks check the exterior roof at the actual feet, without
+  // recursing into the room's replacement source. Never infer an exit just
+  // because a room lacks a ceiling mesh.
+  function exposedEdge(p){
+    if(room.openAir)return true;
+    if(p.y<room.y+2.76)return false;
+    if(Number.isFinite(room.solids?.ceiling?.(p.x,p.z,p.y)))return false;
+    if(p.y>=room.y+(room.totalHeight??room.venue.ceiling)-.01)return true;
+    let roof=-Infinity;
+    const sample=q=>{
+      if(q.kind!=='roof'||!covers(q,p.x,p.z))return;
+      const top=surfaceOf(q,p.x,p.z);
+      if(Number.isFinite(top))roof=Math.max(roof,top);
+    };
+    for(const source of room.physics.sources)source.near(p.x,p.z,0,sample);
+    return roof>=p.y-1.5&&roof<=p.y+.05;
+  }
   function localSource(x,z,y){
     if(!room||!Number.isFinite(y)||y<room.y-(room.drop||0)-1||y>room.y+(room.totalHeight??room.venue.ceiling)+.1)return;
     const dx=x-room.x,dz=z-room.z,u=dx*room.c-dz*room.s;
@@ -1151,7 +1170,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     // The outdoor L2 walk continues underneath Starr's L3 bridge.
     if(room.venue.wing===11&&u>0&&y<room.y-1)return;
     if(room.extendsRoom?.(u,lateral,y))return room.store;
-    if(u< -room.venue.depth-.1||u>1.1)return;
+    // The doorway opening is at the lobby, not up the entire facade.
+    if(u< -room.venue.depth-.1||u>1.1||(u>0&&y>=room.y+2.76))return;
     if(u<=0&&room.contains)return room.contains(u,lateral)?room.store:undefined;
     const v=room.sillDistance?.(lateral)??Math.abs(lateral);
     if(v<=(u<=0?room.venue.half+.1:1.2))return room.store;
@@ -1163,11 +1183,13 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(!room)return;
     const p=G.player.pos;
     if(!localSource(x,z,p.y)){
+      // An exposed roof ends at the footprint. Extending its floor would
+      // give a departing player an invisible ledge outside the building.
+      if(!room.inside||Math.hypot(x-p.x,z-p.z)>1.51||exposedEdge(p))return;
       // slopeAt and normalAt sample up to 1.5 m past the avatar. Extend
       // the supporting floor through masonry for those probes only.
       // Keep the physical boundary for collision, entry and exit.
-      if((!room.sweepEntry&&!room.venue.wing&&room.venue.id!=='cal-doe-main')||!room.inside||
-         Math.hypot(x-p.x,z-p.z)>1.51)return;
+      if(!room.sweepEntry&&!room.venue.wing&&room.venue.id!=='cal-doe-main')return;
       return room.floorAt((p.x-room.x)*room.c-(p.z-room.z)*room.s,
         (p.x-room.x)*room.s+(p.z-room.z)*room.c,p.y);
     }
@@ -1195,11 +1217,15 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   // A long stride can query a point beyond a thin indoor wall. Resolving
   // against the outer building there would eject the player onto the street.
-  // Sweep in short steps using the active room and allow only the ground
-  // level threshold to hand movement back to the normal district solver.
+  // Sweep room contacts first. A clear exposed edge can hand movement
+  // back to the district just as an open ground-floor threshold can.
   function resolveWalk(from,x,z,r,feet,out,walking){
     if(!room||(!room.sweepEntry&&!room.venue.wing&&room.venue.id!=='cal-doe-main')||!inside())return false;
     if(room.exitLanding?.(from.x,from.z,x,z))return false;
+    // On an open terrace keep the actual rails and pavilion contacts,
+    // but hand a clear crossing to the outdoor solver like a stair exit.
+    // Most strides never reach a boundary. Only sample the roof on exit.
+    let exposed;
     const dx=x-from.x,dz=z-from.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.09));
     let a=from.x,b=from.z,hit=false;
     // The two linings have slightly different yaw. Sweep both sides
@@ -1221,7 +1247,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         const v=(px-room.x)*room.s+(pz-room.z)*room.c;
         return from.y<room.y+2.76&&(room.sillDistance?.(v)??Math.abs(v))<=1.2;
       }
-      return localSource(px,pz,feet)===room.store;
+      // The collision step allowance is not the avatar's floor elevation.
+      return localSource(px,pz,from.y)===room.store;
     };
     for(let i=0;i<n;i++){
       const u=a+dx/n,v=b+dz/n;
@@ -1231,6 +1258,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         const start={x:a,z:b};
         sweep(u,v,start);
         if(!allowed(out.x,out.z)){
+          if(!hit&&!out.hit&&(exposed??=exposedEdge(from)))return false;
           hit=true;
           // Try the requested components in the room's rotated frame.
           // Each must clear the same walls, gate and floor mask.
@@ -1246,15 +1274,17 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
           out.x=bx;out.z=bz;
         }
       }else{
-        if(!allowed(u,v)){hit=true;break}
+        if(!allowed(u,v)&&!(exposed??=exposedEdge(from))){hit=true;break}
         room.solids.resolve(u,v,r,feet,out);
+        if(!hit&&!out.hit&&!allowed(out.x,out.z)&&(exposed??=exposedEdge(from)))return false;
       }
       if(!allowed(out.x,out.z)||Math.hypot(out.x-a,out.z-b)>.24){hit=true;break}
       a=out.x;b=out.z;hit=hit||out.hit;
-      if((a-room.x)*room.c-(b-room.z)*room.s>0&&from.y>=room.y-.5){
+      // The lobby door below should never truncate a rooftop stride.
+      if(from.y>=room.y-.5&&from.y<room.y+2.76&&(a-room.x)*room.c-(b-room.z)*room.s>0){
         const lateral=(a-room.x)*room.s+(b-room.z)*room.c;
         if((room.sillDistance?.(lateral)??Math.abs(lateral))<1.2&&
-           !(room.venue.id==='cal-doe-main'&&room.extendsRoom?.((a-room.x)*room.c-(b-room.z)*room.s,lateral)))break;
+           !room.extendsRoom?.((a-room.x)*room.c-(b-room.z)*room.s,lateral,from.y))break;
       }
     }
     out.x=a;out.z=b;out.hit=hit;out.tree=null;
@@ -1391,8 +1421,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         venue.threshold?.setEntranceProgress?venue.threshold:
         venue.source?.setEntranceProgress?venue.source:null;
       // These rooms already drive the return approach in track().
-      const localMotion=place.davisPortals===true||venue.id==='cal-doe-main'||place.glazedEntryId==='campus-slot-5-west'||
-        place.glazedEntryId==='campus-slot-56-south';
+      const localMotion=place.davisPortals===true||venue.id==='cal-doe-main'||place.glazedEntryId==='campus-slot-5-west';
       place.sharedEntrance=!localMotion&&!!(entrance||place.bindShopDoor);
       place.moveDoor=t=>{
         place.restore?.moveDoor?.(t);

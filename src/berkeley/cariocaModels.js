@@ -566,10 +566,19 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-432943704':{
       const t=.914;
       frame(0,0,t);
-      slab(0,0,6.162,6.167,.188,slate);
+      // Keep the fountain level and extend its stone footing into the plaza slope.
+      let low=0,high=0;
+      for(const u of [-3.081,0,3.081])for(const v of [-3.0835,0,3.0835]){
+        const g=grade(u,v);
+        low=Math.min(low,g);
+        high=Math.max(high,g);
+      }
+      const bottom=low-high-.12;
+      block(0,(bottom+.188)/2,0,6.162,.188-bottom,6.167,slate);
+      contact(0,0,6.162,6.167,high+.188);
       pedestal([[.188,5.792,5.792,.202,grey],[.39,5.437,5.437,.137,shade],[.527,5.206,5.206,.201,grey],[.728,3.32,3.32,1.981,ash],[2.709,3.581,3.581,.135,aged],[2.844,3.717,3.717,.147,paleStone]]);
-      contact(0,0,5.241,5.241,.739);
-      contact(0,0,3.607,3.607,3.041);
+      contact(0,0,5.241,5.241,high+.739);
+      contact(0,0,3.607,3.607,high+3.041);
       for(let j=0;j<4;j++){
         side(t,j*PI/2);
         disk(1.488,1.488,.693,2.029,.256,shade,.252,14);
@@ -597,6 +606,7 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       prism(rect(2.987,2.313,2.313),rect(5.042,.184,.184),alabaster);
       for(let a of [0,.927,2.352])hoop(0,5.316,0,.221,.021,bronze,0,a,14);
       hoop(0,5.31,0,.213,.021,brass,1.633,0,13);
+      for(let i=1;i<vertices.length;i+=3)vertices[i]+=high;
       break;
     }
     case 'carioca-1190268864':{
@@ -624,12 +634,19 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       const rim='#b8871e',y='#efc032',back='#e0a832';
       const edge=[[-1.387,1.66,.036],[-.216,3.2,-1.179],[1.36,1.585,-.087],[.132,.02,1.15]];
       const hole=edge.map(v=>mix(v,[.044,1.531,.049],.273));
+      // Seat the folded return on the slope without moving the aperture.
+      const toe=edge[3],heel=[-1.201,.131,-1.168],bend=[-.99,.061,-.786];
+      for(const foot of [toe,bend,heel]){
+        foot[1]=Math.min(foot[1],grade(foot[0],foot[2])-.015);
+      }
       for(let j=0;j<4;j++){
         const n=(j+1)%4;
         plate([edge[j],edge[n],hole[n],hole[j]],[.011,0,-.068],j%2?y:back,rim);
       }
-      plate([edge[3],[-.99,.061,-.786],[-1.201,.131,-1.168],edge[0]],[-.048,.005,0],y,rim);
+      plate([toe,bend,heel,edge[0]],[-.048,.005,0],y,rim);
       contact(-.524,.037,1.956,.246,1.459,.531);
+      const dx=toe[0]-heel[0],dz=toe[2]-heel[2];
+      contact((toe[0]+heel[0])/2,(toe[2]+heel[2])/2,Math.hypot(dx,dz),.1,1.459,Math.atan2(-dz,dx));
       break;
     }
     case 'carioca-4483860013':{
@@ -637,6 +654,10 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       const paint='#c92921',rim='#791e19',hot='#e83d29';
       const points=[[-2.087,2.676,.559],[.202,5.89,-.584],[2.126,3.277,-2.394],[-.216,.008,-1.271]];
       const hinge=[[-2.084,2.676,.559],[.202,5.89,-.584],[1.386,3.231,1.247],[-.886,.019,2.399]];
+      // Seat both folded corners and the connecting plate on the sloping verge.
+      for(const foot of [points[3],hinge[3]]){
+        foot[1]=Math.min(foot[1],grade(foot[0],foot[2])-.015);
+      }
       for(let [ring,ns,tint] of [[points,[0,1,2,3],paint],[hinge,[1,2,3],hot]]){
         const h=ring.map(v=>mix(v,ring.reduce((a,b)=>a.map((x,i)=>x+.25*b[i]),[0,0,0]),.207));
         for(let i of ns){
@@ -652,12 +673,20 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-4575375006':{
       frame(0,0,.412);
       const inox='#bcc5c5',rim='#789196',bright='#eef2ed';
-      disk(0,0,-.218,.393,3.634,slate,3.634,38);
+      // Keep the steel sun level and seat the full basin on the sloping plaza.
+      let low=0,high=0;
+      for(let i=0;i<38;i++){
+        const a=tau*i/38,g=grade(3.634*sin(a),3.634*cos(a));
+        low=Math.min(low,g);
+        high=Math.max(high,g);
+      }
+      const bottom=low-high-.218;
+      disk(0,0,bottom,.175-bottom,3.634,slate,3.634,38);
       disk(0,0,.175,.023,3.426,'#538088',3.426,38);
       hoop(0,.187,0,3.527,.102,shade,PI/2,0,36);
-      post(0,0,3.616,.261);
+      post(0,0,3.616,high+.261);
       profiles([[.198,.777,.777],[.369,.749,.743],[.418,.457,.457],[3.859,.284,.291],[4.671,.46,.46]],rim,19);
-      post(0,0,.733,4.667);
+      post(0,0,.733,high+4.667);
       hoop(0,5,0,1.04,.044,inox,0,0,34);
       beam([0,4.017,.019],[0,4.956,.538],.123,inox,.143);
       profiles([[4.812,.147,.147,0,.522],[4.945,.432,.432,0,.522],[5.122,.574,.574,0,.522],[5.146,.507,.507,0,.522],[5.047,.404,.404,0,.522]],inox,19);
@@ -676,13 +705,16 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           }
         }
       });
+      for(let i=1;i<vertices.length;i+=3)vertices[i]+=high;
       break;
     }
 
     case 'carioca-1190057242':{
       const t=PI+.279253,c='#425a52',d='#2a443f';
       frame(0,0,t);
-      for(let [a,b,r,i]of [[-.293,1.039,5.587,ash],[.746,.49,5.174,shade],[1.236,1.796,4.915,grey],[3.032,.268,5.05,ash]]){
+      // Keep the stone courses and rails level across the sloping plaza.
+      const bottom=Math.min(-.293,...oct(0,5.587,5.587,2.481).map(([u,,v])=>grade(u,v)-.1));
+      for(let [a,b,r,i]of [[bottom,.746-bottom,5.587,ash],[.746,.49,5.174,shade],[1.236,1.796,4.915,grey],[3.032,.268,5.05,ash]]){
         trim(a,r,r,2.481,b,i);post(0,0,r,a+b);
       }
       profiles([[3.3,3.337,3.337],[3.721,3.348,3.348],[4.118,2.876,2.876],[7.925,2.401,2.401],[8.038,2.614,2.614],[8.798,2.604,2.604],[8.926,2.911,2.911],[9.211,2.934,2.934],[9.366,2.59,2.59],[9.7,2.594,2.594]],c,16);
@@ -717,7 +749,8 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       plate([at(-.137,.387,-.021),at(.156,.361,-.059),at(.477,-.182,-.626),at(-.191,-.149,-.483)],[0,.081,-.128],patina,d);
       around(32,(u,j)=>{
         const a=radial(u,6.121,0),b=radial(u+tau/32,6.121,0);
-        block(a[0],.713,a[2],.063,1.425,.063,ironGrey);
+        const foot=Math.min(0,grade(a[0],a[2])-.04);
+        block(a[0],(1.425+foot)/2,a[2],.063,1.425-foot,.063,ironGrey);
         for(let h of [.21,1.163])bar(add(a,[0,h,0]),add(b,[0,h,0]),.041,.048,ironGrey);
         if(j%4===0)facet(add(a,[0,1.549,0]),.136,.234,.136,bronzeLight);
       });
@@ -751,10 +784,19 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-1106862352':{
       frame(0,0,-1.946);
       const c='#574739',d='#362f29';
-      slab(0,0,1.923,2.328,.164,grey);
+      // Seat the level plinth across the grade at the plaza edge.
+      let low=0,high=0;
+      for(const u of [-.9615,0,.9615])for(const v of [-1.164,0,1.164]){
+        const g=grade(u,v);
+        low=Math.min(low,g);
+        high=Math.max(high,g);
+      }
+      const bottom=low-high-.12;
+      block(0,(bottom+.164)/2,0,1.923,.164-bottom,2.328,grey);
+      contact(0,0,1.923,2.328,high+.164);
       pedestal([[.164,1.694,2.13,.114,aged],[.278,1.376,1.993,.832,ash],[1.11,1.562,2.145,.114,shade]]);
       plaque(0,.738,1.001,1.112,.53,graphite,brass,4);
-      contact(0,0,1.696,2.131,1.227);
+      contact(0,0,1.696,2.131,high+1.227);
       for(let k of sides){
         const v=k*.368;
         limb([k*.099,2.156,0],[k*.144,1.739,v*.558+.122],[k*.157,1.339,v],.101,c,.437);
@@ -770,6 +812,7 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       limb([-.181,2.707,.119],[-.254,2.415,.179],[-.311,2.658,.537],.071,c,.61);
       limb([.188,2.713,.118],[.249,2.341,.207],[.167,2.222,.357],.07,c,.511);
       beam([-.362,1.219,.771],[-.294,3.102,.458],.019,d,.022);
+      for(let i=1;i<vertices.length;i+=3)vertices[i]+=high;
       break;
     }
     case 'carioca-9270800761':{
@@ -815,6 +858,8 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       const c='#684832',d='#443528',light='#9f744a';
       slab(0,0,1.014,.994,.161,marble);
       contact(0,0,.632,.659,1.788);
+      // The saxophone bell projects beyond the torso and stone footing.
+      post(-.109,.594,.113,1.211);
       trousers([-.099,.961,.016],[-.163,.586,.2],[-.201,.207,.248],.101,c,d);
       trousers([.091,.961,.016],[.109,.59,-.049],[.146,.208,-.196],.105,c,d);
       coat([0,.149,0],1.766,c,d,.387,.046);
@@ -833,7 +878,11 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-9270800759':{
       frame(0,0,1.247);
       const c='#46483d',d='#2e352e',l='#646553';
-      slab(0,0,2.559,2.141,.158,grey);
+      // Carry the granite into the downhill grade without moving the plinth.
+      const w=2.559,depth=2.141;
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*w/2,j*depth/2))))-.12;
+      block(0,(.158+bottom)/2,0,w,.158-bottom,depth,grey);
+      contact(0,0,w,depth,.158);
       pedestal([[.158,2.211,1.927,.14,ash],[.298,1.982,1.723,.935,shade],[1.233,2.021,1.776,.103,grey]]);
       glyphs('MACHADO DE ASSIS',0,.816,.885,.119,oxide);
       contact(0,0,2.22,1.887,1.35);
@@ -859,7 +908,12 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-10280256279':{
       frame(0,0,-2.243);
       const c='#896247',d='#583f30',l='#a88061';
-      for(let k of sides)for(let j of sides)block(.358*k,.133,.238*j,.061,.279,.065,d);
+      // Extend only the downhill crate legs. Keep the lid and figure level.
+      for(let k of sides)for(let j of sides){
+        const u=.358*k,v=.238*j;
+        const foot=Math.min(-.0065,...sides.flatMap(i=>sides.map(h=>grade(u+.0305*i,v+.0325*h)-.012)));
+        block(u,(.2725+foot)/2,v,.061,.2725-foot,.065,d);
+      }
       for(let i=0;i<3;i++)for(let k of sides){
         block(0,.052+.086*i,.254*k,.809,.072,.036,c);
         block(.392*k,.052+.086*i,0,.034,.071,.472,c);
@@ -1093,10 +1147,18 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-1072120928':{
       const t=-.788,c='#364f46',l='#577566',d='#2a3e39';
       frame(0,0,t);
-      disk(0,0,-.299,.513,16.393,grey,16.378,58);
+      // Keep the pool level across the sloping plaza and seat its downhill edge.
+      let low=0,high=0;
+      for(let i=0;i<58;i++){
+        const a=tau*i/58,g=grade(16.393*sin(a),16.393*cos(a));
+        low=Math.min(low,g);
+        high=Math.max(high,g);
+      }
+      const bottom=Math.min(-.299,low-high-.12);
+      disk(0,0,bottom,.214-bottom,16.393,grey,16.378,58);
       disk(0,0,.213,.062,15.903,'#67878a',15.903,58);
       hoop(0,.269,0,16.129,.244,shade,PI/2,0,57);
-      post(0,0,16.295,.442);
+      post(0,0,16.393,high+.513);
       for(let i=0;i<4;i++)disk(0,0,.253+i*.171,.183,4.558-i*.342,ash,4.558-i*.342,31);
       profiles([[.961,2.271,2.271],[1.211,2.139,2.139],[1.399,1.511,1.511],[2.023,1.181,1.181],[4.118,.897,.897],[4.511,1.519,1.519],[4.952,1.112,1.112],[6.711,.512,.512],[8.913,.383,.383],[9.612,.196,.196],[9.993,.107,.107]],d,16);
       for(let [y,r]of [[4.428,3.153],[6.683,2.313],[9.034,1.297]]){
@@ -1121,6 +1183,7 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
         for(let j=-2;j<=2;j++)chip([.104*j,5.496,1.284],[.075*j,4.777+.058*j*j,1.172],.092,c,.039);
         crowd([0,6.711,.551],1.778,l,d,[[-.091,.039],[.114,.056]],[[-.123,.922,.071,-.19,1.113,.047],[.173,.965,.062,.19,1.128,.058]]);
       });
+      for(let i=1;i<vertices.length;i+=3)vertices[i]+=high;
       break;
     }
     case 'carioca-677594843':{
@@ -1311,7 +1374,7 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
         const z=(j+.5)*inside/16;
         contact(0,center+z,2*Math.sqrt(inside*inside-z*z),inside/16,bed);
       }
-      slab(0,-1.942,8.754,1.483,.389,ash);
+      slab(0,-1.95025,8.754,1.4995,.389,ash);
       block(0,1.091,-1.94,3.8,1.477,1.134,aged);
       block(0,1.902,-1.94,3.84,.213,1.298,shade);
       contact(0,-1.94,3.84,1.34,2.009);
@@ -1351,7 +1414,8 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           tube(path(13,u=>scroll(u*13/12)),.066,shade,false,6,12);
         }
       }
-      contact(0,-1.78,1.59,1.377,3.028);
+      contact(0,-1.781,1.589,1.377,2.949);
+      contact(0,-1.781,1.858,1.611,3.0285,0,2.8655);
       post(0,-1.78,.47,4.121,3.028);
       // Raised granite edging and the overlapping fan of purple foliage.
       // Leave the foreground silhouettes of both cast animals unobscured.
@@ -1574,7 +1638,11 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       stone(1.188,3.193,3.192,3.754,shade,.307);
       pedestal([[4.942,2.786,2.779,.249,ash],[5.191,2.966,2.949,.201,grey],[5.392,2.481,2.417,.184,d]]);
       contact(0,0,3.736,3.636,5.564);
-      marks(.186,3.212,1.462,2.141,1.023,6,slate);
+      // Seat each line in the tapered granite face.
+      for(let j=0;j<6;j++){
+        const y=3.212+1.023*(.5-(j+.5)/6);
+        marks(.186,y,1.596-.307*(y-1.188)/3.754,2.141,1.023/6,1,slate);
+      }
       profiles([[5.562,.739,.657],[6.011,.693,.501,-.047,.071],[7.13,.481,.413,.063,.022],[7.986,.344,.313],[8.529,.469,.343],[8.837,.327,.238],[8.923,.161,.126]],c,23,.091);
       for(let j=-3;j<=3;j++)tube([[.107*j,7.943,.206],[.167*j,7.341,.369],[.219*j,6.289,.447],[.238*j,5.639,.493-.018*j*j]],.061,l,false,5,8);
       portrait([-.04,9.287,.103],.572,l,d);

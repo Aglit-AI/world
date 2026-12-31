@@ -1,6 +1,12 @@
 // Approximate outdoor viewpoints. Elevations from Mapzen Terrain Tiles (Terrarium, z14).
 export const views=[
   [
+    "disneyland-anaheim",
+    "Disneyland Park · Castle Bridge",
+    [33.81251667, -117.918958],
+    [33.8128, -117.918958]
+  ],
+  [
     "vista-arizona-grand-canyon-mather-point",
     "Arizona · Grand Canyon Mather Point",
     [

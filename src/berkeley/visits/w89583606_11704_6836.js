@@ -208,6 +208,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       }
       const u=sign*(r+.13)
       block(x+c*u,base+spring/2,z+s*u,.26,spring,depth,red,t)
+      if(base===H)hit(x+c*u,z+s*u,.26,depth,base,base+spring,t)
     }
     hit(x,z,width+.52,depth,base+spring,base+top,t)
   }

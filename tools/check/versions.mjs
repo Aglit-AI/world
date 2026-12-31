@@ -1,5 +1,5 @@
 // Keeps whole, checked versions of the game for the Dev server, so a page never gets half-saved files or files that do not match.
-//  * It looks at index.html and src/ every second. Once nothing has changed for a few seconds it reads every file, checks that they
+//  * It checks index.html and src/ on each tick. Once nothing has changed for a few seconds it reads every file, checks that they
 //    fit together (modules.mjs) and only then switches to them, all at once. Until then the last good version is served.
 //  * A new problem holds the affected edits back and says which file and why (log() and status()). A problem the served version
 //    already had does not hold anything back, so one old fault cannot stop everyone else's work.
@@ -7,7 +7,7 @@
 //    that is already open keeps getting matching files, also for parts it loads later. Reloading gets the newest good version.
 //  * assets/ is not copied: /v/<id>/assets/... is the live assets folder.
 // Plain Node, no packages; works the same on Windows and Mac.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, lstatSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { revisionCache } from './revision-cache.mjs';
 import path from 'node:path';
@@ -29,24 +29,59 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
   const lines = [], say = (t) => { const line = new Date().toISOString() + ' [versions] ' + t; lines.push(line); if (lines.length > 300) lines.shift(); log(line); };
 
   const archive = historyPath ? revisionCache(historyPath,hash,say) : null;
-  const list = () => {                 // [rel, mtime, size] of every served file, sorted
+  // Keep the on-disk state separate from the last good version. An edit
+  // held back by validation must still be considered on the next save.
+  let index = new Map(), disk = new Map(), lastReads = 0, scans = 0;
+  const order = (a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+  const stamp = (rel,s) => [rel,s.mtimeMs,s.ctimeMs,s.size,s.ino];
+  const list = () => {
+    scans++;
     const out = [];
-    const add = (rel) => { if (!route('/' + rel)) return; try { const s = statSync(path.join(root, ...rel.split('/'))); if (s.isFile()) out.push([rel, s.mtimeMs, s.size]); } catch { /* gone again */ } };
+    const add = (rel) => { if (!route('/' + rel)) return; try { const s = statSync(path.join(root, ...rel.split('/'))); if (s.isFile()) out.push(stamp(rel,s)); } catch { /* gone again */ } };
     add('index.html');
     const walk = (rel) => { let d; try { d = readdirSync(path.join(root, ...rel.split('/')), { withFileTypes: true }); } catch { return; }
       for (const e of d) { const r = rel + '/' + e.name; if (e.name.startsWith('.')) continue; if (e.isDirectory()) walk(r); else add(r); } };
-    walk('src'); out.sort((a, b) => (a[0] < b[0] ? -1 : 1)); return out;
+    walk('src'); out.sort(order);
+    index = new Map(out.map(row => [row[0],row]));
+    return out;
   };
   const sign = (l) => l.map((f) => f.join(':')).join('\n');
 
+  function refresh(paths) {
+    if (!paths || paths.size > 128) return list();
+    for (const rel of paths) {
+      // New/deleted directories, ambiguous notifications and symlinks
+      // need the full walk's routing and directory exclusions.
+      if (!index.has(rel)) return list();
+      try {
+        const s = lstatSync(path.join(root,rel));
+        if (!s.isFile()) return list();
+        index.set(rel,stamp(rel,s));
+      } catch { return list(); }
+    }
+    return [...index.values()];
+  }
+
   function build(l, sig) {
     let before = current && versions.get(current), files = new Map();
-    for (const [rel] of l) {
+    const next = new Map();
+    let reads = 0;
+    for (const row of l) {
+      const rel = row[0], key = row.join(':'), cached = disk.get(rel);
+      if (cached?.key === key) {
+        files.set(rel,cached.file);
+        next.set(rel,cached);
+        continue;
+      }
+      reads++;
       let buf; try { buf = readFileSync(path.join(root, ...rel.split('/'))); } catch { return 'moving'; }
       const h = hash(buf), old = before && before.files.get(rel);
       files.set(rel, old && old.hash === h ? old : { buf, hash: h, type: TYPES[path.extname(rel).toLowerCase()] || 'application/octet-stream' });
+      next.set(rel,{key,file:files.get(rel)});
     }
     if (sign(list()) !== sig) return 'moving';                         // something was saved while we read: wait for quiet again
+    disk = next;
+    lastReads = reads;
     function inspect(candidate) {
       const texts = new Map();
       for (const [rel,f] of candidate) texts.set(rel, TEXT.test(rel) ? f.buf.toString('utf8') : '');
@@ -109,6 +144,9 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     const id = hash([...files].map(([r, f]) => r + ' ' + f.hash).join('\n')).slice(0, 10);
     if (id === current) return 'same';
     versions.set(id, { id, at: Date.now(), files, problems, used: Date.now() });
+    // Only the current revision serves the entry document. Keep older
+    // module graphs for active players, not their large generated import maps.
+    if (before) { delete before.html; delete before.gzip; }
     const prev = current; current = id;
     const what = [...changed, ...removed.map((r) => r + ' (removed)')];
     say('serving ' + id + (prev ? ' instead of ' + prev : '') + ': ' + files.size + ' files' + (prev ? ', changed ' + (what.slice(0, 8).join(', ') || 'nothing') + (what.length > 8 ? ' and ' + (what.length - 8) + ' more' : '') : '') +
@@ -119,8 +157,9 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     const now = Date.now(), old = [...versions.values()].filter((v) => v.id !== current).sort((a, b) => a.used - b.used);
     while (versions.size > keep && old.length) { const v = old.shift(); if (now - v.used < inUseMs && versions.size <= keep * 2) break; versions.delete(v.id); }
   }
-  function tick(force = false) {
-    const l = list(), sig = sign(l), now = Date.now();
+  function tick(force = false, paths) {
+    if (paths?.size === 0 && waiting && !force && Date.now()-seenAt < quietMs) return;
+    const l = refresh(paths), sig = sign(l), now = Date.now();
     if (sig !== seen) { seen = sig; seenAt = now; }
     if (sig === tried) { waiting = false; return; }
     waiting = true; if (!force && now - seenAt < quietMs) return;
@@ -268,8 +307,8 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
       olderProblems: v ? v.problems.slice(0, 20).map((p) => p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg) : [],
       newest: held ? { state: 'held back', since: new Date(held.since).toISOString(), problems: held.problems.slice(0, 20).map((p) => p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg), changed: held.changed.slice(0, 20) }
         : { state: waiting ? 'waiting for the files to stop changing' : 'served' },
-      kept: versions.size,
+      kept: versions.size, lastReads, scans,
     };
   }
-  return { tick, handle, status, log: () => lines.join('\n') + '\n', get current() { return current; } };
+  return { tick, handle, status, get pending() { return waiting; }, log: () => lines.join('\n') + '\n', get current() { return current; } };
 }

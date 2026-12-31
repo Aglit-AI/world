@@ -474,6 +474,8 @@ function mount(b,{parent,offset,ground,store,box},art,P,A,ring){
       if(Math.abs(y-base)<2.75&&Math.abs(u)<3&&Math.abs(v)<2&&moving.some(m=>covers(m.q,u,v,.28)))return true;
       if(fixed.some(q=>q.lo<oy+y+1.82&&q.top>oy+y+.15&&covers(q,x+ox,z+oz,.28)))return true;
       if(isLobby(u,v)&&Math.abs(y-base)<3.9)return false;
+      // The mapped Pine edge extends about 4 mm past the fitted sill.
+      if(pineWalk(u,v,y)!=null)return false;
       const [r,d]=A.local(x,z);
       if(transit(r,d,y)!=null)return false;
       return inside(ring,x,z);

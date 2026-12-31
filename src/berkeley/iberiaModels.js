@@ -22,12 +22,20 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   function ball(x,y,z,r,c){O(x,y,z,r,r,r,c,0,0,9)}
   switch(id){
   case 'iberia-muro': {
-    plinth(1.55,.45,1.47);
+    // Keep the cap level while burying the downhill edge of the pedestal.
+    const foot=Math.min(0,...pair.flatMap(i=>pair.map(j=>grade(i*.775,j*.735))))-.08;
+    B(0,(.45+foot)/2,0,1.55,.45-foot,1.47,stone);
+    B(0,.41,0,1.565,.045,1.485,stone);
+    C(0,0,1.55,1.47,.45);
+    const c=cos(work.yaw),sn=sin(work.yaw);
     B(0,1.5,0,1.53,2.1,.33,stone);
     for(let j=0;j<16;j++)B((j-7.5)*.095,2.54,0,.1,.12+.09*sin(j*7),.34,stone,0,.16*sin(j));
     for(let j=0;j<6;j++){
       const a=(j-2.5)*.224,y=.74+.30*j,s=j%2?1:-1;
       ball(a,y,s*.19,.178,pale);
+      // Limit each projecting sphere to its own vertical span.
+      if(store)store.add({x:x+offset.x+a*c+s*.19*sn,z:z+offset.z+s*.19*c-a*sn,r:.178,
+        lo:offset.y+base+y-.178,top:offset.y+base+y+.178,kind:'thing',fixed:true,crossbar:true});
       H(a,y,-s*.167,.17,.008,edge,0,0,22);
     }
     C(0,0,1.54,.38,2.59);
@@ -90,7 +98,9 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       }
       for(let i=-24;i<=24;i++)B(i*.055,3,s*.1,.018,2.98,.018,s>0?steel:edge,0,s*.081);
     }
-    C(0,0,3,.23,4.5,0,1.5);
+    // The suspended lower rail is above the step probe but within head reach.
+    if(store)store.add({x:x+offset.x,z:z+offset.z,hx:1.5,hz:.115,c:cos(work.yaw),s:sin(work.yaw),
+      lo:offset.y+base+1.5,top:offset.y+base+4.5,kind:'thing',fixed:true,crossbar:true});
     break;
   }
   case 'iberia-proyecto': {
@@ -99,7 +109,8 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(let j=0;j<3;j++)F([p[j],p[j+1],p[4]],j===1?0xab5433:rust);
       strip(p,.012,0x653726);
     }
-    C(0,0,1.8,1.9,2);
+    // Fit the folded plates parallel to the north footway, clear of its centerline.
+    C(0,0,2.34,1.58,2.12,-.4231);
     break;
   }
   case 'iberia-toros': {
@@ -126,7 +137,9 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'iberia-relieve': {
     for(let i=0;i<24;i++){
       const x=(i-11.5)*9.4/24,d=i<12?.08:-.03;
-      B(x,.825,d,.42,1.73,.09,i%2?stone:0x989797,(i%2?1:-1)*.38);
+      // Keep the crest level and seat each fold in the sloping ground.
+      const bottom=Math.min(-.04,grade(x,d)-.14);
+      B(x,(1.69+bottom)/2,d,.42,1.69-bottom,.09,i%2?stone:0x989797,(i%2?1:-1)*.38);
       B(x,1.65,d,.42,.045,.093,pale,(i%2?1:-1)*.38);
     }
     C(0,0,9.4,.35,1.69);
@@ -148,8 +161,21 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       const f=u=>2.5*(1-u)+.31*cos(i*PI)*sin(4*PI*u)*sin(PI*u);
       G(40,1,(u,v)=>[i*.88+(v-.5)*.87,f(u),24*u-12],i%2?pale:0xcbdadb);
       for(const s of pair)G(40,1,(u,v)=>[i*.88+s*.435,f(u)*v,24*u-12],stone);
+      F([[i*.88-.435,0,-12],[i*.88-.435,f(0),-12],[i*.88+.435,f(0),-12],[i*.88+.435,0,-12]],stone);
+      if(store){
+        // Match the forty rendered spans of each wave, including its low toe.
+        const heights=Array.from({length:41},(_,k)=>offset.y+base+f(k/40));
+        const c=cos(work.yaw),s=sin(work.yaw);
+        const cx=x+offset.x+i*.88*c,cz=z+offset.z-i*.88*s;
+        const sampleTop=(a,b)=>{
+          const t=Math.max(0,Math.min(40,((a-cx)*s+(b-cz)*c+12)/.6));
+          const k=Math.min(39,Math.floor(t));
+          return heights[k]+(heights[k+1]-heights[k])*(t-k);
+        };
+        store.add({x:cx,z:cz,hx:.435,hz:12,c,s,lo:-Infinity,top:heights[0],
+          kind:'thing',fixed:true,sampleTop});
+      }
     }
-    C(0,0,8,24,2.5);
     break;
   }
   case 'iberia-alas': {
@@ -319,27 +345,39 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
      L([-3.65,1.76,s*.71],[-3.6,2.08,s*.53],.097,pale,.004);
     }
     Tub([[-2.06,2.55,0],[-2.34,1.61,0],[-2.38,.46,0],[-2.79,.31,0]],.217,fur);
+    // The low trunk projects beyond the raised body contact.
+    P(-2.38,0,.217,1.61,.24);
+    P(-2.585,0,.217,.60,.17);
+    P(-2.79,0,.217,.53,.09);
     Tub([[2,2.53,0],[2.42,1.7,0],[2.34,1.18,.18]],.067,fur);
     C(-.07,0,4.9,1.85,3.52,0,.76);
     break;
   }
   case 'iberia-topos': {
+    function support(x,z,w,h,d){
+      let bottom=0;
+      for(const i of pair)for(const j of pair)
+        bottom=Math.min(bottom,grade(x+i*w/2,z+j*d/2)-.03);
+      B(x,(h+bottom)/2,z,w,h-bottom,d,rust);
+    }
     for(const s of pair){
      const wall=(x,y,z,w,h,d)=>B(x,y,z,w,h,d,rust);
      for(let k=0;k<22;k++){
       const t=(k+.5)/22,a=s*(.09+1.5*t),h=2.2-(.69+.82*sqrt(1-(2*t-1)**2));
       wall(a,2.2-h/2,0,.071,h,.39);
      }
-     wall(1.52*s,.78,0,.19,1.56,.39);
-     wall(.65*s,1.08,-.55,.24,2.16,1.25);
+     support(1.52*s,0,.19,1.56,.39);
+     support(.65*s,-.55,.24,2.16,1.25);
     }
-    B(0,1.1,0,.23,2.2,.4,rust);
+    support(0,0,.23,2.2,.4);
     C(0,-.44,3.2,1.43,2.2);
     break;
   }
   case 'iberia-cara': {
     const red=0xd72719,blue=0x1056a5;
-    B(0,6.25,0,4.7,12.5,1,pale);
+    const bottom=Math.min(0,grade(-2.35,-.5)-.03,grade(-2.35,.5)-.03,
+      grade(2.35,-.5)-.03,grade(2.35,.5)-.03);
+    B(0,(12.5+bottom)/2,0,4.7,12.5-bottom,1,pale);
     for(let j=0;j<15;j++)for(let i=-2;i<=2;i++)L([i*.86, .47+j*.83,.48],[i*.86,.47+j*.83,.59],.26,red,.26,9);
     for(const [a,c] of [[[-2,1,-.1,-2.34,-1.39,.21,1.66],blue],[[1.72,-1.05,-1.78,.1,2.25,1.96,.5],0xf2c347]]){
      const path=a.map((u,i)=>[u,.65+i*2.28,.91]);
@@ -352,7 +390,10 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'iberia-pluja': {
-    radial(48,a=>L([2.6*cos(a),0,2.6*sin(a)],[2.6*cos(a),3.9,2.6*sin(a)],.034,edge));
+    radial(48,a=>{
+     const u=2.6*cos(a),v=2.6*sin(a);
+     L([u,Math.min(0,grade(u,v)-.03),v],[u,3.9,v],.034,edge);
+    });
     for(const h of [.14,3.78])H(0,h,0,2.6,.069,edge,PI/2);
     radial(5,(a,j)=>{
      const x=1.47*cos(a),z=1.47*sin(a);
@@ -368,10 +409,19 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'iberia-barcino': {
     const letters=[[[0,0],[0,3],[1.6,3],[2,2.38],[1.3,1.6],[0,1.6],[1.6,1.6],[2.2,.84],[1.66,0],[0,0]],[[0,0],[1,3],[2.2,0]],[[0,0],[0,3],[1.6,3],[2,2.2],[1.5,1.45],[0,1.45],[1.14,1.45],[2.31,0]],[[2,2.77],[1.18,3],[.3,2.4],[0,1.35],[.4,.36],[1.2,0],[2,.19]],[[1,0],[1,3]],[[0,0],[0,3],[2,0],[2,3]],[[1,0],[.21,.37],[0,1.5],[.28,2.63],[1,3],[1.77,2.6],[2,1.5],[1.8,.35],[1,0]]];
     letters.forEach((line,j)=>{
-     const a=(j-3)*1.62;
+     const a=(j-3)*1.62,start=vertices.length;
      strip(line.map(([u,v])=>[a+(u-1)*.55,.1+v*.5,j===2?.09*v:0]),j===4?.21:.13,j===5?steel:bronze);
      if(j===1)B(a,.76,0,.69,.12,.24,bronze);
-     C(a,0,j===4?.45:1.32,.36,1.7);
+     // Seat each rigid letter separately on the sloping plaza.
+     let foot=Infinity,top=-Infinity;
+     for(let i=start;i<vertices.length;i+=3){
+       const y=vertices[i+1];
+       top=Math.max(top,y);
+       if(y<.25)foot=Math.min(foot,y+base-ground(x+vertices[i],z+vertices[i+2]));
+     }
+     const lift=-foot-.025;
+     for(let i=start+1;i<vertices.length;i+=3)vertices[i]+=lift;
+     C(a,0,j===4?.45:1.32,.36,top+lift);
     });
     break;
   }
@@ -382,6 +432,7 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
      F([[0,2.19,0],[s*1.55,2.53,.14*s],[s*.18,4.68-.58*(s+1),0]],steel);
     }
     L([0,1.75,0],[0,4.7,0],.053,dark);
+    P(0,0,.053,4.7,1.75);
     F([[-1.62,2.33,.21],[1.64,2.63,.21],[.84,1.99,.21],[-.92,2,.21]],bronze);
     C(0,0,3.21,.86,2.65,0,1.65);
     break;
@@ -459,7 +510,8 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'iberia-goliat': {
     for(const [a,b,u,v] of [[-4,2,-5,.2],[3,2,5,.1],[1,-3,-1,-.3]]){
-      strip([[a,0,b],[a*.8,5,b*1.17],[u,10,v],[u*.87,14,v]],.23,dark);
+      // Sink the full tilted rim of each leg into the park slope.
+      strip([[a,Math.min(0,grade(a,b)-.07),b],[a*.8,5,b*1.17],[u,10,v],[u*.87,14,v]],.23,dark);
       P(a,b,.49,5);
     }
     const mask=new T.Shape();
@@ -494,7 +546,7 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
      B(s*2,2.19+2*t,0,.05,.05,4,steel);
      B(0,2.19+2*t,s*2,4,.05,.05,steel);
     }
-    B(0,1.7,-.68,2.7,2.99,.56,0x674025);
+    B(0,1.6925,-.68,2.7,3.005,.56,0x674025);
     B(0,2,-.38,1.2,1.8,.058,steel);
     B(0,.78,.31,2.6,.68,1.15,0x9c5739);
     for(const s of pair){
@@ -504,7 +556,7 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     for(let j=0;j<9;j++)B(0,1.72,.36,3.64,.061,.064,dark,.28*sin(j),j*.34);
     for(let j=-9;j<=9;j++)L([j*.2,.2,2],[j*.2,4.18,2],.007,0xadcdd1);
-    C(0,0,4,4,4.2);
+    C(0,0,4.05,4.05,4.215);
     break;
   }
   case 'iberia-peix': {
@@ -513,7 +565,9 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     for(let i=0;i<=33;i++)Tub(Array.from({length:9},(_,j)=>curve(i/33,j/4-1)),.095,0xb97d38,false,4,10);
     for(const s of pair)for(const t of pair){
      const p=curve(.5+s*.37,t);
-     L([p[0],0,p[2]],p,.29,edge);P(p[0],p[2],.33,p[1]);
+     // Extend the downhill posts to the promenade without moving the lattice.
+     const foot=Math.min(0,grade(p[0],p[2])-.12);
+     L([p[0],foot,p[2]],p,.29,edge);P(p[0],p[2],.33,p[1]);
     }
     break;
   }

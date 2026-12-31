@@ -1266,7 +1266,11 @@ function installCourt({data,h,ox,oz,edges,ring,entry,internal,title,deck,limits,
       floor.features.push({id:portal,entryId:portal,kind:'exit',name:sign,x,z,publicEntry:true,outdoors:true,to:[]});
       block(x,3,z,4.84,H-3,.2,e.yaw,ivory);
       const cafe=/cafe|coffee|restaurant|food|bakery|ice_cream|pastry|confectionery/.test(shop.style);
-      const tone=deck?iron:cafe?'#973f2c':['#226057','#784758','#384e69','#835438'][shop.i%4];
+      // Irvine store photographs, Beyond Yoga 744 and Fashionphile 742.
+      // Keep the moving leaf pockets and the plaza approach clear.
+      const reveal=id==='q6074378-w39451678' &&
+        (sign==='Beyond Yoga'?'#e6ad93':sign==='Fashionphile'?'#d6c5ad':null);
+      const tone=reveal||(deck?iron:cafe?'#973f2c':['#226057','#784758','#384e69','#835438'][shop.i%4]);
       for(const s of [-1,1]){
         const [u,v]=at(s*1.81,0);
         if(deck)block(u,0,v,1.22,3,.18,e.yaw,plaster);
@@ -1275,13 +1279,27 @@ function installCourt({data,h,ox,oz,edges,ring,entry,internal,title,deck,limits,
           block(u,0,v,1.22,3,.065,e.yaw);
           floor.glazingLines.push([...at(s*1.2,0),...at(s*2.42,0)]);
         }
+        if(reveal){
+          // Wrap the existing solid jamb, leaving the glass and track in place.
+          piece(s*2.35,1.55,-.015,.14,3.1,.21,reveal);
+          piece(s*2.265,1.5,.045,.03,3,.115,iron);
+          piece(s*1.73,.055,.025,1.08,.11,.12,iron);
+          piece(s*1.23,1.5,0,.06,3,.1,iron);
+          continue;
+        }
         piece(s*2.35,1.68,.05,.15,3.36,.23,brass);
         piece(s*1.23,1.5,0,.06,3,.1,iron);
         piece(s*2.35,.28,.06,.22,.56,.29,ivory);
       }
       if(!deck)sliders.push({o,portal,open:0,leaves:[]});
-      piece(0,3.36,.142,4.84,.65,.12,tone);
-      piece(0,3.74,.29,4.97,.14,.79,ivory);
+      if(reveal){
+        piece(0,3.055,.105,4.56,.11,.32,iron);
+        piece(0,3.42,.174,4.84,.62,.148,reveal);
+        piece(0,3.415,.098,4.84,.61,.02,reveal);
+        piece(0,4.69,.025,4.84,1.72,.24,reveal);
+        piece(0,5.56,.105,4.84,.14,.39,reveal);
+      }else piece(0,3.36,.142,4.84,.65,.12,tone);
+      piece(0,3.74,.29,4.97,.14,.79,reveal||ivory);
       if(cafe)for(let j=0;j<13;j++)piece(-2.22+j*.37,3.02,.68,.37,.15,1.18,j%2?ivory:tone);
       if(deck)continue;
       const roomRing=rect(0,-D/2,4.84,D).map(([u,v])=>at(u,v));
@@ -1693,5 +1711,5 @@ function installCourt({data,h,ox,oz,edges,ring,entry,internal,title,deck,limits,
   const prior=data.mask.paving;
   data.mask.paving=(x,z)=>inside(x-ox,z-oz)||!!prior?.(x,z);
   Object.assign(h,handmade,{name:title,campusArt:art,anchor:primary,levels,height:H,shape:'flat',
-    pitched:false,unknown:false,colour:plaster,tile:deck?'#a6a39c':'#ad6146'});
+    pitched:false,unknown:false,colour:plaster,tile:id==='q6074378-w106587418'?'#aca9a5':deck?'#a6a39c':'#ad6146'});
 }

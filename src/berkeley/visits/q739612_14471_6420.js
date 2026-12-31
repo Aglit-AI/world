@@ -459,10 +459,10 @@ function gatePassage(g){
 }
 
 function gateRoof(g,cap,kit){
-  return tiledGable(g,cap,kit,.176,2.18);
+  return tiledGable(g,cap,kit,.176,2.18,3.45,true);
 }
 
-function tiledGable(g,cap,{quad,tri},angle,b,a=3.45){
+function tiledGable(g,cap,{quad,tri},angle,b,a=3.45,framed=false){
   const c=Math.cos(angle),s=Math.sin(angle),rows=Math.floor((a-.1)/.217);
   const p=(u,v,h)=>[g.x+c*u-s*v,cap+h,g.z+s*u+c*v];
   const high=v=>.24+1.14*(1-Math.abs(v)/b);
@@ -487,7 +487,22 @@ function tiledGable(g,cap,{quad,tri},angle,b,a=3.45){
       face(q,'#727980');
     }
     const end=sign*a;
-    tri(p(end,v,.24),p(end,-v,.24),p(end,0,1.38),'#e7dfcd');
+    if(framed){
+      // Fit the gate's dark verge and pale edging inside the roof silhouette.
+      // Each band shares the plaster's baseline and follows the tile pitch.
+      const gable=inset=>{
+        const edge=sign*(b-inset);
+        return [p(end,edge,.24),p(end,-edge,.24),p(end,0,high(inset))];
+      };
+      let outer=gable(0);
+      for(const [inset,tint] of [[.29,'#282830'],[.39,'#f6f1df'],[.48,'#48332a']]){
+        const inner=gable(inset);
+        quad(outer[0],inner[0],inner[2],outer[2],tint);
+        quad(inner[1],outer[1],outer[2],inner[2],tint);
+        outer=inner;
+      }
+      tri(...outer,'#e7dfcd');
+    }else tri(p(end,v,.24),p(end,-v,.24),p(end,0,1.38),'#e7dfcd');
     quad(p(end,v,0),p(end,-v,0),p(end,-v,.24),p(end,v,.24),'#3d2921');
     const t=sign*.11;
     quad(p(end,0,1.38),p(end,-t,high(t)),p(end,0,1.56),p(end,t,high(t)),'#555b66');

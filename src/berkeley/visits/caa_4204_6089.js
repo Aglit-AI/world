@@ -324,7 +324,7 @@ function lobby(world,local,rings,edge,hood){
   }
   const matches=(p,x,z)=>{
     const a=x-p.x,b=z-p.z,co=Math.cos(p.a||0),si=Math.sin(p.a||0)
-    return Math.abs(a*co-b*si)<p.w/2&&Math.abs(a*si+b*co)<p.t/2
+    return Math.abs(a*co-b*si)<p.w/2+(p.hinge==null?0:1e-9)&&Math.abs(a*si+b*co)<p.t/2
   }
   const corners=plans.flatMap(f=>f.rooms.flatMap(r=>[world(r.x,r.z),world(r.x+r.w,r.z),
     world(r.x,r.z+r.d),world(r.x+r.w,r.z+r.d)]))

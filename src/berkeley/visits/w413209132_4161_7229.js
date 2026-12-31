@@ -171,7 +171,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   function drum(x,z,y,r,h,n){
     const count=12
     for(let j=0;j<n;j++){
-      const base=y+h*j/n,top=y+h*(j+1)/n-.012,rad=r*(.95+rnd()*.08)
+      const base=y+h*j/n,top=y+h*(j+1)/n,rad=r*(.95+rnd()*.08)
       const edge=(i,v)=>P(x+rad*cos(i*PI/6),v,z+rad*sin(i*PI/6))
       const color=pick(j%3===2?old:stone)
       for(let i=0;i<count;i++){

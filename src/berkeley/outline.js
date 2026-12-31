@@ -81,6 +81,35 @@ export function fillOutlines(tiles,ways,inside,campus){
     }
     layers.push(base);
   }
+  // An anonymous image detection is weaker than a mapped public surface.
+  // Only compare within the touched cells. Preserve holes, bridges, surveyed
+  // outlines, named facilities and actual floor or material evidence.
+  function blocksRoute(h){
+    if(h.source!=='Overture'||!h.unknown||h.levels||h.name||h.shape||h.roofHeight||
+       h.metadata||h.colour||h.tile||h.rim.length!==1||h.size>500||
+       !/^(Microsoft ML Buildings|Google Open Buildings|doi:10[.]5281[/]zenodo[.]8174931)$/.test(h.geometrySource))return false;
+    const b=box(h),r=h.rim[0];
+    if(!inside(h.x,h.z,r))return false;
+    for(const {data} of tiles.values()){
+      if(!data)continue;
+      const center=data.cells.get(cell(h.x)+','+cell(h.z));
+      for(const site of center?.sites||[]){
+        if(site.kind!=='plaza'||!site.plaza?.atGrade)continue;
+        const paved=(x,z)=>site.plaza.paths.reduce((odd,p)=>inside(x,z,p)!==odd,false);
+        if(paved(h.x,h.z)&&r.every(([x,z])=>paved(x,z)))return true;
+      }
+      for(let i=cell(b.left-2);i<=cell(b.right+2);i++)for(let j=cell(b.top-2);j<=cell(b.bottom+2);j++){
+        const c=data.cells.get(i+','+j);
+        if(!c)continue;
+        for(const seg of c.roads){
+          const [x,z,u,v]=seg;
+          if(seg[7]||x<b.left||x>b.right||z<b.top||z>b.bottom)continue;
+          if(inside(x,z,r)&&inside(x-u*.4,z-v*.4,r)&&inside(x+u*.4,z+v*.4,r))return true;
+        }
+      }
+    }
+    return false;
+  }
   for(const source of ways){
     // A repeated OSM way is an older query result. Overture features can
     // carry several separate outer polygons under one ID.
@@ -92,6 +121,13 @@ export function fillOutlines(tiles,ways,inside,campus){
     if(campus(x,z,source.rim?.[0]))continue;
     const intersects=h=>h.matchesSpan?h.matchesSpan(source):overlaps(source,h,inside);
     if(visit(source,k=>layers.some(layer=>layer.get(k)?.some(intersects))))continue;
+    // Campo de’ Fiori's open-air market was traced as one building
+    // enclosing the Bruno monument. Keep the adjoining outlines.
+    if(source.id==='overture-46b2e5a4-2e05-4e85-aeb5-86d01377fa13'&&
+       source.source==='Overture'&&source.geometrySource==='Microsoft ML Buildings'&&
+       source.rim.length===1&&source.rim[0].length===16&&Math.abs(source.size-527.16)<2&&
+       source.height===3&&!source.levels&&!source.name&&!source.metadata&&!source.shape)continue;
+    if(blocksRoute(source))continue;
     const k=cell(x)+','+cell(z);
     if(!extra.has(k))extra.set(k,{houses:[],roads:[],rails:[],sites:[],trees:[]});
     extra.get(k).houses.push(source);add(index,source);
@@ -124,10 +160,11 @@ export function outline(row,frame){
 // footprint. Keep stacks, raised walkways and modeled parts independent.
 export const installed=h=>!!(preserved(h)||h.authored||h.campusArt);
 
-function duplicate(h,q,inside){
-  if(h===q||installed(h)||h.lift>0||h.part||h.tiered||h.planOnly||!h.rim?.[0]?.length)return false;
+function duplicate(h,q,inside,stack=false){
+  if(h===q||installed(h)||h.part||h.planOnly||!h.rim?.[0]?.length)return false;
+  if(!stack&&(h.lift>0||h.tiered))return false;
   if(!overlaps(h,q,inside))return false;
-  if(h.inferred)return true;
+  if(h.inferred&&!stack)return true;
   // Compare occupied widths, not bounding boxes. Shared walls, concave
   // setbacks and holes must not erase a legitimate neighboring address.
   const b=box(h);
@@ -141,7 +178,7 @@ function duplicate(h,q,inside){
         covered+=Math.max(0,Math.min(a[i],c[j])-Math.max(a[i-1],c[j-1]));
     }
   }
-  return total>0&&covered>=total*.55;
+  return total>0&&covered>=total*(stack ? .95 : .55);
 }
 
 // Compile only the nearby streaming window when its sources change. Never
@@ -163,11 +200,33 @@ export function authoredParts(parts,inside,previous=new Map()){
     });
   }
   if(!areas.size)return filtered;
+  // towerParts shares one anchor by identity across a podium and its
+  // setbacks. Suppress only a complete stack within one installed owner.
+  // A cantilever, bridge or mixed-use podium extending outside survives.
+  const stacks=new Map(),replaced=new Set();
+  for(const part of parts)for(const h of part.houses){
+    if(!h.tiered||!h.anchor)continue;
+    if(!stacks.has(h.anchor))stacks.set(h.anchor,[]);
+    stacks.get(h.anchor).push(h);
+  }
+  for(const [anchor,group] of stacks){
+    const base=group.find(h=>!h.lift);
+    if(!base||!group.some(h=>h.lift>0)||group.some(h=>installed(h)||h.part||h.planOnly||
+       h.model||h.profile||h.draw||h.edited||h.reviewedShell||h.surveyHeight||h.coverageTier===2||
+       h.colonnade||h.mappedCanopy||h.mappedPost||h.entryId||!h.rim?.[0]?.length))continue;
+    const checked=new Set();
+    if(visit(base,k=>areas.get(k)?.some(q=>{
+      if(checked.has(q))return false;
+      checked.add(q);
+      return group.every(h=>duplicate(h,q,inside,true));
+    })))replaced.add(anchor);
+  }
   for(const p of parts){
     let houses;
     for(let n=0;n<p.houses.length;n++){
       const h=p.houses[n];
-      if(!installed(h)&&h.rim?.[0]?.length&&visit(h,k=>areas.get(k)?.some(q=>duplicate(h,q,inside)))){
+      if((h.tiered&&replaced.has(h.anchor))||
+         (!installed(h)&&h.rim?.[0]?.length&&visit(h,k=>areas.get(k)?.some(q=>duplicate(h,q,inside))))){
         houses??=p.houses.slice(0,n);
       }else if(houses)houses.push(h);
     }

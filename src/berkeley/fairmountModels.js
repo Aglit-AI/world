@@ -250,6 +250,10 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     for(let i=0;i<8;i++)
       detail(-.328+i*.057,1.316-.016*i,.019+.027*i,.014,.014,.014,c);
     contact(0,0,1.89,1.47,1.66);
+    // Low edges of the three splayed feet beyond the central contact.
+    contact(-.99,.791,.14,.126,.65);
+    contact(.053,-.794,.13,.122,.65);
+    contact(1,.558,.112,.066,.65);
     break;
   }
   case 'fairmount-porthcurno':{
@@ -311,7 +315,14 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       [.211,1.284,.566,.552],[1.498,1.137,.552,.529],[2.635,.036,.539,.538],
       [2.671,.082,.527,.479],[2.753,.177,.478,.469],[2.93,.016,.462,.462]])
       disk(0,0,y,h,r,gray,t,24);
-    post(0,0,.722,2.945);
+    post(0,0,.722,2.946);
+    // Bronze foot, curved supports and tapered globe above the granite.
+    post(0,0,.455,3.08,2.946);
+    post(0,0,.64,3.50,3.08);
+    post(0,0,.85,3.91,3.50);
+    post(0,0,1.096,4.79,3.91);
+    post(0,0,.85,5.14,4.79);
+    post(0,0,.51,5.385,5.14);
     disk(0,0,2.946,.061,.455,shade,.438,20);
     for(let i=0;i<13;i++){
       const a=i*tau/13;
@@ -418,7 +429,8 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
         return [1.12+r*cos(t),5.02+(2.42+1.12*k)*sin(t),1.86*k*sin(t*.5)+.64*sin(t)+.045*s];
       },s===1?0x454a46:0x313934);
     }
-    post(0,0,1.52,3);
+    // The bronze sits above the square plinth. Keep the ground approach clear.
+    post(0,0,1.52,3,1.98);
     break;
   }
   case 'fairmount-two-lines':{
@@ -783,7 +795,7 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       egg(a,1.4,0,.135,.305,.119,bronze,-s*.29);
       portrait(a*1.46,1.793,-.014,.142,bronze,bronze);
       for(const j of S){
-        line([[a,1.29,j*.058],[a-.087*s,1.109,j*.092],[a+.049*s,.949,j*.096]],[.081,.061,.035],bronze);
+        line([[a,1.29,j*.058],[a-.087*s,1.109,j*.092],[a+.049*s,.89,j*.096]],[.081,.061,.035],bronze);
         line([[a*1.23,1.564,j*.097],[a*.84,1.788,j*.133],[.036*s,2.014,j*.065]],[.059,.044,.026],bronze);
         hand([.036*s,2.014,j*.065],[.027*s,2.064,j*.049],bronze,.026);
         for(let k=0;k<5;k++)egg(a*1.46+.093*cos(k),1.899+.039*sin(k),j*.06,.049,.045,.051);
@@ -1007,8 +1019,11 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     plinth(2.684,.237,4.01,granite,.154);
     plinth(2.355,.151,3.817,shadow,.391);
     plinth(2.127,2.062,3.574,granite,.542);
-    plinth(2.247,.153,3.711,shadow,2.604);
-    plinth(2.396,.199,3.93,granite,2.757);
+    // The projecting cap clears walkers on the lower steps.
+    for(const [w,h,d,color,y] of [[2.247,.153,3.711,shadow,2.604],[2.396,.199,3.93,granite,2.757]]){
+      block(0,y+h/2,0,w,h,d,color);
+      contact(0,0,w,d,y+h,0,y);
+    }
     plinth(1.255,.092,3.696,trim,2.956);
     for(const j of S){
       ridge(Array.from({length:17},(_,i)=>[.383*cos(i*PI/8),1.756+.416*sin(i*PI/8),j*1.803]),.026,trim,4);
@@ -1172,8 +1187,11 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     plinth(1.83,.183,3.35,shadow);
     plinth(1.652,.151,3.216,stonework,.183);
     plinth(1.47,2.389,2.912,stonework,.334);
-    plinth(1.74,.129,3.223,shadow,2.723);
-    plinth(1.69,.196,3.205,stonework,2.852);
+    // Keep the projecting granite cap above the walkable steps.
+    for(const [w,h,d,color,y] of [[1.74,.129,3.223,shadow,2.723],[1.69,.196,3.205,stonework,2.852]]){
+      block(0,y+h/2,0,w,h,d,color);
+      contact(0,0,w,d,y+h,0,y);
+    }
     const {ball,stroke,shade,edge,P}=mount(3.048,1.302,c,{
       breast:[1.532,.472,.358],flank:[1.226,-.552,.379],
       neck:[[.026,1.893,.619],[.003,2.177,.687],[-.027,2.342,.735]],
@@ -1327,6 +1345,13 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
   }
   case 'fairmount-miranda':{
     monument(2.1,1.397,1.89);
+    // Keep the cap level while seating the granite on the sloping path.
+    const bottom=Math.min(0,...S.flatMap(i=>S.map(j=>grade(i*1.05,j*.945))))-.04;
+    block(0,bottom/2,0,2.1,-bottom,1.89,stone);
+    // Boots to thighs, coat and portrait above the granite.
+    for(const j of S)contact(.27*j,.08*j,.34,.35,2.87,0,1.397);
+    contact(0,0,.72,.54,4.05,0,2.73);
+    contact(.057,0,.4,.4,4.56,0,4.03);
     const f=figure(1.397,3.175);
     f.coat([[.418,.133,.116],[.599,.103,.083],[.781,.161,.097],[.835,.07,.071]]);
     f.head([.018,.915,0],.075);
@@ -1343,6 +1368,13 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
   }
   case 'fairmount-wanamaker':{
     monument(2.642,2.134,2.41);
+    // Continue only the lowest granite course down to the plaza grade.
+    const bottom=Math.min(0,...S.flatMap(i=>S.map(j=>grade(i*1.321,j*1.205))))-.04;
+    block(0,bottom/2,0,2.642,-bottom,2.41,stone);
+    // Legs, coat and head above the cap, in the portrait's local frame.
+    for(const j of S)contact(.207*j,.052*j,.29,.29,2.97,0,2.134);
+    contact(0,0,.72,.49,4.24,0,2.87);
+    contact(.031,.041,.3,.31,4.72,0,4.22);
     const f=figure(2.134,2.59);
     f.coat([[.284,.167,.103,0,-.027],[.505,.164,.133],[.608,.149,.123],[.79,.174,.111],[.829,.071,.067]]);
     f.E([0,.608,.069],.131,.181,.081);
@@ -1507,7 +1539,19 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     break;
   }
   case 'fairmount-shakespeare':{
-    monument(2.45,4.318,2.09,0x383637);
+    // Seat the lowest marble course below the downhill corners.
+    const w=2.45,h=4.318,d=2.09,c=0x383637;
+    const bottom=Math.min(0,...S.flatMap(i=>S.map(j=>grade(i*w/2,j*d/2))))-.04;
+    plinth(w,h*.1-bottom,d,c,bottom);
+    plinth(w*.88,h*.084,d*.88,shadow,h*.1);
+    plinth(w*.747,h*.708,d*.747,c,h*.184);
+    plinth(w*.852,h*.046,d*.852,shadow,h*.892);
+    plinth(w*.943,h*.062,d*.943,c,h*.938);
+    // Seat, seated jester, Hamlet's coat and head.
+    contact(.15,-.22,1.19,.812,5.1535,0,h);
+    contact(-.59,.36,.49,.4,5.35,0,h);
+    contact(.262,.05,.68,.68,5.8,0,5.1);
+    contact(.379,.128,.35,.35,6.11,0,5.76);
     block(.15,4.734,-.22,1.19,.839,.812,dark);
     const prince=figure(4.318,1.829,.262,-.22);
     prince.coat([[.36,.211,.166],[.531,.141,.156],[.731,.193,.119,0,.128],[.82,.101,.097,0,.155]]);
@@ -1546,7 +1590,15 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     break;
   }
   case 'fairmount-thinker':{
-    plinth(1.79,1.873,1.69,stone);
+    // Extend the downhill footing without raising the bronze.
+    const bottom=Math.min(0,grade(-.895,-.845),grade(.895,-.845),grade(-.895,.845),grade(.895,.845))-.03;
+    plinth(1.79,1.873-bottom,1.69,stone,bottom);
+    // Seated figure and rock, with the upper contact following the forward lean.
+    contact(0,-.12,1.08,.89,2.83,0,1.873);
+    contact(-.36,.34,.32,.4,2.85,0,1.93);
+    contact(.28,.4,.35,.4,2.93,0,1.93);
+    contact(0,.16,.76,.68,3.54,0,2.81);
+    contact(.04,.47,.39,.42,3.91,0,3.47);
     const f=figure(1.873,2.007);
     f.coat([[0,.321,.294,0,-.036],[.191,.264,.224,0,-.071],[.393,.214,.181,0,-.098]],dark);
     f.E([0,.426,-.073],.201,.136,.175);
@@ -1580,7 +1632,16 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     break;
   }
   case 'fairmount-mckinley':{
-    monument(3.175,4.42,3.912);
+    const wBase=3.175,hBase=4.42,dBase=3.912;
+    plinth(wBase,hBase*.1,dBase);
+    plinth(wBase*.88,hBase*.084,dBase*.88,shadow,hBase*.1);
+    plinth(wBase*.747,hBase*.708,dBase*.747,stone,hBase*.184);
+    // Keep the projecting cornice above walkers on the lower step.
+    for(const [scale,rise,level,color] of [[.852,.046,.892,shadow],[.943,.062,.938,stone]]){
+      const width=wBase*scale,depth=dBase*scale,height=hBase*rise,y=hBase*level;
+      block(0,y+height/2,0,width,height,depth,color);
+      contact(0,0,width,depth,y+height,0,y);
+    }
     const f=figure(4.42,2.895);
     f.coat([[.305,.178,.114],[.587,.123,.103],[.771,.149,.09],[.834,.055,.065]]);
     f.head([0,.916,0],.076,bronze);
@@ -1605,7 +1666,9 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     break;
   }
   case 'fairmount-craftsman':{
-    plinth(2.924,1.067,2.18);
+    // Extend the granite into the sloping plaza without raising the press.
+    const bottom=Math.min(0,...S.flatMap(i=>S.map(j=>grade(i*1.462,j*1.09))))-.04;
+    plinth(2.924,1.067-bottom,2.18,stone,bottom);
     const f=figure(1.067,3.048,-.511,-.31);
     f.coat([[.393,.116,.089],[.632,.103,.088,.02,.062],[.747,.157,.091,.037,.115],[.799,.063,.048,.046,.128]]);
     f.head([.047,.895,.164],.085);
@@ -1614,10 +1677,14 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       f.E([s*.075+.04,.904,.147],.037,.08,.048);
       block(.625+s*.484,2.343,.297,.139,2.55,.231,bronze);
       block(.613+s*.377,1.646,.694,.121,1.146,.119,bronze);
+      contact(.625+s*.484,.297,.139,.231,3.618,0,1.068);
+      contact(.613+s*.377,.694,.121,.119,2.219,0,1.073);
       for(let i=-1;i<=1;i++)beam([.624+s*.484+i*.036,1.08,.414],[.642+s*.484+i*.032,3.49,.416],.005,patina,.006,4);
     }
     block(.63,3.56,.297,1.292,.171,.277,bronze);
     block(.627,2.237,.398,1.27,.171,1.051,bronze);
+    contact(.63,.297,1.292,.277,3.6455,0,3.4745);
+    contact(.627,.398,1.27,1.051,2.3225,0,2.1515);
     block(.637,2.575,.383,.722,.117,.564,dark);
     disk(.632,.306,2.613,.974,.09,dark,.09,10);
     for(let i=0;i<7;i++)disk(.632,.306,2.721+.099*i,.029,.115,bronze,.115,10);
@@ -1628,6 +1695,12 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
   }
   case 'fairmount-leidy':{
     monument(1.524,3.048,1.524);
+    // Keep the bronze contacts above the cap, including the extended hands.
+    for(const s of S)contact(.19*s,.08*s,.32,.35,4.01,0,3.048);
+    contact(0,0,.81,.6,5.15,0,3.96);
+    contact(-.64,.23,.29,.53,4.82,0,4.43);
+    contact(.49,.48,.29,.61,5.02,0,4.54);
+    contact(0,0,.38,.39,5.629,0,5.13);
     const f=figure(3.048,2.591);
     f.coat([[.353,.168,.118],[.567,.146,.124],[.778,.158,.113],[.814,.071,.063]]);
     f.head([0,.915,0],.073,bronze);
@@ -1704,6 +1777,13 @@ export function fairmount({id,x,z,work},ground,{box,quad,tri,parent},store,offse
   }
   case 'fairmount-fitzsimons':{
     monument(1.27,2.0066,1.27);
+    // Keep the raised contacts close to the staggered legs, coat, sleeves and head.
+    for(const j of S){
+      contact(j*.18,j*.08,.24,.3,3.22,0,2.0066);
+      contact(j*.38,.09,.2,.31,3.91,0,3);
+    }
+    contact(0,0,.65,.46,4.09,0,2.68);
+    contact(-.03,.03,.33,.34,4.54,0,4.08);
     const f=figure(2.0066,2.54);
     f.coat([[.265,.139,.072,0,-.043],[.477,.122,.09],[.586,.107,.079],[.769,.141,.089],[.823,.056,.051]]);
     f.head([-.013,.914,.011],.076,bronze);

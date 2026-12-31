@@ -215,6 +215,8 @@ export function monumentPlan(item,near,back){
     rect(-.54,1.36,1.08,.54,accent)
     caption=t('landmark.jaguar','Chacmool Chamber to the north and Jaguar Throne Chamber to the south.')
   }else if(key==='chichen-itza-castillo'){
+    // 5B18 summit, local metres at .421 rad. Side and south clearances follow
+    // the playable shrine jambs (gameplay allowance, not surveyed widths).
     // Holmes, Archaeological Studies Among the Ancient Cities of Mexico, figs 36–37.
     view(12,10)
     rect(-4.91,-4.55,9.82,9.1)
@@ -226,9 +228,9 @@ export function monumentPlan(item,near,back){
     for(const a of [-1,1]){
       dot(.74*a,-4.23,.26)
       rect(a*1.04-.24,-.24,.48,.48)
-      rect(a>0?4.28:-4.91,-1.1,.63,.71,floor)
+      rect(a>0?4.28:-4.91,-1.215,.63,.94,floor)
     }
-    rect(-.34,3.94,.68,.61,floor)
+    rect(-.47,3.94,.94,.61,floor)
     caption=t('landmark.shrine','Summit shrine. The north vestibule leads to the sanctuary. The U-shaped gallery has separate entrances.')
   }else if(key==='itza-warriors'&&level===1){
     view(14,14)

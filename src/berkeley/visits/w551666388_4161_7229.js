@@ -241,6 +241,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       const z=D+1.7,g=ground(...world(x,z))-Y
       solidBox(x,z,1.78,1.71,g,.34,sand)
       const h=5.46+rnd()*3.24
+      hit(x,z,.36,.37,g+.34,g+h)
       for(let j=0;j<14;j++)block(x,g+(j+.5)*h/14,z,.36,h/14+.04,.37,j%2?'#967557':'#85513b',j*.41)
       for(let i=0;i<14;i++){
         const a=i*2.4,l=1.8+rnd()*1.61

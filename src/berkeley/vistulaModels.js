@@ -18,8 +18,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     pair=f=>[-1,1].forEach(f), ring=(n,f)=>{for(let i=0;i<n;i++)f(i,2*PI*i/n)};
   const bronze=0x625044,green=0x467268,light=0x83968a,black=0x302e30,gray=0x999892,
     white=0xe7dfce,red=0x92544a,gold=0xd6ae5e,iron=0x494b50,silver=0xbac4c8;
-  function base(h,w,d,c=gray){
-    B(0,h*.05,0,w,h*.1,d,c);
+  function base(h,w,d,c=gray,embed=0){
+    B(0,h*.05-embed/2,0,w,h*.1+embed,d,c);
     B(0,h*.15,0,w*.88,h*.1,d*.88,c);
     B(0,h*.56,0,w*.72,h*.72,d*.72,c);
     B(0,h*.96,0,w*.82,h*.08,d*.82,c);
@@ -75,7 +75,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-nike': {
-      base(67,23,20);
+      // Embed the bottom course by 8 cm on the sloped approach.
+      base(67,23,20,gray,.08/s);
       L([-10,67,0],[0,76,0],4,green,6);
       L([0,76,0],[4,86,1],6,green,4);
       head(5,89,2,3,green);
@@ -109,6 +110,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-insurgent': {
+      g.post(0,0,12*s,96*s,27*s);
       base(27,54,49);
       coat(27,65,green,[[[-22,53,4],[-8,46,19]],[[20,54,3],[10,48,18]]]);
       O(0,93,2,12,7,12,green);
@@ -127,7 +129,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-prus': {
-      base(9,49,45);
+      base(9,49,45,gray,.02/s);
+      g.post(0,0,12*s,96*s,9*s);
       coat(9,91,bronze,[[[-22,56,-9],[-1,43,-19]],[[21,51,-6],[0,42,-19]]],-6,1.55);
       L([0,23,-3],[-4,66,-3],19,bronze,14);
       pair(i=>H(-5+i*3,92,9,2.3,.46,gold));
@@ -135,7 +138,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-mickiewicz': {
-      base(56,53,46,red);
+      base(56,53,46,red,.23/s);
       coat(56,44,green,[[[-22,53,6],[3,69,14]],[[21,52,1],[18,35,9]]],1,1,light);
       O(7,74,-3,6,17,5,green,.2);
       pair(i=>C([[i*10,46,17],[i*7,40,18],[0,38,18]],1,bronze));
@@ -307,7 +310,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-salt': {
-      base(12,42,42,iron);
+      base(12,42,42,iron,1.3);
       for(let i=0;i<22;i++){
        const p=t=>[sin(t*.45)*3,12+t*4,cos(t*.36)*2];
        L(p(i),p(i+1),9-i*.4,iron,8.6-i*.4,4);
@@ -328,7 +331,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-arena': {
-      L([0,0,0],[1,72,0],5,bronze,9);
+      L([0,-2,0],[1,72,0],5,bronze,9);
       ring(13,(i,t)=>{
        const p=[24*sin(t),76+9*cos(3*t),24*cos(t)];
        L([0,65,0],p,5,0x488747,2);
@@ -337,23 +340,28 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       g.post(0,0,s*8,s*70);
       for(let i=0;i<6;i++){
        const t=.25+i*.51,a=119*cos(t),b=-119*sin(t);
-       L([a,0,b],[a,71,b],2,bronze);
-       O(a,73,b,19,26,18,0x537249);
-       g.post(a*s,b*s,2*s,70*s);
+       const y=g.grade(a*s,b*s)/s;
+       L([a,y-1,b],[a,y+71,b],2,bronze);
+       O(a,y+73,b,19,26,18,0x537249);
+       g.post(a*s,b*s,2*s,(y+70)*s);
       }
-      ring(10,(i,t)=>{
-       const a=148*cos(t),b=148*sin(t);
-       B(a,9,b,41,3,11,bronze,PI/2-t);
-       pair(j=>B(a+j*14*sin(t),4,b-j*14*cos(t),3,8,6,iron,PI/2-t));
-       g.contact(a*s,b*s,41*s,11*s,11*s,PI/2-t);
-      });
-      B(0,9,38,40,4,10,bronze);
-      pair(i=>B(i*15,4,38,3,9,7,iron));
-      K(0,38,40,10,11);
+      // Each seat stays level while its two feet follow the island slope.
+      function seat(a,b,t,w,h,d,span,depth){
+       const y=g.grade(a*s,b*s)/s;
+       B(a,y+9,b,w,h,d,bronze,t);
+       pair(j=>{
+        const u=a+j*span*cos(t),v=b-j*span*sin(t);
+        const foot=g.grade(u*s,v*s)/s-1,top=y+8;
+        B(u,(foot+top)/2,v,3,top-foot,depth,iron,t);
+       });
+       g.contact(a*s,b*s,w*s,d*s,(y+11)*s,t);
+      }
+      ring(10,(i,t)=>seat(148*cos(t),148*sin(t),PI/2-t,41,3,11,14,6));
+      seat(0,38,0,40,4,10,15,7);
       break;
     }
     case 'vistula-wanderer': {
-      base(46,40,37);
+      base(46,40,37,gray,.02/s);
       coat(46,54,bronze,[[[-24,56,6],[-26,54,15]],[[25,59,0],[8,62,15]]],2,1.4,iron);
       L([-16,46,12],[-14,82,7],.9,bronze);
       pair(i=>{
@@ -396,7 +404,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-bear': {
-      D(0,8,54,gray);
+      // Seat the basin 34 mm into the sloping paving without raising its rim.
+      D(-2,10,54,gray);
       H(0,10,0,50,4,white,PI/2);
       D(8,29,17,bronze,14,9);
       O(0,60,0,17,28,16,bronze);
@@ -414,7 +423,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-fredro': {
-      base(49,39,40,white);
+      base(49,39,40,white,1.2);
       sit(49,51,green,[-23,57,21],[23,47,30]);
       L([-12,75,11],[-19,91,9],.7,bronze);
       O(-17,87,10,1.8,6,.6,light,.42);
@@ -491,7 +500,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-sobieski': {
-      base(38,65,34,red);
+      base(38,65,34,red,.2);
       O(0,58,0,23,11,10,green,.3);
       pair(i=>{
        C([[-14,55,i*6],[-22,46,i*8],[-18,39,i*8]],2.7,green);
@@ -515,14 +524,14 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       coat(18,82,bronze,[[[-24,59,0],[-28,64,13]],[[22,53,3],[21,39,8]]],0,1.3,green);
       L([0,23,-7],[0,81,-4],21,green,15);
       O(18,49,9,14,21,4,green);
-      B(18,49,14,2,29,1,bronze);
-      B(18,55,14,18,2,1,bronze);
+      B(18,49,12.25,2,29,2.5,bronze);
+      B(18,55,12.15,18,2,2.5,bronze);
       L([-23,63,11],[-25,79,11],3,light);
       L([-15,21,2],[-12,56,5],1,bronze);
       break;
     }
     case 'vistula-martial': {
-      B(0,6,0,578,12,206,gray);
+      B(0,4,0,578,16,206,gray);
       O(-64,43,0,122,33,71,bronze);
       O(-224,49,0,53,40,46,bronze);
       O(-225,83,10,16,13,9,bronze);
@@ -567,7 +576,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-marabou': {
-      D(0,10,29,iron);
+      D(-1,11,29,iron); // Seat the downhill rim without raising the cap.
       O(-4,46,0,23,34,18,gray,.36);
       O(8,77,0,10,25,10,gray,.14);
       O(11,89,0,12,11,11,gray);
@@ -620,7 +629,9 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-lancer': {
-      base(12,36,36);
+      base(12,36,36,gray,.06/s);
+      g.post(0,0,8*s,67*s,12*s);
+      g.post(0,0,13*s,71*s,67*s);
       D(12,55,9,white,7);
       D(67,4,13,white);
       O(0,80,0,12,6,5,green,.25);
@@ -711,7 +722,8 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-bamberka': {
-      D(0,8,44,gray);
+      // Extend only the underside through the downhill paving.
+      D(-2,10,44,gray);
       D(8,21,23,white,20,8);
       D(29,6,31,gray,35);
       H(0,36,0,32,3,white,PI/2);
@@ -730,7 +742,7 @@ export function vistula({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'vistula-industrialist': {
-      base(62,37,33,iron);
+      base(62,37,33,iron,.05/s);
       B(0,46,12,16,10,1,bronze);
       L([0,62,0],[0,76,0],11,bronze,17);
       O(0,76,0,18,6,10,bronze);

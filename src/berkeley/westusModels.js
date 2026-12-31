@@ -105,17 +105,23 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   if(key==='tonbi'||key==='petros'||key==='elephant-car-wash'){
     const yaw=key==='tonbi'?-1.437:key==='petros'?.708:-.835;
     const C=cos(yaw),S=sin(yaw);
-    const P=(u,y,v)=>p(u*C+v*S,y,v*C-u*S);
+    let lift=0;
+    const P=(u,y,v)=>p(u*C+v*S,y+lift,v*C-u*S);
     const slab=(u,y,v,w,h,d,color)=>box(...P(u,y,v),w,h,d,yaw,color);
     function contact(u,v,w,d,top,lo=-Infinity){
       if(!store)return;
       const [a,,b]=P(u,0,v);
-      store.add(solid(offset.x+a,offset.z+b,w/2,d/2,yaw,offset.y+base+lo,offset.y+base+top,'thing',{fixed:true}));
+      store.add(solid(offset.x+a,offset.z+b,w/2,d/2,yaw,offset.y+base+lift+lo,offset.y+base+lift+top,'thing',{fixed:true}));
     }
     if(key==='tonbi'){
       // Angular bronze wings cut across one another above the runnel.
       // This is an ornamental basin. Never register it as lake terrain.
-      slab(0,-.12,0,8.2,.58,7.2,'#5e5851');
+      // Keep the pool level above the uphill paving and its footing embedded.
+      for(const u of [-4.1,4.1])for(const v of [-3.6,3.6]){
+        const [a,,b]=P(u,0,v);
+        lift=Math.max(lift,ground(a,b)-base-.16);
+      }
+      slab(0,-.12-lift/2,0,8.2,.58+lift,7.2,'#5e5851');
       slab(0,.166,0,7.96,.026,6.96,'#526965');
       for(const j of [-1,1]){
         slab(j*4.04,.18,0,.12,.087,7.2,'#9f9284');
@@ -179,7 +185,11 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         [-.055,-.45,.51,-.36,.35,.13,0],[.39,-.71,.68,-.44,.47,.16,.079],
         [.73,-.53,.49,-.33,.29,.14,.049]],
         [['#737c82','#555960','#9fa9ae','#74777d'],['#b9b9b6','#e2e2e5','#c4c9cf','#90969e']]);
-      contact(0,-.39,2.5,1,1.38);contact(-.45,-.39,1.08,.66,1.94,1.38);
+      contact(0,-.39,2.5,1,1.38);if(store){
+        const [a,,b]=P(-.45,0,-.39),cx=offset.x+a,cz=offset.z+b,y0=offset.y+base;
+        store.add(solid(cx,cz,.54,.33,yaw,y0+1.38,y0+1.98,'thing',{fixed:true,
+          sampleTop:(x,z)=>y0+1.98-.19*Math.max(0,Math.min(.9,.44+(x-cx)*C-(z-cz)*S))}));
+      }
       contact(-.43,.59,1.29,.83,.75);
     }
     if(key==='elephant-car-wash'){
@@ -204,7 +214,17 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           }
         }
       }
-      stroke([[0,.55],[1.02,2.07],[1.03,2.27],[.93,2.45],[.75,2.49]],.2,white,.12,.24);
+      const brace=[[0,.55],[1.02,2.07],[1.03,2.27],[.93,2.45],[.75,2.49]];
+      stroke(brace,.2,white,.12,.24);
+      // Follow the diagonal with short head-height checks so the high end stays open.
+      if(store){
+        const [run,end]=brace[1],start=brace[0][1],slope=(end-start)/run;
+        const half=.1*Math.hypot(1,slope),step=run/12;
+        for(let i=0;i<12;i++){
+          const u=(i+.5)*step,[a,,b]=P(u,0,0),y=offset.y+base+start+u*slope;
+          store.add(solid(offset.x+a,offset.z+b,step/2,.12,yaw,y-half,y+half,'thing',{fixed:true,crossbar:true}));
+        }
+      }
       for(let i=1;i<5;i++)slab(i*.129,1.49+i*.095,0,.025,1.86-i*.194,.042,'#b9bab5');
       function cabinet(rows){
         for(let i=1;i<rows.length;i++){
@@ -281,6 +301,8 @@ export function westus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
   }
   if(key==='naramore-fountain'){
+    // Continue the concrete footing below grade on the downhill (north) side.
+    turn(0,0,[[-.26,1],[-.1,1]],'#aea391',24);
     turn(0,0,[[-.1,1],[.43,1.1],[.48,.99],[.36,.96],[.36,0]],j=>j===3?'#528c92':'#aea391',24);
     post(0,0,.36,4.5,.12,'#264c46');
     for(let k=0;k<7;k++){

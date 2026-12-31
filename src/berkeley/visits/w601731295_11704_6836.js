@@ -56,8 +56,8 @@ export const apply=visit({id:'w601731295',name:'Tomb of Mohammad Quli Khan',lat:
   }
   if(flight){
    for(let j=0;j<27;j++){
-    const v=15.2+j*.29,y=H*(1-j/27)
-    stair(v*S,v*C,3.38,.299,y,t,j%4?warm:umber,y+.94)
+    const v=j===0?15.185:15.2+j*.29,y=H*(1-j/27)
+    stair(v*S,v*C,3.38,j===0?.329:.299,y,t,j%4?warm:umber,y+.94)
    }
   }
   if(i===4)b(0,3.89,14.64,2.44,1.31,.83,umber)

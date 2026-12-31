@@ -29,6 +29,11 @@ import {
 import { toonMat, addOutline, disposeTree } from '../../../toon.js';
 import { offerPlant } from '../../../fieldJournal.js';
 import { t as translate } from '../../../i18n.js';
+import { streetTheft } from './pickpocket.js';
+import { losePocketAgles, pocketAgles } from '../../../pet/shop.js';
+import { captureLoss } from './custody.js';
+const pockets=streetTheft({G,C,emit,grant,heightAt,t:translate,pocketAgles,
+  onCapture:details=>captureLoss(details,{removeItem,losePocketAgles,t:translate})});
 
 // -----------------------------------------------------------------------------
 // Module state
@@ -589,7 +594,7 @@ function updateNpcs(dt) {
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
     if (!npc.visible) continue;
     const routine = npc.def.routine;
-    if(npc!==bumped)routine?.move(npc);
+    if(npc!==bumped&&!pockets.owns(npc))routine?.move(npc);
     // Keep the outdoor routes moving overhead, but don't draw their feet
     // through the ceiling. Library readers belong to the current floor.
     if(belowCampus && npc!==talking && !npc.id.startsWith('cal_reader_') && npc.y>p.y+2.4){
@@ -691,8 +696,9 @@ function updateNpcs(dt) {
       npc.poseDue=period+npc.poseDue%period;
     }else {npc.poseTime=0;npc.poseDue=undefined;}
     try {
+      if(pockets.animate(npc,h,poseDt))continue;
       // Keep animating the fall even after the player's recoil separates them.
-      if(campus && (npc===bumped||d2<36) && bumps?.animate(npc,h,dt))continue;
+      if((npc===bumped||campus&&d2<36||G.player.ride?.bumped===npc) && bumps?.animate(npc,h,dt))continue;
       if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
   walkers?.finish();
@@ -1072,7 +1078,6 @@ export function startQuest(id) {
   const first = q.steps[0];
   qs.active[id] = { step: 0, prog: zeros(first ? first.objectives.length : 0), base: first ? makeBase(first) : null };
   emit('quest:started', { id });
-  toast(translate('story.started', 'New quest: {name}', {name:translate('quest.' + id + '.name', q.name)}), 'quest');
   // the newest main quest is tracked by default; a side quest only when nothing else is
   if (q.type === 'main' || !qs.tracked || !qs.active[qs.tracked]) { qs.tracked = id; emit('quest:tracked', { id }); }
   markersDirty = condDirty = true;
@@ -1207,7 +1212,6 @@ function evalCommissions() {
       c.prog = target;
       c.done = true;
       emit('commission:done', { id: c.id });
-      toast(translate('story.roundDone', 'Round complete: {name}', {name:translate('commission.' + c.id + '.name', def.name)}), 'quest');
     }
   }
 }
@@ -1894,6 +1898,7 @@ function rebuildNear() {
 }
 /** G.focus = nearest enabled interactable in reach, preferring what the hero faces. */
 function pickFocus() {
+  let pocket=null, pocketScore=Infinity;
   const p = G.player.pos, yaw = G.player.yaw;
   const choices = G.focusChoices;
   choices.length = 0;
@@ -1902,6 +1907,7 @@ function pickFocus() {
   if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
   let speaker = null, speakerScore = Infinity;
+  let aimedGuide = null, guideScore = Infinity;
   for (let i = 0; i < near.length + (bench ? 1 : 0); i++) {
     const it = i === near.length ? bench : near[i];
     if (!it.enabled || it.kind === 'mount') continue;
@@ -1910,6 +1916,16 @@ function pickFocus() {
     if(it.kind==='npc'&&it.ref?.def?.guideVisible?.()===false)continue;
     let score = Math.max(0, d - it.radius);
     if (d > 0.5) score += Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) * 0.9;
+    // Flowers at the player's feet can score zero. Use the camera so a
+    // stationary player can switch between a guide and the plant by turning.
+    if (G.sys.real && it.kind === 'npc' && d < 2.3 && Math.abs(it.y - p.y) < 1.3 &&
+        (it.ref?.def?.routine?.pedestrian || it.ref?.def?.localGuide)) {
+      const angle = Math.abs(angleDelta(G.cam.yaw, Math.atan2(dx, dz)));
+      if (angle < .52 && d + angle < guideScore) {
+        aimedGuide = it;
+        guideScore = d + angle;
+      }
+    }
     // Artworks with a wide footprint follow the player at distance
     // zero. Allow a nearby visitor we're facing to win that tie, but
     // preserve normal focus for seats, lifts and unrelated actions.
@@ -1924,11 +1940,23 @@ function pickFocus() {
     // immediately restore the landmark prompt.
     if (it.kind === 'npc' && it.ref?.def.lucasSeat && d < 3 &&
         (d < 0.5 || Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) < 0.95)) score = -1;
+    // Glade games and landmarks can own F while people are in reach.
+    if(it.kind==='npc'&&it.ref?.def&&score<pocketScore){
+      const action=pockets.offer(it.ref);
+      if(action){pocket=action;pocketScore=score}
+    }
     if (G.sys.real) choices.push(it);
     if (score < bs) { bs = score; best = it; }
   }
+  if (best?.id === 'world_plant' && aimedGuide) best = aimedGuide;
   if (best?.kind === 'artwork' && speaker &&
       (speaker.ref.def.routine?.artVisitor || best.ref === 'berkeley-campanile')) best = speaker;
+  // A tool the player deliberately equipped gets the primary action.
+  // Keep other reachable objects available through the numbered prompts.
+  if(G.sys.real?.activities?.busy){
+    const tool=choices.find(item=>item.kind==='sport'&&/^(field_net|trail_race|pocket_roundnet|campfire_toast|pocket_bubbles|pip_fetch|wisp_trail_light|world_solo_dance|wind_weaver_reel|wind_weaver_loop|pocket_blocks_0)$/.test(item.id));
+    if(tool)best=tool;
+  }
   const ride = G.sys.mount?.ridePrompt();
   G.focus = best || ride || null;
   if (G.sys.real && best) {
@@ -1937,9 +1965,15 @@ function pickFocus() {
       choices.splice(choices.indexOf(best), 1);
       choices.unshift(best);
     }
+    if(pocket)choices.splice(1,0,pocket);
     // The first action keeps F. Number only later F actions before inserting the R saddle.
     for (let i = 1; i < choices.length && i <= 9; i++) G.numberedChoices.push(choices[i]);
     if (ride) choices.splice(1, 0, ride);
+  } else if (best && (ride || pocket)) {
+    // Clickable in Dream World without taking over the quick bar.
+    choices.push(best);
+    if(pocket)choices.push(pocket);
+    if(ride)choices.splice(1,0,ride);
   }
 }
 function updateArea() {
@@ -2246,6 +2280,7 @@ export function upgradeSkill(heroId, which) {
 // Lifecycle
 // -----------------------------------------------------------------------------
 function teardown() {
+  pockets.reset();
   walkers?.dispose(); walkers=null;
   paused = null;
   for (const m of marks) if (m.obstacle) removeObstacle(m.obstacle);
@@ -2381,7 +2416,7 @@ export function update(dt) {
     }
   } catch (err) { logErr('landmarks', err); }
 
-  try { updateNpcs(dt); } catch (err) { logErr('npcs', err); }
+  try { pockets.tick(dt); updateNpcs(dt); } catch (err) { logErr('npcs', err); }
   try { updatePickups(dt); } catch (err) { logErr('pickups', err); }
 
   if (G.mode !== 'play') { G.focus = null; return; }
@@ -2403,6 +2438,9 @@ export function update(dt) {
     tNear -= dt;
     if (tNear <= 0) { tNear = 0.2; rebuildNear(); }
     updateAutos();
+    if(G.sys.matchAction||pockets.tackling){
+      G.focus=null;G.focusChoices.length=G.numberedChoices.length=0;return;
+    }
     pickFocus();
     // only a press that began in play mode interacts (the press that closes a dialogue must not reopen it)
     if (mode === 'play' && G.mode === 'play') {

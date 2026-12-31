@@ -3,7 +3,7 @@
 const id='viejo5c33',name='Casa de las Banquetas · 5C33',owner=4160,lat=20.67188137,lon=-88.57251188,angle=-1.4017963267948965
 const W=5,D=2,H=0.37,toe=3.09,round=false,high=4.5,entry=2.26,axis=1.62
 const grove=[[-5.88,3.97],[4.18,-3.97]]
-const layout=[["G","Casa de las Banquetas",0.37,[["Cuarto sur",-5,-2,3.81,3.17],["Sala de reunión",-1.19,-2,6.19,3.17],["Pasillo de servicio",-5,1.17,10,0.83]],[[-3.02,1.17,1.61,0],[1.62,1.17,2.26,0],[1.62,2,2.26,0]]]]
+const layout=[["G","Casa de las Banquetas",0.37,[["Cuarto sur",-5,-2,3.81,3.17],["Sala de reunión",-1.19,-2,6.19,3.17],["Pasillo de servicio",-5,1.17,10,0.83]],[[-3.02,1.17,1.61,0],[1.62,1.17,2.26,0],[1.62,2,2.26,0],[-3.02,2,1.61,0]]]]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
 
 import {bindVisitSlab} from '../terrain.js'
@@ -32,7 +32,7 @@ export function apply(data,frame,key,i,j){
   const [dx,dz]=world(axis,toe)
   const door={id:id+'-main',x:dx,z:dz,normal:-angle,width:entry,length:Math.min(2*W,7),primary:true}
   const plans=layout.map(([code,floorLabel,y,rooms,doors],idx)=>({
-    id:code,y,floorLabel,revision:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
+    id:code,y,floorLabel,revision:2,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
     rooms:rooms.map(([name,x,z,w,d],n)=>({name,x,z,w,d,kind:'hall',id:code+n,
       visitRings:[round?circle(4.36):[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]]}))
   }))

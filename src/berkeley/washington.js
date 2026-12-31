@@ -282,7 +282,7 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
   lamps.install(group,opaque,curtain);
   parent.addEventListener('removed',()=>group.traverse(o=>o.material?.dispose()));
   const plan=washingtonPlans[0];
-  const roomsByName=['West','WestLobby','South','EastLobby','Portal','Passage','Glass'];
+  const roomsByName=['West','WestLobby','South','EastLobby','Portal','Threshold','Passage','Glass'];
   const featuresByName=['Entrance','Exit',null,'LiftWest','LiftEast'];
   const plans=[{...plan,floorLabel:t('art.washingtonGround',plan.floorLabel),rooms:plan.rooms.map((r,i)=>({...r,name:t('art.washington'+roomsByName[i],r.name)})),
     features:plan.features.map((f,i)=>({...f,name:t(featuresByName[i]?'art.washington'+featuresByName[i]:'art.'+f.id+'.name',f.name)}))}];

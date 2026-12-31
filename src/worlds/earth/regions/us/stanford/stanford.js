@@ -372,7 +372,12 @@ function gardens({cells,mask},qx,qz,courtPlan,door){
   // Leave the shared renderer’s per-block culling and light cap intact.
   for(const i of [2,1,6,5,7,3,0,4]){
     const j=selected[i],[x,z]=lights[i],sites=at(x,z)?.sites;
-    if(!sites||sites.some(s=>s.kind==='lamp'&&(s.x-x)**2+(s.z-z)**2<5.8**2))continue;
+    if(!sites)continue;
+    // The exclusion radius can cross either edge of a streamed cell.
+    const nearby=new Set([at(x-5.8,z-5.8),at(x+5.8,z-5.8),
+      at(x-5.8,z+5.8),at(x+5.8,z+5.8)]);
+    if([...nearby].some(cell=>cell?.sites?.some(s=>
+      s.kind==='lamp'&&(s.x-x)**2+(s.z-z)**2<5.8**2)))continue;
     const id='stanford-main-quad/island-'+(8-i)+'/light-'+j;
     sites.push({kind:'lamp',x,z,streetStyle:{pole:'#38413c',lampHeight:3.8},
       components:[{id:id+'/housing',glass:false,lightSource:false},
@@ -664,7 +669,7 @@ function buildingTenArcade(data,main,houses,common,door){
   main.campusArt.tenEdge=i;
   const rim=[nw,ne,se,sw],center=k=>rim.reduce((n,p)=>n+p[k]/4,0);
   houses.push({...common,x:center(0),z:center(1),rim:[rim],levels:1,
-    size:(east-west)*(front-back),height:walkHeight,lift:5.93,part:'band',
+    size:(east-west)*(depth(sw)+depth(se)-depth(nw)-depth(ne))/2,height:walkHeight,lift:5.93,part:'band',
     campusArt:{wall:gateFinish,components:['soffit','arch','jambs'].map(k=>({
       id:'stanford-01-010/passage/'+k,glass:false,lightSource:false
     }))}});
@@ -1657,7 +1662,7 @@ function courtLanding170(data,main,A,B,[x,z]){
 export const court170={
   route:[[62.94,-86.79],[59.52,-86.79],[59.41,-96.22],[63.02,-96.22],
     [62.74,-103.4],[77.74,-103.36],[77.63,-113.4]],
-  strips:[[59.08,-87.42,61.89,-86.16],[61.89,-86.79,63.99,-86.16],
+  strips:[[59.08,-87.42,61.89,-86.16],[61.89,-87.42,63.99,-86.79],
     [59.02,-95.77,59.99,-87.42],[59.02,-96.81,63.89,-95.77],
     [61.99,-102.37,63.89,-96.81],[61.99,-104.35,78.96,-102.37],
     [76.39,-113.98,78.96,-104.35],[69.96,-109.2,71.39,-104.35]],

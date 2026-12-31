@@ -238,7 +238,7 @@ function draw(T,root,grade){
     }
   }
   for(const x of [9,15])box(x,1.31,-11,.25,2.62,.31,stone)
-  for(let i=0;i<24;i++)box(8.6+i*.294,2.73,-11,.296,.23,1.82,pick(tile))
+  for(let i=0;i<24;i++)box(8.6+i*.294,2.73,-11,.294,.23,1.82,pick(tile))
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.94}),parts.length)
   parts.forEach(([m,color],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(color))})
   root.add(mesh)

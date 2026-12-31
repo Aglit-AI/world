@@ -61,7 +61,7 @@ const northStop=partitions[0],southStop=partitions[2];
 export const washingtonPlans=[{
   building:'dc-washington',revision:7,id:'G',floorLabel:'Ground level',y:-east.drop,
   rooms:[...lobby,...entry].map((r,i)=>({...r,name:['West chamber','West elevator lobby',
-    'South corridor','East elevator lobby','East portal','Passage','East lift threshold','Glass pavilion'][i]})),links:[],frame:{origin:'Washington Monument',unit:'m'},
+    'South corridor','East elevator lobby','East portal','East lift threshold','Passage','Glass pavilion'][i]})),links:[],frame:{origin:'Washington Monument',unit:'m'},
   doors:[[liftFaces[1].x,0,0,liftFaces[1].width],[liftFaces[0].x,0,0,liftFaces[0].width],[portal,0,0,2*jamb],[passage,0,0,2*jamb],[-3.73,0,0,1.86],
     [2.71,1.65,2.21,0],[-2.66,1.65,2.1,0],
     neckOpening(east.north+.056,northStop[1]-northStop[3]/2),

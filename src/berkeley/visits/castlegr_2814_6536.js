@@ -146,7 +146,7 @@ function build(ox,oz,unit){
       wall(x,mid,.22,span,.74,oak)
       // Split the glazing at the oak mullion. Glass stops at each
       // stile instead of running through the wood and into the jamb.
-      for(const [a,b] of [[half+.12,1.6275],[1.7125,2.1775]])
+      for(const [a,b] of [[half+.0925,1.6275],[1.7125,2.1775]])
         add(x,k*(a+b)/2,1.65,.055,1.82,b-a,'glass',true)
       for(const z of [half+.05,1.67,2.22])add(x,k*z,1.65,.22,1.82,.085,oak)
       add(x,mid,2.59,.24,.09,span,oak)

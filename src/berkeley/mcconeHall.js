@@ -5,7 +5,7 @@ import {box as solid,createStore,createSolids} from '../climb/solids.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {mcconePlans,point,rise,ids} from './mcconePlan.js';
-import {mcconeEdges,southPair} from './mcconeExterior.js';
+import {mcconeEdges} from './mcconeExterior.js';
 import {mcconeLibrary} from './mcconeLibrary.js';
 import {mcconeDetail} from './mcconeDetail.js';
 
@@ -172,49 +172,13 @@ export function mcconeHall(origin,floor,site,yaw){
     for(const t of turns)if(Math.abs(x-t.x)<=t.w/2&&Math.abs(z-t.z)<=t.d/2&&Math.abs(t.y-y)<1.4)return t.y;
     return closest(y).y;
   }
-  // +u faces the plaza. Positive rotation on the +v jamb folds into G.
-  // The exterior keeps the pair mounted when the rooms stream out.
-  const {pivot,depth,width,height,thickness}=southPair;
-  const contacts=[-1,1].map(side=>{
-    // Index around the jamb once. Only the exterior hinge moves the box.
-    const [px,pz]=site(depth,side*pivot);
-    const hit=store.add(solid(origin.x+px,origin.z+pz,thickness/2,width/2,yaw,base,base+height,
-      'smooth',{noGrip:true,sweepRadius:width+thickness}));
-    const [x,z]=site(depth,side*(pivot-width/2));
-    hit.x=origin.x+x;hit.z=origin.z+z;
-    return hit;
-  });
-  let swing,progress=0,insideTravel=1,stamp=0,near=true;
-  function position(t){
-    if(progress===t)return;
-    progress=t;
-    swing?.(t*Math.PI/2,contacts,origin);
-  }
-  // The shared pilot keeps the visit active anywhere inside the building.
-  // Close beyond the lobby and reverse from the current pose on return.
-  function lobby(u,v,h,inside){
-    const now=performance.now(),dt=Math.min(80,Math.max(0,now-stamp));
-    stamp=now;
-    if(!inside||!swing||progress<1&&insideTravel===1)return;
-    const d2=u*u+v*v+(h-base)**2;
-    if(d2<3.6**2)near=true;
-    if(d2>4.1**2)near=false;
-    insideTravel=Math.max(0,Math.min(1,insideTravel+(near?dt:-dt)/350));
-    position(insideTravel*insideTravel*(3-2*insideTravel));
-  }
   const hall={group,store,seats,floor,solids:createSolids([store]),glazedEntryId:'campus-slot-56-south',
     sweepEntry:true,dimensions:{portico:true,depth:74.2,half:16.6,ceiling:rise-.25,glazedEntry:true,ordinaryShell:false},
     totalHeight:6*rise,contains:(u,v)=>u<=0&&u>=-74.2&&v>=-16.6&&v<=9.1,
     floorAt:(u,v,h)=>floor+surface(v,-u,h-base),
-    setEntranceProgress(t){
-      swing??=hall.venue?.source?.mcconeSwing;
-      if(!t){insideTravel=1;near=true;stamp=0}
-      position(t);
-    },
     track(u,v,h,inside){
       trackSingle?.(v,-u,h-base);
       lift.tick(v,-u,h-base,inside);
-      lobby(u,v,h,inside);
     },
     mapAt(u,v,h){
       const x=v,z=-u,car=lift.ridingFrom(x,z),f=car??closest(h-base);
@@ -224,7 +188,6 @@ export function mcconeHall(origin,floor,site,yaw){
         planAngle:Math.PI/2-yaw,circulation,liftStops:lift.stops,obstacles};
     },
     dispose(){
-      position(0);
       lift.dispose();group.removeFromParent();
       root.traverse(m=>{
         if(!m.isMesh)return;

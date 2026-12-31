@@ -324,12 +324,13 @@ function palace(world,local,rings,edge,length,yaw){
       const height=top-base
       block(0,0,(height+5.24)/2,length,height-5.24,.42,wallTint)
       block(0,.27,5.29,length,.19,.23,stone)
+      const panes=glass.slice()
       for(let j=-2;j<=2;j++){
         const a=j*bay
         for(const y of [7.3,10.5,13.24]){
           const w=y<8?2.22:1.36,h=y<8?2.56:1.74
           block(a,.24,y,w,h,.06,bronze)
-          for(const k of sides)block(a+k*w*.235,.285,y,w*.425,h-.17,.035,'#52616b')
+          for(const k of sides)panes.push({x:a+k*w*.235,z:.285,y,w:w*.425,h:h-.17,d:.035})
           block(a,.32,y+.24,w,.07,.055,bronze)
           for(let n=0;n<14;n++){
             const t=(n+.5)*Math.PI/14
@@ -356,8 +357,8 @@ function palace(world,local,rings,edge,length,yaw){
         group.add(mesh)
         return mesh
       }
-      const sheets=new T.InstancedMesh(cube,pane,glass.length)
-      glass.forEach((p,n)=>sheets.setMatrixAt(n,new T.Matrix4().makeScale(p.w,p.h,p.d).setPosition(p.x,p.y,p.z)))
+      const sheets=new T.InstancedMesh(cube,pane,panes.length)
+      panes.forEach((p,n)=>sheets.setMatrixAt(n,new T.Matrix4().makeScale(p.w,p.h,p.d).setPosition(p.x,p.y,p.z)))
       sheets.userData.glass=true;sheets.userData.lightSource=false
       sheets.onBeforeRender=update
       root.add(sheets)

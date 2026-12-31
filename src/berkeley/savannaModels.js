@@ -871,11 +871,24 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
         frame(0,0,yaw);
         const bay=(w-2)/6,front=d/2-.75;
         for(let i=-3;i<=3;i++){
-          const u=i*bay,h=grade(u,-6);
-          bar([u,h-.25,-6],[u,9.26,-3.6],.49,.62,cream);
+          const u=i*bay,h=grade(u,-6),shaftTop=9.00; // Seat the inclined cap inside the sloping canopy.
+          bar([u,h-.25,-6],[u,shaftTop,-3.6],.49,.62,cream);
           bar([u,5.25,-5.59],[u,9.29,front],.36,.46,ivory);
           bar([u,8.57,-d/2],[u,9.31,d/2],.34,.42,sand);
-          for(let j=0;j<5;j++)contact(u,-6+.48*(j+.5),.5,1.1,h+(9.26-h)*(j+1)/5,0,j?h+(9.26-h)*j/5:-Infinity);
+          for(let j=0;j<5;j++)contact(u,-6+.48*(j+.5),.5,1.1,h+(shaftTop-h)*(j+1)/5,0,j?h+(shaftTop-h)*j/5:-Infinity);
+        }
+        // Northeast centre aisle. Split the exposed first riser on the falling apron.
+        if(stand.way===169866127){
+          const lip=front+.42,run=.56;
+          if(.32-grade(0,lip)>.4){
+            const foot=grade(0,lip+3*run);
+            for(let k=1;k<=3;k++){
+              const b=lip+(3.5-k)*run,h=foot+(.32-foot)*k/4;
+              const low=Math.min(foot,grade(0,b))-.18;
+              block(0,(h+low)/2,b,1.12,h-low,run,paleStone);
+              contact(0,b,1.12,run,h,0,-Infinity);
+            }
+          }
         }
         for(let j=0;j<15;j++){
           const b=front-j*.84,h=.32+j*.36;
@@ -897,10 +910,17 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
           block(u,2.49,front-11.94,.43,5.32,.43,cream);
           contact(u,front-11.94,.43,.43,5.15);
         }
-        block(0,9.18,0,w,.34,d,ivory,0,0,-.046);
+        const roofTint=stand.way===169866123?'#e5c89e':ivory;
+        block(0,9.18,0,w,.34,d,roofTint,0,0,-.046);
         for(let j=0;j<3;j++)block(0,9.77-.22*j,d/2+.07,w,.22,.17,['#a93c33','#deb83f','#257455'][j]);
         star(0,9.55,d/2+.155,.31,black,.045);
-        contact(0,0,w,d,9.84,0,8.58);
+        // Match the eastern canopy slope and keep its tricolour edge separate.
+        if(store){
+          const pitch=.046,thick=.34/cos(pitch),low=base+offset.y+9.18-d*sin(pitch)/2+thick/2;
+          store.add(solid(x+offset.x,z+offset.z,w/2,d*cos(pitch)/2,yaw,low-thick,low,
+            "thing",{fixed:true,tilt:d*sin(pitch),thick}));
+          contact(0,d/2+.07,w,.17,9.88,0,9.22);
+        }
         break;
       }
       frame(0,0,turn);

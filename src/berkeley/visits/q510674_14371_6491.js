@@ -134,7 +134,7 @@ function east(X,Z){
   }
   for(const k of [-1,1])for(let j=0;j<18;j++){
     const width=17.6-j*.98
-    box(center+k*6.89,4.121+j*.107,-9.3,.14,.107,width,j%5===0?red:cream)
+    box(center+k*6.89,4.121+j*.107-(j===0?.005:0),-9.3,.14,j===0?.117:.107,width,j%5===0?red:cream)
   }
   box(center,cap-.11,ridge,span,.22,.39,ink)
   box(center,soffit+.11,ridge,14.12,.22,18.9,red)

@@ -1318,7 +1318,7 @@ export function sculpt(plan,coarse){
     geo.computeVertexNormals();add(geo,color);
     for(const [p,q] of [[a,m],[b,m],[f,n],[g,n],[m,n]])stem(p,q,.105,.105,flashing,5);
   }
-  slab(10.5,33.09,-79,100,.11,38,0x384947);
+  slab(10.5,33.07,-79,100,.15,38,0x384947);
   slab(10.5,33.26,-79,98,.32,36,zinc);
   for(const x of [-38.5,59.5])slab(x,33.69,-79,.32,.75,36.4,pale);
   for(const z of [-97,-61])slab(10.5,33.69,z,98,.75,.32,pale);
@@ -1338,7 +1338,7 @@ export function sculpt(plan,coarse){
   slab(10.5,35.24,-79,44.1,.15,.44,flashing);
   // Three small recessed grids along the forward roof corners.
   for(const [x,z] of [[-88,-49],[79,-49],[79,-96]]){
-    slab(x,26.23,z,8,.42,5.6,shade);
+    slab(x,26.22,z,8,.44,5.6,shade);
     slab(x,26.46,z,7.4,.08,5,0x484d4e);
     for(let k=-2;k<=2;k++)slab(x+k*1.33,26.56,z,.15,.14,5,0xaaa69f);
     for(let k=-1;k<=1;k++)slab(x,26.57,z+k*1.45,7.4,.15,.14,0xaaa69f);

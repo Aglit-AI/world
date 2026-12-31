@@ -568,7 +568,7 @@ function fit(data,b,edge,{id,name,address,levels,depth:D}){
         if(Math.abs(z-liftZ)<.06&&origin&&gates.some(q=>q.lo<origin.y+base+y+1.8&&q.top>origin.y+base+y+.1))return true
       }
       return hits.some(([a,b,d,w,h,t])=>y<b+h-.055&&y+1.72>b&&Math.abs(x-a)<w/2&&Math.abs(z-d)<t/2)||
-        y> -1.72&&y<2.9&&Math.abs(z-doorZ)<.06&&leaves.some(q=>Math.abs(q.x-x)<leafWidth/2)
+        y> -1.72&&y<2.9&&Math.abs(z-doorZ)<.06&&leaves.some(q=>Math.abs(q.x-x)<leafWidth/2+(hall&&slide===0?1e-7:0))
     },
     walkAt(X,Z){
       if(base==null)return

@@ -108,7 +108,7 @@ function connect(art,site,floors,X,Z){
   for(let k=1;k<=last;k++){
     const id=String(k)
     plans.push({...pt,id,floorLabel:id,y:k*rise,doors:k===3?pt.doors:[],features:k===3?[...pt.features]:[],
-      footprints:[...pt.footprints,{kind:'partition',points:[[-w,2.33],[w,2.33],[w,2.57],[-w,2.57]]}],
+      footprints:k===3?[...pt.footprints]:[...pt.footprints,{kind:'partition',points:[[-w,2.33],[w,2.33],[w,2.57],[-w,2.57]]}],
       rooms:pt.rooms.map((r,n)=>({...r,id:r.id+'-'+k,name:floors[k][n]||'Scala'}))})
   }
   for(const [k,p] of plans.entries()){
@@ -207,7 +207,7 @@ function gallery(art,X,Z){
   art.plans.push({...pt,id:'1',floorLabel:'1',y:Y,features:[
     {id:palace.id+'-tower',name:tower.name,kind:'stairs',x:-4.74,z:5.5,to:[]}],
     rooms:[{id:'galleria',name:'Galleria del Podestà',kind:'hall',x:-7.17,z:5.45,w:14.53,d:4.0}],
-    doors:[[-4.74,5.45,1.65,0]],footprints:[{kind:'partition',points:[[-7.2,5.45],[-5.58,5.45],[-5.58,5.6],[-7.2,5.6]]}]})
+    doors:[[-4.74,5.45,1.65,0]],footprints:[{kind:'partition',points:[[-7.2,5.45],[-5.565,5.45],[-5.565,5.6],[-7.2,5.6]]}]})
   const interior=art.interior,walk=art.walkAt,blocked=art.blockedAt,map=art.mapAt
   let floor,offsetY
   const upstairs=()=>floor!=null&&Math.abs((G.player?.pos?.y??0)-floor-offsetY-Y)<1.34
@@ -241,8 +241,8 @@ function gallery(art,X,Z){
     }
     hit(0,7.45,14.65,4,Y,.21,'roof')
     hit(0,9.6,14.7,.38,14.2,4.45,'smooth')
-    hit(1.03,5.53,12.95,.15,13.97,4.13,'smooth')
-    hit(-6.4,5.53,1.6,.15,13.97,4.13,'smooth')
+    hit(1.795,5.53,11.42,.15,13.97,4.13,'smooth')
+    hit(-6.3825,5.53,1.635,.15,13.97,4.13,'smooth')
   }
 }
 function workshop(T,root,index){
@@ -431,8 +431,8 @@ function drawPalace(T,root){
     }else box(x,13.75,(9.57+back)/2,.245,.155,9.57-back,pick(brick))
   }
   box(0,Y-.106,7.45,14.65,.21,4,0x8a6c4f)
-  box(1.03,Y+2,5.53,12.95,4.13,.15,0xd8ba94)
-  box(-6.4,Y+2,5.53,1.6,4.13,.15,0xd8ba94)
+  box(1.795,Y+2,5.53,11.42,4.13,.15,0xd8ba94)
+  box(-6.3825,Y+2,5.53,1.635,4.13,.15,0xd8ba94)
   for(let i=0;i<29;i++)for(let j=0;j<8;j++)
     box((i-14)*.496,Y+.007,5.75+j*.483,.485,.018,.472,pick(brick))
   for(let i=0;i<28;i++)for(let j=0;j<36;j++){

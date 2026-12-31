@@ -27,10 +27,11 @@ export const apply=visit({id:'n11773168183',name:'Sanderson’s Sundial',lat:28.
  }
  // North-polar edge of the brass style.
  for(const x of [-.012,.012]){
-  const A=[x,1.297,0],B=[x,1.297,-.455],C=[x,1.544,-.455],D=[x,1.299,-.004]
+  const A=[x,1.292,0],B=[x,1.292,-.455],C=[x,1.539,-.455],D=[x,1.294,-.004]
   quad(A,B,C,D,brass);quad(D,C,B,A,brass)
  }
- box(0,1.42,-.453,.025,.247,.014,brass)
+ quad([-.012,1.294,-.004],[.012,1.294,-.004],[.012,1.539,-.455],[-.012,1.539,-.455],brass)
+ box(0,1.415,-.453,.025,.247,.014,brass)
  box(0,1.298,.243,.215,.011,.144,brass)
  for(let i=0;i<4;i++){
   const a=i*PI/2,C=cos(a),S=sin(a)

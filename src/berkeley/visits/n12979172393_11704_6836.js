@@ -164,11 +164,11 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     slab(x,0,.18,5.6,2.35,.7,sand)
     block(x,.36,0,.21,.46,5.63,brick)
     block(x,.63,0,.23,.08,5.65,buff)
-    for(let i=0;i<=6;i++){
+    for(let i=0;i<6;i++){
       const z=-2.705+i*.89
       slab(x,z,.18,.2,1.17,1.18,sand)
     }
-    slab(x,2.68,.18,.24,1.17,1.18,sand)
+    slab(x,2.6675,.18,.265,1.17,1.18,sand)
   }
   panel(-2.655,-.42,.49,.14)
   panel(1.005,-.42,3.79,.14)

@@ -214,7 +214,12 @@ function buildGate(block,face){
       face(lower(a),lower(b),b,a,edge)
       const l=contour(side,v,0),r=contour(side,u,0)
       face(lower(l),lower(r),r,l,edge)
-      face(lower(b),lower(a),[x+u*w,y-.26,0],[x+v*w,y-.26,0],shadow)
+      // Pair adjacent fascia segments around the center along the quad AC diagonal.
+      if(k%2===0){
+        const center=[x,y-.26,0],next=side*((k+2)/12-1)
+        face(center,lower(contour(next,side,0)),lower(b),lower(a),shadow)
+        face(center,lower(r),lower(l),lower(contour(side,next,0)),shadow)
+      }
     }
   }
   for(const {x,top} of caps){

@@ -44,6 +44,7 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         contact(0,side*1.07,10,.32,4);
         block(0,.042,side*2.52,17.2,.085,3.25,'#4c8290');
         block(0,.06,side*4.145,17.5,.17,.19,slate);
+        contact(0,side*4.145,17.5,.19,.145);
       }
       for(let j=1;j<39;j++){
         const u=j/39;
@@ -69,6 +70,11 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         beam(spine(.46),net(a/tau,.15),.11,iron);
         disk(X,Z,grade(X,Z)-.15,.28,.53,iron);
         post(X,Z,.45,3);
+        // The legs sweep inward by about 1.2 m at walking head height.
+        for(const t of [1.5/22,3/22]){
+          const [u,y,v]=spine(t);
+          post(u,v,.41,y+.55);
+        }
       }
       for(let j=0;j<36;j++)tube(path(16,t=>net(j/36,t*16/15)),.047,j%4?silver:bright,false,6,20);
       for(let j=0;j<=16;j++)tube(path(48,u=>net(u,j/16)),(j===16||j===0) ? .13 : .038,j%3?bright:silver,true,6,72);
@@ -93,12 +99,31 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         block(a,top-.27,0,.996,.54,2.42,j%2?slate:'#505960',0,Math.atan(rise/20));
       }
       contact(-8.31,0,3.34,2.2,3.18);contact(8.33,0,3.37,2.2,3.52);
-      contact(0,0,13.3,2.18,.68);
+      // Follow the rising sheet between the two rolls at half-metre intervals.
+      if(store){
+        const width=13.3/27;
+        let i=0,left=strip(0,0,.048),right=left;
+        for(let j=-13;j<=13;j++){
+          const a=j*width;
+          while(right[0]<a&&i<224){
+            left=right;
+            right=strip(++i/224,0,.048);
+          }
+          const t=(a-left[0])/(right[0]-left[0]);
+          contact(a,0,width,2.18,left[1]+t*(right[1]-left[1]));
+        }
+      }
       break;
     }
     // Woodward's open C. Separate the falling threads from the steel header.
     case '1091146':{
-      disk(0,0,-.22,.28,5.05,slate,5.05,64);
+      // Keep the basin level and extend its skirt to the downhill rim.
+      let bottom=-.22;
+      for(let i=0;i<32;i++){
+        const [a,,b]=radial(i*tau/32,5.05,0);
+        bottom=Math.min(bottom,grade(a,b)-.12);
+      }
+      disk(0,0,bottom,.06-bottom,5.05,slate,5.05,64);
       disk(0,0,.06,.03,4.82,'#488591',4.82,64);
       disk(0,0,.09,.05,2.64,'#78858a');
       const angle=t=>.56+(tau-1.12)*t;
@@ -123,6 +148,7 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         }
       }
       post(0,0,5.05,.09,-Infinity,'roof');
+      post(0,0,2.64,.14,-Infinity,'roof');
       break;
     }
     // Armstrong's Eagle. Swept wooden silhouette within the 25 m envelope.
@@ -153,7 +179,10 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         face([a,b,m,brow],ivory);face([b,m,tip],ash);
         face([m,tip,brow],chalk);face([a,brow,[2.05,24.15,0]],chalk);
       }
-      post(-.45,0,1.82,25);
+      // Fit the oval lower trunk without blocking the narrow sides at grade.
+      post(-.45,0,1.51,3);
+      for(const d of [-1,1])post(-.45+d*.44,0,1.30,3);
+      post(-.45,0,1.82,25,3);
       break;
     }
     // Federation Bells. Model all 39 inverted bowls, including their inner
@@ -176,6 +205,8 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
           hoop(a,rim,b,.964*size,.036*size,'#e4b774',PI/2,0,20);
           beam([a,y+.1,b],[a,rim-.22*size,b],.026,basalt);
           post(a,b,.14,y);
+          // Carry feet on the inner bronze floor without filling the open bowl.
+          post(a,b,.42*size,y+.14*size,y);
         }
       }
       break;
@@ -212,6 +243,8 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
       const rock='#a6a099',red='#825848';
       for(const [y,h,w,ink] of [[-.24,.44,4.1,slate],[.2,.24,3.68,rock],[.44,.24,3.15,'#81796f'],[.68,.25,2.73,rock],[.93,1.63,2.17,'#bcb2a8'],[2.56,.14,2.39,red],[2.7,.12,2.51,rock],[2.82,.25,2.16,red],[3.07,.25,1.91,rock],[3.32,.22,1.48,'#756c63']]){
         block(0,y+h*.5,0,w,h,w,ink);
+        // Support the four granite steps outside the central shaft contact.
+        if(w>2.65)contact(0,0,w,w,y+h);
       }
       for(let j=0;j<4;j++){
         frame(0,0,j*PI*.5);
@@ -267,7 +300,9 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
     }
     case '1092465':{
       const ink='#171c24',glaze='#222934';
-      block(0,.035,0,2.77,.18,1.9,'#a5a59d');
+      // Keep the plinth top level while seating its downhill edge on Waterview Walk.
+      const drop=-Math.min(0,grade(-1.385,-.95),grade(-1.385,.95),grade(1.385,-.95),grade(1.385,.95));
+      block(0,.035-drop/2,0,2.77,.18+drop,1.9,'#a5a59d');
       oval(-.33,.98,0,.94,.91,.78,ink,.11,0,28);
       oval(.47,1.52,0,.54,.84,.61,glaze,.19,0,24);
       oval(.56,2.22,0,.67,.62,.61,ink,-.09,0,24);
@@ -297,10 +332,11 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         oval(0,y+.787,.259,.02,.033,.021,red,0,.2,8);
         for(const s of [-1,1]){
           const shoulder=[.204*s,y+.633,.07],elbow=[s*.258,y+.475,.192];
-          const hip=[.136*s,y+.254,-.119],knee=[s*.184,y+.415,.214],ankle=[s*.14,y+.082,.081];
+          const sole=grade(s*.14,.157);
+          const hip=[.136*s,y+.254,-.119],knee=[s*.184,y+.415,.214],ankle=[s*.14,sole+.082,.081];
           beam(hip,knee,.112,lacquer,.087);beam(knee,ankle,.074,deep,.053);
           oval(...knee,.086,.091,.08,lacquer,0,0,8);
-          oval(s*.14,y+.049,.157,.071,.061,.163,lacquer,0,0,9);
+          oval(s*.14,sole+.049,.157,.071,.061,.163,lacquer,0,0,9);
           oval(...shoulder,.079,.078,.083,lacquer,0,0,9);
           beam(shoulder,elbow,.075,lacquer,.06);
           oval(...elbow,.06,.059,.06,deep,0,0,8);
@@ -319,6 +355,7 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
       const hues=['#258ec0','#db5163','#f3b635','#76ae99','#f2783f'];
       const center=7.4,r=5.67,axles=[];
       disk(0,0,-.37,.61,1.43,slate,1.38);
+      post(0,0,1.38,.24); // Walkable top of the tapered plinth.
       for(let side of [-1,1]){
         beam([side*.65,.2,0],[side*1.5,2.12,0],.28,silver,.17);
         hoop(0,center,.12*side,r,.12,silver);
@@ -427,7 +464,12 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
           for(const path of strokes)for(let j=1;j<path.length;j++)beam(textPoint(path[j-1]),textPoint(path[j]),.025,gold,.025,6);
         }
       }
-      contact(0,0,5.8,2.2,2.5);
+      // Follow the receding right cornice instead of blocking the empty corner.
+      contact(-1,0,3.8,2.2,2.5);
+      for(let i=0;i<5;i++){
+        const x=.9+.4*i,front=1.17-(x-.57)*2.11/2.93;
+        contact(x+.2,(front-1.1)/2,.4,front+1.1,2.5-(x-.57)*2.72/2.93);
+      }
       break;
     }
     case '1092460':{
@@ -486,7 +528,8 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
       }
       tube([[1.23,6.43,.09],[1.63,6.15,.21],[1.694,5.52,.52],[1.81,5.25,.57]],.038,hide);
       oval(1.848,5.156,.575,.07,.169,.068,patch,.35);
-      post(0,0,.51,4.88);contact(0,.24,4.55,1.38,7.96,0,4.71);
+      // Enclose the leaning trunk and raised bark at walking height.
+      post(.075,.015,.595,4.88);contact(0,.24,4.55,1.38,7.96,0,4.71);
       break;
     }
     default:return;

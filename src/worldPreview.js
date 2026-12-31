@@ -1,5 +1,6 @@
 // Dev serves immutable snapshots. Follow the published revision chain so a
 // CSS or model update cannot mask a simultaneous gameplay change.
+import {shimmer} from './worldShimmer.js';
 import {drawingEntries,installDrawings} from './berkeley/previewParts.js';
 const poolFile='berkeley/memorialPool.js',seatFile='berkeley/poolSeats.js';
 const renderers=new Map([
@@ -238,13 +239,14 @@ export function watch(state,G){
   const initial=new URL(import.meta.url).pathname.split('/')[2];
   if(!/^[a-f0-9]{10}$/.test(initial))return;
   state.initial=initial;
+  state.shimmer=roots=>shimmer(roots,G.three.camera);
   const info=new URLSearchParams(location.search).get('dev')==='1'?buildBadge(initial):null;
   info?.(null,'checking');
   // The initial request and every update use the exact published snapshot.
   // A late initial response must never overwrite a newer version.
   readModelVersion(initial).then(version=>{state.fieldModel??=version})
     .catch(error=>{state.fieldModel??='local';console.warn('[preview]',error)});
-  const bar=document.createElement('div');
+  const bar=document.createElement('div');bar.id='world-preview-controls';
   bar.style.cssText='position:fixed;bottom:30px;left:8px;z-index:2147483000;display:flex;align-items:center;gap:3px;max-width:calc(100vw - 16px)';
   const badge=document.createElement('span'),apply=document.createElement('button'),toggle=document.createElement('button');
   for(const b of [badge,apply,toggle]){
@@ -353,6 +355,9 @@ export function watch(state,G){
       last=v.id;
       if(!files){info?.(last,'reload needed',null);queueUpdate('Revision history unavailable');return}
       const result=await swap(files,v.id,state);
+      if(!result.pending && result.changed.some(name=>!name.endsWith('.css') && !/ on (mount|next entry)$/.test(name))){
+        state.sceneUpdate={id:v.id,time:performance.now()};
+      }
       if(!paused)info?.(last,result.pending||pending?'reload needed':'preview checked',files);
       const label=result.changed.length?'Preview · '+result.changed.join(', ')+' · '+last:'Build '+last;
       if(result.pending||pending)queueUpdate(label);

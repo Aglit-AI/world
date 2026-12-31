@@ -417,7 +417,7 @@ export function apply(data,frame,key,i,j){
   // Plaza footway crosses at local z ~4.1 (OFM 20261227, 2621/6333).
   // Continue to the recessed glass, within this tenant frontage.
   // Keep the established path near z=4 clear of the movable seat bank.
-  const left=-5,right=10,rows=11,dx=1.2,dz=.5
+  const left=-6,right=10,rows=11,dx=1.2,dz=.5
   // Same a-c diagonal as the paving mesh. Interpolate the sampled grade
   // rather than following unsampled terrain inside a paved triangle.
   // Landscape Forms / SWA planter bench. The placement is inferred.

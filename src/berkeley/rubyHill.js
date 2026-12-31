@@ -1,4 +1,7 @@
+import {northstar} from './northstar.js';
+import {say} from './lanternBook.js';
 import * as T from 'three';
+import {cancelRace,skiGate} from '../skiRace.js';
 import {skier} from './skiModels.js';
 import {t} from '../i18n.js';
 
@@ -16,16 +19,40 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const blend=x=>clamp(x)**2*(3-2*clamp(x));
 
 export function rubyHill(G,root,origin,{frame,outer,ground}){
+  const race=northstar(G,root,origin,frame,outer);
   let ox,oz,span,x0,z0,revision,profile,scene,skis;
-  let riding=false,speed=0,turn=0;
+  // One small point cloud in ski space. Each flake fans out behind an edge.
+  let spray;
+  function powder(){
+    if(!spray){
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(48*3),3));
+      spray=new T.Points(geometry,new T.PointsMaterial({size:.088,transparent:true,depthWrite:false}));
+      spray.frustumCulled=false;skis.add(spray);
+    }
+    spray.visible=resort&&!race.waiting&&speed>6;
+    if(!spray.visible)return;
+    const boost=race.boosting,amount=Math.min(1,Math.abs(turn)*2+(boost ? .8 : .15));
+    spray.material.color.set(boost?0xffda73:0xd8f6ff);
+    spray.material.opacity=.35+.55*amount;
+    const points=spray.geometry.attributes.position;
+    for(let i=0;i<points.count;i++){
+      const age=(G.time.playSec*3.5+i*.618)%1,side=i%2?1:-1;
+      const spread=.15+age*(.25+amount*(.4+(i%7)*.14));
+      points.setXYZ(i,side*spread+turn*age,.09+age*(1-age)*amount*(1+i%5*.8),-.52-age*speed*.21);
+    }
+    points.needsUpdate=true;
+  }
+  let resort=false,riding=false,speed=0,turn=0;
   const post={id:'ruby_hill_ski',kind:'sport',label:'',enabled:false,auto:false,radius:0,
     use(){
       if(!post.enabled||G.mode!=='play'||G.uiHold||!eligible())return false;
       if(riding)stop();
-      else {riding=true;speed=2;G.player.yaw=yaw}
+      else {if(resort)race.begin();riding=true;speed=resort?8:2;G.player.yaw=resort?currentRun().yaw:yaw}
       return true;
     }};
   function stop(){
+    race.stop();cancelRace();
     if(riding)G.player.vel.x=G.player.vel.z=0;
     speed=turn=0;riding=false;
     skis?.removeFromParent();
@@ -42,6 +69,7 @@ export function rubyHill(G,root,origin,{frame,outer,ground}){
     profile=null;
   }
   function clear(){
+    race.clear();
     stop();
     releaseSlope();
     for(const actor of locals)actor.free();
@@ -129,9 +157,12 @@ export function rubyHill(G,root,origin,{frame,outer,ground}){
     root.add(group);
     return group;
   }
+  const currentRun=()=>race.run()??frame.skiRun?.(G.player.pos.x-origin.x,G.player.pos.z-origin.z);
   function eligible(){
     const p=G.player;
-    if(!scene||G.sys.real?.arrivalPending||!p.grounded||p.state!=='ground'||p.ride||p.deck||p.seat||p.shape||p.action||p.climb?.on)return false;
+    if(G.sys.real?.arrivalPending||!p.grounded||p.state!=='ground'||p.ride||p.deck||p.seat||p.shape||p.action||p.climb?.on)return false;
+    if(resort)return !!currentRun();
+    if(!scene)return false;
     const x=p.pos.x-origin.x-x0,z=p.pos.z-origin.z-z0,s=x*dx+z*dz,u=z*dx-x*dz;
     return s>=-3&&s<(riding?96:74)&&Math.abs(u)<9.5&&Math.abs(p.pos.y-origin.y-snow(s,u))<.55;
   }
@@ -139,15 +170,30 @@ export function rubyHill(G,root,origin,{frame,outer,ground}){
     const p=G.player;
     if(!locate()||Math.hypot(p.pos.x-origin.x-x0,p.pos.z-origin.z-z0)>360){
       if(scene||profile)clear();
-      return;
+      resort=true;
+      race.update();
+      if(!frame.skiRun&&!race.ready()&&!race.racing){
+        if(riding||post.enabled)stop();
+        return;
+      }
+    }else{
+      if(resort){stop();resort=false}
+      race.update();updateHill();
     }
+    updatePost(p);
+  }
+  function updateHill(){
     if(scene&&scene.userData.revision!==outer.revision)releaseSlope();
     prepare();
     if(!scene)scene=build();
     downhillTraffic();
-    if(!eligible()){stop();return}
+  }
+  function updatePost(p){
+    if(!eligible()){if(riding||post.enabled)stop();return}
     post.enabled=!G.uiHold;
-    post.prompt=riding?t('ski.stop','Stop skiing'):t('ski.go','Ski downhill');
+    post.prompt=riding?t('ski.stop','Stop skiing'):resort&&race.ready()?say('Race · Northstar','Carrera · Northstar'):t('ski.go','Ski downhill');
+    if(riding&&resort&&!race.waiting)
+      post.prompt+=' · '+Math.round(speed*3.6)+' km/h'+(race.boosting?' ⚡':'');
     Object.assign(post,{x:p.pos.x,y:p.pos.y,z:p.pos.z});
     if(!riding||!p.hum)return;
     if(!skis){
@@ -157,7 +203,14 @@ export function rubyHill(G,root,origin,{frame,outer,ground}){
         block(skis,0xff512e,.115,.05,.24,u,.092,.96).rotation.x=-.36;
       }
     }
+    if(!!race.reward!==!!skis.userData.nightfall){
+      skis.userData.nightfall=!!race.reward;
+      skis.children.slice(0,4).forEach((m,i)=>m.material.color.set(race.reward?(i%2?0x56ffe0:0x502794):(i%2?0xff512e:0x153259)));
+    }
     if(skis.parent!==p.hum.root)p.hum.root.add(skis);
+    powder();
+    skis.rotation.z=resort?-turn*.28:0;
+    if(resort){skis.rotation.x=currentRun().pitch;return}
     const s=(p.pos.x-origin.x-x0)*dx+(p.pos.z-origin.z-z0)*dz;
     const i=Math.max(0,Math.min(23,Math.floor(s/4)));
     skis.rotation.x=Math.atan((profile[i]-profile[i+1])/4)*Math.cos(turn);
@@ -165,15 +218,27 @@ export function rubyHill(G,root,origin,{frame,outer,ground}){
   function glide(dt,wx,wz){
     if(!riding)return false;
     if(!eligible()){stop();return false}
+    if(race.waiting){G.player.vel.x=G.player.vel.z=0;return true}
+    const run=resort?currentRun():null;
+    const heading=run?.yaw??yaw,forwardX=Math.sin(heading),forwardZ=Math.cos(heading);
     const p=G.player,x=p.pos.x-origin.x-x0,z=p.pos.z-origin.z-z0;
-    const s=x*dx+z*dz,u=z*dx-x*dz;
-    const steer=Math.max(-1,Math.min(1,wz*dx-wx*dz));
-    const target=.65*steer-.72*Math.sign(u)*blend((Math.abs(u)-6)/2);
-    turn+=(target-turn)*(1-Math.exp(-7*dt));
-    const brake=Math.max(0,-wx*dx-wz*dz);
-    speed=Math.min(13,Math.sqrt(Math.max(0,9*(96-s))),speed+dt*(2.7-9*brake));
+    const s=x*dx+z*dz,u=run?.offset??(z*dx-x*dz);
+    if(!run)skiGate(s);
+    const steer=Math.max(-1,Math.min(1,wz*forwardX-wx*forwardZ));
+    const edge=.72*Math.sign(u)*blend((Math.abs(u)-6)/2);
+    const assist=race.racing?Math.max(-.95,Math.min(.95,u*.102+edge*.55)):edge;
+    const target=(run ? .79 : .65)*steer-assist;
+    turn+=(target-turn)*(1-Math.exp(-(run?11:7)*dt));
+    const brake=Math.max(0,-wx*forwardX-wz*forwardZ);
+    if(run){
+      // Let a tuck carry through a turn, then bleed speed gradually.
+      const tuck=Math.max(0,wx*forwardX+wz*forwardZ);
+      const cap=race.boosting?30:17+5.5*tuck;
+      const thrust=race.boosting?20:8+Math.max(-2,Math.min(3,run.pitch*8));
+      speed=Math.max(0,Math.min(cap,speed+thrust*dt)+Math.max(0,speed-cap-5*dt)-dt*(32*brake+2.2*steer*steer));
+    }else speed=Math.min(13,Math.sqrt(Math.max(0,9*(96-s))),speed+dt*(2.7-9*brake));
     if(speed<.4){stop();return false}
-    p.yaw=yaw-turn;
+    p.yaw=heading-turn;
     p.vel.x=Math.sin(p.yaw)*speed;p.vel.z=Math.cos(p.yaw)*speed;
     return true;
   }

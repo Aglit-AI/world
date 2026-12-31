@@ -229,7 +229,7 @@ function museum(world,local,angle,edge,left,right,ring){
     if(!Number.isFinite(x+z))return false
     if(obstacles.some(([a,y,b,w,h,d])=>y<1.85&&y+h>.13&&
       Math.abs(a-x)<=w/2&&Math.abs(b-z)<=d/2))return true
-    if(locate(x,z)||Math.abs(x)<half&&z>=track&&z<=0)return false
+    if(locate(x,z)||Math.abs(x)<half&&z>=track-1e-7&&z<=1e-7)return false
     let inside=false
     for(let i=0,j=perimeter.length-1;i<perimeter.length;j=i++){
       const [a,b]=perimeter[i],[u,v]=perimeter[j]
@@ -275,7 +275,7 @@ function museum(world,local,angle,edge,left,right,ring){
     walkAt(X,Z){
       if(floor==null)return
       const [x,z]=local(X,Z)
-      if(locate(x,z)||Math.abs(x)<half&&z>=track&&z<=0)return floor
+      if(locate(x,z)||Math.abs(x)<half&&z>=track-1e-7&&z<=1e-7)return floor
       if(Math.abs(x)<=2.12&&z>=0&&z<=11)return apron(x,z)
     },
     mapAt(X,Z,y){

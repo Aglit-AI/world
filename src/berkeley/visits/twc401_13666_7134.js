@@ -34,9 +34,11 @@ function warehouse(world,local,yaw){
   const pieces=[],hits=[],seats=[],obstacles=[]
   const [dx,dz]=world(5,0)
   const door={id:entryId,x:dx,z:dz,normal:yaw,length:4,primary:true}
-  const plan={building:id,id:'1F',floorLabel:'1F',y:0,revision:3,estimated:true,
+  const plan={building:id,id:'1F',floorLabel:'1F',y:0,revision:4,estimated:true,
     source:'https://www.jp.pier2.org/stores/info/34/',
     rooms:[],features:[],footprints:[],doors:[],windows:[],furniture:[]}
+  plan.features.push({id:entryId,name,kind:'exit',x:5,z:0,outdoors:true,publicEntry:true,to:[]})
+  plan.doors.push([5,0,4,0])
   const plans=[plan]
   function room(id,name,x,z,w,d){plan.rooms.push({id,name,x,z,w,d,kind:'hall'})}
   room('anchor','Studio Anchor',-32,-19.7,11,19.7)
@@ -57,6 +59,7 @@ function warehouse(world,local,yaw){
   const wall=(x,z,w,d,h,color=gray)=>part(x,z,0,w,h,d,color,'partition')
   const item=(x,z,w,d,h,color)=>part(x,z,0,w,h,d,color,'furniture')
   part(0,-9.85,-.16,64.6,.16,19.7,'#c4b8a7','deck')
+  part(5,.4,-.16,4,.16,.8,'#999990','deck')
   wall(0,-19.55,64.6,.3,5.4)
   wall(-32.15,-9.85,.3,19.7,5.4)
   // Preserve the uninterrupted fixed-glass collision and existing map outline.
@@ -139,7 +142,7 @@ function warehouse(world,local,yaw){
     revealBox(u,0,2.17,3.55,'#dad6c7',32.39,.07)
     revealBox(u,.03,1.99,3.36,metal,32.46,.07)
     face(u-.63,.14,.09,3.02,'#546c6b',32.56)
-    for(let j=0;j<4;j++)face(u,1.89-j*.103,.58-j*.07,.03,cream,32.57)
+    for(let j=0;j<4;j++)face(u,1.89-j*.103,.58-j*.07,.03,cream,32.285,.012)
   }
   revealBox(0,5.59,1.52,1.18,cream,32.4,.07)
   for(let j=0;j<3;j++)face(0,6.83+j*.093,.56-j*.1,.08,steel,32.45)
@@ -327,7 +330,7 @@ function warehouse(world,local,yaw){
       if(base==null)return
       const [x,z]=local(X,Z)
       if(inside(x,z))return base
-      if(z>0&&z<4&&Math.abs(x-5)<2)return base+(ground(X,Z)-base)*z/4
+      if(z>0&&z<4&&Math.abs(x-5)<2)return z<=.8?base:base+(ground(X,Z)-base)*(z-.8)/3.2
     },
     mapAt(X,Z,height){
       if(base==null||Math.abs(height+ground(dx,dz)-base)>1.6)return

@@ -1,3 +1,5 @@
+import {postedSpeed} from './roadEvidence.js';
+import {laneCount,centerLane,edgeYellow} from './roadLayout.js';
 import {stationSignals} from './shibuyaSignals.js';
 import {shibuyaAsphalt,shibuyaCrossings,shibuyaGuides,paintGuides} from './shibuyaCrossings.js';
 import {trafficRegion} from '../worlds/earth/streets/traffic/trafficRegions.js';
@@ -57,7 +59,9 @@ export function streetNetwork(frame){
     }
     return region;
   }
-  const key=(x,z)=>Math.round(x*20)+','+Math.round(z*20);
+  // Stabilize shared segment ends before snapping to the local grid.
+  const snapRoad=v=>Math.round(Math.round(v*1e6)/50000);
+  const key=(x,z)=>snapRoad(x)+','+snapRoad(z);
   function add(path,w,kind,tags,bridge){
     // Vector tiles can carry a reverse one-way as signed -1 or as a
     // sign-extended uint64. Keep its direction when building traffic lanes.
@@ -76,10 +80,12 @@ export function streetNetwork(frame){
     const region=drivable&&path.length?regionAt(path,country):undefined;
     const left=tags.driving_side==='left'||(tags.driving_side!=='right'&&!!region?.left);
     const freeway=tags.class==='motorway'&&!ramp;
-    const posted=String(tags.maxspeed||'').match(/^(\d{1,3})\s*(mph|km\/h)?$/i);
-    const speed=posted&&+posted[1]>0?+posted[1]*(posted[2]?.toLowerCase()==='mph'?.44704:1/3.6):Infinity;
+    const limit=postedSpeed(tags.maxspeed),speed=limit?limit/3.6:Infinity;
     const cruise=Math.min(speed,ramp?12:freeway?26:tags.class==='trunk'?19:w>=12?12:w>=10?9:6);
-    const road={oneway,lanes,ramp,kind,surface,division,drivable,reverse,left,region,freeway,cruise,
+    const road={oneway,lanes,forward:tags.forward||0,ramp,kind,surface,division,drivable,reverse,left,region,freeway,cruise,
+      limit,roadClass:tags.class,layer,surveyed:!!tags.lanes,
+      tunnel:tags.brunnel==='tunnel'||tags.tunnel==='yes'||tags.location==='underground',
+      bridge:tags.brunnel==='bridge'||!!tags.bridge&&tags.bridge!=='no',
       fast:tags.class==='motorway'||tags.class==='trunk'||ramp,
       noCycles:tags.bicycle==='no'||tags.bicycle==='private',
       noFreight:tags.hgv==='no'||tags.hgv==='private',noBus:/^(no|private)$/.test(tags.bus||tags.psv)||drivable&&(!region?.code||region.code==='US')&&offShuttleRoute(frame,path),
@@ -96,7 +102,7 @@ export function streetNetwork(frame){
       if(w<5)n.feet+=degree;
       else {
         n.count+=degree;
-        if(ramp||w>=13)n.noCrossing=true;
+        if(road.fast||w>=13)n.noCrossing=true;
         if(w>n.w){
           const [a,b]=path[i+1]||path[i-1]||path[i];
           const l=Math.hypot(a-x,b-z)||1;
@@ -106,7 +112,7 @@ export function streetNetwork(frame){
       }
     }
     const row={road,points,segments,joints};
-    if((w>=7||ramp)&&!bridge)roads.push(row);
+    if((w>=7||ramp||freeway)&&!bridge)roads.push(row);
     return row;
   }
   function finish(){
@@ -329,7 +335,37 @@ function crosswalk({x,z,w,ux,uz,markings,paint,tactile,crosswalk:pattern},band){
 
 // Paint is measured in metres. The caller folds these ribbons into the
 // same road patch as the asphalt, with a narrow margin for edge filtering.
-export function markings(strokes,band){
+// OSM orders turn lanes from the driver's left. The positive stripe
+// normal points left when travelling along the source polyline.
+function turnArrows(s,w,band){
+  const [x,z,a,b]=s,l=Math.hypot(a,b),{turns,reverse}=s.road;
+  if(!turns||!l||s.reserve||s.crossing||s.walks||s.stops||s.start||s.end!=null)return;
+  const step=28,offset=Math.round((s.distance-11)/step)*step+11-s.distance;
+  if(!(offset>=-l*.5&&offset<l*.5))return;
+  const sign=reverse?-1:1,u=sign*a/l,v=sign*b/l;
+  for(let j=0;j<turns.length;j++){
+    const codes=turns[j].split(';');
+    const left=codes.some(t=>t==='left'||t==='slight_left');
+    const right=codes.some(t=>t==='right'||t==='slight_right');
+    const straight=codes.includes('through');
+    if(!left&&!right&&!straight)continue;
+    const d=w*(.5-(j+.5)/turns.length);
+    const m=x+offset*a/l+d*v,r=z+offset*b/l-d*u;
+    function line(f,h,g,k){
+      const dx=(g-f)*u+(k-h)*v,dz=(g-f)*v-(k-h)*u;
+      const px=m+f*u+h*v,pz=r+f*v-h*u,t=.17/Math.hypot(dx,dz);
+      band(px,pz,px+dx,pz+dz,dz*t,-dx*t,dz*t,-dx*t,1);
+    }
+    line(-1.48,0,straight?1.28:0,0);
+    if(straight)for(const side of [-1,1])line(.54,.38*side,1.31,0);
+    for(const side of [-1,1])if(side===1?left:right){
+      line(-.12,0,.31,.39*side);line(.31,.39*side,.31,.92*side);
+      for(const t of [-1,1])line(.31+t*.31,.5*side,.31,.99*side);
+    }
+  }
+}
+
+export function markings(strokes,band,curb){
   const white=1,yellow=2;
   let paintedWalks=false;
   for(const [w,segments] of strokes){
@@ -341,9 +377,9 @@ export function markings(strokes,band){
         paintGuides(s.walks.guides,band);
         paintedWalks=true;
       }
-      if(w<5)continue;
+      if(w<5&&!s.road?.bikeDivider)continue;
       const [x,z,a,b]=s,road=s.road;
-      if(!road||s.deck||w<7&&!road.ramp||road.surface==='unpaved')continue;
+      if(!road||s.deck||w<7&&!road.ramp&&!road.freeway&&!road.bikeDivider||road.surface==='unpaved')continue;
       if(s.stops)for(const stop of s.stops){
         if(!stop.unpainted)stopPaint(stop,band);
       }
@@ -365,24 +401,58 @@ export function markings(strokes,band){
             (u+(r-u)*lo)*width,(v+(t-v)*lo)*width,(u+(r-u)*hi)*width,(v+(t-v)*hi)*width,color);
         });
       }
-      if(w>7||road.ramp)for(const sign of [-1,1])stripe(sign*(w/2-.32),white,.16);
+      if(road.bikeDivider){
+        const start=s.distance-l/2;
+        for(let d=Math.floor(start/4)*4;d<start+l;d+=4){
+          stripe(0,yellow,.11,Math.max(lo,(d-start)/l),Math.min(hi,(d+1.85-start)/l));
+          if(d%24!==0||d-start<1||start+l-d<1)continue;
+          // Paired chevrons, each on the right of its direction of travel.
+          for(const dir of [-1,1]){
+            const cx=x+(d-s.distance)*a/l-dir*nx*w*.25;
+            const cz=z+(d-s.distance)*b/l-dir*nz*w*.25;
+            for(const side of [-1,1]){
+              const dx=dir*a/l*.68+side*nx*.27,dz=dir*b/l*.68+side*nz*.27;
+              const tipX=cx+dir*a/l*.34,tipZ=cz+dir*b/l*.34;
+              band(tipX-dx,tipZ-dz,tipX,tipZ,dz*.16,-dx*.16,dz*.16,-dx*.16,white);
+            }
+          }
+        }
+        continue;
+      }
+      const reserve=s.reserve||0,usable=w-Math.abs(reserve),axis=-reserve*.5;
+      if(reserve){
+        const side=Math.sign(reserve),width=Math.abs(reserve)-.62;
+        stripe(side*(w*.5-width*.5-.15),6,width);
+        stripe(side*(w*.5-Math.abs(reserve)),white,.15);
+      }
+      if(w>7||road.ramp||road.freeway)for(const sign of [-1,1])
+        stripe(sign*(w/2-.32),edgeYellow(road,sign)?yellow:white,.16);
+      else if(w===7&&road.drivable){
+        // Separate the asphalt gutter from the travel surface. Use the same
+        // clipped mitres as the paint, including at T junctions.
+        for(const sign of [-1,1])stripe(sign*(w/2-.21),5,.19);
+      }
+      if(curb?.(s)){
+        // The bevel faces the road on both sides. Break at the same
+        // junction cutbacks as the paint. Leave tactile crossings clear.
+        for(const sign of [-1,1])stripe(sign*(w*.5+.09),sign<0?7:8,.38);
+      }
+      if(road.kind==='raceway')continue;
+      if(road.turns)turnArrows(s,w,band);
       const center=road.region?.whiteCenter?white:yellow;
+      const n=laneCount(road,w),split=centerLane(road,n);
+      const divider=split?usable*(split/n-.5)+axis:0;
       if(road.division==='double'){
-        for(const sign of [-1,1])stripe(sign*.17,center,.165);
-      }else if(road.division==='yellow')stripe(0,center,.2);
-      // Keep each direction's lanes on its side of the centreline. An
-      // odd two-way count alone doesn't tell us which side gets the extra.
-      const oneWay=road.division==='white';
-      const count=oneWay?road.lanes||Math.round(w/3.6):road.lanes;
-      const n=Math.min(Math.floor(w/2.65),count);
-      if(!oneWay&&(road.division==='none'||count%2||n%2||n<4))continue;
+        for(const sign of [-1,1])stripe(divider+sign*.17,center,.165);
+      }else if(road.division==='yellow')stripe(divider,center,.2);
+      if(road.division==='none'||!road.oneway&&(!Number.isInteger(split)||n<3))continue;
       const start=s.distance-l/2;
       for(let d=Math.floor(start/9)*9;d<start+l;d+=9){
         const from=Math.max(lo,(d-start)/l),to=Math.min(hi,(d+3-start)/l);
         if(to<=from)continue;
         for(let i=1;i<n;i++){
-          if(!oneWay&&i===n/2)continue;
-          stripe(w*(i/n-.5),white,.155,from,to);
+          if(i===split)continue;
+          stripe(axis+usable*(i/n-.5),white,.155,from,to);
         }
       }
     }

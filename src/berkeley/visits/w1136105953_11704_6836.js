@@ -221,6 +221,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       const u=x+a*2.28,v=ground(...world(u,z))-Y
       block(u,v+.23,z,.49,.48,.49,red)
       block(u,v+.5,z,.57,.082,.57,buff)
+      hit(u,z,.57,.57,v-.01,v+.541)
       for(let n=0;n<9;n++)block(u+rnd()*.39-.19,v+.57+rnd()*.12,z+rnd()*.39-.19,.11,.18,.12,pick(['#6c873c','#8f9952','#546a36']),PI*rnd())
     }
   }

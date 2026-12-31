@@ -347,10 +347,11 @@ export function apply(data,frame,key,i,j){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>115||Math.abs(z)>115)return false
       update()
+      if(Math.abs(z)<=.07&&Math.abs(x)>=1.1&&Math.abs(x)<=len/2)return true
       if(blocks.some(q=>Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.t/2))return true
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
-        if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<leafDepth/2)return true
+        if(Math.abs(X*C-Z*S)<=.55&&Math.abs(X*S+Z*C)<leafDepth/2)return true
       }
       return !inRoom(x,z)&&inShell(px,pz)
     },

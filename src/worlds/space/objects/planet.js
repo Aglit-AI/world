@@ -140,7 +140,7 @@ float winds(vec3 p){
 `;
 const bands={
   Jupiter:['#995948','#f9e1bd',54],Saturn:['#cd9a62','#ffeab9',66],
-  Neptune:['#1d449e','#68bcf6',24],Uranus:['#4abac3','#b7f8ec',16],Venus:['#c8874d','#ffebb5',12]
+  Neptune:['#1d449e','#68bcf6',24],Uranus:['#4abac3','#b7f8ec',16],Venus:['#c8874d','#ffebb5']
 };
 export function paint(mat,body,luminous,elevationMap){
   const shift=mat.userData.shift={value:0};
@@ -162,6 +162,20 @@ export function paint(mat,body,luminous,elevationMap){
     float low=1.-smoothstep(.27,.43,level+abs(slope)*.45);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.092,.095,.115)*(.7+.6*mottling),low*.68);
     diffuseColor.rgb+=vec3(.14,.13,.125)*smoothstep(.07,.24,abs(slope));`:''}`;
+  else if(body.id==='Venus')paint=`
+    // Shear the cloud deck around the polar axis in sphere coordinates
+    // so the wisps continue across the meridian and converge at the poles.
+    float shear=2.6*p.y*p.y+.85*(winds(p*3.)-.5);
+    float c=cos(shear),s=sin(shear);
+    vec3 q=p;
+    q.xz=mat2(c,s,-s,c)*p.xz;
+    float flow=winds(q*vec3(4.,9.,4.));
+    q.y+=.19*(flow-.5)+.035*(field(q*22.)-.5);
+    float veil=winds(q*vec3(7.,32.,7.));
+    float wisps=winds(q*vec3(25.,126.,25.));
+    float cloud=.42*flow+.4*veil+.18*wisps;
+    venusHeight=.62*flow+.31*veil+.07*wisps;
+    diffuseColor.rgb=mix(lowBand,highBand,smoothstep(.31,.69,cloud));`;
   else if(band)paint=`
     float lat=p.y+.065*(winds(p*vec3(6.,20.,6.))-.5);
     float stripe=.5+.28*sin(lat*${band[2]}.)+.09*cos(lat*153.)+.22*sin(lat*24.+1.);
@@ -195,6 +209,22 @@ export function paint(mat,body,luminous,elevationMap){
     if(band){
       shader.uniforms.lowBand={value:new T.Color(band[0])};
       shader.uniforms.highBand={value:new T.Color(band[1])};
+    }
+    if(body.id==='Venus'){
+      // Derive the cloud slope in view space. Normalize by globe radius
+      // so resizing the globe doesn't change the apparent relief.
+      shader.fragmentShader='float venusHeight;\n'+shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+        vec3 tx=cross(dy,normal),ty=cross(normal,dx);
+        float det=dot(dx,tx);
+        float scale=length(dx)/max(length(dFdx(normalize(planet))),1.e-8);
+        vec3 slope=(tx*dFdx(venusHeight)+ty*dFdy(venusHeight))*scale;
+        float facing=max(0.,dot(normal,normalize(vViewPosition)));
+        float haze=pow(1.-facing,2.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.85,.58),.65*haze);
+        normal=normalize(normal-.019*facing*sign(det)*slope/max(abs(det),1.e-20));`);
     }
     shader.vertexShader='varying vec3 planet;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplanet=position;');
     shader.fragmentShader=weather+(luminous?stellarPaint:'')+'varying vec3 planet; uniform float radialShift; uniform sampler2D reliefMap; uniform vec3 lowBand,highBand;\n'+shader.fragmentShader.replace(

@@ -1,5 +1,6 @@
 // Dulcisinfundo, © OpenStreetMap contributors w182516425. Table in a niche,
 // saffron and table settings per restaurant. Upper residence and work rooms inferred.
+import {bindVisitSlab} from '../terrain.js'
 import {mount} from '../tuscanVisit.js'
 import {G} from '../../core.js'
 const s=-.3721,c=Math.sqrt(1-s*s)
@@ -64,6 +65,11 @@ export function apply(data,frame,key,i,j){
   mount({cells:new Map([[0,{houses}]])},frame,site,layout,(T,root)=>draw(T,root,g))
   for(const h of houses)if(h.campusArt?.id===site.id&&h.campusArt.plans.length===1){
     h.levels=2
+    const drawElevation=h.campusArt.drawElevation
+    h.campusArt.drawElevation=(house,kit)=>{
+      g.group=kit.parent
+      return drawElevation(house,kit)
+    }
     adapt(h.campusArt,frame,g)
   }
 }
@@ -107,6 +113,8 @@ function adapt(art,frame,g){
   }
   art.interior=(h,kit)=>{
     base(h,{...kit,store:null})
+    g.ground=kit.ground
+    g.axes=[X,Z,c,-s]
     floor=kit.ground(art.door.x,art.door.z)+.05
     const house=h.doors.find(d=>Math.abs(local(d.x,d.z)[0]+7.165)<.1)
     if(house){
@@ -126,9 +134,32 @@ function adapt(art,frame,g){
     for(const [x,z] of doors)hit(x,z,2.4,.26,7.44+grade(x,z,g),4.4,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1+grade(f[0],f[1],g),1,'smooth')
+      // Coalesce consecutive full-width ramp rows only. A clipped row
+      // or stair opening must never gain additional support.
+      const ramps=[]
       slabs(k,(x,z,w,d)=>{
-        hit(x,z,w,d,y+grade(x,z,g),.24,'roof',x< -4&&x> -6?{stair:true,sampleTop:(u,v)=>oy+floor+y+grade(...local(u-offset.x,v-offset.z),g)}:{})
+        if(!g.delta){
+          hit(x,z,w,d,y,.24)
+          return
+        }
+        // Keep each contact within one planar section of the cross-slope.
+        let l=x-w/2
+        for(const r of [-6,-4,x+w/2]){
+          if(r<=l||r>x+w/2)continue
+          const mid=(l+r)/2
+          if(mid> -6&&mid< -4){
+            const prev=ramps[ramps.length-1]
+            if(prev&&prev.l===l&&prev.r===r&&Math.abs(prev.end-(z-d/2))<1e-8)prev.end=z+d/2
+            else ramps.push({l,r,start:z-d/2,end:z+d/2})
+          }else hit(mid,z,r-l,d,y+grade(mid,z,g),.24)
+          l=r
+        }
       })
+      for(const {l,r,start,end} of ramps){
+        const z=(start+end)/2,top=Math.max(grade(l,z,g),grade(r,z,g))
+        hit((l+r)/2,z,r-l,end-start,y+top,.24+top-Math.min(grade(l,z,g),grade(r,z,g)),'roof',
+          {stair:true,sampleTop:(u,v)=>oy+floor+y+grade(...local(u-offset.x,v-offset.z),g)})
+      }
     }
     for(const [lo,hi,x,z,len] of flights){
       const y=levels[lo][1],h=levels[hi][1]-levels[lo][1]
@@ -150,6 +181,15 @@ function slabs(k,add){
 function draw(T,root,g){
 
 
+  // Mask the uphill underlay only under the dining rooms and service wing.
+  // Bands stay inside the concave footprint and leave Via degli Innocenti intact.
+  if(g.axes){
+    const release=bindVisitSlab(g.ground,g.group,g.axes,[[-10.36,12.37,1.05,11.75],[-6.67,2.85,11.75,21.98]])
+    g.group.addEventListener('removed',function retire(){
+      release?.()
+      this.removeEventListener('removed',retire)
+    })
+  }
   let seed=425
   const parts=[],p=new T.Object3D()
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

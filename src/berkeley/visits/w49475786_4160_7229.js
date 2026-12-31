@@ -221,8 +221,9 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
         hit(x,z,run,d+.52,h,h+.197)
       }
     }
-    block(x,H+wallH+1.68,(a+b)/2,run,.22,b-a+.86,pick(old))
-    hit(x,(a+b)/2,run,b-a+.86,H+wallH+1.57,H+wallH+1.79)
+    const start=a===n?a-.43:center,end=b===s?b+.43:center
+    block(x,H+wallH+1.68,(start+end)/2,run,.22,end-start,pick(old))
+    hit(x,(start+end)/2,run,end-start,H+wallH+1.57,H+wallH+1.79)
   }
   for(const a of sides)block(a<0?left+.25:right-.25,H+wallH+.82,(n+s)/2,.51,1.64,s-n+1,stone[2])
   const front=s+.6

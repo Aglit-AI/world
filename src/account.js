@@ -1,8 +1,9 @@
 // Sign in with the Aglit account (Google or Apple). The game server owns the whole flow: it answers GET /auth/status, sends
 // the browser to Aglit's own login from /auth/login, and keeps the session in an http-only cookie. No token ever reaches
 // this page. Guest play needs none of this: it opens the journey kept in this browser.
+import { upperTag } from './net/playerHandle.js';
 import { GAME } from './worlds/dwamptopia/content/data.js';
-import { menuIcon } from './worldMenu.js';
+import { brandHeader, menuIcon } from './worldMenu.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from './creator/doc.js';
 import { G, emit, isUsableSave } from './core.js';
 
@@ -15,7 +16,7 @@ const PROVIDERS = {
   apple: '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"><path fill="#fff" d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>',
 };
 /** 'checking' until the server answers; then 'ready' (sign-in works), 'in' (signed in), or 'off' (no sign-in here). */
-export const account = { state: 'checking', registration: '', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
+export const account = { state: 'checking', nextChange: 0, registration: '', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
 export const isLocal = () => account.preview || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
 // A fresh public client can show the provider buttons without contacting
@@ -41,6 +42,7 @@ async function readStatus(tries) {
     if (r.status === 429 || r.status >= 500) throw Error('Account service busy');
     account.none = r.status === 403;
     const s = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
+    account.nextChange = s?.nextChange || 0;
     account.registration = s?.registration || '';
     account.preview = !!s && !s.available && s.preview === true;
     account.state = !s || !s.available ? 'off' : s.signedIn ? 'in' : 'ready';
@@ -97,20 +99,60 @@ function setAside() {
   ls.setItem(S + '.other', JSON.stringify({ v: 1, save: parsed(S), settings: parsed(S + '.settings') || {}, world: parsed(WORLD) }));
   for (const k of [S, S + '.bak', WORLD, WORLD_BAK, KEEP]) ls.removeItem(k);
 }
-async function press(b) {
-  if (b.dataset.account === 'register') {
-    const box = b.parentElement.querySelector('input[name=eligible]');
-    if (!box?.reportValidity()) return;
-    b.disabled = true;
-    try {
-      const r = await fetch('/auth/register', { method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eligible: account.registration }),
-        redirect: 'manual', signal: AbortSignal.timeout(8000) });
-      if (r.type === 'opaqueredirect' || r.status === 409) { location.reload(); return; }
-    } catch { /* Let the player retry without losing the title selection. */ }
-    b.disabled = false; b.textContent = t('title.failed','Could not create account. Try again');
-    return;
+export function renameNotice() {
+  if (account.nextChange > Date.now()) {
+    const date = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'short'}).format(account.nextChange);
+    return t('profile.nextChange','You can change your name or tag again on {date}.', {date});
   }
+  return t('profile.unique','Names are unique across World. Renaming releases your old name. Changing either field starts a 30-day wait for both.');
+}
+export async function updateHandle(main, tag, owner) {
+  tag = upperTag(tag);
+  if (owner && account.state === 'in' && account.who === owner) {
+    try {
+      const response = await fetch('/auth/profile', { method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-Journey-Owner':owner},
+        body:JSON.stringify({main,tag}), signal:AbortSignal.timeout(8000) });
+      const result = await response.json();
+      if (response.ok && result.who === owner && account.who === owner && result.name === main + '#' + tag) {
+        account.nextChange = result.nextChange || 0;
+        account.name = result.name;
+        G.sys.names?.shareName();
+        return '';
+      }
+      if (result.error === 'rename_cooldown' && account.who === owner) {
+        account.nextChange = result.nextChange;
+        return renameNotice();
+      }
+      if (result.error === 'handle_taken') return t('title.handleTaken','That name is taken. Choose another.');
+      if (response.status !== 401 && result.error !== 'account_changed')
+        return t('title.handleRetry','Could not save your name. Try again.');
+    } catch { return t('title.handleRetry','Could not save your name. Try again.'); }
+  }
+  return t('profile.expired','Sign in again to edit your profile.');
+}
+
+// The first Play saves the public handle under the verified provider identity.
+export async function saveHandle(fields) {
+  try {
+    const response = await fetch('/auth/register', { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eligible: account.registration, ...fields }),
+      redirect: 'manual', signal: AbortSignal.timeout(8000) });
+    if (response.type === 'opaqueredirect') return '';
+    const { error } = await response.json();
+    if (error === 'handle_taken') return t('title.handleTaken','That name is taken. Choose another.');
+    if (error === 'confirmation_required' || error === 'registration_expired') {
+      // A server restart can replace the one-time setup confirmation.
+      if (await check() === 'in') return '';
+      if (account.registration) return t('profile.retry','Session restored. Press Play again to confirm your name.');
+      return t('title.again','Sign in again to use your account.');
+    }
+  } catch { /* Keep the fields editable for a retry. */ }
+  return t('title.handleRetry','Could not save your name. Try again.');
+}
+
+async function press(b) {
   b.disabled = true;
   const own = b.dataset.account === 'own', move = own || b.dataset.account === 'move';
   const link = !own && account.canLink;
@@ -134,18 +176,38 @@ if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
 
 function providers(action) {
   if (account.state !== 'ready') return '';
-  if (account.registration) return '<div class="world-registration">' +
-    '<label><input type="checkbox" required name="eligible" value="yes"> ' + msg('title.eligible','I’m 13 or older, meet my local age requirement, have guardian permission if required and agree to the Terms.') + '</label>' +
-    '<button class="btn" data-account="register">' + msg('title.register','Create World account') + '</button> ' +
-    '<button class="btn" data-account="out">' + msg('common.cancel','Cancel') + '</button></div>';
+  if (account.registration) return '<span>' + msg('title.chooseHandle','Signed in. Choose your public name and tag, then press Play to save them.') +
+    '</span> <button type="button" data-account="out">' + msg('common.cancel','Cancel') + '</button>';
   const one = (id, name) => '<button class="btn sso ' + id + '" data-act="' + action + '" data-provider="' + id + '">' + PROVIDERS[id] + msg('title.provider','Sign in with {provider}',{provider:name}) + '</button>';
-  if (action === 'signin') {
-    const option = (id, name) => '<button class="btn sso ' + id + '" data-act="signin" data-provider="' + id +
-      '" aria-label="' + msg('title.provider','Sign in with {provider}',{provider:name}) + '">' + PROVIDERS[id] + name + '</button>';
-    return '<div class="title-signin" role="group" aria-label="' + msg('title.signIn','Sign in') + '"><span>' + msg('title.signIn','Sign in') + '</span>' +
-      option('google', 'Google') + option('apple', 'Apple') + '</div>';
-  }
   return one('google', 'Google') + one('apple', 'Apple');
+}
+
+export function chooseProvider() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'play-confirm';
+  dialog.setAttribute('aria-labelledby', 'login-heading');
+  dialog.innerHTML = '<header><h2 id="login-heading">' + msg('title.signIn','Sign in') +
+    '</h2><button type="button">' + msg('entry.back','Go back') + '</button></header>' +
+    '<div class="login-providers">' + providers('signin') + '</div>';
+  if (location.origin === 'https://world.dev.aglit.ai' && read('world.online')) {
+    const resume = document.createElement('button');
+    resume.type = 'button';
+    resume.className = 'btn';
+    resume.textContent = t('profile.resume','Continue with current Aglit session');
+    resume.dataset.provider = 'resume';
+    dialog.querySelector('.login-providers').prepend(resume);
+  }
+  brandHeader(dialog.querySelector('header'));
+  dialog.onkeydown = e => e.stopPropagation();
+  dialog.onclick = e => {
+    const button = e.target.closest('button');
+    if (button) dialog.close(button.dataset.provider || '');
+  };
+  return new Promise(resolve => {
+    dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue); };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 
 const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">' + msg('title.terms','Terms') + '</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">' + msg('title.privacy','Privacy') + '</a> · <a href="mailto:legal@aglit.ai">' + msg('title.report','Report a concern') + '</a></small>';
@@ -154,7 +216,7 @@ function playButtons(esc, saved) {
   const settingsButton = '<button class="btn" type="button" data-act="settings" aria-label="' + msg('menu.settings','Settings') + '">' +
       menuIcon('Settings', 'ic') + '</button>';
   if (account.state === 'in') {
-    const name = account.name.split('#')[0];
+    const name = account.name;
     return '<div class="title-welcome" role="status">' + (name ? msg('title.welcome','Welcome, {name}',{name}) : msg('title.back','Welcome back')) +
       '</div><button class="btn big gold" data-act="enter">' + msg('title.play','Play') + '</button>' +
       settingsButton + offer();
@@ -163,10 +225,18 @@ function playButtons(esc, saved) {
     account.again ? t('title.again','Sign in again to use your account.') : '';
   return '<button class="btn big gold" data-act="local">' + msg('title.play','Play') + '</button>' + settingsButton +
     (note ? '<small class="title-local">' + esc(note) + '</small>' : '') +
-    '<details class="login-options"><summary>' + msg('title.login','Have an account?') + ' <u>' + msg('title.signIn','Login') + '</u></summary>' +
-    (providers('signin') || '<small>' + (account.preview ? msg('title.preview','Login is disabled in this preview.') : msg('title.off','Sign-in is currently unavailable.')) + '</small>') +
-    (account.state === 'off' && !account.preview && !account.none ?
-      '<button class="btn title-retry" data-act="retryAccount">' + msg('title.retry','Retry sign-in') + '</button>' : '') + '</details>';
+    '<div class="login-options">' + loginOptions() + '</div>';
+}
+function loginOptions() {
+  if (account.state === 'checking') return '<small>' + msg('title.checking','Checking your account…') + '</small>';
+  if (account.state === 'off') {
+    if (account.preview) return '<small>' + msg('title.preview','Login is disabled in this preview.') + '</small>';
+    return '<small>' + msg('title.off','Sign-in is currently unavailable.') + '</small>' +
+      (account.none ? '' : '<button class="btn title-retry" data-act="retryAccount">' + msg('title.retry','Retry sign-in') + '</button>');
+  }
+  if (account.registration) return providers('signin');
+  return msg('title.login','Have an account?') + ' <button type="button" data-act="signin" aria-haspopup="dialog">' +
+    msg('title.signIn','Sign in') + '</button>';
 }
 
 // Keep the search and scroll position stable across routine game menu refreshes.
@@ -254,7 +324,7 @@ export async function deleteWorldAccount(owner, name) {
 
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {
-  if (provider !== 'google' && provider !== 'apple') return 'unavailable';
+  if (provider !== 'google' && provider !== 'apple' && provider !== 'resume') return 'unavailable';
   if (localGuest || (account.state !== 'ready' && account.state !== 'in')) await check();
   if (account.state === 'in') return 'in';
   if (account.state !== 'ready') return 'unavailable';
@@ -265,6 +335,10 @@ export async function signIn(provider) {
     const go = r.ok ? (await r.json()).go : '';
     if (typeof go !== 'string' || !go.startsWith('https://')) return 'unavailable';
     try { localStorage.setItem('world.online', '1'); } catch { /* session marker remains */ }
+    try {
+      const main = document.getElementById('tp-in')?.value;
+      if (G.mode === 'title' && main) sessionStorage.setItem('world.pendingName', main);
+    } catch { /* Storage is optional. */ }
     location.assign(go); return 'leaving';
   } catch { return 'unavailable'; }
 }

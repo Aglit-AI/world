@@ -24,7 +24,7 @@ function build({block,course,path,rubble,rand,pick}){
     course(-7.76,a*13.24,8.42,a*13.24,.72,2,.246,site.palette,.53)
     for(const x of [5.49,8.13])course(x,10.67*a,x,13.13*a,.62,2,.25)
     for(let k=0;k<3;k++)block(6.05+.86*k,a*9.35,.83,2.48,.125,-.011,0,'#d6c8b0')
-    for(let k=0;k<4;k++)block(6.01+k*.62,a*10.77,.611,.57,.23,.19,0,pick())
+    for(let k=0;k<4;k++)block(6.01+k*.62,a*10.77,.611,.57,.4,.02,0,pick())
     for(let k=0;k<6;k++)block(-6.36+rand()*2.2,(8.34+rand()*3.2)*a,.79,.46,.24,.036,rand()*.7,pick())
   }
   for(let n=0;n<4;n++){

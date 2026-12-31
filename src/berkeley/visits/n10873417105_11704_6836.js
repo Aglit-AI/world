@@ -292,6 +292,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       for(let n=0;n<3;n++){
         const z=a*(7.78+n*.14),y=ground(...world(x,z))-Y
         block(x,y+.075+n*.18,z,2,.23,.38,pick(stones))
+        hit(x,z,2,.38,y-.04+n*.18,y+.19+n*.18,0,{noGrip:false,masonry:true})
       }
     }
   }

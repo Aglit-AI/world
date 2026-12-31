@@ -264,7 +264,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     const color=x*x+y*y<12?mango:y<1+sin(j*.25)*1.74?pick(['#274a38','#396550','#1d4336']):y<2?'#719b93':'#374960'
     block(.285*x,H+4.94+.296*y,-6.641,.288,.303,.041,color)
   }
-  for(let j=0;j<13;j++)block(0,H+6.88,-6.45+j*1.43,W*2,.31,.23,ink)
+  for(let j=0;j<13;j++)block(0,H+6.8975,-6.45+j*1.43,W*2,.345,.23,ink)
   solidBox(0,-10.38,2*W+.53,7.49,H+3.28,.244,clay)
   solidBox(0,2.01,W*2+.86,18.45,H+7.07,.22,walnut)
   solidBox(0,12.56,W*2+.47,3.83,H+3.39,.24,wood)

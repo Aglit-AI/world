@@ -498,7 +498,7 @@ function visitor(edge,half,world,local,angle,rim){
         const y=support(x,z)
         return blocks.some(p=>p.y+p.h/2>y+.13&&p.y-p.h/2<y+1.85&&
           Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.t/2)||
-          Math.abs(z-track)<.043&&leaves.some(l=>Math.abs(x-slider(l.k,open))<span/4)
+          Math.abs(z-track)<.043&&leaves.some(l=>Math.abs(x-slider(l.k,open))<=span/4+1e-8)
       }
       let hit=false
       for(let i=0,j=rim.length-1;i<rim.length;j=i++){
@@ -602,13 +602,23 @@ function visitor(edge,half,world,local,angle,rim){
       for(const k of sides){
         const tilt=-k*Math.atan(slope)
         const length=Math.hypot(eave,peak-5.58)
-        const wing=new T.Mesh(unit,steel)
+        // Miter the ridge ends while retaining the square eave cuts.
+        function folded(depth){
+          const g=unit.clone(),p=g.attributes.position
+          for(let i=0;i<p.count;i++)if(k*p.getX(i)<0)
+            p.setX(i,p.getX(i)-k*slope*depth*p.getY(i)/length)
+          g.computeVertexNormals()
+          fixed.addEventListener('dispose',()=>g.dispose())
+          return g
+        }
+        const wing=new T.Mesh(folded(.2),steel)
         wing.rotation.z=tilt
         wing.scale.set(length,.2,5.6)
         wing.position.set(k*eave/2,(peak+5.58)/2+.1,2.95)
         root.add(wing)
+        const ribShape=folded(.15)
         for(const z of [.4,2.95,5.58]){
-          const rib=new T.Mesh(unit,steel)
+          const rib=new T.Mesh(ribShape,steel)
           rib.rotation.z=tilt
           rib.scale.set(length,.15,.095)
           rib.position.set(k*eave/2,(peak+5.58)/2-.078,z)

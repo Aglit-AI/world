@@ -122,7 +122,7 @@ export function frontage(b,paths){
   }
   return front;
 }
-export function storefront(b,{ground,box,put,quad,glassSheet,space,doorType}){
+export function storefront(b,{ground,box,put,quad,glassSheet,space,doorType,geoCoords}){
   const {a,c,nx,nz,l,yaw}=b.front;
   const y=ground(a,c),w=Math.min(l-.6,7.4),h=Math.min(3.45,b.eave-y-.56);
   if(h<2.45)return;
@@ -179,6 +179,19 @@ export function storefront(b,{ground,box,put,quad,glassSheet,space,doorType}){
       for(const s of [-1,1])piece(s*edge/3,(lo+hi)/2,.7,.07,hi-lo,.08,wood);
       if(space)space.glass(0,(lo+hi)/2,edge*2,hi-lo);
       else glassSheet(point(-edge,lo,.63),point(edge,lo,.63),hi-lo,.63);
+      // La Tienda on the Boedo sculpture walk. Recess the clothing rails
+      // into the outer lights, leaving a full pane clear through the shop.
+      if(geoCoords&&b.name==='La Tienda'&&edge>1.7&&hi-lo>1.2){
+        const [lat,lon]=geoCoords(a,c);
+        if(Math.hypot((lat+34.623505)*111100,(lon+58.416145)*91600)<45){
+          const span=edge*2/3-.16;
+          // The stock template starts .8 m off center at a .45 m sill.
+          const inset=(u,v,d)=>point(u+Math.sign(u)*(edge/3+.08-.8),lo+.05+v-.45,d-.57);
+          display('fashion',{seed,quad,point:inset,w:2*(span+1.06),h:hi-lo+1.2,
+            piece:(u,v,d,width,height,depth,color)=>
+              box(...inset(u,v,d),width,height,depth,yaw,color)});
+        }
+      }
     }
   }else if(b.theme.estimated){
     // Fitted bays keep their panes and moving leaves in the street batch.

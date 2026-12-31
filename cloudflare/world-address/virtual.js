@@ -25,7 +25,7 @@ export async function relayCities(request,env){
     if(regionId)location.region_id=regionId;
     const body={client_id:client,user_location:location,timestamp_micros:Math.min(now,at)*1000,
       consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
-      events:[{name:'game_city_visit',params:{game_city:label,session_id:start,engagement_time_msec:10000}}]};
+      events:[{name:'game_city_visit',params:{game_city:label,session_id:start}}]};
     // Each Measurement Protocol request has a single geography.
     await fetch('https://www.google-analytics.com/mp/collect?measurement_id=G-C81B1493P2&api_secret='+encodeURIComponent(env.WORLD_VIRTUAL_SECRET),
       {method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(4000)});

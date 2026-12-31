@@ -3,7 +3,7 @@ import {credit} from './artCredits.js';
 // https://dac.berkeley.edu/navigating-cal/buildings/anthony-hall
 // https://newspack-berkeleyside-cityside.s3.amazonaws.com/wp-content/uploads/2011/01/2011-01-06_LPC_ATT1_Pelican-Building_Landmark-Designation-Report.pdf#page=4
 import {surveyRoof} from '../worlds/earth/architecture/roofs/surveyRoof.js';
-import {box as solid} from '../climb/solids.js';
+import {box as solid,round} from '../climb/solids.js';
 
 const id='berkeley-pelican-capitals';
 export const anthonyWorks={
@@ -100,7 +100,7 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
           const at=(n,t)=>pt(a+r*Math.sin(n*Math.PI/8),t,d+r*Math.cos(n*Math.PI/8));
           quad(at(k,g),at(k+1,g),at(k+1,y),at(k,y),0xc9bda6);
         }
-        if(store&&offset){const [X,,Z]=pt(a,g,d);store.add(solid(X+offset.x,Z+offset.z,r,r,yaw,g+offset.y,y+offset.y,'wall'))}
+        if(store&&offset){const [X,,Z]=pt(a,g,d);store.add(round(X+offset.x,Z+offset.z,r,g+offset.y,y+offset.y,'wall'))}
       }
       bar(a,y,.98,.18,.2,2.16,cedar);
     }

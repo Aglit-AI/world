@@ -454,7 +454,7 @@ function center(ox,oz,pins,ring){
       if(blocks.some(q=>Math.abs(q.x-x)<q.w/2&&Math.abs(q.z-z)<q.d/2))return true
       for(const l of leaves){
         const u=x-l.x,v=z-l.z,c=Math.cos(l.yaw),s=Math.sin(l.yaw)
-        if(Math.abs(c*u-s*v)<(l.e.size??half)/2&&Math.abs(s*u+c*v)<.035)return true
+        if(Math.abs(c*u-s*v)<=(l.e.size??half)/2+1e-8&&Math.abs(s*u+c*v)<.035)return true
       }
       for(const e of entries){
         const [u,v]=e.uv(x,z)

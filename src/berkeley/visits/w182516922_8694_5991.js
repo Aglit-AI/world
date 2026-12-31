@@ -30,7 +30,7 @@ function layout({room,entry,block}){
 export function apply(data,frame,key,i,j){
   if(i!==8694||j!==5991)return
   const houses=new Set()
-  for(const cell of data.cells.values())for(const h of cell.houses)if(h.rim?.[0]?.length===4)houses.add(h)
+  for(const cell of data.cells.values())for(const h of cell.houses)if([4,6].includes(h.rim?.[0]?.length))houses.add(h)
   mount({cells:new Map([[0,{houses}]])},frame,site,layout,(T,root)=>draw(T,root))
   for(const h of houses)if(h.campusArt?.id===site.id&&h.campusArt.plans.length===1){
     h.levels=2

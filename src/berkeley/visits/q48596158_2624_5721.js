@@ -1,3 +1,4 @@
+import {apply as registerPlayfield} from './zzregrade_2624_5721.js'
 import {installLifts} from '../libraryLifts.js'
 import {addBench} from '../../benches.js'
 // Amazon Spheres, 2111 Seventh Avenue. Local X east, Z south, metres.
@@ -101,6 +102,8 @@ export function apply(data,frame,key,i,j){
         return true
       }
     }})
+  // Legacy visits run before numbered ones. Retry after installing the plaza.
+  if(typeof key==='function')registerPlayfield(data,frame,key,i,j)
 }
 
 // The 60 directed edges of an icosahedron give a chiral orbit. Intersect
@@ -263,7 +266,21 @@ function garden(T,parent,x,y,z,scale,outline,grade){
   })
   for(let i=0;i<footing.length;i++){
     const [a,b,c]=footing[i],[d,e,f]=footing[(i+1)%footing.length]
-    if(b.x< -20&&e.x< -20&&Math.abs((b.z+e.z)/2-5.9)<.6)continue
+    if(b.x< -20&&e.x< -20&&Math.abs((b.z+e.z)/2-5.9)<.6){
+      // Retain the curb outside the four-metre plaza ramp.
+      for(const [lo,hi,lip,end,other,inner] of [[a,b,c,d,e,f],[d,e,f,a,b,c]]){
+        const limit=hi.z<5.9?3.9:7.9
+        const t=(limit-hi.z)/(other.z-hi.z)
+        if(!(t>0&&t<1))continue
+        const foot=lo.clone().lerp(end,t),top=hi.clone().lerp(other,t)
+        // Clip the inset edge independently so its slope is preserved.
+        const fraction=(limit-lip.z)/(inner.z-lip.z)
+        const toe=lip.clone().lerp(inner,Math.max(0,Math.min(1,fraction)))
+        face(lo,hi,top,0x516269);face(lo,top,foot,0x516269)
+        face(hi,lip,toe,0x98a6a7);face(hi,toe,top,0x98a6a7)
+      }
+      continue
+    }
     face(a,b,e,0x516269);face(a,e,d,0x516269)
     face(b,c,f,0x98a6a7);face(b,f,e,0x98a6a7)
     face(V(-1,1,4),c.clone().setY(1),f.clone().setY(1),0x514431)
@@ -308,19 +325,65 @@ function garden(T,parent,x,y,z,scale,outline,grade){
       }
     }
   }
+  // Begonia sizemoreae: asymmetric scalloped blades, a pale ring around
+  // the dark centre and radiating veins on reddish petioles.
+  function begonia(p,r,phase){
+    for(let i=0;i<5;i++){
+      const a=phase+i*2.4,u=dir(a),v=dir(a+Math.PI/2)
+      const l=r*(.73+.19*Math.sin(i+phase)),hub=at(p,u,.32*l,.56*l)
+      face(p,hub,hub.clone().addScaledVector(v,.026*l),0x9d493d)
+      const leaf=(j,f)=>{
+        const t=j*tau/16,c=Math.cos(t),s=Math.sin(t)
+        const span=l*f*(j%2 ? .92:1)*(1+.19*s)
+        return at(hub,u,span*(.31*c+.19),span*(.08*c-.18*f))
+          .addScaledVector(v,span*.31*s)
+      }
+      for(let j=0;j<16;j++){
+        const a=leaf(j,.5),b=leaf(j+1,.5),c=leaf(j,.78),d=leaf(j+1,.78)
+        const e=leaf(j,1),f=leaf(j+1,1)
+        face(hub,a,b,j%2?0x344e32:0x436239)
+        face(a,b,c,0xa9bb87);face(b,d,c,0x9caf78)
+        face(c,d,e,0x30513b);face(e,d,f,0x365d3a)
+        if(j%2===0)face(hub,e,leaf(j+.24,.61).add(V(0,.003,0)),0xc5c993)
+      }
+    }
+  }
+  // Fronds arise in a rosette on the shaggy tongue fern and along a
+  // creeping rhizome on Shearer's felt fern.
+  function strap(p,r,phase,felt){
+    const axis=dir(phase)
+    for(let i=0;i<6;i++){
+      const a=phase+(felt?(i%2?1:-1)*1.45+.18*i:i*2.4),u=dir(a),v=dir(a+1.571)
+      const l=r*(.62+.32*Math.sin(i+phase)**2)
+      const root=felt?at(p,axis,(i-2.5)*.072*r,0):p
+      const widths=felt?[0,.014,.055,.07,.053,0]:[0,.085,.129,.148,.132,0]
+      for(const sign of [-1,1]){
+        let mid=root,edge=root
+        for(let j=1;j<=5;j++){
+          const t=j/5,b=at(root,u,l*t*(felt ? .53:.78),l*t*(1.27-(felt ? .47:.96)*t))
+          const q=at(b,v,sign*l*widths[j],-.023*l*Math.sin(t*Math.PI))
+          const hue=felt?(sign>0?0x758347:0x526732):(sign>0?0x4c904b:0x307049)
+          if(j>1)face(mid,edge,q,hue)
+          if(j<5)face(mid,q,b,hue)
+          if(!felt&&j<5)face(q,at(q,v,.016*l*sign,.027*l),q.clone().lerp(edge,.12),0xb49557)
+          mid=b;edge=q
+        }
+      }
+    }
+  }
   function simple(p,r,phase,type){
-    const silver=type==='brake',blue=type==='blue',ring=type==='begonia'
+    const silver=type==='brake',blue=type==='blue'
     for(let i=0;i<6;i++){
       const a=silver||blue?1.57+1.42*Math.sin(i*2.4+phase):phase+i*2.4
       const u=dir(a),v=dir(a+1.57),l=r*(.65+.29*Math.sin(i+phase))
-      const m=at(p,u,.43*l,.63*l),tip=at(p,u,.83*l,(ring ? .46:blue?-.04:.35)*l)
-      const w=l*(ring ? .3:silver ? .075:.13)
-      const color=ring?0x376044:blue?0x568d83:0x39734b
+      const m=at(p,u,.43*l,.63*l),tip=at(p,u,.83*l,(blue?-.04:.35)*l)
+      const w=l*(silver ? .075:.13)
+      const color=blue?0x568d83:0x39734b
       blade(p,m,tip,v,w,color,blue?0x376c68:0x254633)
-      if(ring||silver){
+      if(silver){
         const ridge=m.clone().add(V(0,.006,0))
-        const lo=p.clone().lerp(ridge,ring ? .54:.1),hi=ridge.clone().lerp(tip,ring ? .46:.98)
-        blade(lo,ridge,hi,v,w*(ring ? .64:.31),0xb3d7a3,0x86b48b)
+        const lo=p.clone().lerp(ridge,.1),hi=ridge.clone().lerp(tip,.98)
+        blade(lo,ridge,hi,v,w*.31,0xb3d7a3,0x86b48b)
       }
       if(blue||silver)for(const side of [-1,1])for(let j=0;j<(blue?3:1);j++){
         const t=.15+j*.23
@@ -332,11 +395,11 @@ function garden(T,parent,x,y,z,scale,outline,grade){
     ['Woodwardia orientalis',(p,r,a)=>pinnate(p,r,4,a,'chain')],
     ['Phlebodium aureum',(p,r,a)=>simple(p,r,a,'blue')],
     ['Pteris cretica',(p,r,a)=>simple(p,r,a,'brake')],
-    ['Begonia sizemoreae',(p,r,a)=>simple(p,r,a,'begonia')],
-    ['Elaphoglossum crinitum',(p,r,a)=>simple(p,r,a,'tongue')],
+    ['Begonia sizemoreae',begonia],
+    ['Elaphoglossum crinitum',(p,r,a)=>strap(p,r,a,false)],
     ['Blechnum brasiliense',(p,r,a)=>pinnate(p,r,6,a,'dwarf')],
     ['Blechnum chilense',(p,r,a)=>pinnate(p,r,6,a,'hard')],
-    ['Pyrrosia sheareri',(p,r,a)=>simple(p,r,a,'felt')],
+    ['Pyrrosia sheareri',(p,r,a)=>strap(p,r,a,true)],
     ['Dicksonia antarctica',treeFern],['Cyathea cooperi',treeFern],
     ['Pseudopanax ferox',lancewood],['Ficus rubiginosa',fig]
   ])
@@ -511,7 +574,7 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
   const pieces=[],obstacles=[],flights=[-10,-7,-4]
   const plans=levels.map((y,i)=>({building:id,id:'F'+(i+1),floorLabel:'F'+(i+1),stopName:names[i],y:y-1.1,
     rooms:[],footprints:[],doors:i?[]:[[-20.8,5.9,0,3.3]],estimated:true,partial:true,trainingEligible:false,
-    revision:5,mapOrigin:'generated-collision',links:[],windows:[],furniture:[],
+    revision:6,mapOrigin:'generated-collision',links:[],windows:[],furniture:[],
     source:'https://www.seattle.gov/dpd/AppDocs/GroupMeetings/DRProposal3015022AgendaID4369.pdf#page=15',
     features:i?[]:[{id:door.id,kind:'exit',name:'Amazon Spheres',x:-20.8,z:5.9,outdoors:true,publicEntry:true,to:[]}]}))
   function piece(x,z,w,d,y,h,color,hit='wall'){
@@ -611,6 +674,8 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     piece(u,v,.126,.126,4.957,.012,'#fff5ce',false)
   }
   const stops=()=>car?.stops()||[]
+  // Map the sloped approach separately from the horizontal deck.
+  plans[0].rooms.push({id:'plaza-ramp',name:'',kind:'hall',x:-26,z:3.9,w:5.2,d:4})
   const landing=-3.3,bank={id:id+'-core',xs:[-8],z:landing,dir:1,levels:plans.map(p=>p.id)}
   // Estimated finish and display treatment. Use the original selector,
   // physical car and gate timing. Only list the four mounted public stops.
@@ -840,11 +905,12 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
     mapAt(u,v,y){
       if(base==null)return
       const [x,z]=local(u,v),feet=y+ground(dx,dz)-base
-      if(!inside(x,z)||feet<.6||feet>19||x< -20.8)return
+      const approach=x>=-26&&x< -20.8&&Math.abs(z-5.9)<2&&Math.abs(feet-ramp(x,z))<.25
+      if(!approach&&(!inside(x,z)||feet<.6||feet>19||x< -20.8))return
       const ride=car?.ridingFrom(x,z)
       const inCar=well(x,z)
       if(inCar&&!ride&&car?.surface(x,z,undefined,feet-1.1)==null)return
-      const i=ride?Number(ride.id.slice(1))-1:levels.findLastIndex(h=>feet>=h-.5)
+      const i=approach?0:ride?Number(ride.id.slice(1))-1:levels.findLastIndex(h=>feet>=h-.5)
       if(i<0)return
       const inWC=i===0&&x> -6.5&&x< -3.1&&z> -6&&z<landing
       let space=names[i]
@@ -1082,7 +1148,7 @@ function conservatory(cx,cz,k,outline,id,publishGrade){
 
 
 // Amazon photo tour §5 and Tenji's Seattle series show two planted freshwater
-// habitats. Fish palette and shoaling motion are visual studies, not a census.
+// habitats. Stocking and plant positions are reconstructed from historical views.
 function details(T,root,lift,plans,island,long,basin,wallTank,contact,flights,guards){
   const V=(x,y,z)=>new T.Vector3(x,y,z),tau=2*Math.PI
   const fixed=[],clear=[],water=[],palette=new Map()
@@ -1160,25 +1226,57 @@ function details(T,root,lift,plans,island,long,basin,wallTank,contact,flights,gu
       beam(V(x-1.4,y-.30,v),V(x+1.4,y-.30,v),.16,.20)
     }
   }
-  // https://www.tenji.com/amazon/ — visual candidates only. Submerged
-  // rhizomes get narrow Java fern blades. Above the waterline use the
-  // thicker ovate leaves and long petioles of Anubias barteri.
-  function tankPlant(p,size){
-    const submerged=p.y<1.505
-    const species=submerged?'Microsorum pteropus':'Anubias barteri'
-    const narrow=species==='Microsorum pteropus'
-    for(let i=0;i<9;i++){
-      const a=i*2.4+p.x,l=size*(.55+.43*random())
+  // https://www.tenji.com/amazon/ — visual candidates, not survey records.
+  // Java fern grows along submerged wood. Anubias carries broad, leathery
+  // blades on long petioles. Bank ferns hang forward from the backing.
+  function tankPlant(p,size,bank=false){
+    const species=bank?'Nephrolepis exaltata':p.y<1.505?'Microsorum pteropus':'Anubias barteri'
+    const java=species==='Microsorum pteropus'
+    const phase=p.x*13+p.y*7
+    const axis=bank?V(1,0,0):V(Math.cos(phase),.15,Math.sin(phase))
+    const root=t=>p.clone().addScaledVector(axis,t*size)
+    if(!bank)stem(root(-.18),root(.18),.006,.004,0x58632b)
+    for(let i=0;i<(bank?5:9);i++){
+      const l=size*(.66+.34*random())
+      const a=bank?1.57+1.22*Math.sin(phase+2.4*i):phase+i*2.4
       const u=V(Math.cos(a),0,Math.sin(a)),v=V(-u.z,0,u.x)
-      const node=p.clone().addScaledVector(v,(i-4)*.009)
-      const mid=node.clone().addScaledVector(u,l*.4);mid.y+=l*.62
-      const tip=node.clone().addScaledVector(u,l*(narrow ? .62 : .84));tip.y+=l*(narrow ? .94 : .57)
-      const base=node.clone().lerp(mid,narrow ? .06 : .57)
-      triangle(fixed,node,base,base.clone().addScaledVector(v,.009),0x647b31)
+      const node=root((i-(bank?2:4))*.04)
+      if(bank){
+        const rachis=t=>node.clone().addScaledVector(u,l*t*.86).add(V(0,l*t*(1.13-(1.28+i*.19)*t),0))
+        let last=node
+        for(let j=1;j<=8;j++){
+          const t=j/8,b=rachis(t),w=l*.174*Math.sin(.4+2.64*t)
+          triangle(fixed,last,b,b.clone().addScaledVector(v,.004),0xa8bc58)
+          for(const sign of [-1,1]){
+            const end=b.clone().addScaledVector(v,sign*w).addScaledVector(u,l*.04)
+            const lower=last.clone().addScaledVector(v,sign*w*.84).lerp(end,.27)
+            quad(fixed,last,lower,end,b,(j+i)%3?0x40804a:0x82a942)
+          }
+          last=b
+        }
+        continue
+      }
+      const stalk=java ? .09:.41
+      const point=t=>node.clone().addScaledVector(u,l*t*(java ? .41+.16*Math.sin(i):.84))
+        .add(V(0,l*t*(java?1.21-.31*t:1.29-.82*t),0))
+      const base=point(stalk)
+      stem(node,base,.0026,.0018,0x769442)
+      const widths=java?[0,.048,.078,.062,.071,.04,0]:[0,.167,.211,.204,.158,.097,0]
       for(const sign of [-1,1]){
-        const edge=mid.clone().addScaledVector(v,sign*(narrow ? .074 : .205)*l)
-        triangle(fixed,base,mid,edge,narrow?0x598c3e:0x285735)
-        triangle(fixed,mid,tip,edge,narrow?0x7d9e41:0x3d7746)
+        let mid=base,edge=base
+        for(let j=1;j<=6;j++){
+          const b=point(stalk+(1-stalk)*j/6)
+          const side=b.clone().addScaledVector(v,sign*l*widths[j])
+          side.y+=l*widths[j]*(java?sign*.41*Math.sin(j*2+i):-.27)
+          const hue=java?(sign>0?0x86b64a:0x528a32):(sign>0?0x418244:0x205834)
+          if(j>1)triangle(fixed,mid,edge,side,hue)
+          if(j<6)triangle(fixed,mid,side,b,hue)
+          if(!java&&j>1&&j<6){
+            const vein=mid.clone().add(V(0,.001,0))
+            triangle(fixed,vein,vein.clone().addScaledVector(u,.003),side,0x81a956)
+          }
+          mid=b;edge=side
+        }
       }
     }
   }
@@ -1197,14 +1295,20 @@ function details(T,root,lift,plans,island,long,basin,wallTank,contact,flights,gu
     }
     for(let i=0;i<(free?12:19);i++){
       const a=i*2.4,r=.14+.24*random()
-      const foot=V(x+(free?r*Math.cos(a):(i-9)*.265),1.01,z+(free?r*Math.sin(a):-.145))
+      const foot=V(x+(free?r*Math.cos(a):(i-9)*.265),1.01,z+(free?r*Math.sin(a):-.17))
       const bend=foot.clone().add(V(.14*Math.cos(a),.2+.34*random(),.07*Math.sin(a)))
       const top=bend.clone().add(V(-.2*Math.sin(a),free ? .28+.67*random() : .22,.09*Math.cos(a)))
-      stem(foot,bend,.081,.06,0x513921);stem(bend,top,.064,.015,0x745338)
-      stem(bend,bend.clone().lerp(top,.68).add(V(.19,.05,0)),.033,.006,0x493426)
-      tankPlant(foot,.22);tankPlant(bend,.19)
-      if(free)tankPlant(top,.27)
-      else for(let m=0;m<9;m++)tankPlant(V(foot.x,1.55+m*.285,-1.01),.32+.18*random())
+      const radius=.024+.024*random()
+      stem(foot,bend,radius,.018,0x513921);stem(bend,top,.021,.006,0x745338)
+      stem(bend,bend.clone().lerp(top,.68).add(V(.19,.05,0)),.012,.003,0x493426)
+      const front=free?V(Math.cos(a),0,Math.sin(a)):V(0,0,1)
+      tankPlant(foot.clone().lerp(bend,.12).addScaledVector(front,radius),.23+.11*random())
+      tankPlant(bend.clone().addScaledVector(front,.018),.18+.09*random())
+      if(free)tankPlant(top,.29)
+      else for(let m=0;m<9;m++){
+        const base=V(foot.x+.14*(random()-.5),1.68+m*.285+.19*(random()-.5),-.997)
+        tankPlant(base,.41+.23*random(),true)
+      }
     }
   }
   // One pool of warm light from the suspended track. The rest of the
@@ -1222,81 +1326,112 @@ function details(T,root,lift,plans,island,long,basin,wallTank,contact,flights,gu
     root.add(mesh)
   }
 
-  // Instanced body batches with one shared forked-tail batch. Closed swimming
-  // paths keep the schools in front of the wood or around the central roots.
-  const body=[],tail=[]
-  const sections=[[-.061,.006],[-.028,.026],[.009,.032],[.044,.022],[.063,.003]]
-  const ring=(i,j)=>{
-    const [x,r]=sections[i],a=j*tau/10
-    return V(x,r*Math.sin(a),r*.48*Math.cos(a))
+  // Tank Tested, Aug 2021, https://www.youtube.com/watch?v=M07DA5vCPGU
+  // The wall display had both schools and discus. Island stocking inferred.
+  // Captive displays only. Dimensions in metres, +X points toward the snout.
+  const fishMat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
+  function batch(data,count){
+    const mesh=new T.InstancedMesh(geometry(data),fishMat,count)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.boundingSphere=new T.Sphere(V(-1,1.26,1.4),5.4)
+    root.add(mesh)
+    return mesh
   }
-  for(let i=0;i<4;i++)for(let j=0;j<10;j++)
-    quad(body,ring(i,j),ring(i,j+1),ring(i+1,j+1),ring(i+1,j),
-      j===0||j===4?0x6ddfea:j<5?0xb6a36a:0xfbdab0)
-  triangle(body,V(-.032,.018,0),V(-.023,.052,0),V(.012,.027,0),0xcf7542)
-  triangle(body,V(-.025,-.019,0),V(-.034,-.036,0),V(.011,-.025,0),0xe77a48)
-  for(const d of [-1,1]){
-    const eye=V(.038,.007,d*.013)
-    for(let i=0;i<6;i++){
-      const edge=j=>eye.clone().add(V(.006*Math.cos(j*tau/6),.006*Math.sin(j*tau/6),0))
-      triangle(body,eye,edge(i),edge(i+1),0x101719)
+  function shoal(name,count,profile){
+    const disc=name==='Symphysodon',red=name==='Petitella bleheri'
+    const body=[],tail=[]
+    // Independent cross sections. Paired stripe edges follow the curvature.
+    const point=([x,h,w,y],angle)=>V(x,y+h*Math.sin(angle),w*Math.cos(angle))
+    for(let i=0;i<profile.length-1;i++){
+      const a=profile[i],b=profile[i+1]
+      for(let j=0;j<24;j++){
+        const lo=j*tau/24,hi=(j+1)*tau/24
+        const band=Math.sin((lo+hi)/2)
+        let tint
+        if(disc){
+          const bar=i%2===1
+          tint=Math.abs(band)>.85?0xf79136:bar?0xa54a2d:0xffbc54
+          if(Math.abs(band)>.32&&(j+Math.round(1.3*Math.sin(i)))%3===0)tint=0x61dcd0
+        }else if(red){
+          tint=a[0]>=.009?0xf33129:band>.64?0x748f84:band<-.38?0xffefd9:0xbce1df
+        }else{
+          tint=band>.45?0x24466a:band>0?0x19efff:band<-.86?0xffdbb5:0xf02a33
+        }
+        quad(body,point(a,lo),point(a,hi),point(b,hi),point(b,lo),tint)
+      }
     }
-    triangle(tail,V(.006,0,0),V(-.038,d*.026,0),V(-.027,0,0),0xfb7742)
-  }
-  // Tank Tested (Aug 2021) identifies cardinal tetras and discus in
-  // the planted wall display. Stocking today and head counts unknown.
-  const cardinal=[],discus=[]
-  for(let i=0;i<4;i++)for(let j=0;j<10;j++){
-    const tint=j===0||j===4?0x00bdfc:j<5?0x44677e:0xe62826
-    quad(cardinal,ring(i,j),ring(i,j+1),ring(i+1,j+1),ring(i+1,j),tint)
-    const disc=(a,b)=>{
-      const p=ring(a,b)
-      return V(p.x,p.y*1.88,p.z*1.06)
+    // Eyes with iris, pupil and catchlight on both flanks.
+    const [ex,eh,ew,ey]=profile[profile.length-3],radius=disc ? .006:.00165
+    for(const side of [-1,1]){
+      for(const [r,offset,color] of [[1,0,disc?0xff4a1b:0xffdc87],[.65,.06,0x101524],[.19,.12,0xffffff]]){
+        const center=V(ex,ey+eh*.22,side*(ew+radius*offset))
+        if(r<.2)center.add(V(.23*radius,.24*radius,0))
+        const rim=j=>center.clone().add(V(r*radius*Math.cos(j*tau/10),r*radius*Math.sin(j*tau/10),0))
+        for(let j=0;j<10;j++)triangle(body,center,rim(j),rim(j+1),color)
+      }
+      if(disc){
+        // Long dorsal and anal skirts, paired trailing pelvic filaments.
+        for(let i=1;i<13;i++){
+          const fin=([x,h,,y],outer)=>V(x-(outer ? .009:0),y+side*(h*(outer?1.04:.88)+(outer ? .012:0)),0)
+          const a=profile[i],b=profile[i+1]
+          quad(body,fin(a,false),fin(b,false),fin(b,true),fin(a,true),i%3?0xe77332:0x4ccdc6)
+        }
+        triangle(body,V(.025,-.036,side*.006),V(.032,-.032,side*.006),V(-.017,-.077,side*.01),0xffab54)
+        quad(tail,V(.002,0,0),V(0,.01*side,0),V(-.031,.024*side,0),V(-.034,0,0),0xe8914b)
+      }else{
+        triangle(body,V(.006,-.001,side*.002),V(.008,0,side*.002),V(-.001,-.004,side*.005),0xa4bbb5)
+        // Rummy noses have black and white bands across both caudal lobes.
+        const edge=t=>V(-.006-.005*t,side*.0065*t,0)
+        for(let j=0;j<5;j++)triangle(tail,V(.0006,0,0),edge(j/5),edge((j+1)/5),
+          red?(j%2?0xf6ffff:0x17222a):0x9aadae)
+      }
     }
-    quad(discus,disc(i,j),disc(i,j+1),disc(i+1,j+1),disc(i+1,j),i%2?0xf1a441:0xaf6931)
-  }
-  for(const d of [-1,1]){
-    for(const data of [cardinal,discus]){
-      triangle(data,V(.029,.006,d*.016),V(.044,.013,d*.016),V(.043,.001,d*.016),0x11151a)
-      triangle(data,V(-.035,.019,0),V(-.026,.059,0),V(.01,.026,0),0x87abaa)
+    if(!disc){
+      triangle(body,V(-.007,.003,0),V(-.004,.009,0),V(.003,.004,0),0x8ca8b1)
+      triangle(body,V(-.011,-.002,0),V(-.009,-.006,0),V(.001,-.004,0),0xb0c9c9)
     }
+    return {body:batch(body,count),tail:batch(tail,count),joint:profile[0][0],disc,red}
   }
-  const count=38,fishMat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
-  const fish=new T.InstancedMesh(geometry(body),fishMat,16)
-  const fins=new T.InstancedMesh(geometry(tail),fishMat.clone(),count)
-  const school=new T.InstancedMesh(geometry(cardinal),fishMat.clone(),20)
-  const pair=new T.InstancedMesh(geometry(discus),fishMat.clone(),2)
-  const pose=new T.Object3D()
-  for(const m of [fish,fins,school,pair]){
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    m.boundingSphere=new T.Sphere(V(-1,1.26,1.4),5.4)
-    root.add(m)
-    for(let i=0;i<m.count;i++)m.setColorAt(i,new T.Color(i%3===0?0x99dfff:i%3===1?0xffbc91:0xfff8ea))
-  }
+  const cardinal=shoal('Paracheirodon axelrodi',12,[
+    [-.018,.0014,.0007,0],[-.011,.0024,.0014,0],[0,.005,.003,0],
+    [.01,.0044,.0028,0],[.015,.0028,.0017,0],[.018,0,0,.0004]])
+  const rummy=shoal('Petitella bleheri',24,[
+    [-.021,.0016,.001,0],[-.012,.0026,.0014,0],[.001,.0045,.0029,0],
+    [.009,.0043,.0026,0],[.013,.0039,.0024,0],[.018,.0022,.0015,0],[.021,0,0,0]])
+  const discus=shoal('Symphysodon',2,Array.from({length:19},(_,i)=>{
+    const x=(i-9)/9,h=Math.sqrt(1-x*x)
+    return [x*.072,.066*h+(i===0 ? .009:0),.016*h,.003*x]
+  }))
+  const schools=[cardinal,rummy,discus],pose=new T.Object3D()
   let clock=0
   function swim(){
-    for(let i=0;i<count;i++){
-      const round=i<16,t=clock*(round ? .31 : .135)+i*2.4
-      const a=t+.13*Math.sin(2*t+i),s=Math.sin(a),c=Math.cos(a)
-      const r=.71+.033*(i%5),w=round?r:i>=36?1.8:2.41,d=round?r:.072
-      const x=(round?basin[0]:wallTank[0])+w*c
-      const z=(round?basin[1]:wallTank[1]+.068-.11*c*c)+d*s
-      const y=1.114+(i%6)*.055+.031*Math.sin(t*3.7+i)
-      const yaw=Math.atan2(-d*c-(round?0:.22*c*s),-w*s),scale=round ? .71+.09*(i%5) : i>=36 ? 1.08 : .34+.024*(i%5)
-      pose.scale.setScalar(scale)
-      pose.position.set(x,y,z)
-      pose.rotation.y=yaw+.05*Math.sin(clock*13+i)
-      pose.updateMatrix()
-      if(round)fish.setMatrixAt(i,pose.matrix)
-      else if(i<36)school.setMatrixAt(i-16,pose.matrix)
-      else pair.setMatrixAt(i-36,pose.matrix)
-      pose.position.x-=.06*scale*Math.cos(pose.rotation.y)
-      pose.position.z+=.06*scale*Math.sin(pose.rotation.y)
-      pose.rotation.y+=.44*Math.sin(clock*13+i-.7)
-      pose.updateMatrix();fins.setMatrixAt(i,pose.matrix)
+    for(const group of schools){
+      const {body,tail,joint,disc,red}=group
+      for(let i=0;i<body.count;i++){
+        const round=red&&i<16,k=round?i:red?i-16:i
+        const speed=disc ? .058:round ? .245:red ? .102:.088
+        const t=clock*speed+(disc?k*.26:round?(k%8)*.17+Math.floor(k/8)*Math.PI:k*.091+(red?Math.PI:0))
+        const a=t+.045*Math.sin(3*t+i),s=Math.sin(a),c=Math.cos(a)
+        const w=round ? .73+.031*(k%5):disc?1.85:2.39,d=round?w:disc ? .042:.053
+        const x=(round?basin[0]:wallTank[0])+w*c
+        const z=(round?basin[1]:wallTank[1]+.134-.108*c*c)+d*s
+        const y=(disc?1.2+k*.152:red?1.16:1.32)+(disc?0:(k%4)*.032)+.017*Math.sin(4*t+i)
+        const yaw=Math.atan2(-d*c-(round?0:.216*c*s),-w*s)
+        const beat=clock*(disc?5:round?21:18)+i
+        const scale=(disc ? .91:1.04)+.04*(i%5)
+        pose.scale.setScalar(scale)
+        pose.position.set(x,y,z)
+        pose.rotation.y=yaw+.04*Math.sin(beat)
+        pose.updateMatrix()
+        body.setMatrixAt(i,pose.matrix)
+        pose.position.x+=joint*scale*Math.cos(pose.rotation.y)
+        pose.position.z-=joint*scale*Math.sin(pose.rotation.y)
+        pose.rotation.y+=(disc ? .26:.48)*Math.sin(beat-.7)
+        pose.updateMatrix()
+        tail.setMatrixAt(i,pose.matrix)
+      }
+      body.instanceMatrix.needsUpdate=tail.instanceMatrix.needsUpdate=true
     }
-    fish.instanceMatrix.needsUpdate=fins.instanceMatrix.needsUpdate=true
-    school.instanceMatrix.needsUpdate=pair.instanceMatrix.needsUpdate=true
   }
   swim()
 

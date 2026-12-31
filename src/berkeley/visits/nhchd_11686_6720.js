@@ -347,7 +347,7 @@ function museum(world,local,angle,c,s,front,left,right){
       const [x,z]=local(X,Z),y=feet()
       if(x<left-.2||x>right+.2||z>1||z< -depth-.3)return false
       if(Math.hypot(x-cx,z-cz)<r)return true
-      return blocks.some(p=>intersects(p,y)&&contains(p,x,z))||y<2.7&&leaves.some(p=>contains(p,x,z))
+      return blocks.some(p=>intersects(p,y)&&contains(p,x,z))||y<2.7&&leaves.some(p=>Math.abs(x-p.x)<=p.w/2+1e-8&&Math.abs(z-p.z)<p.d/2)
     },
     walkAt(X,Z){
       if(floor==null)return

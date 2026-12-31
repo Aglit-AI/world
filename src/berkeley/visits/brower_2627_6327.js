@@ -415,7 +415,7 @@ function brower(world,local,angle,front,host,left,right){
         if(crown>H)put(x-pitch/2,.28,(H+crown)/2,.29,crown-H,.74,concrete)
         put(x,.82,crown+.22,.13,.48,2.03,silver)
       }
-      for(let j=0;j<6;j++)put((left+right)/2,.27+.29*j,crown+.52,w,.11,.13,silver)
+      for(let j=0;j<6;j++)put((left+right)/2,.27+.29*j,crown+.52,w,.12,.13,silver)
       for(const [a,b] of [[-18.7,-1.52],[1.52,1.85]])put((a+b)/2,-1.075,-.43,b-a,.86,2.15,concrete)
       for(const [n,f] of [[0,.41],[.41,2.15]]){
         const h=floor==null?(n===0?-.14:0):entryHeight(0,-n)-floor

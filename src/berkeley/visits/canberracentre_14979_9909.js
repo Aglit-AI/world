@@ -48,7 +48,7 @@ function cityWalk({x,z},ground,{box,tri,quad,parent},store,offset){
     part(a,(bottom+7.23)/2,1.86,.74,7.23-bottom,.66,dark)
     if(store&&offset)store.add(solid(u+offset.x,v+offset.z,.37,.33,yaw,
       y+offset.y+bottom,y+offset.y+7.23,'wall'))
-    part(a,7.17,1.09,.74,.55,1.58,dark)
+    part(a,7.2325,1.09,.74,.675,1.58,dark)
     part(side*5.37,5.66,1.77,.09,2.71,.11,silver)
     // Pale folded rake and a darker inner reveal, returning to the shell.
     for(const [lo,hi,d,color] of [[0,.18,2.23,edge],[-.09,0,2.21,iron]]){
@@ -68,11 +68,13 @@ function cityWalk({x,z},ground,{box,tri,quad,parent},store,offset){
   // Independent transparent upper lights and clerestory. No pane or
   // contact across the pedestrian opening. Spacing is an artistic fit.
   const crest=a=>10.63-Math.abs(a)*3.33/6.2
+  // End above the posts before the rake crosses the sill.
+  const bay=k=>Math.abs(k)===6?Math.sign(k)*5.83:k*1.01
   for(let k=-6;k<=6;k++){
-    const a=k*1.01,t=crest(a)
+    const a=bay(k),t=crest(a)
     part(a,(7.46+t)/2,2.04,.065,t-7.46,.095,iron)
     if(k<6){
-      const b=a+1.01
+      const b=bay(k+1)
       pane.pane(p(a,7.46,2),p(b,7.46,2),p(b,crest(b),2),p(a,t,2))
     }
     if(Math.abs(k)<=5)part(a,5.55,1.86,.065,2.34,.12,iron)

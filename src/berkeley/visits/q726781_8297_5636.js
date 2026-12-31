@@ -351,7 +351,7 @@ function museum(world,local,rim){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>8||z>2||z< -102)return false
       update()
-      return moving.some(p=>contains(p,x,z))||groundBlocks.some(p=>contains(p,x,z))
+      return moving.some(p=>Math.abs(x-p.x)<=p.w/2+1e-9&&Math.abs(z-p.z)<p.t/2)||groundBlocks.some(p=>contains(p,x,z))
     },
     walkAt(px,pz){
       if(floor==null)return

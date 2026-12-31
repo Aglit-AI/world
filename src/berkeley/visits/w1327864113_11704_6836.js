@@ -174,6 +174,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(const sign of sides){
     block(sign*5.75,-1.1,0,.5,4.5,40,joint)
     hit(sign*5.75,0,.5,40,-4,1.15)
+    hit(sign*5.75,0,.06,40,1.15,2.066)
     for(let j=0;j<40;j++){
       block(sign*5.75,1.17,j-19.5,.56,.15,.983,pick())
       for(let n=0;n<4;n++)block(sign*5.5,.14+n*.28,j-19.5,.08,.262,.973,pick(old))

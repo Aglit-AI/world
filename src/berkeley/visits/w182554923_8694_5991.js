@@ -185,7 +185,17 @@ function draw(T,root,slope){
       span(j,end,11.03-g/2,.55+Math.abs(g),.41,cream)
       span(j,end,10.96-g,.24,.89,wood)
     }
-    for(let j=0;j<L;j+=.37)span(j,j+.33,11.16-grade(at(j+.165,0)[0],slope),.12,1,pick(tile))
+    // Keep the 5 mm seam allowance inside the ends and consume every seeded tint.
+    for(let j=0;j<L;j+=.37){
+      const start=Math.max(j,.0025),end=Math.min(j+.33,L-.0025),tint=pick(tile)
+      if(end<=start)continue
+      // The timber follows the grade in half-metre sections.
+      const mid=(start+end)/2,beam=Math.floor(mid*2)/2
+      const top=11.22-grade(at(mid,0)[0],slope)
+      const bearing=11.07-grade(at((beam+Math.min(beam+.5,L))/2,0)[0],slope)
+      const bottom=Math.min(top-.12,bearing)
+      span(start,end,(top+bottom)/2,top-bottom,1,tint)
+    }
     const segments=i===12?[0,4.5,8.95,11.54,15.54,18.54,22.54,26.4,30,33.04,37.04,L]:Array.from({length:Math.ceil(L/4.45)+1},(_,j)=>j*L/Math.ceil(L/4.45))
     for(let b=1;b<segments.length;b++){
       const left=segments[b-1],right=segments[b],mid=(left+right)/2

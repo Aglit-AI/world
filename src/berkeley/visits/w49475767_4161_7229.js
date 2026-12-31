@@ -75,7 +75,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
   const pick=()=>stone[Math.floor(rand()*stone.length)]
   function floor(x,z,w,d,h,t){
     slab(x,h/2-.54,z,w,h+1.08,d,t)
-    hit(x,z,w,d,-1,h,'roof')
+    hit(x,z,w,d,-1,h+.013,'roof')
   }
   const H=height,ink='#645849',edge='#92836b'
   function face(cx,cz,side){

@@ -45,7 +45,9 @@ export function apply(data,frame,key,i,j){
       shell=h
     }
   }
-  if(!shell||shell.height!==5)return
+  if(!shell)return
+  // Retain the original entrance datum on the estimated four-storey host.
+  if(shell.height!==5&&!(shell.unknown&&shell.estimate===4&&shell.height===13.65&&!shell.lift))return
   const [x,z]=shell.rim[0][79],[u,v]=shell.rim[0][80]
   const L=Math.hypot(u-x,v-z),dx=(u-x)/L,dz=(v-z)/L,yaw=-Math.atan2(dz,dx)
   // Project the mapped corridor / pedestrian join onto the original wall.
@@ -58,7 +60,7 @@ export function apply(data,frame,key,i,j){
   // No shell substitution: district still owns the walls, shops and doors.
   owner.sites.push({id,x:px,z:pz,kind:'monument',draw(site,ground,{box,quad},store,offset){
     if(reserved(shell))return
-    const base=ground(shell.x,shell.z),top=base+shell.height
+    const base=ground(shell.x,shell.z),top=(shell.height===5?base:ground(px,pz))+5
     const sill=Math.max(...[-4,0,4].map(s=>ground(...point(portal+s,2))))+3.05
     if(!Number.isFinite(sill+top)||top-sill<1.05)return
     const beam=(s,y,w,h,depth,d,color,role)=>{
@@ -92,7 +94,7 @@ export function apply(data,frame,key,i,j){
     for(let j=0;j<6;j++){
       const w=2*half/6,s=portal-half+(j+.5)*w
       beam(s,top-height/2,w-.04,height-.08,.10,.18,j%2?'#567989':'#476778','pane')
-      beam(s-w/2,top-height/2,.065,height,.12,.26,charcoal)
+      if(j>0)beam(s-w/2,top-height/2,.065,height,.12,.26,charcoal)
     }
     for(const s of [portal-half,portal+half])beam(s,top-height/2,.22,height,.42,.26,charcoal)
     beam(portal,top-.09,2*half,.16,.38,.24,charcoal)

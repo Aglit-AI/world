@@ -42,10 +42,11 @@ if(guestQA){
   }
 }
 // Mark an isolated hosted guest as read only without enabling live reload.
-// The loopback Dev server alone offers the preview watcher.
+// Keep pinned captures and isolated hosted guests on their original build.
 if(guestQA)globalThis.worldPreview={revision:0,guestQA:true,economyQA};
-if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')){
-  if(!guestQA)globalThis.worldPreview={revision:0};
+const sharedPreview=location.origin==='https://world.dev.aglit.ai'&&!guestQA&&!sessionQuery.has('qaVersion');
+if((sharedPreview||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&document.getElementById('dev-version')){
+  if(!guestQA)globalThis.worldPreview={revision:0,sharedPreview};
   if(!sessionQuery.has('qaVersion'))
     import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
   else if(sessionQuery.get('dev')==='1')
@@ -331,6 +332,7 @@ const draw = dt => {
     // stage.render returns true only after a normal draw, never on a skipped frame.
     ui.releaseArrivalChart?.();
     G.sys.real?.tours?.capture();
+    if (G.mode === 'play') globalThis.worldPreview?.agentFrame?.(canvas);
   }
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */
@@ -955,7 +957,14 @@ async function boot(hot) {
 
 // The host may offer the state of the page it just replaced; without a host this boots at once.
 const hot = window.claude && window.claude.hot;
-if (hot && typeof hot.ready === 'function') {
+if (!guestQA && window===window.top && location.search==='?studio=outfits' &&
+    ['https://world.dev.aglit.ai','http://localhost:8801'].includes(location.origin)) {
+  import('./wardrobe/studio.js').catch(error=>{
+    console.error(error);
+    const label=document.getElementById('boot-label');
+    if(label)label.textContent='Could not open the wardrobe. Check WebGL and reload.';
+  });
+} else if (hot && typeof hot.ready === 'function') {
   let begun = false;
   const begin = (d) => { if (!begun) { begun = true; boot(d || hot.data); } };
   try { hot.ready(begin); } catch (err) { begin(null); }

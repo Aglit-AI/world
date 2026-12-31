@@ -1,7 +1,7 @@
 // © OpenStreetMap contributors way 219879670. Hotel gallery egm refs 2/6/16/20.
 // Name, assignment, two-storey arrangement and private spaces inferred.
 const id='w219879670',name='El Gran Maya · Casa de la Higuera',owner=4161,lat=20.680233025,lon=-88.567534225,angle=-0.0915
-const W=7.38,D=4.71,axis=-W/2,H=.44,rise=3.49,entry=2.02,round=false,high=10.67,F=D-1.74,R=-D+2.15
+const W=7.38,D=4.71,axis=-W/2,H=.44,rise=3.49,entry=2.02,round=false,high=10.95,F=D-1.74,R=-D+2.15
 const anchors=[[-W,-D],[W,-D],[W,D],[-W,D]]
 const layout=[0,1].map(f=>{
   const rooms=[],doors=[[-.05,D+1.06,6.21,0]]

@@ -228,7 +228,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   for(let j=0;j<8;j++)block(0,H+3.39,-4.89+j*1.38,2*W,.225,.217,wood)
   solidBox(0,0,2*W+.78,2*D+.83,H+3.56,.245,white)
-  for(let j=0;j<9;j++)block(0,H+3.86+j*.061,0,2*W+.8-j*.87,.091,2*D+.84-j*.97,j%2?red:clay)
+  for(let j=0;j<9;j++)block(0,H+3.7365+j*.061,0,2*W+.8-j*.87,.091,2*D+.84-j*.97,j%2?red:clay)
   stairs(0,0,0,6.76,D,2.55,ground(...world(0,6.76))-Y,H,3)
   path([[-1.29,6.76],[1.29,6.76],[1.29,11.23],[-1.29,11.23]])
   path([[1.25,9.32],[12.44,9.32],[12.44,11.23],[1.25,11.23]])

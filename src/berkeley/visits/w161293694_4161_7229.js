@@ -65,7 +65,8 @@ export function apply(data,frame,key,i,j){
   if(!host)return
   const {h,cell}=host,state={}
   const [dx,dz]=world(-6.17,-11.56)
-  const door={id:id+'-main',x:dx,z:dz,normal:-angle-Math.PI/2,width:entry,length:7,primary:true}
+  const [sx,sz]=world(west,-11.56)
+  const door={id:id+'-main',x:sx,z:sz,normal:-angle-Math.PI/2,width:entry,length:7,primary:true}
   const plans=layout.map(([code,floorLabel,y,rooms,doors],idx)=>({
     id:code,y,floorLabel,revision:1,building:id,doors,windows:[],footprints:[],furniture:[],features:[],links:[],
     rooms:rooms.map(([name,x,z,w,d],n)=>({name,x,z,w,d,kind:'hall',id:code+n,
@@ -108,7 +109,7 @@ export function apply(data,frame,key,i,j){
       splitContact:()=>true,wall(){},drawElevation(){return true},blockedAt:()=>false,
       roof(b){if(Array.isArray(b.faces))b.faces.length=0
         return {clipped:true,height:()=>b.base-8,contactBounds:{underside:b.base-8.1,top:b.base-8}}},
-      interior(b,{ground}){b.doors.push({...door,y:ground(dx,dz)})}
+      interior(b,{ground}){b.doors.push({...door,y:ground(dx,dz)+H})}
     }})
   cell.sites.push({...handmade,kind:'monument',id,x:X,z:Z,k,world,local,state,draw})
   const clear=(a,b)=>{

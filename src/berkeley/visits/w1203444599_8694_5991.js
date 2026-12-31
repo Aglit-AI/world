@@ -34,7 +34,7 @@ export function apply(data,frame,key,i,j){
     art.walkAt=(u,v)=>{
       if(!street)return
       const [x,z]=local(u,v)
-      if(Math.abs(x)<=r&&Math.abs(z)<=half)return street(x,z)
+      if(Math.abs(x)<=r&&Math.abs(z)<=half+1e-7)return street(x,z)
     }
     art.mapAt=(u,v,y)=>street&&plan(u,v,y-(art.walkAt(u,v)??street(0,half))+street(0,half))
     art.interior=(host,kit)=>{

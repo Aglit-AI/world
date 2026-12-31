@@ -24,7 +24,8 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     B(0,h/2,0,w,h-.16,d,c);
     B(0,h-.065,0,w*1.13,.13,d*1.13,c);
     B(0,h-.16,0,w*1.04,.065,d*1.04,slate);
-    contact(0,0,w*1.16,d*1.16,h);
+    const footprint=(id==='hibernia-christ-king'||id==='hibernia-mathew'||id==='hibernia-gray'||id==='hibernia-grattan'||id==='hibernia-countess'||id==='hibernia-ohiggins'||id==='hibernia-parnell')?1.2:1.16;
+    contact(0,0,w*footprint,d*footprint,h);
   }
   // Stacked elliptical sections [height, width and depth radii, lateral and forward drift].
   function carve(rows,c,n=12){
@@ -208,7 +209,26 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       B(0,1.99,0,2.02,.28,2.02,stone);
       D(0,0,2.13,3.37,1.03,stone,.67,4);
       D(0,0,5.5,.3,.67,light,0,4);
-      post(0,0,1.88,5.8);
+      // Trace the exposed foot of the tapered granite on the sloping pier.
+      if(store){
+        const rim=Array.from({length:11},(_,i)=>{
+          const a=i*Tau/11,u=S(a),v=C(a);
+          let r=2.12;
+          for(let j=0;j<4;j++){
+            const rise=Math.min(1.08,Math.max(0,grade(r*u,r*v)+.17));
+            r=2.12-.91*rise/1.08;
+          }
+          return [r*u,r*v];
+        });
+        for(let i=0;i<11;i++){
+          const [a,b]=rim[i],[d,e]=rim[(i+1)%11];
+          const t=Math.atan2(b-e,d-a);
+          contact((a+d)/2-.16*S(t),(b+e)/2-.16*C(t),Math.hypot(d-a,e-b),.32,.91,t);
+        }
+        post(0,0,1.76,.91);
+        contact(0,0,2.13,2.13,2.13,0,.875);
+        post(0,0,1.03,5.8,2.13);
+      }
       break;
     }
     case 'hibernia-mothership':{
@@ -359,13 +379,13 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       at(0,-.19);
       carve([[2.41,.41,.18],[3.1,.27,.19,-.07],[4.04,.34,.16],[4.16,.16,.12]],bronze);
       at();
-      figure(2.39,1.18,bronze,[[[-.26,1.22,.06],[-.075,1.31,.236]],[[.29,1.14,0],[.21,.91,.13]]],{style:'curl',lean:.055});
+      figure(2.39,1.18,bronze,[[[-.26,1.22,.06],[-.075,1.31,.236]],[[.29,1.14,0],[.21,.91,.13]]],{style:'curl',lean:.055,feet:[[-.15,-.009,.09],[.15,-.009,-.07]]});
       B(.26,3.42,.16,.22,.28,.066,dark,0,.25);
       break;
     }
     case 'hibernia-obrien':{
       monument(2.69,1.65,stone);
-      figure(2.69,1.39,white,[[[-.29,1.14,.04],[-.275,.92,.126]],[[.28,1.22,.069],[.06,1.29,.18]]],{hair:light,style:'curl',feet:[[-.18,0,-.08],[.13,0,.17]]});
+      figure(2.69,1.39,white,[[[-.29,1.14,.04],[-.275,.92,.126]],[[.28,1.22,.069],[.06,1.29,.18]]],{hair:light,style:'curl',feet:[[-.18,-.009,-.08],[.13,-.009,.17]]});
       for(let e of sides)B(e*.23,3.82,-.101,.162,.91,.41,white,0,e*.12);
       R([-.39,3.94,.16],[-.39,3.47,.19],.062,light);
       break;
@@ -454,8 +474,9 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       break;
     }
     case 'hibernia-meeting-place':{
-      B(0,.21,0,2.57,.483,.74,stone);
-      contact(0,0,2.59,1.32,1.48);
+      // Keep the seat level and bury the downhill edge. The shoes project forward.
+      B(0,.16575,0,2.57,.5715,.74,stone);
+      contact(0,.187,2.57,1.114,1.48);
       for(let e of sides){at(e*.59,0,-e*.49);
       figure(.02,1,bronze,[[[-.36,.76,.08],[-.14,.67,.37]],[[.31,.77,.12],[.14,e<0?.97:.62,.33]]],{seat:true,style:e<0?'curl':'long',lean:.087});
       at(e*.94,.511);
@@ -480,8 +501,9 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       break;
     }
     case 'hibernia-molly':{
-      B(0,.067,0,2.83,.184,1.44,stone);
-      contact(0,0,2.85,1.45,2);
+      // Keep the top at .159 m and bury the downhill corner on Suffolk Street.
+      B(0,.047,0,2.83,.224,1.44,stone);
+      contact(0,0,2.83,1.44,2);
       at(-.82,0,1.1);
       figure(.16,1.02,bronze,[[[-.26,1.18,.23],[-.29,.92,.42]],[[.28,1.15,.14],[.287,.95,.41]]],{style:'curl long',skirt:1.15,lean:.12});
       at();
@@ -537,8 +559,10 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       R([e*.236,y+1.071,.123],[e*.109,y+.9+i*.09,.29],.038,bronze,.032,5)}if(i%2)O(0,y+1.13,.342,.238,.19,.196,bronze);
       if(i===2){O(.22,y+h,.012,.089,.12,.094,bronze);
       R([.2,y+h-.1,0],[-.22,y+h-.25,-.1],.125,bronze)}post(0,0,.363,y+h)}at(-5.34,.52);
-      dog(grade(0,0),.82,dark);
-      contact(0,0,1.07,.34,.69);
+      const dogBase=grade(0,0);
+      dog(dogBase,.82,dark);
+      // Match the downhill bronze from tail to muzzle.
+      contact(-.0132,0,1.109,.34,dogBase+.689);
       break;
     }
     case 'hibernia-countess':{
@@ -554,7 +578,7 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       figure(.02,1.12,bronze,[[[-.12,1.137,.266],[.123,1.22,.491]],[[.35,1.144,.164],[.43,1.079,.375]]],{lean:-.28,style:'hat',feet:[[-.41,0,-.21],[.36,0,.31]]});
       line([[-1.35,.033,.17],[-.39,.36,.31],[.118,1.36,.554],[.48,1.211,.42],[1.472,.25,.28]],.048,dark);
       for(let i=0;i<3;i++)ring(-.891,.047+.079*i,0,.46-i*.042,.044,bronze);
-      contact(0,.12,2.59,1.01,1.98);
+      contact(.0555,.0355,2.901,1.135,1.98);
       break;
     }
     case 'hibernia-jokers-chair':{
@@ -562,7 +586,10 @@ export function hibernia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       line([[e*.34,.51,.31],[e*.474,.783,.146],[e*.371,.891,-.32],[e*.448,1.393,-.39]],.063,bronze)}B(0,.529,0,.789,.112,.71,bronze);
       O(0,1.034,-.333,.381,.537,.077,bronze);
       for(let i=-1;i<=1;i++){line([[i*.169,1.35,-.28],[i*.314,1.748-.094*i*i,-.281],[i*.619,1.57,.021]],.083,bronze);
-      O(i*.619,1.51,.028,.079,.086,.079,gold)}contact(0,0,1.034,.821,1.82);
+      O(i*.619,1.51,.028,.079,.086,.079,gold)}
+      contact(0,-.009,1.034,.878,1.82);
+      // The jester cap extends past the arms only near the centreline.
+      contact(0,.014,1.396,.19,1.66);
       break;
     }
     case 'hibernia-lynott':{

@@ -137,7 +137,7 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'eastus-split-button':{
     // Four perforated quadrants, with each half tilted about a different lip.
     for(const s of [-1,1]){
-      const point=(u,v,h)=>[s*(u*.96+.04)+.15*v,.075+(2.44-u)*(s>0?.33:.25)+h,v-.15*s*u];
+      const point=(u,v,h)=>[s*(u*.96+.04)+.15*v,(1-u/2.379665)*(.075+2.44*(s>0?.33:.25))+h,v-.15*s*u];
       for(const k of [-1,1]){
         const outer=[],hole=[];
         for(let i=0;i<32;i++){
@@ -179,50 +179,62 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'eastus-the-china-gate':{
+    // The span falls south toward the east pier across N 10th Street.
+    const yaw=work.buildingFootprint?.[2]??0,c=cos(yaw),sn=sin(yaw);
+    const turn=([u,h,v])=>[u*c+v*sn,h,v*c-u*sn];
+    const beam=(u,h,v,...args)=>block(...turn([u,h,v]),...args,yaw);
+    const pole=(a,b,...args)=>rod(turn(a),turn(b),...args);
+    const curve=(path,...args)=>wire(path.map(turn),...args);
+    const panel=(a,b,d,e,col)=>face(turn(a),turn(b),turn(d),turn(e),col);
+    function barrier(u,v,w,d,h,lo=-Infinity){
+      if(!store)return;
+      const [a,,b]=turn([u,0,v]);
+      store.add(solid(offset.x+x+a,offset.z+z+b,w/2,d/2,yaw,offset.y+y+lo,offset.y+y+h,'wall'));
+    }
     const jade='#248077',blue='#164673',tile='#c68622';
     for(const s of [-1,1]){
       const a=s*4.38;
-      block(a,1,0,.92,2.15,.92,'#b8b5aa');
-      for(const h of [.15,.39,1.86,2.08])block(a,h,0,1.08,.13,1.08,'#d9d6cb');
-      rod([a,2,0],[a,10.6,0],.34,red,.32,16);
-      for(const h of [2.25,7.18,8.64,9.8])rod([a,h,0],[a,h+.16,0],.38,gold);
-      stop(a,0,1.08,1.08,10.6);
+      beam(a,1,0,.92,2.15,.92,'#b8b5aa');
+      for(const h of [.15,.39,1.86,2.08])beam(a,h,0,1.08,.13,1.08,'#d9d6cb');
+      pole([a,2,0],[a,10.6,0],.34,red,.32,16);
+      for(const h of [2.25,7.18,8.64,9.8])pole([a,h,0],[a,h+.16,0],.38,gold);
+      barrier(a,0,1.08,1.08,10.6);
     }
-    stop(0,0,10.36,3,12.7,7);
+    barrier(0,0,10.36,3,12.7,7);
     for(const h of [7.25,8.55,9.94]){
-      block(0,h,0,9.9,.45,1.12,blue);
-      for(const k of [-1,1])block(0,h+k*.235,0,10,.065,1.22,gold);
-      for(let i=-9;i<=9;i++)block(i*.5,h,0,.27,.28,1.18,jade);
+      beam(0,h,0,9.9,.45,1.12,blue);
+      for(const k of [-1,1])beam(0,h+k*.235,0,10,.065,1.22,gold);
+      for(let i=-9;i<=9;i++)beam(i*.5,h,0,.27,.28,1.18,jade);
     }
-    block(0,9.2,0,8.8,1,1,red);block(0,9.2,0,3.75,1.25,1.23,gold);
-    block(0,9.2,0,3.61,1.12,1.26,blue);
+    beam(0,9.2,0,8.8,1,1,red);beam(0,9.2,0,3.75,1.25,1.23,gold);
+    beam(0,9.2,0,3.61,1.12,1.26,blue);
+    for(let i=-4;i<=4;i++){
+      beam(i,10.5,0,.28,.83,1.4,red);beam(i,10.68,0,.77,.2,1.85,jade);
+      beam(i,10.89,0,.95,.14,2.15,blue);
+    }
     for(const s of [-1,1]){
-      for(let i=-4;i<=4;i++){
-        block(i,10.5,0,.28,.83,1.4,red);block(i,10.68,0,.77,.2,1.85,jade);
-        block(i,10.89,0,.95,.14,2.15,blue);
-      }
       for(let i=0;i<4;i++){
         const a=(i-1.5)*.8;
-        for(const k of [-1,1])block(a+k*.17,9.2,.65*s,.052,.62,.05,gold);
-        for(const h of [9,9.23,9.46])block(a,h,.65*s,.51,.05,.05,gold);
+        for(const k of [-1,1])beam(a+k*.17,9.2,.65*s,.052,.62,.05,gold);
+        for(const h of [9,9.23,9.46])beam(a,h,.65*s,.51,.05,.05,gold);
       }
       for(const k of [-1,1]){
         const path=loop(15,(t,i)=>[k*(2+i*.147),9.21+.24*sin(t*2),s*.56]);
-        wire(path,.083,gold);
-        rod(path[0],[k*1.95,9.4,s*.63],.14,gold,.075);
+        curve(path,.083,gold);
+        pole(path[0],[k*1.95,9.4,s*.63],.14,gold,.075);
       }
       const roof=(u,t)=>[u,12.31-1.99*t+1.02*t*t+.78*t*(u/5.18)**6,s*t*1.52];
       for(let i=-24;i<24;i++){
         const u=5.18*i/24,v=5.18*(i+1)/24;
         for(let j=0;j<3;j++){
           const a=j/3,b=(j+1)/3;
-          face(roof(u,a),roof(v,a),roof(v,b),roof(u,b),tile);
-          rod(roof(u,a),roof(u,b),.036,gold,.036,5);
+          panel(roof(u,a),roof(v,a),roof(v,b),roof(u,b),tile);
+          pole(roof(u,a),roof(u,b),.036,gold,.036,5);
         }
       }
-      rod([s*4.35,12.3,0],[s*4.93,12.62,0],.2,gold,.08);
+      pole([s*4.35,12.3,0],[s*4.93,12.62,0],.2,gold,.08);
     }
-    block(0,12.39,0,8.8,.23,.28,gold);
+    beam(0,12.39,0,8.8,.23,.28,gold);
     break;
   }
   case 'eastus-whispering-bells-a-tribute-to-crispus-attucks':{
@@ -236,7 +248,8 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       const n=i===0?1:3;
       for(let j=0;j<n;j++){
         const t=j*tau/3+i,a=n===1?0:.61*cos(t),b=n===1?0:.61*sin(t),r=.28+.025*i;
-        block(a,h,b,.076,.087,2,dark);
+        // Span both rails. The second tier has two hangers only 5 cm apart.
+        block(a,h,0,i===1?.044:.076,.087,2,dark);
         rod([a,h,b],[a,h-.28,b],.043,dark);
         const rim=(f,v)=>loop(14,q=>[a+r*f*cos(q),h-.24-v*r,b+r*f*sin(q)]);
         const profile=[[0,.06],[.47,.13],[.62,.33],[.75,1.11],[1,1.42],[1.03,1.55],[.91,1.56],[.65,1.1],[.45,.43],[0,.38]];
@@ -247,6 +260,10 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'eastus-three-way-piece-number-1-points':{
     block(0,.04,0,2.13,.13,2.13,'#212526');stop(0,0,2.13,2.13,1.48);
+    // Follow the narrowing shoulder and offset crown above the broad body.
+    stop(.14,-.05,1.12,1.04,1.83);
+    stop(.19,.04,.72,.68,2.12);
+    stop(.29,.17,.34,.32,2.31);
     // Continuous bronze skin with three feet drawn out from the underside.
     let prev;
     for(const [h,r,drop,dx,dz,phase] of [

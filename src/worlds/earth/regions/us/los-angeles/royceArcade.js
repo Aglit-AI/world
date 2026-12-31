@@ -1018,7 +1018,7 @@ function foyer(h,X,Z){
     place(bal,'landing'+side,sideName+' Landing',side<0?-22:16,side<0?-16:22,-27,-24.65)
     for(const f of plans){
       f.features.push({id:id+'-stair-'+side,name:sideName+' Stair',kind:'stairs',x,
-        z:f===main?-16.55:-24.65,to:[f===main?bal.id:main.id],estimated:true})
+        z:f===main?-16.55:-25.825,to:[f===main?bal.id:main.id],estimated:true})
     }
     bal.doors.push([16*side,-25.825,0,2.35])
     const g=side*13.85

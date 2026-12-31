@@ -1,3 +1,4 @@
+import {drivingQuery,roadEvidence} from './roadEvidence.js';
 import {installed} from './outline.js';
 import {landmarkDetail,streetWindow} from './landmarkDetail.js';
 import {houseDistrict,sameHouse} from './houseDistricts.js';
@@ -101,7 +102,7 @@ export function attributes(frame,refresh){
   const cells=new Map(),names=[],features=[],ways=[];
   // Keep only a nearby, bounded trail of mapped shop points in this coordinate frame.
   let shops=new Map();
-  const shopCells=new Map(),roadside=roadIndex(),furniture=furnitureIndex(),planting=plantingIndex();
+  const shopCells=new Map(),roadside=roadIndex(),driving=roadEvidence(),furniture=furnitureIndex(),planting=plantingIndex();
   let seeded,durant,detailOwner;
   function indexShops(){
     shopCells.clear();
@@ -115,7 +116,7 @@ export function attributes(frame,refresh){
     if(durant&&!shops.has(durant.cafe.id))add(durant.cafe);
   }
   function reset(){
-    detailOwner=null;shops.clear();shopCells.clear();roadside.reset();furniture.reset();planting.reset();seeded=null;durant=null;
+    detailOwner=null;shops.clear();shopCells.clear();roadside.reset();driving.reset();furniture.reset();planting.reset();seeded=null;durant=null;
     request?.abort();request=null;last=null;failures=0;limited=false;next=0;ways.length=0;cells.clear();finishesByCell.clear();names.length=features.length=0;revision++;
   }
   function follow(x,z){
@@ -149,7 +150,7 @@ export function attributes(frame,refresh){
       '(node[waterway=waterfall];way[waterway=waterfall];node[natural=volcano];);out geom 24;'+
       '(node[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];'+
       'way[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];);out center 360;'+
-      'way[building];out geom 600;node(w)["entrance"~"^(main|yes)$"];out body 250;'+roadQuery+furnitureQuery+plantingQuery;
+      'way[building];out geom 600;node(w)["entrance"~"^(main|yes)$"];out body 250;'+roadQuery+furnitureQuery+plantingQuery+drivingQuery(bounds);
     const endpoint='https://overpass-api.de/api/interpreter';
     const key='osm-base/'+reach+'/'+Math.round((s+n)*1000)+'/'+Math.round((w+e)*1000);
     async function windowData(){
@@ -298,6 +299,19 @@ export function attributes(frame,refresh){
     }
     windowData().then(result=>{
         if(signal.aborted||!current())return;
+        // Clipped road geometry can include null vertices. Keep it out of
+        // the building and landmark pass, which requires complete outlines.
+        if(Array.isArray(result.elements)){
+          const ways=[];
+          result.elements=result.elements.filter(row=>{
+            if(row.type!=='way'||!row.geometry||row.tags?.building||
+                !(row.tags?.highway||/^(guard_rail|jersey_barrier)$/.test(row.tags?.barrier)))return true;
+            ways.push(row);return false;
+          });
+          if(!result.remark&&ways.length){
+            try{driving.replace(ways,frame,x,z)}catch{} // Keep the rest of the street window usable.
+          }
+        }
         install(result);
         live=result;
       }).catch(()=>{if(current()){last=null;limited=true;next=performance.now()+(++failures===1?12500:90000)}})
@@ -429,5 +443,5 @@ export function attributes(frame,refresh){
   return {follow,match,withShops,reset,names,features,
     // fillOutlines takes the first occurrence of each direct way ID.
     get ways(){return durant?ways.concat(durant.ways):ways},
-    roadside,furniture,planting,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
+    roadside,driving,furniture,planting,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
 }

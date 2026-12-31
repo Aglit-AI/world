@@ -5,7 +5,7 @@
 import {excavate} from './agoraExcavation.js'
 const site={
   id:'q2891038',name:'Altar of Zeus Agoraios',center:[37.9751425,23.7225123],
-  height:1.48,bearing:.164,outline:[[-5.1,-2.69],[5.28,-2.69],[5.28,2.69],[-5.1,2.69]],
+  height:1.515,bearing:.164,outline:[[-5.1,-2.69],[5.28,-2.69],[5.28,2.69],[-5.1,2.69]],
   rooms:[['Altar platform',-4.57,-2.28,8.25,4.56],['Marble steps',3.68,-1.85,.94,3.7]],
   entries:[[4.62,0,3.7,Math.PI/2]],
   palette:['#928571','#afa184','#a39a86','#b6ac93','#897c68','#b4a38e']

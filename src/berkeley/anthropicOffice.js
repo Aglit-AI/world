@@ -830,11 +830,12 @@ function laneElevation(b,kit){
   band(l/2,head,0,l,.1,.11,bronze);
   band(l/2,top-.06,0,l,.12,.14,frame);
   const rail=(a,c)=>band((a+c)/2,base+.09,0,c-a,.09,.12,frame);
-  if(office){
-    const tea=runs.find(q=>q.id==='retail-south');
-    rail(0,tea.lo);rail(tea.hi,office.lo);rail(office.hi,l);
-
-  }else rail(0,l);
+  let railStart=0;
+  for(const {lo,hi} of runs){
+    rail(railStart,lo);
+    railStart=hi;
+  }
+  rail(railStart,l);
   let bay=0;
   function fixed(left,right){
     const count=Math.max(1,Math.round((right-left)/1.62));
@@ -1734,8 +1735,8 @@ function towerWall(b,kit){
       kit.fixtureKit.signs.push({name:shop.shopName,theme:{tint:iron},plaque:base+3.63,
         front:{a:x,c:z,nx:dz,nz:-dx,l:3.4}});
       for(const side of [-1,1]){
-        const edge=a+side*w,jamb=a+side*.96;
-        band(jamb,base+1.625,.02,.09,3.1,.18,rim);
+        const edge=a+side*w,jamb=a+side*1.005;
+        band(jamb,base+1.625,.14,.09,3.1,.18,rim);
         glazing.face('store/'+side,p(edge,base+.075,.08),p(edge,base+3.21,.08),
           p(jamb,base+3.21,.08),p(jamb,base+.075,.08));
       }
@@ -1751,7 +1752,7 @@ function towerWall(b,kit){
         half,height:3.105,v:-3*w,length:2*half};
       b.doors.push(officePair(kit.fixtureKit.parent,entry,base+.075,true));
       for(const center of [a,a-3*w])for(const sign of [-1,1]){
-        band(center+sign*(half+.045),base+1.625,.02,.09,3.1,.18,rim);
+        band(center+sign*(half+.045),base+1.625,.14,.09,3.1,.18,rim);
         const edge=center+sign*w,jamb=center+sign*half;
         glazing.face('sidelight/'+center+'/'+sign,p(edge,base+.075,.08),p(edge,base+3.21,.08),
           p(jamb,base+3.21,.08),p(jamb,base+.075,.08));

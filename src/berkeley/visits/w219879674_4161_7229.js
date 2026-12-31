@@ -389,7 +389,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(let j=1;j<route.length;j++){
     const [a,b]=route[j-1],[c,d]=route[j],len=hypot(c-a,d-b)
     const at=(u,v)=>[a+(c-a)*u+(d-b)*v/len,b+(d-b)*u-(c-a)*v/len]
-    path([at(0,-.98),at(0,.98),at(1,.98),at(1,-.98)])
+    path([[a,b+.82],at(0,.98),at(1,.98),at(1,-.98),at(0,-.98)])
     for(const s of sides){
       const [x,z]=at(.34+s*.12,3.06*s)
       palm(x,z,6.8+rnd()*2.9)

@@ -6,6 +6,7 @@ import {crownRadius} from '../../../berkeley/crown.js';
 function plantKind(x,z,n,habitat,flora,mapped,burialGround){
   const has=k=>flora?.has(k),roll=n*29.79%1,accent=n*91.21%1;
   const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
+  if(/^(Agave|Aloe|Yucca) /.test(mapped?.label))return 'desert';
   mapped=treeKind(mapped);
   if(mapped==='needleleaf')return 'pine_b';
   if(mapped==='palm')return accent>.63?'fanPalm':'featherPalm';
@@ -139,9 +140,20 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
     return;
   }
   if(kind==='desert'){
-    lowPlant?.(x,y,z,'Desert succulent');
-    crown(.12,1.06,.17,10);
-    if(accent>.6){stem(0,0,1.7,.053,'#b18e50');stem(0,0,1.84,.025,'#fcac51')}
+    // Only choose a designed species for procedural, unsurveyed specimens.
+    const label=mapped?.label||'Agave americana';
+    lowPlant?.(x,y,z,label);
+    const upright=label.startsWith('Yucca '),aloe=label.startsWith('Aloe ');
+    for(let i=0;i<22;i++){
+      const a=yaw+i*2.4,t=i/22,r=1.02-.88*t,h=.22+t*(upright?1.4:.92);
+      const base=point(a,0,.1),ridge=point(a,r*.47,h*.66),tip=point(a,r,h);
+      for(const side of [-1,1]){
+        const edge=point(a,r*.48,h*.54,side*(upright?.047:aloe?.083:.133)*(1-t*.6));
+        const tint=aloe?(side>0?'#80ab5e':'#507947'):(side>0?'#87b4a3':'#477b71');
+        tri(base,ridge,edge,tint);
+        tri(ridge,tip,edge,tint);
+      }
+    }
     return;
   }
   if(kind==='fern'){

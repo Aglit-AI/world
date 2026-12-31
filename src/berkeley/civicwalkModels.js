@@ -126,13 +126,18 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         [-4.281,1.162,.713],[-2.431,1.636,.635],[-1.13,1.779,.535],[.042,1.576,.475],
         [1.216,.941,.389],[2.22,.226,.331],[2.601,.128,.354],[2.992,.23,.426]];
       const curve=new T.CatmullRomCurve3(handle.map(([u,h,w])=>V([u,h,w])));
+      const rows=Array.from({length:47},(_,j)=>curve.getPoint(j/46));
       grid(14,46,(u,v)=>{
-        const p=curve.getPoint(v),a=u*tau;
+        const p=rows[Math.round(v*46)],a=u*tau;
         return [p.x,p.y+.139*Math.sign(sin(a))*Math.pow(Math.abs(sin(a)),.69),p.z*cos(a)];
       },silver);
-      for(let j=1;j<handle.length;j++){
-        const [x0,h0,w0]=handle[j-1],[x1,h1,w1]=handle[j];
-        contact((x0+x1)/2,0,x1-x0,w0+w1,Math.max(h0,h1)+.119,0,Math.min(h0,h1)-.129);
+      // Sweep two mesh spans per box. Test the raised handle at torso height.
+      if(store)for(let j=0;j<46;j+=2){
+        const a=rows[j],b=rows[j+1],d=rows[j+2],base=offset.y+g.base;
+        const [dx,,dz]=g.point((a.x+d.x)/2,0,0);
+        store.add({x:x+offset.x+dx,z:z+offset.z+dz,hx:(d.x-a.x)/2,hz:Math.max(a.z,b.z,d.z),
+          c:cos(yaw),s:sin(yaw),lo:base+Math.min(a.y,b.y,d.y)-.139,
+          top:base+Math.max(a.y,b.y,d.y)+.139,kind:'thing',fixed:true,crossbar:true});
       }
       const bowl=(u,v,t)=>{
         const f=2*u-1,a=PI*v,w=2.0574*Math.pow(Math.max(0,sin(a)),.553)*(.925+.144*v);
@@ -169,9 +174,15 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         block(u,.347,v,.318,.33,.301,0xdad0b5,-t);
         post(u,v,.184,.512);
       }
-      bell([[.51,.834],[.543,.824],[.571,.795],[.697,.766],[.733,.704],[.792,.637],
-            [.915,.525],[1.082,.445],[1.37,.364],[1.608,.319],[1.741,.264],[1.809,.153],[1.826,.006]],0x755547,0x3a302e);
-      post(0,0,.798,1.048,.511);post(0,0,.437,1.838,.943);
+      const profile=[[.51,.834],[.543,.824],[.571,.795],[.697,.766],[.733,.704],[.792,.637],
+            [.915,.525],[1.082,.445],[1.37,.364],[1.608,.319],[1.741,.264],[1.809,.153],[1.826,.006]];
+      bell(profile,0x755547,0x3a302e);
+      // The raised lip clears the step probe but intersects a walker's torso.
+      if(store)for(let i=1;i<profile.length;i++){
+        const [lo,r]=profile[i-1],base=offset.y+g.base;
+        store.add({x:x+offset.x,z:z+offset.z,r,lo:base+lo,top:base+profile[i][0],
+          kind:'thing',fixed:true,crossbar:true});
+      }
       sweep([[-.481,2.261,0,.029,.03],[-.292,2.187,0,.103,.114],[-.126,1.995,0,.179,.167],
         [.108,1.946,0,.153,.149],[.378,1.982,0,.103,.112],[.678,2.031,0,.131,.131],[.806,2.006,0,.067,.068]],hare,12,16);
       ball(-.321,2.276,0,.172,.113,.117,hare,.173);
@@ -198,11 +209,17 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
       for(const i of pair){
         const u=i*2.006;
         for(const j of pair){
-          const z=j*1.729;
-          block(u,.077,z,.306,.038,.282,iron);
-          bar([u,.096,z],[u,4.132,0],.185,.185,rust);
-          for(const k of pair)disk(u+.122*k,z,.096,.021,.017,slate,.017,6);
-          for(let k=0;k<6;k++)contact(u,z*(1-(k+.5)/6),.222,.474,.774+k*.673,0,.088+k*.673);
+          const footZ=j*1.729;
+          block(u,.077,footZ,.306,.038,.282,iron);
+          bar([u,.096,footZ],[u,4.132,0],.185,.185,rust);
+          for(const k of pair)disk(u+.122*k,footZ,.096,.021,.017,slate,.017,6);
+          // The legs lean inward. Include the head sweep under each support.
+          if(store)for(let k=0;k<10;k++){
+            const [dx,,dz]=g.point(u,0,footZ*(1-(k+.5)/10));
+            const lo=offset.y+g.base+.096+k*.4036;
+            store.add({x:x+offset.x+dx,z:z+offset.z+dz,hx:.0925,hz:.1875,
+              c:cos(yaw),s:sin(yaw),lo,top:lo+.4036,kind:'thing',fixed:true,crossbar:true});
+          }
         }
         block(u,4.978,0,.188,2.001,.187,rust);
         block(i*1.821,4.572,0,.16,1.083,.243,iron,0,i*.069);
@@ -282,6 +299,7 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
     case 'civicwalk-1385583815':{
       // Twenty-one courses. Use quads for the contrasting joints instead of
       // hundreds of individual box meshes with invisible interior faces.
+      const siteX=x,siteZ=z;
       const unit=.6096,h=.2032,stone=0xabaeac,grout=0x777976;
       function run(x,z,w,d,y0,y1,vertical){
         const h0=y0*h,h1=y1*h;
@@ -301,6 +319,14 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         const rect=(u,n,a,b)=>{
           const x=t?0:u,z=t?u:0,w=t?unit:n*unit,d=t?n*unit:unit;
           run(x,z,w,d,a,b,t);
+          // Match each masonry run, leaving the twelve window slots clear.
+          if(a<18)contact(x,z,w,d,b*h);
+          else if(store){
+            // Check head clearance under the lintels during jumps.
+            const [dx,,dz]=g.point(x,0,z),base=offset.y+g.base;
+            store.add({x:siteX+offset.x+dx,z:siteZ+offset.z+dz,hx:w/2,hz:d/2,
+              c:cos(yaw),s:sin(yaw),lo:base+a*h,top:base+b*h,kind:'thing',fixed:true,crossbar:true});
+          }
           if(a===0){
             const low=Math.min(-.035,grade(x,z)-.055);
             block(x,low/2,z,w,-low,d,stone);
@@ -311,8 +337,8 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
           rect(side*3.5*unit,6,18,21);
           for(let k=1;k<=3;k++)rect(side*2*k*unit,1,3,18);
         }
-        contact(0,0,t?unit:13*unit,t?13*unit:unit,21*h);
       }
+      contact(0,0,unit,unit,21*h);
       block(0,2.0736,0,unit,4.3872,unit,stone);
       for(const t of [false,true])for(const i of pair)for(let j=1;j<21;j++){
         const pt=(u,v)=>t?[i*.306,v,u]:[u,v,i*.306];
@@ -333,7 +359,8 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         });
         for(let n=1;n<pts.length;n++){
           const a=pts[n-1],b=pts[n],dx=.005+.009*(1+sin(j*5+n));
-          face([a,b,add(b,[dx,0,0]),add(a,[dx,0,0])],quartz[(n+2*j)%5]);
+          const edge=([x,y,z])=>[Math.min(x+dx,1.3208),y,z];
+          face([a,b,edge(b),edge(a)],quartz[(n+2*j)%5]);
         }
       }
       // Six separate crystal profiles, extruded through the depth of the bench.
@@ -384,14 +411,14 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
       }
       const bow=path(19,(_,i)=>{const u=i/9-1;return [u*2.396,5.365-.241*u*u,.014]});
       for(let i=1;i<bow.length;i++)bar(bow[i-1],bow[i],.074,.072,steel);
-      const pivot=(p,h)=>{
-        rod(p,add(p,[0,-h,0]),.023,iron);
+      const pivot=(p,h,dz=0)=>{
+        rod(p,add(p,[0,-h,dz]),.023,iron);
         hoop(p[0],p[1]-h*.59,p[2],.053,.011,steel,0,0,9);
       };
-      pivot([-2.396,5.124,.014],.177);pivot([2.396,5.124,.014],.186);
+      pivot([-2.396,5.124,.014],.225,.019);pivot([2.396,5.124,.014],.186);
       rod([-2.865,4.934,0],[-1.711,4.849,.081],.017,iron);
       rod([1.321,4.463,.253],[4.298,5.916,-.341],.019,iron);
-      pivot([-2.853,4.939,0],.133);
+      pivot([-2.853,4.939,0],.19,-.048);
       rod([-3.658,5.13,.182],[-2.315,4.494,-.201],.012,iron);
       function fin(points,c){
         const edges=path(points.length,(_,i)=>mix(points[i],points[(i+1)%points.length],.5));
@@ -425,7 +452,16 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
         for(const v of [0,1])face([p(0,v,-1),p(1,v,-1),p(1,v,1),p(0,v,1)],0x3d3538);
         const u=side*1.002,lo=Math.min(-.04,grade(u,0)-.08);
         block(u,lo/2,0,1.016,-lo,.1143,0x332e31);
-        for(let i=0;i<6;i++)contact(p(.5,(i+.5)/6,0)[0],0,1.047,.126,h*(i+1)/6,0,i===0?-Infinity:h*i/6);
+        // Sweep each band across its mesh rows. Keep the base above step height.
+        if(store)for(let i=1;i<13;i++){
+          const centers=(i===1?[-2,-1,0,1,2]:[0,1,2]).map(j=>p(.5,(2*i+j)/26,0)[0]);
+          const left=Math.min(...centers),right=Math.max(...centers);
+          const [dx,,dz]=g.point((left+right)/2,0,0);
+          const base=offset.y+g.base;
+          store.add({x:x+offset.x+dx,z:z+offset.z+dz,hx:.51+(right-left)/2,hz:.059,
+            c:cos(yaw),s:sin(yaw),lo:i===1?-Infinity:base+h*i/13,top:base+h*(i+1)/13,
+            kind:'thing',fixed:true,crossbar:true});
+        }
       }
       break;
     }
@@ -450,7 +486,19 @@ export function civicwalk({id,x,z,work},ground,{parent},store,offset){
           const du=.0017+.003*(1+sin(n)),dv=.008+.018*(1+cos(n*9));
           face([pt(u-du,v,i*1.009),pt(u,v+dv,i*1.009),pt(u+du,v,i*1.009),pt(u,v-dv,i*1.009)],n%5?rust[(j+1)%5]:0x965d42);
         }
-        for(let k=0;k<3;k++)contact((a+c)*.5+s*(k+.5)/3,(b+d)*.5+t*(k+.5)/3,w,.137,2.4384*(k+1)/3,theta,k===0?-Infinity:k*.8128);
+        // Sweep each band over its lean. Upper bands must stop the torso
+        // even when the player's feet clear the lower edge.
+        if(store){
+          const n=6,angle=yaw+theta;
+          const hx=w/2+Math.abs(s*cos(theta)-t*sin(theta))/(2*n);
+          const hz=.036+Math.abs(s*sin(theta)+t*cos(theta))/(2*n);
+          for(let k=0;k<n;k++){
+            const [u,,v]=g.point(...pt(.5,(k+.5)/n,0));
+            const level=i=>offset.y+g.base+bottom+(2.4384-bottom)*i/n;
+            store.add({x:x+offset.x+u,z:z+offset.z+v,hx,hz,c:cos(angle),s:sin(angle),
+              lo:k?level(k):-Infinity,top:level(k+1),kind:'thing',fixed:true,crossbar:true});
+          }
+        }
       }
       for(const i of pair){
         const a=[-1.697*i,.017,1.482*i],b=[1.641*i,.017,2.599*i];

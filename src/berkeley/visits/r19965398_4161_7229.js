@@ -3,6 +3,7 @@
 // Quarry extent, reopened chambers, restored routes and nonliteral relief motifs inferred.
 const id='r19965398',name='Las Monjas',owner=4161,lat=20.678146,lon=-88.57139,angle=3.325
 const W=46.5,D=18.1,H=0.24,toe=29.42,round=false,high=19.76,entry=15.87,axis=4.45
+const apron=[[-3.6,toe],[12.48,toe],[11.36,37.45],[-1.4,38]]
 const anchors=[[-45.35,15.26],[-46.39,-11.82],[19.91,-12.75],[20.26,1.39],[13.47,1.51],[13.52,29.35],[-4.67,29.31],[-4.51,17.92],[-21.5,18.23],[-21.56,14.83]]
 const layout=[["G","Anexo oriental",0.24,[["Vestíbulo de las máscaras",-45.55,2,5.15,9.2],["Cámara axial",-40.4,4,11.8,5.2],["Antesala norte",-40.4,9.2,11.8,5.43],["Aposento norte",-28.6,9.2,6.8,5.43],["Estancia interior",-28.6,4,6.8,5.2],["Sala del patio",-40.4,-0.6,11.8,4.6],["Cuarto de servicio",-28.6,-0.6,6.8,4.6],["Patio de columnas",-42,-11.8,13.4,11.2],["Galería sur",-28.6,-11.8,6.8,11.2],["Pasaje de cantera",-0.5,4,13.8,2.65]],[[-45.55,6.6,0,1.68],[-40.4,6.6,0,1.7],[-28.6,6.6,0,1.6],[-35.5,14.63,1.6,0],[-31.7,14.63,1.6,0],[-25.2,14.63,1.7,0],[-35.5,-0.6,1.65,0],[-25,-0.6,1.7,0],[-28.6,-6.2,0,1.75],[13.3,5.32,0,2.65]]],["P","Terraza",10.67,[["Sala del extremo oriental",-17.8,-4.5,3.45,9.3],["Aposento sureste",-14.35,-4.5,5.85,4.6],["Sala de los tres vanos",-8.5,-4.5,10.5,4.6],["Aposento suroeste",2,-4.5,5.85,4.6],["Sala del extremo occidental",7.85,-4.5,3.45,9.3],["Aposento noreste",-14.35,0.1,5.85,4.7],["Aposento noroeste",2,0.1,5.85,4.7],["Cámara de apoyo",-8.5,0.1,10.5,4.7],["Terraza norte",-21.5,4.8,34.8,13.2],["Terraza sur",-21.5,-12.5,41.5,8],["Paso oriental",-21.5,-4.5,3.7,9.3],["Paso occidental",11.3,-4.5,2,9.3]],[[4.45,18,15.9,0],[-17.8,0,0,1.6],[11.3,0,0,1.6],[-11.4,-4.5,1.55,0],[-6.45,-4.5,1.55,0],[-3.25,-4.5,1.55,0],[-0.05,-4.5,1.55,0],[4.45,-4.5,1.55,0],[-11.4,4.8,1.55,0],[4.45,4.8,1.65,0],[-3.25,0.1,1.46,0]]],["T","Coronamiento",15.33,[["Cámara superior",-7.6,-0.2,8.7,4.1],["Azotea",-17.8,-4.5,29.1,9.3]],[[-3.25,4.8,4.6,0],[-3.25,3.9,1.65,0]]]]
 const stone=["#c5b495","#b0947c","#d1c5ad","#a89781","#afa287"]
@@ -91,6 +92,13 @@ export function apply(data,frame,key,i,j){
       if(abs(a-X)<23*k&&abs(b-Z)<33*k){
         const [x,z]=local(a,b)
         if(abs(x-axis)<8.45&&z>17.95&&z<toe)return true
+      }
+      if(abs(a-X)<23*k&&abs(b-Z)<41*k){
+        const [x,z]=local(a,b)
+        if(z>=toe&&z<=38&&apron.every(([u,v],i)=>{
+          const [r,t]=apron[(i+1)%4]
+          return (r-u)*(z-v)>=(t-v)*(x-u)
+        }))return true
       }
       return prior?.(a,b,...args)
     }
@@ -346,5 +354,5 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     block(-45.7,base+3.12+.73*sin(a),6.6+.81*cos(a),.32,.21,.19,pick())
   }
   for(let j=0;j<45;j++)for(let k=0;k<3;k++)block(-40.23+j*.409,base+2.95+k*.39,14.695,.38,.367,.18,(j+k)%2?pick():old[2])
-  path([[-3.6,toe],[12.48,toe],[11.36,37.45],[-1.4,38]])
+  path(apron)
 }

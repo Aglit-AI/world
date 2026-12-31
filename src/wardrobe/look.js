@@ -20,10 +20,10 @@ export const FIELDS = Object.freeze({
 export const COLOURS = Object.freeze(['hair', 'eyes', 'main', 'trim', 'legs', 'shoes', 'accent', 'scarf', 'bits']);
 /** Small things to wear on top. One per place. */
 export const EXTRAS = Object.freeze({
-  hat: { blossom:'Peach blossom', starclip:'Shooting star', ears:'Cat ears', phones:'Headphones', halo:'Golden halo', crown:'Little crown', beanie:'Pom beanie', pins:'Twin pins', beret: 'Baker beret', ribbon: 'Big ribbon', leaves: 'Leaf circlet', stars: 'Star pins', feelers: 'Moth feelers', lampcap: 'Lamplighter cap',
+  hat: { orbitHelmet:'Orbital helmet', blossom:'Peach blossom', starclip:'Shooting star', ears:'Cat ears', phones:'Headphones', halo:'Golden halo', crown:'Little crown', beanie:'Pom beanie', pins:'Twin pins', beret: 'Baker beret', ribbon: 'Big ribbon', leaves: 'Leaf circlet', stars: 'Star pins', feelers: 'Moth feelers', lampcap: 'Lamplighter cap',
     bearskin:'Guard bearskin', campaign:'Campaign hat', alpine:'Alpine hat', conical:'Conical hat', boater:'Straw boater', flatbrim:'Flat brim', bowler:'Bowler', fez:'Fez', pillbox:'Pillbox cap', charro:'Charro hat' },
-  face: { hoops:'Gold hoops', spark:'Star earrings', pearls:'Pearl studs', drops:'Drop earrings', rounds: 'Round glasses', halfmoon: 'Half-moon glasses', petal: 'Petal on the cheek' },
-  back: { pack:'Daypack', wings: 'Moth wings', sash: 'Festival bow', scrolls: 'Map case' },
+  face: { diveMask:'Dive mask and regulator', hoops:'Gold hoops', spark:'Star earrings', pearls:'Pearl studs', drops:'Drop earrings', rounds: 'Round glasses', halfmoon: 'Half-moon glasses', petal: 'Petal on the cheek' },
+  back: { airTank:'Scuba cylinder', lifeSupport:'Life support', pack:'Daypack', wings: 'Moth wings', sash: 'Festival bow', scrolls: 'Map case' },
   aura: { petals:'Cherry blossoms', embers:'Flying embers', stars:'Starlight', frost:'Frost crystals', fireflies:'Fireflies', lilac:'Wisteria' },
   hip: { charm:'Star charm', pouch: 'Seed pouch', bell: 'Little bell', book: 'Pocket book' },
 });
@@ -131,6 +131,8 @@ export const SETS = Object.freeze([
   ['Frost', { hair: 'ice', main: 'sky', trim: 'white', scarf: 'white', legs: 'slate', shoes: 'iron', accent: 'blue', eyes: 'blue', coat: 'puffer', collar: 'fur', boot: 'snow' }],
   ['Glade club', {main:'ink', trim:'gold', legs:'ink', accent:'ice', scarf:'maroon', coat:'club', lower:'pleats', legwear:'socks', shoes:'walnut', boot:'tall', hat:'pins', bits:'ink'}],
   ['Sather hall', {main:'night', trim:'gold', legs:'maroon', accent:'cream', coat:'blazer', lower:'pleats', shoes:'walnut', boot:'tall', face:'drops'}],
+  ['Scuba diver', { main:'ink', trim:'teal', legs:'ink', shoes:'teal', accent:'gold', coat:'field', collar:'high', lower:'tapered', boot:'tall', face:'diveMask', back:'airTank' }],
+  ['Astronaut', { main:'cream', trim:'ember', legs:'cream', shoes:'ice', accent:'indigo', coat:'field', collar:'high', lower:'wide', boot:'snow', hat:'orbitHelmet', back:'lifeSupport' }],
   ['Lantern night', { hair: 'ink', main: 'ink', trim: 'gold', scarf: 'ember', legs: 'maroon', shoes: 'ink', accent: 'amber', eyes: 'amber', hat: 'lampcap', bits: 'gold', cape: 'short', cut: 'braid', collar: 'high' }],
 ]);
 /** The colours of a look as #rrggbb, by field. Only fields that are changed. */
@@ -138,3 +140,7 @@ export function coloursOf(l) {
   if (l && l.design) { const d = unpack(l.design); return d ? tintsOf(d) : {}; }
   const out = {}; for (const f of COLOURS) if (l && has(PALETTE, l[f])) out[f] = PALETTE[l[f]]; return out;
 }
+
+// Prize hats are valid for saves and peers. Keep them out of starter lists and shuffles.
+import {critters} from './critters.js';
+for(const [,id,label] of critters)Object.defineProperty(EXTRAS.hat,id,{value:label});

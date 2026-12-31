@@ -66,9 +66,10 @@ export function oslo({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       };
       const flank=(u,v,d)=>{
         const [a,h,b]=front(u,v);
-        return [a*(1-.13*d),h,b-(b+.64)*d];
+        const X=a*(1-.13*d), Z=b-(b+.64)*d;
+        return [X,v===0?Math.min(0,grade(X,Z)):h,Z];
       };
-      grid(46,64,front,marble);
+      grid(46,64,(u,v)=>flank(u,v,0),marble);
       grid(46,64,(u,v)=>flank(1-u,v,1),0xcdcabb);
       grid(1,64,(d,v)=>flank(0,v,1-d),0xc7c4b7);
       grid(1,64,(d,v)=>flank(1,v,d),0xbdbbab);

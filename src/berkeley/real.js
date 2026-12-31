@@ -1,3 +1,5 @@
+import {playKit} from './playKit.js';
+import {gladeSports} from './gladeSports.js';
 import {tourActivities} from './tourActivities.js';
 import {tobihino,meadow} from './visits/tobihino_14374_6507.js';
 import {palmTour,palm} from './visits/palmdropzone_10701_7011.js';
@@ -12,6 +14,7 @@ import {t} from '../i18n.js';
 import {cityStats} from '../session.js';
 import {recordTeleport} from '../teleportHistory.js';
 import {traveled,travelWait} from '../move/cooldown.js';
+import {Water} from './inlandWater.js';
 import {waterContacts} from './dives/contacts.js';
 import {swell} from './dives/swell.js';
 import { slacklineSurface } from './slackline.js';
@@ -118,6 +121,8 @@ async function build(coordinates){
   const ski=rubyHill(G,root,origin,district);
   const deerVisit=tobihino(root,frame,origin,ground);
   const dropzone=palmTour(root,frame,ground,origin);
+  const activities=playKit(root,origin,ground,frame,{roads,blocked});
+  const sports=gladeSports(root,origin,ground,frame);
   const tours=tourActivities(root,frame,origin,ground,blocked);
   function ground(x,z,treads=false){
     if(frame.home&&cafe&&Math.abs(x-cafe.x)<12&&Math.abs(z-cafe.z)<19){
@@ -231,7 +236,11 @@ async function build(coordinates){
   }
   function waterLabel(){
     const [x,z]=toLocal(),near=!lake&&visits.nearbyName(x,z);
-    const localName=roads.fishingWater(x,z,true,true,true)?.name||
+    if(frame.home){
+      const pool=district.city.userData.gymPools?.(x,z);
+      if(pool?.name)return pool.name;
+    }
+    const localName=roads.swimArea(x,z)?.name||
       (near&&/ Marine (Sanctuary|Reserve|Park|Conservation Area)$/i.test(near)
         ?near.replace(/ (?:National )?Marine Sanctuary$/i,''):undefined);
     if(!lookup||lookupName!==localName||lookupLake!==lake||Math.hypot(x-lookupX,z-lookupZ)>150){
@@ -246,15 +255,36 @@ async function build(coordinates){
     }
     return waterTitle;
   }
+  const water=new Water({frame,roads,origin,local,creek,district,chart:lakeChart,swimDepth:C.SWIM_DEPTH,
+    invalidate:()=>{waterUntil=0},
+    marine:(lat,lon)=>{
+      const value=sea?.marineGrid?.(lat,lon);
+      return value>0&&value<12000?value:null;
+    },
+    blocked:(x,z)=>indoorFloor(x,z)!=null||transport.riding||balance.riding||covered(x-origin.x,z-origin.z)});
+  function covered(x,z){
+    return reviewed.surface(x,z)!=null||roads.surface(x,z)==='hard'||
+      (frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355&&!!creek.lift(x,z));
+  }
+  const waterColumn=(x=G.player.pos.x,z=G.player.pos.z)=>water.at(x,z);
+  const waterContact=(x,z,feet)=>water.contact(x,z,feet);
+  let wading=0;
+  function wadingDepth(x,z,feet){
+    if(!wading||Math.abs(x-origin.x-waterX)+Math.abs(z-origin.z-waterZ)>.8)return 0;
+    return Math.abs(feet-ground(x-origin.x,z-origin.z)-origin.y)<.05?wading:0;
+  }
   function oceanAt(x,z){
     if(!local(x,z)||indoorFloor(x,z)!=null||transport.riding||balance.riding)return false;
     x-=origin.x;z-=origin.z;
     const now=performance.now();
-    if(roads.waterVersion===waterVersion&&now<waterUntil&&Math.abs(x-waterX)+Math.abs(z-waterZ)<.32)return waterResult;
+    if(roads.waterVersion===waterVersion&&now<waterUntil&&Math.abs(x-waterX)+Math.abs(z-waterZ)<(wading?.06:.18))return waterResult;
     waterX=x;waterZ=z;waterVersion=roads.waterVersion;waterUntil=now+250;
-    const kind=roads.fishingWater(x,z,true,true);
-    lake=kind==='lake';
-    waterResult=(lake||kind==='ocean')&&roads.surface(x,z)!=='hard'&&reviewed.surface(x,z)==null;
+    const column=waterColumn(x+origin.x,z+origin.z);
+    lake=!!column?.fresh;
+    const wet=column?.canSwim;
+    const open=column&&!covered(x,z);
+    waterResult=!!(wet&&open);
+    wading=open&&lake&&!wet?Math.max(0,column.depth):0;
     return waterResult;
   }
   function waveAt(x,z){return swell(x-origin.x,z-origin.z,performance.now()*.001)}
@@ -278,8 +308,13 @@ async function build(coordinates){
       if(request.signal.aborted)return;
       const [u,v]=toLocal();
       const loc=frame.coords(u,v);
-      if(lake&&!lakeChart(loc))return;
-      const next=await openWater(loc,visits.nearbyName(u,v),request.signal,previous,arrival,lake);
+      const column=waterColumn();
+      if(!column?.canDive)return;
+      const inland=column.source==='inferred'?{
+        depth:(dx,dz)=>water.bed(u+dx,v+dz),
+        get version(){return roads.waterVersion}
+      }:null;
+      const next=await openWater(loc,visits.nearbyName(u,v),request.signal,previous,arrival,lake,inland);
       if(!next)return;
       if(request.signal.aborted||G.sys.real!==api||G.player.state!=='swim')next.dispose();
       else{
@@ -304,8 +339,10 @@ async function build(coordinates){
   function swimActions(){
     const p=G.player;
     if(p.state!=='swim'||p.ride||p.deck||p.seat){leaveSea();return}
-    // Other lakes retain surface swimming. No extrapolation past this grid.
-    if(lake&&!lakeChart(frame.coords(...toLocal()))){
+    const column=lake?waterColumn():null;
+    // Crossing a shore or chart boundary retires the previous bed.
+    if(sea&&(sea.fresh!==lake||lake&&sea.inferred!==(column?.source==='inferred')))leaveSea();
+    if(lake&&!column?.canDive){
       if(sea||seaRequest)leaveSea();
       divePost.enabled=false;divingForward=false;
       if(G.focus===divePost)G.focus=null;
@@ -343,7 +380,13 @@ async function build(coordinates){
     if(home&&((x+209.52)**2+(z+112.16)**2<3.45**2||creek.lift(x,z)))return null;
     const kind=home&&creek.wet(x,z)?'stream':roads.fishingWater(x,z);
     if(!kind)return null;
-    return {kind,y:origin.y+district.ground(x,z)+.035,depth:kind==='stream'?.78:2};
+    const column=waterColumn(x+origin.x,z+origin.z);
+    // The cast mask establishes access. The water column distinguishes
+    // ocean and river polygons from freshwater lakes.
+    const habitat=column?.kind;
+    return {kind:habitat==='stream'?'stream':habitat==='ocean'?'sea':kind,
+      y:column?.surface??(origin.y+district.ground(x,z)+.035),
+      depth:column?.depth??null,castable:true};
   }
 
   const pets=campusPets(district.city,ground,district.lucas);
@@ -374,6 +417,14 @@ async function build(coordinates){
   const edgeNames=new Set(edgeOutlines.map(b=>b.name));
   const mapped=list.concat(edgeOutlines).filter(b=>b.name&&!undergroundName(b.name)).map(b=>[b.name,...campusAnchor(b),b])
     .concat(points.filter(([name])=>!edgeNames.has(name)&&name!=='Mitchell Monument'&&name!=='Class of 1877 sundial'&&name!=='Washington Rallying the Troops at Monmouth'));
+  const instruments=mapped.filter(([name])=>/\b(church|chapel|cathedral|basilica|iglesia|catedral|église|kirche)\b/i.test(name)&&!/\b(street|road|avenue|lane|st\.|rd\.)$/i.test(name));
+  if(frame.home)instruments.push(['St. John’s Presbyterian Church',446,1213]);
+  function instrumentAt(x,z,altitude){
+    if(transport.riding||roads.inPassage)return 0;
+    if(interior.inTower||tower&&Math.hypot(x-tower.x,z-tower.z)<16)return 1;
+    if(altitude>12&&!interior.inside())return 0;
+    return instruments.some(([,u,v])=>(x-u)**2+(z-v)**2<24**2)?2:0;
+  }
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
   const visits=arrivals(frame,roads,list,points,(name,subtitle,update,cue,label)=>{
     const discovered=stamp(saveKey,name,subtitle,update);
@@ -456,11 +507,21 @@ async function build(coordinates){
   const samples=sampleSites(root,origin,district,ground);
   let flock,birdImport,birdRetry=0;
   function clearFlock(){flock?.clear();flock=null}
+  // Ambient flight west of the Gilman picnic lawn. No invented catalog
+  // record or journal credit. Local observations: https://chavezpark.org/park-news-7-3-24/
+  const westernGull=[null,'Western gull',1.41,'gull'];
   function surfaceBirds(x,z){
     const p=G.player;
     const overSea=p.state==='swim'?!lake:p.state==='glide'&&Math.abs(p.pos.y-origin.y)<40&&
       oceanAt(p.pos.x,p.pos.z)&&!lake;
-    if(sea||seaRequest||!overSea||p.ride||p.deck||p.seat){
+    let shore;
+    if(!overSea&&p.state==='ground'&&!frame.home&&Math.abs(p.pos.y)<8){
+      const [a,b]=frame.position(37.877423,-122.31057);
+      if((x-a)**2+(z-b)**2<118**2){
+        x=a;z=b;shore=westernGull;
+      }
+    }
+    if(sea||seaRequest||(!overSea&&!shore)||p.ride||p.deck||(p.seat&&!shore)){
       if(flock)clearFlock();
       return;
     }
@@ -473,7 +534,7 @@ async function build(coordinates){
     if(!birdImport.surfaceFlock)return;
     flock??=birdImport.surfaceFlock(T,root,matchMedia('(pointer:coarse)').matches||innerWidth<720,
       (u,v)=>swell(u,v,performance.now()*.001));
-    flock.update(frame.coords(x,z),x,z,G.time.playSec,api.sky.night,api.climate.weather==='storm');
+    flock.update(frame.coords(x,z),x,z,G.time.playSec,api.sky.night,api.climate.weather==='storm',shore,origin.y);
   }
   const waterTargets=waterContacts(origin,outer,visit=>flock?.subjects(visit));
   const wildlife=realWildlife(root,origin,waterTargets);
@@ -707,7 +768,7 @@ async function build(coordinates){
     }
   }
   function reset(shift){
-    tours.clear();deerVisit.clear();dropzone.hide();
+    activities.clear();sports.clear();tours.clear();deerVisit.clear();dropzone.hide();
     warmProjection=null;
     visitCamera=null;api.inMonument=false;
     samples.reset();
@@ -1156,7 +1217,7 @@ async function build(coordinates){
     G.sys.real=api;
     root.userData.eshlemanNight=district.lighting.night;
     campusCast.activate();
-    offSeal=on('player:teleport',()=>{tours.clear();ski.stop();roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
+    offSeal=on('player:teleport',()=>{activities.clear();sports.clear();tours.clear();ski.stop();roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=wading=0;resetSeal()});
     G.sys.climb.addSource(district.climb);
     TERRAIN.far={...far,
       heightAt(x,z){
@@ -1182,6 +1243,9 @@ async function build(coordinates){
             out.x+=origin.x;out.z+=origin.z;
             return out;
           }
+        }
+        if(from&&frame.iceRidge?.resolve(x-origin.x,z-origin.z,r,feet-origin.y,out)){
+          out.x+=origin.x;out.z+=origin.z;return out;
         }
         if(from&&interior.resolveWalk(from,x,z,r,feet,out,walking))return out;
         if(from&&G.player.grounded)for(const visit of monumentVisits()){
@@ -1228,7 +1292,7 @@ async function build(coordinates){
     if(lawn){lawnVisible=lawn.visible;lawn.visible=false}
   }
   function deactivate(){
-    tours.clear();deerVisit.clear();dropzone.hide();
+    activities.clear();sports.clear();tours.clear();deerVisit.clear();dropzone.hide();
     ski.clear();
     const skiIndex=G.interactables.indexOf(ski.post);
     if(skiIndex>=0)G.interactables.splice(skiIndex,1);
@@ -1271,6 +1335,8 @@ async function build(coordinates){
   let entryFrame;
   function enter(destination,checkpoint,returnSky,link){
     entryFrame=G.time.frame;
+    // A new Earth entry can resume in the same city as the last one.
+    cityStats.teleported?.();
     visits.beginMusic();
     previewStart=!!destination?.hot;previewFlight=null;
     api.returnSky=returnSky;
@@ -1398,8 +1464,15 @@ async function build(coordinates){
     api.altitude=altitude;
     worldMark?.('climate');
     detail("weather",()=>api.climate.follow(x,z));
+    worldMark?.('equipment');
+    detail("Equipment",()=>activities.update(x,z,insideRoom||transport.riding||inMonument,instrumentAt(x,z,altitude)));
+    worldMark?.('sports');
+    detail("Glade sports",()=>sports.update(x,z,activities.busy||insideRoom||transport.riding||inMonument));
+    worldMark?.('ski');
     detail("ski area",()=>slopes.follow(x,z,api.climate,insideRoom||transport.riding));
+    worldMark?.('aircraft');
     if(G.mode==='play')detail("aircraft",()=>api.aircraft.follow(x,z,G.three.camera,outer.revision));
+    worldMark?.('sky');
     api.sky=sky(x,z);
     // Keep terrain and station exits streamed, but suspend street life
     // while the rail cabin and camera are inside a tunnel.
@@ -1451,7 +1524,7 @@ async function build(coordinates){
     meter?.beginRoad?.(followStart);
     const deferBake=!!landing?.waitUntil&&performance.now()<landing.waitUntil&&!outer.landingReady(x,z);
     roads.follow(x,z,outer.revision,altitude,meter?.endRoad,
-      G.player.state==='glide'?G.player.vel:null,deferBake);
+      G.player.state==='glide'||G.player.ride?.car?G.player.vel:null,deferBake,!!G.player.ride?.car);
     if(meter){
       const end=performance.now();
       meter.endRoad?.(18,end);
@@ -1694,6 +1767,8 @@ async function build(coordinates){
     if(onCampus&&!campus){
       campus=document.createElement('canvas');campus.width=1700;campus.height=1600;
       const c=campus.getContext('2d');c.scale(2,2);c.translate(510,445);
+      c.strokeStyle='#569ebc';c.lineCap='round';
+      for(const q of creek.sections)line([q.a,q.b],q.width,c);
       c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
       for(const [width,path] of paths)if(width)line(path,width,c);
 
@@ -1722,6 +1797,10 @@ async function build(coordinates){
         // Cache with the street bitmap. Even-odd preserves holes for islands.
         c.fillStyle='#82b7cc';
         roads.waterWindow(x-half,z-half,side,path=>c.fill(path,'evenodd'));
+        c.strokeStyle='#569ebc';c.lineCap='round';
+        for(const part of parts)for(const q of part.sites)
+          if(q.kind==='creek'&&!q.covered)line([q.a,q.b],q.width,c);
+        c.lineCap='butt';
         const widths=new Map(),tracks=new Path2D();
         function segment(path,[a,b,dx,dz]){
           path.moveTo(a-dx/2,b-dz/2);path.lineTo(a+dx/2,b+dz/2);
@@ -1857,7 +1936,7 @@ async function build(coordinates){
     }
     ctx.restore();
   }
-  function mini(ctx,S,ppm,yaw){if(sea)return sea.mini(ctx,S);draw(ctx,S,S,ppm,yaw+Math.PI)}
+  function mini(ctx,S,ppm,yaw){if(sea&&!sea.inferred)return sea.mini(ctx,S);draw(ctx,S,S,ppm,yaw+Math.PI)}
   function map(body,close,range,underwater){
     const names=roads.names().concat(transport.names());
     if(frame.home){
@@ -1881,6 +1960,12 @@ async function build(coordinates){
     if(frame.home)for(const d of eshlemanDoors)door('Eshleman Hall',d);
     if(frame.home&&cafe)door(cafe.name,{...interior.entrance(cafe.name),id:'etch-va-cafe',side:'Etcheverry Plaza'});
     for(const [name,,,d] of roads.entrances())door(name,d);
+    // Opt in only registered, mounted thresholds with a named approach.
+    // Reuse the compact map coordinates rather than the roof centroid.
+    for(const d of reviewed.mapFootprints.publicEntrances||[]){
+      if(d.atlasName&&d.approach>=2&&!d.disabled&&!d.blocked&&!d.indoorOnly&&d.outdoors!==false)
+        door(d.atlasName,d);
+    }
     names.unshift(...art.names());
     return atlas(body,close,frame,toLocal(),names,requestTrip.bind(null,true),developerMap?readCoverage:null,null,previous,G.cam,
       locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines),reviewed,{
@@ -2010,7 +2095,7 @@ async function build(coordinates){
     return terrain + (G.player.pos.y-origin.y-outer.height(x,z));
   }
   const api={
-    ski,tours,playerElevation,
+    activities,ski,tours,playerElevation,
     tripImage(lat,lon){
       if(locationKey()===saveKey)return snapshots.find(q=>distance(q.loc,[lat,lon])<.00001)?.image;
     },
@@ -2073,7 +2158,10 @@ async function build(coordinates){
       eye.position.copy(G.three.camera.position).sub(origin);
       showGround(eye,true,api.altitude,x,z);
     },
-    waterTemperature,waterLabel,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,needleOverview,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
+    waterTemperature,waterLabel,water,waterColumn,waterContact,wadingDepth,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,needleOverview,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,driveSurface(){
+      const [x,z]=toLocal();
+      return roads.driveSurface(x,z,G.player.pos.y-origin.y);
+    },get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
       return reviewed.indoorMap?.()??interior.indoorMap??monumentMap()??
         roads.campusFloor?.(...toLocal(),G.player.pos.y-origin.y)??interior.collisionMap(underground?.corridor);
     },get planPosition(){return frame.home?{site:toLocal()}:null},get fieldPlace(){

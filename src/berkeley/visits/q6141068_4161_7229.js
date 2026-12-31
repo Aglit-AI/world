@@ -101,7 +101,7 @@ function visit(X,Z,k,anchor,small){
     walkAt(a,b){
       if(base==null)return
       const [u,v]=local(a,b),z=Math.abs(v)
-      if(!small&&z<4&&u>=-37.84&&u< -30)return base+(u< -36.4?.195*(1+Math.floor((u+37.84)/.36)):.78)
+      if(!small&&z<(u< -36.4?3.05:4)&&u>=-37.84&&u< -30)return base+(u< -36.4?.195*(1+Math.floor((u+37.84)/.36)):.78)
       if(z>(small?3.35:4))return
       const j=Math.floor((u-start)/run)
       if(j<0||j>=(small?30:44))return
@@ -231,6 +231,8 @@ function draw({x,z,k,anchor,id:siteId},ground,{box,quad},store,offset){
       pillar(.6,side*2.23,8,1.78,.66)
       slab(3.9,8.38,side*3.21,1.56,.75,3.46,stone)
       slab(3.9,8.83,side*3.21,1.73,.19,3.7,pick())
+      contact(3.9,side*3.21,1.56,3.46,8,8.755)
+      contact(3.9,side*3.21,1.73,3.7,8.735,8.925)
     }
     return
   }

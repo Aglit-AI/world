@@ -33,7 +33,9 @@ function approach(art,x,z){
         // Carry the existing gate strip's crossfall to the next joint.
         // Taper to native ground before the existing outer lamp posts.
         const t=Math.min(1,n/4)
-        grid.push([px,ground(px,pz)+delta*(1-t*t*(3-2*t)),pz])
+        const y=ground(px,pz)
+        const lift=side<0&&k===0&&n>=3?0:delta*(1-t*t*(3-2*t))
+        grid.push([px,y+lift,pz])
       }
     }
     return grid

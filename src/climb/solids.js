@@ -248,7 +248,8 @@ export function createSolids(sources) {
       }
       if ((!q.sampleTop && !(q.tilt < 0) && q.top > y) || near(q, x, z) > pad) return;
       const t = surface(q);
-      if (t <= y && t > h) h = t;
+      // Allow a tread to reject toe overhang without losing its riser grip or body collision.
+      if (t <= y && t > h && (!q.supportsFeet || q.supportsFeet(x, z))) h = t;
     }, y);
     return h;
   }

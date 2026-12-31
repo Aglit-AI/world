@@ -74,7 +74,16 @@ export function classmates(student,circuit,routes,discCourt){
     };
   }
   const adoption=lawnWalk(-156,-129),baking=lawnWalk(-129,-128);
+  // Follow the mapped 3.4 m walk from California Hall past Durant.
+  const crossing=pairedWalk([[-188.3,35.6],[-183.2,53.6],[-182.6,55.7],
+    [-170.7,97.7],[-164,121.5]],routes.walkClock?.(),'Campanile Way, UC Berkeley');
   const roster=[
+    ['Maren',crossing(-1),16,'F',1.66,'#bc7950','#33221e','#553926','#94623a','braid','satchel',[
+      t('cal.walk.maren.1','I drew these trees in winter. You can see every knuckle where the crew cuts the branches back.')
+    ]],
+    ['Niko',crossing(1),16,'M',1.78,'#d89b69','#302820','#664a38','#325782','curly','backpack',[
+      t('cal.walk.niko.1','Meet me where the walks cross. Look uphill and you’ll see the tower.')
+    ]],
     ['Andrea',paddlers(-1),36,'F',1.7,'#da9468','#462534','#623427','#406b97','ponytail','satchel',[
       t('cal.walk.andrea.1',"At Cal Dragon Boat practice, Jeremy yelled “one more ten!”"),
       t('cal.walk.andrea.2',"That was three tens ago.")

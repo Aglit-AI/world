@@ -1,3 +1,4 @@
+import {critters,plush} from './critters.js';
 // =============================================================================
 // World — wardrobe/extras.js
 // The small things a look can add: hats, glasses, something for the back or the hip (names in look.js). All our own shapes,
@@ -5,6 +6,7 @@
 // Where they sit is measured on the body itself, hair and outfit included, so nothing sinks in on any hero.
 // =============================================================================
 import { fittedHats, headwear } from './headwear.js';
+import { equipment } from './expedition.js';
 import * as THREE from 'three';
 import { toonMat, glowMat, addOutline } from '../toon.js';
 import { PALETTE } from '../creator/objects.js';
@@ -125,6 +127,23 @@ for (const id of fittedHats) HAT[id]=(m,h,c)=>{
   seat.y+=.029*h.k;
   headwear(id,false,(geometry,band)=>m.add(geometry,band?GOLD:c,seat,null,h.k));
 };
+for (const [id,slot] of [['orbitHelmet',HAT],['diveMask',FACE]]) {
+  slot[id]=(m,h)=>equipment(id,(g,c,x,y,z)=>m.add(g,c,V(x,h.eye.y+y,h.eye.z-.081+z)));
+}
+for (const id of ['airTank','lifeSupport']) {
+  BACK[id]=(m,b)=>equipment(id,(g,c,x,y,z)=>m.add(g,c,V(x,y-.024,b.z-.068+z)));
+}
+for(const row of critters){
+  HAT[row[1]]=(m,h,c)=>{
+    const center=h.mid.clone();
+    center.y+=.059*h.k;
+    const root=m.group(center),scale=h.k*.001;
+    plush(row,(color,x,y,z,a,b,d,turn=0)=>{
+      m.add(new THREE.SphereGeometry(.001,a>90?24:12,a>90?14:8),color,
+        V(x*scale,y*scale,z*scale),[0,0,turn],[a*h.k,b*h.k,d*h.k],{on:root,ink:a>15});
+    },c);
+  };
+}
 const DEFAULT = { bearskin:'#141427', beret: '#d9603f', ribbon: '#e8432e', leaves: '#5fc86a', stars: '#ffc83a', feelers: '#ffe9a8', lampcap: '#2a3f7a', rounds: '#6a3030', halfmoon: '#ffc83a', petal: '#ff8fb0', wings: '#ffe9a8', sash: '#e8432e', scrolls: '#8a5a3c', pouch: '#8a5a3c', bell: '#ffc83a', book: '#2f6f9a' };
 
 /** Hang the look's extras on this body. Returns { dispose }. A part that cannot be built is left out, the rest stays. */

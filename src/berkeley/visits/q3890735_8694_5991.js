@@ -77,7 +77,7 @@ function attach(art,frame){
       if(k===1&&Math.abs(x-1.75)<.345&&Math.abs(z-4.16)<.965)return true
       if(k===2&&Math.abs(x+1.43)<.665&&Math.abs(z-4.16)<1.09)return true
     }
-    return (floor!=null&&feet()>7.5&&x<-.86&&x> -2.18&&z<=0&&z>-.14)||blocked(u,v)||(floor!=null&&feet()>3&&z>=6.22&&z<=6.55&&Math.abs(x)<2.4)
+    return (floor!=null&&feet()>7.5&&x<-.88&&x> -2.16&&z<=0&&z>-.12)||blocked(u,v)||(floor!=null&&feet()>3&&z>=6.22&&z<=6.55&&Math.abs(x)<2.4)
   }
   art.mapAt=(u,v,y)=>{
     if(floor==null)return

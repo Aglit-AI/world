@@ -189,7 +189,7 @@ function gallery(world,local,angle,c,s){
   for(let i=0;i<12;i++)box(-5.5,3.9+i*.56,.16,17,.02,.03,dark)
   // The roof columns land outside the clear stair and door widths.
   for(const x of [-13.5,-4,4,13.5])for(const z of [-.34,-13.15])
-    wall(x,z,.56,.63,0,14.46,concrete)
+    wall(x,z,.56,.63,0,x<0?14.32:14.46,concrete)
   // Open guard geometry with a single continuous anti-climb contact per edge.
   for(const k of sides){
     const z=-6.75+k*6.46
@@ -404,7 +404,7 @@ function gallery(world,local,angle,c,s){
       const y=feet()
       return blocks.some(p=>p.y-p.h/2<y+1.4&&p.y+p.h/2>y+.24&&
         Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
-        y<2.68&&leaves.some(p=>Math.abs(x-p.x)<.55&&Math.abs(z-p.z)<p.d/2)
+        y<2.68&&leaves.some(p=>Math.abs(x-p.x)<=p.w/2+1e-8&&Math.abs(z-p.z)<p.d/2)
     },
     walkAt(X,Z){
       if(floor==null)return

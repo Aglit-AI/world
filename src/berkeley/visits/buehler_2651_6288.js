@@ -399,7 +399,7 @@ function visit(world,local,shell,holes,yaw,c,s){
           {kind:'clear',collision:'moving',transmission:.8}
         for(const k of sides){
           mesh(group,k*(leaf.w/2-.022),1.42,0,.044,2.84,.082,frame,'stile-'+leaf.k+'-'+k)
-          mesh(group,0,1.42+k*1.37,0,leaf.w,.1,.082,frame,'rail-'+leaf.k+'-'+k)
+          mesh(group,0,1.42+k*1.37,0,leaf.w-.088,.1,.082,frame,'rail-'+leaf.k+'-'+k)
         }
       }
       for(const [n,[x,h,z]] of lights.entries()){

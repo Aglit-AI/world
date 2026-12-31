@@ -163,6 +163,56 @@ export function towerParts(cells,hidden,inside,at){
     const from=at(h.x,h.z),to=at(anchor.x,anchor.z);
     if(from!==to)moved.push({from,to,h});
   }
+  // A split roof can have four independent eaves outside the supporting
+  // walls. A centroid test misses overhangs. Require a complete closed
+  // skirt with identical corner seams and matching heights on all sides.
+  // Do not lower isolated bridges or manufacture missing supports.
+  const plain=h=>!h.part&&!h.authored&&!h.campusArt&&!h.model&&!h.edited&&
+    !h.protected&&!h.profile&&!h.styleInfo&&!h.steps&&!h.colonnade&&!h.draw&&
+    !h.entryId&&!h.mappedCanopy&&!h.surveyHeight&&!h.levels&&!h.name&&!h.shape&&
+    !h.roofHeight&&!h.partSlope&&!h.reviewedShell&&h.rim.length===1;
+  const seams=new Map();
+  const edge=(a,b,y)=>y+'|'+(a.toString()<b.toString()?a+'|'+b:b+'|'+a);
+  for(const h of tiers){
+    const r=h.rim[0];
+    if(h.height-h.lift>3||r.length!==4||!plain(h))continue;
+    for(let i=0;i<4;i++){
+      const k=edge(r[i],r[(i+1)%4],h.height);
+      seams.set(k,seams.has(k)?null:{h,i});
+    }
+  }
+  for(const cap of tiers){
+    const r=cap.rim[0];
+    if(!seams.size||r.length!==4||cap.height-cap.lift<2||!plain(cap))continue;
+    const sides=r.map((a,i)=>seams.get(edge(a,r[(i+1)%4],cap.lift)));
+    if(!sides.every(Boolean)||new Set(sides.map(q=>q.h)).size!==4)continue;
+    const low=sides[0].h.lift;
+    if(sides.some(({h})=>h.lift!==low||h.structureKind||h.anchor&&h.anchor!==cap.anchor))continue;
+    // Positive winding: the next facet runs back along the common seam.
+    const corners=sides.map(({h,i})=>h.rim[0][(i+2)%4]);
+    if(!sides.every(({h,i},j)=>h.rim[0][(i+1)%4].toString()===r[j].toString()&&
+       h.rim[0][(i+3)%4].toString()===corners[(j+1)%4].toString()&&
+       Math.hypot(corners[j][0]-r[j][0],corners[j][1]-r[j][1])<14))continue;
+    const bases=at(cap.x,cap.z).houses.filter(b=>!b.lift&&b.height===low&&
+      b.size>=cap.size&&plain(b)&&covers(b,cap.x,cap.z)&&r.every(([x,z])=>covers(b,x,z)));
+    if(bases.length!==1)continue;
+    const base=bases[0],anchor=base.anchor??={x:base.x,z:base.z};
+    if(cap.anchor&&cap.anchor!==anchor)continue;
+    base.tiered=true;base.pitched=false;base.unknown=false;
+    for(const h of [cap,...sides.map(q=>q.h)]){
+      if(!h.anchor){
+        const from=at(h.x,h.z),to=at(anchor.x,anchor.z);
+        if(from!==to)moved.push({from,to,h});
+      }
+      h.anchor=anchor;h.tiered=true;h.pitched=false;
+      h.structureKind='roof';
+    }
+    for(const {h,i} of sides){
+      const a=h.rim[0][i],b=h.rim[0][(i+1)%4];
+      // The inner edge runs opposite the cap. Its inward normal points downhill.
+      h.partSlope={direction:Math.atan2(a[1]-b[1],a[0]-b[0])*180/Math.PI,rise:h.height-low};
+    }
+  }
   // Stream complete stacks together so a block boundary cannot leave just
   // the upper half of a tower visible while its neighbour is unloaded.
   for(const {from,to,h} of moved){
@@ -298,6 +348,125 @@ export function structuralWall(b,{x,z,u,v,l,sign,wall,base,box,coat,signs,entry}
       for(let i=0;i<bays;i++)at((i+.5)*l/bays,wall-.72,.52,.29,.22,light);
       if(front&&info.main&&info.name)signs.push({name:info.name,theme:{tint:'#f8ecda'},
         plaque:(wall+base)/2,front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l}});
+    }
+  }else if(b.part==='stationCafe'){
+    const green='#234c42',cream='#ffedc9',red='#a94432';
+    at(l/2,wall-.13,l+.25,.26,.32,green);
+    at(l/2,base+.34,l,.68,.1,green);
+    if(l<5)return;
+    const wc=nx<-.5&&nz<-.5;
+    const bays=Math.max(2,Math.floor(l/2.4));
+    for(let i=0;i<bays;i++){
+      const t=l*(i+.5)/bays,w=l/bays-.34;
+      if(i===Math.floor(bays/2)){
+        at(t,base+1.21,1.64,2.42,.14,green,.08);
+        at(t,base+1.15,1.42,2.3,.13,red,.16);
+        at(t+.52,base+1,.08,.32,.11,cream,.27);
+        if(!wc)at(t,base+1.64,1.14,.93,.06,'#355262',.23);
+      }else{
+        at(t,base+1.66,w,1.56,.14,green,.08);
+        at(t,base+1.67,w-.18,1.37,.1,wc?'#9eafb0':'#395661',.15);
+        at(t,base+1.99,w,.05,.09,cream,.21);
+        at(t,base+1.66,.055,1.49,.09,cream,.21);
+        at(t,base+.86,w+.16,.115,.41,red,.19);
+      }
+    }
+    if(nx>0)return;
+    const n=Math.ceil(l/.57);
+    for(let i=0;i<n;i++){
+      const t=(i+.5)*l/n,color=i%2?red:cream;
+      at(t,base+2.65,l/n+.006,.12,1.34,color,.6);
+      at(t,base+2.56,l/n+.006,.17,.085,color,1.24);
+    }
+    signs.push({name:wc?'Restrooms':l<12?'Flatbreads & Sandwiches':'The Station Café',light:true,engraved:true,theme:{tint:green},
+      plaque:base+3.22,projection:.14,letterHeight:.72,front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:5.8}});
+  }else if(b.part==='pufferDepot'){
+    // https://www.sfzoo.org/about-the-zoo/history/
+    // Inferred timber siding and ticket windows along the mapped plaza.
+    const green='#254e43',cream='#ffe7b6',red='#953f32',glass='#365059';
+    at(l/2,base+.42,l,.84,.095,green);
+    at(l/2,base+.85,l,.08,.16,red);
+    at(l/2,wall-.18,l+.45,.28,.58,green,0);
+    at(l/2,wall-.34,l+.22,.06,.3,cream);
+    for(let t=.2;t<l;t+=.37)at(t,(base+wall)/2,.031,wall-base,.042,'#c59b63',.029);
+    for(const t of [0,l])at(t,(base+wall)/2,.16,wall-base,.16,green);
+    if(l<5)return;
+    const count=5;
+    for(let i=0;i<count;i++){
+      const t=l*(i+.5)/count;
+      if(i===0){
+        at(t,base+1.2,1.37,2.4,.15,cream,.1);
+        at(t,base+1.15,1.16,2.3,.16,red,.15);
+        at(t,base+1.63,.87,.92,.08,glass,.22);
+        at(t+.39,base+.96,.09,.09,.13,'#e6b465',.29);
+      }else{
+        at(t,base+1.65,1.65,1.59,.16,green,.1);
+        at(t,base+1.66,1.42,1.38,.11,glass,.16);
+        for(const h of [1.84,2.22])at(t,base+h,1.44,.05,.08,cream,.22);
+        for(const d of [-.24,.24])at(t+d,base+2.05,.05,.77,.08,cream,.22);
+        at(t,base+.95,1.82,.12,.48,red,.27);
+      }
+      at(i*l/count,base+2.57,.14,.33,.98,green,.45);
+    }
+    at(l/2,base+2.77,l+.36,.18,1.48,green,.64);
+    at(l/2,base+2.69,l+.4,.13,.12,red,1.35);
+    at(l/2,base+3.32,6.5,.86,.15,green,.11);
+    signs.push({name:'Little Puffer Depot',engraved:true,theme:{tint:'#ffe7b6'},
+      plaque:base+3.32,letterHeight:.66,projection:.025,front:{nx,nz,a:(x+u)/2+nx*.2,c:(z+v)/2+nz*.2,l:6.35}});
+  }else if(b.part==='aviary'){
+    at(l/2,wall-.11,l+.34,.22,.43,'#384f40');
+    at(l/2,base+.37,l,.74,.14,'#796850');
+    const n=Math.ceil(l/2.4);
+    for(let i=0;i<n;i++){
+      const t=(i+.5)*l/n;
+      at(t,wall-.72,l/n*.85,.72,.1,'#283c33');
+      for(const h of [.48,.72,.96])at(t,wall-h,l/n*.86,.052,.15,'#657462',.08);
+      at(i*l/n,(base+wall)/2,.13,wall-base,.2,'#594332');
+    }
+  }else if(b.part==='savannaBarn'){
+    // Estimated barn finishes and tall closed gates facing the savanna.
+    const steel='#395752',wood='#90603e',dark='#293c39';
+    at(l/2,wall-.13,l+.42,.26,.46,steel,0);
+    at(l/2,base+.36,l,.72,.12,'#968574');
+    const bays=Math.max(1,Math.floor(l/2.6));
+    for(let i=0;i<bays;i++){
+      const t=(i+.5)*l/bays,w=l/bays*.79;
+      at(t,wall-1.14,w,1.18,.09,dark);
+      for(let j=-2;j<=2;j++)at(t,wall-1.14+.21*j,w,.078,.13,steel,.09);
+    }
+    if(l<5)return;
+    if(nx<-.7||nz>.7){
+      const t=l/2,w=Math.min(4,l-.75),h=Math.min(5.65,wall-base-2);
+      at(t,base+h/2,w+.32,h+.3,.16,dark);
+      for(let j=0;j<12;j++)at(t+w*((j+.5)/12-.5),base+h/2,w/12-.023,h,.12,j%2?wood:'#a06e47',.14);
+      for(const u of [-.5,0,.5])at(t+w*u,base+h/2,.12,h,.16,steel,.23);
+      for(const v of [.09,.48,.92])at(t,base+h*v,w,.18,.16,steel,.22);
+      at(t,base+h+.12,w+.6,.19,.48,steel,.18);
+    }else{
+      for(let i=0;i<=bays;i++)at(i*l/bays,base+3,.2,6,.24,wood);
+    }
+  }else if(b.part==='beachRestroom'){
+    // Approximate the vents, trim and doors on the mapped perimeter.
+    const trim='#37575a',metal='#819491',ink='#253b40';
+    at(l/2,wall-.14,l+.48,.28,.52,trim,0);
+    at(l/2,wall-.32,l+.14,.09,.17,metal);
+    at(l/2,base+.14,l,.28,.09,'#818073');
+    for(let i=0;i<3;i++){
+      const t=(i+.5)*l/3;
+      at(t,wall-.82,l*.22,.49,.08,ink);
+      for(let j=-1;j<=1;j++)at(t,wall-.82+j*.135,l*.22,.045,.1,metal,.07);
+    }
+    if(Math.abs(nx)>.9){
+      const t=l/2;
+      at(t,base+1.13,1.56,2.32,.14,ink,.09);
+      at(t,base+1.1,1.35,2.2,.12,'#416b70',.13);
+      at(t+.48,base+1,.23,.055,.09,'#dcdfd3',.23);
+      at(t,base+2.4,2.15,.12,.84,trim,.35);
+      at(t-1.25,base+1.55,.59,.59,.1,'#214c70',.1);
+      for(const d of [-1,1]){
+        at(t-1.25+d*.11,base+1.7,.08,.08,.05,'#ffffff',.17);
+        at(t-1.25+d*.11,base+1.5,d<0?.09:.15,.24,.05,'#ffffff',.17);
+      }
     }
   }else if(b.part==='base'){
     at(l/2,wall-.17,l+.24,.34,.32,light);

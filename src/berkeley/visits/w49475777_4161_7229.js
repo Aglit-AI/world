@@ -209,6 +209,8 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
       }
       const u=side*2.49
       place(u,.172,toe+.247,.92,.352,1.54,pick())
+      for(const [v,w,d,lo,hi] of [[.247,.92,1.54,-.004,.348],[.28,.81,1.17,.35,.59],[.25,.94,1.33,.54,.9],[.055,.8,.681,.852,1.018]])
+        hit(c*u-s*(toe+v),s*u+c*(toe+v),w,d,lo,hi,t)
       place(u,.47,toe+.28,.81,.24,1.17,shadow)
       place(u,.72,toe+.25,.94,.36,1.33,stone[3])
       place(u,.935,toe+.055,.8,.166,.681,pick())

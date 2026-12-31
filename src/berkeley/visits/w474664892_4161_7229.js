@@ -272,7 +272,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   stairs(0,-7.76,0,8.13,6.65,2.2,ground(...world(-7.76,8.13))-Y,H,4)
   stairs(0,5.27,0,1.81,.44,1.76,ground(...world(5.27,1.81))-Y,H,4)
-  path([[-8.86,8.13],[-6.66,8.13],[-6.66,13.61],[-8.86,13.61]])
+  path([[-8.86,8.13],[-6.66,8.13],[-6.66,13.53],[-8.86,13.53]])
   path([[-10.7,13.53],[6.37,13.53],[6.37,15.34],[-10.7,15.34]])
   path([[4.21,1.81],[6.37,1.81],[6.37,13.53],[4.21,13.53]])
   // Hipped palm roof. Two overlapping pitches shelter the laundry and veranda.

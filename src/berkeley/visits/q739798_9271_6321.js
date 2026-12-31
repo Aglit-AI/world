@@ -12,7 +12,7 @@ const site={
   palette:['#a87350','#c08b65','#a67a5a','#d5b28f','#ac8865','#996a53','#ba8c6e'],
   rooms:[['North hall',-16.66,-20,25.7,14.65],['Sanctuary',-10.6,-5.35,19.64,11.25],
     ['Archive',-8.94,5.9,17.98,7.1],['South room',-8.94,13,17.98,7.4],['Colonnade',9.04,-20,4.72,40.4]],
-  entries:[[13.47,16.72,2.06,Math.PI/2],[13.47,-11.9,2.44,Math.PI/2],[13.47,.22,2.1,Math.PI/2]]
+  entries:[[13.47,17.8975,2.06,Math.PI/2],[13.47,-11.9,2.44,Math.PI/2],[13.47,.22,2.1,Math.PI/2]]
 }
 function build({block,course,drum,path,rubble,rand,pick}){
   const marble=['#d8c5a3','#cdbfa8','#ddd0b7','#e0d6c4']

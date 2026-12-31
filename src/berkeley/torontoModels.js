@@ -99,7 +99,9 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'toronto-woodpecker-column':{
-      D(0,0,-.17,8.17,.27,0x32233b,.23,24);P(0,0,.36,8);
+      D(0,0,-.17,8.17,.27,0x32233b,.23,24);P(0,0,.28,8);
+      // Keep the projecting bird solid only at its height on the shaft.
+      P(-.28,.25,.117,4.2,3.75);P(-.37,.25,.12,4.34,4.12);
       for(let j=0;j<31;j++)for(let k=0;k<8;k++){
        const t=k*PI/4+j*.08,r=.27-.00123*j;
        R([r*.96*sin(t),.3+j*.24,r*.96*cos(t)],[(r+.007)*sin(t),.3+j*.24,(r+.007)*cos(t)],.025,j%4?dark:gold,.025,6);
@@ -188,9 +190,15 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       foot(0,0,6,2.6,.22,grey);
       for(const s of sides){
        slab([[s*.84,.2],[s*2.96,.2],[s*1.87,6.2],[s*.47,6.2]],0,1.64,stone);
-       C(s*1.64,0,1.98,1.64,5);
+       // Sample each sloping pier halfway up each metre of stone.
+       for(let j=0;j<6;j++){
+        const t=(j+.5)/6,inner=.84-.37*t,outer=2.96-1.09*t;
+        C(s*(inner+outer)/2,0,outer-inner,1.64,1.2+j,0,.2+j);
+       }
       }
       B(0,5.12,0,1.23,2.16,1.64,stone);D(0,0,6.17,1.83,.36,green,0,8);
+      C(0,0,1.23,1.64,6.2,0,4.04);
+      for(let j=0;j<3;j++)P(0,0,.3-.12*j,6.78+.61*j,6.17+.61*j);
       for(let j=-2;j<=2;j++){O(j*.52,5.57,.91,.18,.26,.24,bronze);B(j*.52,5.36,.94,.38,.1,.44,iron)}
       B(0,.95,0,.67,1.52,.63,grey);bust(1.73,bronze,false);P(0,0,.4,2.4);
       break;
@@ -213,7 +221,7 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'toronto-highlanders':{
-      foot(0,0,5,4,.32,grey);B(0,.55,0,4.2,.5,3.45,stone);
+      foot(0,0,5,4,.32,grey);B(0,.55,0,4.2,.5,3.45,stone);C(0,0,4.2,3.45,.8);
       taper(.8,8.5,1.56,1.32,.94,.9,pale);C(0,0,3.13,2.7,9);
       for(let j=-1;j<=1;j++)for(const s of sides){
        B(.68*j,9,s*.91,.39,2.36-abs(j)*.51,.38,stone);
@@ -277,7 +285,7 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(let j=-4;j<=4;j++)for(let k=-1;k<=1;k++){
        const h=3.31+.53*cos(j*3.7+k*5),a=j*.34,b=k*.48+.11*sin(j);
        B(a,.23+h/2,b,.29,h,.42,k?0x754c3d:iron);
-       B(a,.22+h,b,.29,.18,.41,rust,0,j*.22);
+       B(a,.22+h,b,j===0?.286:.29,.18,.41,rust,0,j*.22);
        B(a,.31+h,b,.04,.53,.25,iron);
       }
       C(0,0,3.1,1.63,3.6);
@@ -346,7 +354,17 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'toronto-reaching-cloud':{
-      taper(-.15,5.67,.56,.56,.27,.27,0x703921);C(0,0,1.14,1.14,5.6);
+      taper(-.15,5.67,.56,.56,.27,.27,0x703921);
+      // Follow the square taper, then the dense core of the radial branches.
+      for(let j=0;j<6;j++){
+       const w=1.12-.58*(j+.5)/6;
+       C(0,0,w,w,-.15+.945*(j+1),0,j?-.15+.945*j:-Infinity);
+      }
+      P(0,0,.72,5.2,4.82);
+      P(0,0,1.12,5.65,5.2);
+      P(0,0,1.3,6.43,5.65);
+      P(0,0,1.12,6.88,6.43);
+      P(0,0,.72,7.26,6.88);
       for(let j=0;j<39;j++){
        const t=j*2.4,h=2*(j+.5)/39-1,k=sqrt(1-h*h);
        const p=[1.27*k*cos(t),6.04+1.22*h,1.27*k*sin(t)];
@@ -357,11 +375,14 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'toronto-magri-stecchi':{
       for(const s of sides){
-       foot(1.3*s,0,2,.66,1.86,stone);
+       const bottom=Math.min(grade(1.3*s,0)-.14,1.78);
+       B(1.3*s,(bottom+1.86)/2,0,2,1.86-bottom,.66,stone);
        for(const k of sides)B(1.3*s+k*.618,2.07,0,.764,.42,.66,pale);
-       B(1.3*s,2.53,0,2,.5,.66,stone);C(1.3*s,0,2,.66,3.3);
+       B(1.3*s,2.53,0,2,.5,.66,stone);C(1.3*s,0,2,.66,3.34);
       }
       B(0,3.06,0,4.6,.56,.68,pale);
+      // Bridge the pier contacts only at the height of the lintel.
+      C(0,0,.6,.68,3.34,0,2.78);
       D(0,.66,-.11,.24,1.01,iron,1,28);D(0,.66,.13,1.39,.109,bronze,.109,12);
       R([0,1.5,.66],[.53,1.3,.66],.055,iron);P(0,.66,.97,1.52);
       break;
@@ -408,12 +429,14 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'toronto-pi':{
       const patina=0x48454b;
+      // Bury only the bottom rim and its cap, preserving the sculpted profile.
+      const baseY=y=>y===.02?-.08:y;
       for(const [l,h,start,end] of [[.02,.93,-PI,PI],[.93,1.8,-PI,0]]){
        G(36,12,(u,v)=>{
         const t=start+u*(end-start),y=l+v*(h-l),w=.81-.22*(1-Math.min(y/.62,1));
-        return [w*sin(t),y,.64*cos(t)+.11*Math.exp(-((y-.29)**2)*18)];
+        return [w*sin(t),baseY(y),.64*cos(t)+.11*Math.exp(-((y-.29)**2)*18)];
        },patina);
-       for(const y of [l,h])G(32,1,(u,v)=>[v*(y<.1?.59:.81)*sin(start+u*(end-start)),y,v*.67*cos(start+u*(end-start))],patina);
+       for(const y of [l,h])G(32,1,(u,v)=>[v*(y<.1?.59:.81)*sin(start+u*(end-start)),baseY(y),v*.67*cos(start+u*(end-start))],patina);
       }
       B(-.022,1.36,0,.045,.87,1.28,patina);
       O(-.345,1.37,.579,.226,.139,.091,dark);O(-.345,1.37,.64,.14,.109,.077,iron);
@@ -443,7 +466,12 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
        O(.986*r*sin(t)*k,y+r*v,.986*r*cos(t)*k,r*.078,r*.061,r*.073,0x333039,0,0,6);
        }
       }
-      O(.87,.105,.43,.139,.121,.14,iron);P(0,0,.966,2.58);
+      O(.87,.105,.43,.139,.121,.14,iron);
+      // Keep the walking footprint and narrow the upper contacts with the bronze tiers.
+      P(0,0,.966,1.36);
+      P(0,0,.68,2.59,1.36);
+      P(0,0,.45,3.3,2.59);
+      P(0,0,.31,3.46,3.3);
       break;
     }
     case 'toronto-starburst-clock':{
@@ -506,7 +534,10 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
        B(a,y,0,w,h,.81,zinc,0,t);
        for(const s of sides)B(a-s*(h/2-.021)*sin(t),y+s*(h/2-.021)*cos(t),0,w+.009,.022,.825,grey,0,t);
       }
-      C(0,0,2.72,.85,2.29);C(0,0,3.85,.85,3.2,0,2.12);
+      // Envelope both leaning legs up to walking head height, then follow their upper ends.
+      C(.03,0,3.06,.83,1.61);
+      C(-1.14,0,1.13,.83,2.45,0,1.61);C(.03,0,1.17,.83,2.25,0,1.61);
+      C(0,0,3.85,.85,3.2,0,2.12);
       break;
     }
     case 'toronto-echo-acorn':{
@@ -525,6 +556,8 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
        R([s*.12,.57,.57],[s*.13,.85,.433],.046,bronze,.027,6)}
       }
       P(0,0,.87,2.36);
+      // Taper the climb surface to the acorn crown.
+      P(0,0,.39,2.51,2.36);P(0,0,.21,2.583,2.51);
       break;
     }
     case 'toronto-galaxy':{
@@ -564,6 +597,8 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(let j=0;j<10;j++)O(-.13,2.34+j*.065,.63+j*.039,.102,.11,.12,iron,0,0,7);
       tube([[0,1.97,-1],[.18,1.53,-1.32],[.2,.83,-1.31]],.048,iron);
       C(0,0,1.14,2.23,2.36,0,1.19);
+      // Keep the space under the raised head and muzzle open.
+      P(-.15,1.23,.34,3.03,2.24);P(-.16,1.56,.28,2.65,2.14);P(-.16,1.81,.21,2.41,2.05);
       break;
     }
     case 'toronto-freedom-hungary':{
@@ -610,9 +645,12 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'toronto-model-home':{
       const paint=0xeeeeed;
       for(const a of [-2.5,-.64,.78,2.5]){
-       foot(a,-1.5,.095,.114,.12,paint);B(a,1.48,-1.5,.076,3,.087,paint);
+       foot(a,-1.5,.095,.114,.12,paint);B(a,1.48,-1.5,.076,3,.087,paint);C(a,-1.5,.076,.087,2.98);
       }
-      B(0,2.91,-1.5,5.1,.13,.12,paint);C(0,-1.5,5.1,.15,3);
+      B(0,2.91,-1.5,5.1,.13,.12,paint);
+      // Only the left bay is filled with shelves. Keep both open bays clear below the beam.
+      C(0,-1.5,5.1,.12,2.975,0,2.845);
+      C(-1.56,-1.5,1.93,.37,2.49);
       for(let j=0;j<4;j++){
        const y=.48+j*.56;
        B(-1.56,y,-1.5,1.93,.057,.37,paint);
@@ -642,6 +680,12 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
        for(const s of sides)F([[a-.15,y,b],[a+.13,y+.07,b],[a+.22*sin(i),y+.37+.21*sin(i),b+s*.34],[a-.12,y+.19,b+s*.27]],s>0?zinc:pale);
       }
       C(-2,0,4.15,1.57,2.6,0,1.39);
+      // Only the low fork and its birds reach a standing player's head.
+      if(store){
+        const [u,,v]=g.point(-1.35,0,.02),base=offset.y+g.base;
+        store.add({x:x+offset.x+u,z:z+offset.z+v,r:.45,lo:base+1.46,top:base+2.51,
+          kind:'thing',fixed:true,crossbar:true});
+      }
       break;
     }
     case 'toronto-peace-friendship':{
@@ -665,7 +709,14 @@ export function toronto({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'toronto-canadian-volunteers':{
       foot(0,0,4.9,4.9,.41,grey);
       for(const [y,h,w] of [[.41,.9,4],[1.31,.23,4.4],[1.54,1.5,3.55],[3.04,.34,4],[3.38,1.19,2.65],[4.57,2.99,1.7],[7.56,.26,2.54],[7.82,1.39,1.51],[9.21,.22,1.85]])B(0,y+h*.5,0,w,h,w,0x806f66);
-      C(0,0,4.21,4.21,3.38);
+      // Walking clearance follows the widest projecting ledge of each tier.
+      C(0,0,4.4,4.4,1.54);
+      C(0,0,4,4,3.38);
+      C(0,0,2.65,2.65,4.57);
+      C(0,0,1.7,1.7,7.56);
+      C(0,0,2.54,2.54,7.82,0,7.56);
+      C(0,0,1.51,1.51,9.21);
+      C(0,0,1.85,1.85,9.43,0,9.21);
       for(let j=0;j<4;j++){
        g.frame(0,0,work.yaw+j*PI/2);
        for(const s of sides){D(s*.96,.89,4.4,3.2,.137,grey,.11,10);B(s*.96,7.42,.89,.39,.25,.39,iron)}

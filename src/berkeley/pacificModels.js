@@ -56,7 +56,8 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'pacific-night-flight':{
       frame(0,0,1.571);
-      D(0,0,0,.1,.38,bronze);
+      // Bury the downhill rim while keeping the bronze seat level.
+      D(0,0,-.02,.12,.38,bronze);
       for(const s of sides){
         const pts=[[.015,.1],[.28,.22],[.39,.94],[.32,1.42],[.17,1.79],[.05,1.83],[-.01,1.2],[.09,.91],[.01,.67]];
         plate(pts.map(([u,y])=>[u*s,y]),-.05,.41,bronze);
@@ -107,7 +108,16 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const s of sides){
         frame(1.096*s,1.096*s,-.785+s*.36);
         const h=s>0?1:1.64;
+        const start=vertices.length;
         B(0,.09,0,1.06,.18,1.01,bronze);
+        // Fit the underside in the baked figure frame, keeping the top level.
+        const corners=new Map();
+        for(let i=start;i<vertices.length;i+=3){
+          if(vertices[i+1]>.09)continue;
+          const u=vertices[i],v=vertices[i+2],key=u+","+v;
+          if(!corners.has(key))corners.set(key,Math.min(.14,ground(x+u,z+v)-base-.002));
+          vertices[i+1]=corners.get(key);
+        }
         for(const t of sides)L([.19*t,.17,.32],[.12*t,h-.1,s>0?.34:0],.16,bronze,.107,6);
         if(s>0)B(0,.63,-.17,.68,.98,.62,0x685345);
         O(0,h,0,.34,.21,s>0?.57:.25,bronze);
@@ -135,7 +145,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       frame(0,0,-0.611);
       for(let i=0;i<4;i++){
         const u=i*.72-1.1,v=i%2?.37:-.37,h=1.5+.32*i,c=i%2?ash:steel;
-        for(const s of sides)L([u+.35*s-.22,0,v+s*.36],[u,h,v],.077,c,.14);
+        for(const s of sides)L([u+.35*s-.22,-.05,v+s*.36],[u,h,v],.077,c,.14);
         L([u,h,v],[u+.26,h+1.12,v],.161,c,.27);
         O(u+.33,h+1.49,v,.21,.313,.22,c,-.17);
         for(const s of sides)C([[u+.25,h+1,v],[u+.25+s*.27,h+1+s*.13,v],[u+.25+s*.36,h+1+s*.16,0]],.099,c);
@@ -145,7 +155,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'pacific-angels-hand':{
       frame(0,0,0.785);
-      D(0,0,0,.21,1.38,ash);D(0,0,.21,.02,1.28,patina);
+      D(0,0,-.035,.245,1.38,ash);D(0,0,.21,.02,1.28,patina);
       for(const s of sides){
         plate([[-.58,.2],[.24,.2],[.48,1.73],[1.22,2.33],[1.31,3.28],[.86,2.63],[.21,2.25],[-.34,2.02]].map(([u,y])=>[u*s,y]),s*.22,.035,rust);
         C([[s*.19,.29,0],[s*.21,1.98,0],[s*1.08,2.5,0],[s*1.3,3.26,0]],.052,bronze);
@@ -155,7 +165,8 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'pacific-aquatic-circus':{
-      frame(0,0,1.571);
+      const yaw=1.571;
+      frame(0,0,yaw);
       B(0,2.39,-.24,3.1,4.34,.13,rust);
       for(let i=0;i<5;i++){
         const u=(i-2)*.58,c=[patina,bronze,gold,blue,rust][i];
@@ -163,14 +174,24 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         for(let j=0;j<8;j++)B(u,1+j*.39,.13,.46,.049,.027,i%2?steel:bronze,0,.36*sin(j));
         L([u,3.97,.21],[u,.28,.29],.022,0x8ecbd0);
       }
-      B(0,.17,0,3.34,.34,.93,bronze);B(0,.35,0,3,.02,.72,patina);
+      // Seat the bronze base at all four corners while keeping its lip level.
+      let bottom=0;
+      for(const a of sides)for(const b of sides){
+        const u=a*1.67,v=b*.465;
+        bottom=Math.min(bottom,ground(x+u*cos(yaw)+v*sin(yaw),z+v*cos(yaw)-u*sin(yaw))-base-.005);
+      }
+      B(0,(.34+bottom)/2,0,3.34,.34-bottom,.93,bronze);B(0,.35,0,3,.02,.72,patina);
       contact(0,0,3.34,.93,4.57);
       break;
     }
     case 'pacific-commuter':{
       frame(0,0,3.142);
       const horse=[[-.96,.87],[-.79,1.36],[.36,1.3],[.73,1.81],[.79,1.63],[1.21,1.44],[1.14,1.27],[.8,1.34],[.57,.86],[.86,.1],[.67,.1],[.28,.81],[-.51,.79],[-.94,.08],[-1.12,.08],[-.8,.71]];
-      B(0,.052,0,2.44,.104,.91,iron);
+      // Seat the plinth below the downhill edge without moving its level top.
+      let bottom=0;
+      for(const dx of sides)for(const dz of sides)
+        bottom=Math.min(bottom,ground(x+dx*1.22,z+dz*.455)-base-.005);
+      B(0,(.104+bottom)/2,0,2.44,.104-bottom,.91,iron);
       plate(horse,0,.15,rust);plate(horse,.09,.03,steel);
       C([[-.76,1.29,0],[-1.13,1.17,0],[-1.19,.61,0]],.06,iron);
       O(-.17,1.68,0,.179,.44,.092,iron,.14);
@@ -184,7 +205,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'pacific-eclipse-seven':{
       frame(0,0,-1.571);
-      B(0,.16,0,2.1,.32,.83,bronze);
+      B(0,.135,0,2.1,.37,.83,bronze);
       radial(3,(a,i)=>{
         const c=[patina,bronze,steel][i];
         const arc=(t,r)=>[r*cos(a+t*2.38),1.67+r*sin(a+t*2.38),.22*cos(t*PI)];
@@ -220,6 +241,8 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         C(P(21,t=>[s*(.03+.98*sin(t*PI*1.05)),2.33-.81*cos(t*PI*1.05),.39]),.046,bronze);
       }
       L([0,2.49,.08],[0,.29,.37],.029,0x91cbdb);contact(0,0,1.92,.91,3.15);
+      // The raised front rim extends past the central contact on both sides.
+      contact(0,.39,2.112,.094,3.186,0,1.473);
       break;
     }
     case 'pacific-sol-and-lunas':{
@@ -230,7 +253,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
           const r=.16+.36*sin(v*PI),t=tau*u;
           return [s*(.76+.24*sin(tau*v))+r*cos(t),v*h,.45*r*sin(t)*Math.abs(sin(t))];
         },s>0?bronze:patina);
-        D(s*.76,0,0,.09,.54,iron);
+        D(s*.76,0,-.04,.13,.54,iron);
         D(s*.76,0,h-.03,.03,.16,bronze);
         post(s*.76,0,.6,h);
       }
@@ -385,6 +408,8 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       radial(8,t=>O(.64+.21*cos(t),2.5,.21*sin(t),.16,.23,.134,0xe45189,t));
       contact(0,0,2.44,.93,2.74);
+      contact(0,0,1.28,1.116,.26);
+      contact(.82,.51,.82,.094,1.72,0,.23);
       break;
     }
     case 'pacific-drawn-to-luna':{
@@ -589,7 +614,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       frame(0,0,0.175);
       for(const s of sides){
         const h=s>0?2.26:3.25,r=s>0?.71:.49,u=s*.91;
-        D(u,0,0,h,r,blue,r*.84,20);
+        D(u,0,-.035,h+.035,r,blue,r*.84,20);
         radial(18,(t,i)=>{
           for(let j=0;j<13;j++){
             const a=r*(1-.16*j/13);
@@ -609,7 +634,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         const u=s*.57;
         B(u,.62,0,.41,1.24,.26,ash);
         B(u,1.26,0,.46,.08,.29,iron);
-        plate([[u-.15,1.29],[u+s*.49,2.03],[u+s*.34,1.5],[u+.15,1.29]],0,.114,bronze);
+        plate([[u-s*.15,1.29],[u+s*.49,2.03],[u+s*.34,1.5],[u+s*.15,1.29]],0,.114,bronze);
         for(let j=0;j<5;j++)L([u,1.33,.07],[u+s*(.35+j*.034),1.54+j*.12,.066],.029,steel,.008);
         contact(u,0,.46,.29,2.03);
       }
@@ -631,7 +656,7 @@ export function pacific({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'pacific-momentum':{
       frame(0,0,1.571);
-      D(0,0,0,.23,2.13,ash);post(0,0,2.13,.23);
+      D(0,0,-.085,.315,2.13,ash);post(0,0,2.13,.23);
       radial(4,(a,i)=>{
         const h=7.09-.38*(i%2);
         const p=(v,w)=>{

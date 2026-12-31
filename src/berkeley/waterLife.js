@@ -46,6 +46,10 @@ function fishMap(){
 }
 
 export function waterLife(frame){
+  // Beijing fisheries bureau 2022 stocking, MBC 1997 pond dredging.
+  // Restrict carp to wet school anchors. No changes to catch tables.
+  // Reproject when the player travels and the district origin changes.
+  let pools=[];
   let request,marine=false,roster=[],region;
   const tint=Array.from({length:shoals},()=>new T.Vector3(1,1,1));
   function surfaceRoster(streets,x,z){
@@ -72,6 +76,9 @@ export function waterLife(frame){
   const area=new T.Vector4(),focus=new T.Vector2(),clock={value:0},visible={value:0},fish=fishMap();
   let ox=0,oz=0,version=-1,groups=[],ctx;
   function survey(streets){
+    pools=[[37.57975,126.97563,100,80],[39.91335,116.39091,125,40]]
+      .map(([lat,lon,w,h])=>[...frame.position(lat,lon),w,h])
+      .filter(([x,z,w,h])=>x+w>=ox&&x-w<=ox+size&&z+h>=oz&&z-h<=oz+size);
     let painted=false;
     visible.value=0;
     streets.waterWindow(ox,oz,size,path=>{
@@ -139,7 +146,8 @@ export function waterLife(frame){
         const u=i*8+1,v=j*8+1,dist=Math.hypot(u-x,v-z);
         if(dist>26)continue;
         const k=(u-ox)+(v-oz)*size;
-        if(bytes[k]>=128+6*8)options.push({x:u,z:v,dist,seed:Math.sin(u*.73+v*1.71)*8});
+        const carp=!marine&&pools.some(([a,b,w,h])=>Math.abs(u-a)<w&&Math.abs(v-b)<h);
+        if(bytes[k]>=128+(carp?3.5:6)*8)options.push({x:u,z:v,dist,carp,seed:Math.sin(u*.73+v*1.71)*8});
       }
       options.sort((a,b)=>a.dist-b.dist);
       for(const g of options){
@@ -151,6 +159,10 @@ export function waterLife(frame){
       const g=marine&&!roster[i]?null:groups[i];
       if(!g){anchors[i].set(500,500);continue}
       anchors[i].set(g.x-ox,g.z-oz);
+      if(!marine){
+        if(g.carp)tint[i].set(3.2,i%2?.34:1.1,.16);
+        else tint[i].setScalar(1);
+      }
       // The furthest swimmer is within 3 m of a site with 6 m clearance.
       for(let j=0;j<perSchool;j++){
         const phase=t*.48+g.seed-j*.43+.09*Math.sin(t+.73*j);
@@ -158,7 +170,7 @@ export function waterLife(frame){
         const dx=Math.cos(phase),dz=Math.sin(phase);
         const u=g.x+dx*r,v=g.z+dz*r*.79;
         const info=positions[i*perSchool+j];
-        const scale=(marine?roster[i].length/.56:1)*(.56+.18*Math.cos(j*2+g.seed))/Math.hypot(dz,dx*.79);
+        const scale=(marine?roster[i].length/.56:g.carp?1.25:1)*(.56+.18*Math.cos(j*2+g.seed))/Math.hypot(dz,dx*.79);
         info.set(u-ox,v-oz,-dz*scale,dx*.79*scale);
       }
     }
@@ -250,10 +262,11 @@ export function waterLife(frame){
   function reset(){request?.abort();marine=false;roster=[];visible.value=0;version=-1;groups=[]}
   // The shader and interaction picker share the same current fish centres.
   function subjects(visit){
-    if(!visible.value||!marine)return;
-    for(let i=0;i<roster.length;i++){
-      if(!groups[i])continue;
-      const s=roster[i],row=[s.id,s.species,s.name,s.es,'animal'];
+    if(!visible.value)return;
+    for(let i=0;i<groups.length;i++){
+      const s=marine?roster[i]:null;
+      if(!s&&(marine||!groups[i].carp))continue;
+      const row=s?[s.id,s.species,s.name,s.es,'animal']:['palace_carp','Cyprinus carpio','Common carp','Carpa común','animal'];
       for(let j=0;j<perSchool;j++){
         const pos=positions[i*perSchool+j];
         visit(pos.x+ox,pos.y+oz,row,Math.hypot(pos.z,pos.w));

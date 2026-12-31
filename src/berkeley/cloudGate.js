@@ -1049,7 +1049,7 @@ export function cloudGate({x,z},ground,kit,store,offset){
   }
   // Local detail grid only. Sample more finely where the lip drops towards
   // the paving. The hollow under the centre stays open from either plaza.
-  const knots=[0,1.5,2.75,3.35,3.85,4.25,4.56,4.65,4.78,4.92,5.05,5.5,6.1,6.9,7.6,8.2,8.8,9.4,9.82,10.06];
+  const knots=[0,1.5,2.75,3.35,3.85,4.19,4.56,4.65,4.78,4.92,5.05,5.5,6.1,6.9,7.6,8.2,8.8,9.4,9.82,10.06];
   for(let i=1;i<knots.length;i++){
     const a=knots[i-1],b=knots[i],z=(a+b)/2;
     const {half,mid,rise,lift}=section(z/10.06);

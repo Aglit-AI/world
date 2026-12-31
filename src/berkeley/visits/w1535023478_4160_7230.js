@@ -256,7 +256,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   path([[-1.8,toe],[1.8,toe],[1.6,15.8],[-1.5,15.8]])
   // Three openings separated by rectangular, carved 60 x 50 cm piers.
   for(const s of sides){
-    wall(s*3.893,2.96,2.363,.526,H,H+2.15)
+    wall(s*3.893,2.96,2.363,.526,H,H+2.27)
     wall(s*.99,2.96,.6,.5,H,H+2.15)
     wall(s*4.82,0,.54,5.93,H,H+3.98)
     wall(s*1.62,-1.29,.4,3.4,H,H+3.82)

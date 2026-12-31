@@ -171,11 +171,65 @@ function diamond({rect,line,arc,fill,piece},w,d){
   }
 }
 
+// 400 Gilman St. Only the two northern rectangles are synthetic.
+// https://berkeleyca.gov/community-recreation/parks-recreation/facilities/sports-fields-and-courts
+// IFAB Law 1 markings. Light positions and net supports are inferred.
+function gilman({rect,line,arc,piece},w,d){
+  const u=Math.min(52.5,w-1.9),v=Math.min(34,d-1.1);
+  rect(-w,-d,w,d,'#388063');
+  line(0,-v,0,v);
+  arc(0,0,9.15);
+  arc(0,0,.16,0,tau,.16);
+  const theta=Math.acos(5.5/9.15);
+  for(const s of [-1,1]){
+    const a=s*u,mid=s>0?Math.PI:0;
+    line(a,-v,a,v);
+    line(-u,s*v,u,s*v);
+    for(const depth of [5.5,16.5]){
+      const b=depth+3.66,x=a-s*depth;
+      for(const j of [-1,1])line(a,b*j,x,b*j);
+      line(x,-b,x,b);
+    }
+    arc(a-s*11,0,.16,0,tau,.16);
+    arc(a-s*11,0,9.15,mid-theta,mid+theta);
+    const back=a+s*1.6,net='#c5d9d0';
+    for(const j of [-1,1]){
+      const t=Math.atan2(-j,-s);
+      arc(a,j*v,1,t-Math.PI/4,t+Math.PI/4);
+      piece(a,j*3.72,1.27,.12,2.44,.12,chalk);
+      piece(back,j*3.72,1.27,.072,2.44,.072,chalk);
+      piece(a+s*.8,j*3.72,2.55,1.68,.09,.09,chalk);
+      for(let i=1;i<5;i++)piece(a+s*i*.32,j*3.72,1.27,.024,2.44,.024,net);
+      for(let i=0;i<8;i++)piece(a+s*.8,j*3.72,.09+i*.3,1.6,.024,.024,net);
+      const x=s*u*.68,z=j*(v+.88);
+      piece(x,z,8,.23,16,.23,'#72848e');
+      piece(x,z,15.8,3,.16,.24,'#45596b');
+      for(const k of [-1,0,1]){
+        piece(x+.95*k,z,16.2,.84,.62,.35,'#425564');
+        piece(x+.95*k,z-j*.19,16.2,.74,.49,.07,'#ebe8cd');
+      }
+    }
+    piece(a,0,2.55,.12,.12,7.56,chalk);
+    for(let i=-11;i<=11;i++){
+      piece(back,i*.31,1.29,.025,2.45,.025,net);
+      piece(a+s*.8,i*.31,2.5,1.6,.025,.025,net);
+    }
+    for(let i=0;i<=8;i++)piece(back,0,.09+i*.3,.025,.025,7.44,net);
+    for(let i=1;i<5;i++)piece(a+s*i*.32,0,2.5,.025,.025,7.44,net);
+  }
+}
+
 export function athletics(site,kit,fit){
   if(site.kind==='track')return runningTrack(site,kit);
   const {x,z,angle}=fit,sport=site.sport;
   const w=Math.min(95,fit.w),d=Math.min(65,fit.d);
   const paint=painter(kit,fit);
+  if(kit.frame&&w>45&&d>27&&(!sport||sport==='soccer')){
+    const [lat,lon]=kit.frame.coords(x,z);
+    if(Math.hypot((lat-37.876192)*111200,(lon+122.307945)*87900)<18||
+       Math.hypot((lat-37.87719)*111200,(lon+122.30832)*87900)<18)
+      return gilman(paint,w,d);
+  }
   if(/baseball|softball/.test(sport))return diamond(paint,w,d);
   if(/tennis|basketball|volleyball/.test(sport)||(!sport&&w<19)){
     // Some multi-court pitches have a single outline. Fit the long axis

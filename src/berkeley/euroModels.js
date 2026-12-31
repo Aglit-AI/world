@@ -167,7 +167,7 @@ export function euro({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     hit(0,0,2.16,1.12,4.1);
     hit(0,0,1.06,.77,6.5,4.1);
   }else if(id==='euro-knot'){
-    block(0,.05,0,1.95,.3,1.12,'#938d86');
+    block(0,.065,0,1.95,.33,1.12,'#938d86');
     const bend=[[-1.1,.4,0],[-.65,.64,.25],[0,1.32,.35],[.6,1.9,.19],
       [.88,1.86,-.07],[.97,1.42,-.27],[.72,.79,-.44],[.22,.43,-.41],
       [-.26,.4,-.26],[-.75,.78,-.18],[-.96,1.44,-.12],[-.8,1.92,-.13],
@@ -220,11 +220,13 @@ export function euro({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     block(0,1.86,0,.24,3.96,.25,steel);
     block(0,3.82,0,1.19,.16,.2,iron);
     for(const s of sides){
-      const yaw=s>0?.49:-.12;
+      const yaw=s>0?.49:-.12, edge=.46, trimWidth=.039, trimDepth=.105;
       rod([s*.51,3.77,0],[s*.51,4.12,0],.067,dark);
       block(s*.51,6,0,.95,4,.085,s>0?steel:light,yaw);
-      for(const j of sides)block(s*.51+.46*j*cos(yaw),6,-.46*j*sin(yaw),.039,4,.105,light,yaw);
-      hit(s*.51,0,.96,.52,8,4);
+      for(const j of sides)block(s*.51+edge*j*cos(yaw),6,-edge*j*sin(yaw),trimWidth,4,trimDepth,light,yaw);
+      // Both raised edge strips bound the panel in its local frame.
+      if(store)store.add(solid(offset.x+x+s*.51,offset.z+z,edge+trimWidth/2,trimDepth/2,yaw,
+        offset.y+y+4,offset.y+y+8,'wall'));
     }
     hit(0,0,.25,.25,3.92);
   }else if(id==='euro-depot'){

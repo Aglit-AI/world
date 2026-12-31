@@ -47,9 +47,9 @@ export function apply(data,frame,key,i,j){
     if(round&&hypot(x,z)>4.41)return
     for(let q=0;q<plans.length;q++){
       const p=plans[q]
-      if(dy<p.y-.18||dy>p.y+2.84)continue
+      if(dy<p.y-.18||dy>p.y+3.01)continue
       const r=p.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
-      if(r)return {name,id:p.id,room:r.name,plans,x,z,outline:true,planAngle:angle,obstacles:[]}
+      if(r&&(dy<=p.y+2.84||r.name.startsWith("Stair ")))return {name,id:p.id,room:r.name,plans,x,z,outline:true,planAngle:angle,obstacles:[]}
     }
   }
   function walkAt(a,b){

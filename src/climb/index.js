@@ -31,7 +31,9 @@ function step(dt, act, s, wx, wz, wm) {
   if (giant.shakeOff(s,dt)) { mover.stop(); return true; }
   if (!free || (mover.now && !(s.base === 'climb' || s.base === 'air'))) { mover.stop(); giant.stop(); return false; }
   if (s.base === 'air' && v.y > 0 && !mover.now && solids.ceiling(p.x, p.z, p.y) - 1.65 < p.y) v.y = 0;                  // a roof overhead stops a jump
-  if (ON_FEET[s.base]) {
+  // Earth already resolves each step against its actual rise and walls.
+  // A nearby higher deck or curb must not slow a level stride beside it.
+  if (!G.sys.real && ON_FEET[s.base]) {
     const f = solids.floor(p.x, p.z, p.y + 0.05);
     if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) {
       const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05);

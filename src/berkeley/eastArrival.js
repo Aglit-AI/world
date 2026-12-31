@@ -54,7 +54,10 @@ export function eastArrival(origin,floor,site,yaw,name,depth,width,H,shellGlass=
     part('lining'+s,cream,-depth/2,H/2,s*(half+.08),depth,H,.16,'wall');
     part('return'+s,cream,.08,H/2,s*(half+1.2)/2,.16,H,half-1.2,'wall');
     part('pier'+s,wood,-split,H/2,s*(half-span/2),.18,H,span,'wall');
-    part('rail'+s,wood,-depth/2,.72,s*(half-.035),depth,.095,.07);
+    if(key==='120-court'){
+      part('railEntry'+s,wood,-(split-.09)/2,.72,s*(half-.035),split-.09,.095,.07);
+      part('railGallery'+s,wood,-(depth+split+.09)/2,.72,s*(half-.035),depth-split-.09,.095,.07);
+    }else part('rail'+s,wood,-depth/2,.72,s*(half-.035),depth,.095,.07);
     part('light'+s,'#fff5d8',-depth/2,H-.045,s*1.04,depth-.7,.09,.19);
     part('inlay'+s,gold,-depth/2,.003,s*1.16,depth,.006,.026);
   }

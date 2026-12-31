@@ -26,7 +26,7 @@ export function apply(data,frame,key,i,j){
   const part=data.cells.get(Math.floor(a/128)+','+Math.floor(b/128))
   if(!part||part.sites.some(site=>site.id===id))return
   const ring=[world(-W,-D),world(-2.4,-D),world(-2.4,-8.45),world(W,-8.45),world(W,D),world(-W,D)]
-  const item={x:a,z:b,rim:[ring],size:4*W*D,lift:0,part:false}
+  const item={x:a,z:b,rim:[ring],size:4*W*D-(W+2.4)*(D-8.45),lift:0,part:false}
   part.houses.push(item)
   const host={cell:part,h:item}
   const {h,cell}=host,state={}

@@ -145,8 +145,8 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     }
   }
   // From the interpretation board to the shared track and the separate southern gumti.
-  for(let j=-9;j<=8;j++)strip(0,j*4+1,2.55,4.06,sand)
-  for(let j=-12;j<12;j++)strip(j*4+2,0,4.01,2.37,sand)
+  strip(0,-1,2.55,72.06,sand)
+  for(const side of sides)strip(side*24.64,0,46.73,2.37,sand)
   for(let a of sides){
     ruin(false,-21,a<0?-6:1.4,a<0?-1.4:6,a<0?.81:2.18,a<0?2.18:.8)
     for(let j=0;j<5;j++)lump(a*(2.75+rnd()*1.9),-22-rnd()*3,.09,.42,.23,.37,pick(),rnd())

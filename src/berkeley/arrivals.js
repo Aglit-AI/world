@@ -407,6 +407,8 @@ export function arrivals(frame,roads,list,points,show,feet){
     locality(x,z,known).then(parts=>{
       if(ticket!==serial)return;
       waiting=false;
+      // Capture short arrivals even between regular position samples.
+      if(G.mode==='play')recordCityVisit(parts);
       const title=banner?.title||localTitle(name||parts[0],parts);
       if(!title){travelling=false;return}
       pending={name:title,subtitle:travelSubtitle(title,parts,banner),banner,awaitingArea:!banner?.siteId&&!parts.length,x,z,known,travel,until:performance.now()+2500};
@@ -520,7 +522,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     // independently without triggering another reverse lookup.
     if(!waiting&&now>=nextCitySample){
       nextCitySample=now+260;
-      recordCityVisit(regionAt(x,z),now);
+      recordCityVisit(regionAt(x,z));
     }
     const surveyed=inSurvey(frame,x,z);
     if(!overhead&&now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor&&
@@ -685,6 +687,9 @@ export function arrivals(frame,roads,list,points,show,feet){
     let best=null,score=Infinity;
     function consider(name,id,d,r,penalty=0){
       if(frame.home&&undergroundName(name))return;
+      // The gate's major POI radius reaches Geunjeongjeon's south
+      // porch. Keep its arrival cue near the passage on either side.
+      if(d>12&&/^(사정문|Sajeongmun(?: Gate)?)$/i.test(name))return;
       if(d>r||id===candidate?.id||id===displayed?.id||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
       if(d+penalty<score){score=d+penalty;best={name,id,x,z,r}}
     }

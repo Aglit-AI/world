@@ -8,13 +8,13 @@ export const apply=visit({id:'q65065419',name:'Tomb of Imam Zamin',lat:28.524200
  anchors:[[-4.29,-3.59],[3.58,-4.11],[4.1,3.76],[-3.77,4.28]],source:'https://ignca.gov.in/Asi_data/41873.pdf#page=41'},
  ({box,band,dome,wall,deck,entry,stair,floor,quad})=>{
  const g=floor('G',.16,'Tomb of Imam Zamin',7.6,7.6)
- entry(g,0,3.76,1.81)
+ entry(g,0,3.76,1.579)
  deck(0,0,7.99,7.99,.16)
  box(0,-1.33,0,8,2.9,8,grey)
  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)box(i*.725,.121,j*.725,.721,.078,.721,(i+j)%2?cream:'#d2af84')
  wall(0,0,1.26,2.59,.16,.96)
  for(let k=0;k<8;k++)box(0,.218+.117*k,0,1.27-k*.08,.115,2.59-k*.11,k===2?cream:white)
- stair(0,4.18,2.17,.36,.046,0,cream)
+ stair(0,4.18,2.17,.37,.046,0,cream)
  for(let i=0;i<4;i++){
   const a=i*PI/2,C=cos(a),S=sin(a)
   const b=(u,y,d,w,h,l,t)=>box(C*u+S*d,y,C*d-S*u,w,h,l,t,a)
@@ -29,6 +29,10 @@ export const apply=visit({id:'q65065419',name:'Tomb of Imam Zamin',lat:28.524200
    for(let k=0;k<5;k++)b(p,3.94+.11*k,3.83+.075*k,.24+.044*k,.12,.616,cream)
    if(j===0&&(i===0||i===3)){
     for(const side of [-1,1]){
+     if(i===0){
+      wall(.937*side,3.54,.158,.42,.13,2.64)
+      wall(.824*side,3.558,.069,.38,.14,2.62)
+     }
      b(.937*side,1.45,3.54,.158,2.64,.42,white)
      b(.824*side,1.45,3.558,.069,2.62,.38,ochre)
     }

@@ -32,7 +32,7 @@ const {hypot,sin,cos,PI,abs,max,min}=Math
 const C=cos(angle),S=sin(angle),sides=[-1,1]
 const circle=(r,n=40)=>Array.from({length:n},(_,i)=>[r*sin(i*2*PI/n),r*cos(i*2*PI/n)])
 // Approach branches to Casa de las Palmas and mapped footpath 53307260.
-const gardenPaths=[[[0,10.98],[0,16.6],[-8,18.8],[-12.45,25.73]],[[0,16.6],[12,16.6],[23,16.6],[30,16.3],[38.36,14.89]]]
+const gardenPaths=[[[0,10.98],[0,16.6],[-8,18.8],[-12.45,25.73]],[[0,16.6],[12,16.6],[23,16.6],[30,16.3],[38.36,14.89]],[[0,16.6],[0,18.58]]]
 export function apply(data,frame,key,i,j){
   if(i!==owner||j!==7229)return
   const k=frame.span/2288.338860893

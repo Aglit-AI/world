@@ -103,7 +103,10 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         for(const j of [0,.54,1])tube(path(11,(_,k)=>wing(j,k/10)),.029,shine,false,5,16);
         tube(path(8,(_,k)=>wing(k/7,1)),.038,shine);
       }
-      frame();contact(0,0,2.331,1.752,.36,.18);contact(0,0,1.457,.642,3.71,.18);
+      // Cover the asymmetric foot and the rear lean at head height.
+      frame(0,0,.18);
+      contact(0,0,2.331,1.752,.36);
+      contact(-.018,0,1.588,.74,3.71);
       break;
     }
     case 'pld-cheminees':{
@@ -111,7 +114,10 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       for(const e of sides){
         frame(3.886*e,2.227*e,-.524);
         const height=e===1?9.362:11.735,h=grade(0,0);
-        block(0,h+.07,0,2.305,.295,2.106,stone);
+        // Seat the downhill corners without moving the stone tread or flue.
+        const tread=h+.2175;
+        block(0,tread-.2,0,2.305,.4,2.106,stone);
+        contact(0,0,2.305,2.106,tread);
         disk(0,0,h+.209,height-.428,.719,iron,.741,24);
         for(let j=0;j<6;j++){
           const t=j*tau/6;
@@ -197,10 +203,13 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         block(a,1.43,0,.128,1.373,.214,rail);
         beam([a,.839,-1.177],[a,.839,1.177],.101,rail);
         for(const k of sides){
-          tube([[a,.846,.207*k],[a,.719,.621*k],[a,.263,.771*k],[a,.082,.948*k]],.102,rail);
-          block(a,.049,.898*k,.402,.116,.509,rail);
+          // Seat stays level. Fit each shoe over the local pavement slope.
+          const b=.898*k, rise=grade(a,b);
+          const bottom=Math.min(...sides.flatMap(u=>sides.map(v=>grade(a+.201*u,b+.2545*v))))-.009;
+          tube([[a,.846,.207*k],[a,.719,.621*k],[a,.263+.65*rise,.771*k],[a,.082+rise,.948*k]],.102,rail);
+          block(a,(bottom+rise+.107)/2,b,.402,rise+.107-bottom,.509,rail);
           hoop(a,.663,.185*k,.173,.046,rail,0,PI/2,14);
-          disk(a,.997*k,.088,.042,.047,steel);
+          disk(a,.997*k,.088+rise,.042,.047,steel);
         }
         contact(a,0,.339,2.32,1.11);
         for(let i=0;i<4;i++)beam([a-.034,1.434+i*.171,-.103],[a-.034,1.434+i*.171,.106],.037,steel,.037,8);
@@ -241,7 +250,10 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       block(0,8.729,0,4.252,.087,1.493,basalt);
       for(const e of sides)beam([e*1.434,8.771,-.837],[e*1.434,8.771,.837],.069,iron);
       tube([[2.392,8.68,.613],[1.872,8.769,.619],[1.072,8.798,.054],[-1.844,8.76,.161]],.05,steel);
-      post(0,0,.25,7.42);contact(0,0,4.728,1.966,8.966,0,7.411);break;
+      post(0,0,.25,.741);
+      post(0,0,.159,6.974,.741);
+      post(0,0,.337,7.482,6.974);
+      contact(0,0,4.728,1.966,8.966,0,7.411);break;
     }
     case 'pld-signaux':{
       frame(0,0,axis);
@@ -283,7 +295,12 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         face([q,tip,mid],leaf[1+i%4]);face([tip,l,mid],leaf[i%5]);
       }
       for(let j=0;j<8;j++)block((j-3.5)*1.392,15.475,0,1.256,.178,5.311,iron);
-      contact(0,0,11.57,6.263,15.822);contact(0,0,9.461,7.34,15.814);break;
+      // Follow the rounded trellis corners while keeping both axial extents.
+      contact(0,0,11.57,4,15.822);
+      contact(0,0,11.1,5.06,15.822);
+      contact(0,0,10.44,5.94,15.822);
+      contact(0,0,9.461,6.64,15.814);
+      contact(0,0,8,7.34,15.814);break;
     }
     case 'pld-personnages-fantastiques':{
       frame(0,0,PI+axis);
@@ -311,6 +328,7 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       oval(1.748,9.198,1.28,.545,.794,.165,yellow,.306);
       oval(1.78,9.282,1.414,.143,.296,.076,black,.128);
       for(const [x,z,r] of [[-2.742,0,1.582],[3.237,0,1.885]])post(x,z,r,3.471);
+      post(3.67,0,1.617,1.65);post(2.765,0,1.645,2.35);
       post(2.062,0,1.488,11.97,3.471);post(-2.788,0,1.647,12,3.471);break;
     }
     case 'pld-fontaine-boire':{
@@ -383,7 +401,18 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       for(const u of [0,1])tube(path(15,(_,k)=>nail(u,k/14,.047)),.048,groove);
       for(const t of [0,1])tube(path(23,(_,k)=>nail(k/22,t,.051)),.038,t?light:groove);
       for(let j=1;j<10;j++)tube(path(15,(_,k)=>nail(j/10,k/14,.047)),.012,'#a97d4a',false,4,17);
-      post(-.178,0,2.243,11.36);
+      // Follow the leaning bronze and the rounded tip. The asymmetric
+      // section bulges toward the nail, shifting its contact centre.
+      post(-.19,.24,2.324,2);
+      post(-.23,.19,2.094,3.6,2);
+      post(-.16,.17,1.93,6,3.6);
+      post(.092,.15,1.856,7.5,6);
+      post(.334,.13,1.87,9.65,7.5);
+      post(.374,.11,1.704,10.72,9.65);
+      post(.428,.064,1.438,11.35,10.72);
+      post(.47,.014,1.193,11.68,11.35);
+      post(.49,-.014,.911,11.92,11.68);
+      post(.5,-.06,.623,12,11.92);
       break;
     }
     case 'pld-grand-toscano':{
@@ -445,7 +474,9 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
     }
     case 'pld-point-growth':{
       frame(0,0,.14);
-      bevel(0,0,-.077,1.341,.294,stone);
+      // Seat the offset plinth in the plaza while keeping its upper face level.
+      bevel(0,-.02,-.077,1.341,.314,stone);
+      post(0,-.077,1.341,.294);
       disk(0,0,.207,.158,.723,shadow,.692);
       mirror=[vertices.length/3];
       oval(0,1.489,0,1.219,1.218,1.22,shine,0,0,42);
@@ -492,7 +523,9 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         }
         // The return fold at the foot spreads the load across a triangular shoe.
         sheet([leg(0,1),leg(0,0),[-.857,-.05,length+.138],leg(.225,.186)],[.046,0,0],red,seam);
-        contact(-.195,length-.032,1.21,1.143,4.49);
+        // Keep the arch side clear behind the projecting return shoe.
+        contact(.05,length-.112,.76,.984,4.49);
+        contact(-.59,length+.07,.54,.52,4.49);
       }
       frame(0,0,axis);
       for(const e of sides){
@@ -511,7 +544,8 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         disk(a,b,y+.232,h-.289,.15,'#dfefef',.15,12);
         disk(a,b,y+h-.108,.146,.151,silver,.149,12);
         disk(a,b,y+h+.032,.158,.066,iron,.038,8);
-        points.push([a,y+h+.191,b]);post(a,b,.161,y+h+.181);
+        // Recess the open rod ends so even the tilted rims sit inside the caps.
+        points.push([a,y+h+.16,b]);post(a,b,.161,y+h+.181);
       }
       for(let i=0;i<25;i++){
         const a=points[i],b=points[(i+6)%25],level=2.58+.529*cos(i*.529);
@@ -534,9 +568,9 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       const yaw=axis+PI/2;
       frame(0,0,yaw);
       const w=57,d=26;
-      block(0,-.458,0,w,1.264,d,'#708688');
+      block(0,-.447,0,w,1.286,d,'#708688');
       for(const e of sides){
-        block(e*28.512,-.116,0,.556,1.316,26.91,shadow);
+        block(e*28.512,-.116,0,.556,1.316,26.600,shadow);
         block(0,-.116,e*13.023,57.556,1.316,.558,shadow);
         for(let i=0;i<38;i++)block(-27.714+i*1.498,.556,e*13.021,1.469,.148,.652,stone);
         for(let i=0;i<17;i++)block(e*28.521,.556,-12.073+i*1.509,.669,.148,1.486,stone);
@@ -582,7 +616,7 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         for(let j=0;j<6;j++)spray(a+.281*sin(j*3),top*(.63+.358*random()),b+.254*cos(j*3),.076,.197,.06,'#d8edf0');
         water.push([start,vertices.length/3,i*.422+k*.956]);
       }
-      contact(0,0,w+.603,d+.631,.632);break;
+      contact(0,0,w+.711,d+.694,.632);break;
     }
     case 'pld-doubles-lignes-indeterminees':{
       frame(0,0,.15);
@@ -594,15 +628,28 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       ];
       for(const pts of lines){
         const curve=new T.CatmullRomCurve3(pts.map(vec)),frames=curve.computeFrenetFrames(164,false);
+        // Seat the steel feet on sloping paving. Keep the high arcs fixed
+        // and use the same adjusted centerline for contact and rendering.
+        const seated=u=>{
+          const p=curve.getPointAt(u);
+          if(p.y<2.5){
+            const t=Math.min(1,(2.5-p.y)/2);
+            // A near-vertical cut end has less steel below its center
+            // than a horizontal bend. Blend over the last four sections.
+            const end=Math.max(0,1-41*Math.min(u,1-u));
+            p.y+=Math.min(0,grade(p.x,p.z)+.06-.16*end)*t*t*(3-2*t);
+          }
+          return p;
+        };
         const section=(i,j)=>{
           const a=j*PI/2+.785;
-          return curve.getPointAt(i/164).addScaledVector(frames.normals[i],cos(a)*.362)
+          return seated(i/164).addScaledVector(frames.normals[i],cos(a)*.362)
             .addScaledVector(frames.binormals[i],sin(a)*.358).toArray();
         };
         for(let j=0;j<4;j++)grid(164,1,(u,t)=>section(Math.round(u*164),j+t),['#3e4145','#262c30','#46474a','#262729'][j]);
         for(const n of [0,164])face([0,1,2,3].map(j=>section(n,j)),basalt);
         for(let i=0;i<=80;i++){
-          const p=curve.getPointAt(i/80);
+          const p=seated(i/80);
           if(p.y<2.622)post(p.x,p.z,.291,p.y+.266,p.y-.271);
         }
       }
@@ -616,18 +663,29 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         '#304b9a','#1071b8','#56b5c6','#633775','#994772','#c67182','#5a474c','#f1ebe1','#90999e','#412e3d'];
       const widths=path(672,(_,j)=>j%67===0?.294:.02+.125*random()**3.25);
       const length=widths.reduce((a,b)=>a+b,0),r=length/tau;
-      disk(0,0,-.26,32.156,r-.014,iron,r-.014,96);
+      // Sink the shaft and tube skirts below the downhill rim without
+      // moving the level crown or changing the painted tube pattern.
+      let skirt=-.11;
+      for(let i=0;i<96;i++){
+        const [u,,v]=radial(tau*i/96,r,0);
+        skirt=Math.min(skirt,grade(u,v)-.06);
+      }
+      const bottom=Math.min(-.26,skirt);
+      disk(0,0,bottom,31.896-bottom,r-.014,iron,r-.014,96);
       let cursor=0;
+      post(0,0,r+.086,32);
       for(let j=0;j<672;j++){
         const radius=widths[j]*.496,angle=(cursor+radius)/r;
         const [a,,b]=radial(angle,r,0);
         const col=palette[(~~(j/27)*4+~~(random()*8)+~~(j/5))%19];
-        grid(8,1,(u,t)=>[a+radius*sin(tau*u),-.11+t*32.11,b+radius*cos(tau*u)],col);
+        grid(8,1,(u,t)=>[a+radius*sin(tau*u),t?32:skirt,b+radius*cos(tau*u)],col);
         if(widths[j]>.074)face(path(8,t=>[a+radius*sin(tau*t),32,b+radius*cos(tau*t)]),col);
+        // Only the ten oversize tubes project beyond the central contact.
+        if(radius>.086)post(a,b,radius,32);
         cursor+=widths[j];
       }
       hoop(0,31.981,0,r-.082,.068,iron,PI/2,0,95);
-      post(0,0,r+.086,32);break;
+      break;
     }
     default:return;
   }

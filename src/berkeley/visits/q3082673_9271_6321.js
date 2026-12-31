@@ -17,7 +17,7 @@ function build({block,rand,rubble,course,pick}){
   // Use the same grade as the foot contacts. No raised disks on steep terrain.
   const earth=['#c0a685','#bca484','#bfa681','#bea584','#bba281']
   for(let k=0;k<20;k++){
-    const z=-8.113+k*.854,left=-8.676+.09485*z+.81
+    const z=-8.113+k*.854,left=-8.76+1.62*(z+8.54)/17.08
     for(let j=0;j<18;j++){
       const w=(8.76-left)/18
       block(left+(j+.5)*w,z,w,.854,.069,0,0,'#bca282',-1,0,false)

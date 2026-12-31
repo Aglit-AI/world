@@ -138,7 +138,7 @@ export function stationA8(data,frame){
   function level(u,d){
     if(d<=edge)return 0;
     if(d>=edge+run)return -drop;
-    const t=d-edge;
+    const t=d-edge-1e-9;
     if(u>divider)return -drop*Math.ceil(32*t/run)/32;
     if(t<=half)return -rise*Math.ceil(t/tread);
     if(t<=half+landing)return -rise*steps;
@@ -252,11 +252,18 @@ function entrance({T,box,tri,store,offset,parent},world,yaw,y,w,roof,plan,north)
   const lights=diffusers(T,parent);
   const pt=(u,d,t)=>{const [x,z]=world(u,d);return [x,y+t,z]};
   const ivory='#d8d5c9',steel='#969c9b',dark='#373e42',treadColor='#8b8780';
-  function block(u,d,width,depth,lo,hi,color,material){
+  function block(u,d,width,depth,lo,hi,color,material,treadSupport=false){
     const [x,h,z]=pt(u,d,(lo+hi)/2);
     box(x,h,z,width,hi-lo,depth,yaw,color);
     if(store&&offset&&material)store.add(solid(offset.x+x,offset.z+z,width/2,depth/2,yaw,
-      offset.y+y+lo,offset.y+y+hi,'wall',{material}));
+      offset.y+y+lo,offset.y+y+hi,'wall',treadSupport?{material,
+        // Requires floor-only support predicate from collision owner.
+        supportsFeet(px,pz){
+          const dx=px-offset.x-x,dz=pz-offset.z-z;
+          // Reject foot centers past the downhill edge of this tread.
+          return dx*Math.sin(yaw)+dz*Math.cos(yaw)>=-depth/2-1e-9;
+        }
+      }:{material}));
   }
   function quad(a,b,c,d,tint){tri(a,b,c,tint);tri(a,c,d,tint)}
   function incline(u,width,a,b,lo,hi,thickness,tint){
@@ -265,7 +272,7 @@ function entrance({T,box,tri,store,offset,parent},world,yaw,y,w,roof,plan,north)
     for(let k=0;k<4;k++)quad(l[k],r[k],r[(k+1)%4],l[(k+1)%4],tint);
   }
   // Only the mouth and the bottom landing are common to all three runs.
-  block((left+right)/2,edge/2,right-left,edge,-.31,0,'#a39b92','stone');
+  block((left+right)/2,edge/2,right-left,edge,-.31,0,'#a39b92','stone',true);
   block((left+right)/2,(end+edge+run)/2,right-left,end-edge-run,-drop-.24,-drop,'#9c9990','stone');
   block(left-.092,end/2,.184,end,-drop-.23,roof-.16,ivory,'stone');
   block(right+.094,end/2,.188,end,-drop-.23,roof-.16,ivory,'stone');
@@ -285,7 +292,7 @@ function entrance({T,box,tri,store,offset,parent},world,yaw,y,w,roof,plan,north)
   for(const [i,[l,r]] of routes.entries()){
     const u=(l+r)/2,width=r-l;
     function step(d,depth,h,n){
-      block(u,d+depth/2,width,depth,-drop-.151,h,i?'#50545a':n%2?treadColor:'#918d85','stone');
+      block(u,d+depth/2,width,depth,-drop-.151,h,i?'#50545a':n%2?treadColor:'#918d85','stone',true);
       block(u,d+.019,width-.029,.031,h,h+.003,i?'#dab440':'#524e49');
     }
     if(!i){

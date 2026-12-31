@@ -1,3 +1,4 @@
+import {erebus} from '../worlds/earth/regions/antarctica/erebus.js';
 import {machuPicchu} from './machuPicchu.js';
 import {summits} from './summitSites.js';
 import {mountainViews} from './mountainViews.js';
@@ -180,6 +181,7 @@ const routes=[
   [t('atlas.pompeiForum','Pompeii Forum'),'Foro di Pompei',40.749063,14.485,40.7498244,14.4845743,'pompei pompeii pompeya foro forum scavi parco archeologico italia italy temple of jupiter tempio di giove',.05,null,'q3748443'],
 ].map(([name,title,a,b,c,d,tags,pitch,artId,siteId])=>({name,title,siteId,loc:[a,b],look:[c,d],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
+routes.push({...erebus,key:fold('antarctica antartica antarctic mount erebus ross island ice tower ridge fumaroles')});
 routes.push({...machuPicchu,key:fold(machuPicchu.name+' machupicchu machu pichu peru cusco cuzco inca guardian house casa del guardian')});
 export {routes as authored};
 export const bund=routes.find(p=>p.siteId==='shanghai-bund');

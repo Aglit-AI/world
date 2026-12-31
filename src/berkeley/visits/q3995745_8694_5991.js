@@ -187,7 +187,7 @@ function draw(T,root,index,w,count){
           i%2?0xa99574:0xc3ad8b,0,Math.atan2(-2*height*t,R))
       }
       if(k){
-        const pane=new T.Mesh(new T.BoxGeometry(2*r,spring+cap-sill,.02),glass)
+        const pane=new T.Mesh(new T.BoxGeometry(2*r,spring+cap-sill+rise/13,.02),glass)
         pane.position.set(0,base+(spring+cap+sill)/2,2.47)
         pane.name=(index?'pellari':'ardinghelli')+'-'+k
         pane.userData.glass=true

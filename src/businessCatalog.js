@@ -11,6 +11,13 @@ function menuLoader(load,path){
 // Location and time zone belong to each listing, never to the game world.
 export const branches = [
   {
+    // OpenFreeMap way 55954317. Name and location match only.
+    name:'Playfield Cafe',displayName:'Café Playfield',aliases:['Café Playfield'],city:'San Francisco',region:'CA',
+    number:'Sloat Blvd at',street:'The Great Highway',lat:37.73403,lon:-122.50335,
+    menu:'https://www.sfzoo.org/dining-shopping/',
+    loadItems:menuLoader(()=>import('./playfieldMenu.js'),'./playfieldMenu.js')
+  },
+  {
     node:318886206,city:'Berkeley',region:'CA',
     name:'La Burrita',lat:37.8755667,lon:-122.2606291,number:'1832',street:'Euclid Ave',
     menu:'https://www.grubhub.com/restaurant/la-burrita-1832-euclid-ave-berkeley/8601928',

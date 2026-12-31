@@ -1,3 +1,4 @@
+import {bindVisitSlab} from '../terrain.js';
 // Machu Picchu, Sector I, OSM way 1436032059, nodes 874540057 and
 // 874540031. Cabada figs 1–3, Gavazzi figs 11–13. Estimated stair
 // runs and datums. The two floors have independent exterior approaches.
@@ -163,10 +164,13 @@ export function apply(data,frame,key,i,j){
     const door=doors[0],stairs=[],treads=[];
     let floor,origin,datum;
     function approach(start,end,z,width,target,ground){
-      const base=Math.max(...[-1,1].map(s=>ground(...world(start,z+s*width/2))))-floor+.04;
+      const base=Math.max(...(target===0?[0]:[-1,1]).map(s=>ground(...world(start,z+s*width/2))))-floor+.04;
       const count=Math.max(1,1+Math.ceil(Math.abs(target-base)/.15)),dx=(end-start)/count;
       for(let k=0;k<count;k++){
-        const x=start+(k+.5)*dx,w=Math.abs(dx),top=base+(target-base)*k/(count-1);
+        // Keep the first cave tread under the rear footing probe.
+        const landing=target===0?Math.min(.4,Math.abs(end-start)/2):Math.abs(dx);
+        const w=k?(Math.abs(end-start)-landing)/(count-1):landing;
+        const x=start+Math.sign(dx)*(k?landing+(k-.5)*w:w/2),top=base+(target-base)*k/(count-1);
         stairs.push([x,z,w,width,top]);
         treads.push({l:x-w/2,r:x+w/2,left:x-w/2,right:x+w/2,z,d:width,bottom:Math.min(base,top)-.53,top,shade:1});
       }
@@ -201,7 +205,7 @@ export function apply(data,frame,key,i,j){
         const title=n?tomb:name;
         return {id:plans[n].id,name,room:title,x,z,plans,planAngle:angle,obstacles:maps[n],outline:true};
       },
-      interior(h,{ground,offset,solid,store}){
+      interior(h,{ground,offset,solid,store,parent}){
         floor=ground(...world(-1.8,-3.53))+.12;
         datum=ground(door.x,door.z);
         origin=offset;
@@ -210,12 +214,19 @@ export function apply(data,frame,key,i,j){
         approach(9.9,3.9,-1.39,1.44,0,ground);
         doors.forEach((d,i)=>h.doors.push({...d,y:floor+(i?0:H)}));
         if(!offset||!store)return;
+        if(parent){
+          const release=bindVisitSlab(ground,parent,[X,Z,C,-S],[[3.9,9.9,.67,2.11]]);
+          if(release)parent.addEventListener('removed',function retire(){
+            parent.removeEventListener('removed',retire);
+            release();
+          });
+        }
         function contact(x,z,w,d,lo,hi,yaw=0){
           const [u,v]=world(x,z);
           store.add(solid(offset.x+u,offset.z+v,w/2,d/2,-angle-yaw,offset.y+floor+lo,offset.y+floor+hi,'smooth',{noGrip:true}));
         }
         for(const p of solids)contact(...p);
-        contact(1.065,-1.39,5.67,4.28,-5,-.04);
+        contact(1.065,-1.39,5.67,4.28,-5,-.14);
         for(const [x,z,w,d,y] of stairs)contact(x,z,w,d,-6,y-.38);
       },
       drawElevation(h,{i,parent,T}){
@@ -239,6 +250,11 @@ export function apply(data,frame,key,i,j){
             face(a[0],a[i],a[j],a[0],color);
           }
         }
+      }
+      // Back the clipped strip under the cave tread bevels. Overlap
+      // neighbouring courses by 2 mm to avoid cracks after projection.
+      for(const [x,z,w,d,y] of stairs){
+        if(x>0)prism(room(x,z,w+.002,d+.002),y-.53,y-.055,soil);
       }
       prism(lower,-5,0,soil);
       prism(room(-3.73,2.41,4.22,10.08),-4,H,soil);

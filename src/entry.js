@@ -21,12 +21,13 @@ function devPlay(){
 const testing=devPlay();
 
 // Bump when either document or the required confirmation changes.
-const revision='20261226.2',cookie='world.playTerms=';
+const revision='20261230.1',cookie='world.playTerms=';
 const policyURL=page=>new URL('/src/legal/'+page+'.html?v='+revision,location.origin).href;
 const lifetime=365*86400;
 let accepted=false, pending=false;
-export function confirmed(){
-  if(testing||accepted)return true;
+export function confirmed(){ return testing || hasAcceptance(); }
+function hasAcceptance(){
+  if(accepted)return true;
   try{
     const pair=document.cookie.split(';').map(item=>item.trim()).find(item=>item.startsWith(cookie));
     if(!pair)return false;
@@ -87,7 +88,7 @@ function promptPlayer(stats){
     policy('privacy',t('entry.policy','Privacy Policy'));
 
     const available=stats?.available&&window.top===window;
-    const analytics=check(t('entry.analytics','Allow Google Analytics cookies to measure site visits and in-game city visits (optional)'));
+    const analytics=check(t('entry.analytics','Allow Google Analytics cookies to measure site visits and in-game city visits, including your starting city, with no minimum stay (optional)'));
     analytics.disabled=!available&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
     if(available){
       const visits=stats.sharingVisits(), cities=stats.sharing();
@@ -117,9 +118,9 @@ function promptPlayer(stats){
     dialog.showModal();
   });
 }
-export async function confirmEntry(){
+export async function confirmEntry({review=false}={}){
   if(pending)return false;
-  if(confirmed())return true;
+  if(review ? hasAcceptance() : confirmed())return true;
   pending=true;
   let timer;
   try{

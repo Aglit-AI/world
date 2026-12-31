@@ -108,6 +108,8 @@ const trunks=[
 // is an unmarked asphalt crossing west of QFRONT. Do not add either
 // to the stripe, signal or tactile batches. © OpenStreetMap contributors.
 const links=[
+  // Atlas arrival to station-side diagonal. Clearance only, no new paint or OSM claim.
+  {points:[[35.65925,139.70069],shibuyaCrossings[0].points[0]]},
   {id:1335178885,points:[[35.6592813,139.7007359],[35.659376,139.7007519],[35.6593874,139.7007538]]},
   {id:977916824,points:[[35.6596031,139.7003822],[35.6596029,139.7003382],[35.6596031,139.7002431]]},
 ];

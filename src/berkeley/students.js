@@ -1,3 +1,4 @@
+import {pickup} from './gladeRelay.js';
 import {t as studentText} from '../i18n.js';
 import {campusSpirit} from '../worlds/earth/regions/us/berkeley/campusSpirit.js';
 import {kashGuide} from './kashGuide.js';
@@ -101,7 +102,7 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
   const cast=[],searchable=[];
   // Hold just the group in conversation, resuming from the same step.
   // A shared clock keeps the band in formation when a musician pauses.
-  function clock(){
+  function clock(sport){
     const ids=new Set();
     let pausedAt=null,elapsed=0,resumeAt=0;
     return {ids,get stopped(){return pausedAt!==null||G.time.playSec<resumeAt},
@@ -111,6 +112,7 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
         elapsed+=end-Math.max(resumeAt,now);
         resumeAt=end;
       },read(){
+      if(sport&&pickup.role===sport)return pickup.time;
       const now=Math.max(G.time.playSec,resumeAt);
       if(G.dialogue.active&&ids.has(G.dialogue.npcId)){
         pausedAt??=now;
@@ -120,9 +122,9 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
       return now-elapsed;
     }};
   }
-  const bandClock=clock(),discClock=clock(),bikeClock=clock();
+  const bandClock=clock(),discClock=clock('disc'),bikeClock=clock();
   const games=new Map();
-  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock(),raining));
+  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock(role),raining));
   const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
   disc.name='Memorial Glade flying disc';disc.visible=false;root.add(disc);
   const throwTime=()=>discClock.read()/DISC_PASS;
@@ -158,6 +160,11 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
     for(const game of games.values())game.follow(x,z);
     disc.visible=(x+146)**2+(z+111)**2<85**2;
     if(!disc.visible)return;
+    if(pickup.board?.role==='disc'){
+      const [a,b,y]=pickup.board.ball;
+      disc.position.set(a,ground(a,b)+y,b);disc.rotation.z=.12;disc.rotation.y=pickup.time*10;
+      return;
+    }
     const t=throwTime(),turn=Math.floor(t),u=T.MathUtils.smoothstep(t-turn,.14,1);
     if(!u)thrower(turn%DISC_COURT.length,t,a);
     const bow=u*(1-u);
@@ -222,6 +229,7 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
     const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?(look.walkClock?1.32:1.21+.09*(k%4)):role==='run'?3.56+.13*(k%5):route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
     if(look.pavingLift!=null)pos.lift=look.pavingLift;
+    let bench=0;
     const game=games.get(role);
     const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:(look.walkClock??clock());
     timeline.ids.add(id);
@@ -250,6 +258,32 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
         if(route)route(pos,t*speed-delay);
         if(look.berth&&pos.browsing)pos.yaw=look.partnerYaw;
         if(role==='disc'){thrower(delay,t/DISC_PASS,pos);height=pos.y-1.28}
+        if(game||role==='disc'){
+          const board=pickup.board?.role===role?pickup.board:null;
+          const occupied=pickup.role===role&&(pickup.holders[delay]||board&&delay===4);
+          if(board&&delay<4&&!occupied){
+            const [a,b]=board.actors[delay],court=COURTS[role];
+            const nx=(court?.x??-146)+a,nz=(court?.z??-109)+b;
+            const dist=Math.hypot(nx+origin.x-n.x,nz+origin.z-n.z),step=Math.min(1,6*G.time.dt/Math.max(.001,dist));
+            pos.x=n.x-origin.x+(nx+origin.x-n.x)*step;pos.z=n.z-origin.z+(nz+origin.z-n.z)*step;
+            pos.yaw=Math.atan2(board.ball[0]-pos.x,board.ball[1]-pos.z);
+            pos.walking=dist>.18;pos.speed=pos.walking?4.6:0;
+            pos.jump=pos.lift=pos.crouch=pos.step=0;
+            pos.hit=board.hit===delay?board.pulse:0;pos.progress=pos.hit;
+            height=ground(pos.x,pos.z);
+          }
+          bench+=T.MathUtils.clamp((occupied?1:0)-bench,-3*G.time.dt,3*G.time.dt);
+          if(bench){
+            const court=COURTS[role],cx=court?.x??-146,cz=court?.z??-109;
+            const [dx,dz]=court?court.spots[delay]:[DISC_COURT[delay][0]-cx,DISC_COURT[delay][1]-cz];
+            const k=1+2.25/Math.hypot(dx,dz);
+            const bx=board?(court?cx+(delay<2?-5:5):cx-5+delay*2.5):cx+k*dx;
+            const bz=board?(court?cz+(delay%2?2:-2):cz+6.6):cz+k*dz;
+            pos.x+=(bx-pos.x)*bench;pos.z+=(bz-pos.z)*bench;
+            pos.yaw=Math.atan2(-dx,-dz);pos.lift=0;pos.hit=0;
+            if(!court)height=ground(pos.x,pos.z);
+          }
+        }
         if(role==='dance'){
           pos.x=x+Math.sin(t*2.7)*.46;
           pos.yaw=yaw+Math.sin(t*2.7)*.39+Math.PI*2*T.MathUtils.smoothstep(t%9,7.6,8.65);
@@ -447,6 +481,54 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
   campusSpirit(student,circuit,frame);
   installSproulSigns();
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
+  // Mining Circle's outer footway, campus.json (© OpenStreetMap
+  // contributors, ODbL). Leave the pool steps free for art visitors.
+  const mining=circuit([[102.5,-181.7],[101.6,-188.6],[98.8,-195],[94.2,-201],
+    [88.3,-205.6],[81.4,-208.6],[73.9,-209.7],[66.5,-208.9],[57.9,-205.3],
+    [51,-199.2],[46.3,-191.3],[44.3,-182.3],[45.3,-173.1],[47.4,-167.5],
+    [50.7,-162.5],[54.9,-158.3],[59.9,-155],[65.4,-152.8],[71.4,-151.8],
+    [76.6,-151.9],[81.6,-152.9],[87.5,-155.3],[92.8,-159],[97,-163.8],
+    [100.2,-169.3],[102,-175.4]]);
+  // https://dac.berkeley.edu/wayfinding/campus-buildings/stanley-hall
+  // https://news.berkeley.edu/2013/07/11/an-illusion-floats-on-mining-circle-pool/
+  student('Yuna','Berkeley student','walk',102.5,-181.7,0,'#b85435','ponytail',['satchel'],
+    [studentText('cal.walk.yuna.1','I keep trying to sketch the rings in the pool. Every time the wind picks up, the reflections change.')],0,
+    {route:mining,base:'F',ownDialogue:true,place:'Hearst Mining Circle',search:'Yuna · Hearst Mining Circle'});
+  student('Corin','Berkeley student','walk',44.3,-182.3,0,'#256660','curly',['backpack'],
+    [studentText('cal.walk.corin.1','Heading to Stanley? The entrance faces the pool. The ramp is just south of the stairs.')],86,
+    {route:mining,base:'M',ownDialogue:true,place:'Hearst Mining Circle',search:'Corin · Hearst Mining Circle'});
+  // Dwinelle to the Alumni House junction, campus.json footway.
+  // Centre the single walker between the rails. ground() applies deck lift.
+  const fork=pairedWalk([[-263.2,205.3],[-261,214.1],[-260.5,217.1],
+    [-259.3,228.7],[-258.4,237.4],[-257.7,242.9]],clock(),'Strawberry Creek, UC Berkeley');
+  student('Renata','Berkeley student','walk',-263.2,205.3,0,'#346778','braid',['backpack'],
+    [studentText('cal.walk.renata.1','I take this bridge after class. Turn west on the far bank and the creek path takes you toward Alumni House.')],-10,
+    {...fork(.1),base:'F',search:'Renata · Strawberry Creek'});
+  // West gym footway, campus.json. Keep the entry apron clear.
+  // https://pe.berkeley.edu/rentals/hearst-memorial-gymnasium-north-pool-deck
+  const gymWalk=pairedWalk([[18.5,264],[21.3,272.9],[24.4,283.1],[32.1,308.3],
+    [35,317.7],[39.7,332.8]],clock(),'Hearst Memorial Gymnasium');
+  student('Tobin','Berkeley student','walk',24.4,283.1,0,'#2a697c','curly',['backpack'],
+    [studentText('cal.walk.tobin.1','You can see the Campanile from the north pool deck. I use it to check the time between laps.')],-21,
+    {...gymWalk(-.45),base:'M',search:'Tobin · Hearst Gym'});
+  // Scenic Avenue to the library apron. Stay back from the live doors.
+  // https://gtu.edu/academics/flora-lamson-hewlett-library
+  const libraryWalk=pairedWalk([[-388.4,-381.6],[-380.4,-382.8]],clock(),'Scenic Avenue');
+  student('Nell','Library visitor','walk',-388.4,-381.6,0,'#885043','bun',['satchel'],
+    [studentText('cal.walk.nell.1','The skylight inspired the Graduate Theological Union logo. Now I see it every time I pick up a library book.')],-3,
+    {...libraryWalk(.6),base:'F',search:'Nell · Hewlett Library'});
+  // South sidewalk of Virginia Street, west of the Euclid 65 stop.
+  // https://www.actransit.org/stop/55314
+  const virginiaWalk=pairedWalk([[-357,-614.8],[-337,-618],[-331,-619]],clock(),'Virginia Street');
+  student('Orla','Northside commuter','walk',-337,-618,0,'#bb6333','curly',['backpack'],
+    [studentText('cal.walk.orla.1','I catch the 65 downtown. Turn right at Euclid and the stop is just past the corner.')],-12,
+    {...virginiaWalk(.5),base:'F',search:'Orla · Virginia Street'});
+  // West sidewalk between the Ridge crossing and the Euclid sandwich counter.
+  // https://www.ghebanhmirolls.com/
+  const euclidWalk=pairedWalk([[-226.6,-428],[-224,-412.6]],clock(),'Euclid Avenue');
+  student('Luz','Northside student','walk',-226,-425,0,'#40756c','bun',['satchel'],
+    [studentText('cal.walk.luz.1','My study group meets outside The Campus Store. I usually sneak next door for a bánh mì and coffee first.')],-5,
+    {...euclidWalk(.5),base:'F',search:'Luz · Euclid Avenue'});
   return {
     follow,arrive,resetBerth,
     // Keep fixed destinations on the map without exposing student positions.

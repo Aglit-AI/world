@@ -516,7 +516,7 @@ plan.mountEast=(T,node,store,origin,district,cx,cz,dx,dz)=>{
   face(at(-.115,-.24,end),at(.115,-.24,end),at(.115,-.03,end),at(-.115,-.03,end),'#9e3522');
   }
  }
- // North turn, raised floor beams tied into the existing truss.
+ // Tower turns, raised floor beams tied into the existing truss.
  // Cross sections and bracket positions are an interpretive fit.
  const metal924=(a,b,r,R,color,ends=0,n=8)=>{
   const v=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize();
@@ -537,7 +537,8 @@ plan.mountEast=(T,node,store,origin,district,cx,cz,dx,dz)=>{
   }
  };
  for(const [s,u,w,y] of rows){
-  if(Math.abs(s-half)>13)continue;
+  // Mirror the bracket only where the main truss reaches the south turn.
+  if(s< -half-.001||Math.abs(Math.abs(s)-half)>13)continue;
   const toe=u+w-.20,heel=W*.47-.22;
   const corner=(k,d,l)=>[s+k*.155,y+d,l];
   for(const k of [-1,1]){

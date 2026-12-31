@@ -460,6 +460,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       block(.047,1.767,.427,.794,.161,.058,d);
       glyphs('MIHAILS TĀLS',.047,1.774,.461,.076,brassEdge);
       side(t,PI,0);plaque(0,.634,.393,.463,.292,slate,lightStone);
+      contact(0,0,1.408,.842,1.129);
       contact(0,0,1.266,.842,2.792);
       break;
     }
@@ -485,6 +486,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         chip([x,y-.059,z],[x,y+.197,z+.05],.042,oxide,.017);
         facet([x,y+.22,z+.05],.059,.071,.057,j%3?gilt:cream);
       });
+      contact(0,0,1.464,1.233,.773);
       contact(0,0,1.376,1.296,4.3);
       break;
     }
@@ -621,6 +623,10 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         tube([[0,2.567,-.093],[0,2.701+j*.031,-.226],[0,2.472+j*.066,-.357]],.024,c,false,5,7);
       }
       contact(0,0,.86,1.143,3);
+      // The donkey projects past the stone at both ends. Keep the corners clear.
+      post(0,.875,.13,1.38);
+      post(0,-.589,.22,1.26);
+      contact(.065,-.893,.112,.286,1.08);
       break;
     }
     case 'baltica-5058728632':{
@@ -690,12 +696,15 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       disk(0,0,h,.109-h,14.12,shade,14.12,60);
       disk(0,0,.109,.108,13.886,c,13.886,60);
       const b=Math.min(-.084,grade(-7.4,20.648)-.168,grade(7.4,20.648)-.168);
-      block(0,(b+.217)/2,16.226,14.912,.217-b,9.551,c);
+      block(0,(b+.214)/2,16.226,14.912,.214-b,9.551,c);
+      post(0,0,14.1,.109);
+      post(0,0,13.867,.217);
+      contact(0,16.226,14.912,9.551,.214);
       for(let j=0;j<10;j++){
         const w=18.217-j*.719;
         trim(.217+j*.161,w/2,w/2,.823,.163,j%2?c:redRock);
+        contact(0,0,w,w,.380+j*.161);
       }
-      contact(0,0,17.918,17.914,1.834);
       // Granite courses, corner recesses, then four higher grey groups.
       block(0,3.525,0,11,3.51,9.2,c);
       trim(5.28,5,4.25,1.662,3.501,c);
@@ -704,6 +713,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       // The two long reliefs face the front at the edges of the steps.
       for(let k of sides){
         block(k*7.462,1.067,3.89,3,1.702,4.511,cream);
+        contact(k*7.462,3.89,3,4.511,1.918);
         for(let j=0;j<7;j++){
           const x=k*7.471+(j-3)*.396,y=1.525+.134*cos(j*2.67);
           facet([x,y,6.205],.167,.201,.094,aged);
@@ -761,9 +771,14 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       const t=1.264,glass='#c9ddd0',rim='#a8c2b9',edge='#eef7e6',smoke='#76938b';
       frame(0,0,t);
       paving(8.661,6.68,.142,bluestone);
-      for(let j=0;j<4;j++)block(0,.218+j*.151,0,7.842-j*.833,.152,6.15-j*.633,j%2?slate:grey);
+      contact(0,0,8.661,6.68,.142);
+      for(let j=0;j<4;j++){
+        const y=.218+j*.151,w=7.842-j*.833,d=6.15-j*.633;
+        block(0,y,0,w,.152,d,j%2?slate:grey);
+        contact(0,0,w,d,y+.076);
+      }
       block(0,1.014,0,4.366,.54,3.866,slate);
-      contact(0,0,5.211,4.313,1.32);
+      contact(0,0,4.366,3.866,1.284);
       block(0,8.897,0,2.857,15.276,2.233,rim);
       contact(0,0,3.04,2.461,16.43);
       for(let j=0;j<4;j++){
@@ -809,6 +824,8 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,t);
       paving(8.719,3.449,.163,grey);
       block(0,.227,0,8.561,.135,3.156,shade);
+      contact(0,0,8.719,3.449,.163);
+      contact(0,0,8.561,3.156,.2945);
       for(let k of sides){
         turn(t,0,0,-k*.137);
         bed(k*2.063,0,4.128,.721,4.989,c);
@@ -953,7 +970,12 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         chip([.041*k,1.984,.386],[.131*k,2.114,.338],.026,d,.005);
         facet([.076*k,1.953,.484],.013,.016,.013,d);
       }
-      contact(0,0,.716,1.403,2.12);
+      // Keep the stone rim below the bronze body and raised head.
+      contact(0,0,.702,1.421,.962);
+      contact(0,0,.645,1.269,1.0045);
+      contact(0,-.03,.312,.84,1.74);
+      contact(0,.366,.252,.204,2.14);
+      contact(.018,.567,.132,.2,1.94);
       break;
     }
     case 'baltica-3116991450':{
@@ -979,7 +1001,7 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         hoop(...add(a,[.067*k,-.011,.154]),.053,.009,d,.16,.086*k,15);
         chip(add(a,[.009*k,-.077,.164]),add(a,[.096*k,-.116,.139]),.023,l,.006);
       }
-      contact(0,-.344,3.461,.922,1.731);contact(-.211,.281,1.24,1.221,2.4);
+      contact(0,-.344,3.461,.922,1.731);contact(-.211,.281,1.24,1.221,2.419);
       break;
     }
 

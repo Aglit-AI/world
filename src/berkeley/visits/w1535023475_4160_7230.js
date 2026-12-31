@@ -281,7 +281,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     }
   }
   for(const s of sides)wall(3.8*s,-5.38,.52,4.35,H,U-.44)
-  row(-4.05,4.05,-7.5,[[0,1.8]])
+  row(-4.05,4.05,-7.5,[[0,1.8]],false,.54,U-.46-H)
   deck(0,-5.58,8.22,4.44,U,U-.46,pick())
   // Interlaced mat motif on three sides of the projecting vestibule.
   function lattice(x,z,t,n){

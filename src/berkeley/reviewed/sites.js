@@ -7,7 +7,7 @@ import {preserved} from '../handmade.js';
 import * as bridgePlan from './bridgePlan.js';
 import * as bridgeSpan from './span.js';
 import * as T from 'three';
-import {box,round,createStore} from '../../climb/solids.js';
+import {box,round,createStore,supportGrid} from '../../climb/solids.js';
 import {compactGraphics as coarse} from '../../quality/index.js';
 import {retire} from './campus.js';
 const sites=[
@@ -172,6 +172,7 @@ export function reviewedSites(G,root,origin,district){
     }
     // Seoul's plaza ribbon is .082 above the shared terrain triangles.
     const floor=site[0]==='notre'&&westReady697(plan)?district.ground(cx+plan.west687[0],cz+plan.west687[1])+.055:
+      site[0]==='lucky'&&node.userData.luckyWalls?district.ground(cx,cz)+.46:
       plan.seoul?district.outer.height(cx,cz)+.082:district.ground(cx,cz),y=origin.y+floor;
     node.position.set(cx,floor,cz);
     if(plan.seoul)frame.seoulDapdo=plan.seoul.dapdo(node,cx,cz,floor);
@@ -214,6 +215,10 @@ export function reviewedSites(G,root,origin,district){
     }else if(plan.parts){
       for(const part of plan.parts){
         const [x,z,w,d,theta]=part.b,[bottom,top]=part.y;
+        if(plan.seoul&&part.roundShaft){
+          solids.add(round(cx+x+origin.x,cz+z+origin.z,w/2,y+bottom,y+top,'wall',{noGrip:true}));
+          continue;
+        }
         // The Taihedian reveal, fixed leaves and visitor rail are
         // structural even when thinner than ordinary decorative trim.
         if((w<1||d<1)&&!part.taiheMember&&!part.seoulStone&&!(plan.taihe&&part.stair))continue;
@@ -255,8 +260,27 @@ export function reviewedSites(G,root,origin,district){
       const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);
       const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
       const X=cx+origin.x,Z=cz+origin.z;
+      if(site[0]==='lucky'&&node.userData.luckyWalls){
+        const {positions,cols,rows}=node.userData.luckyApron;
+        supportGrid(solids,{x:X,y,z:Z},positions,cols,rows);
+        for(const [x,z,w,d,a,lo,hi] of node.userData.luckyWalls)
+          solids.add(box(X+x,Z+z,w/2,d/2,a,y+lo,y+hi,'wall'));
+        for(const [lo,hi,kind] of [[base-1.2,base,'floor'],[base+h-.33,base+h,'roof']])
+          solids.add(box(X+(x0+x1)/2,Z+(z0+z1)/2,(x1-x0)/2,(z1-z0)/2,0,y+lo,y+hi,kind,
+            {footprint:(x,z)=>inside(x-X,z-Z,poly)}));
+        continue;
+      }
       solids.add(box(X+(x0+x1)/2,Z+(z0+z1)/2,(x1-x0)/2,(z1-z0)/2,0,y+base-1.2,y+base+h,'wall',
         {footprint:(x,z)=>inside(x-X,z-Z,poly)}));
+    }
+    // Lucky storefront canopy columns and plinths, local to the reviewed plan.
+    if(site[0]==='lucky'){
+      for(const [x,z,hx,hz,yaw,lo,hi] of [
+        [-1.085851,18.183455,0.21,0.24,-1.191123,0,4.95],
+        [-1.085851,18.183455,0.33,0.33,-1.191123,-1.2,0.96],
+        [10.529284,47.291603,0.21,0.24,-1.191123,0,4.95],
+        [10.529284,47.291603,0.33,0.33,-1.191123,-1.2,0.96]
+      ])solids.add(box(cx+origin.x+x,cz+origin.z+z,hx,hz,yaw,y+lo,y+hi,'wall'));
     }
     node.updateMatrixWorld(true);
   }

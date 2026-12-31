@@ -23,9 +23,9 @@ export const outdoorArt={
     fact:'The plaque reads “Class of 2001”. Look through the ring and compare the round opening with the flat faces along its outer edge.',
     source:'https://www.eng.mcmaster.ca/future-students/future-undergraduate-students/connect-with-us/mcmaster-engineering-diy-tour/',
     reference:'https://commons.wikimedia.org/wiki/File:Iron_Ring_sculpture_at_McMaster_University.jpg',
-    center:[43.2608741,-79.9198669],view:[43.260956,-79.919835],pitch:-.08,
+    center:[43.2608741,-79.9198669],view:[43.260956,-79.9198168],pitch:-.08,
     // Aim beside the plinth so the third-person avatar leaves the ring visible.
-    approachFocus:[43.2608741,-79.919835],
+    approachFocus:[43.2608741,-79.9198168],
     height:2.12,radius:.69,inspectionFootprint:[.98,.98,0],clearance:0,status:'draft',trainingEligible:false
   },
   'fuzhou-wuyi':{

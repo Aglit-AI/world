@@ -162,6 +162,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
     }
   }
   slab(64,6.29,-1.5,8,1.48,33,limestone)
+  hit(64,-1.5,8,33,5.55,7.03)
   for(const z of [-17,-9,-1,7,14.6])wall(67.4,z,.7,.78,5.6)
   wall(64,-18,8,.5)
   for(let i=0;i<7;i++){
@@ -169,6 +170,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
     slab(60.32,3,6-i*2,.14,5.6,.11,coal)
   }
   slab(60,5.6,-12.3,.46,2,6,limestone)
+  hit(60,-12.3,.46,6,4.6,6.6)
   for(let i=0;i<9;i++)slab(60.25,3.5,-35+i*1.7,.12,1.25,1.42,i%2?wood:coal)
   for(let j=0;j<4;j++){
     wall(66,-21-j*4,1.3,3.4,.48,wood)

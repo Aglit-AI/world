@@ -1030,7 +1030,7 @@ export const vistulaArt={
     fact:"Mieczysław Lubelski cast a cavalryman in the role of a dragon slayer. Both horse and dragon balance above the column.",
     source:"https://pl.wikipedia.org/wiki/Pomnik_15._Pułku_Ułanów_Poznańskich",
     center:[52.4081468,16.9306754],
-    view:[52.4081216,16.9308462],
+    view:[52.4081271,16.9308086],
     pitch:-0.1587122,
     radius:2,
     clearance:0,
@@ -1038,7 +1038,7 @@ export const vistulaArt={
     pose:[[14.3624,2.7573,3.4668],[0.0,5.3776,0.0],55],
     mapPoint:"https://www.openstreetmap.org/way/366009262",
     approachSource:"https://www.openstreetmap.org/way/366009266",
-    survey:"OSM outline midpoint at Ludgardy. Path sample 11.9 m away. Overall height and footprint estimated, front aligned to path."
+    survey:"OSM outline midpoint at Ludgardy. View set back from the eastern wall, 9.3 m from the monument. Overall height and footprint estimated, front aligned to path."
   },
   'vistula-underground':{
     model:"vistula",

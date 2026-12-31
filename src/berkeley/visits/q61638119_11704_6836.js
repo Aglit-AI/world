@@ -89,8 +89,8 @@ export function apply(data,frame,key,i,j){
       block(0,-3.05,0,R*2,6,R*2,red)
       for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)block(i*1.012,-.03,j*1.012,1.009,.06,1.009,(i+j)%3?ochre:'#c1835e')
       for(const r of steps){
-        block(r.x,r.y-Y-2.5,r.z,r.w,5,r.d,red)
-        block(r.x,r.y-Y-.035,r.z,r.w+.01,.07,r.d+.01,'#d19c73')
+        block(r.x,r.y-Y-2.535,r.z,r.w,4.93,r.d,red)
+        block(r.x,r.y-Y-.035,r.z,r.w,.07,r.d,'#d19c73')
       }
       for(const [k,[u,v]] of axes.entries()){
         const point=(x,y,z)=>{

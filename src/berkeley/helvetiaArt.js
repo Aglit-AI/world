@@ -199,7 +199,8 @@ export const helvetiaArt={
     mapPoint:"https://www.openstreetmap.org/way/664910729",approachSource:"https://www.openstreetmap.org/way/82827435",
     survey:"Steps and lake-facing axis derived from way 664910729. Heights and arm positions inferred from photographs and visitor description. Arrival on a mapped path.",surveySource:"https://www.vanderkrogt.net/statues/object.php?record=chge030&webpage=ST",
     center:[46.204664325,6.150394725],view:[46.204729,6.15044944],pitch:-0.132,
-    model:'helvetia',estimatedHeight:5.647,radius:3.142,clearance:0,pose:[[2.6216,2.4219,-13.3508],[0.0,3.1326,0.0],42]
+    model:'helvetia',estimatedHeight:5.647,radius:3.142,clearance:0,pose:[[2.6216,2.4219,-13.3508],[0.0,3.1326,0.0],42],
+    buildingFootprint:[5.552,4.556,2.811]
   },
 
   'helvetia-2637974911':{
@@ -378,8 +379,8 @@ export const helvetiaArt={
     fact:"Ten mechanical performers have taken over the site of the old theatre stage. Look closely at the one that cries. Tinguely took a mould from a smiling Muse on the demolished theatre’s façade and made the water stream from her eyes.",
     source:"https://www.tinguely.ch/de/tinguely-sammlung-restaurierung/sammlung.html?detail=8f412c4a-82f1-4b26-9be4-8e4d15fbd753&material=&period=",reference:"https://www.hmb.ch/fileadmin/a/hmb/dateien/pdf/HMB-Jahresbericht-2013.pdf#page=35",
     mapPoint:"https://www.openstreetmap.org/way/84594477",approachSource:"https://www.openstreetmap.org/way/257982067",
-    survey:"Rim and ten machine positions from the OSM pool way and its individual artwork nodes. Published measurements include 271 cm for d’Fontääne and 155 cm for dr Theaterkopf. Water level, other heights and mechanisms interpreted in one static pose. Arrival on a mapped path.",surveySource:"https://www.theater-basel.ch/de/geschichtetheaterbasel",dimensionsSource:"https://fileserver-az.core.ac.uk/download/pdf/11589752.pdf#page=105",
-    center:[47.5536676875,7.5906243],view:[47.55379245,7.59052648],pitch:0.047,
+    survey:"Rim and ten machine positions from the OSM pool way and its individual artwork nodes. Published measurements include 271 cm for d’Fontääne and 155 cm for dr Theaterkopf. Water level, other heights and mechanisms interpreted in one static pose. Arrival in the pedestrian plaza between mapped walls.",surveySource:"https://www.theater-basel.ch/de/geschichtetheaterbasel",dimensionsSource:"https://fileserver-az.core.ac.uk/download/pdf/11589752.pdf#page=105",
+    center:[47.5536676875,7.5906243],view:[47.55379704,7.59055376],pitch:0.047,
     model:'helvetia',estimatedHeight:2.873,radius:12.782,clearance:0,pose:[[-17.628,8.916,-16.953],[0,0.817,0],45]
   },
 

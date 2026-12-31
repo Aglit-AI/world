@@ -23,7 +23,7 @@
 // Streamed seams, oblique views, grade and return walk pending guest review.
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
-import {G} from '../../core.js'
+import {G,C} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 
 const id='norton-simon',name='Norton Simon Museum',sides=[1,-1]
@@ -328,10 +328,10 @@ export function apply(data,frame,key,i,j){
     blockedAt(X,Z){
       const [x,z]=local(X,Z)
       if(!paved(x,z))return inside(X,Z)
-      if(contacts.some(p=>p.y-p.h/2<2&&Math.abs(x-p.x)<p.w/2+.32&&Math.abs(z-p.z)<p.d/2+.32))return true
+      if(contacts.some(p=>p.y-p.h/2<2&&Math.abs(x-p.x)<p.w/2+C.HERO_RADIUS&&Math.abs(z-p.z)<p.d/2+C.HERO_RADIUS))return true
       return leaves.some(l=>{
         const u=Math.cos(l.angle),v=Math.sin(l.angle),dx=x-l.x,dz=z-l.z
-        return Math.abs(dx*u-dz*v)<.36&&Math.abs(dx*v+dz*u)<half/2+.32
+        return Math.abs(dx*u-dz*v)<.04+C.HERO_RADIUS&&Math.abs(dx*v+dz*u)<half/2+C.HERO_RADIUS
       })
     },
     walkAt(X,Z){

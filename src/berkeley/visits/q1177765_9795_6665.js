@@ -45,7 +45,7 @@ export function apply(data,frame,key,i,j){
           for(let k=0;k<count;k++){
             const t=(k+.5)*l/count
             block(t,wall+.52,l/count*.71,1.05,.82,-.35,limestone[k%6])
-            if(tower)block(t,wall+.54,.14,.47,.05,.09,'#51483c')
+            if(tower)block(t,wall+.54,.14,.47,.05,.08,'#51483c')
           }
           // Continue down the incline and around both shoulders. Flat stone
           // faces on the long curtains keep the mesh light away from the bay.

@@ -227,7 +227,7 @@ function complex(world,local,yaw){
     walkAt(X,Z){
       if(base==null)return
       const [x,z]=local(X,Z)
-      if(inside(x,z))return base+(Math.abs(x)<11.95&&z> -12.37?.014:0)
+      if(inside(x,z))return base+(Math.abs(x)<11.95&&z>= -12.375&&z<=-.025?.014:0)
       if(z>0&&z<4&&Math.abs(x)<2)return base+(ground(X,Z)-base)*z/4
     },
     mapAt(X,Z,height){

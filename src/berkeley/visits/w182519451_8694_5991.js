@@ -24,7 +24,7 @@ function layout({room,entry,block}){
   block(-5.07,-2.83,1.11,2.57,2.2)
   for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
   for(const f of [...walls,...shell])block(...f)
-  for(const f of furniture)block(...f,1)
+  for(const [j,f] of furniture.entries())block(...f,j<2?1.546:1)
 }
 export function apply(data,frame,key,i,j){
   if(i!==8694||j!==5991)return
@@ -85,7 +85,10 @@ function adapt(art,frame){
     hit(-5.07,-2.83,1.11,2.57,2.2,2.2,'smooth')
     hit(0,-.1,2.4,.26,11.3,7.9,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
-      for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1,1,'smooth')
+      for(const [j,f] of furniture.entries())if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d)){
+        const top=!k&&j<2?1.546:1
+        hit(...f,y+top,top,'smooth')
+      }
       slabs(k,(x,z,w,d)=>hit(x,z,w,d,y,.19))
     }
     for(const [lo,hi,x,z,len] of flights){

@@ -6,6 +6,7 @@
 // https://www.cavagnero.com/project/uc-berkeley-durant-hall/
 // https://commons.wikimedia.org/wiki/File:Durant_Hall_-_2015-07-25.JPG
 // https://commons.wikimedia.org/wiki/File:Durant_Hall_lion_statues_-_2015-07-25.JPG
+// Pollarded plane rows on the adjoining walks are placed by esplanade.js.
 // The plans give the bays and centred end doors. East trim, dimensions,
 // carved details, planting and the fit to the local grade are estimates.
 import * as T from 'three';

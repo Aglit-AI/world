@@ -132,7 +132,7 @@ export function apply(data,frame,key,i,j){
           const sheet=(a,b,h,tone)=>face(p(a,-2.46,h),p(a,.35,h),p(b,.35,h),p(b,-2.46,h),new lib.Color(tone));
           sheet(0,2.54,0,green);sheet(0,2.54,-.11,trim);
           for(let j=0;j<24;j++)sheet(j*.106,j*.106+.023,.022,'#526c59');
-          for(const z of [-2.46,.35])face(p(0,z,0),p(2.54,z,0),p(2.54,z,-.12),p(0,z,-.12),new lib.Color(rail));
+          for(const z of [-2.46,.35])face(p(0,z,0),p(2.54,z,0),p(2.54,z,-.11),p(0,z,-.11),new lib.Color(rail));
           face(p(2.54,-2.46,0),p(2.54,.35,0),p(2.54,.35,-.11),p(2.54,-2.46,-.11),new lib.Color(rail));
         }
       });

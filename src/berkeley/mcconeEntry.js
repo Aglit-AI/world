@@ -16,7 +16,7 @@ export function mcconeEntry(b,{a,point,grade,block,light,quad,yaw,store,offset,p
   const xyz=(u,h,d)=>point(a+u,h,d);
   const part=(u,h,d,w,t,l,c,hit=false)=>block(a+u,h,d,w,t,l,c,hit);
   const [x,,z]=xyz(0,y,0);
-  const entry={x,z,length:2.4,normal:yaw,primary:true,glazedEntry:true,havilandSill:y};
+  const entry={x,z,entranceId:'cal-mccone-south',doorType:'hinged',length:2.4,normal:yaw,primary:true,glazedEntry:true,havilandSill:y};
   b.doors.push(entry);
   b.entry={...entry,id:'cal-mccone-south',side:'south',approach:5,evidence:'surveyed path endpoint'};
 
@@ -77,6 +77,14 @@ export function mcconeEntry(b,{a,point,grade,block,light,quad,yaw,store,offset,p
     }
   }
   const ramp=u=>y+(toe-y)*(u-start)/run;
+  // Match the approach sampler to the actual deck, including the top step.
+  entry.walk=(px,pz)=>{
+    const dx=px-x,dz=pz-z,c=Math.cos(yaw),s=Math.sin(yaw);
+    const u=dx*c-dz*s,d=dx*s+dz*c;
+    if(Math.abs(u)<=start&&d>=0&&d<3.5)
+      return y-rise*Math.max(0,Math.floor((d-2.42)/.36));
+    if(u>start&&u<=end&&d>=.42&&d<=2.42)return ramp(u);
+  };
   // Plane and sampled collision use the same local horizontal coordinate.
   quad(xyz(start,y,.42),xyz(start,y,2.42),xyz(end,toe,2.42),xyz(end,toe,.42),concrete);
   const [ox,,oz]=xyz(0,0,0);

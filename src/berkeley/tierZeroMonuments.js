@@ -238,6 +238,9 @@ outside.push(
 
 const obelisco=authored.find(p=>p.artId==='buenos-aires-obelisco');
 export const places=[
+  {buildingId:'anaheim-disneyland',name:'Disneyland Park · Anaheim',
+    searchTerms:'Disneyland Resort California Main Street USA entrance esplanade',
+    loc:[33.80922,-117.91897],yaw:Math.PI,resume:true,view:{pitch:.08},outdoor:true,tier:0,status:'draft'},
   {buildingId:'tobihino',name:t('tour.nara','Nara Park · Tobihino deer'),
     searchTerms:'Japan Nara Park Tobihino deer feeding sika crackers shika senbei 奈良公園 飛火野 ciervos Japón',
     loc:meadow,yaw:0,resume:true,view:{pitch:.12},outdoor:true,tier:0,status:'draft'},

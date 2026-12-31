@@ -419,6 +419,7 @@ function courtFlags({x,z},ground,{box,quad},store,o){
 // Division by run, width and riser heights inferred. Fit individual
 // courses to loaded grade instead of imposing one fixed campus slope.
 function janssWalk({x,z},ground,{box},store,o){
+  x+=94; // Recover the Royce origin from the stair site before applying west offsets.
   const grade=ground.pavingBase??ground;
   const buff='#e2caa2',clay=['#ad614a','#b56a50','#ad634e'];
   const part=(u,v,w,d,lo,hi,color)=>{

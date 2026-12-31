@@ -260,11 +260,13 @@ export function giza({id,x,z,work:w},ground,{parent,quad,box},store,offset){
         // North points down the negative Z axis. The west-to-east course
         // runs right-to-left as seen from the northern approach.
         const v=(.9+rand()*.14)*light;
-        // Replace the first riser and its ledge here, using the exact
-        // batter already returned by sampleTop. Retain the single draw
-        // from rand() so the rest of the monument stays unchanged.
-        if(king&&j===0&&i===0){
-          const [l,h]=centralFoot;
+        // Relieve only the projecting north ledges alongside each
+        // stair segment. Follow sampleTop behind the existing treads
+        // without changing the walking ramp, course heights or RNG.
+        if(king&&j===0&&Y<=khufuEntry.sill+1e-5&&a===-D){
+          const {east,half,run,sill}=khufuEntry;
+          const left=east-half-run*(1-y/sill),right=Math.min(b,east-half-run*(1-Y/sill));
+          const l=i===0?centralFoot[0]:b;
           function rough(w,e,W,F){
             const rim=q=>Math.abs(q)===under?Math.sign(q)*E:q;
             panel(p(0,e,y,D),p(0,w,y,D),p(0,W,Y,under),p(0,F,Y,under),
@@ -272,7 +274,16 @@ export function giza({id,x,z,work:w},ground,{parent,quad,box},store,offset){
             panel(p(0,F,Y,under),p(0,W,Y,under),p(0,rim(W),Y,E),p(0,rim(F),Y,E),
               u(F),tex+.045,u(W),tex+.012,color,1.08,.76);
           }
-          rough(a,l,A,l);
+          rough(a,left,A,left);
+          panel(p(0,right,y,D),p(0,left,y,D),p(0,left,Y,E),p(0,right,Y,E),
+            u(right),tex,u(left),tex+1/16,color,v*.84,v*1.06);
+          for(const q of [left,right]){
+            panel(p(0,q,y,D),p(0,q,Y,under),p(0,q,Y,E),p(0,q,y,D),
+              0,tex,.045,tex+.06,color,.84,1);
+          }
+          if(right<l-1e-5)rough(right,l,right,l);
+          if(i!==0)return;
+          const h=centralFoot[1];
           rough(h,b,h,B);
           for(const q of [l,h]){
             const mid=(under+E)/2;

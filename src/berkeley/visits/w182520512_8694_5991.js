@@ -9,6 +9,9 @@ const flights=[0,1,2].map(k=>[k,k+1,-3.03,-4.67,6.68])
 const outline=site.anchors.map(([x,z])=>[c*(x+50.78)+s*(z-336.38),c*(z-336.38)-s*(x+50.78)])
 const walls=[[-5.47,-.52,.19,1.04],[-5.47,-4.35,.19,2.13],[6.29,-1.17,.2,2.34],[6.29,-7.41,.2,4.55],[-2.08,-6.22,6.28,.21],[4.84,-6.22,2.48,.21],[-14.97,-5.29,1,.23],[-11.37,-5.29,1.49,.21]]
 const shell=[]
+const jambs=[]; for(const side of [-1,1]){
+  jambs.push([side*1.08,-.62,.185,1.14],[side*1.08,0,.151,.48],[side*1.29,0,.42,.38])
+}
 outline.forEach(([x,z],i)=>{
   const [u,v]=outline[(i+1)%outline.length],n=Math.ceil(Math.hypot(u-x,v-z)/.55)
   for(let j=0;j<n;j++){
@@ -71,6 +74,7 @@ function adapt(art,frame,setRise){
   }
   art.blockedAt=(u,v)=>{
     const [x,z]=local(u,v)
+    if(feet()<2.74&&jambs.some(([u,v,w,d])=>Math.abs(x-u)<=w/2&&Math.abs(z-v)<=d/2))return true
     if(feet()>2&&z>-.17&&z<.3&&Math.abs(x)<1.46)return true
     if(Math.abs(x+19.91)<.24&&Math.abs(z+8.96)<1.71&&feet()<9.7+dh)return true
     return blocked(u,v)
@@ -88,6 +92,7 @@ function adapt(art,frame,setRise){
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,13.71,18,'smooth')
+    for(const f of jambs)hit(...f,2.74,2.74,"smooth")
     hit(0,-.1,2.4,.26,13.71,10.28,'smooth')
     hit(-19.91,-8.96,.28,3.42,10.44+dh,14,'smooth')
     for(let j=0;j<40;j++){

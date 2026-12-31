@@ -249,6 +249,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(let j=0;j<2;j++)for(const x of [-10.54,-8.24,-3.76,-1.46]){
     const z=4.77+j*3.48
     block(x,H+.12,z,.88,.24,.88,pick())
+    hit(x,z,.88,.88,H,H+.24)
     drum(x,z,H+.24,.341,.57+rnd()*1.56,4)
   }
   rubble(-11.62,-2.93,.54,13.63,H,.87)

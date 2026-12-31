@@ -218,7 +218,7 @@ function flyStop() {
   inp('setVirtualButton', 'jump', false);
 }
 const canFly = () => !!G.quests?.flags;
-const sharedJump = () => G.sys.real && canFly() && !document.documentElement.classList.contains('rs-on');
+const sharedJump = () => !G.player.ride?.car && G.sys.real && canFly() && !document.documentElement.classList.contains('rs-on');
 
 const poweredFlight = () => G.sys.space?.airborne || !G.sys.space && sharedJump() && G.player.state === 'glide' && (G.player.ride?.flight || G.quests.flags.flight);
 
@@ -247,7 +247,9 @@ function moveStick(e) {
   const scale = distance < T.radius * .12 ? 0 : 1 / Math.max(T.radius, distance);
   const x = dx * scale, y = dy * scale;
   T.knob.style.transform = 'translate(' + (x * T.radius).toFixed(1) + 'px,' + (y * T.radius).toFixed(1) + 'px)';
-  inp('setVirtualStick', x, -y);
+  // Small thumb movements should make small steering corrections at speed.
+  const steer=G.player.ride?.car?Math.sign(x)*Math.pow(Math.max(0,(Math.abs(x)-.06)/.94),1.35):x;
+  inp('setVirtualStick', steer, -y);
 }
 
 function releaseStick() {
@@ -332,10 +334,12 @@ function frame() {
   if (busy || !T.visible || G.mode !== 'play' || document.hidden) return;
   flyFrame();
   if (!G.sys.real) updateCooldowns();
+  const driving=!!G.player.ride?.car;
+  T.pad.classList.toggle('tc-driving',driving);
   const combined = sharedJump();
   const swimming=!!G.sys.real && G.player.state==='swim';
-  T.btn.fly.classList.toggle('off', swimming || !canFly() || combined);
-  const dashLabel = G.sys.space?.airborne || G.player.ride?.space ? t('space.boost','Boost') :
+  T.btn.fly.classList.toggle('off', driving || swimming || !canFly() || combined);
+  const dashLabel = driving ? (G.player.ride.street||G.player.ride.lap?t('drive.end','End'):G.sys.real?t('drive.race','Race'):t('drive.time','Lap')) : G.sys.space?.airborne || G.player.ride?.space ? t('space.boost','Boost') :
     G.sys.real ? t('controls.sprint','Sprint') : t('touch.dash','Dodge');
   if (T.btn.dash.getAttribute('aria-label') !== dashLabel) T.btn.dash.setAttribute('aria-label', dashLabel);
   const gliding = !G.sys.space && G.player.state === 'glide', rising = poweredFlight();
@@ -345,12 +349,12 @@ function frame() {
   T.btn.drop.classList.toggle('show', !glideOnly && !!T.hud.querySelector('.tb-drop.show'));
   const dropLabel = gliding || G.sys.space?.canDescend ? t('touch.fall', 'Fall') : t('touch.drop', 'Let go');
   if (T.btn.drop.getAttribute('aria-label') !== dropLabel) T.btn.drop.setAttribute('aria-label', dropLabel);
-  const jumpLabel = G.sys.space?.airborne ? t('touch.rise','Rise') : G.sys.space ? t('touch.jump','Jump') : swimming && !G.sys.real.underwater ? t('touch.jump','Jump') : swimming || rising ? t('touch.rise', 'Rise') : glideOnly ? dropLabel
+  const jumpLabel = driving ? t('drive.drift','Drift') : G.sys.space?.airborne ? t('touch.rise','Rise') : G.sys.space ? t('touch.jump','Jump') : swimming && !G.sys.real.underwater ? t('touch.jump','Jump') : swimming || rising ? t('touch.rise', 'Rise') : glideOnly ? dropLabel
     : gliding ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump')
     : combined ? t('touch.fly','Fly') : t('touch.glide','Glide');
   if (T.btn.jump.getAttribute('aria-label') !== jumpLabel) {
     T.btn.jump.setAttribute('aria-label', jumpLabel);
-    T.btn.jump.querySelector('.tc-g').innerHTML = svg(G.sys.space || swimming || rising || G.player.grounded ? GLYPH.jump : gliding ? GLYPH.drop : GLYPH.fly);
+    T.btn.jump.querySelector('.tc-g').innerHTML = svg(driving ? '<path d="M4 18C18 14 2 10 15 5M10 20C24 16 8 12 21 7"/>' : G.sys.space || swimming || rising || G.player.grounded ? GLYPH.jump : gliding ? GLYPH.drop : GLYPH.fly);
   }
   const lock = T.btn.lock, p = G.player;
 

@@ -8,7 +8,8 @@ const levels=[["PT",0,[[-5.22,-2.33,3.48,2.33,"Gelateria"],[-1.74,-2.33,4,2.33,"
 const flights=[[0,1,-3.12,-3.5,6.27]]
 const outline=site.anchors.map(([x,z])=>[c*(x+28.9)+s*(z-335.08),c*(z-335.08)-s*(x+28.9)])
 const walls=[[2.26,-.38,.18,.76],[2.26,-2.14,.18,.38]]
-const shell=[]
+// Match the two recessed timber jambs and close the gap to the shell.
+const shell=[-1,1].flatMap(d=>[[d*1.08,-.62,.185,1.14],[d*1.36,0,.56,.38]])
 outline.forEach(([x,z],i)=>{
   const [u,v]=outline[(i+1)%outline.length],n=Math.ceil(Math.hypot(u-x,v-z)/.55)
   for(let j=0;j<n;j++){

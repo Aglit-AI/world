@@ -10,8 +10,8 @@ export function bridgeStudy(T,coarse=false,plan=null){
  const mid=v(),ray=v(),scale=v(),matrix=new T.Matrix4();
  const step=f.hangerStep,n=step?Math.round(f.span/step):Math.ceil(f.span/w);
  // One slab plus 4 or 7 beams per side per bay, cables, hangers and two towers.
- const bays=n*((coarse?9:15)+f.rail.length);
- const hangers=step?f.rail.length*Math.ceil(n/(coarse?2:1)):0;
+ const bays=n*((coarse?9:15)+f.rail.length-(f.mountEast?1:0));
+ const hangers=step?f.rail.length*n:0;
  const towers=2*(1+2*(6*3+1)+3*(1+f.bars.length));
  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.88,side:T.DoubleSide}),bays+hangers+towers);
  mesh.count=0;
@@ -41,7 +41,7 @@ export function bridgeStudy(T,coarse=false,plan=null){
   }
   for(const z of f.rail){
    beam(v(a,arc(a),z),v(b,arc(b),z),1.7,1.7,paint);
-   if(step&&(!coarse||!(i%2))){
+   if(step){
     const h=(i-Math.floor(n/2))*step+f.hangerPhase;
     if(Math.abs(h)<half-3)beam(v(h,road(h),z),v(h,arc(h),z),.64,.64,iron);
    }

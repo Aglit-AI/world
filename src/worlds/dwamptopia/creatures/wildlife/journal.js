@@ -1,10 +1,11 @@
 import {premium,isPremium} from '../../../../pet/catalog.js';
-import {checkout,ownsPet,refreshPets} from '../../../../pet/shop.js';
+import {checkout,wallet,signedIn,refreshPets} from '../../../../pet/shop.js';
 import {CHOICES,PRESETS} from '../../../../pet/look.js';
 import {outfit} from '../../../../pet/outfits.js';
 import {canSummon,inWater,travelLabel} from '../../../../pet/travel.js';
 import { portrait } from '../../../../fieldPortrait.js';
-import { t, number } from '../../../../i18n.js';
+import {price} from '../../../../pet/agles.js';
+import { t, number, locale } from '../../../../i18n.js';
 import { speciesName } from '../../../../fieldLabels.js';
 import { brandHeader, worldClose, worldBack, menuIcon } from '../../../../worldMenu.js';
 import { examine, sightingFacts } from '../../../../speciesExam.js';
@@ -161,58 +162,52 @@ function turn(delta){
   grid.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 
-let purchaseTimer,returnLeft=0;
+let returnLeft=0;
+const say=(en,es)=>locale.startsWith('es')?es:en;
 function showOffer(id,trigger){
   returnLeft=grid.scrollLeft;
   const name=speciesName(id,premium[id].name);
   const panel=el('section','','wl-tailor wl-offer'),scene=el('div','','wl-scene');
   const fields=el('div','','wl-fittings'),actions=el('div','','wl-actions');
-  const status=el('small',t('pets.checking','Checking availability…'));
+  const amount=wallet().balance,missing=price-amount;
+  const status=el('small',missing>0?t('agles.cost','Earn {n} more in Journal → Quests.',{n:missing}):
+    say('Balance after purchase','Saldo después de comprar')+' · '+(amount-price)+' Agles');
   status.setAttribute('role','status');
   const cancel=el('button',t('pets.discard','Cancel'));
   cancel.dataset.cancel='';
-  cancel.onclick=()=>{clearInterval(purchaseTimer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
-  fields.append(el('h3',name),el('small',travelLabel(id)),el('p',t('pets.support','Enjoy the game and want more developed? Help us out by purchasing a premium pet')),
-    el('strong',t('pets.once','$5 USD plus applicable tax · One-time purchase')),status,actions);
+  cancel.onclick=()=>{panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
+  fields.append(el('h3',name),el('small',travelLabel(id)),el('strong',amount+' Agles'),status,actions);
+  if(!signedIn())fields.append(el('small',say('Guest pets stay in this browser.','Las mascotas de invitados se guardan en este navegador.')));
   scene.append(portrait({id,kind:'pet'}));
   actions.append(cancel);
+  if(missing<=0){
+    const buy=el('button',say('Spend ','Gastar ')+price+' Agles','wl-main');
+    actions.append(buy);
+    buy.onclick=async()=>{
+      buy.disabled=cancel.disabled=true;
+      status.textContent=t('pets.checking','Checking availability…');
+      const result=await checkout(id);
+      if(!panel.isConnected)return;
+      cancel.disabled=false;
+      if(result.owned){
+        fill();grid.focus({preventScroll:true});
+        emit('toast',{kind:'good',text:name+' · '+say('Unlocked','Desbloqueado')});
+      }else{
+        status.textContent=result.short?say('Not enough Agles.','Faltan Agles.'):
+          say('Couldn’t confirm. Reopen Pets to sync.','Sin confirmar. Vuelve a abrir Mascotas para sincronizar.');
+        cancel.focus();
+      }
+    };
+  }
   panel.append(scene,fields);
   grid.append(panel);scroller.scrollTop=0;cancel.focus({preventScroll:true});
-  checkout(id).then(result=>{
-    if(!panel.isConnected)return;
-    if(result.owned){fill();return}
-    if(!result.url){
-      status.textContent=result.signIn?t('pets.login','Sign in to World to buy and keep this pet.'):
-        t('pets.unavailable','Checkout is unavailable right now. No payment was taken.');
-      return;
-    }
-    status.textContent=t('pets.returnAfter','After payment, return here to meet your pet.');
-    const pay=el('a',t('pets.stripe','Continue to Stripe'),'wl-main');
-    pay.href=result.url;pay.target='_blank';pay.rel='noopener noreferrer';
-    pay.onclick=()=>{
-      pay.remove();
-      status.textContent=t('pets.wait','Waiting for Stripe to confirm your payment…');
-      let tries=0;
-      clearInterval(purchaseTimer);
-      purchaseTimer=setInterval(async()=>{
-        if(!panel.isConnected||++tries>60){
-          clearInterval(purchaseTimer);
-          status.textContent=t('pets.reopen','Reopen Pets to check your purchase.');
-          return;
-        }
-        await refreshPets();
-        if(panel.isConnected&&ownsPet(id))fill();
-      },3000);
-    };
-    actions.append(pay);
-  });
 }
 function offer(id){
   const tile=el('article','','wl-pet wl-locked'),scene=el('div','','wl-scene');
   const name=speciesName(id,premium[id].name);
   scene.append(portrait({id,kind:'pet'}),el('span',t('pets.premium','Premium'),'wl-status'));
-  const buy=el('button',t('pets.buy','Buy · $5'),'wl-main');
-  buy.setAttribute('aria-label',t('pets.buyName','Buy {name} for $5',{name}));
+  const buy=el('button',price+' Agles','wl-main');
+  buy.setAttribute('aria-label',name+' · '+price+' Agles');
   buy.onclick=()=>showOffer(id,buy);
   const actions=el('div','','wl-actions');
   actions.append(buy);
@@ -428,6 +423,7 @@ function fillExtras() {
   if (trapped) extras.append(trapped);
 }
 function fill() {
+  root.querySelector('h2').textContent=t('pets.title','Pets')+' · '+wallet().balance+' Agles';
   const all = stablePets().filter(p=>!isPremium(p.id)).map(p => ({ ...p, type: petType(p.id, p.type, false) }));
   pets.list().forEach((q,index) => {
     const species = pets.species(q.k);
@@ -435,7 +431,6 @@ function fill() {
   });
   const fish=all.find(p=>p.id==='dolphin_cat');
   if(fish&&inWater(G))fish.shown=fish.riding=!!G.sys.real?.underwater?.cat;
-  clearInterval(purchaseTimer);
   const unlocked=stablePets().filter(p=>isPremium(p.id));
   const cards=all.map(card);
   const specials=Object.keys(premium).map(id=>{
@@ -469,7 +464,6 @@ export function toggle(want, parent = null) {
     G.sys.input?.exitPointerLock();
   } else {
     clearInterval(eggTimer);
-    clearInterval(purchaseTimer);
     grid.replaceChildren(); extras.replaceChildren();
   }
   G.uiHold = open;

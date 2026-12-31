@@ -18,11 +18,16 @@ outline.forEach(([x,z],i)=>{
 })
 
 const furniture=[[-5.66,-1.27,.88,1.54],[-.58,-.77,1.53,.68],[-2.54,-7.04,2.07,.79],[5.91,-3.32,.64,1.85]]
+// Match the stone jambs and recessed wood returns drawn at the two street gates.
+const gateContacts=[-3.45,1.83].flatMap(mid=>[-1,1].flatMap(side=>{
+  const x=mid+side*1.08
+  return [[x,0,.232,.57,2.6],[x,-.62,.18,1.14,2.7]]
+}))
 function layout({room,entry,block}){
   entry(-3.45,0,2.16)
   entry(1.83,0,2.16)
   for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
-  for(const f of [...walls,...shell])block(...f)
+  for(const f of [...walls,...shell,...gateContacts])block(...f)
   for(const f of furniture)block(...f,1)
 }
 export function apply(data,frame,key,i,j){
@@ -81,6 +86,7 @@ function adapt(art,frame){
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,11.3,14,'smooth')
+    for(const [x,z,w,d,h] of gateContacts)hit(x,z,w,d,h,h,'smooth')
     for(const x of [-3.45,1.83])hit(x,-.1,2.4,.26,11.3,7.9,'smooth')
     for(const [k,[id,y,rs]] of levels.entries()){
       for(const f of furniture)if(rs.some(([l,t,w,d])=>f[0]>=l&&f[0]<=l+w&&f[1]>=t&&f[1]<=t+d))hit(...f,y+1,1,'smooth')

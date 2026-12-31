@@ -1266,6 +1266,20 @@ function landingFx(x, y, z, s, c) {
   pRing(CEL, 0, 6 + s * 4, x, y + 0.14, z, 0.25 * s, 3.2 * s, 0.2, 1, 0.35, 0.6, 0.34 * s, 0.5 * s, c, c, 4, 0, 0, 1);
   if (s > 1.05) ringFx(x, z, 0.2, 1.6 * s, 0.32, c, 0, 0.45, 0);
 }
+// Surface-relative impacts. Droplets travel out and up, then fall under
+// gravity. A walking foot disturbs less water than a running landing.
+function wadeFx(x,y,z,depth,speed,impact=false){
+  const force=clamp(.38+.055*speed+.34*Math.min(1,depth),.42,1.3);
+  const scale=force*(impact?1.3:1);
+  ringFx(x,z,.08,.85*scale,.46,col(SURF.water),.045,.78,0);
+  pRing(CEL,3,Math.round(12*scale),x,y+.035,z,.09,1.05*scale,
+    1.4*scale,3.5*scale,.24,.48,.14*scale,.035,WHITE,col(SURF.water),.6,9.81,-.07,0);
+}
+function contact(p){
+  const player=G.player;
+  if(player.deck||player.ride||player.seat)return;
+  return G.sys.real?.waterContact?.(p.x,p.z,p.y);
+}
 function splashFx(x, y, z, s) {
   const t = pal('tide');
   ringFx(x, z, 0.2, 1.5 * s, 0.6, col(SURF.water), 0, 0.7, 0);
@@ -1863,15 +1877,21 @@ function listen() {
     pAdd(GLOW, 1, pp.x, pp.y + 1, pp.z, 0, 0, 0, 0.2, 2.6, 0.4, WHITE, ca, 0, 0, 0, 0);
     pBurst(GLOW, 1, 6, pp.x, pp.y + 1, pp.z, 1.5, 4, 1, 0.3, 0.55, 0.3, 0, cb, ca, 3, 0, 0, 3);
   });
-  on('player:jump', () => { const pp = G.player.pos; if (waterDepthAt(pp.x, pp.z) < 0.3) dustFx(pp.x, pp.y, pp.z, 2, col(SURF[surfaceAt(pp.x, pp.z)] || K.cream), 0.7); });
+  on('player:jump', () => { const pp = G.player.pos,water=contact(pp);
+    if(water){wadeFx(pp.x,water.surface,pp.z,water.depth,5);return}
+    if (waterDepthAt(pp.x, pp.z) < 0.3) dustFx(pp.x, pp.y, pp.z, 2, col(SURF[surfaceAt(pp.x, pp.z)] || K.cream), 0.7); });
   on('player:land', (p) => {
     const pp = G.player.pos;
+    const water=contact(pp);
+    if(water){wadeFx(pp.x,water.surface,pp.z,water.depth,p?.speed||4,true);return}
     if (waterDepthAt(pp.x, pp.z) > 0.3) return;                 // 'player:splash' covers water
     landingFx(pp.x, pp.y, pp.z, clamp(((p && p.speed) || 8) / 11, 0.6, 1.9) * (p && p.hard ? 1.25 : 1), col(SURF[surfaceAt(pp.x, pp.z)] || K.cream));
   });
   on('player:dash', () => {
     const pp = G.player.pos, h = HEROES[G.player.heroId], pl = pal(h ? h.element : 'none');
-    if (waterDepthAt(pp.x, pp.z) < 0.3) dustFx(pp.x, pp.y, pp.z, 4, col(SURF[surfaceAt(pp.x, pp.z)] || K.cream), 1);
+    const water=contact(pp);
+    if(water)wadeFx(pp.x,water.surface,pp.z,water.depth,9);
+    else if (waterDepthAt(pp.x, pp.z) < 0.3) dustFx(pp.x, pp.y, pp.z, 4, col(SURF[surfaceAt(pp.x, pp.z)] || K.cream), 1);
     // thin streaks of wind along the way (flat ribbons folded into zigzags when the camera was behind the hero)
     const yaw = G.player.yaw || 0, fx = sin(yaw), fz = cos(yaw);
     for (let i = qn(9); i > 0; i--) {
@@ -1883,7 +1903,10 @@ function listen() {
   on('player:footstep', (p) => {
     if (!okPos(p)) return;
     const y = yOf(p);
-    if (p.surface === 'water') { ringFx(p.x, p.z, 0.15, 0.8, 0.5, col(SURF.water), 0, 0.5, 0); pBurst(CEL, 3, 2, p.x, 0.1, p.z, 0.8, 1.6, 2.2, 0.3, 0.5, 0.1, 0.04, WHITE, col(SURF.water), 0.4, 12, -0.06, 0); return; }
+    if (p.surface === 'water') {
+      if(!G.sys.real||p.waterDepth>0)wadeFx(p.x,G.sys.real?y:C.SEA_LEVEL,p.z,p.waterDepth||.2,G.player.speed);
+      return;
+    }
     const soft = p.surface === 'snow' || p.surface === 'sand' || p.surface === 'mud';
     if (p.sprint) dustFx(p.x, y, p.z, soft ? 3 : 2, col(SURF[p.surface] || K.cream), 0.75);
     else if (soft) dustFx(p.x, y, p.z, 1, col(SURF[p.surface]), 0.5);
@@ -2092,7 +2115,7 @@ function heroAmbience(dt) {
     pAdd(GLOW, 3, pos.x + rx * rr(0.7, 1.1), pos.y + rr(1.5, 1.9), pos.z + rz * rr(0.7, 1.1), -pl.vel.x * 0.25, 0.3, -pl.vel.z * 0.25, 0.35, 0.05, 0.02, WHITE, col(K.cream), 0, 0, 0.9, 0);
   }
   // ripples while swimming
-  if (pl.state === 'swim' && (swimAcc += dt * (pl.moving ? 1 : 0.4)) > 0.45) { swimAcc = 0; ringFx(pos.x, pos.z, 0.25, 1.3, 0.8, col(SURF.water), 0, 0.5, 0); }
+  if (pl.state === 'swim' && !G.sys.real?.underwater && (swimAcc += dt * (pl.moving ? 1 : 0.4)) > 0.45) { swimAcc = 0; ringFx(pos.x, pos.z, 0.25, 1.3, 0.8, col(SURF.water), 0, 0.5, 0); }
   // an infused weapon sheds motes of its element
   const inf = G.partyFx.infuse ? G.partyFx.infuse[pl.heroId] : null;
   if (inf && inf.t > 0 && PAL[inf.element] && (infAcc += dt) > 0.045) {

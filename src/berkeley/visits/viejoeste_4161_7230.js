@@ -261,5 +261,9 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     path([[x+a,z+b],[u+a,v+b],[u-a,v-b],[x-a,z-b]])
   }
   link([-3.7,3.44],pts[2])
-  for(let i=1;i<pts.length;i++)link(pts[i-1],pts[i])
+  // Join the first right angle on a shared diagonal at full path width.
+  const [[x,z],[,v],[u]]=pts
+  path([[x+1,z],[x+1,v+1],[x-1,v-1],[x-1,z]])
+  path([[x+1,v+1],[u,v+1],[u,v-1],[x-1,v-1]])
+  for(let i=3;i<pts.length;i++)link(pts[i-1],pts[i])
 }

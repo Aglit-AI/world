@@ -41,7 +41,7 @@ export function apply(data,frame,key,i,j){
   const b=partsAt[0],half=6.02,back=-10.48,clear=.94,porch=2.09,end=4.6,H=3.72
   const front=[[-half,back],[half,back],[half,-1.74],[porch,-1.74],[porch,0],[-porch,0],[-porch,-1.74],[-half,-1.74]]
   const outline=[[-4.21,-21.47],[4.21,-21.47],[4.21,-13.12],[porch,-13.12],[porch,back],
-    ...front.slice(1),[-porch,back],[-porch,-13.12],[-4.21,-13.12]]
+    ...front.slice(1),front[0],[-porch,back],[-porch,-13.12],[-4.21,-13.12]]
   const ring=outline.map(p=>world(...p))
   const apron=(x,z)=>Math.abs(x)<=porch&&z>=0&&z<=end
   const door={id:id+'-parkman',x:ox,z:oz,normal:yaw,length:2*clear,width:2*clear,primary:true,glazedEntry:true}

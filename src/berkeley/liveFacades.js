@@ -18,7 +18,7 @@ function release(meshes) {
 export function liveFacades(list, styles, architecture, redraw, onCampus, modelHud, ground) {
   const watch = ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
     !!document.getElementById('dev-version');
-  const preview=watch&&globalThis.worldPreview;
+  const preview=(watch||globalThis.worldPreview?.sharedPreview)&&globalThis.worldPreview;
   const appearance=()=>preview?.facadeDecode||decode;
   let seen=appearance();
   function visualFit(make,b,p,signature){
@@ -347,7 +347,7 @@ export function liveFacades(list, styles, architecture, redraw, onCampus, modelH
       mesh.material.opacity=1;
       mesh.castShadow=false;
     }
-    if(art||repaint)swapped(preview,'campus',batch.source.map(b=>b.name),batch.meshes[0]?.uuid,replacement[0].uuid,art||preview.facadeId);
+    if(art||repaint)swapped(preview,'campus',batch.source.map(b=>b.name),batch.meshes[0]?.uuid,replacement[0].uuid,art||preview.facadeId,replacement);
     if(used)batch.used=used;
     batch.meshes=replacement;
     for(const [b,doors] of staged.userData.interiorDoors||[])b.interiorDoors=doors;
@@ -381,6 +381,6 @@ export function liveFacades(list, styles, architecture, redraw, onCampus, modelH
     }catch(error){console.error('[campus] Local inference unavailable',error)}
   }
   // Once a pinned file is resolved, batch unaffected buildings normally.
-  const editable=b=>allowed(b)&&(watch||next===0||fits.has(b));
+  const editable=b=>allowed(b)&&(watch||preview||next===0||fits.has(b));
   return {allowed:editable, mount, tick, reset, get, invalidate};
 }

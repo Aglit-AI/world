@@ -4,7 +4,7 @@
 //   down  ride { p, k, r }    to everybody else; a newcomer finds the same in the player's card as rd { k, r }
 // The look is cleaned again here, and the Cat Horse's name stays with its owner: strangers never see words from it.
 // =============================================================================
-import {isPremium} from '../pet/catalog.js';
+import {isPremium,petsFree} from '../pet/catalog.js';
 import { outfit } from '../pet/outfits.js';
 import { cleanLook } from './look.js';
 import { titles } from '../title-data.js';
@@ -30,7 +30,7 @@ export function addRide(SAY) {
     b.n--;
     const k=m.k===undefined&&p.ride?p.ride.k:wire(m.k);
     if(k.form==='dolphin_cat'&&m.r===1)return;
-    if(isPremium(k.form)&&(!link.account||!link.hub.opts.ownsPet?.(link.account,k.form)))return;
+    if(!petsFree&&isPremium(k.form)&&(!link.account||!link.hub.opts.ownsPet?.(link.account,k.form)))return;
     p.ride = { k, r: m.r };
     return room.cast({ t: 'ride', p: p.slot, ...p.ride }, p);
   };

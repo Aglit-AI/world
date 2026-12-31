@@ -148,9 +148,9 @@ function pavilion(world,local){
     add(x,z,.71,.71,0,.45,red,'solid')
     add(x,z,.26,.26,.45,3.26,wood,'solid')
     for(const y of [.56,1,2.8,3.23,3.85])add(x,z,.49,.49,y,y+.1,red)
-    add(x,z,.42,.42,3.33,3.85,LANTERN)
-    add(x,z,.77,.77,3.92,4.09,wood)
-    add(x,z,.34,.34,4.09,4.39,red)
+    add(x,z,.42,.42,3.33,3.85,LANTERN,'solid')
+    add(x,z,.77,.77,3.92,4.09,wood,'solid')
+    add(x,z,.34,.34,4.09,4.39,red,'solid')
   }
   for(const swap of [false,true])for(const k of [1,-1])face(swap,k)
   add(0,0,28.9,28.9,6.35,6.58,lime,'solid')

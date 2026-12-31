@@ -84,7 +84,7 @@ function draw({world,k,state,door},ground,{box,quad,tri},store,offset){
     function block(x,y,z,w,h,d,t,walk=false){
       const [u,v]=at(x,z)
       slab(u,y,v,w,h,d,t,a)
-      if(walk)hit(u,v,side%2?d:w,side%2?w:d,-1,y+h/2,'roof')
+      if(walk)hit(u,v,side%2?d:w,side%2?w:d,y-h/2,y+h/2,'roof')
     }
     function flight(base,end,width,count){
       const dz=(end-base)/count

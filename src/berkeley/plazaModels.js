@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {box as steelBox} from '../climb/solids.js';
 import {sculpture} from './artGeometry.js';
 
 // Original studies, local metres. Profiles, section thicknesses and compass
@@ -28,10 +29,10 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(const s of sides){
         frame(0,0,s*.93);
         plate([[-1.9,7.3],[.5,10.1],[4.72,0],[4,0],[2.4,3],[.3,4.8],[-1.2,5.1]],0,.14,black);
-        contact(4,0,1.7,.3,2.6);
+        contact(4,0,1.7,.14,2.6);
         for(let i=0;i<10;i++)beam([.3+i*.24,7.2-i*.46,-.1],[.3+i*.24,7.2-i*.46,.1],.055,iron);
       }
-      frame();contact(-4.55,0,1.5,.3,2.8);
+      frame();contact(-4.55,0,1.5,.13,2.8);
       grid(18,2,(u,v)=>[2.65-5*u,12.17-4*u-v*(2+u),-2.5*sin(P*u)*v],black);
       break;
     }
@@ -72,14 +73,15 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     case 'plaza-elmo-mit':{
       for(const s of sides)for(const t of sides){
-        beam([.43*s,0,t*.42],[s*.35,1,t*.32],.075,bronze,.155,7);
-        oval(.42*s,.08,t*.42,.13,.08,.17,dark);
+        const foot=g.grade(.42*s,t*.42);
+        beam([.43*s,foot+.05,t*.42],[s*.35,1,t*.32],.075,bronze,.155,7);
+        oval(.42*s,foot+.08,t*.42,.13,.08,.17,dark);
       }
-      oval(0,1.12,0,.66,.48,.68,bronze,.14);
+      oval(0,1.12,0,.6666,.48,.7115,bronze,.14,0,24);
       for(const s of sides)oval(s*.38,.94,.29,.21,.47,.39,'#374a41',s*-.23);
-      tube([[0,1.16,-.64],[0,1.55,-.29],[0,1.59,.22],[0,1.22,.63]],.061,dark);
+      tube([[0,1.16,-.64],[0,1.525,-.29],[0,1.565,.22],[0,1.22,.63]],.061,dark);
       beam([0,1.43,.53],[0,.89,.68],.11,bronze,.045);
-      post(0,0,.69,1.63);
+      post(0,0,.69,1.651);
       break;
     }
     case 'plaza-guennette':{
@@ -88,20 +90,28 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         frame(0,0,k*tau/3);
         for(let i=0;i<3;i++){
           const r=3.1-.24*i,lo=.42+.49*i;
+          // The three arcs share a radius and leave seams narrower than a walker.
+          if(k===0)post(0,0,r,lo+.48);
           g.shape(new T.CylinderGeometry(r,r,.48,18,1,false,-.93,1.86).translate(0,lo+.24,0),['#bc9083','#d5a698','#bd8a80'][i]);
         }
-        contact(0,1.65,2.7,2.2,1.88);
       }
       disk(0,0,1.88,.66,2.14,'#dcaa99',2.14,3);post(0,0,1.75,2.54);
       break;
     }
     case 'plaza-transparent-horizon':{
-      block(0,.11,0,6.35,.24,2.4,black);contact(0,0,6.36,2.4,.23);
-      for(const [a,h,b] of [[-2.25,2.75,.3],[-1.1,3.35,-.4],[.35,4.85,0],[1.45,5.44,.33],[2.41,4.54,-.4]]){
+      // MIT List Center overall envelope, 252 × 97 × 240 inches.
+      block(0,.115,0,6.4008,.23,2.4638,black);contact(0,0,6.4008,2.4638,.23);
+      for(const [a,h,b] of [[-2.25,2.75,.3],[-1.1,3.35,-.4],[.35,4.85,0],[1.45,5.475,.33],[2.33,4.54,-.4]]){
         beam([a,0,b],[a,h,b],.17,black);post(a,b,.4,h);
         for(let j=0;j<6;j++){
           const s=j%2?1:-1,y=h*(.18+j*.115);
           plate([[a,y],[a+s*.87,y+.63],[a+s*.21,y+.47]],b+j*.024,.09,black);
+          // Bound the projecting steel beyond each post in three rising strips.
+          if(store)for(let k=0;k<3;k++){
+            const u=.4+k*.47/3,v=u+.47/3,base=offset.y+g.base+y;
+            store.add(steelBox(offset.x+x+a+s*(u+v)/2,offset.z+z+b+j*.024,
+              (v-u)/2,.045,0,base+.63*u/.87,base+.47+.16*(v-.21)/.66,'thing',{fixed:true,crossbar:true}));
+          }
         }
         if(a>0)for(const s of sides)oval(a+s*.21,h,b+s*.13,.32,.69,.09,black,-s*.51);
       }
@@ -126,15 +136,18 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     case 'plaza-against-run':{
       // Use catalogue inches. Its printed metric height disagrees. Static instant.
       disk(0,0,0,.13,.21,black,.15);disk(0,0,.13,3.94,.078,iron,.063);
-      beam([0,4.25,-.16],[0,4.25,.16],.264,black,.264,40);
+      beam([0,4.25,-.21],[0,4.25,.21],.264,black,.264,40);
       for(const s of sides){
         frame(0,0,s<0?P:0);
-        beam([0,4.25,.16],[0,4.25,.17],.242,white,.242,40);
+        beam([0,4.25,.21],[0,4.25,.22],.242,white,.242,40);
         for(let i=0;i<60;i++){
           const t=tau*i/60+.21;
-          block(.205*sin(t),4.25+.205*cos(t),.175,i%5?.004:.013,i%5?.018:.049,.005,black,0,-t);
+          block(.205*sin(t),4.25+.205*cos(t),.2225,i%5?.004:.013,i%5?.018:.049,.005,black,0,-t);
         }
-        for(const [a,b] of [[-.1,.08],[.09,.16],[0,.195]])line([0,4.25,.18],[a,4.25+b,.18],a?.014:.006,a?black:red);
+        for(const [a,b] of [[-.1,.08],[.09,.16],[0,.195]]){
+          const depth=a?.2216:.2256;
+          line([0,4.25,depth],[a,4.25+b,depth],a?.014:.006,a?black:red);
+        }
       }
       post(0,0,.21,4.51);
       break;
@@ -145,6 +158,7 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       oval(-1.69,1.52,-.2,.59,1.06,.63,bronze,.32);
       oval(-1.84,2.38,-.19,.28,.28,.36,bronze,-.32);
       tube([[-2,.45,.61],[-1.98,1.76,.38],[-1.39,1.9,.3],[-1.21,1.05,.75],[-.65,.65,.67]],.2,bronze);
+      post(-1.36,0,1.08,1.13);
       post(-1.51,0,.91,2.52);
       for(const s of sides){
         const u=s*.45+.97,h=s>0?1.08:1.38;
@@ -188,8 +202,9 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           glyph(a+w*sin(t)*cos(v),y+h*sin(v),b+d*cos(t)*cos(v),.22-.065*Math.abs(sin(v)),t,j+i);
         }
       }
-      frame(0,0,P/2);contact(0,-.75,2.28,1.43,3.33);
-      for(const s of sides)contact(1.08*s,.83,1.1,1.38,2.65);
+      // Cover the outer glyphs while keeping the gap between knees clear.
+      frame(0,0,P/2);contact(0,-.7975,2.28,1.525,3.33);
+      for(const s of sides)contact(1.12*s,.84,1.18,1.4,2.65);
       break;
     }
     case 'plaza-angola':{
@@ -198,14 +213,18 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         for(const p of [[[a-.53,0,-.72],[a+.54,0,-.72]],[[a+.54,0,-.72],[a,0,.89]],[[a,0,.89],[a-.53,0,-.72]]]){
           face([...p,...p.reverse().map(([x,,z])=>[x,1.54,z])],dark);
         }
-        contact(a,0,1.07,1.61,1.93);
+        // Match the full depth and side overhang of each rolled steel shell.
+        contact(a-.14,0,1.16,1.8,2.15);
         grid(16,1,(t,v)=>[a-.14+.58*cos(P*t),1.55+.6*sin(P*t),1.8*v-.9],dark);
       }
+      contact(1.07,0,.10,1.61,1.54); // Exposed edge of the right prism.
+      contact(1.17,0,.28,1.8,1.56,0,1.34);
       grid(12,1,(t,v)=>[1.17+.14*cos(P*t),1.56-.22*sin(P*t),1.8*v-.9],'#684738');
       break;
     }
     case 'plaza-scientia':{
       function bark(i,j){
+        i%=22; // Share the first bark sample at the closing edge.
         const a=tau*i/22,h=j/34,r=.97+.76*h+.11*sin(i*7+j*.34)+.12*cos(a*5+h*8);
         return [r*cos(a)+.13*sin(h*8),h*(7.47+.15*sin(4*a)),r*.82*sin(a)];
       }
@@ -312,6 +331,11 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           const w=v.map((p,i)=>p+(v[i]-(v===a?b:a)[i])*.002);
           beam(v,w,r*.91,'#798795',r*.91,26);
         }
+        // Lower cylinders run along Z with flat end caps extending .002 of the span.
+        if(a[0]===b[0]){
+          contact(a[0],(a[2]+b[2])/2,2*r,Math.abs(a[2]-b[2])*1.004,b[1]+r,0,a[1]-r);
+          continue;
+        }
         contact((a[0]+b[0])/2,(a[2]+b[2])/2,Math.abs(a[0]-b[0])+r*1.65,Math.abs(a[2]-b[2])+r*1.65,b[1]+r,0,Math.min(a[1],b[1])-r);
       }
       break;
@@ -321,7 +345,11 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(const [a,h,z] of [[-6,0,2],[5,0,3],[.6,0,-5.4],[-6.8,6.3,0],[-5.6,9.7,-1],[-2.35,11.8,.7],[1,12,0],[4.22,10.45,-.6],[6.57,7.28,1.25]]){
         for(const f of [-.34,0,.34])line([0,5,f],[a,h,z+f],f?.65:.14,orange,f?.09:.61);
         if(!h){
-          for(let j=0;j<4;j++)post(a*(1-j*.14),z*(1-j*.14),.68,.76+j*.7);
+          // Pull the innermost contact 14 cm toward the foot to clear the overhead span.
+          for(let j=0;j<4;j++){
+            const t=1-j*.14+(j===3?.14/Math.hypot(a,z):0);
+            post(a*t,z*t,.68,.76+j*.7);
+          }
         }
       }
       beam([0,5,-.89],[0,5,.89],.83,'#cd3a13');
@@ -414,17 +442,21 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     case 'plaza-wind-leaves':{
       for(let i=-3;i<=3;i++){
         frame(4.23*i,2.55*cos(i*.81),i*.37);
-        disk(0,0,0,.23,.48,iron,.38);
-        disk(0,0,.21,8.83,.137,silver,.08);
-        hoop(0,1.1,.23,.34,.034,iron);
-        for(const s of sides)line([0,1.1,.22],[.31*s,1.1,.22],.026,silver);
-        grid(18,1,(u,v)=>[2.04*sin(P*u)*v,7.08+2.04*cos(P*u)*v,0],silver);
+        // Seat each foot on its own grade with a short skirt for crossfall.
+        const y=g.grade(0,0);
+        disk(0,0,y-.02,.25,.48,iron,.38);
+        disk(0,0,y+.21,8.83,.137,silver,.08);
+        hoop(0,y+1.1,.23,.34,.034,iron);
+        for(const s of sides)line([0,y+1.1,.22],[.31*s,y+1.1,.22],.026,silver);
+        grid(18,1,(u,v)=>[2.04*sin(P*u)*v,y+7.08+2.04*cos(P*u)*v,0],silver);
         for(let j=-6;j<=6;j++)for(let k=0;k<7;k++){
           if((k+.5)**2+j*j>46)continue;
-          const a=(k+.5)*.29,h=7.08+j*.29;
+          const a=(k+.5)*.29,h=y+7.08+j*.29;
           beam([a,h,-.041],[a,h,.046],.133,[white,'#7fa2bb','#d0dce5'][(j+k+6+i*i)%3],.133,7);
         }
-        post(0,0,.49,9.14);
+        post(0,0,.48,y+.23);
+        post(0,0,.137,y+9.04);
+        contact(0,.23,.748,.068,y+1.474);
       }
       break;
     }
@@ -508,7 +540,7 @@ export function plaza({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'plaza-red-flower':{
-      disk(0,0,0,.16,.45,iron);
+      disk(0,0,-.02,.18,.45,iron); // Seat the downhill rim while keeping the top at 16 cm.
       tube([[0,.13,0],[-.14,1.1,-.09],[.13,2.05,0],[0,3.63,0]],.11,red);
       for(let i=0;i<7;i++){
         frame(0,0,i*tau/7);

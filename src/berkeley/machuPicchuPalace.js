@@ -203,6 +203,8 @@ export function palace(id,north){
               const j=(i+1)%32;
               for(let k=1;k<rows.length;k++){
                 const a=rows[k-1],b=rows[k];
+                // Both cups meet here. Omit the two buried sides.
+                if(id==='w844863621'&&k===1&&[i,j].every(n=>Math.abs(a[n][0]+1.49)<1e-9))continue;
                 face(a[i],a[j],b[j],b[i],color(['','#82796d','#928a79','#aba18c','#c0b6a4','#75695c','#50493e'][k]));
               }
             }

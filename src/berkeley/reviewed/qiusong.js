@@ -144,7 +144,7 @@ export function contacts(node,store,origin,cx,cz,floor){
  }
  node.userData.quarter.mount(store,origin,cx,cz,floor,batch);
 
- const leaves=[-1,1].map(k=>store.add(box(X+k*halfGate*c+sillZ*s,Z-k*halfGate*s+sillZ*c,halfGate/2,.05,yaw,Y,Y+2.72,'smooth',{noGrip:true,sweepRadius:2})));
+ const leaves=[-1,1].map(k=>store.add(box(X+k*halfGate*c+sillZ*s,Z-k*halfGate*s+sillZ*c,halfGate/2,.05,yaw,Y,Y+2.71,'smooth',{noGrip:true,sweepRadius:2})));
  node.userData.bindLeaves((i,x,z,theta)=>{
   const [u,v]=world(x,z),q=leaves[i];
   q.x=X+u;q.z=Z+v;q.c=Math.cos(yaw+theta);q.s=Math.sin(yaw+theta);
@@ -389,7 +389,7 @@ for(let i=-8;i<=8;i++)b(i*.184,3.91,10.43,.17,.96,.17,tile,1.47,0,0,tube);
 let doors=[]
 for(let k of [-1,1]){let g=new T.Group();S.add(g);g.position.set(k*halfGate,0,sillZ);doors.push(g)
 function add(geo,x,y,z,c){let m=new T.Mesh(geo,new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);m.castShadow=true;g.add(m)}
-for(let j=0;j<6;j++)add(new T.BoxGeometry(.158,2.72,.1),-k*(j+.5)*.16,1.36,0,0x241c19)
+for(let j=0;j<6;j++)add(new T.BoxGeometry(.158,2.71,.1),-k*(j+.5)*.16,1.355,0,0x241c19)
 add(new T.BoxGeometry(.16,.23,.02),-k*.81,1.29,.06,0x514539);
 add(new T.TorusGeometry(.088,.019,8,24),-k*.81,1.21,.116,0xb18b54);add(new T.SphereGeometry(.064),-k*.81,1.3,.085,0xbf995a)}
 b(0,3.5,-8,16,7,.32,wall)

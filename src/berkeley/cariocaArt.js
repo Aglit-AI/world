@@ -35,7 +35,7 @@ export const cariocaArt={
     mapPoint:"https://www.openstreetmap.org/way/432943704",
     survey:"OSM height 5.56 m and square alignment. West approach over the open plaza, away from the tram line. Fountain represented dry after the historical institute account. Armillary crest and rail profile interpreted. Local approach estimated.",surveySource:"https://ihgrj.org.br/revistas/Revista%20do%20IHGRJ%20n.%2021.pdf#page=54",
     center:[-22.9027049,-43.17386822499999],view:[-22.90275415,-43.17395221],pitch:-0.105,
-    model:'carioca',height:5.56,radius:4.802,clearance:0,dimensionsSource:"https://www.openstreetmap.org/way/432943704",
+    model:'carioca',height:5.56,radius:4.802,clearance:0,buildingFootprint:[6.162,6.167,.914],dimensionsSource:"https://www.openstreetmap.org/way/432943704",
     pose:[[-12.6129,3.6565,9.7682],[0.0,2.8936,0.0],39]
   },
 

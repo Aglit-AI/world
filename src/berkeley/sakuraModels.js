@@ -4,7 +4,7 @@ import {sculpture} from './artGeometry.js';
 // Original metric studies from the Faret trail. Local +z faces the walk.
 // Profiles, cast details, rear surfaces and rotation are visual estimates.
 export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
-  const {base,vertices,rgb,indices,frame,contact,block:B,oval:O,beam:L,disk:D,
+  const {base,vertices,rgb,indices,frame,contact,post,block:B,oval:O,beam:L,disk:D,
     tube:Tub,hoop:H,path:P,grid:G,face:F}=sculpture(x,z,ground,store,offset);
   const {sin,cos,PI}=Math, tau=PI*2;
   const steel=0xbac7cd,shadow=0x48515a,black=0x292732,stone=0xa29d98,
@@ -76,7 +76,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-bema':{
     frame(0,0,0);
     D(0,0,-.06,1.81,.2,stone,.19,13);for(let j=0;j<9;j++)B(.05,.42+j*.033,.185,.12,.019,.043,white);for(let y of [.95,1.43])O(-.07,y,.186,.042,.05,.012,black);for(let j=0;j<48;j++)O(.18*sin(j),.1+j*.033,.18*cos(j),.027,.07,.026,j%2?0x918c81:stone,0,0,6);
-    contact(0,0,.4,.4,1.75);
+    // Round shaft and raised stone details, with the projecting steps on the walk side.
+    post(0,0,.207,1.75);
+    contact(.05,.185,.12,.043,.6935,0,.4105);
     break;
   }
   case 'sakura-shona':{
@@ -88,7 +90,7 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-crook':{
     frame(0,0,0);
     O(-.055,.325,0,.145,.385,.19,shadow,-.09);Tub([[.14,0,0],[.15,.38,0],[.16,.7,0],[.04,.81,0],[-.06,.66,0]],.041,bronze);for(let i=-1;i<=1;i++)O(-.055+i*.066,.665,.065,.057,.094,.061,bronze,-i*.22);
-    contact(0,0,.4,.4,.86);
+    post(0,0,.213,.86);
     break;
   }
   case 'sakura-spiral':{
@@ -98,17 +100,67 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'sakura-pillar':{
     frame(0,0,0);
-    for(let i=0;i<5;i++){let t=[0,.12,-.1,.08,-.06][i];B(t*.19,i*.2+.097,0,.22,.207,.31,i%2?0x24232a:0x383941,t,t);B(t*.19,i*.2+.191,0,.222,.008,.311,shadow,t,t)} contact(0,0,.25,.33,1);
+    const layers=[];
+    for(let i=0;i<5;i++){
+      const t=[0,.12,-.1,.08,-.06][i],a=t*.19;
+      function slab(y,w,h,d,color){
+        B(a,y,0,w,h,d,color,t,t);
+        layers.push({a,y,w:w/2,h:h/2,d:d/2,c:cos(t),s:sin(t)});
+      }
+      slab(i*.2+.097,.22,.207,.31,i%2?0x24232a:0x383941);
+      slab(i*.2+.191,.222,.008,.311,shadow);
+    }
+    if(store){
+      const cx=x+offset.x,cz=z+offset.z,foot=base+offset.y;
+      // Keep one lateral contact. A vertical probe can land on an exposed
+      // lower slab or on the narrow tilted side of the block above it.
+      store.add({x:cx,z:cz,hx:.125,hz:.165,c:1,s:0,lo:-Infinity,
+        top:foot+1.008,kind:'thing',fixed:true,
+        sampleTop(px,pz){
+          let height=0;
+          for(const {a,y,w,h,d,c,s} of layers){
+            const dx=px-cx-a,dz=pz-cz,u=dx*c-dz*s;
+            if(Math.abs(dx*s+dz*c)>d||Math.abs(u)>w*c+h*Math.abs(s))continue;
+            const cap=(h+u*s)/c;
+            const side=s?(w-Math.sign(s)*u*c)/Math.abs(s):Infinity;
+            height=Math.max(height,y+Math.min(cap,side));
+          }
+          // Keep the existing side guard in the narrow padding outside the mesh.
+          return foot+(height||1);
+        }});
+    }
     break;
   }
   case 'sakura-nested':{
     frame(0,0,0);
-    for(let i=0;i<10;i++)for(let j=0;j<(i<5?10:i===7||i===8?25:20);j++)B((i-4.5)*.05,.025+j*.05,0,.049,.049,j>=20?.1:.25,(i+j)%3?0xffdb14:0xf4c909); contact(0,0,.5,.25,1.28);
+    for(let i=0;i<10;i++)for(let j=0;j<(i<5?10:i===7||i===8?25:20);j++)B((i-4.5)*.05,.025+j*.05,0,.049,.049,j>=20?.1:.25,(i+j)%3?0xffdb14:0xf4c909);
+    contact(-.125,0,.25,.25,.5);
+    contact(.125,0,.25,.25,1);
+    contact(.15,0,.1,.1,1.25,0,1);
     break;
   }
   case 'sakura-notch':{
     frame(0,0,0);
-    plinth(.25,1.33,.25,0xbbacad);for(let j=0;j<24;j++){let h=.08*Math.abs(sin(PI*(j+.5)/12));B((j-11.5)*.0104,1.33+h/2,0,.0105,h,.25,0xbbacad)} contact(0,0,.25,.25,1.41);
+    plinth(.25,1.33,.25,0xbbacad);
+    const pitch=.0104,width=.0105,heights=[];
+    for(let j=0;j<24;j++){
+      const h=.08*Math.abs(sin(PI*(j+.5)/12));
+      heights.push(h);
+      B((j-11.5)*pitch,1.33+h/2,0,width,h,.25,0xbbacad);
+    }
+    if(store){
+      // One continuous bollard. At a seam the taller of the two strips wins.
+      const cx=x+offset.x,ledge=offset.y+base+1.33;
+      store.add({x:cx,z:z+offset.z,hx:.125,hz:.125,c:1,s:0,lo:-Infinity,
+        top:ledge+Math.max(...heights),kind:'thing',fixed:true,
+        sampleTop(px){
+          const u=px-cx,i=Math.floor(u/pitch+11.5);
+          let rise=0;
+          for(let j=Math.max(0,i);j<=Math.min(23,i+1);j++)
+            if(Math.abs(u-(j-11.5)*pitch)<=width/2)rise=Math.max(rise,heights[j]);
+          return ledge+rise;
+        }});
+    }
     break;
   }
   case 'sakura-mirror':{
@@ -120,7 +172,7 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-fruit':{
     frame(0,0,3.142);
     D(0,0,-.03,1.03,.048,bronze,.14,13);for(let i=0;i<37;i++)D(0,0,.12+i*.023,.006,.064+i*.0021,0x886548,.063+i*.0021,13);L([0,.98,0],[.045,1.23,0],.027,bronze);O(.019,1.212,0,.11,.117,.1,bronze,.28);
-    contact(0,0,.28,.28,1.33);
+    post(0,0,.14,1.33);
     break;
   }
   case 'sakura-pleats':{
@@ -178,13 +230,16 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-crescent':{
     frame(0,0,0);
     G(24,4,(u,v)=>[.09*sin(u*7)+(v-.5)*(.12+.15*u),u*1.6,.1*sin(v*PI)],red);O(-.028,1.58,0,.114,.147,.09,red);G(24,4,(u,v)=>[.22*cos(PI*u),1.96-(.16+.12*v)*sin(PI*u),.07],gold);
-    contact(0,0,.45,.4,2);
+    // The head and curved sheet span z = -.088 to .10 m.
+    contact(0,.006,.44,.19,1.96);
     break;
   }
   case 'sakura-breeze':{
     frame(0,0,1.571);
     B(-2,1.1,0,3.6,2.2,3.84,bronze);Tub([[-3,.4,0],[-2.2,4,0],[-1,7,0],[1.7,7.8,0]],.096,shadow);Tub([[1.1,7.34,0],[1.62,8.67,0],[3.8,7.39,0]],.045,steel);for(let [a,y,r] of [[-2.18,4,.69],[1.63,7.8,.45],[3.73,7.45,.19]])O(a,y,0,r,r*1.33,r,green,.26);
-    contact(0,0,8,4,8.8);
+    // Keep the suspended span solid above the walk and match the bronze base below.
+    contact(-2,0,3.6,3.84,2.2);
+    contact(0,0,8,4,8.8,0,2.2);
     break;
   }
   case 'sakura-bells':{
@@ -283,7 +338,10 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'sakura-fold':{
     frame(0,0,1.571);
-    B(0,.39,0,2.7,.125,.6,0xd8bea1);for(let i=0;i<7;i++)B((i-3)*.43,.18,0,.119,.36,.59,0xc4a589);for(let s of pair){B(s*.67,.56,0,1.39,.255,.093,0xe6cfaf,s*.319);B(s*.67,.56,-.21,1.35,.25,.074,white)} contact(0,0,2.7,.6,.69);
+    B(0,.39,0,2.7,.125,.6,0xd8bea1);
+    // Sink the ribs 15 mm into the sloping walk while keeping their tops level.
+    for(let i=0;i<7;i++)B((i-3)*.43,.1725,0,.119,.375,.59,0xc4a589);
+    for(let s of pair){B(s*.67,.56,0,1.39,.255,.093,0xe6cfaf,s*.319);B(s*.67,.56,-.21,1.35,.25,.074,white)} contact(0,0,2.7,.6,.69);
     break;
   }
   case 'sakura-waiting':{
@@ -420,7 +478,13 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     O(a+s*.154,y,-.114+k*.063,.103,.097,.097,[green,red,gold,white][k%4],0,0,7);
     O(a+s*.236,y,-.088+k*.063,.027,.031,.029,black,0,0,6)}}O(0,.338,0,.693,.157,.544,0x1a3dc9);
     O(0,.512,-.381,.594,.289,.239,0x1e45d9);
-    contact(0,0,1.62,1.24,1.04);
+    // Keep the seat below the curved back and the two raised figures.
+    contact(0,0,1.62,1.24,.495);
+    contact(0,-.381,1.19,.478,.801);
+    for(let s of pair){
+      contact(s*.515,-.299,.58,.488,.917);
+      contact(s*.515,-.194,.42,.42,1.037);
+    }
     break;
   }
   case 'sakura-vertical':{
@@ -431,7 +495,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     L([.167,.859,0],[.167,2.184,0],.008,red,.172);
     B(.708,.92,0,.19,1.955,.25,shadow,0,.379);
     Tub([[-1.417,.737,0],[-.53,.974,0],[.469,1.532,0],[1.407,2.279,0]],.028,black);
-    contact(0,0,2.9,.4,2.3);
+    // Beyond x=1.18 only the raised steel tip remains, above 2.05 m.
+    contact(-.135,0,2.63,.4,2.3);
+    contact(1.315,0,.27,.06,2.301,0,2.05);
     break;
   }
   case 'sakura-yellow':{
@@ -441,7 +507,11 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     L([-.501,.608,0],[1.24,.608,0],.406,0xb2aca1,.397,11);
     L([-.49,.384,0],[-.699,.384,0],.129,gold,.056);
     for(let i=0;i<11;i++)B(-1.139+.049*sin(i*.46),.051+i*.103,0,.06,.115,.721-i*.06,0x955d45);
-    contact(0,0,2.5,.84,1.15);
+    // Keep the low bronze base between the stone and upright walkable.
+    contact(-.708,0,1.089,.789,.044);
+    contact(.36875,0,1.7425,.814,1.014);
+    contact(-.5945,0,.209,.258,.513);
+    contact(-1.139,0,.158,.721,1.1385);
     break;
   }
   case 'sakura-grid':{
@@ -489,7 +559,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     O(0,.451,0,2.135,.076,.915,steel,0,0,24);
     for(let s of pair)for(let j=-12;j<=12;j++){let a=j*.152,r=Math.sqrt(Math.max(0,1-(a/2)**2));
     Tub(P(11,t=>[a*(1-.48*t)+s*t*.97,.462+1.286*t*r,-.491*r-.257*sin(t*PI)+s*.018]),.017,steel,false,5,8);
-    L([a,.167,-.16*r],[a*.89+s*.249,.416,.597*r],.013,steel,.013,5)} contact(0,0,4.27,1.83,1.67);
+    L([a,.167,-.16*r],[a*.89+s*.249,.416,.597*r],.013,steel,.013,5)}
+    // Follow the oval seat ends while enclosing the flared steel rods.
+    for(const [w,d] of [[2.34,1.83],[3.12,1.56],[3.84,1.30],[4.27,.90]])contact(0,0,w,d,1.67);
     break;
   }
   default:return;

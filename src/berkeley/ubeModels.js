@@ -429,13 +429,22 @@ export function ube({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'ube-548': { // SEED Proliferation
-      D(0,0,-.11,.32,.96,blue,.96,28);
-      const seed=v=>.19+.81*(1-Math.exp(-25*(v-.51)**2));
-      grid(42,44,(u,v)=>{
-        const r=seed(v)*Math.min(1,sqrt(Math.max(0,1-(Math.max(0,abs(v-.5)-.304)/.196)**2)));
+      // Extend only the buried edge on downhill paving. Keep the top at +.21 m.
+      let bottom=-.11;
+      each(28,i=>{const t=tau*i/28;bottom=Math.min(bottom,grade(.96*cos(t),.96*sin(t))-.02)});
+      D(0,0,bottom,.21-bottom,.96,blue,.96,28);
+      // Fit the sampled shell to the 2 m collection envelope, including the seams.
+      const rows=44;
+      const profile=v=>(.19+.81*(1-Math.exp(-25*(v-.51)**2)))*
+        sqrt(Math.max(0,1-(Math.max(0,abs(v-.5)-.304)/.196)**2));
+      let widest=0;
+      for(let j=0;j<=rows;j++)widest=Math.max(widest,profile(j/rows));
+      const seed=v=>profile(v)/widest;
+      grid(44,rows,(u,v)=>{
+        const r=seed(v);
         return [r*cos(tau*u),.07+5.58*v,r*sin(tau*u)];
       },silver);
-      each(4,i=>rim(0,.67+1.12*i,0,seed((.6+1.12*i)/5.58)*Math.min(1,sqrt(1-(Math.max(0,abs((.6+1.12*i)/5.58-.5)-.304)/.196)**2)),.01,blue));
+      each(4,i=>rim(0,.67+1.12*i,0,seed((.6+1.12*i)/5.58),.01,blue));
       post(0,0,1,5.65);
       break;
     }
@@ -831,11 +840,24 @@ export function ube({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'ube-2259': { // Unity of Opposites
-      loft(48,22,(v,t)=>{
+      // Keep the marble rigid. Seat against both bottom vertices of each ring.
+      const profile=(v,t)=>{
         const edge=Math.min(1,sqrt(Math.min(v,1-v)*38)),k=.59*(1-v)**2+.102*v;
-        return [4.5*v-2.25,.59+.39*sin(PI*v*.87)+k*edge*sin(t),.49*edge*cos(t)];
+        const y=.59+.39*sin(PI*v*.87)+k*edge*sin(t);
+        return [4.5*v-2.25,(y-.093769275)*1.2/1.097867407,.5*edge*cos(t)];
+      };
+      let seat=-Infinity;
+      each(49,i=>{
+        for(const j of [16,17]){
+          const [a,y,b]=profile(i/48,j*tau/22);
+          seat=Math.max(seat,grade(a,b)-y);
+        }
+      });
+      loft(48,22,(v,t)=>{
+        const [a,y,b]=profile(v,t);
+        return [a,seat+y,b];
       },light);
-      each(9,i=>contact(i*.5-2,0,.5,1,1.19));
+      each(9,i=>contact(i*.5-2,0,.5,1,seat+1.2));
       break;
     }
     case 'ube-654': { // MIURA ’78

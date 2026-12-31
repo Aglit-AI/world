@@ -58,6 +58,30 @@ export const durantAreas=[
   ['far','East stair',-10.95,-6.87,11.05,12.35],
   ['conference','Conference room',-10,-1.67,12.35,19.55]
 ];
+// Only the fitted west entry at Hearst Gym. Both survey terrain passes
+// share this switch. Keep the exterior hillside when the room retires.
+let gym;
+const gymActive={value:0};
+export function gymSlab(door,half,depth){
+  gym={x:door.x,z:door.z,nx:Math.sin(door.normal),nz:Math.cos(door.normal),half,depth};
+}
+export function trackGymSlab(group){
+  group.addEventListener('added',()=>{gymActive.value++});
+  group.addEventListener('removed',()=>{gymActive.value--});
+}
+function gymCut(localXZ,shader){
+  if(!gym||!shader)return '';
+  shader.uniforms.uGymSlabs=gymActive;
+  shader.fragmentShader='uniform float uGymSlabs;\n'+shader.fragmentShader;
+  const {x,z,nx,nz,depth,half}=gym;
+  return `if(uGymSlabs>0.5){
+    vec2 deltaGym=(${localXZ})-vec2(${x},${z});
+    vec2 faceGym=vec2(${nx},${nz});
+    float intoGym=-dot(deltaGym,faceGym);
+    if(intoGym>=0. && intoGym<=${depth.toFixed(4)} &&
+       abs(dot(deltaGym,vec2(-faceGym.y,faceGym.x)))<=${half.toFixed(4)}) discard;
+  }`;
+}
 const durantActive={value:0};
 export function trackDurantSlab(group){
   let active=false;
@@ -98,10 +122,25 @@ const clinic={x:0,z:0,nx:0,nz:0,half:0,depth:0};
 export function clinicSlab(x,z,nx,nz,half,depth){
   Object.assign(clinic,{x,z,nx,nz,half,depth});
 }
+// McCone's permanent structural deck (mcconeExterior.structure).
+// Project rim vertex 6 onto the 5–7 facade, then follow the taper
+// just inside both slab edges. Keep the plaza and ramp outside.
+const mcconeX=-155.190182,mcconeZ=-192.667110,mcconeLength=Math.hypot(26.8,8);
+function belowMccone(x,z){
+  const dx=x-mcconeX,dz=z-mcconeZ;
+  if(Math.abs(dx)>39||Math.abs(dz)>78)return false;
+  const west=(-26.8*dx+8*dz)/mcconeLength,north=(-8*dx-26.8*dz)/mcconeLength;
+  return north>=0&&north<=74.8&&west>=-16.84+.002*north&&west<=11.03;
+}
 export function belowFloor(x,z){
+  if(belowMccone(x,z))return true;
   if(clinic.half&&Math.abs(x-clinic.x)<12&&Math.abs(z-clinic.z)<12){
     const a=x-clinic.x,b=z-clinic.z,d=-a*clinic.nx-b*clinic.nz;
     if(d>=0&&d<=clinic.depth&&Math.abs(a*clinic.nz-b*clinic.nx)<=clinic.half)return true;
+  }
+  if(gym&&Math.abs(x-gym.x)<14&&Math.abs(z-gym.z)<14){
+    const dx=x-gym.x,dz=z-gym.z,d=-dx*gym.nx-dz*gym.nz;
+    if(d>=0&&d<=gym.depth&&Math.abs(dz*gym.nx-dx*gym.nz)<=gym.half)return true;
   }
   if(belowDurant(x,z))return true;
   if(Math.abs(x+68.1)<65&&Math.abs(z+260.5)<37){
@@ -157,7 +196,13 @@ export function floorCutout(localXZ,shader){
   // crosses both lower floors. Omit soil under the permanent plate only.
   // All door apertures are cut in district geometry, independent of this.
   return `{
+    vec2 coneDelta=(${localXZ})-vec2(${mcconeX},${mcconeZ});
+    vec2 coneAxis=normalize(vec2(-26.8,8.));
+    float coneWest=dot(coneDelta,coneAxis);
+    float coneNorth=dot(coneDelta,vec2(-coneAxis.y,coneAxis.x));
+    if(coneNorth>=0. && coneNorth<=74.8 && coneWest>=-16.84+.002*coneNorth && coneWest<=11.03) discard;
     ${mlk}
+    ${gymCut(localXZ,shader)}
     ${durantCut(localXZ,shader)}
     ${davisCut(localXZ,shader)}
     ${jacobsCutout(localXZ)}

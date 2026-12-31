@@ -459,6 +459,9 @@ function updateSkin(sk, dt, move01) {
     for(const q of O.q)q.identity();
     sk.wp[0].set(0,sk.hipH,0);
   }
+  // The tackle has its own contacts. Apply after foot planting and idle
+  // gestures, before copying the pose to the dressed character.
+  if(h.tackleMotion){carryPose(h,h.pose,O);fk(sk,O)}
   // --- write the skeleton
   const s = sk.v0 ? -1 : 1, N = sk.nodes;
   for (let i = 0; i < NB; i++) { const q = O.q[i]; N[i].quaternion.set(q.x * s, q.y, q.z * s, q.w); }

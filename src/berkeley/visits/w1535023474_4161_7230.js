@@ -104,7 +104,7 @@ export function apply(data,frame,key,i,j){
 
 function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   if(parent){
-    const release=bindVisitSlab(ground,parent,[...world(0,0),C/k,-S/k],[[-10.08,10.08,-15.93,4.13],[-4.32,4.32,4.15,7.22]])
+    const release=bindVisitSlab(ground,parent,[...world(0,0),C/k,-S/k],[[-10.08,10.08,-15.93,4.13],[-4.32,4.32,4.12,7.22]])
     parent.addEventListener('removed',function close(){release?.();parent.removeEventListener('removed',close)})
   }
   const Y=ground(...world(axis,toe)),walk=[]

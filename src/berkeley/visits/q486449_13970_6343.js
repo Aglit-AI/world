@@ -369,7 +369,7 @@ function visit(world,local,rim,front){
       const [x,z]=local(px,pz)
       if(x< -20||x>110||z>75||z< -100)return false
       update()
-      if(groundBlocks.some(p=>contains(p,x,z))||moving.some(p=>contains(p,x,z)))return true
+      if(groundBlocks.some(p=>contains(p,x,z))||moving.some(p=>Math.abs(x-p.x)<=p.w/2+1e-8&&Math.abs(z-p.z)<=p.t/2))return true
       if(locate(x,z)||z>=0&&Math.abs(x)<half)return false
       return inside(x,z)
     },

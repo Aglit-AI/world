@@ -60,7 +60,7 @@ export function realWildlife(root,origin,water){
   }
   function reset(){
     water.clear();
-    clear();animals.length=0;
+    clear();fieldVisitor=null;animals.length=0;
     if(key)G.sys.trapping?.resetLocal?.();
   }
   function stop(){
@@ -71,7 +71,7 @@ export function realWildlife(root,origin,water){
     catalog.clear();key='';loaded=false;
   }
   function begin(){
-    visitor=null;
+    visitor=fieldVisitor=null;
     if(!loaded)restore();
     animals.length=0;
   }
@@ -100,10 +100,12 @@ export function realWildlife(root,origin,water){
   }
   // These are record-only contacts. Keep authored names on the map while
   // the Journal and its registration prompt use the species.
-  let visitor;
-  function encounter(x,y,z,k,flying=false) {
+  let visitor,fieldVisitor;
+  function encounter(x,y,z,k,flying=false,individual=false) {
     const p=G.player.pos;
     if(!key||!k?.id||!inReach({x,y,z},p))return;
+    if(!individual&&(!fieldVisitor||(p.x-fieldVisitor.x)**2+(p.z-fieldVisitor.z)**2>(p.x-x)**2+(p.z-z)**2))
+      fieldVisitor={x,y,z,k,flying};
     if(visitor&&(p.x-visitor.x)**2+(p.z-visitor.z)**2<=(p.x-x)**2+(p.z-z)**2)return;
     visitor={x,y,z,k,flying};
   }
@@ -112,7 +114,7 @@ export function realWildlife(root,origin,water){
     if(!tag?.name&&!speciesId)return;
     const id=speciesId||'campus_'+tag.name.toLowerCase().replaceAll(' ','_');
     const k={id,name:tag.name,model:subject?.modelId?{id:subject.modelId}:undefined};
-    if(journalName(id,k))encounter(tag.x,tag.y,tag.z,k,flying);
+    if(journalName(id,k))encounter(tag.x,tag.y,tag.z,k,flying,tag.individual);
   }
   function end(indoors=false){
     if(indoors)return clear();
@@ -148,5 +150,5 @@ export function realWildlife(root,origin,water){
     return result;
   }
 
-  return {start,reset,stop,begin,observe,sighting,encounter,end,animals,species};
+  return {start,reset,stop,begin,observe,sighting,encounter,end,animals,species,get fieldVisitor(){return fieldVisitor}};
 }

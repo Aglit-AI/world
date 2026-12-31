@@ -191,7 +191,10 @@ function walk(a, p, yaw, dt, t, rank) {
   if (!roof && a.dist < 30 && !(flies && a.y > heightAt(x,z)+2)) { S.hit = false; H.collide(x, z, 0.3 * a.k.size, S); x = S.x; z = S.z; }
   if(roof&&ledge(x,z,p)===null){x=tx;z=tz;a.vx=a.vz=0;}
   const v = dt > 0 ? Math.hypot(x - a.x, z - a.z) / dt : 0; a.x = x; a.z = z;
-  const deep = waterDepthAt(x, z); a.swim = deep > 0.3; a.y = a.swim ? C.SEA_LEVEL - 0.1 * a.k.size : heightAt(x, z);
+  const water=G.sys.real?.water, ground=heightAt(x,z);
+  const column=water?.local(x,z)?water.contact(x,z,ground):undefined;
+  a.swim=water?.local(x,z)?!!column&&(column.depth>.3||column.canSwim):waterDepthAt(x,z)>.3;
+  a.y=a.swim?(column?.surface??C.SEA_LEVEL)-.1*a.k.size:ground;
   if(roof){a.swim=false;a.y=ledge(x,z,p)??p.y;}
   if (flies) {
     const high = Math.max(a.y, p.y) + 0.9 + Math.sin(3*t + a.ph)*0.1;

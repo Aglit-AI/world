@@ -4,11 +4,12 @@ import {C,G,hashStr,emit,makeRng} from '../core.js';
 import {roadLocation} from './trafficWorld.js';
 import {localTime,trafficPeriod} from './trafficCounts.js';
 import {densityWindow,densityPeriod} from './streetDensity.js';
+import {inPuma,puma} from './tiputini.js';
 import {libraryStudents} from './libraryStudents.js';
 import {inKorea,localPerson,localStops} from './koreaResidents.js';
 import {visitorVoice,campusVoice} from './monumentTalk.js';
 import {locale} from '../i18n.js';
-import {NPCS,DIALOGUES,QUESTS} from '../data.js';
+import {NPCS,DIALOGUES,QUESTS,SHOPS} from '../data.js';
 import {disposeTree} from '../toon.js';
 import {dressStudent} from './studentLooks.js';
 import {compactGraphics} from '../quality/index.js';
@@ -248,7 +249,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
   let visit=Math.floor(Math.random()*4294967296);
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
   const scratch={},hosts=campusHosts(frame,roads,ground,origin,blocked,scratch);
-  let visitors,reviewRevision,period;
+  let visitors,reviewRevision,period,crew;
   function position(n,x,y,z,yaw){
     Object.assign(n,{x,y,z,yaw});
     Object.assign(n._it,{x,y,z});
@@ -480,6 +481,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
   }
   let seated;
   function openSurvey(landmark){
+    emit('lucas:met',{});
     emit('menu:open',{menu:'survey',arg:{landmark}});
     return true;
   }
@@ -638,6 +640,15 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     }
     courtVisitors(frame,x,z,art);
     const inView=viewingLanes(art,x,z);
+    if(!frame.home&&inPuma(...frame.coords(x,z))){
+      for(const post of occupied.values())release(post);
+      if(!crew){
+        crew=import('./tiputiniCrew.js').then(m=>{crew=m;generation=-1})
+          .catch(err=>{crew=null;console.warn('Tiputini visitors',err)});
+      }
+      if(crew.fieldTeam)hosts.forest(crew,x,z,limit-(guest?1:0));
+      return;
+    }
     const local=!frame.home&&inKorea(...frame.coords(x,z));
     if(local){
       // Keep generic visitors out of local roles.
@@ -737,7 +748,7 @@ function lapPoint(out,x,z,[run,radius],distance){
   out.angle=angle+(back?Math.PI:0);
   return out;
 }
-function walkLap(id,x,z,lane,origin,ground,clear,roads){
+function walkLap(id,x,z,lane,origin,ground,clear,roads,lift=.133){
   const [,,speed,start]=lane,point={};
   let travelled=start,direction=1,checked=0,generation,retry=0,stopped=false;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===id;
@@ -770,7 +781,7 @@ function walkLap(id,x,z,lane,origin,ground,clear,roads){
       n._it.z=n.z=origin.z+b;
       const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
       if(dx*dx+dz*dz>115*115&&!paused)return;
-      n._it.y=n.y=origin.y+ground(a,b)+.133;
+      n._it.y=n.y=origin.y+ground(a,b)+lift;
       const face=paused?Math.atan2(dx,dz):angle+(direction<0?Math.PI:0);
       const turn=face-n.yaw;
       n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
@@ -798,6 +809,22 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
   const cast=new Map();
   const street={localOnly:true};
   let school,townsendCast;
+  function forest(team,x,z,capacity){
+    if(school!==team){reset();school=team}
+    if(!roads.ready)return;
+    const [cx,cz]=frame.position(...puma);
+    const hour=localTime('America/Guayaquil',trafficPeriod()).hour;
+    const distance=p=>Math.hypot(cx+p.east-x,cz+p.south-z);
+    // Keep the trail games available after dark and allow room for walking loops.
+    const nearby=team.fieldTeam.filter(p=>distance(p)<(cast.has(p.id)?132:104)&&
+      (p.field.index<7||p.id==='puma_eva'||p.id==='puma_raul'||hour>=6&&hour<19||distance(p)<45||cast.has(p.id)))
+      .sort((a,b)=>distance(a)-distance(b)).slice(0,capacity);
+    const keep=new Set(nearby.map(p=>p.id));
+    for(const [id,def] of cast)if(!keep.has(id)){
+      retireVisitor(id,def);cast.delete(id);
+    }
+    for(const p of nearby)if(!cast.has(p.id))add(p,p.field.index,cx,cz);
+  }
   function localStreet(x,z,capacity,inView){
     if(school!==street){reset();school=street}
     if(!roads.ready)return;
@@ -881,7 +908,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     // Check the actual phase on the lane rather than its nominal base.
     const clear=(a,b)=>{
       const h=ground(a,b);
-      return Number.isFinite(h)&&!blocked(a,b)&&
+      return Number.isFinite(h)&&(!p.field||!p.walk||roads.clearSite(a,b,.48))&&!blocked(a,b)&&
         !G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
     };
     const laneX=cx+east,laneZ=cz+south;
@@ -930,6 +957,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     dressStudent(id,name,p.walk?'walk':'meet',model,index,p.korean?
       {base,color,korean:true,cold:p.cold,skirt:p.skirt,wardrobe:p.wardrobe,cut:p.cut,eye:'#392b26'}:{base,color,trim:p.trim});
     const yaw=chair?.yaw??p.facing??Math.atan2(cx-x,cz-z);
+    if(p.field)school.fieldOutfit(model,p.field);
     if(id==='plaza_tibo')model.pattern.skin='pearl';
     if(id==='wang_brenda'){
       // Same campus wardrobe on the moving mesh and the conversation rig.
@@ -944,7 +972,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     const sketch=p.sketch&&[.34,.68,1.02,1.36,1.7,2.04].every(d=>
       roads.clearSite(x,z+d,.48)&&clear(x,z+d));
     const routine=sketch?artWalk({x,z,du:0,dv:2.04,npc:p,site:{x:cx,z:cz-20},seed:hashStr(id)},origin,ground):
-      p.walk?walkLap(id,laneX,laneZ,p.walk,origin,ground,clear,roads):{
+      p.walk?walkLap(id,laneX,laneZ,p.walk,origin,ground,clear,roads,p.walkLift):{
       pedestrian:true,
       distantStanding:!chair && indoorY==null,
       move(n){
@@ -979,7 +1007,16 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       def.floorId=p.floorId;
       def.guideVisible=()=>cast.get(id)===def&&Math.abs(G.player.pos.y-origin.y-indoorY)<1.35;
     }
-    if(p.replies){
+    if(p.field)school.fieldTalk(def,p.field,DIALOGUES);
+    else if(p.counter){
+      const {shop,order,leave}=p.counter;
+      SHOPS[shop.id]={...shop,keeper:id};
+      def.shop=shop.id;
+      routine.ownDialogue=true;
+      DIALOGUES[id]={lines:[[id,line[0]]],choices:[
+        {text:order,actions:[['openShop',shop.id]]},{text:leave}
+      ]};
+    }else if(p.replies){
       routine.ownDialogue=true;
       def.replyIds=[];
       DIALOGUES[id]={lines:[[id,line[0]]],choices:p.replies.map(({key,text,answer})=>{
@@ -1011,6 +1048,9 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     if(winner!==school)reset();
     if(!winner)return;
     if(winner.thirdStreet)capacity=reserve(winner.people.length);
+    // Reclaim only anonymous distant slots on arrival. Never churn
+    // the street pool for an obstructed visitor post on every update.
+    if(winner.palaceCourt&&winner!==school)capacity=reserve(Math.min(winner.people.length,limit-1));
     for(const [id,def] of cast){
       if(!def.floorBuilding)continue;
       if(def.officePost){
@@ -1056,5 +1096,5 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       if((!school.localOnly&&!p.walk)||cast.size<capacity)add(p,i,cx,cz);
     });
   }
-  return {follow,localStreet,reset,get count(){return cast.size}};
+  return {follow,forest,localStreet,reset,get count(){return cast.size}};
 }

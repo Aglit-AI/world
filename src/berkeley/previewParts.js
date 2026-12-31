@@ -153,6 +153,8 @@ export function validateDraw(group){
   });
   if(!visible)throw Error('Empty scenery replacement');
 }
-export function swapped(preview,kind,at,before,after,id=preview.artId){
+export function swapped(preview,kind,at,before,after,id=preview.artId,roots){
+  // Visual feedback must never roll back a successfully mounted batch.
+  if(roots&&preview.shimmer)try{preview.shimmer(roots)}catch(e){console.warn('[preview] shimmer',e)}
   preview.lastPartSwap={id,kind,at,before,after,count:(preview.lastPartSwap?.count||0)+1};
 }

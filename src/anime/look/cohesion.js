@@ -40,6 +40,7 @@ float lkContact(vec2 p){ float k = 1.; for (int i = 0; i < ${CONTACT.max}; i++){
 // the baked ground, read the same way by terrain (fragment), grass, rocks, walls and plants (vertex)
 const G_GROUND = `
 uniform sampler2D uGL, uGS, uGN, uTL, uTS; uniform highp sampler2D uHT; uniform vec4 uGR; uniform vec3 uHG;
+#if __VERSION__ >= 300
 #ifdef LK_WRAP
 uniform sampler2D hGL, hGS, hGN, hTL, hTS; uniform highp sampler2D hHT; uniform vec4 hGR, uBox; uniform vec3 hHG; bool lkHome;     // lkHome: this blade stands on the homestead
 #define LKR (lkHome ? hGR : uGR)
@@ -51,6 +52,32 @@ uniform sampler2D hGL, hGS, hGN, hTL, hTS; uniform highp sampler2D hHT; uniform 
 #define LKH uHG
 #define LKF(i) texelFetch(uHT, i, 0).r
 #define LKT(u, h, p) texture2D(u, p)
+#endif
+#else
+float lkHeight(highp sampler2D grid, ivec2 ij, float cells){
+  highp vec4 v=texture2D(grid,(vec2(ij)+0.5)/(cells+1.0));
+  #ifdef LK_HEIGHT_BYTES
+    highp vec4 b=floor(v*255.0+0.5);
+    highp float e=mod(b.r,128.0)*2.0+floor(b.g/128.0);
+    if(e==0.0)return 0.0;
+    highp float m=mod(b.g,128.0)*65536.0+b.b*256.0+b.a;
+    return (b.r>=128.0?-1.0:1.0)*(1.0+m/8388608.0)*exp2(e-127.0);
+  #else
+    return v.r;
+  #endif
+}
+#ifdef LK_WRAP
+uniform sampler2D hGL, hGS, hGN, hTL, hTS; uniform highp sampler2D hHT; uniform vec4 hGR, uBox; uniform vec3 hHG; bool lkHome;     // lkHome: this blade stands on the homestead
+#define LKR (lkHome ? hGR : uGR)
+#define LKH (lkHome ? hHG : uHG)
+#define LKF(i) (lkHome ? lkHeight(hHT, i, hHG.z) : lkHeight(uHT, i, uHG.z))
+#define LKT(u, h, p) (lkHome ? texture2D(h, p) : texture2D(u, p))
+#else
+#define LKR uGR
+#define LKH uHG
+#define LKF(i) lkHeight(uHT, i, uHG.z)
+#define LKT(u, h, p) texture2D(u, p)
+#endif
 #endif
 // the height the terrain mesh really draws (same triangles): uGR.xy = its corner, uHG = half size, cell, cells per side
 float lkTri(vec2 p){ vec2 f = clamp((p - LKR.xy)/LKH.y, vec2(0.), vec2(LKH.z - .001)); ivec2 i = ivec2(f); vec2 u = f - vec2(i);
@@ -257,7 +284,14 @@ const FRAG_BODY = `
   float ck = 1. - smoothstep(.755, .80, Nw.y + ragged*.35);
   if (ck > .002) {                                                       // layered cliffs: crooked beds of uneven height, broken ledges in the sun, tall clefts, dry-brush strokes
     float a = vWP.x + vWP.z*.8, bend = sin(vWP.x*.11 + vWP.z*.07)*.9 + sin(vWP.x*.029 - vWP.z*.041)*2.6 + (lkNoise(vec2(a*.30, vWP.y*.2)) - .5)*2.4;
-    float yy = vWP.y + bend, ch = yy/5.2 + sin(yy*.43)*.30 + sin(yy*.17 + 1.)*.35, w = fwidth(ch) + .012, id = floor(ch), fr = ch - id, tone = lkHash(vec2(id, 3.)), fade = 1. - smoothstep(.10, .42, w);
+    float yy = vWP.y + bend, ch = yy/5.2 + sin(yy*.43)*.30 + sin(yy*.17 + 1.)*.35;
+    #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
+      float w = fwidth(ch) + .012;
+    #else
+      // Approximate the cliff band footprint with distance on derivative-free WebGL1.
+      float w = min(.42, .025 + .0006*dist);
+    #endif
+    float id = floor(ch), fr = ch - id, tone = lkHash(vec2(id, 3.)), fade = 1. - smoothstep(.10, .42, w);
     vec2 cq = vec2(a*.17 + tone*7., vWP.y*.045 + tone); float cell = lkHash(floor(vec2(a*.22 + lkNoise(vec2(vWP.y*.35, id))*1.1 + tone*5., id))), cleft = lkNoise(cq*vec2(1.6, 1.));
     vec3 bed = mix(vec3(1.), vec3(.86, .78, .80), step(.5, tone)*.9)*(.93 + .14*cell);
     float brush = lkNoise(vec2(a*1.2, vWP.y*.30 + tone*9.)), st = smoothstep(.58, .66, brush)*.07 - smoothstep(.42, .34, brush)*.06;
@@ -372,12 +406,14 @@ export function pairMat(kind, pair, opts = {}) {
 
   const leaf = kind === 'foliage' && !!o.map && !o.solid, D = { BT: F(b.T), BW: F(b.W), BRUSH: F(b.brush) }, on = (k, v) => { if (v) D[k] = ''; };
   on('LK_TERRAIN', kind === 'terrain'); on('LK_GRASS', kind === 'grass'); on('LK_FOLIAGE', kind === 'foliage'); on('LK_CANOPY', o.canopyTint); on('LK_ROCK', kind === 'rock'); on('LK_PLANT', o.plant);
+  on('LK_HEIGHT_BYTES', o.ground?.heightBytes);
   on('LK_MAP', o.map); on('LK_KEEP', o.keep && pair); on('LK_AUTO', !pair && o.map); on('LK_TIP', o.tip); on('LK_VCOL', o.vertexColors); on('LK_GEO', o.geo); on('LK_VARY', o.vary); on('LK_EAVE', o.eave); on('LK_WINDOW', o.window);
   on('LK_GROUND', o.ground && kind !== 'terrain' && kind !== 'grass'); on('LK_DETAIL', o.detailMap); on('LK_WRAP', o.root === 'wrap'); on('LK_ROOTATTR', o.root === 'attribute'); on('LK_KGRASS', kind === 'grass' && o.kitGrass);
   if (kind === 'grass') D.BLADE_H = o.kitGrass ? 'aH' : 'uv.y';
   const defs = () => { const d = { ...D }; if (leaf && aa) d.LK_A2C = ''; return Object.entries(d).map(([k, v]) => `#define ${k} ${v}`).join('\n') + '\n'; };
 
   const m = new THREE.MeshLambertMaterial({ map: o.map || null, side: o.side ?? THREE.FrontSide, alphaTest: leaf ? o.alphaTest || 0.42 : 0, vertexColors: !!o.vertexColors });
+  if (kind === 'terrain') m.extensions = { ...m.extensions, derivatives: true };
   if (leaf) { u.uP.value.w = m.alphaTest; m.alphaToCoverage = aa; }
   if (kind === 'grass') m.defines = { USE_UV: '' };
   m.name = 'lk-' + kind; m.userData.look = { kind, shade: L3(shd), auto: !pair, leaf, u };

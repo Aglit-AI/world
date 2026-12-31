@@ -1928,7 +1928,7 @@ export const SPEAKERS = {
 //   { type:'chests', count }                  chests opened since the step began
 //   { type:'flag', flag }                     a quest flag is set (by a module, such as wood/)
 // rewards: { xp (to every unlocked hero), glint, starseeds, items:[[ref,n]] }
-export const QUEST_ORDER = ['mq1', 'mq2', 'mq3', 'mq4', 'mq5', 'mq6', 'sq_cook', 'sq_smith', 'sq_moths', 'sq_stars', 'sq_rounds', 'sq_float', 'sq_tyrant', 'sq_snail', 'sq_roof'];
+export const QUEST_ORDER = ['mq1', 'mq2', 'mq3', 'mq4', 'mq5', 'mq6', 'sq_cook', 'sq_smith', 'sq_moths', 'sq_stars', 'sq_rounds', 'sq_float', 'sq_tyrant', 'sq_snail', 'sq_roof', 'sq_tiputini'];
 
 export const QUESTS = {
   mq1: {
@@ -2001,6 +2001,21 @@ export const QUESTS = {
     rewards: { glint: 6000, starseeds: 160, items: [['hollow_core', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
   },
   // ------------------------------------------------------------------ side quests
+  sq_tiputini: {
+    id:'sq_tiputini',type:'side',name:'A Flash Above the Crossing',giver:'puma_ines',offer:'puma_ines',
+    summary:'Meet Inés at the Tiputini crossing in the Amazon Rainforest. Reconstruct a bird from three eyewitness accounts.',
+    steps:[
+      {text:'Follow three trails from Inés in any order',objectives:[
+        {type:'flag',flag:'puma_gold',label:'Leo · 24 m north'},
+        {type:'flag',flag:'puma_tail',label:'Paz · 24 m east'},
+        {type:'flag',flag:'puma_beak',label:'Teo · 24 m west'}
+      ]},
+      {text:'Name the bird for Inés in red at the crossing',objectives:[
+        {type:'flag',flag:'puma_identified',label:'Identify the bird'}
+      ]}
+    ],
+    rewards:{}
+  },
   sq_cook: {
     id: 'sq_cook', type: 'side', name: 'Soup for the Soul', giver: 'pella', requires: { flag: 'windkite' }, offer: 'sq_cook_offer',
     summary: 'Pella will teach you the cookpot, if you bring the groceries.',

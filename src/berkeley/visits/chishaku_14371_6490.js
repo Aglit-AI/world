@@ -291,7 +291,7 @@ function museum(world,local){
       const [x,z]=local(a,b)
       tick()
       return contacts.some(([p,y,q,w,h,d])=>y-h/2<1.97&&Math.abs(p-x)<w/2&&Math.abs(q-z)<d/2)||
-        leaves.some(l=>Math.abs(x-l.x)<bay/2&&Math.abs(z)<.035)
+        leaves.some(l=>Math.abs(x-l.x)<=bay/2&&Math.abs(z)<.035)
     },
     walkAt(a,b){
       if(floor==null)return

@@ -220,6 +220,7 @@ function lobby({front,left,right,angle,world,local,c,s,ox,oz,ring}){
       update()
       if(hits.some(p=>p.hi>0&&p.lo<2&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.t/2))return true
       if(leaves.some(l=>Math.abs(x-l.row[0])<.6&&Math.abs(z-l.z)<.028))return true
+      if(Math.abs(x)<1.2&&Math.abs(z)<=1e-8)return false
       return !indoor(x,z)&&inside(x,z)
     },
     walkAt(px,pz){

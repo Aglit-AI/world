@@ -70,6 +70,7 @@ export function apply(data,frame,key,i,j){
   const clear=(a,b)=>{
     const [x,z]=local(a,b)
     if(abs(x)<6&&z>1.8&&z<12)return true
+    if(x>=4.11&&x<=6.53&&z>=2.6&&z<=5.88)return true
     return (round?hypot(x,z)<4.66:abs(x)<W+.24&&abs(z)<D+.24)||abs(x-axis)<entry*.54&&z>0&&z<toe+1.6
   }
   for(const c of data.cells.values())c.houses=c.houses.filter(o=>

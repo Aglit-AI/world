@@ -123,7 +123,7 @@ export function physicsNorth(b,ctx){
     const bottom=Math.min(y-.24,ground(a,k)-.55);
     piece(0,(y+bottom)/2,out,11.8,y-bottom,depth,j?brick:ash);
     piece(0,y-.035,out+depth/2,11.82,.07,.045,pale);
-    if(store)store.add(solid(offset.x+a,offset.z+k,5.9,depth/2,yaw,-Infinity,offset.y+y,'roof'));
+    if(store)store.add(solid(offset.x+a+nx*.01125,offset.z+k+nz*.01125,5.91,depth/2+.01125,yaw,-Infinity,offset.y+y,'roof'));
   }
 }
 

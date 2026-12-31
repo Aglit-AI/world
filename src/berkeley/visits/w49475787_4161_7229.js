@@ -65,7 +65,7 @@ export function apply(data,frame,key,i,j){
     let best
     for(const f of state.walk){
       const t=f(x,z,y)
-      if(t!=null&&abs(y-t)<1.12&&(best==null||abs(y-t)<abs(y-best)))best=t
+      if(t!=null&&abs(y-t)<1.12&&(best==null||t>best))best=t
     }
     if(best!=null)return state.Y+best
   }

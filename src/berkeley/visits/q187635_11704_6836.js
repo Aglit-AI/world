@@ -67,6 +67,18 @@ function access(X,Z){
       function piece(a,r,w,d,lo,hi,stair=false,opts={}){
         store.add(solid(cx+Math.sin(a)*r,cz+Math.cos(a)*r,w/2,d/2,a,H+lo,H+hi,stair?'roof':'smooth',{stair,noGrip:true,...opts}))
       }
+      // Match the north jambs and the radial reveals narrowing toward the stair.
+      for(const sign of [-1,1]){
+        store.add(solid(cx+sign*.865,cz-7.06,.135,.235,0,H,H+3.16,'smooth',{noGrip:true}))
+        store.add(solid(cx+sign*1.061,cz-7.03,.052,.27,0,H,H+3.24,'smooth',{noGrip:true}))
+        const a=sign*sides[0]*turn/96,c=Math.cos(a),s=Math.sin(a)
+        // Sample the drawn taper at each lift midpoint, as for the shell.
+        for(let j=0;j<4;j++){
+          const lift=2.95/4,u=(j+.5)*lift/levels[1]
+          const ri=inner[0]+u*(inner[1]-inner[0]),ro=radii[0]+u*(radii[1]-radii[0]),r=(ri+ro)/2
+          store.add(solid(cx+s*r+sign*c*.06,cz-c*r+sign*s*.06,.06,(ro-ri)/2,-a,H+j*lift,H+(j+1)*lift,'smooth',{noGrip:true}))
+        }
+      }
       for(let f=0;f<5;f++){
         const n=steps[f],y=levels[f],dy=(levels[f+1]-y)/n,da=turn*sweeps[f]/n
         const fit=(list,u)=>list[f]+(list[f+1]-list[f])*u
@@ -119,7 +131,7 @@ export function apply(data,frame,key,i,j){
       roof(h,top,kit){
         h.faces.length=0
         minar(X,route.base()??h.base,Z,kit)
-        return {clipped:true,height:(x,z)=>Math.hypot(x-X,z-Z)<.18?h.base+71.346:-1e6}
+        return {clipped:true,height:(x,z)=>Math.hypot(x-X,z-Z)<.18?(route.base()??h.base)+71.346:-1e6}
       }}
     Object.assign(b,handmade,{campusArt,anchor:route.door,name,height:72.5,levels:5,shape:'flat',pitched:false,
       unknown:false,fittings:null,colour:red,tile:buff})

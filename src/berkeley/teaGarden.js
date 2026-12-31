@@ -159,7 +159,7 @@ function teaTerrace({frame,grade,block:B,contact,disk:D,beam:L,oval:O,grid},outl
   for(let u=-8;u<=8;u+=2)for(const v of [-3.44,0,3.44])
     floor=Math.max(floor,grade(u,v)+.12);
   // A recessed lower tread lets the visitor step up from the west path.
-  solid(-8.24,0,.48,5.94,-.14,cedar,-.45);
+  solid(-8.24,0,.48,5.94,-.06,cedar,-.45);
   for(const a of [-1,1]){
     pavilion(21.7+4*a*c,-10.2-4*a*s,4,3.44,false);
     solid(0,3.24,7.82,.18,.84,0xa59976);
@@ -246,16 +246,17 @@ function teaTerrace({frame,grade,block:B,contact,disk:D,beam:L,oval:O,grid},outl
     const side=a<0?'west':'east';
     actions?.inspect('daruma-'+side,'Daruma dolls',
       'Look for the round red bodies and pale faces. Gold stripes fan out below the painted brows. The taller wooden dolls beside them are kokeshi.',
-      [a*2.42,-1.31,1.12],[a*1.98,1.67,-1.37],[a*3.02,1.55,-1.29],46,floor);
+      [a*2.36,-1.31,1.12],[a*1.98,1.67,-1.37],[a*3.02,1.55,-1.29],46,floor);
     actions?.inspect('ceramics-'+side,'Glazed ceramics',
       'Compare the rims on the lower shelf with the narrow necks above. The shop displays glazed bowls and vases alongside tea and sake sets.',
-      [a*2.42,0,1.12],[a*1.2,1.71,.24],[a*2.96,1.61,0],65,floor);
+      [a*2.36,0,1.12],[a*1.2,1.71,.24],[a*2.96,1.61,0],65,floor);
     actions?.inspect('kokeshi-'+side,'Kokeshi dolls',
       'Follow the painted bands around the narrow bodies. Each round head sits directly on a turned wooden body.',
-      [a*2.42,1.38,1.12],[a*1.98,1.7,1.61],[a*3.02,1.57,1.36],47,floor);
+      [a*2.36,1.38,1.12],[a*1.98,1.7,1.61],[a*3.02,1.57,1.36],47,floor);
     for(let j=0;j<3;j++){
       const y=floor+.73+j*.59;
       B(a*2.97,y,0,.36,.051,4.76,oak);
+      contact(a*2.97,0,.36,4.76,y+.0255,0,j?y-.0255:floor);
       if(!outlineOnly)for(let i=-5;i<=5;i++){
         const v=i*.414,u=a*2.96;
         if(j===1&&i>=2){
@@ -333,7 +334,7 @@ export function teaGarden(kit,outlineOnly,mount){
       }
       for(let j=-4;j<=4;j++){
         B(j*w/4,y+.24,s*d,.065,.48,.065,red);
-        B(s*w,y+.24,j*d/4,.065,.48,.065,red);
+        if(Math.abs(j)<4)B(s*w,y+.24,j*d/4,.065,.48,.065,red);
       }
     }
   }
@@ -398,7 +399,12 @@ export function teaGarden(kit,outlineOnly,mount){
       for(let k=-2;k<=2;k++)B(j*.98+k*.14,g+4.74,s*1.2,.056,1.06,.05,0x477267);
     }
     for(let j=-2;j<=2;j++)B(j*.9,g+5.38,s*1.35,.33,.32,.62,gold);
-    face([[s*2.83,g+5.56,-2.21],[s*2.83,g+5.56,2.21],[s*2.83,g+7.25,0]],deep);
+    // Keep the gate gable beneath the swept tiles at each roof row.
+    const gable=t=>[s*2.83,g+5.567+1.75*(1-Math.abs(t))**2+.24*(2.83/3.37*t)**2,2.54*t];
+    for(let i=-9;i<9;i++){
+      const left=gable(Math.max(-2.21/2.54,i/10)),right=gable(Math.min(2.21/2.54,(i+1)/10));
+      face([[left[0],g+5.56,left[2]],[right[0],g+5.56,right[2]],right,left],deep);
+    }
   }
   roof(g+5.57,3.37,2.54,1.75,false);
   contact(0,0,6.74,5.08,g+6.6,0,g+5.36,'roof');

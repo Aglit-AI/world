@@ -129,6 +129,7 @@ export function vancouver({x,z,id,work},ground,{parent},store,offset){
       post(0,0,.58,6.1);break;
     }
     case 638:{
+      contact(0,0,2.32,2.32,.235,0,-.145);
       block(0,.045,0,2.32,.38,2.32,stone);
       rock(0,1.85,0,.93,.67,.626,'#656166',3);
       const glass=new T.MeshPhongMaterial({color:0xa7f0f1,specular:0xffffff,shininess:91,opacity:.17,transparent:true,depthWrite:false,side:T.DoubleSide});
@@ -269,7 +270,8 @@ export function vancouver({x,z,id,work},ground,{parent},store,offset){
       post(0,0,.23,7.78);break;
     }
     case 404:{
-      frame(0,0,.44);
+      const yaw=.44;
+      frame(0,0,yaw);
       for(const s of sides)for(const j of sides){
         disk(s*1.1,j*1.53,-.36,1.82,.152,slate,.157,11);
         for(let k=0;k<3;k++)hoop(s*1.1,1.08+k*.078,j*1.53,.16,.024,steel,PI/2);
@@ -296,7 +298,9 @@ export function vancouver({x,z,id,work},ground,{parent},store,offset){
         for(let j=-1;j<=1;j++)block(1.374*s,2.803,.368+j*.455,.045,.66,.04,pale);
         block(1.374*s,2.803,.368,.045,.034,.96,pale);
       }
-      contact(0,0,2.62,3.83,3.62,0,1.283);
+      // The raised floor is below head height between the pilings.
+      if(store)store.add({x:x+offset.x,z:z+offset.z,hx:1.31,hz:1.915,c:cos(yaw),s:sin(yaw),
+        lo:offset.y+base+1.283,top:offset.y+base+3.62,kind:'thing',fixed:true,crossbar:true});
       break;
     }
     case 358:{

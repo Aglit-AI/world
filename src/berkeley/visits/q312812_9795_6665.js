@@ -324,6 +324,8 @@ function gatehouse(data,key,X,Z,c,s){
   ashlar(4.34,6.7,-8.7,0,10.65,false)
   ashlar(1.62,6.7,-16.95,-8.7,12.16,true)
   courses(1.62,4.34,-8.7,-2.5,12.16,1)
+  courses(4.92,6.12,-8.7,10.82,11.52,1)
+  courses(4.34,6.7,-8.7,11.52,12.16,1)
   ashlar(3.69,6.7,-21.26,-16.95,10.65,true)
   // A notched parapet over the projecting tower and the flanking stretches.
   for(const [x,a,b,h,count] of [[4.34,-8.7,0,10.82,5],[1.62,-16.95,-8.7,12.33,4],[3.69,-21.26,-16.95,10.82,2]]){

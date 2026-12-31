@@ -312,7 +312,7 @@ function drawBay({ring},ground,{quad}){
     for(let j=0;j<count;j++)quad(at(j/count,-.05),at(j/count,.05),at((j+1)/count,.05),at((j+1)/count,-.05),'#f4edd5');
   }
 }
-function drawPost({x,z,ux,uz,type,crossing,streetStyle,line},ground,{box,tri,quad}){
+export function drawPost({x,z,ux,uz,type,crossing,streetStyle,line},ground,{box,tri,quad}){
   const y=ground(x,z);
   if(!Number.isFinite(y))return;
   const paper='#fcf6e3',metal=streetStyle?.pole||'#566775',ink='#203548',blue='#2358a3';

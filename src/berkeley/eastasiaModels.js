@@ -1,4 +1,5 @@
-import {box as solid} from '../climb/solids.js';
+import {glazing} from './monumentGlazing.js';
+import {box as solid,round} from '../climb/solids.js';
 
 // Original faceted studies. Local metres, +z south. The park axis tilts east of north.
 export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
@@ -347,12 +348,14 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     }
     case 'eastasia-gates':{
       yaw=-.29;
-      // Thin edge rails and etched strokes keep the sightlines open in the opaque street batch.
+      // Batch the glass between the existing rails, leaving each portal open.
+      const panes=glazing(parent);
       const glass='#96c6ca',etch='#d6ebdd';
       for(let i=0;i<10;i++){
         const a=(i-4.5)*7.8;
         for(const s of sides){
           const u=a+2.19*s;
+          panes.pane(p([u,.28,-.45]),p([u,.28,.45]),p([u,8.94,.45]),p([u,8.94,-.45]));
           for(const k of sides)block(u,4.5,k*.45,.105,9,.065,glass);
           block(u,.14,0,.27,.28,1.06,metal);
           for(let j=0;j<26;j++){
@@ -368,8 +371,11 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
           block(a,8.94,s*.45,4.46,.12,.09,glass);
         }
         for(let j=-9;j<=9;j++)block(a+j*.225,8.91,0,.045,.11,.9,etch);
+        panes.pane(p([a-2.19,8.94,-.45]),p([a+2.19,8.94,-.45]),
+          p([a+2.19,8.94,.45]),p([a-2.19,8.94,.45]));
         wall(a,0,4.4,1,9,8.82);
       }
+      panes.finish();
       return;
     }
     case 'eastasia-bell':{
@@ -398,7 +404,12 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       }
       rod([0,1.65,.79],[0,1.65,2.6],.11,'#6b482f');
       for(const b of [1.04,2.33])rod([0,1.65,b],[0,3.58,b],.024,dark);
-      wall(0,0,5,5,.37);wall(0,0,1.43,1.43,3.53,.98);wall(0,1.67,.26,1.9,1.78,1.51);
+      wall(0,0,5,5,.37);
+      // The suspended bell and striker meet the walker above the step probe.
+      if(store)for(const [dz,w,d,top,low] of [[0,1.43,1.43,3.53,.98],[1.67,.26,1.9,1.78,1.51]]){
+        const y=offset.y+base;
+        store.add({...solid(offset.x+x,offset.z+z+dz,w/2,d/2,0,y+low,y+top,'wall'),crossbar:true});
+      }
       wall(0,0,4.9,4.9,4.76,3.54);return;
     }
     case 'eastasia-clock':{
@@ -412,27 +423,39 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
           path.push([r*sin(a),.5+j*.96,r*cos(a)]);
         }
         line(path,.19,'#919d9a',8);
-        oval(0,18.5,1.12,1.04,1.04,.11,light,24);
+        // The dial must clear the spherical housing at its centre.
+        rod([0,18.5,1.06],[0,18.5,1.51],1.04,light,1.04,24);
         for(let j=0;j<12;j++){
           const a=j*PI/6;
-          rod([.81*sin(a),18.5+.81*cos(a),1.24],[.96*sin(a),18.5+.96*cos(a),1.24],.027,ink);
+          rod([.81*sin(a),18.5+.81*cos(a),1.53],[.96*sin(a),18.5+.96*cos(a),1.53],.027,ink);
         }
-        for(const [a,l] of [[8.25*PI/6,.55],[PI/2,.8]])rod([0,18.5,1.26],[l*sin(a),18.5+l*cos(a),1.26],.042,ink);
+        for(const [a,l] of [[8.25*PI/6,.55],[PI/2,.8]])rod([0,18.5,1.55],[l*sin(a),18.5+l*cos(a),1.55],.042,ink);
       }
-      yaw=0;wall(0,0,2.8,2.8,.56);wall(0,0,2.3,2.3,17.4);wall(0,0,2.87,2.87,20,17.1);return;
+      if(store){
+        const u=offset.x+x,v=offset.z+z,h=offset.y+base;
+        store.add(round(u,v,1.45,-Infinity,h+.56));
+        store.add(round(u,v,1.22,h+.5,h+17.8));
+        store.add(round(u,v,1.84,h+17,h+20));
+      }
+      return;
     }
     case 'eastasia-pledge':{
       turn(0,0,0,[[0,1.52],[.19,1.52],[.27,1.44],[.27,0]],'#494c50',32);
       for(let i=0;i<12;i++){
         const a=i*PI/6;
-        block(1.32*sin(a),.283,-1.32*cos(a),.043,.025,.16,metal,-a);
+        block(1.32*sin(a),.28275,-1.32*cos(a),.043,.0255,.16,metal,-a);
       }
       for(const [a,l,c] of [[PI/2,1.19,stone],[8.25*PI/6,.94,'#a79e91']]){
-        block(l*.5*sin(a),.44,-l*.5*cos(a),.22,.33,l,c,-a);
+        block(l*.5*sin(a),.4375,-l*.5*cos(a),.22,.335,l,c,-a);
+        wall(l*.5*sin(a),-l*.5*cos(a),.22,l,.605,-Infinity,-a);
         for(let j=1;j<=4;j++)block(j*l*.17*sin(a),.61,-j*l*.17*cos(a),.18,.018,.024,'#86796b',-a);
       }
       turn(0,.59,0,[[0,.14],[.06,.14],[.06,0]],bronze);
-      wall(0,0,2.88,2.88,.27);wall(0,0,2.34,.42,.65);return;
+      if(store){
+        for(const [r,h] of [[1.52,.27],[.14,.65]])
+          store.add({x:offset.x+x,z:offset.z+z,r,lo:-Infinity,top:offset.y+base+h,kind:"wall"});
+      }
+      return;
     }
   }
 }

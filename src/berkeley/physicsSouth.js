@@ -87,7 +87,7 @@ export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics,wall,g
       const head=foot+4.05;
       if(a===0&&b.physicsDoors){
         block(a,foot+3.44,.23,3.44,1.22,.58,shadow);
-        for(const side of [-1,1])block(a+side*1.5,foot+1.42,.32,.56,2.84,.93,light);
+        for(const side of [-1,1])block(a+side*1.55,foot+1.42,.32,.46,2.84,.93,light);
       }else{
       b.doors.push({x:px,z:pz,normal:Math.atan2(nx,nz),primary:a===0,interiorWing:a===0?'south':null,shellGlass:true,length:2.72});
       block(a,foot+2,.23,3.44,4.22,.58,shadow);

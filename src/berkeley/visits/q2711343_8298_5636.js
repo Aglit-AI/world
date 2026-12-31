@@ -72,7 +72,8 @@ function theatre(world,local,edge){
   for(const x of portals){
     for(const k of sides){
       wall(x+k*1.095,0,.31,.28,3.26,red)
-      barriers.push([x+k*.89,-.45,.09,.93,2.64,0])
+      barriers.push([x+k*.89,-.46,.095,.98,2.65,0])
+      barriers.push([x+k*.8,-.76,.048,.05,.53,.865])
     }
     barriers.push([x,0,1.88,.19,.8,2.64])
   }

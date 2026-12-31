@@ -256,7 +256,7 @@ export function apply(data,frame,key,i,j){
     if(Math.hypot(x,z-cz)<fountain)return true
     for(const p of contacts){
       const u=x-p.x,v=z-p.z,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
-      if(Math.abs(c*u-s*v)<p.w/2&&Math.abs(s*u+c*v)<p.d/2)return true
+      if(Math.abs(c*u-s*v)<p.w/2+(p.k?1e-9:0)&&Math.abs(s*u+c*v)<p.d/2)return true
     }
     if(outside(x,z)||locate(x,z))return false
     return inside(ring,px,pz)||inside(porch.rim[0],px,pz)

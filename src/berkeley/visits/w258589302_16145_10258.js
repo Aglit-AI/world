@@ -33,7 +33,7 @@ const sides=[-1,1],H=3.55
 export function apply(data,frame,key,i,j){
   if(i!==16145||j!==10258)return
   const ref=(a,b)=>frame.position(Math.atan(Math.sinh(Math.PI*(1-2*(j+b/4096)/16384)))*180/Math.PI,
-    (i+a/4096)*360-180)
+    (i+a/4096)/16384*360-180)
   const anchors=[[3294,1086],[3307,1099],[3326,1083],[3290,1043],[3278,1069]].map(p=>ref(...p))
   const near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.72
   let host,edge,A,B

@@ -394,7 +394,7 @@ export function andes({id,x,z,work},ground,{parent},store,offset){
         grid(72,2,(u,v)=>surface(u,side>0?1:0,v*2-1),side>0?edge:black);
       }
       slab(0,0,.79,.535,.092,slate);
-      contact(0,0,2,.365,2.081);
+      contact(0,0,2,.38644,2.075);
       break;
     }
     case 'andes-12015931366':{
@@ -561,6 +561,13 @@ export function andes({id,x,z,work},ground,{parent},store,offset){
     }
     case 'andes-4429989003':{
       paseo(1.75,.68,.398,false,false);
+      // The perimeter box ends at the post axes. Include the four projecting finials.
+      for(const a of [-1.051,1.051])for(const b of [-.509,.509]){
+        const y=grade(a,b);
+        post(a,b,.037,y+.665,y+.591);
+      }
+      // Seat the plaque against the unbrickfaced plinth.
+      block(0,.202,.347,.309,.156,.018,bronze);
       const hide='#a69c8d',joint='#8a8071';
       profiles([[.391,.652,.259],[.622,.742,.32],[.919,.593,.298,-.071],[1.134,.382,.233,-.246]],
         hide,14,.067);
@@ -1053,7 +1060,11 @@ export function andes({id,x,z,work},ground,{parent},store,offset){
       const ellipse=(u,y,k)=>[16.28*k*sin(tau*u),y,11.362*k*cos(tau*u)];
       for(let j=0;j<4;j++){
         const h=.101+j*.145,r=1-.028*j;
-        grid(76,1,(u,v)=>ellipse(u,h-(1-v)*(j ? .147:.741),r),j%2?shade:grey);
+        grid(76,1,(u,v)=>{
+          const p=ellipse(u,h,r);
+          if(!v)p[1]=j?h-.147:Math.min(h-.741,grade(p[0],p[2])-.25);
+          return p;
+        },j%2?shade:grey);
         grid(76,1,(u,v)=>ellipse(u,h,r-.029*v),stone);
       }
       face(path(76,u=>ellipse(u,.5,.89)),water);

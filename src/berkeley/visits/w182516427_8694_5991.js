@@ -32,6 +32,8 @@ outline.forEach(([x,z],i)=>{
     if(doors.every(([p,q])=>Math.hypot(a-p,b-q)>1.47))shell.push([a,b,.57,.51])
   }
 })
+// Match the stone jambs at both ground-floor portals on edge 9.
+for(const [x,z] of doors)for(const side of [-1,1])shell.push([x+side*1.08,z,.165,.51])
 const furniture=[[-1.85,-1.87,.49,1.95],[1.94,-2.32,.56,2.49],[-4.46,-.86,1.72,.79],
  [-6.97,-2.94,1.31,1.16],[-6.42,-10.25,2.02,1.52],[-14.89,-8.19,1.18,1.64],
  [-20.19,-12.35,1.87,.92],[-23.44,-14.02,1.12,1.12],[-17.55,-20.35,1.71,2.17],[-26.18,-17.7,.86,1.03]]

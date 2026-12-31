@@ -12,7 +12,7 @@ const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player
 const FULL = 2048;                          // bytes still waiting to leave: positions are skipped, they would only arrive stale
 // Mirror server/rooms.mjs. Once seated, Dream Land systems still run locally
 // but their packets would consume the socket's frame budget before being ignored.
-const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party','travel']);
+const globeMessages = new Set(['glade','leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party','travel','fit']);
 const GLOBE_REFRESH = 15000;
 function sameState(a, b) {
   // encodeState puts the sequence in bytes 1 and 2. Compare every other field.
@@ -35,6 +35,7 @@ export function createLink(on) {
   let offset = 0, haveOffset = false, exact = false, rtt = 0, trips = [], heardAt = 0, beatAt = 0, beats = 0, paid = 0;
   const pace = createPace();
   const link = {
+    welcomeCount: 0, // A resumed seat reuses this object, even in the same room.
     status: 'off',            // off | connecting | on | lost
     room: '', you: -1, lock: false,
     get globe() { return !!seat?.globe; },
@@ -56,6 +57,10 @@ export function createLink(on) {
     back(kept, me) { shut(); seat = kept; paid = kept.paid || 0; hello = { t: 'back', room: kept.room, seat: kept.seat, ...me }; lostAt = performance.now(); tries = 0; dial(); },
     send(m) {
       if (link.status !== 'on' || !ws || ws.readyState !== 1 || (seat?.globe && !globeMessages.has(m.t))) return false;
+      if (seat?.globe && m.t === 'fit') {
+        if (m.l === undefined) return true; // Dream-only weapons and fishing
+        m = { t: 'fit', l: m.l };
+      }
       ws.send(JSON.stringify(m));
       return true;
     },
@@ -149,6 +154,8 @@ export function createLink(on) {
         if (hello.t !== 'back') paid = 0;
         seat = { room: m.room, seat: m.seat, globe: !!m.globe, channel: m.channel }; writeSeat({ ...seat, paid });
         hello = { t: 'back', room: m.room, seat: m.seat, globe: !!m.globe };
+        link.welcomeCount++;
+        link.gladeEnabled=m.glade===true;link.glade=null;
         link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
         try {
@@ -166,7 +173,8 @@ export function createLink(on) {
         if (ws !== w || link.status !== 'on') return; // switched worlds while processing welcome
         tries = 0; lostAt = 0;
         beats = 0; beatAt = performance.now(); beat();
-      } else if (m.t === 'pong') pong(m);
+      } else if(m.t==='glade'&&link.gladeEnabled)link.glade=m;
+      else if (m.t === 'pong') pong(m);
       else if (m.t === 'door') {
         // the room got a new code or its door was closed: keep the seat under the new code so a lost line still finds its way back
         const before = link.room; link.shut = !!m.shut;

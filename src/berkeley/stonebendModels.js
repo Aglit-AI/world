@@ -83,8 +83,12 @@ export function stonebend({id,x,z},ground,{quad,tri},store,offset){
         const [a,,b]=next.point(1,lo)
         const bottom=offset.y+Math.min(last.y+lo*last.h,next.y+lo*next.h)
         const top=offset.y+Math.max(last.y+hi*last.h,next.y+hi*next.h)+.025
+        // The upright stones slope from the crest to the .62 course.
+        // Keep the crest height and the lower swept wall unchanged.
+        const rise=hi===1?.38*Math.min(last.h,next.h):0
+        const contact=rise?{noGrip:true,ridge:'x',rise}:{noGrip:true}
         store.add(solid(offset.x+(last.a+next.a)/2,offset.z+(last.b+next.b)/2,
-          w,Math.hypot(a-next.a,b-next.b),-Math.atan2(v,u),bottom,top,'smooth',{noGrip:true}))
+          w,Math.hypot(a-next.a,b-next.b),-Math.atan2(v,u),bottom,top-rise,'smooth',contact))
       }
     }
     last=next

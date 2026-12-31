@@ -1,3 +1,5 @@
+import {laneCount} from './roadLayout.js';
+import {patchHeight,laneHeight} from './roadContact.js';
 import {northRoadLift} from './northCampusWalks.js';
 import {hasWalk} from '../worlds/earth/streets/streetLight.js';
 import {markings,roadPaint} from './markings.js';
@@ -184,7 +186,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       for(let p=0;p<cover.length;p++)cover[p]=rgba[p*4+3];
       tile.cover=cover;
     }
-    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?pavingBase(x,z)+roadLift(x,z):-Infinity;
+    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?patchHeight(tile.mesh,x,z):-Infinity;
   }
   const detail=pavementMap(T);
   function discard(mesh){
@@ -279,6 +281,24 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
     for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.05,slabs?'#d3cfc5':'#d5c6af',true);
     for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
     for(const w of widths)stroke(w,w);
+    // Bake a pair of wheel paths per lane into the existing patch.
+    // Follow the same mitres and junction cuts as the lane dividers.
+    const tracks=new Path2D();
+    for(const [w,rows] of strokes)if(w>=5)for(const s of rows){
+      if(!s.road?.drivable||s.road.surface==='unpaved'||s.deck||s.crossing)continue;
+      const lo=s.start||0,hi=s.end??1;
+      if(hi<=lo)continue;
+      const [a,b,dx,dz]=s,len=Math.hypot(dx,dz)||1;
+      const reserve=s.reserve||0,n=laneCount(s.road,w),width=(w-Math.abs(reserve))/n;
+      const [u,v]=s.outOf??[dz/len,-dx/len],[r,t]=s.into??[dz/len,-dx/len];
+      for(let i=0;i<n;i++)for(const side of [-1,1]){
+        const d=(i+.5-n/2)*width-reserve*.5+side*.74;
+        tracks.moveTo(a+dx*(lo-.5)+d*(u+(r-u)*lo),b+dz*(lo-.5)+d*(v+(t-v)*lo));
+        tracks.lineTo(a+dx*(hi-.5)+d*(u+(r-u)*hi),b+dz*(hi-.5)+d*(v+(t-v)*hi));
+      }
+    }
+    ctx.lineWidth=.88;ctx.strokeStyle='rgba(24,31,42,.10)';ctx.stroke(tracks);
+    ctx.lineWidth=.43;ctx.strokeStyle='rgba(18,24,29,.14)';ctx.stroke(tracks);
     // Site-specific inlay belongs to the road surface. Keep streamed
     // ownership clipped to the same cells as the underlying plaza.
     for(const [plaza,areas] of plazas)if(plaza.finish){
@@ -325,10 +345,21 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
           float footprint=fwidth(paintBand.x);
           float aa=clamp(.58*footprint,.014,.49);
           float coverage=1.-smoothstep(.5-aa,.5+aa,abs(paintBand.x));
-          coverage*=(1.-smoothstep(.6,2.,footprint))*(1.-smoothstep(30.,78.,1./gl_FragCoord.w));
+          coverage*=(1.-smoothstep(.6,2.,footprint))*(1.-smoothstep(50.,108.,dist));
           if(coverage<.01)discard;
           vec3 paint=paintBand.y<1.5?vec3(.84,.84,.73):paintBand.y<2.5?vec3(1.,.56,.05):vec3(.81,.45,.06);
-          if(paintBand.y>3.5){
+          if(paintBand.y>6.5){
+            float across=paintBand.x*(paintBand.y<7.5?-1.:1.);
+            float bevel=smoothstep(-.26,-.11,across);
+            float joint=max(abs(fract(roadUV.x*3.2)-.5),abs(fract(roadUV.y*3.2)-.5));
+            float crack=smoothstep(.48,.499,joint)*(1.-smoothstep(4.,19.,dist));
+            paint=mix(vec3(.055,.066,.075),vec3(.56,.54,.49),bevel);
+            paint*=1.-.56*crack-.33*smoothstep(.22,.49,across);
+          }else if(paintBand.y>5.5){
+            paint=vec3(.056,.277,.19);
+          }else if(paintBand.y>4.5){
+            paint=vec3(.063,.073,.091);
+          }else if(paintBand.y>3.5){
             // Four longitudinal ribs per guidance tile. Fade before aliasing.
             float rib=cos(25.132741*paintBand.x);
             paint=vec3(.95,.57,.065)*(1.+.16*rib*(1.-smoothstep(.025,.125,footprint)));
@@ -401,14 +432,18 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       const step=right>-510&&left<340&&far>-450&&near<360?2.5:10;
       pave([edge(a-u,b-v,-1),edge(c-r,d-t,-1),edge(c+r,d+t,1),edge(a+u,b+v,1)],
         0,tint,flat,face,0,step);
-    });
+    },hasWalk);
     geometry.setAttribute('stripe',new T.Int8BufferAttribute(stripe,2));
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
     geometry.setIndex(index);
     const mesh=new T.Mesh(geometry,mat);
-    Object.assign(mesh.userData,{ox,oz,pixels});
+    // Retain only the small grid lookup and road identities. No per-car
+    // canvas readback or terrain rebuild is needed to sample this patch.
+    const lanes=new Set();
+    for(const rows of sources.values())for(const s of rows)if(s.road?.drivable&&!s.deck)lanes.add(s);
+    Object.assign(mesh.userData,{ox,oz,pixels,x,z,vertices,lanes});
     mesh.receiveShadow=true;return mesh;
   }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),area=new T.Sphere();
@@ -473,7 +508,20 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
         tile.sources.get(owner).push(s);
       }
     }
-    for(const s of segments)if(!s.deck)include(s,s[0],s[1],s[2],s[3],s[4]);
+    // fitDecks can revise the shared segment while the old geometry
+    // remains on screen. Pin the profiles to this block's lifetime.
+    const decks=new Map();
+    for(const s of segments){
+      if(s.deck)decks.set(s,s.deck);
+      else include(s,s[0],s[1],s[2],s[3],s[4]);
+    }
+    owner.userData.trafficHeight=(s,x,z)=>{
+      if(!owner.visible)return -Infinity;
+      const deck=decks.get(s);
+      if(deck)return laneHeight(s,deck,ground,x,z);
+      const mesh=patches.get(Math.floor(x/size)+','+Math.floor(z/size))?.mesh;
+      return pavement.visible&&mesh?.userData.lanes.has(s)?patchHeight(mesh,x,z):-Infinity;
+    };
     for(const p of sites)if(p.plaza)include(p,(p.x0+p.x1)/2,(p.z0+p.z1)/2,p.x1-p.x0,p.z1-p.z0,0);
     if(used.size)owner.addEventListener('removed',function detach(){
       owner.removeEventListener('removed',detach);

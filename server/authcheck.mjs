@@ -156,7 +156,7 @@ async function contract() {
   const out = await p.status(); check('and shows no name with a hashtag', out.available && !out.signedIn && !('email' in out) && !('name' in out) && !('tag' in out));
   const guestKey = p.jar.get('__Host-aglitica');
   await p.signIn(person('d')); const st = await p.status();
-  check('signed in, the unique name has a six-digit tag', /^Player(?:[2-9]|[1-9]\d+)?#\d{6}$/.test(st.name) && st.name === st.main + '#' + st.tag, st.name); check('the journey of this browser is offered, not taken', st.canLink && !st.journey);
+  check('signed in, the unique name has a four-digit tag', /^Player(?:[2-9]|[1-9]\d+)?#\d{4}$/.test(st.name) && st.name === st.main + '#' + st.tag, st.name); check('the journey of this browser is offered, not taken', st.canLink && !st.journey);
   check('no consent, no move', (await p.post('/auth/link', { confirm: false })).code === 400 && (await p.post('/auth/link', {})).code === 400 && !(await p.status()).journey);
   check('nothing uploads itself before that', (await p.post('/save/start')).code === 409);
   check('with consent it moves', (await p.post('/auth/link', { confirm: true })).json.journey === true);
@@ -385,8 +385,8 @@ async function hosted() {
   const plain = await run(base); check('public without it: every sign-in path is refused, the game is not', await shut(plain) && (await plain.ask('GET', '/', undefined, from)).code === 200);
   const pubDev = await run({ ...base, devLogin: true }); check('the Dev sign-in never opens on a public server', await shut(pubDev) && (await pubDev.post('/auth/login?provider=google', undefined)).code !== 303);
   const dev = await run({ ...base, public: false, environment: 'dev', devLogin: true }); check('Dev refuses the public entrance', await shut(dev) && (await dev.ask('GET', '/', undefined, from)).code === 403);
-  const d = await dev.post('/auth/login?provider=google', undefined), du = new URL(d.to), dq = new URL(du.searchParams.get('return_to'), du).searchParams;
-  check('Dev signs in as before: its fixed address and no v=2', du.origin === DEV_LOGIN && du.pathname === '/auth/providers/google/start' && !dq.has('v'));
+  const d = await dev.post('/auth/login?provider=google', undefined), du = new URL(d.to), dq = new URL(du.searchParams.get('redirectTo')).searchParams;
+  check('Dev opens browser sign-in with the selected provider and no v=2', du.origin === DEV_LOGIN && du.pathname === '/' && du.searchParams.get('provider') === 'google' && dq.get('target') === 'world' && !dq.has('v'));
   const din = await dev.back(dq.get('state'), approve(dq.get('challenge'), person('b'), 43)); check('with a 43-character code, no check, and five minutes', din.code === 303 && /^__Host-aglitica-dev-login=.*Max-Age=300$/.test(din.set.at(-1)) && !('check' in svc.exchanges.at(-1)) && (await dev.status()).signedIn);
   const stage = await run({ ...base, public: false, environment: 'staging', login: LOGIN }); check('a private server with Production sign-in stays private', await shut(stage) && (await stage.get('/auth/status')).code === 200);
 }

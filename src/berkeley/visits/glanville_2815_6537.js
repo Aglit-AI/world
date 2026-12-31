@@ -188,7 +188,7 @@ export function apply(data,frame,key,i,j){
     if(x>=w&&x<=east)return Y
     const edge=x<w?w-4:east+3
     const t=Math.min(1,Math.abs(x-(x<w?w:east))/(x<w?4:3))
-    return Y+(ground(cx+edge,cz+z)+.025-Y)*t
+    return Y+(ground(cx+edge,cz+z)+(x<w?0:.025)-Y)*t
   }
   function facade(ring,indices){
     function opening(i){

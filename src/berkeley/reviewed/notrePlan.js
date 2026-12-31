@@ -564,6 +564,9 @@ plan.mount687=function(T,node,G,origin,solids,box,cx,cz,floor,groundFn,bind){
     const q=box(origin.x+cx+a,origin.z+cz+b,w/2,d/2,-axis,y,y+h,kind,{noGrip:true,stair});
     solids.add(q);return q;
   }
+  // Projecting west piers extend beyond the flat portal contacts.
+  for(const [u,l,r] of [[-2.19,-20.96,-18.75],[-2.14,-7.56,-5.71],[-2,6.56,8.51],[-2.06,18.74,20.82]])
+    contact((u+1.2)/2,(l+r)/2,1.2-u,r-l,0,lintel,"wall");
   for(const [a,b,w] of spans)contact((a+b)/2,0,b-a,2*w,-.24,.24,'roof');
   for(const [a,b,l,r,h,step] of beds)
     contact((a+b)/2,(l+r)/2,b-a,r-l,-.24,h+.24,'roof',step);

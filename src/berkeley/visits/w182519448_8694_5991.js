@@ -142,7 +142,12 @@ function draw(T,root){
     }
     span(0,L,-1.03,2.07,.47,stone)
     span(-.13,L+.13,10.96,.24,.89,wood)
-    for(let j=0;j<L;j+=.37)span(j,j+.33,11.16,.12,1,pick(tile))
+    // Keep the 5 mm seam allowance inside the ends and consume every seeded tint.
+    for(let j=0;j<L;j+=.37){
+      const start=Math.max(j,.0025),end=Math.min(j+.33,L-.0025),tint=pick(tile)
+      if(end<=start)continue
+      span(start,end,11.145,.15,1,tint)
+    }
     if(i===4)for(let j=0;j<18;j++)for(let t=0;t<39;t++){
       const u=t*.557+(j%2)*.23
       if(Math.abs(u+.27-7.86)<1.42||[1.49,4.44,11.475,14.73,17.7,20.5].some(n=>Math.abs(u+.27-n)<.85&&j>=5&&j<=13))continue

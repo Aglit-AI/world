@@ -229,7 +229,7 @@ export const pacificArt={
     survey:"Municipal art pin. Bearing and approach estimated. Inventory dimensions as listed: 23’ x 5’ diameter",
     hint:"Look across the Horton Street median from the sidewalk.",
     fact:"Blessing Hancock patterned five teal spheres after genetic markers used to trace ancestry. The grid winds up the stack like a helix.",
-    center:[37.8409058,-122.291579],view:[37.8409058,-122.291416],pitch:0.111,
+    center:[37.8409058,-122.291579],view:[37.8409058,-122.29137186],pitch:0.111,
     width:1.53,height:7,radius:0.966,clearance:0,pose:[[11.78,4.69,1.77],[0,2.99,0],44]
   },
   // 10'x 6' · modeled span × height ≈ 1.83 × 3.05 m

@@ -334,6 +334,7 @@ function library(ox,oz,pins,rings){
       const x=px-ox,z=pz-oz
       if(gardenClear&&fixtureAt(x,z))return true
       if(x< -38||x>25||z< -137||z> -78)return false
+      if(leaves.some(({row:[a,,b,w,,d]})=>Math.abs(x-a)<=w/2+1e-9&&Math.abs(z-b)<=d/2))return true
       if(obstacles.some(([a,,b,w,,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2))return true
       return !locate(x,z)&&inside(outer,x,z)&&!holes.some(p=>inside(p,x,z))
     },

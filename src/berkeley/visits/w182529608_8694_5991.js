@@ -69,6 +69,8 @@ function adapt(art,frame){
       const h=levels[lo][1]+(levels[hi][1]-levels[lo][1])*(x-l)/len
       if(Math.abs(y-h)<1.1)return [x<l+len/2?lo:hi,h,'Scala']
     }
+    // A stair opening has no flat upper deck. Resolve stacked flights first.
+    for(const [,hi,l,t,len] of flights)if(x>l+.001&&x<l+len-.001&&Math.abs(t-z)<1.05&&Math.abs(y-levels[hi][1])<1.15)return
     for(const [k,[id,h,rs]] of levels.entries())if(Math.abs(h-y)<1.15){
       const r=rs.find(([l,t,w,d])=>x>=l-.001&&x<=l+w+.001&&z>=t-.001&&z<=t+d+.001)
       if(r)return [k,h,r[4]]
@@ -197,7 +199,9 @@ function draw(T,root){
       for(let j=0;j<n;j++)for(let l=0;l<m;l++)box(x-w/2+(j+.5)*w/n,y-.027,z-d/2+(l+.5)*d/m,w/n-.01,.054,d/m-.01,pick(tile))
       if(z> -2&&k<3)for(let j=0;j<n;j+=2)box(x-w/2+(j+.5)*w/n,y+3.33,z,.17,.22,d,wood)
     })
+    // Keep seeded tile and stone colors stable when omitting unsupported furniture.
     for(const [j,[x,z,w,d]] of furniture.entries()){
+      const start=parts.length
       box(x,y+.39,z,w,.75,d,wood)
       if(k&&j>=3&&j<=5){
         box(x,y+.83,z,w,.21,d,0xb6756c)
@@ -207,6 +211,7 @@ function draw(T,root){
         box(x,y+.79,z,w+.11,.1,d+.11,0x95693f)
         for(let t=0;t<5;t++)box(x+w*(t-2)/6,y+1,z,.16,.34,.24,pick([0x3a4a34,0x8c4426,0xb88953]))
       }
+      if(!rs.some(([l,t,width,depth])=>x>=l&&x<=l+width&&z>=t&&z<=t+depth))parts.length=start
     }
   }
   for(const [lo,hi,x,z,len] of flights){

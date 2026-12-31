@@ -165,7 +165,7 @@ export function atlantic({id,x,z,work},ground,{parent},store,offset){
       oval(-.505,1.688,.355,.019,.032,.02,pale,-.17);
       tube([[-.55,1.657,.34],[-.505,1.65,.35],[-.459,1.662,.341]],.0049,'#91594f');
       for(let i=0;i<7;i++)tube([[-.585+i*.022,1.78,.32],[-.562+i*.016,1.874,.233],[-.641+i*.027,1.763,.09]],.031,i%2?hair:'#674e3f');
-      contact(0,0,2.33,1.19,1.37);break;
+      contact(0,.0375,2.33,1.265,1.37);break;
     }
     case 'dub-joyce':{
       frame(0,0,1.405);
@@ -208,7 +208,7 @@ export function atlantic({id,x,z,work},ground,{parent},store,offset){
       oval(.123,2.355,-.026,.247,.024,.224,coat,.107,-.153);
       oval(.126,2.407,-.037,.167,.108,.169,coat,.107,-.153);
       oval(.127,2.369,-.024,.174,.036,.177,dark,.107,-.153);
-      contact(0,0,1.18,1.11,.31);post(.019,0,.355,2.52);break;
+      contact(0,0,1.18,1.11,.31);post(.019,0,.355,2.52);post(.48,.213,.067,1.42);break;
     }
     case 'dlr-eclipse':{
       frame(0,0,-.23);

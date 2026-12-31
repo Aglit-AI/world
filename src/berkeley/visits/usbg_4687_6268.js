@@ -298,7 +298,7 @@ function visit(world,local,inFloor,plaza,closed,face,joint,returns,depth,seam,en
   }
   const contains=(p,x,z)=>{
     const u=x-p.x,v=z-p.z,C=Math.cos(p.a),S=Math.sin(p.a)
-    return Math.abs(C*u-S*v)<p.w/2&&Math.abs(S*u+C*v)<p.d/2
+    return Math.abs(C*u-S*v)<=p.w/2+1e-9&&Math.abs(S*u+C*v)<p.d/2
   }
   const lower=blocks.filter(p=>p.lo<1.9)
   // One sampled plaza grid, with both the walk and the paving using the

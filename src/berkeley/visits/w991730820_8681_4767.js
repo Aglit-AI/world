@@ -85,7 +85,7 @@ function pavilion(cx,cz,world,local){
     const count=Math.abs(v-z)<.001?1:Math.ceil(w/.15)
     for(let n=0;n<count;n++){
       const f=(n+.5)/count
-      obstacles.push([x+f*(u-x),0,z+f*(v-z),Math.abs(u-x)/count+.01,H,Math.abs(v-z)/count+.084])
+      obstacles.push([x+f*(u-x),0,z+f*(v-z),Math.abs(u-x)/count+2*Math.abs(nx),H,Math.abs(v-z)/count+2*Math.abs(nz)])
     }
   }
   for(let i=1;i<arc.length;i++)panel(arc[i-1],arc[i])

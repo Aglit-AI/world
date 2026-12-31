@@ -189,7 +189,7 @@ export function apply(data,frame,key,i,j){
       if(blocks.some(q=>Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.t/2))return true
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
-        if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<.035)return true
+        if(Math.abs(X*C-Z*S)<=.55+1e-9&&Math.abs(X*S+Z*C)<=.032)return true
       }
       return !inRoom(x,z)&&inShell(px,pz)
     },

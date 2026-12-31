@@ -164,7 +164,7 @@ function draw({world,local,state,k},ground,{box,quad,tri},store,offset){
   }
   hit(0,0,8.78,8.78,-1,H,0,{footprint:(a,b)=>hypot(...local(a-offset.x,b-offset.z))<=4.39})
   walk.push((x,z)=>hypot(x,z)<=4.39?H:null)
-  for(const t of [0,PI])stairs(t,0,0,toe,4.35,1.8,0,H,3)
+  for(const t of [0,PI])stairs(t,0,0,toe,4.28,1.8,0,H,3)
   path([[-1.23,5],[1.16,5],[1.32,7.8],[-1.09,8.7]])
   for(let i=0;i<34;i++){
     const t=PI*.18+rnd()*PI*.62,r=4.54+rnd()*.51

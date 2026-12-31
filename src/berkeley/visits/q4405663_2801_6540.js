@@ -213,11 +213,12 @@ function library(cx,cz,rim,edges,left,right){
   }
   // One run of actual clear panes through the north wing's street wall.
   // The unmodified parent wall remains the continuous contact at the glass.
+  const courtCenters=[-29,-26.4,-23.8,-18,-15.4,-12.8]
   const windows=[]
   if(facade>=0){
     block(first,-20.5,studyY,northZ,21,clear,.2,null)
     let last=-31
-    for(const x of [-29,-26.4,-23.8,-18,-15.4,-12.8]){
+    for(const x of courtCenters){
       const l=x-.86,r=x+.86
       add((last+l)/2,studyY+clear/2,northZ,l-last,clear,.2,buff)
       add(x,studyY+.48,northZ,1.72,.96,.2,stone)
@@ -854,14 +855,78 @@ function library(cx,cz,rim,edges,left,right){
     return origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
   }
   const paved=(x,z)=>forecourt(x,z)||!!locate(first,x,z)||!!locate(second,x,z)||!!locate(lower,x,z)||(Math.abs(x-sx)<=6&&z>=sz&&z<=sz+1)
+  // Dickson Plaza, Powell_Library,_UCLA_(front_view).jpg and
+  // Powell_Library_overlooking_Janss_Steps,_UCLA.jpg (Commons).
+  // Only the two court wings and the west return visible from Shapiro.
+  // The wall callback decorates the district's existing shell. The west
+  // study edge instead provides its own wall and six clear lower panes.
+  const streetEdges=new Set([...edges,south])
+  rim.forEach(([x,z],i)=>{
+    if(cut(i)||i===facade)return
+    const [u,v]=rim[(i+1)%rim.length]
+    const north=Math.max(z,v)<3&&Math.min(z,v)>=0
+    const west=Math.max(x,u)<-30&&v<z
+    if(north||west)streetEdges.add(i)
+  })
+  function courtWing({i,x,z,u,v,l,box,tri,quad},y,top,study=false){
+    if(l<2.8)return
+    const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx)
+    const at=(s,h,d)=>[x+dx*s+dz*d,y+h,z+dz*s-dx*d]
+    const band=(s,h,w,t,d,col,offset=0)=>box(...at(s,h,offset+d/2),w,t,d,yaw,col)
+    const span=(h,t,d,c)=>band(l/2,h,l,t,d,c)
+    const high=top-y
+    span(1.21,.38,.25,stone)
+    span(5.64,.31,.26,buff)
+    span(8.34,.36,.31,buff)
+    span(high-.51,.34,.3,buff)
+    // Upper lights are backed like the existing portal lights. Keep
+    // them out of the automatic pane cutter and the door registry.
+    const pitch=l/Math.max(1,Math.round(l/3.8))
+    const bays=study?courtCenters.map(a=>a-rim[i][0]):
+      Array.from({length:Math.round(l/pitch)},(_,k)=>(k+.5)*pitch)
+    for(const s of bays){
+      const r=study ? .99 : Math.min(1.08,pitch*.32),spring=high-4.42
+      const foot=8.54,glass='#486070'
+      band(s,(foot+spring)/2,2*r,spring-foot,.21,glass)
+      const arc=(n,R,d)=>at(s+R*Math.cos(n*Math.PI/12),spring+R*Math.sin(n*Math.PI/12),d)
+      for(let j=0;j<12;j++){
+        tri(at(s,spring,.21),arc(j,r,.21),arc(j+1,r,.21),glass)
+        quad(arc(j,r,.27),arc(j+1,r,.27),arc(j+1,r+.175,.27),arc(j,r+.175,.27),j%3?stone:buff)
+        quad(arc(j,r,.21),arc(j+1,r,.21),arc(j+1,r,.27),arc(j,r,.27),oak)
+        quad(arc(j,r+.175,.27),arc(j+1,r+.175,.27),arc(j+1,r+.175,0),arc(j,r+.175,0),terra)
+      }
+      for(const k of sides)band(s+k*(r+.0875),(foot+spring)/2,.175,spring-foot,.27,stone)
+      for(const k of [-1,0,1]){
+        const h=spring-foot+r*(k ? .866 : 1)
+        band(s+k*r*.5,foot+h/2,.056,h,.055,iron,.21)
+      }
+      for(let j=1;j<=4;j++)band(s,foot+(spring-foot)*j/4,2*r,.075,.06,iron,.21)
+      if(!study){
+        band(s,3.81,1.72,2.82,.21,glass)
+        for(const k of [-1,0,1])band(s+k*.815,3.81,.09,2.82,.05,buff,.21)
+      }
+      band(s,2.28,2,.2,.26,buff)
+    }
+    // Stop the horizontal masonry at the actual lower openings.
+    for(const h of [1.84,2.76,3.65,4.54,5.29]){
+      let start=0
+      for(const s of bays){
+        if(s-.86>start)band((start+s-.86)/2,h,s-.86-start,.105,.18,stone)
+        start=s+.86
+      }
+      if(start<l)band((start+l)/2,h,l-start,.105,.18,stone)
+    }
+  }
   return {id,art:relief,door,plans,entryId:id+'-court',approach:14,pitch:-.11,paved,
-    wall(){},roof:powellRoof,tickEntry(X,Z){
+    wall(b,kit){
+      if(!cut(kit.i))courtWing(kit,floor??b.base+1.04,kit.wall)
+    },roof:powellRoof,tickEntry(X,Z){
       move()
       if(!lift||!origin)return
       lift.tick(X-cx,Z-cz,playerHeight(),true)
       const h=lift.surface(lx,lz+1.25)
       if(h!=null){car.top=origin.y+floor+h;car.lo=car.top-.17}
-    },splitContact:cut,streetEdges:new Set([...edges,south]),
+    },splitContact:cut,streetEdges,
     components:[...['stair-rails','frontage-coping','group-screens','rotunda-drums','roof-tiles','finial','gable','stacks']
       .map(key=>({id:id+'/'+key,glass:false,lightSource:false})),{id:'north-glass',glass:true,lightSource:false},...lights.concat(studyLights).map((position,n)=>({
       id:'pendant-'+n,glass:false,lightSource:true,light:{position,kind:'pendant',
@@ -942,7 +1007,8 @@ function library(cx,cz,rim,edges,left,right){
         p.hit=store.add(solid(ox+p.x,oz+p.z,.65,.045,p.a,y,y+2.85,'smooth',{noGrip:true,sweepRadius:2}))
       }
     },
-    drawElevation(b,{i,box,T,parent,top}){
+    drawElevation(b,kit){
+      const {i,box,T,parent,top}=kit
       if(i===south){
         const y=floor??b.base+1.04,h=ground?y+rear(sx,sz):y
         const x1=Math.min(rim[i][0],rim[i+1][0]),x2=Math.max(rim[i][0],rim[i+1][0])
@@ -971,11 +1037,7 @@ function library(cx,cz,rim,edges,left,right){
         panel(west,-31,y+studyY,y+soffit,buff)
         panel(-10,east,y+studyY,y+soffit,buff)
         panel(west,east,y+soffit,top,terra)
-        // Preserve the rhythm of the wing above the six transparent bays.
-        for(const x of [-29,-26.4,-23.8,-18,-15.4,-12.8]){
-          box(cx+x,y+H+5.55,cz+northZ-.16,2.1,5.2,.12,0,'#786556')
-          for(const t of [-1,0,1])box(cx+x+t*.59,y+H+5.55,cz+northZ-.25,.07,5.2,.06,0,gold)
-        }
+        courtWing({...kit,z:cz+northZ-.1,v:cz+northZ-.1},y,top,true)
         return true
       }
       if(!cut(i))return false

@@ -3,6 +3,16 @@ name: world-district
 description: Epicenter Expansion Skill. Improve an existing area in World from images, mapped footprints, grade, architecture and local species. Use for campus, city, road, terrain, landmark, wildlife or Lucas report work around every registered place.
 ---
 
+## Nearby quests and titles
+
+When expanding a playable area, look for a distinctive route, viewpoint or game people can finish there. Put the objective in Journal → Quests only while the player is nearby. Keep unlocked titles available everywhere in Character → Body → Title.
+
+- Register a stable id in `src/areaQuests.js` with an area center and radius in meters. Include the whole playable route, keep unrelated neighborhoods out and give a concrete starting clue. Supply English and Spanish copy. Register the matching short, public title in `src/title-data.js`. Use cosmetic titles for games.
+- Proximity only reveals the quest. Award it from the actual success condition. Check the player’s footing and height on a lookout, use the final solved flag for a dialogue game or check ordered gates from start through finish. Cancel a race on teleport, dismount or abandonment. For competitions explain how to share a result and what beats it.
+- Use a persistent dialogue flag or emit `world:viewpoint` with the registered id at success. Reuse `src/titles.js` for unlocks, saves and equipping. Never grant titles for opening a menu or loading an area. Treat challenge codes as friendly targets, not verified scores.
+- Agles are the World quest and pet currency. Reuse the first-record Journal events. A title alone is a complete area reward. Keep new payouts in the shared Agles rules and never accept a balance from a client.
+- Check an unfinished quest inside and outside its area, a near miss, success, replay, reload and equipping the title away from the area. Verify paired players can see the selected title.
+
 **Route assignments.** Follow [connected building batches](CONNECTED-BATCHES.md). Share research across three to five adjacent sites, preserve local exceptions and verify each property independently.
 
 **First priority for every building — working glass and entrances.** Apply this to new builds, revisits, batch assignments and reviews. For area repairs such as Pyongyang’s Mansudae approach (North Korea), check each building with its original owner. Fix failed sightlines and blocked thresholds before decorative work. Keep required source checks, ownership and QA holds in force.
@@ -16,6 +26,17 @@ Use the [internal building coverage rubric](COVERAGE.md) for every building revi
 **Whole-building coverage (Allen, 2026-12-28).** Build every floor, room and connection, including private, restricted, staff, service, mechanical, basement and roof spaces. Infer missing layouts from the best available evidence. Include them in playable geometry and both maps with normal room names. Keep sources, confidence and real-world access information internal. Never omit, lock, add warnings or show Estimated or Plan Only because a space is private or inferred. Public route checks are a subset of coverage. Recheck earlier public-only passes as partial. Verify gameplay and factual accuracy separately.
 
 # Epicenter Expansion Skill
+
+[Proposed artist-led pilot](ARTIST-PILOT.md) compares coordination costs while preserving the coverage rubric. It is inactive and does not change current assignments.
+
+## Shared water
+
+For new, resumed and delegated work near water, use the [Water object](../../src/berkeley/inlandWater.js) exposed by [World](../../src/berkeley/real.js). Preserve handmade sites and use the same mapped banks or channel sections for rendering, map coverage, terrain and contact. Extend shared coverage through its owner when a site is missing. Avoid duplicate planes, invisible floors and private movement or splash rules.
+
+- Query `G.sys.real.water.at(worldX, worldZ)` in World metres. Convert district coordinates first. A missing column means no registered water here. A column with `depth === null` has unknown depth. `depthAt(x,z)` alone cannot distinguish those cases.
+- Read `surface` and `bottom` as elevations and `depth` as metres down from the surface. Keep `depthSource` values `survey`, `marine-grid`, `inferred` and `missing` distinct. Never label inferred depth as measured or use a marine grid to fill inland gaps.
+- Use `water.contact(x,z,feetY)` for surface effects at the local water height. Reuse the existing wade, swim and dive controls and respect `canSwim`, `canDive` and controller support checks. Water below a bridge must remain accessible while the deck stays dry.
+- On World Dev Solo compare the visible banks and map on arrival and after loading. Check footstep ripples in shallows, swim and dive where allowed, surface and walk out. Where relevant cross the deck and swim below. Record gaps with coordinates, depth source and Dev revision in the existing handoff.
 
 ## Living streets and floor plans at every tier
 
@@ -33,7 +54,7 @@ Save a provisional plan per level in the existing site receipt. Include floor el
 
 **Tiers 2, 1 and 0 target full exterior and interior fidelity.** Detail roofs, elevations, glazing, materials and grounds, every floor, stairs, rooms, furnishings, lighting, service areas and working connections. Keep the exterior rollout moving while the same owner completes interiors. Record evidence per component and floor. Inference fills gaps without upgrading verification. Check wide, reverse, close and inside views, thresholds and stairs in both directions on served Dev.
 
-**Integration is the default.** Save durable progress at assignment, code, registration and gameplay milestones. Record owner, file, build, camera, evidence, remaining work and blockers. Implement authorized changes in the registered project. Route shared edits to the integrator and verify the live caller. Reopen interrupted and unintegrated work with the original artist. A draft or completed chat never closes the task.
+**Integration is the default.** Save durable progress at assignment, code, registration and gameplay milestones. Record owner, file, build, camera, evidence, remaining work and blockers. Integrate supported fixes now in the registered World Dev checkout. Only the assigned writer edits each path. Route shared loaders and other shared edits to the named integrator for application in this task. Verify the served module and active caller. No private patch delivery, separate release paperwork or production deploy. Respect holds and conflicts. Record blockers and evidence privately. Reopen interrupted and unintegrated work with the original artist. A draft or completed chat never closes the task.
 
 **Default expansion priority — visible streets first.** Assign most new work to connected Tier 3, 2 and 1 exteriors around Popular arrivals. Turn around at the spawn, fix the weakest facing block and walk both sides to the next corner and back. Infer floor plans now from window rows, storeys, doors, stairs and landings. Stage detailed interior construction after the exterior pass. Preserve working interiors, mapped openings, glass, collision, lights, terrain and authored detail. Repair regressions immediately. Keep the same owner, building ID, coordinates and evidence for the later interior pass. Whole-building instructions below apply to explicit building assignments and eventual completion. They do not gate an exterior delivery. See [exterior passes](COVERAGE.md#exterior-passes) for evidence and acceptance.
 
@@ -156,9 +177,9 @@ Match delivery to the requested entrance and destination. Document an uninterrup
 
 Reuse the claimed site ID, module, stage and evidence paths. Never rename existing work. For a new visit check the registry and active claims, then reserve src/berkeley/visits/<key>_<x>_<y>.js. Use the verified Wikidata ID in lowercase when it identifies this exact site, otherwise a unique stable lowercase ASCII letter-and-digit key. Use decimal z14 coordinates of the owning tile. Keep the same module across adjacent tiles, floors, passes and revisions. Keep display names, task numbers and build IDs out of source filenames.
 
-In the assigned private folder use the module stem plus a revision, e.g. q114749_9510_6142-r001. Use <stem>-rNNN.stage.patch for a proposed diff, <stem>-rNNN.receipt.json for its evidence and <stem>-rNNN-<build>-<floor>-<pose>-before.png or -after.png for matched views. Use the actual extension and build for each capture. Preserve prior revisions, required map authorship records and assigned outputs. Keep private files out of served source.
+In the assigned private folder use the module stem plus a revision, e.g. q114749_9510_6142-r001. Use <stem>-rNNN.receipt.json for evidence and <stem>-rNNN-<build>-<floor>-<pose>-before.png or -after.png for matched views. Use the actual extension and build for each capture. Preserve prior revisions, required map authorship records and assigned outputs. Keep private files out of served source.
 
-After checking ownership, baseline and the evidence gate above, save the first confirmed renderable correction. If no feature qualifies, save the evidence and gaps instead. Fit a verified piece to the actual site. Record its source, paths, hashes, registration, approach and gaps even if unfinished. Only the assigned integrator writes a shared path, saves dependencies first and connects the caller or generated visitIndex.js last. If blocked, save the reviewable change privately and mark it unintegrated. Record served and walked status separately.
+After checking ownership, baseline and the evidence gate above, save the first confirmed renderable correction. If no feature qualifies, save the evidence and gaps instead. Fit a verified piece to the actual site. Record its source, paths, hashes, registration, approach and gaps even if unfinished. Only the assigned integrator writes a shared path, saves dependencies first and connects the caller or generated visitIndex.js last. If blocked, preserve work, identify the owner and next action and mark the affected path unintegrated. Record served and walked status separately.
 
 ### Artist checks
 

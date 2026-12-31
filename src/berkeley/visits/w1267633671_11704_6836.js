@@ -25,7 +25,7 @@ export const apply=visit({id:'w1267633671',name:'Smith’s Folly',lat:28.5239795
   }
   for(let k=0;k<5;k++)box(x,4.51+k*.064,z,.125+.038*k,.067,.125+.038*k,pale,r)
   const t=r+PI/8,C=cos(t),S=sin(t)
-  entry(g,S*1.47,C*1.47,.92,t)
+  entry(g,S*1.47,C*1.47,.64,t)
   const b=(u,y,v,w,h,d,color)=>box(C*u+S*v,y,C*v-S*u,w,h,d,color,t)
   for(let j=0;j<23;j++){
    const u=(j-11)/11,h=3.13+.83*(1-abs(u)**1.46)**.69+.038*sin(abs(u)*PI*5)

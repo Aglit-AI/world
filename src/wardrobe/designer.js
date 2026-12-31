@@ -1,3 +1,4 @@
+import {shelf} from './studioShelf.js';
 import { cityOutfits, topNames } from './tailoring.js';
 import { destinationOutfits, collectionPicker } from './collections.js';
 import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
@@ -286,7 +287,7 @@ function randomLook(gender,previous) {
 }
 
 export const gladeClub=()=>({...styleLook(styles[0]),gender:'any'});
-export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
+export function designer(parent, changeBase, tryOn, mirror=false, onBack=null, profileFields=null, earned=()=>({}), closetOwner=null) {
   let gender='male', inspect=false, pending=0;
   function frame(){
     return look?.frame||(look?.gender!=='any'&&look?.gender)||(bases.female.includes(hero)?'female':'male');
@@ -310,6 +311,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     male:'M15 14a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0M13.4 10.1 21 2.5M15 2.5h6v6',
     female:'M18 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12 14v8m-4-4h8',
     any:'M12 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M7.5 16.5V22m-3-2.8h6M18 10a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M16.7 6.8 21.5 2m-4.5 0h4.5v4.5',
+    Profile:'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21v-2a8 6 0 0 1 16 0v2Z',
     Eyes:'M2 12Q12 -2 22 12Q12 26 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
     Face:'M12 3C6 3 4 7 5 13s5 8 7 8 6-2 7-8S18 3 12 3ZM9 11v1m6-1v1m-5 4q2 1 4 0',
     Body:'M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 9l-5 2v5l3-2 1 7h8l1-7 3 2v-5l-5-2q-3 3-6 0Z',
@@ -366,7 +368,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
   const undo=button(header,'Undo'),redo=button(header,'Redo'),shuffle=button(header,'Randomize',t('designer.message.shuffle', 'Randomize appearance'));
   const nav=element(deck,'nav','studio-tabs');
   nav.setAttribute('aria-label',t('designer.message.features', 'Character features'));
-  const tabs=['Face','Eyes','Body','Hair','Outfit','Accessories'].map(name=>{
+  const tabs=[...(profileFields ? ['Profile'] : []),'Face','Eyes','Body','Hair','Outfit','Accessories'].map(name=>{
     const b=button(nav,name);b.dataset.tab=name;return b;
   });
   const fields=element(deck,'div','look-fields');
@@ -425,20 +427,34 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
   }
   edit.onclick=()=>{
     if(closing){closing.cancel();closing=null;deck.hidden=true;deck.inert=false;}
-    tab='Face';render();back.focus({preventScroll:true});
+    tab=profileFields ? 'Profile' : 'Outfit';render();back.focus({preventScroll:true});
   };
   back.onclick=()=>onBack ? onBack() : dismiss(true);
   window.addEventListener('keydown',e=>{
-    if(!tab||root.hidden)return;
+    if(!tab||root.hidden||e.target?.closest?.('dialog,input,select'))return;
     if(e.key==='Escape') { if(onBack)onBack();else dismiss(true); }
     else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z') {
       if(e.shiftKey)redo.click();else undo.click();
     }else return;
     e.preventDefault();e.stopPropagation();
   },true);
-  function update(change, replace = false, source = null) {
-    const base = replace ? {} : look.design ? features(look) : look;
-    look = cleanLook(hero, { ...base, ...change, gender });
+  function update(change, replace = false, source = null, fullSet = false) {
+    // A packed design owns its clothes, hair and eye colors. Keep the
+    // design when editing measurements and require a deliberate outfit switch.
+    const base = replace ? {} : look;
+    if(!replace && look.design){
+      const merged=features({...look,...change});
+      if(Object.keys(change).some(k=>!(k in merged)&&!(k in features(look)))){
+        sync();
+        designHint.hidden=false;
+        designHint.scrollIntoView({block:'nearest'});
+        return;
+      }
+    }
+    // A full set carries its own editor mode. Layer edits keep the current one.
+    // Keep the hero ID unchanged so the active journey and rig remain intact.
+    look = cleanLook(hero, fullSet ? change : { ...base, ...change, gender });
+    if(fullSet)gender=look.gender||look.frame||(bases.female.includes(hero)?'female':'male');
     if(current && hero===current.hero && current.gender===gender && lookKey(current.look)===lookKey(look))return;
     if(current && (!source||scrub!==source)){
       previous.push(current);
@@ -505,10 +521,19 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       show();
     };
     input.onchange=()=>{scrub=null;};
+    if(key!=='turn')input.refreshValue=()=>{input.value=look[key]||100;show()};
     row(title).append(input,value); show();
   }
-  let syncCollection;
+  const designHint=document.createElement('p');
+  designHint.hidden=true;
+  designHint.setAttribute('role','status');
+  designHint.textContent=locale.startsWith('es')?'Este diseño es de una sola pieza. Elige un conjunto en Ropa para editar prendas.':'This design is one piece. Choose a starter in Outfit to edit individual items.';
+  const closet={closetOwner,page:0,mix:{cut:true,color:true,extras:true}};
+  let syncShelf,syncCollection;
   function sync() {
+    designHint.hidden=true;
+    for(const input of fields.querySelectorAll('input[data-range]'))input.refreshValue?.();
+    syncShelf?.();
     syncCollection?.(look);
     const skirt=wearsSkirt(look.lower,look.coat,frame()==='female');
     for(const el of fields.querySelectorAll('[data-key="hem"],[data-range="flare"],[data-key="legwear"]')){
@@ -521,8 +546,9 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     }
   }
   function render() {
-    syncCollection=null;
+    syncShelf=syncCollection=null;
     fields.replaceChildren();controls.replaceChildren();
+    fields.scrollTop = 0;
     modes.value=gender;
     modes.title=modes.selectedOptions[0]?.text||'';
     symbol.setAttribute('d',icons[gender]);
@@ -532,7 +558,9 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     heading.textContent=tab ? labelFor(tab) : '';
     for(const b of tabs)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
     if (!tab) return;
-    if (tab === 'Face') {
+    fields.append(designHint);
+    if (tab === 'Profile') fields.append(profileFields());
+    else if (tab === 'Face') {
       select('Face shape', 'jaw', Object.fromEntries(Object.keys(FACES).map(k => [k,cap(k)])));
       colors('Skin', 'skin', Object.keys(SKIN), SKIN);
       select('Complexion','detail',DETAILS);
@@ -624,6 +652,11 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       select('Fringe','fringe',FRINGES);
       colors('Hair color','hair',hair);
     } else if(tab==='Outfit') {
+      syncShelf=shelf(fields,hero,()=>look,(next,fullSet)=>update(next,true,null,fullSet),earned(),closet);
+      const advanced=document.createElement('details');advanced.className='set-advanced';
+      const more=element(advanced,'summary','');
+      more.textContent=locale.startsWith('es')?'Sastrería y colecciones regionales':'Tailoring and regional collections';
+      fields.append(advanced);
       const outfits = document.createElement('select');
       outfits.setAttribute('aria-label',labelFor('Outfit'));
       outfits.add(new Option(t('designer.message.chooseSet', 'Choose a set…'),''));
@@ -655,6 +688,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       colors('Fabric','main',fabric); colors('Trim','trim',trim); colors('Bottoms','legs',fabric);
       colors('Lining','accent',trim); colors('Footwear','shoes',hair);
       colors('Cape','scarf',fabric);
+      while(advanced.nextSibling)advanced.append(advanced.nextSibling);
     } else {
       select('Headwear','hat',EXTRAS.hat);
       select('Face accessory','face',EXTRAS.face);
@@ -702,6 +736,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     flush() { if(pending){cancelAnimationFrame(pending); pending=0; if(hero&&look)tryOn(hero,look);} },
     get dirty() { return dirty; },
     get angle() { return turn * Math.PI / 180; },
+    get bootDetail(){return tab==='Outfit' && closet.page===0 && closet.slot==='boot';},
     get inspection(){return tab==='Body'&&inspect;},
     get editing(){return !!tab;},
     get closeUp() { return tab === 'Face' || tab === 'Eyes' || tab === 'Hair'; },

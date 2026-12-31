@@ -1,3 +1,4 @@
+import { validPlayerName } from '../src/net/playerHandle.js';
 import { atWaypoint } from '../src/worlds/dwamptopia/equipment/loadout.js';
 import { installEdits, editsWelcome } from './edits.mjs';
 // World server — rooms.mjs
@@ -9,7 +10,7 @@ import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
 import { C, data, enemyDef, enemyStats, CHAIN_MAX, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
-import { PUBLIC_CHANNELS, readChannel, atWorldLimit, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
+import { PUBLIC_CHANNELS, readChannel, atWorldLimit, reportsEnough, foldName, freeBase } from './worlds.mjs';
 import { netKey } from './addr.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { mention } from '../src/net/mention.js';
@@ -204,7 +205,7 @@ class Room {
     p.known.clear(); p.sent.clear(); p.fix.clear();
     this.tell(p, { t: 'welcome', capacity:this.players.length, version: p.link.hub.opts.version, globalChat: false, canTalk: canChat(p.link), directChat: true, canBroadcast: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: (this.grid?[p]:[...this.seated()]).map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
-      globe: !!this.globe, world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
+      glade:!!this.globe, globe: !!this.globe, world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (this.globe) return;
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
     playWelcome(this, p);
@@ -645,7 +646,9 @@ function inSight(a, b, radius = NET.SEE_PLAYER) {
   const east = Math.min(dl, 360 - dl) * 111320 * Math.cos((a.lat + b.lat) * Math.PI / 360);
   return north * north + east * east <= radius * radius;
 }
-const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party','travel']);
+import {gladeRelay} from '../src/berkeley/gladeRelay.js';
+SAY.glade=gladeRelay(Bucket,inSight);
+const globeMessages = new Set(['glade','leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party','travel','fit']);
 const channelKey = (channel, globe) => globe ? 'earth:' + channel : channel;
 SAY.party = partyMessage;
 
@@ -1410,6 +1413,11 @@ class Link {
       if (m.v !== PROTOCOL) { this.no('version', 'This page is from another version of the game. Reload it.'); return; }
     } else if (!this.player) { if (m.t === 'leave') this.peer.close(1000); else bad(this, 'not in a room'); return; }
     if (this.room?.globe && !globeMessages.has(m.t)) return;
+    // Earth shares wardrobe looks only. Keep the normal fit validation and rate limit.
+    if (this.room?.globe && m.t === 'fit') {
+      if (m.l === undefined) return;
+      m = { t: 'fit', l: m.l };
+    }
     this.room && (this.room.now = now);
     if (this.room && m.t !== 'ping' && m.t !== 'prof') this.room.busyAt = now;     // a page that only stays open does nothing
     fn(this, this.player, this.room, m, now);
@@ -1464,7 +1472,7 @@ export class Hub {
   }
   publicName(link, raw, except) {
     const profile = link.account && this.opts.profileOf?.(link.account);
-    const main = profile?.main || safeName(cleanText(raw, NET.NAME_MAX)) || 'Warden';
+    const main = profile?.main || (validPlayerName(raw) ? raw : 'Warden');
     const taken = key => this.handles.has(key) && this.handles.get(key)!==except;
     // Standalone rooms may have a transport identity for chat without
     // a saved World profile. Only a profile provider can issue reserved

@@ -223,13 +223,14 @@ function temple(world,local,yaw){
   }
   for(let n=0;n<programs.length;n++){
     const [level,left,right]=programs[n],y=(n-1)*rise,roof=level==='RF'
-    const plan={building:id,id:level,floorLabel:level,y,revision:3,estimated:true,
+    const plan={building:id,id:level,floorLabel:level,y,revision:4,estimated:true,
       source:'https://www.ctworld.org.tw/108/pugao1/intro01.htm',
       rooms:[],features:[],footprints:[],doors:[],windows:[],furniture:[]}
     plans.push(plan)
     const room=(key,title,x,z,w,d,kind='hall')=>plan.rooms.push({id:key,name:title,x,z,w,d,kind})
-    room('west',left,-34,-28,28,24)
-    room('east',right,6,-28,29,24)
+    room('west',left,-34,-29,28,25)
+    if(n===1)room('entry','門廳',22,-4,4,4+entryZ)
+    room('east',right,6,-29,29,25)
     room('stair','樓梯',-2,back,4,depth,'stairs')
     room('landing','走廊',-6,-17,12,13)
     room('rear-west','西側廊',-34.5,-37,15.6,8)

@@ -414,7 +414,7 @@ export function apply(data,frame,key,i,j){
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
         const along=X*C-Z*S,across=Math.abs(X*S+Z*C)
-        if(Math.abs(along)<.55&&across<.032||Math.abs(along+q.k*.4)<.0175&&across<.0765)return true
+        if(Math.abs(along)<=.55+1e-9&&across<.032||Math.abs(along+q.k*.4)<.0175&&across<.0765)return true
       }
       if(apron(x,z)||gates.some(g=>Math.abs(x-g.x)<1.06&&Math.abs(z-g.z)<.02))return false
       return !inRoom(x,z)&&inShell(px,pz)

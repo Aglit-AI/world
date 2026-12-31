@@ -34,14 +34,14 @@ function screen(b,k){
   const n=Math.ceil(l/.78),step=l/n
   for(let j=0;j<n;j++){
     const left=j*step,right=left+step,at=(left+right)/2
-    const fold=(bottom,upper)=>{
-      const a=p(left,upper,.29),c=p(at,upper,.46),e=p(right,upper,.29)
-      const f=p(left,bottom,.29),g=p(at,bottom,.46),h=p(right,bottom,.29)
+    const fold=(bottom,upper,depth=.29)=>{
+      const a=p(left,upper,depth),c=p(at,upper,.46),e=p(right,upper,depth)
+      const f=p(left,bottom,depth),g=p(at,bottom,.46),h=p(right,bottom,depth)
       k.quad(a,c,g,f,face)
       k.quad(c,e,h,g,j%3===0?'#bd8598':'#c692a4')
     }
     if(front&&j>=n*.865&&j<n-1){
-      for(const [a,b] of [[0,.35],[.54,.61],[.75,1]])fold(sill+a*rise,sill+b*rise)
+      for(const [a,b] of [[0,.35],[.54,.61],[.75,1]])fold(sill+a*rise,sill+b*rise,a===.54 ? .276 : .29)
     }else fold(sill,top)
   }
   if(!front)return

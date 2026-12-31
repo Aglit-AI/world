@@ -295,7 +295,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
     }
   }
   for(let i=0;i<10;i++)block((i-4.5)*.805,H+5.901,0,.79,.309,4.87,pick())
-  block(0,H+5.637,0,8.03,.199,4.691,light)
+  block(0,H+5.642,0,8.03,.209,4.691,light)
   hit(0,0,7.63,4.5,H+3.301,H+6.07)
   // The lower perimeter wall turns to the southeast along the causeway junction.
   for(let j=0;j<9;j++){

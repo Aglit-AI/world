@@ -368,7 +368,7 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
       hit(x+2.526,D-.49,3,.61,y+.42,y+1.43)
     }else plant(r-.61,v,H,1.37)
     stairs(0,x,0,toe,D,design===1?bay-.08:2.5,ground(...world(x,toe))-Y,H,Math.round(H/.18))
-    path([[x-1.19,toe],[x+1.19,toe],[x+1.02,toe+4],[x-1.02,toe+4]])
+    path([[x-1.19,toe],[x+1.19,toe],[x+1.02,toe+3.97],[x-1.02,toe+3.97]])
   }
   path([[-W-2,toe+3.97],[W+2,toe+3.97],[W+2,toe+5.83],[-W-2,toe+5.83]])
   for(const s of sides){

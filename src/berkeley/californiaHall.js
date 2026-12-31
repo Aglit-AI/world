@@ -376,8 +376,8 @@ export function californiaHall(host,city,offset,store,ground){
       pane(0,1.69,1.06,1.86,glass)
       pane(0,.385,half,.77,trim)
       pane(0,2.68,half,.2,trim)
-      for(const j of sides)pane(j*.524,1.67,.072,1.92,trim)
-      pane(0,1.96,half,.062,trim)
+      for(const j of sides)pane(j*.524,1.675,.072,1.81,trim)
+      pane(0,1.96,.976,.062,trim)
       const w=side?.084:half,d=side?half:.084
       const leaf={p,k,node,w,d}
       place(leaf,0)

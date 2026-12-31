@@ -41,13 +41,16 @@ function waterKind(x, z, depth, kind) {
   const b = biomeAt(x, z);
   return b === 'marsh' ? 'fen' : b === 'badlands' ? 'hot' : b === 'peak' || b === 'crown' ? 'ice' : b === 'highlands' ? 'stream' : 'lake';
 }
-// M Dock is tidal. The ordinary mapped polygon cast mask reports 'lake'
-// even for bay water. Only classify a float already admitted by that mask.
-function atMDock(x, z) {
+// M Dock remains tidal when only the legacy cast mask is loaded.
+// Limit the Bay name to mapped marine water along the Berkeley waterfront.
+function shoreName(x,z,kind) {
+  if (!G.sys.real || (kind !== 'lake' && kind !== 'sea')) return '';
   const [lat, lon] = G.sys.real.visitorCoords(x, z);
-  return ((lat - 37.8642526) * 111200) ** 2 + ((lon + 122.315544) * 88000) ** 2 <= 45 ** 2;
+  if (((lat - 37.8642526) * 111200) ** 2 + ((lon + 122.315544) * 88000) ** 2 <= 45 ** 2) return 'Berkeley Marina';
+  if (kind === 'sea' && lat >= 37.843 && lat <= 37.884 && lon >= -122.34 && lon <= -122.295) return 'San Francisco Bay';
+  return kind === 'sea' ? t('fish.coastal', 'Coastal waters') : '';
 }
-const _spot = { x: 0, y: 0, z: 0, depth: 0, kind: '', marina: false };
+const _spot = { x: 0, y: 0, z: 0, depth: 0, kind: '', shore: '' };
 /** The cast spot in front of the hero, or null when there is no water there. */
 function castSpot() {
   const P = G.player, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
@@ -57,7 +60,7 @@ function castSpot() {
   // A narrow creek can fall entirely between the usual four cast distances.
   for (const d of G.sys.real ? RIVER_CASTS : NORMAL_CASTS) {
     const x = P.pos.x + s * d, z = P.pos.z + c * d, w = waterAt(x, z);
-    if (w && w.depth > 0.5) {
+    if (w && (w.castable || w.depth > 0.5)) {
       // A mapped waterway can be in range through dry spectator seating.
       // Only inspect the actual seat or supporting tread, once per valid cast.
       if (G.sys.real) {
@@ -71,8 +74,8 @@ function castSpot() {
           if (dry) return null;
         }
       }
-      _spot.marina = !!G.sys.real && w.kind === 'lake' && atMDock(x, z);
-      _spot.kind = _spot.marina ? 'sea' : waterKind(x, z, w.depth, w.kind);
+      _spot.shore = shoreName(x, z, w.kind);
+      _spot.kind = _spot.shore ? 'sea' : waterKind(x, z, w.depth, w.kind);
       _spot.x = x; _spot.z = z; _spot.y = w.y; _spot.depth = w.depth; return _spot;
     }
   }
@@ -249,14 +252,15 @@ function caught() {
   e.n++; const best = S.size > e.best; if (best) e.best = S.size;
   grant('item:' + f.id, 1, 'fishing');
   puff('splash', P.pos.x + Math.sin(P.yaw) * 1.2, S.y, P.pos.z + Math.cos(P.yaw) * 1.2, 14, 1.1);
-  if (first) emit('journal:recorded', { tab: 'animals', name: f.name });
-  else sound('item', P.pos.x, P.pos.z, 0.6);
+  if (!first) sound('item', P.pos.x, P.pos.z, 0.6);
   stop(null); holdUp(f.id, S.size);
   const values = { name: display.name, size: S.size };
   const message = first ? t('fish.first', '{name}, {size} cm · Recorded in Animals', values)
     : best ? t('fish.best', '{name}, {size} cm. Your biggest yet.', values)
     : t('fish.caught', '{name}, {size} cm.', values);
-  emit('toast', { text: message, kind: 'good', record: { id:f.id, kind:'fish', name:f.name } });
+  const record={id:f.id,kind:'fish',name:f.name};
+  if(first)emit('journal:recorded',{tab:'animals',id:f.id,name:f.name,record,message});
+  else emit('toast',{text:message,kind:'good',record});
   emit('fish:caught', { id: f.id, size: S.size, first, method:S.trap?'net':'rod' });
   emit('save:request', {});
 }
@@ -336,7 +340,7 @@ export function input(dt) {
     Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6 && q.prompt === 'Examine');
   const sp = G.mode === 'play' && !full && !guest ? castSpot() : null;
   post.enabled=!!sp; post.prompt=sp && FISH_BY_ID.fish_crayfish.water.includes(sp.kind) ? 'Fish or crab' : 'Cast a line';
-  if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = sp.marina ? 'Berkeley Marina' : waters[sp.kind]; }
+  if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = sp.shore || waters[sp.kind]; }
 }
 
 /** For checks from the console. */

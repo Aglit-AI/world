@@ -149,6 +149,37 @@ export function animalSculpt(row,tri,compact=false){
    const wing=wingChord(fam,order,traits);
    const scarlet=name==='Ara macao';
    scale=scarlet?.34:wing*(water?1.22:swift?.74:.96);
+   if(owl){
+     const snow=/^(Bubo scandiacus|Nyctea scandiaca)$/.test(name);
+     const barn=fam==='Tytonidae',tuft=!snow&&/^(Bubo|Asio|Otus|Megascops|Ketupa)$/.test(gen);
+     const disk=snow?0xffffff:barn?0xfff3d9:breast;
+     const ink=snow?0x515963:0x392e28;
+     const radius=barn?.323:snow?.342:.28+.055*rnd();
+     const faceY=1.09,iris=barn||gen==='Strix'?0x46322a:tuft?0xffa32e:0xffd52c;
+     solid(-.19,.31,0,.36,.071,.145,back,.83);
+     solid(0,.59,0,.354,.528,snow?.38:.33,breast,0,10,8);
+     solid(.046,faceY,0,.308,radius*.92,radius*1.11,head,0,12,8);
+     for(const s of sides){
+       if(tuft)tube([.09,1.27,.19*s],[.034,1.47,.32*s],.084,0,back);
+       solid(.29,faceY,.133*s,.099,.213,.177,disk,barn?-.18:0,10,6);
+       solid(.383,1.107,.128*s,.024,.087,.087,ink);
+       solid(.4,1.107,.128*s,.02,.071,.071,iris);
+       solid(.416,1.107,.128*s,.014,.043,.043,black);
+       if(!compact)solid(.429,1.127,.115*s,.006,.011,.011,0xffffff);
+       solid(-.081,.574,.302*s,.209,.421,.105,back,-.34,10,6);
+       for(let i=0;i<(compact?3:6);i++){
+         const t=i*.11-.25;
+         solid(-.08+t*.35,.574+t,s*(.405-.27*t*t),.093,.014,.012,ink,-.23);
+         const y=.34+i*.096;
+         if(!snow||i%2===0)solid(.354*Math.sqrt(1-((y-.59)/.528)**2-.15),y,.13*s,.02,.014,.067,ink);
+       }
+       solid(.04,.146,.119*s,.1,.14,.094,breast);
+       for(const d of [-1,0,1])tube([.067,.065,.119*s],[.19,.002,.119*s+d*.054],.03,.006,black);
+     }
+     tube([.379,1.056,0],[.444,1.008,0],.049,.029,bill);
+     tube([.444,1.008,0],[.414,.943,0],.03,0,bill);
+     return 'owl';
+   }
    const toucan=fam==='Ramphastidae',hornbill=fam==='Bucerotidae',spoon=gen==='Platalea';
    const billLength=toucan?.58:hornbill?.49:pelican?.68:wader?.395:hummer?.36:shore?.261:finch?.099:.18;
    const tail=scarlet?1.31:traits.tail?traits.tail*.001/scale:(parrot?.69:swift?.34:.54)*(.85+.3*rnd());

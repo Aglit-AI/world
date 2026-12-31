@@ -57,7 +57,7 @@ export function apply(data,frame,key,i,j){
   const [{b,rim}]=candidates
   if(!rim.some((p,i)=>Math.min(p[1],rim[(i+1)%rim.length][1])> -1.6))return
   const art=museum(world,local,rim)
-  Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:15.65,
+  Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:15.76,
     levels:4,shape:'flat',pitched:false,unknown:false,colour:stone,tile:'#858887',fittings:[]})
   if(data.mask){
     const previous=data.mask.paving

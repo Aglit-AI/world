@@ -203,6 +203,7 @@ export function baywalk({id,x,z,work},ground,{parent},store,offset){
               [h-.221,i*.237,.229,.182,.186],[h-.089,i*.229,.241,.14,.143],
               [h-.028,i*.224,.244,.085,.088],[h,i*.221,.246,.009,.009]],-i*.974,true);
       }
+      contact(0,0,.96,.86,3.099);
       block(0,.106,.601,.449,.091,.019,shadow);
       for(let i=0;i<3;i++)block(0,.131-i*.024,.612,.304-i*.048,.009,.005,stone);
       break;
@@ -231,6 +232,8 @@ export function baywalk({id,x,z,work},ground,{parent},store,offset){
                 [i*.826,.974,k*.218],[i*.902,.94,k*.124]],.025,light);
         }
         dot(i*.931,.814,0,.211,.097,.319,dark);
+        contact(i*.947,0,.358,.43,.921,0,.717);
+        post(i*.966,0,.135,1.279,1.059);
         dot(i*.942,.86,0,.192,.061,.306,light);
         dot(i*.946,.453,0,.105,.164,.125,bronze);
         for(const k of sides)for(let j=0;j<4;j++){

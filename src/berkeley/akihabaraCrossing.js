@@ -176,10 +176,13 @@ function northLanding({x,z,u,v,half,landing},ground,quad){
           at(b,row(r,j+1),.10),at(a,row(l,j+1),.10),shades[tone]);
       }
       // Flush stone kerb with a clear 2.4 m warning pad at the crossing.
-      if(b<=-1.2||a>=1.2){
-        quad(at(a,.035,.10),at(b,.035,.10),at(b,.74,.10),at(a,.74,.10),'#cdc5b7');
-        quad(at(a,.035,0),at(b,.035,0),at(b,.035,.10),at(a,.035,.10),'#837e78');
+      function kerb(left,right){
+        if(right<=left)return;
+        quad(at(left,.035,.10),at(right,.035,.10),at(right,.74,.10),at(left,.74,.10),'#cdc5b7');
+        quad(at(left,.035,0),at(right,.035,0),at(right,.035,.10),at(left,.035,.10),'#837e78');
       }
+      kerb(a,Math.min(-1.2,b));
+      kerb(Math.max(1.2,a),b);
       quad(at(a,edge(l),.10),at(b,edge(r),.10),at(b,edge(r),0),at(a,edge(l),0),'#928b82');
     }
   }

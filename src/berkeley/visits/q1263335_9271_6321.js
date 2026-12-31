@@ -154,6 +154,7 @@ export function apply(data,frame,key,i,j){
         if(feet< -1.8)return floor-3.5
         if(feet>3.7&&z>=-53.04)return floor+5.75
       }
+      if(x>=topX&&x<13.04&&Math.abs(z-stairZ)<=1.56)return floor+5.75
       if(z< -53.1&&z> -55.98&&x>1.54&&x<13.04)
         return floor+rise*Math.max(0,Math.min(treads,1+Math.floor((x-stairX)/run)))
       if(p)return floor+p.y

@@ -8,7 +8,8 @@ const levels=[["PT",0,[[-6.03,-4.55,11.86,4.55,"Pasticceria"],[-6.03,-8.88,11.86
 const flights=[[0,1,-3.37,-7.28,6.67],[1,2,-3.37,-7.28,6.67]]
 const outline=site.anchors.map(([x,z])=>[c*(x+24.775)+s*(z-251.865),c*(z-251.865)-s*(x+24.775)])
 const walls=[[-0.47,-10.65,0.17,3.54],[-5.51,-8.88,2.08,0.19],[-0.61,-8.88,3.5,0.19],[4.93,-8.88,2.4,0.19],[6.26,-11.95,0.19,2.38],[-2.48,-27.43,0.18,4.16],[-2.48,-25.36,4,0.18],[2.21,-25.36,1.84,0.17],[-7.83,-25.36,2,0.18]]
-const shell=[]
+const gateCenter=outline[0][0]-6.11
+const shell=[-1,1].map(side=>[gateCenter+side*1.08,-.62,.18,1.14])
 outline.forEach(([x,z],i)=>{
   const [u,v]=outline[(i+1)%outline.length],n=Math.ceil(Math.hypot(u-x,v-z)/.55)
   for(let j=0;j<n;j++){

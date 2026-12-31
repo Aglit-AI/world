@@ -23,7 +23,9 @@ const metal=0x363b39;
 // over the adjoining hillside. Mesh and walking probes read this grid.
 function moffittGrade(x,z,height){
   const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c;
-  const t=Math.max(0,(-3-u)/8,(u-15.6)/14,(-3.5-v)/5,(v-5.7)/15);
+  const t=Math.min(
+    Math.max(0,(-3-u)/8,(u-15.6)/14,(-3.5-v)/5,(v-5.7)/15),
+    Math.max(0,(-10.6-u)/5,(u+2)/4,(.4-v)/3,(v-5.6)/6));
   if(t>=1)return height;
   // Unmodified survey at FSM centre, in metres relative to Berkeley.
   return T.MathUtils.lerp(-17.913,height,t*t*(3-2*t));
@@ -220,6 +222,38 @@ function installMoffitt(b,parent,ground,contact,signs){
     deck(main,1.3,7.5,2.6,landing,.17);
     deck(east+4,-28,8,30,floor+rise,.18);
     deck(54.95,terrace,3.5,3,floor+rise,.15,delta);
+  }
+  // FSM south patio, west of the lower doorway. Rise, paving and furniture
+  // are estimates. Keep the centre approach clear of the three broad steps.
+  function patio(x,z,w,d,base,h,tint,solid=true){
+    fixed.push([x,base+h/2,z,w,h,d,tint]);
+    if(contact&&solid){
+      const [px,pz]=at(x,z);
+      const q=contact(px,pz,w,d,angle,floor+base,floor+base+h);
+      q.kind='roof';
+    }
+  }
+  const paving=0xcac4b6,seat=0x996542;
+  patio(-6.6,3,8,5.2,-.15,.60,0xa39c8f);
+  for(let i=0;i<8;i++)for(let j=0;j<5;j++)
+    patio(-10.1+i,.92+j*1.04,.985,1.025,.438,.015,[paving,0xc4bdad,0xd1cabc][(i+2*j)%3],false);
+  for(let i=0;i<2;i++){
+    const x=-2.4+.4*i,top=.30-.15*i;
+    patio(x,3,.4,5.2,-.06,top+.06,paving);
+    patio(x+.16,3,.06,5.18,top,.003,0xe4decf,false);
+  }
+  for(const [x,z,w,d] of [[-10.47,3,.26,5.2],[-6.5,5.47,7.7,.26]]){
+    patio(x,z,w,d,.45,.39,0xaca599);
+    patio(x,z,w+.06,d+.06,.84,.07,paving);
+  }
+  for(const x of [-8.75,-5.35]){
+    patio(x,3,.16,.16,.45,.70,metal);
+    patio(x,3,1.42,.78,1.15,.055,seat);
+    for(const side of [-1,1]){
+      const z=3+side*.88;
+      for(const dx of [-.53,.53])patio(x+dx,z,.07,.34,.45,.39,metal);
+      patio(x,z,1.46,.4,.84,.065,seat);
+    }
   }
   render(root,fixed,paint);
   live.set(primary,{pairs,contacts,stamp:0});

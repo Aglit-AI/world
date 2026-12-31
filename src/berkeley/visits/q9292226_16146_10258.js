@@ -953,6 +953,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       part(root,fx,fh+.05,fz,.54,.1,.54,frame)
       part(root,fx,fh+1.66,fz,.047,3.32,.047,steel)
       fixed(fx,fz,.54,.54,fh,fh+3.32)
+      fixed(fx-.295,fz,.59,.144,fh+1.26,fh+3.31)
       const clothFace=lettering([['O',.15,118],['p',.36,118],['e',.59,118],['n',.82,118]],'#307cac','#fada5b',true)
       for(const k of sides){
         const flag=keep(new T.PlaneGeometry(.59,2.05,6,14))

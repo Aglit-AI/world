@@ -542,7 +542,7 @@ function visit(world,local,outline,front,cuts){
       const crown=[],ceiling=own(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}))
       const verts=[],colors=[]
       function facet(list,a,b,c,d,col){
-        for(const p of [a,b,c,a,c,d]){
+        for(const p of (a.every((v,i)=>v===b[i])?[a,c,d]:[a,b,c,a,c,d])){
           list.push(...p)
           if(col)colors.push(col.r,col.g,col.b)
         }

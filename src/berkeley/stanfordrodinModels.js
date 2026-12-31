@@ -18,7 +18,7 @@ export function stanfordrodin({id,x,z,work},ground,{parent},store,offset){
       block(0,.44+j*.765,-.293,6.36,.012,.013,'#ab987c')
       for(const a of [-2.18,0,2.18])block(a+(j%2?.3:0),.06+j*.765,-.293,.01,.75,.014,'#b39f81')
     }
-    block(2.21,1.29,-.26,.24,.42,.046,iron)
+    block(2.21,1.29,-.274,.24,.42,.074,iron)
     for(let j=0;j<8;j++)block(2.21,1.45-.043*j,-.235,j%3?.169:.13,.012,.004,rim)
   }
   block(0,-.19,.08,4.22,.58,1.19,'#ad9d85')

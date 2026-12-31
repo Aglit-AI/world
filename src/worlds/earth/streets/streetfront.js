@@ -1,3 +1,5 @@
+import {stockForm} from '../regions/stockForms.js';
+import {regionalTrim} from './regionalTrim.js';
 import * as T from 'three';
 import {preserved} from '../../../berkeley/handmade.js';
 import {strips} from '../architecture/glassOpenings.js';
@@ -125,13 +127,19 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   // Choose a clear central bay facing the path, never a party wall.
   // A guessed entrance stays separate from the mapped entrance record.
   let inferredEntry=false;
-  if(hasEntry&&ordinary&&b.inferEntry&&b.outerEdge&&b.front.i===b.edgeIndex&&
-     !b.doors.length&&doorAt==null&&l>=5.6&&step>=2.55&&sharedTop==null){
-    const j=Math.floor(cols/2),t=step*(j+.5);
-    const a=x+dx*t,c=z+dz*t,g=ground(a,c);
-    if(t>=2.1&&l-t>=2.1&&base+floor-g>=2.85&&
-       [-1,0,1].every(v=>Math.abs(ground(a+nx*1.1+dx*v,c+nz*1.1+dz*v)-g)<.19)){
+  if(hasEntry&&ordinary&&b.inferEntry&&b.outerEdge&&b.front?.i===b.edgeIndex&&
+     !b.doors.length&&doorAt==null&&!b.mappedEntry&&step>=2.4&&sharedTop==null){
+    // Match the existing 2.25 m door head plus clearance for the hood.
+    // Try the central bay first, then its neighbours if the pavement slopes.
+    const middle=Math.floor(cols/2);
+    for(let n=0;n<3;n++){
+      const j=middle+(n===0?0:n===1?-1:1);
+      if(j<0||j>=cols)continue;
+      const t=step*(j+.5),a=x+dx*t,c=z+dz*t,g=ground(a,c);
+      if(Math.min(t,l-t)<1.2||base+floor-g<2.5)continue;
+      if(![-1,0,1].every(v=>Math.abs(ground(a+nx*1.1+dx*v,c+nz*1.1+dz*v)-g)<.19))continue;
       doorIndex=j;doorAt=t;inferredEntry=true;
+      break;
     }
   }
   // Closed leaf on an anonymous street elevation. Keep it out of the
@@ -153,7 +161,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       lobby&&!cottage&&!warehouse&&(modern||multi||b.kind==='office'||b.kind==='retail'));
   let panes,streetDoor;
   // A district estimate can tint existing joinery and render. Keep the
-  // exact original glazing, holes, trim dimensions and door registration.
+  // exact original glazing, holes and door registration.
   const cladding=localFrame?(localPaint?.cladding??15):brick||terraceRow?12:timber?13:panel?14:stucco?15:14;
   const trim=localPaint?.trim?localPaint.trim:terraceSash?['#f5efdd','#e3decf','#d7d3c6','#f2e7ce'][(seed>>>8)&3]:
     plasterFront?'#f0e9db':brick||stucco||classical?paper:slate;
@@ -184,6 +192,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const cornice=terraceSash||plasterFront;
   // Reuse both cap pieces. Keep the clear bays and all entrance hardware.
   const jp=localPaint?.japan,north=localPaint?.northLane;
+  const detail=stockSkin&&local&&treatment&&
+    !context.nearbyHandmade&&!b.plan&&!b.claimed&&!b.landmark&&!b.metadata?.wikidata&&
+    !kp&&!jp&&!north&&height>=4&&l>=3&&regionalTrim(localPaint.name,seed,b);
   if(kp){
     // Pale corner returns and projecting concrete coping. Restrict the
     // second belt to apartment blocks, leaving low roof edges legible.
@@ -209,10 +220,39 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   }else if(jp==='tokyo'){
     put(l/2,wall-.075,l+.13,.11,.51,.18,trim);
     put(l/2,wall-.24,l+.06,.22,.42,.14,slate);
+  }else if(detail){
+    const fascia=detail.accent==='dark'?slate:detail.accent==='light'?paper:trim;
+    put(l/2,wall-.12,l+.13,screen?.12:.19,detail.cap,.1,fascia);
+    put(l/2,wall-.29,l+.06,cornice?.17:.12,detail.step,.1,detail.accent==='dark'?trim:slate);
   }else{
     put(l/2,wall-.12,l+.13,screen?.12:.19,cornice?.58:.44,.1,screen?slate:nearLobby?paper:trim);
     put(l/2,wall-.29,l+.06,cornice?.17:.12,cornice?.36:.24,.1,plasterFront?trim:slate);
   }
+  // Use only the street-facing edge. Keep trim above pedestrian height,
+  // clear of party walls and glazing. At most four extra boxes per front.
+  const form=stockSkin&&local&&treatment&&!kp&&!jp&&!north&&
+    (!b.shared?.size||localPaint.frontTreatment&&b.shared.has?.(b.edgeIndex)===false)&&
+    b.outerEdge&&b.edgeIndex!=null&&(b.front?.i??b.entryEdge)===b.edgeIndex&&l>=5&&height>=5&&stockForm(b,localPaint);
+  // Evaluate the actual street edge, never the axis-aligned footprint width.
+  const fitted=form&&localPaint.frontTreatment;
+  const wide=fitted?fitted==='pilasters':form?.wideFrom!=null&&l>=form.wideFrom;
+  const frontage=fitted||(wide?form.wideFrontage:form?.frontage);
+  // A single-storey front has no upper sill for the sunshade.
+  if(fitted==='bands'&&(rows===1||floor<2.7||belt))put(l/2,wall-.26,l-.12,.16,.28,.12,trim);
+  if(fitted==='shades'&&rows===1)put(l/2,wall-.55,l-.12,.11,.86,.32,slate);
+  if(wide&&frontage==='pilasters'&&step>2.4&&!classical&&!ribbon){
+    // Keep the central span open. Paired returns sit on the end piers.
+    for(const side of [.10,l-.10]){
+      put(side,wall-(height-3)/2,.17,height-3,.34,.13,sillTone);
+      put(side,wall-.42,.20,.16,.46,.18,trim);
+    }
+  }else if(frontage==='eaves'){
+    put(l/2,wall-.17,(b.shared?.size?l-.12:l+.22),.14,1.08,.38,slate);
+    put(l/2,wall-.29,(b.shared?.size?l-.12:l+.15),.11,.15,.83,trim);
+  }else if(frontage==='bands'&&floor>=2.7&&!belt){
+    for(let k=1;k<Math.min(rows,5);k++)put(l/2,base+k*floor-.14,l,.15,.48,.18,trim);
+  }
+  let framed=false,shades=0;
   // Architectural lines belong to the whole elevation, not each pane.
   if(!kp&&lobby&&l>4&&!b.lift&&ordinary){
     if(belt){
@@ -493,7 +533,22 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
           put(t,low-.17,step,.24,.34,offset+.1,slate);
         else if(spandrel&&k>0)put(t,high+.18,step,.29,.48,offset+.13,slate);
         else if(screen&&k>0&&!(compact&&lobby&&k<2))put(t,high+.105,Math.min(step,w+.38),.115,.48,offset+.13,slate);
+        else if(detail)put(t,low-.095,Math.min(step,w+detail.overhang),plasterFront?.17:.115,detail.sill,offset+.04,detail.accent==='light'?paper:trim);
         else put(t,low-.095,w+(cornice?.41:.26),plasterFront?.17:.115,.29,offset+.04,trim);
+        if(frontage&&k>0&&high-base>3.3&&!bay&&!ribbon&&!spandrel&&!screen&&w<step-.5){
+          if(frontage==='shades'&&shades<4&&k===1){
+            put(t,high+.16,w+.42,.1,.86,offset+.36,slate);
+            shades++;
+          }else if(frontage==='bays'&&!framed&&j===Math.floor(cols/2)){
+            for(const side of [-1,1])put(t+side*(w/2+.1),cy,.16,h+.16,.46,offset+.16,trim);
+            put(t,high+.12,w+.4,.14,.56,offset+.19,trim);
+            put(t,low-.18,w+.4,.12,.56,offset+.19,slate);
+            framed=true;
+          }else if(frontage==='pilasters'&&!wide&&!framed&&!classical){
+            for(const side of [-1,1])put(t+side*(w/2+.13),cy,.19,h+.27,.36,offset+.12,sillTone);
+            framed=true;
+          }
+        }
         if(brick||timber||classical)put(t,high+.12,w+.31,.15,.22,offset,sillTone);
         if(!kp&&ordinary&&lobby&&!bay&&k<5){
           if(walkup&&k>0&&j%2===0&&w>1.1){
@@ -515,6 +570,11 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   for(const {j,wallH,floorBase,texture,plane,skin,cuts} of neighbourSkins){
     if(entryCut)cuts.push(entryCut);
     skinPanels(j,wallH,floorBase,texture,plane,skin,cuts);
+  }
+  // Where no upper pane accepts a shade, shelter the front from the
+  // roof edge instead. Stop inside the side walls of attached buildings.
+  if(fitted==='shades'&&rows>1&&!shades&&!ribbon&&!screen&&!spandrel){
+    put(l/2,wall-.16,l-.16,.12,.88,.36,slate);
   }
   // An empty registry is meaningful. A narrow plain front must not
   // receive imitation panes on the room's interior side partitions.

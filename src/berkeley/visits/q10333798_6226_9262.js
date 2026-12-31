@@ -210,13 +210,13 @@ function pilotis(world,local,yaw,holes){
     const y=5.3+i*3.65
     for(const z of [.05,14.95]){
       put(-24.5,z,y,49.3,.58,.29,white)
-      put(-24.5,z,y+1.84,49,.17,3.42,'#69989a')
+      glass.push([-24.5,y+1.84,z,49,3.42,0])
       for(let j=0;j<98;j++)put(-48.75+j*.5,z+(z>7 ? .12 : -.12),y+1.84,.13,.07,3.4,
         j%13<3?'#416267':'#add1c9')
     }
     for(const x of [-49,0]){
       put(x,7.5,y,.55,15,.29,white)
-      put(x,7.5,y+1.84,.18,15,3.42,'#82b1af')
+      glass.push([x,y+1.84,7.5,15,3.42,pi/2])
     }
   }
   const moving=signs.map(k=>({k,z:mid+k*half/2}))

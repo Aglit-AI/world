@@ -30,6 +30,7 @@ outline.forEach(([x,z],i)=>{
 })
 const furniture=[[-13.17,-2.46,4.71,1.04],[-23.81,-4.86,4.71,1.33],[-12.66,-14.5,5.1,1.54],
  [-26,-14,1.1,6],[4.24,-5.2,4.12,1.2],[11,-12,3.1,1.6],[4,-30,2.64,1.26],[-20.8,-31,2.8,4.81]]
+const shopCases=[-19.62,-6.59].map(x=>[x,-2,.63,3.46])
 function layout({room,entry,block}){
   for(const x of gates)entry(x,0,2.23)
   for(const [x,z,w,d,n] of levels[0][2])room(n,x+w/2,z+d/2,w,d)
@@ -67,6 +68,7 @@ function adapt(art,frame){
     rooms:rs.map(([x,z,w,d,name],k)=>({id:site.id+'-'+id+'-'+k,name,x,z,w,d,kind:'hall'}))})
   for(const [lo,hi,x,z,len] of flights)for(const k of [lo,hi])plans[k].features.push({id:site.id+'-'+x+'-'+z+'-'+lo+'-'+k,
     name:'Scala',kind:'stairs',x:k===lo?x:x+len,z,to:[plans[k===lo?hi:lo].id]})
+  for(const [x,z,w,d] of shopCases)pt.footprints.push({kind:"furniture",points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
   let floor,oy
   const feet=()=>(G.player?.pos?.y??floor+oy)-oy-floor
   function deck(x,z,y){
@@ -92,6 +94,7 @@ function adapt(art,frame){
     const [x,z]=local(u,v)
     if(feet()>2&&z>-.17&&z<.3&&gates.some(g=>Math.abs(x-g)<1.25))return true
     if(feet()>2&&x> -6&&x<0&&z> -8.18&&z< -7.7)return true
+    if(feet()<3.12&&shopCases.some(([a,b,w,d])=>Math.abs(x-a)<=w/2&&Math.abs(z-b)<=d/2))return true
     return blocked(u,v)
   }
   art.interior=(h,kit)=>{
@@ -105,6 +108,7 @@ function adapt(art,frame){
         oy+floor+y-t,oy+floor+y,kind,{noGrip:true,...extra}))
     }
     for(const f of [...walls,...shell])hit(...f,12.3,15,'smooth')
+    for(const f of shopCases)hit(...f,3.12,3.12,"smooth")
     for(const gate of gates)hit(gate,-.1,2.4,.26,12.3,9.1,'smooth')
     hit(-3,-8,6,.31,28,24.8,'smooth')
     for(const x of [-6,0])hit(x,-4,.35,8,28,16,'smooth')
@@ -236,7 +240,7 @@ function draw(T,root){
     }
   }
   // Glazed shop cases and star pendant, FAI shop image.
-  for(const x of [-19.62,-6.59]){
+  for(const [x] of shopCases){
     box(x,1.56,-2,.29,3.11,3.46,x< -10?wood:cream)
     for(let i=0;i<6;i++){
       box(x,.42+i*.441,-2,.63,.07,3.42,stone)

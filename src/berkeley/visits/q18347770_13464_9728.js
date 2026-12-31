@@ -234,8 +234,8 @@ export function apply(data,frame,key,i,j){
         const t=j/8,z=-1+t*(end+1)
         grid[j]=Array.from({length:7},(_,i)=>{
           const x=(i-3)*.55
-          return j?Math.max(ground(...world(x,z))+.085,
-            floor*(1-t)+(ground(...world(x,end))+.085)*t):floor
+          return j?Math.max(ground(...world(x,z))+.085*(1-t),
+            floor*(1-t)+(ground(...world(x,end)))*t):floor
         })
       }
       overhead=null

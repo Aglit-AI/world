@@ -126,6 +126,8 @@ html.tc-on .hud-prompt { min-height: 44px; }
 
 /* menus, map, building and dialogue: every control a thumb can hit */
 html.tc-on .L-menu button, html.tc-on .L-modal button, html.tc-on .L-dialogue button, html.tc-on .L-title button { min-height: 44px; }
+/* Map pins already extend their tap area with ::before. */
+html.tc-on .atlas button.atlas-pin { min-height: 0; }
 html.tc-on .L-menu button.seg, html.tc-on .L-menu .menu-x, html.tc-on .L-menu [data-close], html.tc-on .L-menu .tab { min-width: 44px; }
 html.tc-on .L-menu, html.tc-on .L-modal, html.tc-on .L-dialogue, html.tc-on .L-title {
   padding: var(--tc-st) var(--tc-sr) var(--tc-sb) var(--tc-sl); box-sizing: border-box;
@@ -320,6 +322,8 @@ html.exploring-earth:not(.rs-on) .tc-pad .tc-b.down {
   transform: scale(.94); background: var(--world-gold) !important; color: var(--world-ink) !important;
   border-color: #fff9e8 !important;
 }
+.tc-pad.tc-driving .tc-dash::after { content:attr(aria-label); font:700 11px/1 var(--f-body); }
+.tc-pad.tc-driving .tc-dash { display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .tc-dash   { --col: 1; --row: 2; }
 /* Spears use their own throw action in place of sword/hammer parry. */
 .tc-parry, .tc-pad .spr { --col: 2; --row: 2; }

@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 import {roofTiles} from './roofTiles.js';
 import {undergroundName} from './campusMap.js';
 import {t} from '../i18n.js';
@@ -68,9 +69,16 @@ export function supplement(frame,refresh){
     const {ox,oz,span}=frame;
     const i=Math.floor(ox+x/span),j=Math.floor(oz+z/span);
     const keep=new Set([i+','+j]);
-    for(const a of [-240,240])for(const b of [-240,240]){
-      const v=Math.floor(oz+(z+b)/span);
-      if(v>=0&&v<N)keep.add(Math.floor(ox+(x+a)/span)+','+v);
+    // Match streets.follow's five 128 m cells per axis. A player near
+    // a cell edge can see up to 384 m into the opposite side of the grid.
+    // Keep the original polar budget where a grid spans >2 tiles per axis.
+    const grid=span>=640;
+    const cx=grid?(Math.floor(x/128)+.5)*128:x;
+    const cz=grid?(Math.floor(z/128)+.5)*128:z;
+    const radius=grid?320:240;
+    for(const a of [-radius,radius])for(const b of [-radius,radius]){
+      const v=Math.floor(oz+(cz+b)/span);
+      if(v>=0&&v<N)keep.add(Math.floor(ox+(cx+a)/span)+','+v);
     }
     for(const [k,v] of tiles)if(!keep.has(k)){
       if(job===v){v.controller.abort();job=null}
@@ -115,7 +123,8 @@ export function supplement(frame,refresh){
     return ways;
   }
   function enrich(h){
-    if(h.detailTier===1||h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
+    if(preserved(h)||h.authored||h.reviewedShell||h.edited||h.profile||h.styleInfo||h.coverageTier===2||
+       h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
        h.surveyHeight||h.size<12||h.rim.length!==1||h.rim[0].length>64)return h;
     let match;
     for(let i=Math.floor((h.x-1)/32);i<=Math.floor((h.x+1)/32);i++)

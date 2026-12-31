@@ -368,10 +368,25 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   for(const pts of gardenPaths)for(let j=1;j<pts.length;j++){
     const [a,b]=pts[j-1],[c,d]=pts[j],len=hypot(c-a,d-b)
     const point=(q,v)=>[a+((c-a)*q-(d-b)*v)/len,b+((d-b)*q+(c-a)*v)/len]
+    // Share one cross-section at each bend, including the outside edge.
+    function edge(index,v){
+      const [x,z]=pts[index]
+      let nx=0,nz=0
+      for(const i of [index-1,index]){
+        if(i<0||i+1>=pts.length)continue
+        const dx=pts[i+1][0]-pts[i][0],dz=pts[i+1][1]-pts[i][1]
+        const l=hypot(dx,dz)
+        nx-=dz/l
+        nz+=dx/l
+      }
+      const scale=v*len/(nz*(c-a)-nx*(d-b))
+      return [x+nx*scale,z+nz*scale]
+    }
     const n=Math.ceil(len/2.8)
     for(let i=0;i<n;i++){
-      const left=i*len/n-(i?0:.16),right=(i+1)*len/n
-      path([point(left,-.94),point(right,-.94),point(right,.94),point(left,.94)])
+      const left=v=>i?point(i*len/n,v):edge(j-1,v)
+      const right=v=>i+1<n?point((i+1)*len/n,v):edge(j,v)
+      path([left(-.94),right(-.94),right(.94),left(.94)])
     }
     if(len>5.4){
       const [x,z]=point(len*.51,j%2?1.39:-1.39)

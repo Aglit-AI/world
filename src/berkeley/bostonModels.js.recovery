@@ -1,0 +1,57 @@
+import * as T from 'three';
+import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
+
+export function boston({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
+  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,contact,block,beam,oval}=g;
+  const bronze=0x584a39, light=0x776148, dark=0x352f28, seam=0x282620;
+  const egg=(x,y,z,a,b,c,col=bronze,lean=0,pitch=0)=>oval(x,y,z,a,b,c,col,lean,pitch,7);
+  const rod=(p,q,r,c=bronze,end=r)=>beam(p,q,r,c,end,7);
+  function course(y,h,w,d,color){
+    block(0,y+h/2,0,w,h,d,color);
+  }
+  if(id==='boston-charles-sumner'){
+    frame(0,0,.285);
+    const low=Math.min(-.09,...[-1,1].flatMap(i=>[-1,1].map(j=>grade(i*1.04,j*.94)-.05)))import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
+
+export function boston({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
+  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,contact,block,beam,oval}=g;
+  const bronze=0x584a39, light=0x776148, dark=0x352f28, seam=0x282620;
+  
+export function boston({id,x,z,work},ground,{box,quad,tri,parent},store,off,1.  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,contact,bloc=[  const {frame,grade,contact,block,beam,oval00  const bronze=0x584a39, light=0x776148, dark=0  const egg=(x,y,z,a,b,c,col=bronze,lean=0,pitch=0)=>oval(x,y,z,a,b,c(i  const rod=(p,q,r,c=bronze,end=r)=>beam(p,q,r,c,end,7);
+  function course(y,h,w,d,colole  function course(y,h,w,d,color){
+    block(0,y+h/2,0,w /    block(0,y+h/2,0,w,h,d,color)pp  }
+  if(id==='boston-charles    lo    frame(0,0,.285);
+    const low=Math.eg    const low=Math.4,
+export function boston({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
+  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,contact,block,be3.3  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,contact,blocon  const {frame,grade,contact,block,beam,oval(a  const bronze=0x584a39, light=0x776148, dark=0(a  
+export function boston({id,x,z,work},ground,{box,quad,tri,parent},*.e8]  const {frame,grade,contact,bloc=[  const {frame,grade,contact,block,beam,oval00  const bronze=0x584a39, light=0x776148, ,b  function course(y,h,w,d,colole  function course(y,h,w,d,color){
+    block(0,y+h/2,0,w /    block(0,y+h/2,0,w,h,d,color)pp  }
+  if(id==='boston-charles    lo    frame(0,0,.285);
+    const low=Math.eg    const low=Math.4,
+export function boston({id,x,z,      block(0,y+h/2,0,w /    block(0,y+h/2,0,w,h,d,color)pp  }
+  i.1  if(id==='boston-charles    lo    frame(0,0,.285);
+    .0    const low=Math.eg    const low=Math.4,
+export fun.0export function boston({id,x,z,work},groue*  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,contact,bloc2,  const {frame,grade,contact,block,be3.3  cobl  const {frame,grade,contact,blocon  const {frame,grade,contact,block,beam,oval(a  c],export function boston({id,x,z,work},ground,{box,quad,tri,parent},*.e8]  const {frame,grade,contact,bloc=[  const {frame,grade,cont      block(0,y+h/2,0,w /    block(0,y+h/2,0,w,h,d,color)pp  }
+  if(id==='boston-charles    lo    frame(0,0,.285);
+    const low=Math.eg    const low=Math.4,
+export function boston({id,x,z,      block(0,y+h/2,0,w /    block(0,y+h/2,0,w,h,d,color)pp  }
+  i.1 46  if(id==='boston-charles    lo    frame(0,0,.285);
+    9]    const low=Math.eg    const low=Math.4,
+export fun,.export function boston({id,x,z,      bloc10  i.1  if(id==='boston-charles    lo    frame(0,0,.285);
+    .0    const low=Math.eg    c03    .0    const low=Math.eg    const low=Math.4,
+export fu8,export fun.0export function boston({id,x,z,work6,  const {frame,grade,contact,bloc2,  const {frame,grade,contact,block,be3.3  cobl  const {frame,gra6,  if(id==='boston-charles    lo    frame(0,0,.285);
+    const low=Math.eg    const low=Math.4,
+export function boston({id,x,z,      block(0,y+h/2,0,w /    block(0,y+h/2,0,w,h,d,color)pp  }
+  i.1 46  if(id==='boston-charles    lo    frame(0,0,.285);
+    9]    const low=Math.eg    const low=Math.4,
+export fun,.export function boston({id,x,z,      bloc10.0    const low=Math.eg    const low=Math.4,
+export fun1,export function boston({id,x,z,      bloc,.  i.1 46  if(id==='boston-charles    lo    frame(0,0,.285);
+    9]    const low=Math.eg  71    9]    const low=Math.eg    const low=Math.4,
+export fun,.14export fun,.export function boston({id,x,z,     r    .0    const low=Math.eg    c03    .0    const low=Math.eg    const low=Math.4,
+export fu8,export fun.0export   export fu8,export fun.0export function boston({id,x,z,work6,  const {frame,grade, 

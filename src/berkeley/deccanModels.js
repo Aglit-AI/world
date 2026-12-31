@@ -1222,6 +1222,9 @@ export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
       // The same ramp supports the strips of marble and the inset flight.
       // Avoid a stone cap crossing the pavilion columns at the north end.
       const landingZ=edge(summit+3);
+      // Clear the local court at the toe. Blend the tread finish back
+      // before the first arch, leaving the instrument axis unchanged.
+      const toe=Math.max(0,...[-stair/2,0,stair/2].map(x=>grade(x,edge(0))+.16-slope(1)-.038));
       const coping=.358;
       for(const k of sides){
         const a=k*(shell-coping/2);
@@ -1229,7 +1232,7 @@ export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
         bar([k*(shell-.038),22.48,edge(summit)],[k*(shell-.038),.001,edge(0)],.099,.116,stone);
       }
       for(let j=0;j<count;j++){
-        const z=edge(j+.5),bed=slope(j+.5),top=slope(j+1)+.038;
+        const z=edge(j+.5),bed=slope(j+.5),top=slope(j+1)+.038+toe*Math.max(0,1-j/16);
         let low=-Infinity;
         for(const [bottom,head] of cuts[j]){
           if(bottom>sill)contact(0,z,width,pitch,bottom,0,low);
@@ -1252,6 +1255,7 @@ export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
       block(0,22.588,landingZ,width,.146,pitch*6,cream);
       contact(0,landingZ,width,pitch*6,22.661,0,22.6);
 
+      const fenceGrade=Math.max(0,grade(-2.14,22.55),grade(2.14,22.55),grade(0,22.55));
       for(const k of sides){
         // Xu 4 shows a narrow scale between two stepped bands. Lower
         // centre z=-5.39 m. Higher end z=+2.5 m. Read forward along x.
@@ -1407,29 +1411,31 @@ export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
         // the mapped east walk (x=23.11) clear. No overhead approach slab.
         for(const [x,z,w,d] of [[k*19.92,12.88,.48,15.76],
           [k*19.92,-14.2,.48,15.6],[k*11.3,21,17.72,.48]]){
-          block(x,.19,z,w,.98,d,Jaipur)
+          const bottom=Math.min(-.30,...[-1,0,1].flatMap(i=>[-1,0,1].map(j=>grade(x+i*w/2,z+j*d/2)-.15)))
+          block(x,(.68+bottom)/2,z,w,.68-bottom,d,Jaipur)
           block(x,.73,z,w+.012,.1,d+.012,cream)
           contact(x,z,w,d,.78)
         }
         // Dark iron safety fence on the lower flight, seen from the plaza.
         for(let i=0;i<=9;i++){
           const z=18.5+i*.45
-          disk(k*2.14,z,0,1.14,.034,iron,.034,6)
+          disk(k*2.14,z,0,1.14+fenceGrade,.034,iron,.034,6)
         }
-        for(const h of [.21,1.1])beam([k*2.14,h,18.5],[k*2.14,h,22.55],.038,iron)
-        contact(k*2.14,20.525,.08,4.05,1.14)
+        for(const h of [.21,1.1])beam([k*2.14,h+fenceGrade,18.5],[k*2.14,h+fenceGrade,22.55],.038,iron)
+        contact(k*2.14,20.525,.08,4.05,1.14+fenceGrade)
       }
-      for(let i=-9;i<=9;i++)disk(i*2.14/9,22.55,0,1.14,.029,iron,.029,6)
-      for(const h of [.21,1.1])beam([-2.14,h,22.55],[2.14,h,22.55],.038,iron)
-      contact(0,22.55,4.34,.08,1.14)
-      block(0,.42,-22.18,40.32,1.46,.36,Jaipur)
+      for(let i=-9;i<=9;i++)disk(i*2.14/9,22.55,0,1.14+fenceGrade,.029,iron,.029,6)
+      for(const h of [.21,1.1])beam([-2.14,h+fenceGrade,22.55],[2.14,h+fenceGrade,22.55],.038,iron)
+      contact(0,22.55,4.34,.08,1.14+fenceGrade)
+      const northBase=Math.min(-.31,...Array.from({length:43},(_,i)=>grade((i-21)*.96,-22.18)-.18))
+      block(0,(1.15+northBase)/2,-22.18,40.32,1.15-northBase,.36,Jaipur)
       block(0,1.22,-22.18,40.32,.14,.4,cream)
       contact(0,-22.18,40.32,.4,1.29)
       // Single bed of flush sandstone flags. Terrain and the mapped path
       // remain the walking datum. The flight begins at the protected fence.
       for(let i=0;i<20;i++)for(let j=0;j<25;j++){
         const a=-19.68+i*1.968,b=a+1.968,u=-22+j*1.71,v=u+1.71
-        face([[a,.018,u],[a,.018,v],[b,.018,v],[b,.018,u]],
+        face([[a,u],[a,v],[b,v],[b,u]].map(([x,z])=>[x,Math.min(0,grade(x,z))+.018,z]),
           ['#bc8874','#c68f7c','#c39380','#c18c77'][(i*13+j*3+(i*j)%5)%4])
       }
       // Chhatri. The old front posts began above the last treads.
@@ -1872,7 +1878,11 @@ export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
       // Keep the outer rings out of the circulation routes around the court.
       for(let j=0;j<6;j++){
         const a=14.714-j*.943;
-        grid(72,1,(u,v)=>radial(u*tau,a-.149*v,.041),j%2?pink:joint);
+        grid(72,1,(u,v)=>{
+          const p=radial(u*tau,a-.149*v,.041);
+          p[1]+=grade(p[0],p[2]);
+          return p;
+        },j%2?pink:joint);
       }
       for(let j=0;j<4;j++){
         const r=5.964-.405*j;

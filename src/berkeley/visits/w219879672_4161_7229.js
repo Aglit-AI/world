@@ -1,7 +1,7 @@
 // © OpenStreetMap contributors way 219879672. Hotel gallery egm refs 2/6/16/20.
 // Name, assignment, two-storey arrangement and private spaces inferred.
 const id='w219879672',name='El Gran Maya · Casa del Oriente',owner=4161,lat=20.68015255,lon=-88.56631315,angle=0.1145
-const W=9.63,D=4.6,axis=-W/2,H=.44,rise=3.49,entry=2.02,round=false,high=10.67,F=D-1.74,R=-D+2.15
+const W=9.63,D=4.6,axis=-W/2,H=.44,rise=3.49,entry=2.02,round=false,high=H+2*rise+3.41*31.5/32+.045/2,F=D-1.74,R=-D+2.15
 const anchors=[[-W,-D],[W,-D],[W,D],[-W,D]]
 const layout=[0,1].map(f=>{
   const rooms=[],doors=[[-.05,D+1.06,6.21,0]]

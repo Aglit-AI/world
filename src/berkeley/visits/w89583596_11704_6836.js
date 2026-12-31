@@ -281,7 +281,13 @@ function draw({world,local,state,k},ground,{box,quad,tri,parent},store,offset){
   }
   for(let i=0;i<32;i++){
     for(let j=0;j<13;j++)panel(skin(i,j),skin(i,j+1),skin(i+1,j+1),skin(i+1,j),pick(old))
-    const u=i*PI/16
+    // Close the square terrace corners into the circular drum at both slab faces.
+    const edge=(t,y,outer)=>{
+      const r=outer?4.2/max(abs(cos(t)),abs(sin(t))):4.13
+      return P(r*cos(t),y,r*sin(t))
+    }
+    const u=i*PI/16,v=(i+1)*PI/16
+    for(const y of [7,roof])panel(edge(u,y,true),edge(v,y,true),edge(v,y,false),edge(u,y,false),stone[1])
     block(4.13*cos(u),7.53,4.13*sin(u),.26,1.61,.832,pick(),u)
   }
   hit(0,0,8.41,8.41,6.78,12.04)

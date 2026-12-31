@@ -248,7 +248,7 @@ function visit(world,local,rings,shell,curve,court,lawn){
 
   let base,ground,origin,last=0,progress=0
   const leaves=sides.map(k=>({k,x:k*gap/4,z:track,w:gap/2,d:.086,a:0}))
-  const openX=gap/2+.1
+  const openX=gap*3/4
   const openLeaves=leaves.map(({k,w,z})=>[k*openX,0,z,w,2.85,.086])
   const route=obstacles.slice()
   const fixed=route.length

@@ -1,5 +1,11 @@
 # World agent guide
 
+## Standing World Dev rollout rule
+
+Integrate each supported, authorized fix immediately in the registered World Dev checkout. The designated sole writer for each path checks ownership and current source, saves dependencies first and connects the active caller last. Route shared changes to the named integrator and follow through on integration in the same task. A private patch, proposal or receipt never counts as delivery. Keep evidence and credentials private. Do not wait for separate release paperwork or a pull request to make a Dev fix. This rule grants no production deployment authority.
+
+Respect explicit holds, source and safety checks and actual ownership conflicts. If blocked, record the specific cause, affected path, responsible owner and next action privately. Report unapplied work as unintegrated and continue independent fixes. Verify that Dev serves the expected module and caller by comparing both with the checkout and confirming the caller loads the change. Report source, served integration and gameplay separately. Mark unobserved checks UNKNOWN.
+
 **Default expansion priority — visible streets first.** Assign most new work to connected Tier 3, 2 and 1 exteriors around Popular arrivals. Turn around at the spawn, fix the weakest facing block and walk both sides to the next corner and back. Defer new room plans to a separate pass. Preserve working interiors, mapped openings, glass, collision, lights, terrain and authored detail. Repair regressions immediately. Keep the same owner, building ID, coordinates and evidence for the later interior pass. Whole-building instructions below apply to explicit building assignments and eventual completion. They do not gate an exterior delivery.
 
 **First building priority.** Always use real glass materials for glazing. Repair blocked sightlines and entrances before decoration. Require near, far and inside views and a two-way walk through every entrance on the served build. Pass these checks to new and returning artists and reviewers.
@@ -13,6 +19,8 @@ Use the [internal building coverage rubric](skills/world-district/COVERAGE.md) f
 World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
 
 ## Required before modeling any building or district
+
+**Use [shared World water](skills/world-district/SKILL.md#shared-water)** for mapped water and creeks, including bridge, map, gameplay and effects work. Pass this guidance to active and resumed owners.
 
 Every new chat must read the [World district skill](skills/world-district/SKILL.md) and use the [ONE-SHOT brief and role checklist](skills/world-district/ONE-SHOT.md).
 
@@ -32,7 +40,7 @@ As the assigned regional manager, you may spawn focused subchats within your aut
 Use these hints at decision points in the existing private receipt. Skip satisfied checks. Do not send routine progress, completion or review messages.
 
 1. **Before splitting work**, match the site ID, aliases, parcel, addresses, adjacent links, owners, files, loaders, pending outputs and active, parked and finished assignments. Reuse the original chat with the changed criterion and evidence. Resolve overlap before dispatch. Never reissue a job because a check is pending.
-2. **When independent work is ready**, give each subchat a bounded question or distinct unclaimed property, owner, dependencies, exact writable path or read-only result, baseline build, evidence, observable acceptance condition and stop conditions. Record the chat ID and scope. For example, one helper can reconcile floor plans while another inspects the approach and the original artist fits the building. Keep a single artist responsible for that property. Use read-only or proposal results for shared areas. No two writers may touch one path.
+2. **When independent work is ready**, give each subchat a bounded question or distinct unclaimed property, owner, dependencies, exact writable path or read-only result, baseline build, evidence, observable acceptance condition and stop conditions. Record the chat ID and scope. For example, one helper can reconcile floor plans while another inspects the approach and the original artist fits the building. Keep a single artist responsible for that property. Route shared proposals to the named integrator for application in this task. No two writers may touch one path.
 3. **Before integration**, reconcile results and hashes. Have one guarded integrator serialize shared saves, dependencies before registration, verify canonical and served digests and stop on conflict, drift, stall or uncertain write. Keep partial work and never replay an ambiguous save. During delays pursue independent research and the next authorized adjacent gap under the district skill’s Short outages rule.
 4. **Before closing**, compare cold and settled views and walk from the previous destination through each threshold to a usable room and back. Check every floor, interactions, both maps and the adjoining route. Use separate artist and independent review slots on the same revision and scene under the central reservation rules. Return failures to the original owner, recheck affected routes and retain UNKNOWN for every missed check. Record source, integration, walk, review and later lore separately. Continue along the assigned route without adding Popular pins.
 
@@ -72,7 +80,7 @@ For World Dev play checks, use Solo. When the current user has already confirmed
 
 ## Commit
 
-Work on `dev-swarm` and open a pull request to `main`. Commit only your own changes, with a short review guide:
+Work on `dev-swarm`. After Dev integration, open a pull request to `main` when authorized. Commit only your own changes, with a short review guide:
 
 ```text
 Make the slimes hop higher

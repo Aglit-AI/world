@@ -38,7 +38,7 @@ export function apply(data,frame,key,i,j){
     contacts.push([x,-.12,z,w,h+.12,d]);
     footprints.push({kind:'partition',points:rect(x,z,w,d)});
   }
-  contact(-1.45,0,.68,1.17,1.39);
+  contact(-1.435,0,.71,1.17,1.39);
   contact(-.46,-.36,1.26,.98,1.02);
   contact(-.46,.41,1.26,.68,.68);
   contact(.56,-.43,.8,.85,1.02);
@@ -47,7 +47,7 @@ export function apply(data,frame,key,i,j){
   contact(.54,.64,.5,.29,.3);
   for(const x of [.22,.87])contact(x,.37,.13,.78,.96);
   contact(1.31,-.18,.76,1.04,.94);
-  contact(1.31,.54,.76,.39,.12);
+  contact(1.31,.535,.76,.4,.12);
   const entries=[[0,2.82,1.45,0],[0,-2.82,1.45,Math.PI]];
   const doors=entries.map(([x,z,width,yaw],k)=>{
     const [u,v]=world(x,z);

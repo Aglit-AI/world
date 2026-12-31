@@ -63,7 +63,8 @@ function attach(art,frame){
   }
   art.blockedAt=(u,v)=>{
     const [x,z]=local(u,v)
-    return blocked(u,v)||(floor!=null&&((feet()>3&&z>=5.92&&z<=6.2&&Math.abs(x)<=5.16)||
+    return blocked(u,v)||(floor!=null&&feet()<2.58&&Math.abs(Math.abs(x)-1.14)<=.105&&Math.abs(z-6.23)<=.115)||
+      (floor!=null&&((feet()>3&&z>=5.92&&z<=6.2&&Math.abs(x)<=5.16)||
       (feet()>20.85&&Math.abs(z)<.064&&Math.abs(x+2.1)<.7)))
   }
   art.mapAt=(u,v,y)=>{
@@ -87,6 +88,7 @@ function attach(art,frame){
       store.add(solid(offset.x+X+c*x-s*z,offset.z+Z+s*x+c*z,w/2,d/2,-Math.atan2(s,c),
         offY+floor+y-depth,offY+floor+y,kind,{noGrip:true,...extra}))
     }
+    for(const sign of [-1,1])hit(sign*1.14,6.23,.21,.23,2.58,2.58,'smooth')
     hit(0,6.06,10.32,.28,6*rise,5*rise,'smooth')
     hit(-2.1,0,1.4,.12,5*rise+.9,.9,'smooth')
     for(let k=1;k<6;k++){

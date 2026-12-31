@@ -121,7 +121,7 @@ function havilandLeaves(parent,entry,side,y,w,h,offset,store){
   }});
 }
 
-export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset,parent}){
+export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset,parent,doorOwner}){
   const key=b.styleInfo?.haviland;
   if(ring!==b.rim[0]||!runs[key])return false;
   const breaks=runs[key],index=breaks.indexOf(i);
@@ -326,7 +326,7 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset,pa
   // https://odac.berkeley.edu/navigating-cal/buildings/mccone-hall
   if(key==='mccone'){
     const south=i===5,west=i===9,a=south?anchor(6):west?anchor(10):0;
-    const fixedGlass=mcconeExterior(b,{i,parent,ground,grade,point,yaw,top,half,a});
+    const fixedGlass=mcconeExterior(b,{i,parent,doorOwner,store,offset,ground,grade,point,yaw,top,half,a});
     if(!south&&!west)return true;
     if(south){
       // The ramp meets the landing on its open side. Keep the toe approach

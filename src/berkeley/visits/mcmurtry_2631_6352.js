@@ -357,7 +357,7 @@ function court(world,local,yaw,r,h,east,west){
     line(a,b,H-.22,.44,.14,oak)
     line(a,b,H+2.1,4.2,.06,'glass')
     line(a,b,H+4.47,.54,.2,white)
-    line(a,b,H+5.3,1.12,.06,'glass')
+    line(a,b,H+5.47,1.46,.06,'glass')
     line(a,b,H+5.88,.06,.12,steel)
     const count=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.6)
     for(let j=0;j<count;j++)add(a[0]+(b[0]-a[0])*j/count,a[1]+(b[1]-a[1])*j/count,H+2.1,.07,.07,4.2,steel,false)

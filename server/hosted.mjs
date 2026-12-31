@@ -104,6 +104,33 @@ export function visitors(nameOf, L = ROOM) {
   } };
 }
 
+// Hosted only. Set WORLD_AGENT_OWNER_PLAYER_ID in the private production process
+// environment. Have the login service operator independently verify the owner,
+// then transfer the exact playerId issued for this World production client from
+// the trusted identity record directly into secret storage. Never log it or use
+// a profile name, journey identifier, browser value or the first signed-in user.
+// Without an independently verified mapping leave it unset. Dev's visitor relay
+// lives separately in tools/dev-server.mjs and must never be imported here.
+export function hostedAgent(origin, owner, accountOf) {
+  const host = new URL(origin).host;
+  const configured = typeof owner === 'string' && /^p_[a-f0-9]{64}$/.test(owner);
+  return (req, res) => {
+    const deny = status => res.writeHead(status, { 'Cache-Control': 'no-store' }).end();
+    const h = req.headers;
+    if (req.method !== 'POST' || req.url !== '/dev/aglit' || h.host !== host ||
+        h.origin !== origin || h['sec-fetch-site'] !== 'same-origin' ||
+        h['content-type'] !== 'application/json' || h['x-world-agent'] !== '1') return deny(403);
+    // Proxies carry routing metadata only. Never accept alternate credentials.
+    if (Object.keys(h).some(k => /^(?:authorization$|proxy-authorization$|forwarded$|x-(?:forwarded-(?!for$|proto$|port$)|auth|user|player|account|aglit-|world-player|journey-owner))/.test(k)))
+      return deny(403);
+    const player = accountOf(req);
+    if (!player) return deny(401);
+    if (!configured || player !== owner) return deny(403);
+    // No provider yet. Do not read the body or relay cookies, tokens or requests.
+    return deny(503);
+  };
+}
+
 export async function start(root, attach) {
   let text;
   try { text = await readFile(path.join(root, 'server', 'hosted.json'), 'utf8'); } catch (err) {
@@ -128,8 +155,11 @@ export async function start(root, attach) {
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   const receiveDiagnostic=diagnostics(origin,root);
   const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor,accountOf:req=>accountOf?.(req)});
+  const agent = hostedAgent(origin, open && cfg.environment === 'production' && login
+    ? process.env.WORLD_AGENT_OWNER_PLAYER_ID : undefined, req => accountOf?.(req));
   let shop;
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
+    if (req.url.split('?', 1)[0] === '/dev/aglit') return agent(req, res);
     if (req.method==='GET' && (req.url==='/channels/earth'||req.url==='/channels/dream'))
       return hub.channelCounts(res,req.url==='/channels/earth');
     if(req.url==='/pet-shop'||req.url.startsWith('/pet-shop/')){

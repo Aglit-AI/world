@@ -63,7 +63,10 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         const floor=g.grade(0,0);
         // One solid per footprint. Independent datum at each end.
         C(0,0,6.64,4.52,floor+16);
-        B(0,floor+.12,0,6.64,.24,4.52,0x283742);
+        // Seat the downhill edge without moving the cap or contact volume.
+        const foot=Math.min(floor,g.grade(-3.32,-2.26),g.grade(3.32,-2.26),
+          g.grade(-3.32,2.26),g.grade(3.32,2.26));
+        B(0,(foot+floor+.24)/2,0,6.64,floor+.24-foot,4.52,0x283742);
         B(0,floor+15.94,0,6.62,.12,4.5,0x5a8891);
         for(let side=0;side<4;side++){
           const w=side%2?4.52:6.64,d=side%2?3.32:2.26;
@@ -130,7 +133,7 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-cubi-vii':{
-      B(0,.08,0,1.45,.16,1,pale);
+      B(0,.055,0,1.45,.21,1,pale);
       B(-.24,.8,0,.42,1.3,.53,silver);
       B(.14,1.55,0,2.02,.36,.49,steel,0,.09);
       B(-.63,2.06,0,.63,.79,.6,silver,0,-.08);
@@ -143,7 +146,9 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'prairie-flying-dragon':{
       for(const j of [-1,1]){
         frame(0,0,j*.58);
-        plate([[0,2.66],[j*2.95,0],[j*2.1,0],[0,1.75]],0,.09,red);
+        // Extend only the lower edge of each foot to meet sloping ground.
+        const foot=a=>[a,Math.min(0,g.grade(a,-.045),g.grade(a,.045))];
+        plate([[0,2.66],foot(j*2.95),foot(j*2.1),[0,1.75]],0,.09,red);
         plate([[0,1.78],[-j*3.62,3.64],[-j*1.26,3.22],[0,2.7]],0,.09,red);
         C(j*1.83,0,2.25,.23,1.38);
         for(let i=0;i<10;i++)L([j*i*.16,2.4-i*.145,-.07],[j*i*.16,2.4-i*.145,.07],.036,0x9d2e1b);
@@ -152,7 +157,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-interior':{
-      D(0,0,0,.18,1,stone);
+      // Seat the downhill rim without tilting the top of the plinth.
+      let bottom=0;
+      radial(8,t=>{bottom=Math.min(bottom,g.grade(c(t),s(t)));});
+      if(bottom<0)bottom-=.01;
+      D(0,0,bottom,.18-bottom,1,stone);
       G(36,32,(u,v)=>{
         const r=.24+.59*Math.exp(-55*(v-.17)**2)+.26*Math.exp(-64*(v-.72)**2);
         return [.28*s(8*v)+r*c(tau*u),.18+2.79*v+.09*s(tau*u),.51*r*s(tau*u)+.14*c(7*v)];
@@ -164,7 +173,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-reading':{
       for(const j of [-1,1]){
-        const pt=(u,v,b)=>[j*(.86+4.6-(4.6-.56*v+b)*c(u)),v*5.1816,4.8*s(u)];
+        const pt=(u,v,b)=>{
+          const a=j*(.86+4.6-(4.6-.56*v+b)*c(u)),depth=4.8*s(u);
+          // Extend only the downhill foot of each steel face into the grade.
+          return [a,v?v*5.1816:Math.min(0,g.grade(a,depth)-.01),depth];
+        };
         for(const b of [0,.07])G(32,5,(u,v)=>pt(2*u-1,v,b),b?0x88412d:0x713a29);
         G(32,1,(u,v)=>pt(2*u-1,1,v*.07),0x9d5840);
         for(let i=0;i<16;i++){
@@ -338,6 +351,9 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const j of [-1,1]){
         frame(j*13.1,0,-j*.13);
         plinth(2.1,1.23,3.9);
+        // Keep the climb surface on the back and mane above the plinth.
+        C(0,-.18,.88,2.12,2.9,0,1.68);
+        C(0,1,1.08,1,3.48,0,1.94);
         O(0,2.29,0,.53,.61,1.42,bronze);
         for(const a of [-1,1])for(const b of [-1,1]){
           L([a*.38,1.34,b*1.11+.15*a*j],[a*.35,2.35,b*.87],.145,bronze,.254);
@@ -354,7 +370,14 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-buckingham':{
-      D(0,0,0,.43,42,stone,42,72);D(0,0,.43,.08,41.4,0x648d91,41.4,72);
+      // Seat the stone skirt on the downhill side without tilting the pool.
+      let bottom=0;
+      radial(72,t=>{bottom=Math.min(bottom,g.grade(42*s(t),42*c(t)));});
+      D(0,0,0,.43,42,stone,42,72);
+      if(bottom<0){
+        for(let i=1;i<g.vertices.length;i+=3)if(Math.abs(g.vertices[i])<1e-6)g.vertices[i]=bottom-.01;
+      }
+      D(0,0,.43,.08,41.4,0x648d91,41.4,72);
       H(0,.52,0,41.62,.38,pale,pi/2,0,84);
       for(let i=0;i<3;i++){
         const r=[15,8.4,3.6][i],y=.51+2.26*i;
@@ -371,7 +394,12 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-storks':{
-      D(0,0,0,.31,8.6,stone);D(0,0,.31,.1,8.28,0x759093);H(0,.42,0,8.44,.21,pale,pi/2);
+      // Keep the rim level and extend the stone below the downhill lawn.
+      let bottom=0;
+      radial(40,t=>{bottom=Math.min(bottom,g.grade(8.6*s(t),8.6*c(t)));});
+      if(bottom<0)bottom-=.01;
+      D(0,0,bottom,.31-bottom,8.6,stone);
+      D(0,0,.31,.1,8.28,0x759093);H(0,.42,0,8.44,.21,pale,pi/2);
       radial(4,a=>{
         frame(2*s(a),2*c(a),a);
         for(const j of [-1,1]){
@@ -389,6 +417,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-diver':{
       B(0,.14,0,2.24,.28,1.22,steel);
+      // Extend only the underside below the sloping zoo path.
+      const bottom=Math.min(0,g.grade(-1.12,-.61),g.grade(-1.12,.61),
+        g.grade(1.12,-.61),g.grade(1.12,.61));
+      if(bottom<0)for(let i=1;i<g.vertices.length;i+=3)
+        if(g.vertices[i]<.001)g.vertices[i]=bottom-.01;
       O(-.24,.99,0,.91,.51,.48,pale,-.16);
       O(.54,.87,0,.64,.33,.355,pale,-.27);
       O(1.04,.68,0,.33,.246,.264,pale,-.19);
@@ -420,12 +453,13 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-sunform':{
       D(0,0,0,.24,2.42,stone);
-      for(const j of [-1,1])L([j*1.79,.23,0],[j*1.39,2.42,0],.42,pale,.31,8);
-      U(g.path(25,t=>[2.08*c(t*pi),2.31,2.08*s(t*pi)]),.29,pale,false,9);
+      for(const j of [-1,1])L([j*1.79,.23,0],[j*1.60,2.42,0],.42,pale,.31,8);
+      U(g.path(25,(_,i)=>[2.08*c(i*pi/24),2.31,2.08*s(i*pi/24)]),.29,pale,false,9);
       L([0,.2,1.12],[0,3.35,-1.44],.48,stone,.076,6);
       for(let i=0;i<=12;i++){
         const a=i*pi/12;L([1.91*c(a),2.594,1.91*s(a)],[2.21*c(a),2.594,2.21*s(a)],.018,black);
-      }P(0,0,2.4,.24);C(0,0,3.8,.8,2.31);
+      }P(0,0,2.4,.24);C(0,0,3.8,.8,2.31);C(0,.95,.84,1.10,1.35);
+      for(const j of [-1,1])P(j*1.79,0,.42,1.55);
       break;
     }
     case 'prairie-sun-yat-sen':{
@@ -439,7 +473,14 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-fish':{
-      D(0,0,0,.33,3.62,stone);D(0,0,.33,.05,3.4,0x457c8a);
+      // Sink only the basin underside to meet the lowest rim sample.
+      let bottom=0;
+      radial(40,t=>{bottom=Math.min(bottom,g.grade(3.62*s(t),3.62*c(t)));});
+      D(0,0,0,.33,3.62,stone);
+      if(bottom<0){
+        for(let i=1;i<g.vertices.length;i+=3)if(Math.abs(g.vertices[i])<1e-6)g.vertices[i]=bottom-.01;
+      }
+      D(0,0,.33,.05,3.4,0x457c8a);
       radial(13,(a,i)=>O(2.66*s(a),.39,2.66*c(a),.28,.02,.12,i%2?gold:red,0,0,7));
       D(0,0,.37,.48,.91,steel);
       figure(.84,3.87,[[-.21,.6,.15],[-.02,.6,.29]],[[.22,.61,.14],[.05,.55,.29]],{k:0xebe4d6,skin:0xc78b65,legs:black});
@@ -471,6 +512,12 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-lyre':{
       plinth(3.28,1.3,2.65);
+      // Extend only the underside of the level plinth below the sloping garden.
+      let bottom=0;
+      for(const a of [-1.64,1.64])for(const b of [-1.325,1.325])
+        bottom=Math.min(bottom,g.grade(a,b));
+      if(bottom<0)for(let i=1;i<g.vertices.length;i+=3)
+        if(g.vertices[i]<.001)g.vertices[i]=bottom-.01;
       figure(1.3,4.267,[[-.22,.61,.1],[-.14,.55,.22]],[[.2,.66,.16],[.13,.71,.23]],{coat:.012,hair:light});
       U([[-.69,4.81,1],[-.64,3.92,1],[0,3.48,1],[.64,3.92,1],[.69,4.81,1]],.086,light);
       B(0,4.61,1,1.41,.097,.14,light);
@@ -490,7 +537,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-curve':{
-      const arc=(u,v,d)=>[3.1*(u-.5)+.5*v*v,12.192*v,1.15*v*v+.44*(u-.5)**2+d];
+      // Seat the lower edge of the steel plate on the sloping lawn.
+      const arc=(u,v,d)=>{
+        const a=3.1*(u-.5)+.5*v*v,b=1.15*v*v+.44*(u-.5)**2+d;
+        return [a,v===0?Math.min(0,g.grade(a,b)-.01):12.192*v,b];
+      };
       for(const b of [0,.16])G(12,32,(u,v)=>arc(u,v,b),b?silver:steel);
       for(const a of [0,1]){
         G(1,32,(u,v)=>arc(a,v,.16*u),silver);
@@ -507,7 +558,14 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-andersen':{
-      plinth(2.89,1.93,2.66);chair(1.93,2.44);
+      plinth(2.89,1.93,2.66);
+      // Seat the downhill rim without changing the level steps or contact.
+      let bottom=0;
+      for(const a of [-1.445,1.445])for(const b of [-1.33,1.33])
+        bottom=Math.min(bottom,g.grade(a,b));
+      if(bottom<0)for(let i=1;i<g.vertices.length;i+=3)
+        if(g.vertices[i]<.001)g.vertices[i]=bottom-.01;
+      chair(1.93,2.44);
       figure(1.93,2.44,[[-.19,.63,.2],[-.14,.57,.32]],[[.21,.63,.14],[.09,.58,.33]],{seat:true,tilt:-.14});
       book(-.09,3.34,.84,.68,light);
       O(-.81,2.17,.6,.34,.24,.54,bronze);
@@ -526,7 +584,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-seated-lincoln':{
-      D(0,0,0,.28,3.8,pale);D(0,0,.28,.19,3.35,stone);
+      // Keep both tiers level while seating the full rim on the slope.
+      let bottom=0;
+      radial(40,t=>{bottom=Math.min(bottom,g.grade(3.8*c(t),3.8*s(t)));});
+      if(bottom<0)bottom-=.01;
+      D(0,0,bottom,.28-bottom,3.8,pale);D(0,0,.28,.19,3.35,stone);
       B(0,1.17,0,3,1.4,3.2,pale);chair(1.87,3.26,bronze);
       figure(1.87,3.26,[[-.22,.65,.1],[-.21,.56,.26]],[[.2,.64,.11],[.19,.58,.28]],{seat:true,beard:.039,tilt:-.08});
       for(const j of [-1,1]){
@@ -545,7 +607,13 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'prairie-shakespeare':{
-      plinth(2.48,.49,2.17);chair(.49,2.34);
+      plinth(2.48,.49,2.17);
+      // Extend the lowest course downhill without moving the seat or steps.
+      const bottom=Math.min(0,...[-1.24,1.24].flatMap(a=>[-1.085,1.085].map(b=>g.grade(a,b))));
+      if(bottom<0){
+        for(let i=1;i<g.vertices.length;i+=3)if(Math.abs(g.vertices[i])<1e-6)g.vertices[i]=bottom-.01;
+      }
+      chair(.49,2.34);
       figure(.49,2.34,[[-.19,.65,.11],[-.16,.59,.26]],[[.22,.62,.2],[.07,.55,.33]],{seat:true,beard:.018,tilt:.12});
       H(0,2.42,.04,.22,.061,light,pi/2);
       for(const j of [-1,1]){
@@ -595,6 +663,11 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'prairie-hamilton':{
       plinth(3.39,.92,2.51,0x955e51);
+      // Seat the lowest course on the lawn while keeping the granite cap level.
+      const bottom=Math.min(0,...[-1.695,1.695].flatMap(a=>[-1.255,1.255].map(b=>g.grade(a,b))));
+      if(bottom<0){
+        for(let i=1;i<g.vertices.length;i+=3)if(Math.abs(g.vertices[i])<1e-6)g.vertices[i]=bottom-.005;
+      }
       figure(.92,4.31,[[-.224,.61,.05],[-.18,.46,.11]],[[.19,.67,.16],[.04,.7,.18]],{coat:.31,k:0x796744,hair:0x584930});
       for(const j of [-1,1]){
         plate([[j*.59,4.28],[j*.27,4.38],[0,3.48]],.42,.088,gold);

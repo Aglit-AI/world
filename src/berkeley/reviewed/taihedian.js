@@ -15,7 +15,7 @@
 
 import {compactGraphics} from '../../quality/index.js'
 import {G} from '../../core.js'
-import {entryMark} from '../../submaps/entryMark.js'
+
 const red='#8f3022',dark='#69231c',gold='#e4ab43',ochre='#ae6b29',teal='#265049'
 const signs=[-1,1]
 // Existing court frame and folded doors. The gate panels stand open
@@ -94,7 +94,10 @@ export function openTaiheBay(parts){
   const local=(u,v)=>[(u-cx)*c+(v-cz)*s,(v-cz)*c-(u-cx)*s]
   function surface(u,v){
     const [x,z]=local(u,v),r=Math.abs(x)
-    if(r<=passage/2&&z>front-.725&&z<=rail+.35)return base
+    // The plinth carries the full porch up to the screen. Keep the narrower
+    // opening across the wall and rails, with their own solid contacts.
+    if(r<=w/2&&z>=front&&z<=rail+.35)return base
+    if(r<=passage/2&&z>front-.725&&z<front)return base
     if(r>w/2-.72||Math.abs(z)>front-.725)return
     if(r<=5&&z>=-6.8&&z<=-.4)return base+1.405
     if(r<=4.925&&z>-.4&&z<=2.75){
@@ -106,17 +109,26 @@ export function openTaiheBay(parts){
   }
   const name='Hall of Supreme Harmony'
   const room={name,id:'taihe-hall',kind:'hall',x:-w/2+.72,z:-front+.72,w:w-1.44,d:d-1.44}
-  const plans=[{building:'taihedian',id:'G',floorLabel:'G',y:0,revision:1,estimated:true,
-    source:'https://www.dpm.org.cn/explore/building/236465.html',rooms:[room],
-    features:[{id:'taihe-south',kind:'exit',name:'Marble terrace',x:0,z:front-.72,outdoors:true,to:[]}],
+  const plans=[{building:'taihedian',id:'G',floorLabel:'G',y:0,revision:2,estimated:true,
+    source:'https://www.dpm.org.cn/explore/building/236465.html',rooms:[room,
+      {id:'taihe-flight',kind:'stairs',name:'Throne dais steps',x:-4.925,z:-.4,w:9.85,d:3.15}],
+    features:[{id:'taihe-dais',kind:'stairs',name:'Throne dais',steps:7,estimated:true,x:0,z:3.16,to:[],
+      sameFloorFlight:{lower:{floor:'G',x:0,z:3.16},upper:{floor:'G',x:0,z:-.89}}},
+      {id:'taihe-south',kind:'exit',name:'Marble terrace',x:0,z:front-.72,outdoors:true,to:[]}],
     doors:[[0,front-.72,passage,0]],footprints,windows:[],furniture:[]}]
   function mount(root,T){
+    const threshold=front-.72
+    ;(root.userData.publicEntrances??=[]).push({
+      id:'taihe-south',atlasName:name,side:'Marble terrace',approach:3.8,
+      x:cx-threshold*s,z:cz+threshold*c,normal:-a,length:passage
+    })
     const previous=root.userData.mapAt
     root.userData.mapAt=(u,v,h)=>{
       const [x,z]=local(u,v)
       if(Number.isFinite(x+z+h)&&h>=base-.22&&h<=base+4&&
         Math.abs(x)<=w/2-.72&&z>=-front+.72&&z<=front-.72)
-        return {id:'G',name,room:name,plans,x,z,obstacles,planAngle:a,outline:true}
+        return {id:'G',name,room:name,plans,x,z,obstacles,planAngle:a,outline:true,
+          flightHeight:(_,u,v)=>(surface(cx+u*c-v*s,cz+u*s+v*c)??base)-base}
       return previous?.(u,v,h)
     }
     const cover=new T.Group()
@@ -165,7 +177,7 @@ export function openTaiheBay(parts){
       ctx.fillRect(k<0?-gap/2:passage/2,rail-.17,(gap-passage)/2,.34)
       ctx.fillRect(k*(passage/2+.1)-.1,rail-1.28,.2,1.18)
     }
-    entryMark(ctx,0,front-.72,0,1)
+
     ctx.restore()
   }
   return {gap,front,base,head,rail,columns,walkMap,mount,surface,passage,rings:parts.slice(0,5)}

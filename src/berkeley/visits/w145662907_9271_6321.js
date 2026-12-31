@@ -11,7 +11,7 @@ const site={
   entries:[[-22.2,0,3.2,-Math.PI/2],[22.2,0,3,Math.PI/2]],
   palette:['#b6a895','#d1b991','#b39e88','#d4c6a9','#c1b29f','#9e927c']
 }
-function build({block,rubble,pick,rand}){
+function build({path,block,rubble,pick,rand}){
   const stone=['#cdbca4','#bfad93','#d6cbb1','#c4b59d']
   const shadow=['#8a7965','#826f57','#766857']
   // Exposed bedrock and fill. Offset the two fractured lips independently.
@@ -64,6 +64,8 @@ function build({block,rubble,pick,rand}){
   }
   rubble(14.8,7.32,9.07,2.16,87)
   rubble(-19.39,-7.19,5.09,2.84,41)
+  // Exposed bedrock follows terrain at the existing walk surface.
+  path(0,0,44.4,17.62,0,"#b6a895")
 }
 export function apply(data,frame,key,i,j){
   excavate(data,frame,i,j,site,build)

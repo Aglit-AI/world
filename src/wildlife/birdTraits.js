@@ -2,7 +2,13 @@
 // and museum measurements win. Remaining colours are illustrative, never
 // a source of identity, regional eligibility or scientific measurements.
 const black=0x1c2328,white=0xf0ead7,amber=0xd69640,slate=0x515964;
+const snowOwl=[0xe1e6ec,0xf9fafc,0xffffff,black];
 const palette={
+  'Bubo scandiacus':snowOwl,'Nyctea scandiaca':snowOwl,
+  Bubo:[0x745039,0xe2bf90,0x885633,black],
+  Tyto:[0xb68b58,0xfff3da,0xd3a373,0xb99c7b],
+  Strix:[0x564b43,0xd8cab8,0x756456,0xd7af62],
+  Asio:[0x725239,0xefcd94,0x804423,black],
   'Calypte anna':[0x37814d,0xc3d0b8,0xe02465,0x171924],
   'Falco peregrinus':[0x596e82,0xf3e5c5,0x212d40,0x394553],
   'Turdus migratorius':[0x656466,0xcf612e,0x33343c,0xffae24],

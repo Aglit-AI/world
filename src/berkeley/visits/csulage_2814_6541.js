@@ -763,7 +763,7 @@ export function apply(data,frame,key,i,j){
       }
       fixed(east,-1,.2,2,4.4,brick)
       const glass=new T.MeshStandardMaterial({color:'#98c6cb',transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide})
-      const pane=new T.BoxGeometry(.025,1,1)
+      const pane=new T.PlaneGeometry(1,1).rotateY(Math.PI/2)
       function windowPane(g,x,z,w,key){
         const m=new T.Mesh(pane,glass)
         m.position.set(x,level+1.39,z);m.scale.set(1,2.68,w)

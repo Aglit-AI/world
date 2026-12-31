@@ -43,13 +43,14 @@ export function mirrorView(host, request, standalone=false) {
       bones[side+'Hand'].rotation.x=hand?-Math.PI/2:tPose?0:-.84;
     }
     const aim=hand?bones.leftHand:face?bones.head:null;
-    const span=hand?.38:face?.68:2.107;
-    const fit=hand?.349:face?.63:tPose?1.75:.97;
+    const boots=studio.bootDetail;
+    const span=boots?.79:hand?.38:face?.68:2.107;
+    const fit=boots?.72*Math.max(1,build):hand?.349:face?.63:tPose?1.75:.97;
     const framingScale=face?stature*headSize:hand?stature:Math.max(1,stature);
     const zoom=Math.max(span*h/tall,fit*h/wide)*framingScale;
     const dx=zoom*(w-wide)/(2*h),dy=-zoom*(h-tall)/(2*h);
     if(aim)aim.localToWorld(camera.position.set(hand?.062:0,face?.084:0,0));
-    else camera.position.set(0,.906*stature,0);
+    else camera.position.set(0,(boots?.27:.906)*stature,0);
     const target=[zoom,dx,dy,camera.position.x,camera.position.y,camera.position.z];
     if(wasEditing!==studio.editing){
       wasEditing=studio.editing;

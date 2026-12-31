@@ -4,7 +4,7 @@
 import {excavate} from './agoraExcavation.js'
 const site={
   id:'n5561092521',name:'Late Roman Water Mill',center:[37.9744358,23.7241202],
-  height:1.56,bearing:-.45,outline:[[-4.2,-4.8],[2.35,-4.8],[2.35,4.8],[-4.2,4.8]],
+  height:1.77,bearing:-.45,outline:[[-4.2,-4.8],[2.35,-4.8],[2.35,4.8],[-4.2,4.8]],
   rooms:[['North threshold',-4.2,-4.8,6.55,1.45],['Wheel race',-4.2,-3.35,2.45,8.15],['Mill chamber',-1.75,-3.35,4.1,5.35001],['South work bay',-1.75,2,4.1,2.8]],
   entries:[[0,-4.8,1.96,Math.PI],[-2.94,-4.8,1.45,Math.PI]],
   palette:['#a48d70','#8f7a68','#b3a089','#b69c7c','#857764','#9f876d','#bb8c71']

@@ -262,7 +262,7 @@ function pavilion(ring,kind,skin=ring){
             if(cap>head){
               const l=point(lo,head),r=point(hi,head),a=point(lo,cap),b=point(hi,cap)
               glass.push(...l,...a,...r,...a,...b,...r)
-              band(lo-.073,lo,(head+cap)/2,cap-head,.18,steel)
+              band(lo-.073,lo,(foot+cap)/2,cap-foot,.18,steel)
             }
           }
         }

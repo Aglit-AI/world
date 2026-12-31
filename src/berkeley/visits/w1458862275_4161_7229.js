@@ -37,11 +37,6 @@ export function apply(data,frame,key,i,j){
     rooms:rooms.map(([name,x,z,w,d],n)=>({name,x,z,w,d,kind:'hall',id:code+n,
       visitRings:[round?circle(4.36):[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]]}))
   }))
-  for(const plan of plans){
-    const [x,z]=plan.doors[0]
-    plan.features.push({kind:'stairs',name:plan.floorLabel,id:id+'-'+plan.id,x,z,
-      connectionId:id+'-stairs',to:plans.filter(p=>p!==plan).map(p=>p.id)})
-  }
   function mapAt(a,b,y){
     if(!state.ground)return
     const [x,z]=local(a,b),dy=y+state.ground(dx,dz)-state.Y

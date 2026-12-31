@@ -36,7 +36,7 @@ export function apply(data,frame,key,i,j){
   let host
   for(const cell of data.cells.values())for(const h of cell.houses){
     const r=h.rim?.[0]
-    if(!r||r.length!==4||!r.every(p=>anchors.some(([a,b])=>{
+    if(!r||r.length!==4||!anchors.every(([a,b])=>r.some(p=>{
       const [u,v]=local(...p)
       return hypot(u-a,v-b)<.82
     })))continue

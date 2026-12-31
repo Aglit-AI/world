@@ -902,16 +902,17 @@ export function apply(data,frame,key,i,j){
           }
           function lights(a,b,sill,head,count){
             const mid=(a+b)/2,width=b-a
+            const jamb=Math.abs(mid)<2.18
             solid(e,sill/2,mid,.21,sill,width,sand)
             solid(e,(3.6+head)/2,mid,.21,3.6-head,width,sand)
             contacts.push([X+e,Z+mid,.088,width/2,sill,head])
             plansWindows.push([e,a,e,b])
-            part(e+.04,sill,mid,.29,.092,width+.06,stone)
-            part(e+.03,head,mid,.24,.11,width+.04,steel)
+            part(e+.04,sill,mid,.29,.092,jamb?width:width+.06,stone)
+            part(e+.03,head,mid,.24,.11,jamb?width:width+.04,steel)
             for(let k=0;k<=count;k++){
-              const z=a+k*width/count
+              const z=a+k*width/count+(jamb&&(k===0&&a===gap||k===count&&b===-gap)?Math.sign(mid)*.039:0)
               part(e+.045,(head+sill)/2,z,.145,head-sill,.078,'#707878')
-              if(k<count)panes.push([e,(head+sill)/2,z+width/(2*count),width/count-.055,head-sill,Math.PI/2])
+              if(k<count)panes.push([e,(head+sill)/2,jamb?mid+Math.sign(mid)*.0195:z+width/(2*count),jamb?width-.117:width/count-.055,head-sill,Math.PI/2])
             }
           }
           // The shaded run behind the courtyard fence returns along the
@@ -990,7 +991,7 @@ export function apply(data,frame,key,i,j){
     // Flat membrane with seams, edge coping and raised equipment curbs.
     for(const s of [-1,1]){
       part(s*(l-.16),3*H+.12,0,.24,.24,2*w,chalk)
-      if(main||s<0)part(0,3*H+.12,s*(w-.16),2*l-.6,.24,.24,chalk)
+      if(main||s<0)part(0,3*H+.12,s*(w-.16),2*l-(main?.56:.6),.24,.24,chalk)
     }
     for(let k=-10;k<=10;k++)part(k*3.2,3*H+.012,0,.022,.023,2*w-.6,'#bdbbb2')
     if(!main){
