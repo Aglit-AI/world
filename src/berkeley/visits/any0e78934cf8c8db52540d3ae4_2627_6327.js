@@ -36,27 +36,47 @@ export function apply(data,frame,key,i,j){
    return u>=-.1&&u<=w+.1&&Math.abs(d)<.13;
   });
   function draw(b,kit){
-   const {tri,quad,ground}=kit,y=b.base,t=b.eave,trim='#ede3cf',dark='#443f38';
+   const {tri,quad,ground,glassSheet}=kit,y=b.base,t=b.eave,trim='#ede3cf',dark='#443f38';
+   const plane=v=>r.map(([x,z])=>[x,v,z]);
+   quad(...plane(y+.035).reverse(),'#aa8b6a');
+   quad(...plane(t-.035),'#e8dfcf');
    const faces=sides.map(({x,z,dx,dz})=>surface(x,z,dx,dz,kit));
    for(const [k,{w}] of sides.entries()){
     const {band,p}=faces[k];
-    const wall=(a,l)=>{
-     band(a,(y+t)/2-.32,0,l,t-y+.64,.17,paint);
-     band(a,y-.19,.01,l,.48,.21,'#827d71');
-     for(let v=y+.18;v<t-.04;v+=.19)band(a,v,.09,l,.017,.025,'#625a4c');
-    };
-    if(k)wall(w/2,w);
-    else{
-     wall((entry-half)/2,entry-half);
-     wall((entry+half+w)/2,w-entry-half);
-     band(entry,(y+2.32+t)/2,0,2*half,t-y-2.32,.17,paint);
+    const bays=k%2?4:k===2?3:2;
+    const sill=y+.99,head=y+2.31,span=.68;
+    const windows=Array.from({length:bays},(_,n)=>w*(n+.5)/bays);
+    const cuts=windows.map(u=>[u-span,u+span,sill,head]);
+    if(!k)cuts.push([entry-half,entry+half,y-.64,y+2.32]);
+    // Keep siding and interior faces out of the same clear opening.
+    function panel(left,right,lo,hi){
+     if(right<=left||hi<=lo)return;
+     const a=(left+right)/2,l=right-left;
+     band(a,(lo+hi)/2,0,l,hi-lo,.17,paint);
+     if(lo<y)band(a,y-.19,.01,l,.48,.21,'#827d71');
+     for(let v=y+.18;v<t-.04;v+=.19)
+      if(v>lo+.01&&v<hi-.01)band(a,v,.09,l,.017,.025,'#625a4c');
+    }
+    let cursor=0;
+    for(const [left,right,lo,hi] of cuts.sort((a,b)=>a[0]-b[0])){
+     panel(cursor,left,y-.64,t);
+     panel(left,right,y-.64,lo);
+     panel(left,right,hi,t);
+     cursor=right;
+    }
+    panel(cursor,w,y-.64,t);
+    if(!k){
      band(entry,y+2.34,.04,1.84,.16,.28,trim);
      for(const s of [-1,1]){
       const a=entry+s*half;
-      band(a,y+1.14,-.43,.11,2.28,.88,paint);
       band(a,y+1.15,.1,.13,2.3,.14,trim);
-      band(a,y+1.08,-.79,.08,2.16,.74,'#684433');
-      band(a,y+1.58,-.79,.1,.85,.51,'#405457');
+      // Fixed open leaves lie along the reveals, clear of the passage.
+      band(a,y+1.16,-.205,.11,2.32,.43,paint);
+      const leaf=a-s*.06;
+      band(leaf,y+.5775,-.79,.08,1.155,.74,'#684433');
+      band(leaf,y+2.0825,-.79,.08,.155,.74,'#684433');
+      for(const d of [-1.1025,-.4775])band(leaf,y+1.58,d,.08,.85,.115,'#684433');
+      glassSheet(p(leaf,y+1.155,-1.045),p(leaf,y+1.155,-.535),.85);
       band(a,y+1.15,.96,.1,2.3,.1,trim);
       band(a,y+.82,.53,.08,.09,.96,trim);
       for(let m=1;m<6;m++)band(a,y+.42,m*.16,.042,.8,.042,trim);
@@ -79,16 +99,15 @@ export function apply(data,frame,key,i,j){
       }
      }
     }
-    const bays=k%2?4:k===2?3:2;
-    for(let n=0;n<bays;n++){
-     const u=w*(n+.5)/bays;
-     band(u,y+1.65,.122,1.54,1.52,.08,trim);
-     band(u,y+1.65,.17,1.36,1.32,.035,'#344d53');
-     band(u,y+1.94,.197,1.29,.58,.023,'#637a7a');
-     band(u,y+1.65,.22,.054,1.35,.04,trim);
-     band(u,y+1.59,.22,1.39,.064,.04,trim);
-     band(u,y+.86,.18,1.69,.095,.32,trim);
-     band(u,y+2.45,.16,1.65,.09,.23,trim);
+    for(const u of windows){
+     const mid=(head+sill)/2;
+     glassSheet(p(u-span,sill,-.018),p(u+span,sill,-.018),head-sill);
+     for(const s of [-1,1])band(u+s*(span+.045),mid,.035,.09,head-sill,.22,trim);
+     for(const v of [sill-.05,head+.05])band(u,v,.035,1.54,.1,.22,trim);
+     band(u,mid,.012,.045,head-sill,.07,trim);
+     band(u,mid-.06,.012,2*span,.045,.07,trim);
+     band(u,sill-.13,.10,1.69,.07,.32,trim);
+     band(u,head+.14,.10,1.65,.08,.23,trim);
     }
     band(w/2,t-.09,.08,w+.12,.18,.25,dark);
     if(k%2===0){
