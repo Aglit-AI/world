@@ -42,39 +42,67 @@ export function apply(data,frame,key,i,j){
    const faces=sides.map(({x,z,c,s})=>surface(x,z,c,s,kit));
    const {band:B,p}=faces[0];
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return kit.ground(x,z)};
-   sides.forEach(({L},k)=>{
-    const {band:A}=faces[k];
-    function wall(a,b){
-     A((a+b)/2,(y+t-1)/2,-.1,b-a,t-y+1,.2,cream);
-     A((a+b)/2,y+.22,.01,b-a,.44,.06,'#ab9e89');
+   const {glassSheet}=kit;
+   // Sill and jamb coordinates also define the clear opening in the wall.
+   function pane({band:A,p:at},u,sill,w,h,d,split=true){
+    const half=w/2;
+    glassSheet(at(u-half,sill,d),at(u+half,sill,d),h);
+    for(const sign of [-1,1]){
+     A(u+sign*(half-.028),sill+h/2,d+.02,.056,h,.095,trim);
+     A(u,sill+h/2+sign*(h/2-.028),d+.02,w,.056,.095,trim);
     }
-    if(k)wall(0,L);
-    else{wall(0,m-g);wall(m+g,W)}
+    if(split)A(u,sill+h/2,d+.018,.048,h,.084,trim);
+    A(u,sill-.033,d+.075,w+.15,.066,.23,'#cabba5');
+   }
+   sides.forEach(({L},k)=>{
+    const face=faces[k],{band:A}=face;
+    function strip(a,b,lo,hi){
+     if(b>a&&hi>lo)A((a+b)/2,(lo+hi)/2,-.1,b-a,hi-lo,.2,cream);
+    }
+    function wall(a,b,count){
+     const w=k?1.48:2.14,H=main?1.42:.59;
+     A((a+b)/2,y+.22,.01,b-a,.44,.06,'#ab9e89');
+     let bottom=y-1;
+     for(let n=0;n<floors;n++){
+      const sill=y+n*3.08+(main?1.67:2.23)-H/2;
+      strip(a,b,bottom,sill);
+      let left=a;
+      for(let q=0;q<count;q++){
+       const u=a+(b-a)*(q+.5)/count;
+       strip(left,u-w/2,sill,sill+H);
+       pane(face,u,sill,w,H,-.095);
+       left=u+w/2;
+      }
+      strip(left,b,sill,sill+H);
+      bottom=sill+H;
+     }
+     strip(a,b,bottom,t);
+    }
+    if(k)wall(0,L,main?(k%2?7:3):2);
+    else{wall(0,m-g,main?1:0);wall(m+g,W,main?1:0)}
     A(L/2,t+.13,-.08,L,.3,.2,cream);
     A(L/2,t+.3,-.08,L+.09,.065,.29,trim);
-    const count=k%2?(main?7:2):main?3:2;
-    for(let n=0;n<floors;n++)for(let q=0;q<count;q++){
-     if(!k&&(!main||q===1))continue;
-     const u=L*(q+.5)/count,v=y+n*3.08+(main?1.67:2.23),w=k?1.48:2.14,H=main?1.42:.59;
-     A(u,v,.036,w+.18,H+.18,.11,trim);
-     A(u,v,.105,w,H,.055,'#455963');
-     A(u,v,.14,.065,H,.06,trim);
-     A(u,v-H/2-.04,.14,w+.27,.095,.25,'#cabba5');
-     A(u,v+H*.33,.14,w,.045,.04,metal);
-    }
    });
+   // Thin decks leave the recessed landing open. No geometry fills the rooms.
+   for(let n=0;n<floors;n++){
+    B(m,y+n*3.08-.075,-(D+1.5)/2,W-.32,.15,D-1.82,'#b9afa0');
+    for(const sign of [-1,1])B(m+sign*(m+g)/2,y+n*3.08-.075,-.83,m-g-.18,.15,1.34,'#b9afa0');
+   }
    B(m,t-.09,-D/2,W,.18,D,main?'#f5f1e6':'#92938f');
    for(const side of [-1,1]){
     B(m+side*g,(t+y-.7)/2,-.78,.18,t-y+.7,1.56,cream);
     B(m+side*(g+.85)/2,y+1.14,-1.5,g-.85,2.48,.18,metal);
    }
-   B(m,(t+y+2.32)/2,-1.5,g*2,t-y-2.32,.2,'#aa947d');
    B(m,y-.12,-.78,g*2,.22,1.6,'#b1a695');
+   const lintelTop=main?y+3.08:t;
+   B(m,(lintelTop+y+2.32)/2,-1.5,g*2,lintelTop-y-2.32,.2,'#aa947d');
    if(!main)return;
    for(let n=1;n<floors;n++){
-    const v=y+n*3.08;
+    const v=y+n*3.08,top=n===floors-1?t:v+3.08;
     B(m,v,-.73,g*2,.17,1.62,trim);
-    B(m,v+1.19,-1.37,1.62,2.29,.07,'#4c5757');
+    for(const sign of [-1,1])B(m+sign*(g+.81)/2,v+1.19,-1.5,g-.81,2.38,.2,cream);
+    B(m,(top+v+2.38)/2,-1.5,g*2,top-v-2.38,.2,cream);
+    pane(faces[0],m,v+.085,1.62,2.295,-1.5);
     B(m,v+1.08,.02,g*2,.075,.09,metal);
     for(let q=-9;q<=9;q++)B(m+q*g/10,v+.55,.02,.036,1,.04,metal);
    }
