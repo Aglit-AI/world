@@ -194,7 +194,7 @@ personal, research and commercial use. Email [support@aglit.ai](mailto:support@a
 with the data you need and how you plan to use it. Wait for written approval
 before proceeding. Third-party materials retain their own licenses.
 
-[Game terms](packages/web/src/legal/terms.html) · [Privacy policy](packages/web/src/legal/privacy.html)
+[License](LICENSE) · [Game terms](packages/web/src/legal/terms.html) · [Privacy policy](packages/web/src/legal/privacy.html)
 
 ## Credits
 

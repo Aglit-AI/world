@@ -210,7 +210,7 @@ export function chooseProvider() {
   });
 }
 
-const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">' + msg('title.terms','Terms') + '</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">' + msg('title.privacy','Privacy') + '</a> · <a href="mailto:legal@aglit.ai">' + msg('title.report','Report a concern') + '</a></small>';
+const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">' + msg('title.terms','Terms') + '</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">' + msg('title.privacy','Privacy') + '</a> · <a href="https://github.com/Aglit-AI/world" target="_blank" rel="noopener noreferrer">' + msg('title.source','Source code') + '</a> · <a href="mailto:legal@aglit.ai">' + msg('title.report','Report a concern') + '</a></small>';
 export function buttons(esc, saved) { return playButtons(esc,saved) + policies; }
 function playButtons(esc, saved) {
   const settingsButton = '<button class="btn" type="button" data-act="settings" aria-label="' + msg('menu.settings','Settings') + '">' +
