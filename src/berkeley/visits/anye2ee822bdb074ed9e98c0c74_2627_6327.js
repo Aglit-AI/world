@@ -50,52 +50,95 @@ export function apply(data,frame,key,i,j){
         return Math.hypot(m-x-t*A,n-z-t*B)<.14
       })
     }
-    function draw(b,{box,tri,quad,ground,T,signs}){
+    function draw(b,{box,tri,quad,glassSheet,ground,T,signs}){
       const Y=b.base,H=b.eave-Y
       const pt=(x,z,y)=>[X+C*x-S*z,Y+y,Z+S*x+C*z]
       const put=(x,z,y,l,t,d,col,r=0)=>box(...pt(x,z,y),l,t,d,yaw+r,col)
       const wall=low?'#bcbcb1':blue?'#627e89':'#e7ca88',trim='#f3ebdc'
-      const roof=low?'#d9d6c7':blue?'#565d68':'#644b41',ink='#384a4b'
+      const roof=low?'#d9d6c7':blue?'#565d68':'#644b41'
       const grade=(x,z)=>{const [p,,q]=pt(x,z,0);return ground(p,q)-Y}
+      const floors=low?[0,1.22]:blue?[0,2.09,5.47]:[0,1,4.41]
       for(const {x,z,L,A,B,front} of edges){
-        function panel(start,end,lo,hi){
-          const t=(start+end)/2
-          if(end>start&&hi>lo)put(x+A*t,z+B*t,(hi+lo)/2,end-start,hi-lo,.2,wall,-Math.atan2(B,A))
-        }
         const bottom=Math.min(grade(x,z),grade(x+A*L,z+B*L),0)-.32
-        if(front){
-          const t=(door-x)/A
-          panel(0,t-.86,bottom,H);panel(t+.86,L,bottom,H);panel(t-.86,t+.86,rise+2.2,H)
-        }else{
-          panel(0,L,bottom,H)
-          if(L>3)for(let k=0;k<Math.floor(L/3);k++){
-            const t=L*(k+.5)/Math.floor(L/3)
-            for(let y=rise+1.4;y<H-.5;y+=3.05){
-              put(x+A*t,z+B*t,y,1.44,1.57,.25,trim,-Math.atan2(B,A))
-              put(x+A*t,z+B*t,y,1.25,1.39,.27,ink,-Math.atan2(B,A))
-            }
+        const cuts=[]
+        function opening(t,y,width,height){
+          const left=t-width/2,right=t+width/2,sill=y-height/2,head=y+height/2
+          if(left<.08||right>L-.08||head>H-.07||sill<bottom)return
+          cuts.push({left,right,sill,head})
+          const point=(u,v)=>pt(x+A*u-B*.035,z+B*u+A*.035,v)
+          glassSheet(point(left,sill),point(right,sill),height)
+          const rail=(u,v,w,h,d)=>put(x+A*u,z+B*u,v,w,h,d,trim,-Math.atan2(B,A))
+          for(const side of [-1,1])rail(t+side*(width/2+.036),y,.072,height,.245)
+          rail(t,sill-.042,width+.22,.084,.32)
+          rail(t,head+.04,width+.16,.08,.24)
+          if(height>1.2){
+            rail(t,y,.045,height,.12)
+            rail(t,y+.12,width,.046,.12)
           }
+        }
+        if(front){
+          const at=m=>(m-x)/A,t=at(door)
+          cuts.push({left:t-.86,right:t+.86,sill:bottom,head:rise+2.2})
+          if(low){
+            for(const m of [2,4.1,6.3,13,15,17.8,19.8]){
+              opening(at(m),2.74,1.42,.97)
+              if(m<7)opening(at(m),.54,1.33,.59)
+            }
+          }else if(blue){
+            for(const m of [1.45,3.25,5,9.1,10.5]){
+              opening(at(m),3.54,1.03,1.67)
+              opening(at(m),7.1,1.06,1.55)
+            }
+            opening(t,7.1,1.2,1.55)
+            opening(at(3),1.04,1.9,1.35)
+          }else{
+            opening(at(1.57),2.36,2.04,1.92)
+            opening(at(2.4),5.94,1.93,1.98)
+          }
+        }else if(!low&&!blue&&x>5&&x<5.8&&z>1&&z<2&&A>.9&&L>1.7){
+          opening(L/2,5.85,1.23,1.74)
+        }else if(L>3){
+          const bays=Math.floor(L/3)
+          for(let k=0;k<bays;k++)for(const y of low?[2.75]:blue?[3.55,7.1]:[2.48,5.95])
+            opening(L*(k+.5)/bays,y,1.25,1.39)
+        }
+        // Slice each wall at sill and head heights. Only solid spans receive boxes.
+        const levels=[...new Set([bottom,H,...cuts.flatMap(c=>[c.sill,c.head])])].sort((a,b)=>a-b)
+        for(let k=1;k<levels.length;k++){
+          const lo=levels[k-1],hi=levels[k]
+          let start=0
+          function span(end){
+            const t=(start+end)/2
+            if(end>start)put(x+A*t,z+B*t,(hi+lo)/2,end-start,hi-lo,.2,wall,-Math.atan2(B,A))
+          }
+          for(const cut of cuts.filter(c=>c.sill<hi&&c.head>lo).sort((a,b)=>a.left-b.left)){
+            span(cut.left)
+            start=Math.max(start,cut.right)
+          }
+          span(L)
         }
       }
       const contour=ring.map(([x,z])=>new T.Vector2(x,z))
-      const top=ring.map(([x,z])=>pt(x,z,H))
-      for(const [a,b,c] of T.ShapeUtils.triangulateShape(contour,[]))tri(top[c],top[b],top[a],roof,true)
+      const faces=T.ShapeUtils.triangulateShape(contour,[])
+      for(const y of [...floors,H]){
+        const plane=ring.map(([x,z])=>pt(x,z,y))
+        for(const [a,b,c] of faces){
+          tri(plane[c],plane[b],plane[a],y===H?roof:'#aa9076',true)
+          const below=i=>[plane[i][0],plane[i][1]-.075,plane[i][2]]
+          tri(below(a),below(b),below(c),'#ded9ca',true)
+        }
+      }
       put(w/2,0,H,w+.65,.19,.83,low?'#547476':trim)
-      function windowAt(x,z,y,l,t){
-        put(x,z,y,l+.19,t+.2,.15,trim)
-        put(x,z-.08,y,l,t,.06,'#425460')
-        put(x,z-.13,y,.065,t,.06,trim)
-        put(x,z-.13,y+.12,l,.055,.06,trim)
-        put(x,z-.08,y-t/2-.1,l+.36,.105,.28,trim)
+      // Recessed private leaf with an inset light. Keep the existing entry gap.
+      const leaf=low?'#496465':'#583c31'
+      for(const side of [-1,1]){
+        put(door+side*.89,-.12,rise+1.1,.13,2.2,.25,trim)
+        put(door+side*.6425,.64,rise+1.09,.445,2.18,.12,leaf)
+        put(door+side*.86,.32,rise+1.09,.08,2.18,.64,wall)
       }
-      for(const x of low?[2,4.1,6.3,13,15,17.8,19.8]:blue?[1.45,3.25,5,9.1,10.5]:[]){
-        windowAt(x,-.15,rise+1.39,low?1.42:1.03,low?.97:1.67)
-        if(blue)windowAt(x,-.15,7.1,1.06,1.55)
-        if(low&&x<7)windowAt(x,-.15,.54,1.33,.59)
-      }
-      for(const side of [-1,1])put(door+side*.89,-.12,rise+1.1,.13,2.2,.25,trim)
-      put(door,.64,rise+1.08,1.73,2.18,.12,low?'#496465':'#583c31')
-      put(door,.56,rise+1.49,.84,.93,.06,ink)
+      put(door,.64,rise+.5125,.84,1.025,.12,leaf)
+      put(door,.64,rise+2.0675,.84,.225,.12,leaf)
+      glassSheet(pt(door-.42,.64,rise+1.025),pt(door+.42,.64,rise+1.025),.93)
       // Narrow verge and the side planting strip, following the sampled grade.
       for(const [start,end,z] of low?[[.3,7,-2.5],[9,22,-2.54]]:blue?[[.2,4.8,-1.5]]:[[.1,2.5,-2.2]]){
         for(let x=start;x<end;x+=.46){
@@ -156,18 +199,11 @@ export function apply(data,frame,key,i,j){
         }
         if(blue){
           hip(w/2,-.35,w/2+.32,20,1.97)
-          windowAt(door,-.15,7.1,1.2,1.55)
-          windowAt(3,-.15,1.04,1.9,1.35)
         }else{
           hip(5.1,2.2,4.5,13.8,2.55)
           const apex=pt(2.4,-.44,H+2.6),rear=pt(2.4,7,H+2.6)
           tri(pt(-.4,-.44,H),pt(5.2,-.44,H),apex,wall,true)
           for(const x of [-.4,5.2])quad(pt(x,-.44,H),pt(x,7,H),rear,apex,roof,true)
-          windowAt(1.57,-.2,2.36,2.04,1.92)
-          put(2.4,-.17,5.7,4.84,3.77,.32,wall)
-          windowAt(2.4,-.38,5.94,1.93,1.98)
-          put(6.56,1.7,3.8,2.84,7.6,1.5,wall)
-          windowAt(6.56,.84,5.85,1.23,1.74)
           const peak=pt(6.56,2.4,H+3.15)
           for(let k=0;k<8;k++){
             const p=t=>pt(6.56+2*Math.cos(t*Math.PI/4),2.4+2*Math.sin(t*Math.PI/4),H)
