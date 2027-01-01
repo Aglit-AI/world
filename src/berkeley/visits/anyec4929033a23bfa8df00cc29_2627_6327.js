@@ -40,33 +40,49 @@ export function apply(data,frame,key,i,j){
   function draw(b,kit){
    const y=b.base,t=b.eave,cream='#f2e7cd',lip=rose?'#df9375':'#e4ddc6',metal='#393739',red='#a84542';
    const face=({x,z,u,v})=>surface(x,z,u,v,kit);
-   const roof=r.map(([x,z])=>[x,t,z]);
-   for(const [a,c,d] of rose?[[0,2,1],[0,3,2]]:[[0,2,1],[0,5,2],[2,5,4],[2,4,3]])
-    kit.tri(roof[a],roof[c],roof[d],'#d7d3c7');
+   const {glassSheet}=kit;
+   const facets=rose?[[0,2,1],[0,3,2]]:[[0,2,1],[0,5,2],[2,5,4],[2,4,3]];
+   // Follow the footprint, including the setback at 2537. Leave the rooms empty.
+   for(const level of [y,y+2.8,y+5.69,y+8.58,t]){
+    const slab=r.map(([x,z])=>[x,level,z]);
+    const underside=r.map(([x,z])=>[x,level-.12,z]);
+    for(const [a,c,d] of facets){
+     kit.tri(slab[a],slab[c],slab[d],level===t?'#d7d3c7':'#ad9882');
+     kit.tri(underside[a],underside[d],underside[c],cream);
+    }
+   }
    edges.forEach((e,k)=>{
-    const {band:B}=face(e),L=e.L;
-    const wall=(a,c,lo,hi,color)=>B((a+c)/2,(lo+hi)/2,-.1,c-a,hi-lo,.2,color);
-    if(k)wall(0,L,y-1,t,cream);
+    const {band:B,p:point}=face(e),L=e.L,rows=[];
+    function wall(a,c,lo,hi,color){
+     if(c>a&&hi>lo)B((a+c)/2,(lo+hi)/2,-.1,c-a,hi-lo,.2,color);
+    }
+    if(k)wall(0,L,y-1,y+2.8,cream);
     else{
      wall(0,door-1.05,y-1,y+2.8,rose?red:cream);
      wall(door+1.05,L,y-1,y+2.8,rose?red:cream);
-     wall(0,L,y+2.8,t,cream);
      for(const s of [-1,1]){
       B(door+s*1.05,y+1.15,-.65,.13,3.3,1.3,lip);
-      B(door+s*.84,y+1.23,-1.23,.4,2.46,.08,rose?metal:'#77918e');
+      const x=door+s*.84;
+      glassSheet(point(x-.16,y+.09,-1.23),point(x+.16,y+.09,-1.23),2.29);
+      for(const edge of [-1,1])B(x+edge*.18,y+1.21,-1.23,.04,2.42,.08,metal);
+      for(const level of [.045,2.4])B(x,y+level,-1.23,.33,.09,.08,metal);
      }
      B(door,y+2.54,-.59,2.14,.24,1.38,lip);
     }
     B(L/2,t+.14,0,L+.09,.31,.21,cream);
     B(L/2,t+.32,0,L+.13,.07,.29,lip);
-    const pane=(a,h,w,H)=>{
-     B(a,h,.025,w+.12,H+.13,.06,'#faf4e4');
-     B(a,h,.068,w,H,.04,'#465969');
-     B(a,h,.106,.055,H,.055,cream);
-     B(a,h-H/2,.11,w+.19,.085,.2,lip);
-    };
+    function pane(a,h,w,H){
+     const left=a-w/2,right=a+w/2,sill=h-H/2,head=h+H/2;
+     rows[rows.length-1].cuts.push([left,right,sill,head]);
+     glassSheet(point(left,sill,-.115),point(right,sill,-.115),H);
+     for(const x of [left,right])B(x,h,-.09,.06,H,.14,metal);
+     if(w>1)B(a,h,-.09,.045,H,.08,metal);
+     for(const z of [sill,head])B(a,z,-.09,w,.055,.14,metal);
+     B(a,sill-.035,.018,w+.12,.07,.16,lip);
+    }
     for(let f=0;f<3;f++){
      const h=y+2.8+f*2.89;
+     rows.push({base:h,top:f===2?t:h+2.89,cuts:[]});
      function deck(a,w){
       pane(a,h+1.18,w-.45,2.18);
       B(a,h,.69,w,.25,1.55,lip);
@@ -78,12 +94,11 @@ export function apply(data,frame,key,i,j){
      if(!k){
       if(rose){
        deck(2.12,3.97);deck(L-2,3.83);
-       B(door,h+1.43,.09,2.55,2.89,.12,metal);
+       for(const side of [-1,1])pane(door+side*.94,h+1.43,.61,2.49);
        B(door,h+1.43,.37,1.13,2.89,.51,cream);
       }else{
-       B(4.51,h+1.38,.15,3.53,2.89,.32,cream);
-       B(5.93,h+1.42,.33,.59,1.51,.07,'#725438');
-       B(1.38,h+1.42,.03,2.45,2.52,.08,'#927e65');
+       pane(5.93,h+1.42,.59,1.51);
+       pane(1.38,h+1.42,2.34,2.48);
        B(1.38,h+.43,.31,2.61,.93,.62,cream);
        if(!f)for(let n=0;n<9;n++)for(let m=0;m<3;m++)
         B(.34+n*.26,h+.19+m*.251,.634,.14,.14,.03,'#837364');
@@ -93,6 +108,16 @@ export function apply(data,frame,key,i,j){
       const count=Math.floor(L/3.65);
       for(let n=0;n<count;n++)pane((n+.5)*L/count,h+1.47,1.74,1.46);
      }
+    }
+    for(const {cuts,base,top} of rows){
+     let end=0;
+     for(const [left,right,sill,head] of cuts.sort((x,z)=>x[0]-z[0])){
+      wall(end,left,base,top,cream);
+      wall(left,right,base,sill,cream);
+      wall(left,right,head,top,cream);
+      end=right;
+     }
+     wall(end,L,base,top,cream);
     }
     if(!rose&&k===2)B(L/2,y+1.12,.02,L-.38,2.44,.08,metal);
    });
