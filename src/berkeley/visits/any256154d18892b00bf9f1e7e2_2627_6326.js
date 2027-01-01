@@ -34,11 +34,23 @@ export function apply(data,frame,key,i,j){
     return s>=-.1&&s<=L+.1&&(Math.abs(d)<.15||(!k&&Math.abs(d-1.95)<.12))
    })
   }
-  function draw(B,{box,tri,ground}){
+  function draw(B,{box,tri,ground,glassSheet}){
    const wall=cottage?'#d2bc9d':'#aaa9a5',trim=cottage?'#50362a':'#eee6d6',brick='#884e40'
    const base=B.base,top=B.eave,front=edges[0]
    const pt=(s,d,y)=>{const [x,z]=front.at(s,d);return [x,y,z]}
    function panel(a,b,c,d,col){tri(a,b,c,col,true);tri(a,c,d,col,true)}
+   // Slabs follow the inset corners, leaving the court outside.
+   const faces=cottage?[[0,1,6],[1,2,6],[2,3,4],[2,4,5],[2,5,6],[0,6,7]]:
+    [[0,1,2],[0,2,3],[0,3,4],[0,4,5]]
+   function slab(y,color){
+    for(const face of faces){
+     const [a,b,c]=face.map(i=>[p[i][0],y,p[i][1]])
+     tri(a,b,c,color,true)
+    }
+   }
+   slab(base,'#98795e')
+   slab(top-.035,'#e2dbcf')
+   if(!cottage)slab(base+3.06,'#ae987e')
    edges.forEach(({L,yaw,at},k)=>{
     function put(s,d,y,w,r,t,c){
      const [x,z]=at(s,d)
@@ -46,11 +58,7 @@ export function apply(data,frame,key,i,j){
     }
     const lo=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.35
     put(L/2,0,lo,L,base-lo,.24,'#786b5d')
-    if(k)put(L/2,0,base,L,top-base,.2,wall)
-    else{
-     put((door-.64)/2,0,base,door-.64,top-base,.2,wall)
-     put((L+door+.64)/2,0,base,L-door-.64,top-base,.2,wall)
-     put(door,0,base+2.32,1.28,top-base-2.32,.2,wall)
+    if(!k){
      put(door-.55,-.55,base,.09,2.29,1.1,'#563929')
      for(const side of [-1,1])put(door+side*.69,.14,base,.11,2.34,.32,trim)
      put(door,.32,base+2.32,1.83,.14,.94,trim)
@@ -72,14 +80,38 @@ export function apply(data,frame,key,i,j){
     }
     put(L/2,.06,top-.17,L+.18,.17,.34,trim)
     const count=Math.floor(L/2.34)
-    for(let level=0;level<(cottage?1:2);level++)for(let n=0;n<count;n++){
-     const s=L*(n+.5)/count,y=base+.88+level*3.06
-     if(!k&&!level&&Math.abs(s-door)<1.46)continue
-     put(s,.113,y,1.27,1.39,.065,trim)
-     put(s,.152,y+.08,1.11,1.23,.04,'#485458')
-     for(const dx of [-.18,.18])put(s+dx,.19,y,.045,1.36,.04,trim)
-     put(s,.19,y+.82,1.2,.05,.05,trim)
-     put(s,.18,y-.06,1.4,.09,.24,trim)
+    function strip(left,right,bottom,head){
+     if(right-left>.001&&head>bottom)put((left+right)/2,0,bottom,right-left,head-bottom,.2,wall)
+    }
+    for(let level=0;level<(cottage?1:2);level++){
+     const floor=base+level*3.06,ceiling=cottage||level?top:base+3.06
+     const cuts=[]
+     if(!k&&!level)cuts.push({s:door,entry:true})
+     for(let n=0;n<count;n++){
+      const s=L*(n+.5)/count
+      if(k||level||Math.abs(s-door)>1.46)cuts.push({s})
+     }
+     let left=0
+     for(const {s,entry} of cuts.sort((a,b)=>a.s-b.s)){
+      const half=entry?.64:.635
+      strip(left,s-half,floor,ceiling)
+      left=s+half
+      if(entry){
+       strip(s-half,left,floor+2.32,ceiling)
+       continue
+      }
+      const sill=floor+.88,head=sill+1.39
+      strip(s-half,left,floor,sill)
+      strip(s-half,left,head,ceiling)
+      for(const dx of [-.595,.595])put(s+dx,.025,sill,.08,1.39,.135,trim)
+      for(const y of [sill,head-.08])put(s,.025,y,1.11,.08,.135,trim)
+      const corner=u=>{const [x,z]=at(u,-.025);return [x,sill+.08,z]}
+      glassSheet(corner(s-.555),corner(s+.555),head-sill-.16)
+      for(const dx of [-.18,.18])put(s+dx,.005,sill+.08,.035,1.23,.065,trim)
+      put(s,.005,sill+.82,1.11,.04,.065,trim)
+      put(s,.115,sill-.06,1.4,.075,.24,trim)
+     }
+     strip(left,L,floor,ceiling)
     }
     if(!cottage){
      // Split at the inside corner so no roof spans the open court.
