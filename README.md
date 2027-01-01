@@ -5,18 +5,45 @@
 <h1 align="center">Aglit World</h1>
 
 <p align="center">
-  Explore Earth, the ocean, space and the islands of Dwamptopia.<br>
-  Play solo or with friends in your browser.
+  <strong>Aglit World aims to capture Earth as it is, in a 3D world you can explore in your browser.</strong><br>
+  Walk real streets, dive into the ocean depths, or look back at Earth from orbit.
 </p>
 
 <p align="center">
   <strong><a href="https://world.aglit.ai/">Play now</a></strong> &nbsp; · &nbsp;
+  <a href="#how-the-swarm-builds-world">How it’s built</a> &nbsp; · &nbsp;
   <a href="#first-trip">First trip</a> &nbsp; · &nbsp;
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
   <a href="#run-locally">Run locally</a> &nbsp; · &nbsp;
   <a href="#license">License</a>
 </p>
 
+## What World captures
+
+Our goal is to represent every species on Earth in its natural habitat and
+recreate the places people live, from the shape of a coastline down to the
+windows on a neighborhood street. Coverage grows as we add observations
+and refine each place.
+
+| Explore | What shapes the scene |
+| --- | --- |
+| **Cities and terrain** | Building footprints, street imagery and elevation data help recreate the slope of a road, the shape of a roof and the view from a hill. |
+| **Plants and wildlife** | Local species records help determine which trees, birds and other animals you encounter in each region. |
+| **Ocean depths** | Measured depths trace the contours of the seafloor. Marine observations and depth ranges help place species where they live. |
+| **Space** | Follow an orbit, choose a landing site and explore the terrain on foot. |
+
+## How the swarm builds World
+
+[**Aglit AI**](https://aglit.ai/) coordinates swarms of AI agents across
+multiple computers. Agents using **Codex, Claude, Grok and Gemini** work in
+parallel on different parts of the same world.
+
+For example, one agent can use street photos to reconstruct a building in
+Berkeley while another models nearby trees and a third checks whether you
+can walk from the sidewalk to the entrance. They share the project through
+Aglit AI, so the team can review those changes together in the same scene.
+
+[Explore the Aglit AI repository](https://github.com/Aglit-AI/monorepo)
 
 ## First trip
 
@@ -26,31 +53,6 @@ Abraham Lincoln at the foot of the clock tower?
 
 World opens in public multiplayer. In **Settings**, choose **Play alone** for a
 solo trip or start a private party. Anyone with the party code can join.
-
-## Pick a destination
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Earth</h3>
-      <p>Follow a street through a real city. Look up at the rooflines, then turn down a side street to see how the neighborhood changes.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Ocean</h3>
-      <p>Leave the coast and dive. Watch the light change as you descend and look for green sea turtles over the seafloor.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Space</h3>
-      <p>Fly into orbit, pick a landing site, and step out to explore the terrain you saw from above.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Dream World</h3>
-      <p>Sail between the islands of Dwamptopia. Meet villagers, follow their quests, and hunt giant beasts with your party of heroes.</p>
-    </td>
-  </tr>
-</table>
 
 ## Controls
 
@@ -91,8 +93,7 @@ server leaves the optional developer chat integration disabled.
 ## Explore the code
 
 Start with the [world map for developers](src/worlds/README.md). It explains
-where to find city streets, marine life, orbital flight and the Dream World
-quest system.
+where to find city streets, wildlife habitats, seafloor contours and orbital flight.
 
 | If you want to… | Start here |
 | --- | --- |
