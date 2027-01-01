@@ -31,7 +31,7 @@ export function apply(data,frame,key,i,j){
    (h.detailTier??4)!==4||(h.coverageTier??4)!==4)continue
 
   const west=W<10,H=west?6.65:8.98
-  const wall=west?'#c9bea3':'#d8ac8f',trim=west?'#eee5ce':'#fff5e5'
+  const wall=west?'#d3cdb6':'#efd1b4',trim=west?'#d4d0be':'#fffefe'
   const slate='#464650',iron='#423d39',wood='#86573e'
   // Split perimeter at the real recesses. Door coordinates run along each wall.
   const walls=west?[
