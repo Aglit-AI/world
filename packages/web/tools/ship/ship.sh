@@ -89,34 +89,36 @@ healthy() {
 }
 # The local macOS installer restarts one game process. Defer while its listener
 # serves connections, including upgraded WebSockets. No addresses enter receipts.
-maintenance=0
 require_idle_game() {
   local endpoint='http://127[.]0[.]0[.]1:([0-9]{1,5})/health([[:space:]]|$)' port sample
   [[ $HEALTH =~ $endpoint ]] || fail "Cannot identify the game listener from HEALTH. Players are unchanged."
   port=${BASH_REMATCH[1]}
   for sample in 1 2 3 4 5 6; do
-    if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v maintenance="$maintenance" -v listener="127.0.0.1.$port" '
+    if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v listener="127.0.0.1.$port" '
       $4 == listener {
         if ($6 == "LISTEN") ready = 1
         else if ($6 != "FIN_WAIT_2" && $6 != "TIME_WAIT" && $6 != "CLOSED") busy = 1
       }
       END {
         if (!ready) print "Game listener unavailable."
-        else if (busy && !maintenance) print "Game connections still open. Retry Public when quiet."
-        exit (!ready || (busy && !maintenance))
+        else if (busy) print "Game connections still open. Retry Public when quiet."
+        exit (!ready || busy)
       }'; then
       fail "Could not confirm an idle game. Players are unchanged."
     fi
-    if [ "$sample" = 5 ]; then current_main; fi
     if [ "$sample" != 6 ]; then sleep 1; fi
   done
 }
-# A queued or retried job must never overwrite a newer release.
-current_main() {
-  local repo="$REPO" tip
-  [ "$repo" != git@github.com:Aglit-AI/aglit-demo.git ] || repo=git@github.com:Aglit-AI/world.git
-  tip=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo" refs/heads/main) || fail "Cannot verify World main. Players are unchanged."
-  [ "${tip%%[[:space:]]*}" = "$commit" ] || fail "$short was superseded on main. Players are unchanged."
+# Check admitted this commit from main. Later merges belong to the next run.
+# A retry may finish publishing the same version, but never roll back a newer game.
+require_forward_release() {
+  local live
+  live=$(host_cmd "$HEALTH" | node -e '
+    const h = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (h.ok !== true || !/^[0-9a-f]{12}$/.test(h.version)) process.exit(1);
+    console.log(h.version)') || fail "Cannot identify the live game. Players are unchanged."
+  git -C "$root" merge-base --is-ancestor "$live" "$commit" ||
+    fail "Release $short does not include live game $live. Use rollback to go back."
 }
 
 case $step in
@@ -350,9 +352,8 @@ public)
   receipt candidate
   grep -q ' prepared ' "$work/candidate" || fail "$version was only rehearsed; make it a real candidate first."
   remote_dir
-  current_main
+  require_forward_release
   prepare_cdn
-  current_main
   if healthy 2>/dev/null; then
     publish_cdn
     echo "$commit $version already-live $(date -u +%FT%TZ)" > "$work/public"
@@ -362,14 +363,6 @@ public)
   # Re-select this package even when another run prepared a candidate in the meantime.
   out=$(host_cmd "$PREPARE" 2>&1) || fail "Could not prepare $version again. Players are unchanged."
   grep -Fq "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
-  # One approved interruption for the guest-chat rollout only. All later
-  # commits retain the idle requirement, even if this release rolls back.
-  if [ "$(git rev-parse "$commit^1")" = d534c83d0b3a62f2e83541ac8c4bae5e09d540f3 ] &&
-     [ "$(git diff --name-only "$commit^1" "$commit")" = tools/ship/ship.sh ] &&
-     [ ! -e "$work/maintenance-used" ] && ( version=da26fede0fb2; healthy ); then
-    maintenance=1
-    echo "Approved one-time maintenance. Active players may reconnect."
-  fi
   require_idle_game
   echo "Backing up saves"
   nonce=$(node -e 'console.log(require("node:crypto").randomUUID())')
@@ -377,11 +370,8 @@ public)
   [[ $proof =~ ^world-backup[[:space:]]$version[[:space:]]$nonce[[:space:]][0-9a-f]{64}$ ]] ||
     fail "No verified save backup for $version. Players are unchanged."
   printf '%s\n' "$proof" > "$work/backup"
+  require_forward_release
   require_idle_game
-  if [ "$maintenance" = 1 ]; then
-    ( version=da26fede0fb2; healthy ) || fail "Live version changed. Stopping maintenance."
-    mkdir "$work/maintenance-used" || fail "Maintenance already used."
-  fi
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
     # A CDN outage leaves the healthy server and previous edge release intact.
