@@ -173,10 +173,10 @@ function shopRoom(parent,entry,half){
   const room=(id,label,x,z,width,depth)=>floor.rooms.push({id,name:label,x,z,w:width,d:depth,kind:'room'});
   const desk=(id,name,x,z)=>floor.features.push({id,name,kind:'desk',x,z,to:[]});
   const ceiling=entry.unit?3.85:tea?4.14:4.68;
-  block(entry.unit&&!entry.bakery?null:stone,mid,-.16,d/2,w,.16,d);
+  block(entry.unit&&!entry.bakery&&!entry.corner?null:stone,mid,-.16,d/2,w,.16,d);
   block(milk,mid,ceiling,d/2,w,.15,d);
   for(const side of [left,right]){
-    block(tea&&side===left?null:milk,side,0,d/2,.105,ceiling,d);
+    block(entry.corner&&side===left?null:milk,side,0,d/2,.105,ceiling,d);
     const edge=Math.sign(side)*half;
     block(null,(side+edge)/2,0,.04,Math.abs(side-edge),ceiling,.08);
   }
@@ -249,35 +249,34 @@ function shopRoom(parent,entry,half){
     }
   }else if(tea){
     const order=t('third.order','Order kiosks'),pickup=t('third.pickup','Tea counter');
-    room('entry',order,left,0,w,5);room('bar',pickup,left,5,w,6);
-    room('tables',t('third.lounge','Lounge'),left,11,w,d-14);
-    room('wc',wc,left,d-3,w,3);
-    for(const z of [2.4,3.8]){
-      const x=right-.4;
-      block(oak,x,0,z,.68,.86,1);
+    // The office reserves this bay to the same depth as its neighbours.
+    // Leave the centre aisle clear of the outward-facing kiosks and seats.
+    const bar=d-.65;
+    room('entry',order,left,0,w,2.85);
+    room('bar',pickup,left,2.85,w,d-2.85);
+    for(const z of [1.6,2.5]){
+      const x=right-.37;
+      block(oak,x,0,z,.6,.86,.72);
       v(ink,x,1.17,z,.09,.63,.47);
       v(milk,x-.05,1.17,z,.025,.57,.416);
       for(let k=0;k<4;k++)v(k===3?green:'#d8b175',x-.067,1.36-k*.126,z,.01,.08,.32);
       desk('order-'+z,order,x,z);
     }
-    block(green,right-.42,0,7.98,.75,1,5.5);
-    v(milk,right-.42,1.03,7.98,.9,.08,5.58);
-    desk('pickup',pickup,right-.84,7);
-    for(let j=0;j<34;j++)v(oak,right-.808,.53,5.32+j*.16,.04,.86,.06);
-    for(const z of [6,7.1,8.2,9.3]){
-      round(ink,right-.26,1.07,z,.58,.2);round(oak,right-.26,1.65,z,.05,.21);
-      round('#dab886',right-.64,1.07,z,.226,.081);round(ink,right-.64,1.297,z,.026,.082);
-      for(let k=0;k<4;k++)round('#482c25',right-.71,1.087,z-.042+.026*k,.026,.012);
+    const span=w-.34;
+    block(green,mid,0,bar,span,1,.75);
+    v(milk,mid,1.03,bar,span+.08,.08,.86);
+    desk('pickup',pickup,mid,bar-.43);
+    for(let j=0;j<20;j++)v(oak,mid+span*((j+.5)/20-.5),.53,bar-.39,.06,.86,.04);
+    for(const x of [left+.55,right-.55]){
+      round(ink,x,bar+.13,1.07,.58,.2);round(oak,x,bar+.13,1.65,.05,.21);
+      round('#dab886',x,bar-.19,1.07,.226,.081);round(ink,x,bar-.19,1.297,.026,.082);
+      for(let k=0;k<4;k++)round('#482c25',x-.042+.026*k,bar-.22,1.087,.026,.012);
     }
-    for(const z of [11.8,13.6,15.4]){
-      block(green,left+.34,0,z,.58,.46,1.55);
-      block(oak,left+1,.7,z,.75,.075,.88);round(ink,left+1,0,z,.7,.06);
+    block(green,left+.34,0,2.35,.54,.46,2.35);
+    for(const z of [1.85,2.94]){
+      block(oak,left+.86,.7,z,.5,.075,.62);
+      round(ink,left+.86,0,z,.7,.06);
     }
-    block(stone,right-.21,0,d-3.55,.41,ceiling,.46);
-    block(milk,right-.98,0,d-3,1.96,ceiling,.1);
-    floor.doors.push([left+.62,d-3,1.14,0]);
-    block(milk,right-.57,0,d-.52,.75,.5,.79);
-    block(milk,left+.375,0,d-1,.6,.86,1);
   }else{
     // Independently listed 1R-02. Retain the available retail shell.
     room('retail',name,left,0,w,d-2.65);room('stock',storage,left,d-2.65,w,2.65);

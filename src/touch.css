@@ -378,3 +378,6 @@ html.tc-on.exploring-earth.tc-left:not(.rs-on) { --tc-clearance: calc(var(--tc-r
   html.tc-on .wl-paw:not([hidden]) { left: calc(var(--tc-sl) + 140px); }
   html.tc-on.tc-left .wl-paw:not([hidden]) { left: auto; right: calc(var(--tc-sr) + 140px); }
 }
+
+.tc-pad.tc-driving .tc-fly { --col: 0; --row: 1.2; display:grid; align-content:center }
+.tc-pad.tc-driving :is(.tc-fly,.tc-drop)::after { content:attr(aria-label); font:700 11px/1 var(--f-body) }

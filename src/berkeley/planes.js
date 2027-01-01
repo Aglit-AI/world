@@ -94,6 +94,7 @@ function plane(seed,flush,distant=false,esplanade=false){
     pos.push(p.x,p.y,p.z);uv.push(u,t);col.push(tone,tone,tone);
   }
   function tube(path,n){
+    const thickness=n===20?.78:n===12?.66:n===7?.72:1;
     let t=rng(),u=rng();
     // Preserve both RNG draws per tube so the silhouettes, branch tips and
     // leaf angles stay aligned across resolutions. Pruning scars are subpixel.
@@ -113,7 +114,7 @@ function plane(seed,flush,distant=false,esplanade=false){
       const tv=.514+.47*Math.abs(1-t%2);
       for(let j=0;j<=n;j++){
         const a=tau*j/n,f=Math.cos(5*a+t*.9)*.63+Math.sin(3*a+t)*.37;
-        const rad=r*(1+lobe*f);
+        const rad=thickness*r*(1+lobe*f);
         p.copy(origin).addScaledVector(side,Math.cos(a)*rad).addScaledVector(normal,Math.sin(a)*rad);
         vertex(p,u+j/n,tv,shade*(1+.12*f));
         if(i&&j){
@@ -144,7 +145,7 @@ function plane(seed,flush,distant=false,esplanade=false){
   const arms=seed%2?4:5;
   for(let i=0;i<arms;i++){
     const a=i*tau/arms+rng.range(-.18,.18),c=Math.cos(a),s=Math.sin(a);
-    const length=(esplanade?rng.range(1.48,2.05):rng.range(.96,1.51)),lean=rng.range(-.34,.34),h=rng.range(.94,1.46);
+    const length=(esplanade?rng.range(1.48,2.05):rng.range(.96,1.51)),lean=rng.range(-.34,.34),h=rng.range(.82,1.29);
     const at=(reach,dy,twist=0)=>v(fork.x+c*reach-s*twist,2+dy,fork.z+s*reach+c*twist);
     const head=at(length,h,lean),r=esplanade?rng.range(.23,.31):rng.range(.206,.276);
     tube([[at(.08,-.23),.29,.56],[at(length*.31,.02),.265,.78],
@@ -261,8 +262,8 @@ export function planeRows(city,trees,ground,store,offset){
     const variant=rng.int(0,2),key=variant+(z<200?0:z<280?3:6);
     if(!rows.has(key))rows.set(key,[]);
     rows.get(key).push({matrix:obj.matrix.clone(),x,y,z,switchAt:48+rng()*12,level:-1});
-    radii.set(x+','+z,r);
-    store?.add(round(offset.x+x,offset.z+z,r,-Infinity,offset.y+y+h+.8,'wall',{tree:'London plane',base:offset.y+y}));
+    radii.set(x+','+z,r*.78);
+    store?.add(round(offset.x+x,offset.z+z,r*.78,-Infinity,offset.y+y+h+.8,'wall',{tree:'London plane',base:offset.y+y}));
   }
   const geometry=[],batches=[];
   for(const [key,parts] of rows){

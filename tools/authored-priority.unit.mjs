@@ -1,6 +1,6 @@
 // Standalone unit checks for authored geometry. Nothing here runs at startup.
 import assert from 'node:assert/strict';
-import {authoredParts,blocksHouse,installed} from '../src/berkeley/outline.js';
+import {replaceDefault,authoredParts,blocksHouse,installed} from '../src/berkeley/outline.js';
 import {finishGrades} from '../src/berkeley/finishGrades.js';
 
 function inside(x,z,ring){
@@ -66,3 +66,18 @@ grid[k]=-103;
 assert.equal(finishGrades(grid)[k],-103);
 grid[k]=-80;grid[k+1]=-97;
 assert.equal(finishGrades(grid)[k],-80);
+
+{
+  const h=house(0,0,10,10),owner={houses:[h]};
+  const drawing={id:'block',height:12,draw(){},blockedAt:(x,z)=>x<4};
+  assert.throws(()=>replaceDefault(owner,h,{...drawing,draw:null}));
+  assert.equal(owner.houses[0],h);
+  const built=replaceDefault(owner,h,drawing);
+  assert.equal(installed(h),false);
+  assert.equal(blocksHouse(built,5,3,null,inside),false);
+  assert.throws(()=>replaceDefault(owner,built,drawing));
+  const wall=house(10,0,5,5),kept=house(1,0,5,5,{detailTier:1});
+  const row={houses:[wall,house(9.999,0,5,5),kept]};
+  assert.deepEqual(authoredParts([owner,row],inside).get(row).houses,[wall,kept]);
+  assert.equal(authoredParts([row],inside).size,0);
+}

@@ -439,6 +439,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   let room=null,offTravel,readyAt=0,pending=false,ticket=0,active=false;
   const venues=[...authoredVenues(district,galleries,ground),...publicVenues(district,root),...haasEntry(district)];
+  const miningEntry=venues.find(v=>v.id==='cal-hmmb-south');
   const mallEntry=venues.find(v=>v.gallery?.mallCourt);
   for(const door of district.city.userData.shopEntrances||[]){
     venues.push({id:door.id,tenant:door.name,name:door.name,source:door,
@@ -1178,6 +1179,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   function surface(x,z){
     // The outdoor flight remains underfoot before, during and after room mount.
+    const stairs=miningEntry?.threshold?.stairSurface?.(x-origin.x,z-origin.z);
+    if(stairs!==undefined)return stairs;
     const court=mallEntry?.front?.courtSurface?.(x,z);
     if(court!==undefined)return court;
     if(!room)return;

@@ -82,7 +82,9 @@ export function streetNetwork(frame){
     const freeway=tags.class==='motorway'&&!ramp;
     const limit=postedSpeed(tags.maxspeed),speed=limit?limit/3.6:Infinity;
     const cruise=Math.min(speed,ramp?12:freeway?26:tags.class==='trunk'?19:w>=12?12:w>=10?9:6);
-    const road={oneway,lanes,forward:tags.forward||0,ramp,kind,surface,division,drivable,reverse,left,region,freeway,cruise,
+    const [lat,lon]=drivable&&path.length&&frame?.coords?frame.coords(...path[0]):[];
+    const berkeley=lat>37.861&&lat<37.883&&lon> -122.273&&lon< -122.244;
+    const road={berkeley,name:typeof tags.name==="string"?tags.name:undefined,oneway,lanes,forward:tags.forward||0,ramp,kind,surface,division,drivable,reverse,left,region,freeway,cruise,
       limit,roadClass:tags.class,layer,surveyed:!!tags.lanes,
       tunnel:tags.brunnel==='tunnel'||tags.tunnel==='yes'||tags.location==='underground',
       bridge:tags.brunnel==='bridge'||!!tags.bridge&&tags.bridge!=='no',
@@ -94,7 +96,7 @@ export function streetNetwork(frame){
     for(let i=0;i<path.length;i++){
       const [x,z]=path[i];
       if(i)points.push(points[i-1]+Math.hypot(x-path[i-1][0],z-path[i-1][1]));
-      if(bridge||w<5&&kind!=='footway'&&kind!=='pedestrian')continue;
+      if(bridge||tags.class==="service"||w<5&&kind!=='footway'&&kind!=='pedestrian')continue;
       const id=layer+':'+key(x,z);
       let n=nodes.get(id);
       if(!n)nodes.set(id,n={x,z,count:0,w:0,feet:0});
@@ -108,7 +110,16 @@ export function streetNetwork(frame){
           const l=Math.hypot(a-x,b-z)||1;
           n.w=w;n.ux=(a-x)/l;n.uz=(b-z)/l;
         }
-        joints.push({n,d:points[i]});
+        // At oblique intersections the curb meets the crossing road
+        // farther back than half its width. Preserve both bend tangents.
+        const axes=[];
+        for(const j of [i-1,i+1]){
+          if(!path[j])continue;
+          const dx=path[j][0]-x,dz=path[j][1]-z,len=Math.hypot(dx,dz);
+          if(len>.05)axes.push({u:dx/len,v:dz/len,w});
+        }
+        (n.arms??=[]).push(...axes);
+        joints.push({n,d:points[i],axes});
       }
     }
     const row={road,points,segments,joints};
@@ -131,16 +142,44 @@ export function streetNetwork(frame){
       // Joints and samples are ordered along this path. Advance once past
       // samples outside even the widest junction (14 m across).
       let first=0;
-      for(const {n,d} of joints){
+      for(const {n,d,axes} of joints){
         if(n.count<3&&!(!n.noCrossing&&n.feet>=2&&n.count===2))continue;
-        const cross=n.count===2,margin=cross?2:n.w*.5+.45;
+        const cross=n.count===2;
+        let margin=cross?2:n.w*.5+.45;
+        if(!cross)for(const a of axes)for(const b of n.arms){
+          const sin=Math.abs(a.u*b.v-a.v*b.u);
+          if(sin<.34)continue;
+          const skew=Math.abs(a.u*b.u+a.v*b.v);
+          margin=Math.max(margin,Math.min(12,(b.w+skew*a.w)*.5/sin+.45));
+        }
+        // Preserve the uninterrupted side of a T. Blend changes in
+        // carriageway width towards the wider arm at the shared node.
+        let stem;
+        if(n.count===3&&!n.feet&&n.arms.length===3&&n.arms.every(a=>a.w>=7&&a.w<=12)){
+          const [a,b,c]=n.arms,opposite=(p,q)=>p.u*q.u+p.v*q.v<-.995;
+          stem=opposite(a,b)?c:opposite(b,c)?a:opposite(c,a)?b:null;
+        }
         // Cut the affected interval on the original line, including
         // segments either side of a bend. Only the nearest piece paints.
         let nearest,limit=1.55;
-        while(first<segments.length&&segments[first].distance<d-9)first++;
+        while(first<segments.length&&segments[first].distance<d-15)first++;
         for(let i=first;i<segments.length;i++){
           const s=segments[i],delta=d-s.distance;
-          if(delta < -margin-1.55)break;
+          if(delta < -margin-3.05)break;
+          if(!cross&&!n.nameOwner&&Math.abs(delta)<=1.51&&s.road.drivable&&!s.road.fast){
+            n.nameOwner=true;
+            (s.streetCorners??=[]).push({x:n.x,z:n.z,w:n.w});
+          }
+          if(stem&&Math.abs(delta)<margin+1.55){
+            const dot=s[2]*stem.v-s[3]*stem.u;
+            if(Math.abs(dot)>.75*Math.hypot(s[2],s[3])){
+              const width=Math.max(...n.arms.filter(a=>a!==stem).map(a=>a.w));
+              s.unbroken=s.unbroken===undefined?{side:Math.sign(dot),d,margin,width}:null;
+            }
+          }
+          // Fade both ends into the crossing apron, even across short samples.
+          if(delta<0)s.curbStart=Math.max(s.curbStart??-Infinity,d+margin);
+          else s.curbEnd=Math.min(s.curbEnd??Infinity,d-margin);
           if(delta>margin+1.55)continue;
           const l=Math.hypot(s[2],s[3]);
           if(delta<0)s.start=Math.max(s.start||0,.5+(margin+delta)/l);
@@ -365,7 +404,7 @@ function turnArrows(s,w,band){
   }
 }
 
-export function markings(strokes,band,curb){
+export function markings(strokes,band,curb,clearSpan){
   const white=1,yellow=2;
   let paintedWalks=false;
   for(const [w,segments] of strokes){
@@ -385,22 +424,33 @@ export function markings(strokes,band,curb){
       }
       if(s.crossing)crosswalk(s.crossing,band);
       const lo=s.start||0,hi=s.end??1;
-      if(hi<=lo)continue;
+      if(hi<=lo&&!s.unbroken)continue;
       const l=Math.hypot(a,b),nx=b/l,nz=-a/l;
       const ax=s.outOf?.[0]??nx,az=s.outOf?.[1]??nz;
       const bx=s.into?.[0]??nx,bz=s.into?.[1]??nz;
-      function stripe(d,color,width,from=lo,to=hi){
+      function stripe(d,color,width,from=lo,to=hi,profile,finish=d){
         if(to<=from)return;
         const u=ax+(bx-ax)*from,v=az+(bz-az)*from;
         const r=ax+(bx-ax)*to,t=az+(bz-az)*to;
         const x0=x+a*(from-.5)+d*u,z0=z+b*(from-.5)+d*v;
-        const x1=x+a*(to-.5)+d*r,z1=z+b*(to-.5)+d*t;
-        if(!s.walks?.outside)return band(x0,z0,x1,z1,u*width,v*width,r*width,t*width,color);
-        s.walks.outside(x0,z0,x1,z1,(lo,hi)=>{
+        const x1=x+a*(to-.5)+finish*r,z1=z+b*(to-.5)+finish*t;
+        const emit=(lo,hi,fadeA=1,fadeB=1)=>{
+          const level=t=>profile[0]+(profile[1]-profile[0])*t;
           band(x0+(x1-x0)*lo,z0+(z1-z0)*lo,x0+(x1-x0)*hi,z0+(z1-z0)*hi,
-            (u+(r-u)*lo)*width,(v+(t-v)*lo)*width,(u+(r-u)*hi)*width,(v+(t-v)*hi)*width,color);
-        });
+            (u+(r-u)*lo)*width,(v+(t-v)*lo)*width,(u+(r-u)*hi)*width,(v+(t-v)*hi)*width,
+            color,profile&&[level(lo)*fadeA,level(hi)*fadeB],0,1,s);
+        };
+        const clip=(a,b)=>clearSpan&&!road.fast?
+          clearSpan(s,x0,z0,x1,z1,a,b,!!profile,emit):emit(a,b);
+        if(!s.walks?.outside)return clip(0,1);
+        s.walks.outside(x0,z0,x1,z1,clip);
       }
+      if(s.unbroken&&curb?.(s)&&!s.crossing&&!s.walks&&!road.bridge&&!road.tunnel){
+        const {side,d,margin,width}=s.unbroken;
+        const offset=t=>side*.5*(w+(width-w)*Math.max(0,1-Math.abs(s.distance+l*(t-.5)-d)/margin));
+        stripe(offset(0),side<0?7:8,1,0,1,[1,1],offset(1));
+      }
+      if(hi<=lo)continue;
       if(road.bikeDivider){
         const start=s.distance-l/2;
         for(let d=Math.floor(start/4)*4;d<start+l;d+=4){
@@ -426,16 +476,23 @@ export function markings(strokes,band,curb){
         stripe(side*(w*.5-Math.abs(reserve)),white,.15);
       }
       if(w>7||road.ramp||road.freeway)for(const sign of [-1,1])
-        stripe(sign*(w/2-.32),edgeYellow(road,sign)?yellow:white,.16);
-      else if(w===7&&road.drivable){
+        stripe(sign*(w/2-(s.road.berkeley ? .74 : .42)),edgeYellow(road,sign)?yellow:white,.16);
+      else if(w===7&&road.drivable&&!curb?.(s)){
         // Separate the asphalt gutter from the travel surface. Use the same
         // clipped mitres as the paint, including at T junctions.
         for(const sign of [-1,1])stripe(sign*(w/2-.21),5,.19);
       }
-      if(curb?.(s)){
-        // The bevel faces the road on both sides. Break at the same
-        // junction cutbacks as the paint. Leave tactile crossings clear.
-        for(const sign of [-1,1])stripe(sign*(w*.5+.09),sign<0?7:8,.38);
+      if(curb?.(s)&&!road.bridge&&!road.tunnel&&l>0){
+        // Inferred section in metres. Follow the same mitres and exclusion
+        // intervals as paint. A mapped crossing also opens the raised lip.
+        const base=(s.distance??0)-l/2;
+        const rise=t=>Math.max(0,Math.min(1,
+          (base+l*t-(s.curbStart??-Infinity))/1.35,
+          ((s.curbEnd??Infinity)-base-l*t)/1.35));
+        if(!s.crossing)for(const sign of [-1,1]){
+          if(s.unbroken?.side===sign&&!s.walks)continue;
+          stripe(sign*w*.5,sign<0?7:8,1,lo,hi,[rise(lo),rise(hi)]);
+        }
       }
       if(road.kind==='raceway')continue;
       if(road.turns)turnArrows(s,w,band);

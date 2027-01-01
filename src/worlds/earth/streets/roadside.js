@@ -107,7 +107,7 @@ export function furnish(paths,sites,parts,mapped,houses,inside,clear,frame){
   for(const part of parts)for(const p of part.roadside||[]){
     if(points.length<64&&!points.some(q=>q.type===p.type&&Math.hypot(p.x-q.x,p.z-q.z)<5))points.push(p);
   }
-  if(!points.length)return;
+  if(!points.length&&!paths.some(s=>s.streetCorners))return;
   const streets=[];
   for(let i=0;i<paths.length;i++){
     const s=paths[i];
@@ -260,7 +260,24 @@ export function furnish(paths,sites,parts,mapped,houses,inside,clear,frame){
   }
   // Far curb faces pedestrians only. Give vehicle posts first choice of space.
   for(const args of companions)light(...args,true);
-  nameSignalPosts(posts,paths,streets,parts);
+  // At an unsigned urban junction try one clear corner. Only a name
+  // blade may be inferred. Never infer stop controls or right of way.
+  for(const i of streets)for(const j of paths[i].streetCorners||[]){
+    if(j.w>12||posts.some(p=>Math.hypot(p.junctionX-j.x,p.junctionZ-j.z)<5))continue;
+    const [,,dx,dz]=paths[i],len=Math.hypot(dx,dz);
+    if(!len)continue;
+    const ux=dx/len,uz=dz/len,offset=j.w/2+1;
+    for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const x=j.x+(a*ux-b*uz)*offset,z=j.z+(a*uz+b*ux)*offset;
+      if(blocked(x,z)||clear&&!clear(x,z,.3)||posts.some(q=>Math.hypot(x-q.x,z-q.z)<1.8))continue;
+      const p={kind:'monument',type:'streetName',inferred:true,x,z,ux:a*ux,uz:a*uz,
+        junctionX:j.x,junctionZ:j.z,draw:drawPost};
+      nameSignalPosts([p],paths,streets,parts);
+      if(p.streetNames?.length!==2)continue;
+      posts.push(p);sites.push(p);break;
+    }
+  }
+  nameSignalPosts(posts.filter(p=>!p.inferred),paths,streets,parts);
 }
 
 // Stroke paths on an 8 by 8 grid, top left origin. Keep these in the
@@ -312,7 +329,7 @@ function drawBay({ring},ground,{quad}){
     for(let j=0;j<count;j++)quad(at(j/count,-.05),at(j/count,.05),at((j+1)/count,.05),at((j+1)/count,-.05),'#f4edd5');
   }
 }
-export function drawPost({x,z,ux,uz,type,crossing,streetStyle,line},ground,{box,tri,quad}){
+export function drawPost({x,z,ux,uz,type,crossing,streetStyle,line,streetNames},ground,{box,tri,quad}){
   const y=ground(x,z);
   if(!Number.isFinite(y))return;
   const paper='#fcf6e3',metal=streetStyle?.pole||'#566775',ink='#203548',blue='#2358a3';
@@ -325,10 +342,11 @@ export function drawPost({x,z,ux,uz,type,crossing,streetStyle,line},ground,{box,
   }
   const horizontal=streetStyle?.signalLayout==='horizontal';
   const top=type==='light'?(horizontal?4.22:3.9):2.34;
-  bar(0,top*.5,0,.09,top+.1,.09,metal);
+  const pole=(type==='stop'||type==='streetName')&&streetNames?.length?2.77:top;
+  bar(0,pole*.5,0,.09,pole+.1,.09,metal);
   bar(0,.24,0,.17,.4,.17,ink);
   if(crossing)bar(0,2.42,0,.22,.8,.8,ink);
-  if(type==='pedestrian')return;
+  if(type==='pedestrian'||type==='streetName')return;
   if(type==='light'){
     if(horizontal)bar(0,4.22,0,1.47,.58,.38,ink);
     else bar(0,3.78,0,.58,1.47,.38,ink);

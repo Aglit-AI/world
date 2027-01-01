@@ -3,6 +3,8 @@ import {winding,shopDoorOffset,shopElevation} from './shops.js';
 import {display} from './displays.js';
 // Fit equipment inside the mapped polygon. Use its long edge for orientation.
 export function layout(ring,inside){
+  // Point amenities and streamed placeholders have no equipment footprint.
+  if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>p&&Number.isFinite(p[0])&&Number.isFinite(p[1])))return;
   let longest=0,angle=0;
   for(let i=0;i<ring.length;i++){
     const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],length=Math.hypot(u-x,v-z);

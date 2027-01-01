@@ -1,4 +1,3 @@
-import {reassurance} from '../../../berkeley/carBounce.js';
 import {enforcement} from '../../../berkeley/pursuit.js';
 import {impact as carImpact} from '../../../berkeley/driving.js';
 import {thirdStops} from '../../../berkeley/muniStops.js';
@@ -669,14 +668,6 @@ export function transit(frame,roads,origin,ground,blocked){
   }
   function followDriver(){
     if(!speaker)return;
-    if(speaker.walker){
-      const pose=G.sys.player.trafficPose();
-      if(p.state==='dead')return clearDriver();
-      if(!speaker.bark.text&&(!pose||pose.time>=.65))speaker.bark.text=reassurance(locale);
-      if(speaker.bark.text&&(speaker.bark.t-=G.time.dt)<=0)return clearDriver();
-      speaker.x=p.pos.x;speaker.y=p.pos.y+(pose?.lift||0);speaker.z=p.pos.z;
-      return;
-    }
     const {car,bark}=speaker;
     if((bark.t-=G.time.dt)<=0)return clearDriver();
     if(speaker.hello){
@@ -761,8 +752,6 @@ export function transit(frame,roads,origin,ground,blocked){
       if(p.ride?.bike)G.sys.mount.dismount(true);
       if(G.sys.player.trafficBump(nx,nz,side,strength,strike)){
         clearDriver();
-        speaker={walker:true,bark:{text:'',t:2.8},def:{name:t('traffic.you','You'),model:{height:1.6}}};
-        G.trafficSpeaker=speaker;
         if(speed>11)p.crashSpeed=Math.max(p.crashSpeed||0,speed);
         nextBump=now+1800;
       }
@@ -825,7 +814,7 @@ export function transit(frame,roads,origin,ground,blocked){
       checkBumper(x,z);
       if(G.mode==='play'&&!G.uiHold&&!G.sys.mapTravelLocked&&(p.ride?.car||pursuit.active)){
         if(autos.raceFrame(p,x,p.pos.y-origin.y,z,Math.min(.1,G.time.dt))==='unavailable')
-          emit('toast',{text:t('drive.align','Stop facing along a clear stretch of road outside a pursuit.'),kind:'info'});
+          emit('toast',{text:t('drive.alignRoad','Stop facing along a clear stretch of road.'),kind:'info'});
         const street=p.ride?.car&&roads.driverRoad?.(x,z,p.pos.y-origin.y,p.vel);
         const result=enforcement(pursuit,autos.service,p,x,p.pos.y-origin.y,z,Math.min(.1,G.time.dt),blocked,street);
         if(result==='escaped')emit('toast',{text:t('drive.free','Pursuit ended'),kind:'info'});

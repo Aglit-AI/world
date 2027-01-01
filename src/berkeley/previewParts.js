@@ -136,7 +136,7 @@ export function affected(used,changed){
 }
 // Only walk buffers while staging a hot replacement. Invalid transforms
 // or vertex positions can pass JavaScript syntax checks and poison culling.
-export function validateDraw(group){
+export function validateDraw(group,previous){
   let visible=false;
   function finite(array,end){
     for(let i=0;i<end;i++)if(!Number.isFinite(array[i]))throw Error('Invalid scenery coordinates');
@@ -151,6 +151,16 @@ export function validateDraw(group){
     }else finite(position.array,position.array.length);
     visible=true;
   });
+  if(!visible&&previous){
+    // Street surfaces can belong to an external pavement patch. A nested
+    // Group by itself is not evidence that we would lose a rendered mesh.
+    let hadMesh=false;
+    previous.traverse(m=>{
+      if(m.isMesh&&m.geometry?.attributes.position?.count&&m.material&&
+        (!m.isInstancedMesh||m.count))hadMesh=true;
+    });
+    if(!hadMesh)return;
+  }
   if(!visible)throw Error('Empty scenery replacement');
 }
 export function swapped(preview,kind,at,before,after,id=preview.artId,roots){

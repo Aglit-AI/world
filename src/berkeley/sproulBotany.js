@@ -87,6 +87,81 @@ export function approachPlanting(city,kit,ground,soil,fits){
     }
     kit.lowPlant?.(x,root[1],z,'Shrub','shrub',0,0);
   }
+  // West lawn. Sweep rings perpendicular to each segment, with a shared
+  // frame at bends so the bark stays closed all the way to the branch tips.
+  function bough(path,sides){
+    let last,side=new T.Vector3(1,0,0);
+    const pts=path.map(([p])=>new T.Vector3(...p));
+    for(let i=0;i<pts.length;i++){
+      const axis=pts[Math.min(i+1,pts.length-1)].clone().sub(pts[Math.max(i-1,0)]).normalize();
+      if(Math.abs(side.dot(axis))>.98)side.set(0,0,1);
+      const normal=new T.Vector3().crossVectors(axis,side).normalize();
+      side.crossVectors(normal,axis).normalize();
+      const ring=[];
+      for(let j=0;j<sides;j++){
+        const a=j*2*Math.PI/sides,r=path[i][1]*(1+.064*Math.sin(5*a+.31*i));
+        ring.push(pts[i].clone().addScaledVector(side,r*Math.cos(a)).addScaledVector(normal,r*Math.sin(a)).toArray());
+      }
+      if(last)for(let j=0;j<sides;j++){
+        const k=(j+1)%sides,tint=[0x796052,0x71594a,0x856d59,0x685348,0x806556][j%5];
+        face(last[j],last[k],ring[j],tint);face(last[k],ring[k],ring[j],tint);
+      }
+      if(i===path.length-1)for(let j=0;j<sides;j++)
+        face(ring[j],ring[(j+1)%sides],path[i][0],0x705647);
+      last=ring;
+    }
+  }
+  function lawnTree(x,y,z,h,r,yaw,magnolia){
+    const R=Math.min(r*.94,h*.57),w=Math.min(.39,.038*h);
+    const axis=t=>move([x,y,z],yaw+.72*Math.sin(7*t),R*.075*t,h*t);
+    const spine=[[axis(-.04),1.65*w],[axis(.035),1.18*w],[axis(.16),w]];
+    let seed=Math.abs(137*x+923*z);
+    const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    for(let i=0;i<6;i++){
+      const a=yaw+i*1.047;
+      bough([[axis(.095),w*.55],[move(axis(.028),a,w*.96,0),w*.42],
+        [move(axis(-.012),a,w*(1.7+.34*Math.sin(i*4)),0),w*.09]],6);
+    }
+    const count=magnolia?19:10;
+    for(let i=0;i<count;i++){
+      const u=i/(count-1),t=.275+.51*u,a=yaw+2.39996*i+.23*rand();
+      const base=axis(t),width=w*(.91-.69*u);
+      spine.push([base,width]);
+      const span=R*(.66+.15*Math.sin(4*u)-.34*u*u)*(.88+.12*rand());
+      const rise=h*(magnolia?.16:.32)*(1-.65*u);
+      const joint=move(base,a-.17,span*.31,rise*.35);
+      const elbow=move(joint,a+.11,span*.27,rise*.26);
+      bough([[base,width*.69],[joint,width*.51],[elbow,width*.33]],8);
+      for(let j=-2;j<=2;j++){
+        const dir=a+j*.46+.19*rand(),start=j%2?joint:elbow;
+        const mid=move(start,dir,span*(.18+.15*rand()),rise*(.12+.23*rand()));
+        const tip=move(mid,dir-.22,span*.18,h*(.046+.07*rand())*(1-.44*u));
+        bough([[start,width*.29],[mid,width*.16],[tip,.012]],5);
+        for(let n=0;n<5;n++){
+          const d=dir+n*2.4,origin=n<2?mid:tip;
+          const p=move(origin,d,R*(.043+.08*rand()),h*(.018+.047*rand()));
+          bough([[origin,.014],[p,.002]],3);
+          if(magnolia){
+            for(let k=0;k<9;k++){
+              const b=d+k*2.4,l=R*(.061+.065*rand());
+              blade(p,b,l,l*.29,l*(rand()-.36),[0x346542,0x42764a,0x5d894c,0x29593a][k%4],'all');
+            }
+            if(n===3&&j===0)for(let k=0;k<7;k++)blade(p,k*.898,.105,.047,.11,0xfff6d4,'magnolia');
+            continue;
+          }
+          for(let k=-2;k<=2;k++)
+            blade(p,d+.55*k,r*(.16-.018*Math.abs(k)),.034*r,h*(.028+.022*n),
+              n%2?0x4e803a:0x649843,'chestnut');
+          if(n===4&&j%2===0)for(let m=0;m<9;m++){
+            const q=move(p,d,0,m*.029);
+            blade(q,m*2.4,.09-m*.008,.026,.05,m%2?0xec8c92:0xb94460,'panicle');
+          }
+        }
+      }
+    }
+    spine.push([axis(.868),.004]);
+    bough(spine,14);
+  }
   // Palmate compounds emerge at the tips. Upright pink panicles sit
   // above the outer leaf fans, never scattered over the trunk.
   function chestnut(x,y,z,h,r,yaw){
@@ -118,6 +193,12 @@ export function approachPlanting(city,kit,ground,soil,fits){
     const candidate=trees.get(x+','+z);
     if(!candidate)return false;
     const [name,family]=candidate;
+    if((x===-40&&z===-27)||(x===-32&&z===-10)||(x===-38&&z===4)){
+      const y=ground(x,z)-.06;
+      lawnTree(x,y,z,Math.min(height,reach*2.25),reach,yaw,family==='Magnoliaceae');
+      kit.trunk?.(x,y,z,.038*height,height*.32,'Broadleaf tree','tree');
+      return true;
+    }
     if(family==='Sapindaceae'){
       const y=ground(x,z)-.06;
       chestnut(x,y,z,height,reach,yaw);

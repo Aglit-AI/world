@@ -57,7 +57,7 @@ export function brandHeader(header) {
 }
 const keys = [
   ['Character', 'character', 'C'], ['Bag','bag','B'], ['Journal', 'quests', 'J'],
-  ['Map', 'map', 'M'], ['Pets', 'pets', 'P'], ['Friends', 'friends'],
+  ['Map', 'map', 'M'], ['Friends', 'friends'],
   ['Chat', 'chat', 'Enter'], ['Emoji', 'emoji', 'V'], ['Point', 'point', 'H'],
 ];
 
@@ -101,7 +101,7 @@ export function menuFrame(id, titleHtml, back, tools = '') {
 }
 
 // Share the partition so a persistent shortcut never also occupies a menu tile.
-const hudKeys = ['Map','Character','Bag','Pets','Journal'].map(label => keys.find(row => row[0] === label));
+const hudKeys = ['Map','Character','Bag','Journal'].map(label => keys.find(row => row[0] === label));
 export function hudActions() {
   const shortcuts = [...hudKeys, ['Menu','pause','I']];
   return shortcuts.map(([label,action,key]) =>
@@ -133,7 +133,7 @@ export function controlsGuide() {
     ...keys.filter(k => k[2]).map(([label,action,key]) => [key, action === 'chat' ? msg('controls.focus','Focus chat') : msg('menu.' + action,label)])];
   const touch = [[msg('controls.dragLeft','Drag left'), msg('controls.move','Move')], [msg('controls.dragRight','Drag right'), msg('controls.look','Look around')], [msg('controls.tapJump','Tap Jump'), msg('controls.jump','Jump')],
     [msg('controls.tapRecord','Tap Examine'), msg('controls.record','Learn about a nearby animal or plant')], [msg('controls.tapReel','Tap Reel in'), msg('controls.catch','Catch a fish')],
-    [msg('controls.pets','Menu › Pets'), msg('controls.managePets','Summon or customize a pet')], [msg('controls.journal','Menu › Journal'), msg('controls.fields','Quests, animals and plants')],
+    [locale.startsWith('es')?'Mochila › Mascotas':'Bag › Pets', msg('controls.managePets','Summon or customize a pet')], [msg('controls.journal','Menu › Journal'), msg('controls.fields','Quests, animals and plants')],
     [msg('controls.menu','Menu'), msg('controls.chat','Chat, Emoji and Point')]];
   const rows = list => list.map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + key + '</dd></div>').join('');
   return '<div class="scroll world-guide"><dl class="guide-keys">' + rows(keyboard) +

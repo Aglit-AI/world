@@ -553,8 +553,7 @@ function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena, enemy, move) 
   damageHero(dmg, el, 'enemy', heavy, 0);
   G.combat.hits = 0;
   cancelAction();
-  shake(heavy ? 0.35 : 0.18);
-  if (heavy) { hitstop(0.05); emit('screen:flash', { color: '#ff5a4a', alpha: 0.16, dur: 0.25 }); }
+  if (heavy) hitstop(0.05);
   if (h.hp <= 0) return;            // went down: heroDown() already handled the switch / wipe
   p.iframeT = C.HIT_IFRAME;
   p.hitstunT = heavy ? 0.5 : 0.22;
@@ -655,7 +654,6 @@ export function hurtHero(spec) {
   if (!(amount > 0)) return 0;
   const el = spec.element && ELEMENTS[spec.element] ? spec.element : 'none';
   const dealt = damageHero(amount, el, spec.kind || 'env', false, 0);
-  shake(0.15);
   return dealt;
 }
 

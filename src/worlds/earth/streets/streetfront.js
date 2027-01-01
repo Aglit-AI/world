@@ -1,3 +1,4 @@
+import {roomPitch} from '../architecture/roomAlignment.js';
 import {stockForm} from '../regions/stockForms.js';
 import {regionalTrim} from './regionalTrim.js';
 import * as T from 'three';
@@ -85,7 +86,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const dark=b.colour||(modern?mix(slate,surface,.16):slate);
   const paper=['#efe7d7','#ccd9d9','#e1c6aa','#dbdbd9'][seed%4];
   const rows=windowRows(height,levels);
-  const floor=height/rows;
+  let floor=height/rows;
   // Estimate bay spacing from use and construction. A colour seed should
   // never decide how many openings a wall has.
   const period=classical||year>0&&year<1945;
@@ -142,6 +143,11 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       break;
     }
   }
+  // Use the same elevation as the fitted room, even where the street
+  // falls away. Preserve the measured door and clip buried openings.
+  const sill=ordinary&&doorAt!=null?ground(x+dx*doorAt,z+dz*doorAt):undefined;
+  const aligned=rows===b.drawnLevels&&Number.isFinite(sill)&&wall===b.eave&&roomPitch(sill,wall,rows);
+  if(aligned){base=sill;floor=aligned}
   // Closed leaf on an anonymous street elevation. Keep it out of the
   // opening, collision, room and map registries. A surveyed door always wins.
   const closedFront=hasEntry&&ordinary&&local&&b.outerEdge&&b.front?.nearPath&&
@@ -342,7 +348,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
     for(let k=0;k<rows;k++){
       const moved=k===0&&j===doorIndex&&doorAt!=null;
       const t=moved?doorAt:step*(j+.5),grade=moved?ground(x+dx*t,z+dz*t):floorY;
-      const y=base+k*floor,level=k||b.lift?y:grade;
+      const y=base+k*floor,level=k||b.lift||aligned?y:grade;
       if(k>0&&!b.lift&&y<grade+.15)continue;
       const available=y+floor-level;
       if(available<1.1)continue;
@@ -376,9 +382,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       const traditional=!warehouse&&!modern&&!shop&&!entry&&!terrace&&
         (brick||timber||period||attached);
       const high=Math.max(entry?grade+2.25:-Infinity,Math.min(y+floor-.48,level+(entry||shop?3.5:traditional||tallPane?Math.min(3.4,floor*.87):panel?2.49:2.72)));
-      const low=entry?grade+.04:shop?grade+.16:level+Math.min(warehouse?1.56:terrace?.28:picture?.49:ribbon?.68:tallPane?.52:panel?1.04:.79,available*.34);
+      const low=entry?grade+.04:shop?level+.16:level+Math.min(warehouse?1.56:terrace?.28:picture?.49:ribbon?.68:tallPane?.52:panel?1.04:.79,available*.34);
       const h=high-low;
-      if(h<.6)continue;
+      if(h<.6||aligned&&!entry&&low<grade+.1)continue;
       const pane=faceSeed^Math.imul(j+1,0x85ebca6b)^Math.imul(k+1,0xc2b2ae35);
       const pattern=(Math.imul(pane^(pane>>>16),0x27d4eb2d)>>>0)%23;
       const cy=(high+low)/2;

@@ -304,6 +304,10 @@ export function attributes(frame,refresh){
         if(Array.isArray(result.elements)){
           const ways=[];
           result.elements=result.elements.filter(row=>{
+            if(row.type==='node'&&(row.tags?.power==='pole'||row.tags?.man_made==='utility_pole')||
+              row.type==='way'&&(row.tags?.power==='minor_line'||row.tags?.communication==='line'&&row.tags.location==='overhead')){
+              ways.push(row);return false;
+            }
             if(row.type!=='way'||!row.geometry||row.tags?.building||
                 !(row.tags?.highway||/^(guard_rail|jersey_barrier)$/.test(row.tags?.barrier)))return true;
             ways.push(row);return false;

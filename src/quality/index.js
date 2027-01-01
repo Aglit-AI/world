@@ -20,7 +20,7 @@ const STEPS = [
   { ratio: 1.5, scale: 0.8, msaa: 0, grass: 0.55, plants: 0.6, shadow: 3, skip: 1 },
   { ratio: 1.15, scale: 0.8, msaa: 0, grass: 0.4, plants: 0.4, shadow: 4, skip: 2 },    // steady 30 pictures a second instead of an uneven 40
 ];
-const LAST = STEPS.length - 1, KEY = 'lumenreach.gfx', WINDOW = 45, SETTLE = 5000;
+const LAST = STEPS.length - 1, WINDOW = 45, SETTLE = 5000;
 const AWAY_MS = 3000, LONG_AWAY = 60000;
 const now = () => performance.now();
 
@@ -31,6 +31,11 @@ export const handheld = (() => { try { return matchMedia('(pointer: coarse)').ma
 export const compactGraphics = handheld || (typeof navigator !== 'undefined' && navigator.vendor === 'Apple Computer, Inc.');
 
 
+// Opt-in Dev comparison. Keep the normal quality history separate.
+export const smoothPhone = handheld && globalThis.location?.hostname === 'world.dev.aglit.ai'
+  && new URLSearchParams(location.search).get('mobileSmooth') === '1';
+
+const KEY = smoothPhone ? 'lumenreach.gfx.smooth' : 'lumenreach.gfx';
 const Q = { step: 0, held: false, late: 0, good: 0, quietTo: 0, raisedAt: -1e9, upWait: 20000, retry: 300000, ceiling: 0, was: [], fps: 0 };
 let stage = null, renderer = null, scene = null, drawnN = 0, lastAt = 0, lastDraw = 0, awayAt = 0, owed = 0, gaps = [], span = 0;
 
@@ -49,7 +54,7 @@ function tune() {
   // A steady frame rate can still keep a phone GPU saturated. Bound the
   // canvas and post-processing passes even when frames arrive on time.
   const phoneAuto = handheld && G.settings.fps === 'auto' && !Q.held;
-  const maxRatio = phoneAuto ? (Q.step === LAST ? 0.95 : 1.05) : 1.5;
+  const maxRatio = phoneAuto ? (Q.step === LAST ? 0.95 : smoothPhone && Q.step <= 2 ? 1.15 : 1.05) : 1.5;
   stage.tune(compactGraphics ? { ...s, ratio: Math.min(maxRatio, s.ratio), msaa: 0 } : nativeTitle ? { ...s, scale: 1 } : s);
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
 }
@@ -96,20 +101,20 @@ function rateLimit(){
   return G.settings.fps==='max'?Infinity:Number(G.settings.fps)||60;
 }
 function adaptRate(mid,p95,at,gpu){
-  if(G.settings.fps!=='auto'||modest||requestedCap<60||currentStep().skip>1||
+  if(G.settings.fps!=='auto'||(modest && !smoothPhone)||requestedCap<60||currentStep().skip>1||
      globalThis.worldPreview?.economyQA){
     slowWindows=stableFrom=0;
     return false;
   }
   if(autoRate===60){
     // One district load, shader compile or GC spike cannot trigger this.
-    slowWindows=mid>22 ? slowWindows+1 : 0;
+    slowWindows=mid>22 || (smoothPhone && (p95>38 || gpu>14)) ? slowWindows+1 : 0;
     if(slowWindows<3)return false;
     autoRate=30;
     retryAt=at+retryDelay;
     retryDelay=Math.min(300000,retryDelay*2);
   }else{
-    if(mid>35 || p95>42 || (gpu!=null && gpu>12)){stableFrom=0;return false;}
+    if((smoothPhone && (Q.step>3 || gpu>8 || G.uiHold)) || mid>35 || p95>42 || (gpu!=null && gpu>12)){stableFrom=0;return false;}
     if(!stableFrom)stableFrom=at;
     if(at<retryAt || at-stableFrom<15000)return false;
     autoRate=60;
@@ -213,13 +218,13 @@ export function before(dt) {
   const idle = stationary(t);
   if(idle!==resting){ resting=idle; slowWindows=stableFrom=0; clearWindow(); redraw(); }
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
-    const wait = Math.max(pace(t)[1], idle ? (handheld ? 3000 : 2000)/autoRate : 0); if (wait && t - lastDraw < wait - 4) return -1;
+    const wait = Math.max(pace(t)[1], idle ? (smoothPhone ? 2000 : handheld ? 3000 : 2000)/autoRate : 0); if (wait && t - lastDraw < wait - 4) return -1;
   }
   const shown = lastDraw < 0 ? 0 : t - lastDraw; lastDraw = t; drawnN++;
   // Explicit invalidations (including a moved sun or camera target) still
   // draw immediately. Only space out the periodic refresh during play.
-  const shadowEvery = handheld && !Q.held && G.settings.fps === 'auto' && G.mode === 'play' && !idle
-    ? Math.max(5, s.shadow) : s.shadow;
+  const shadowEvery = handheld && !Q.held && G.settings.fps === 'auto' && G.mode === 'play' && (!idle || smoothPhone)
+    ? Math.max(smoothPhone ? (idle ? 8 : autoRate / 5) : 5, s.shadow) : s.shadow;
   if (shadowEvery > 1 && drawnN % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   if (G.mode === 'play' && !away && !idle && shown > 4 && document.hasFocus()) {
     if (shown >= 80) pressureUntil = t + 3500;

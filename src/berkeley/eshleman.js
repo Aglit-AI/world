@@ -2,7 +2,7 @@
 // Bancroft is UP on those diagrams. Room limits and heights are estimates.
 // The single permanent Sproul installation owns all panes and contacts.
 import * as T from 'three';
-import {unionX,unionZ,unionSite,unionYaw,eshlemanRim,within} from './sproulFootprints.js';
+import {unionX,unionZ,unionSite,unionYaw,eshlemanRim,within,garageRamp} from './sproulFootprints.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {box as solid} from '../climb/solids.js';
@@ -75,7 +75,118 @@ function grain(mesh){
   g.setAttribute('uv',uv);mesh.material.map=tex;
   g.addEventListener('dispose',()=>tex.dispose());
 }
-export function eshleman(world,origin,store,grade){
+// Lower Sproul Garage, 2465 Bancroft Way (https://eop.berkeley.edu/eop60).
+// UC Parking & TDM Master Plan appendices PDF p.132, driveway #3, west
+// of Eshleman. Fitted to the west return and DEM. The parking rows,
+// clearance, ramp slope and extent shown here are inferred, not a survey.
+function parking(root,kit,stop,light,gradeAt){
+  const {west:l,east:r,north:n,south:s}=garageRamp;
+  const x=(l+r)/2,w=r-l,run=s-n-3.5,mouth=gradeAt(x,s),y=mouth-3.85,depth=mouth-y;
+  const roof=y+3.05,ink=0x23435a,yellow=0xe8b538;
+  const plan={id:'B1',floorLabel:'B1',building:'cal-lower-sproul-garage',
+    name:'Lower Sproul Garage',revision:'lower-sproul-1',estimated:true,excerpt:true,
+    trainingEligible:false,y,rooms:[
+      {id:'parking',kind:'hall',x:r,z:44,w:-70-r,d:17,name:'Parking'},
+      {id:'apron',kind:'hall',x:l,z:44,w,d:n-44,name:'Turning apron'},
+      {id:'drive',kind:'hall',x:l,z:n,w,d:s-n,name:'Bancroft ramp'}],
+    features:[{id:'lower-sproul-ramp',x,z:s,kind:'exit',name:'Bancroft Way',to:[],outdoors:true,publicEntry:true}],
+    doors:[[x,s,w,0]],footprints:[],stairs:[],lifts:[],furniture:[],mapOrigin:'generated-collision',
+    source:'https://eop.berkeley.edu/eop60'};
+  const plans=[plan];
+  function block(u,v,a,b,h=3.05,col=concrete){
+    kit.box(col,u,y+h/2,v,a,h,b);
+    stop(u,y,v,a,h,b);
+    plan.footprints.push({kind:'partition',points:[[u-a/2,v-b/2],[u+a/2,v-b/2],
+      [u+a/2,v+b/2],[u-a/2,v+b/2]]});
+  }
+  // Continuous, open-topped ramp. Two retaining walls, no crosswise
+  // collider. The inclined stripes and slab use the same plane as feet.
+  // The street DEM settles after the campus is mounted. Follow its
+  // grade at the curb, leaving a level landing through the sidewalk.
+  const drive=miniature(),ivory=0xe9e5d7;
+  let west=mouth,mid=mouth,east=mouth;
+  const rampY=(u,v)=>{
+    const edge=mid+(u<x?west-mid:east-mid)*Math.abs(u-x)*2/w;
+    return y+Math.min(1,(v-n)/run)*(edge-y);
+  };
+  for(const [u,a,h,col] of [[x,w,0,0x777976],[x,.11,.009,yellow],[l+1.38,.09,.009,ivory]]){
+    drive.surface(4,4,(i,j)=>[u+(i-.5)*a,h,n+j*run,col],false);
+    drive.surface(4,1,(i,j)=>[u+(i-.5)*a,h,n+run+j*3.5,col],false);
+  }
+  const pavement=drive.mesh(root).geometry,p=pavement.attributes.position;
+  const stripeHeights=Array.from({length:p.count},(_,i)=>p.getY(i));
+  function update(initial=false){
+    const a=gradeAt(l,s),b=gradeAt(x,s),d=gradeAt(r,s);
+    if(!initial&&a===west&&b===mid&&d===east)return;
+    west=a;mid=b;east=d;
+    for(let i=0;i<p.count;i++)p.setY(i,rampY(p.getX(i),p.getZ(i))+stripeHeights[i]);
+    p.needsUpdate=true;
+    pavement.computeVertexNormals();
+    pavement.computeBoundingSphere();
+  }
+  update(true);
+  for(const u of [l-.15,r+.15]){
+    block(u,(n+s)/2,.3,s-n,depth+.82,0xb2aea3);
+    kit.box(cream,u,mouth+.855,(n+s)/2,.36,.07,s-n);
+    for(let i=0;i<=6;i++)kit.box(bronze,u,mouth+1.08,n+i*(s-n)/6,.06,.46,.06);
+    kit.box(bronze,u,mouth+1.31,(n+s)/2,.08,.08,s-n);
+    kit.box(yellow,u,mouth+.4,s+.012,.26,.78,.024);
+    kit.box(ink,u,mouth+1.6,s-.7,.22,3.2,.24);
+    stop(u,mouth,s-.7,.22,3.2,.24);
+  }
+  // Keep the full street approach visible from Bancroft.
+  kit.box(ink,x,mouth+3.47,s-.7,w+.6,.94,.3);
+  kit.box(yellow,x,mouth+3.024,s-.544,w+.58,.047,.02);
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=112;
+  const ctx=canvas.getContext('2d');
+  if(ctx){
+    ctx.fillStyle='#ffcc4e';ctx.fillRect(8,9,94,94);
+    ctx.fillStyle='#203d51';ctx.font='bold 87px sans-serif';ctx.fillText('P',26,88);
+    ctx.fillStyle='#ffffff';ctx.font='bold 61px sans-serif';
+    ctx.fillText('LOWER SPROUL GARAGE',132,78,866);
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+    const sign=new T.Mesh(new T.PlaneGeometry(w+.3,.89),new T.MeshBasicMaterial({map,alphaTest:.4}));
+    sign.position.set(x,mouth+3.48,s-.54);
+    sign.name=plan.name;sign.geometry.addEventListener('dispose',()=>map.dispose());root.add(sign);
+  }
+  // Split slab at the driveway. Keep the street and plaza above intact.
+  for(const [a,b,end] of [[l,r,n],[r,-70,61]]){
+    const u=(a+b)/2,v=(end+44)/2;
+    kit.box(0x777976,u,y-.12,v,b-a,.24,end-44);
+    kit.box(0xb4b1a8,u,roof+.12,v,b-a,.24,end-44);
+    stop(u,roof,v,b-a,.24,end-44);
+  }
+  block(l-.15,(44+n)/2,.3,n-44);
+  block((-70+l)/2,43.85,-70-l,.3);
+  block(-69.85,52.5,.3,17);
+  block((r-70)/2,61.15,-70-r,.3);
+  // Leave a turning apron around the end of the ramp.
+  for(let i=0;i<=21;i++){
+    const u=-130+i*2.8;
+    for(const v of [46.65,58.35]){
+      kit.box(ivory,u,y+.007,v,.08,.014,5.12);
+      if(i<21)block(u+1.4,v+(v<50?-1.9:1.9),1.62,.18,.14,0xcac6b9);
+      if(i%3===0){
+        block(u,v,.42,.44);
+        kit.box(yellow,u,y+.67,v,.43,.54,.45);
+        kit.box(ink,u,y+1.04,v,.43,.2,.45);
+      }
+    }
+    if(i%3===0){
+      kit.box(0x9e9c91,u,roof-.12,52.5,.49,.24,17);
+      light('garage/'+i,u-1.65,roof-.11,52.5,2.6,.24);
+    }
+  }
+  light('garage/entry',x,roof-.11,51,3.5,.24);
+  function surface(u,v,h){
+    if(u>=l&&u<=r&&v>=n&&v<=s)return rampY(u,v);
+    if(u>=l&&u<=-70&&v>=44&&v<=(u<r?n:61)&&Math.abs(h-y)<1.7)return y;
+  }
+  return {surface,plans,plan,roof,update};
+}
+
+export function eshleman(world,origin,store,grade,ground){
   const root=new T.Group(),kit=miniature(),panes=miniature(),parts=[],lamps=miniature(),fixtures=[];
   const floor=grade+.095,base=origin.y+floor,ox=origin.x+unionX,oz=origin.z+unionZ;
   root.name='Eshleman Hall';
@@ -391,6 +502,7 @@ export function eshleman(world,origin,store,grade){
     text.name='Eshleman Hall · west return';text.position.set(-91.24,2.55,56.3);text.rotation.y=-Math.PI/2;
     text.geometry.addEventListener('dispose',()=>map.dispose());root.add(text);
   }
+  const garage=parking(root,kit,stop,light,(u,v)=>ground(...unionSite(u,v))-floor+.055);
   const body=kit.mesh(root);
   grain(body);
   const glass=sheet(panes,root,parts);glass.material.opacity=.25;
@@ -443,9 +555,16 @@ export function eshleman(world,origin,store,grade){
   const nearest=h=>plans.reduce((a,b)=>Math.abs(a.y-h)<Math.abs(b.y-h)?a:b);
   const find=(f,x,z)=>f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d&&
     (!r.visitRings||within(west,x,z)));
-  let last=0,awake=false;
+  const nearGarage=(x,z)=>x>ox-137&&x<ox-54&&z>oz+51&&z<oz+115;
+  let last=0,awake=false,parkingView=false;
+  function garageCamera(x,y,z,bx,by,bz,dist){
+    if(by<=0)return dist;
+    const limit=(base+garage.roof-y-.22)/by;
+    return Math.min(dist,Math.max(.35,limit));
+  }
   world.userData.eshleman={
     update(x,z,y){
+      if(nearGarage(x,z))garage.update();
       if(!awake&&!close(x,z))return;
       const [u,v]=local(x,z),h=y-base,now=performance.now(),dt=Math.min(.075,(now-last)/1000);
       last=now;
@@ -453,7 +572,12 @@ export function eshleman(world,origin,store,grade){
       for(const pose of poses)pose(u,v,h,awake?dt:1);
       lifts.tick(u,v,h,awake);
     },
+    get visitCameraLimit(){return parkingView?garageCamera:undefined},
     surface(x,z,y){
+      if(nearGarage(x,z)){
+        const [u,v]=local(x,z),level=garage.surface(u,v,y-base);
+        if(level!=null)return base+level;
+      }
       if(!close(x,z))return;
       const [u,v]=local(x,z),h=y-base;
       if(Math.abs(h)<1.25&&within(apron,u,v))return base;
@@ -471,6 +595,16 @@ export function eshleman(world,origin,store,grade){
       if(Math.abs(h-f.y)<1.25&&find(f,u,v))return base+f.y;
     },
     mapAt(x,z,y){
+      parkingView=false;
+      if(nearGarage(x,z)){
+        const [u,v]=local(x,z),level=garage.surface(u,v,y-base);
+        if(level!=null&&Math.abs(y-base-level)<1.7){
+          parkingView=v<=garageRamp.north+3;
+          return {name:garage.plan.name,building:garage.plan.building,plans:garage.plans,
+            id:garage.plan.id,room:v>garageRamp.north&&u<garageRamp.east?'Bancroft ramp':'Parking',
+            x:u,z:v,planAngle:-unionYaw};
+        }
+      }
       if(!close(x,z))return;
       const [u,v]=local(x,z),h=y-base;
       const riding=lifts.ridingFrom(u,v),f=riding??nearest(h);

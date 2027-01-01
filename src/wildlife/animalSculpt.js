@@ -296,7 +296,7 @@ export function animalSculpt(row,tri,compact=false){
    return 'serpentine';
  }
  if(cl==='Mammalia'){
-   if(order!=='Chiroptera')return mammalBody(row,{solid,tube,eye,rnd,pick,setScale:value=>{scale=value}});
+   if(order!=='Chiroptera')return mammalBody(row,{solid,tube,eye,rnd,pick,setScale:value=>{scale=value}},compact);
    scale=traits.mass?Math.cbrt(traits.mass/1000)*.327:.074+rnd()*.055;
    solid(0,.26,0,.32,.134,.129,base);
    solid(.273,.28,0,.141,.129,.123,base);

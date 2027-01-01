@@ -1,3 +1,4 @@
+import {frontWindows,roomPitch} from '../worlds/earth/architecture/roomAlignment.js';
 import {drawDivider} from './roadDividers.js';
 import {recordFootprint,captureCoverage} from './coverage.js';
 import {fallbackRoof} from './houseDistricts.js';
@@ -143,6 +144,17 @@ const hudModule=localDev?import('./modelHud.js').catch(error=>{
 }):null;
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
 const data=await fetchAsset('model.json'), DEM=new Int16Array(decode(data.floor));
+// OSM sidewalk 910274555 joins the Main Stacks stair landings.
+// Its negative layer is not a tunnel. Snap to the adjacent survey ends,
+// inheriting their width. Leave a revised or already joined survey alone.
+{
+  const a=data.paths.find(([w,p])=>w>0&&w<4&&p.at(-1)?.[0]===-82.2&&p.at(-1)[1]===-100.1);
+  const b=data.paths.find(([w,p])=>w>0&&w<4&&p[0]?.[0]===-80.2&&p[0][1]===-93.1);
+  if(a&&b&&!data.paths.some(([w,p])=>w&&p.some(([x,z])=>x===-82.2&&z===-100.1)&&
+      p.some(([x,z])=>x===-80.2&&z===-93.1))){
+    data.paths=[...data.paths,[Math.min(a[0],b[0]),[a[1].at(-1),b[1][0]]]];
+  }
+}
 function surveyed(x,z){
   const u=clamp((x+510)/5,0,169.999),v=clamp((z+445)/5,0,159.999);
   const a=Math.floor(u),b=Math.floor(v),i=b*171+a;
@@ -430,6 +442,24 @@ for(const h of list){
   if(h.name==='Alumni House')alumniHouse(h,ground,roofs);
   if(h.name==='Goldman School of Public Policy')goldmanWest(h,ground);
   if(h.name==='Davis Hall'&&!hasPlan(h))davisWest(h,ground);
+}
+// Street tiles omit these two original campus surveys. Keep all authored entries.
+const hallVisit=document.getElementById('dev-version')
+  ?await import('./visits/wellmangiannini_2627_6327.js'):null;
+hallVisit?.apply({houses:list});
+// Dev-only Hearst registration. Street tiles omit original campus stock.
+// Keep object identity for survey, approach and collision references.
+if(document.getElementById('dev-version')){
+  const cell={houses:list.slice()};
+  const visits=await Promise.all([
+    import('./visits/engineeringUpperHearst_2627_6326.js'),
+    import('./visits/engineeringBlumDai_2627_6326.js')
+  ]);
+  for(const visit of visits)visit.apply(cell);
+  cell.houses.forEach((h,i)=>{
+    if(h!==list[i]&&h.reconstruction&&!list[i].arrivalDoor&&!list[i].entry&&!hasPlan(list[i]))
+      Object.assign(list[i],h);
+  });
 }
 // Normal play keeps the time limit on optional artwork.
 let live=null,visualOnly=false,field=null;
@@ -1042,6 +1072,11 @@ for(const original of source){
   // Commit staged door positions with the replacement mesh, not before it.
   if(visualOnly)(parent.userData.interiorDoors??=new Map()).set(original,b.doors);
   const index=source===list?i++:list.indexOf(original);
+  if(b.reconstruction){
+    g=group(b.x,b.z);
+    b.reconstruction(b,{box,tri,quad,glassSheet,ground,signs,parent,offset,T,visualOnly});
+    continue;
+  }
   // The Gardner patio owns its stepped slabs and open stairwell. A second
   // survey extrusion would fill the return and support feet at roof height.
   if(original===terracePress||original.steps?.stacksTerrace)continue;
@@ -1256,6 +1291,8 @@ for(const original of source){
     }
   }
   if(automaticDesign&&mode==='scan'&&academic&&!generated)campusCopper(b,measured,quad,box);
+  if(b.wellmanGianniniSurvey&&automaticDesign&&mode==='scan'&&measured&&!generated)
+    hallVisit?.wellmanGianniniRoof(b,{quad});
   const stairs=b.steps&&staircase(b,{box,coat,ground});
   // A fitted roof can open a stairwell through the same deck used by physics.
   const opening=fitted?.deckOpening;
@@ -1269,8 +1306,9 @@ for(const original of source){
   // seal the openings and fight the hand-built surface at equal depth.
   }else if(!fitted?.ownsDeck&&!gallery&&!reviewed&&!b.model&&!stairs){
     const link=mode==='scan'&&b.name==='Bancroft Library';
-    for(let i=0;i<f.length;i+=3){
-      const a=point(f[i]),d=point(f[i+1]),e=point(f[i+2]);
+    const facets=measured?.pavilion?.faces??f;
+    for(let i=0;i<facets.length;i+=3){
+      const a=point(facets[i]),d=point(facets[i+1]),e=point(facets[i+2]);
       // Stone risers and a zinc deck where the annex meets Doe.
       const paint=link&&Math.min(a[1],d[1],e[1])<6.1?
         (Math.max(a[1],d[1],e[1])>6.1?0xddd3be:0x879c96):tile;
@@ -1279,6 +1317,8 @@ for(const original of source){
         const u=d.map((v,i)=>v-a[i]),v=e.map((q,i)=>q-a[i]);
         const side=Math.hypot(u[1]*v[2]-u[2]*v[1],u[0]*v[1]-u[1]*v[0]);
         if(side>2*Math.abs(u[0]*v[2]-u[2]*v[0])){tri(a,d,e,coat);continue}
+        const finish=measured?.pavilion?.finish(a.map((q,j)=>(q+d[j]+e[j])/3));
+        if(finish!=null){tri(a,d,e,finish);continue}
       }
       tri(a,d,e,paint,true);
       emittedTile=true;
@@ -1553,8 +1593,7 @@ for(const original of source){
     }
     signs.push(outlet);
   }
-  if(!b.townsend&&!b.rh&&!b.lafayette&&!outlets.length&&b.front&&b.name&&
-     !academic?.berkeley&&!academic?.giannini&&!academic?.anthony&&!academic?.haviland&&!academic?.minor&&!academic?.philosophy&&!academic?.durant)signs.push(b);
+  if(index<0&&!academic&&!b.townsend&&!b.rh&&!b.lafayette&&!outlets.length&&b.front&&b.name)signs.push(b);
   if(b.model&&!measured?.sides)continue;
   if(!b.townsend&&!b.lafayette&&!b.rh&&!simplePart&&!b.heritage?.wall&&!academic&&b.kind&&b.front)decorate(b,{ground,box,quad});
   if(temple)for(const r of b.ridges||[]){
@@ -1664,7 +1703,10 @@ for(const original of source){
           continue;
         }
         if(portal||post)(stone?stoneFace:quad)(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]],wallColour,post);
-        else walls.push([a,c,bottom,wallColour,southCuts&&ring===rim[0]&&(i===5||i===6)]);
+        else if(measured?.pavilion){
+          const path=measured.pavilion.wallPath(a,c);
+          for(let n=1;n<path.length;n++)walls.push([path[n-1],path[n],bottom,wallColour,i===5||i===6]);
+        }else walls.push([a,c,bottom,wallColour,southCuts&&ring===rim[0]&&(i===5||i===6)]);
         wall=Math.min(wall,a[1],c[1]);
       }
       if(!stone&&g.v.length/3>startFace)g.walls.push(startFace,g.v.length/3,finish);
@@ -1770,8 +1812,10 @@ for(const original of source){
         return;
       }
       if(academic){
-        if(academic.berkeley&&berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,parent,offset,
+        if(academic.berkeley&&berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,parent,offset,glazedBay,roof:measured,
           glassTriangle:(a,b,c)=>(g.clearGlass??=[]).push(...a,...b,...c)}))return;
+        if(b.wellmanGianniniSurvey&&hallVisit?.wellmanGianniniFront(b,{valleyEntry,i,ring,sign,ground,box,tri,quad,signs,
+          store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt,glassSheet:glass}))return;
         if(academic.giannini&&gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
         if(academic.durant&&durantHall(b,{i,ring,sign,ground,openings,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
         if(academic.philosophy&&philosophyArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
@@ -1806,9 +1850,7 @@ for(const original of source){
               front:{a:entry.x,c:entry.z,nx,nz,l:width-.14}});
             return;
           }
-          if(!b.name||academic.spec||b.front?.i!==i)return;
-          signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
-            front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
+          // Map names do not establish physical signage.
         };
         const arch=(d,y,w,h,color)=>{
           const p=(a,t)=>{const k=(d+(w-.26+t)*Math.cos(a))/l;
@@ -1968,9 +2010,12 @@ for(const original of source){
       if(!home&&!tall && l>5)for(let k=1;k<cols;k+=guild?1:2){
         at(step*k,base+height/2,.18,height,frame,.43);
       }
-      const halfPane=Math.min(1.09,rise/levels*.32);
+      const sill=entry?b.doors.at(-1)?.stockSill:undefined;
+      const aligned=Number.isFinite(sill)&&roomPitch(sill,eave,levels);
+      const storey=aligned||rise/levels;
+      const halfPane=Math.min(1.09,storey*.32);
       for(let j=0;j<levels;j++){
-        const y=base+(j+.53)*rise/levels;
+        const y=(aligned?sill:base)+(j+.53)*storey;
         if(y+halfPane+.16>wall)break;
 
         if(j>0){
@@ -2006,6 +2051,25 @@ for(const original of source){
       w:2.34,lo:door.havilandSill,hi:door.havilandSill+2.78});
   }
   openPanes(g,paneStart,trimStart,boxStart,walls,glazedBay);
+  if(southCuts&&openings.length){
+    const entry=b.doors.find(d=>d.id==='cal-hmmb-south');
+    if(entry?.glazing){
+      const nx=Math.sin(entry.normal),nz=Math.cos(entry.normal);
+      // Project the surveyed openings into the same west/north frame
+      // used for the room plans. The lobby arches have their own cuts.
+      entry.glazing.wings=openings.map(p=>{
+        const dx=p.x-entry.x,dz=p.z-entry.z;
+        const x=nx*dz-nz*dx,z=-nx*dx-nz*dz;
+        const front=Math.abs(p.nx*nx+p.nz*nz)>.98;
+        const center=front?x:z;
+        return {front,x,z,l:center-p.w/2,r:center+p.w/2,lo:p.lo-entry.y,hi:p.hi-entry.y};
+      }).sort((a,b)=>a.lo-b.lo);
+    }
+  }
+  if(!visualOnly&&b.doors.length===1&&Number.isFinite(b.doors[0].stockSill)){
+    const door=b.doors[0];
+    door.frontWindows=frontWindows(door,openings);
+  }
   // Estimated window counters at 1804 and 1814 Euclid. Keep a clear
   // central aisle and leave the shared shell and collision surfaces intact.
   if(Math.hypot(b.x+243.1,b.z+416.6)<1)for(const shop of outlets){
@@ -2304,12 +2368,20 @@ function mountInset(group,sample){
   group.addEventListener('removed',()=>insetSurfaces.delete(sample));
   if(group.parent)mount();
 }
+let streetContact;
 function walkingGround(x,z,treads=false){
   if(insetSurfaces.size)for(const sample of insetSurfaces){
     const y=sample(x,z);
     if(y!==undefined)return y;
   }
-  return california?.walk(x,z)??mcconeWalk(x,z)??campusGrade(x,z,treads);
+  const authored=california?.walk(x,z)??mcconeWalk(x,z);
+  if(authored!=null)return authored;
+  const grade=campusGrade(x,z,treads);
+  if(!streetContact||roads?.belowSurface)return grade;
+  const deck=streetContact(x,z);
+  // Keep authored thresholds intact. Street excavation is signed.
+  if(deck<grade&&Math.abs(grade-ground(x,z))>.025)return grade;
+  return Math.abs(deck-grade)<.38?deck:grade;
 }
 const campusGrade=(x,z,treads)=>frame.home&&city.userData.gymPools?.(x,z)?city.userData.gymPools(x,z).y:
   gladeSill&&gladeSill.passage(x,z)?doeHost.landing:
@@ -2839,6 +2911,10 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
  });
  const drawPlant=globalThis.worldPreview?.plants?.plant||plant;
  for(const [x,z,habitat,mapped] of grove?.other||trees){
+   // The central tower garden has individually surveyed conifers and
+   // pollards. Skip generic streamed filler on the same patch of turf.
+   if(frame.home&&((x*x+z*z<34*34&&(!mapped?.label||mapped?.label==='Pine'||mapped?.label==='Shrub'))||
+     (x-279.4)**2+(z-284.5)**2<28||Math.abs(x+80)<4.6&&Math.abs(z+218.4)<2.6))continue;
    g=group(x,z);
    const n=Math.abs(Math.sin(x*3.1+z*1.6));
    drawPlant(x,z,n,.76+.57*n,habitat,roads.flora,kit,mapped);
@@ -2951,6 +3027,7 @@ function contacts(mesh,sites,store,o,round){
  }
 }
 const roads=streets(city,ground,inside,block,redraw,frame);
+streetContact=drawStreets.roadHeight;
 if(preview)preview.invalidateArt=changed=>{
   for(const [b,batch] of authored)if(affected(batch.used,changed))dirtyHalls.set(b,preview.artId);
   live?.invalidate(changed);
@@ -2988,7 +3065,7 @@ function inside(x,z,r){
 }
 const blocked=(x,z)=>roads.blocked(x,z)||campusFootprints.some(b=>Math.abs(x-b.x)<=b.radius&&Math.abs(z-b.z)<=b.radius&&
   !(obrienWalk&&obrienSite(b)&&obrienWalk(x,z))&&
-  (b.californiaVisitor&&california?
+  (b.reconstruction&&b.campusArt?.blockedAt?b.campusArt.blockedAt(x,z):b.californiaVisitor&&california?
     // The radius square includes outdoor approaches. Only the surveyed hall owns this veto.
     inside(x,z,b.rim[0])&&california.blocked(x,z):b===court?.building?inside(x,z,court.walk[0]):inside(x,z,groundShells.get(b)??b.rim[0])&&!b.rim.slice(1).some(r=>inside(x,z,r))));
 

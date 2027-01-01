@@ -5,7 +5,7 @@ import {entryMark} from './submaps/entryMark.js';
 import {worldLabel,indoorTitle,visitLabel} from './submaps/circulation.js';
 import {indoorMap} from './indoorMap.js';
 import {indoorMini,miniDestination} from './submaps/mini.js';
-import {distanceKm,shortDistance} from './distance.js';
+import {distanceKm,shortDistance,roadSpeed} from './distance.js';
 import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
 import {inWater,flightElevation} from './pet/travel.js';
 import { businessChat, businessPage, closeBusinessView } from './business.js';
@@ -889,6 +889,18 @@ function refreshSlow(heroId) {
   const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
   const elevation=G.sys.space?.elevation??(land ? (G.player.ride?.space ? flightElevation(G) : land.playerElevation()) : undefined);
   landReadings(hud,land,elevation);
+  if(G.player.ride?.car){
+    if(!hud.carSpeed){
+      hud.carSpeed=document.createElement('span');
+      hud.carSpeed.style.cssText='grid-column:1/-1;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums';
+    }
+    const row=hud.land??hud.skyTime.parentElement;
+    if(hud.carSpeed.parentElement!==row)row.append(hud.carSpeed);
+    setTxt(hud.carSpeed,roadSpeed(Math.hypot(G.player.vel.x,G.player.vel.z)));
+  }else if(hud.carSpeed){
+    hud.carSpeed.remove();
+    hud.carSpeed=null;
+  }
   setCls(hud.skyTime.parentElement,'sky-water',wet&&!G.sys.space);
   if (G.sys.space && !G.sys.space.earthMap) {
     const {place,detail,bearing,region,temp,source}=G.sys.space.readout();
@@ -1173,17 +1185,7 @@ function updateMinimap() {
   if(G.sys.real&&!G.sys.space&&!G.sys.real.underwater&&indoorMini(ctx,S,G.sys.real.indoorMap,yaw,(x,y,north)=>{
     setTx(hud.miniN,'rotate('+north+'rad)');
     setTx(hud.miniN.firstElementChild,'rotate('+(-north)+'rad)');
-    // A tiny footpoint stays on the route. The open chevron shows
-    // facing without painting over the wall the player needs to clear.
-    ctx.save();ctx.translate(x,y);ctx.rotate(north-Math.PI-G.player.yaw);
-    ctx.lineCap=ctx.lineJoin='round';
-    ctx.beginPath();ctx.moveTo(-3.65,-3.1);ctx.lineTo(0,-6.9);ctx.lineTo(3.65,-3.1);
-    ctx.lineWidth=3.35;ctx.strokeStyle='#fff';ctx.stroke();
-    ctx.lineWidth=1.75;ctx.strokeStyle='#145ccc';ctx.stroke();
-    ctx.beginPath();ctx.arc(0,0,1.48,0,Math.PI*2);
-    ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
-    ctx.fillStyle='#145ccc';ctx.fill();
-    ctx.restore();
+    miniPlayer(ctx,x,y,yaw);
   })){
     return;
   }
@@ -1220,12 +1222,12 @@ function updateMinimap() {
     if (!mPlace(x - p.x, z - p.z, cy, sy, ppm, half, true)) return;
     if (star) mStar(ctx, _mx, _my, 6.5, color); else mDot(ctx, _mx, _my, 4.6, color, INK);
   });
-  miniPlayer(ctx,half,yaw);
+  miniPlayer(ctx,half,half,yaw);
 }
-function miniPlayer(ctx,half,yaw){
-  // hero arrow in the centre, turned by the hero's facing relative to the camera
+function miniPlayer(ctx,x,y,yaw){
+  // hero arrow at the mapped position, turned by the hero's facing relative to the camera
   ctx.save();
-  ctx.translate(half, half); ctx.rotate(yaw - G.player.yaw);
+  ctx.translate(x, y); ctx.rotate(yaw - G.player.yaw);
   ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6.5); ctx.lineTo(0, 3); ctx.lineTo(-6, 6.5); ctx.closePath();
   ctx.fillStyle = '#fff8ea'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
@@ -1347,7 +1349,6 @@ function spawnFloat(text, x, y, z, cls, color, scale, dur) {
   floatNext = (floatNext + 1) % FLOAT_MAX;
   f.on = true; f.x = x; f.y = y; f.z = z; f.t = 0; f.dur = dur || 0.9;
   f.jx = (Math.random() - 0.5) * 46; f.rise = 34 + Math.random() * 18; f.scale = scale || 1;
-  f.selfHit=cls==='dmg hurt';
   f.el.className = 'flt ' + cls;
   f.el.textContent = text;
   f.el.style.color = color || '';
@@ -1359,11 +1360,7 @@ function updateFloats(dt) {
     f.t += dt;
     const u = f.t / f.dur;
     if (u >= 1 || !_mv) { f.on = false; setOp(f.el, 0); continue; }
-    const projected=project(f.x,f.y,f.z);
-    // The player's own hit can be behind the lens in first person.
-    if(f.selfHit&&(!projected||Math.abs(_nx)>.78||Math.abs(_ny)>.72)){
-      _px=ui.vw*.5;_py=ui.vh*.41;
-    }else if(!projected){setOp(f.el,0);continue;}
+    if (!project(f.x, f.y, f.z)) { setOp(f.el, 0); continue; }
     const pop = u < 0.14 ? 0.6 + (u / 0.14) * 0.6 : u < 0.26 ? 1.2 - ((u - 0.14) / 0.12) * 0.2 : 1;   // quick overshoot
     const e = 1 - (1 - u) * (1 - u);
     setTx(f.el, 'translate3d(' + r2(_px + f.jx * e) + 'px,' + r2(_py - f.rise * e) + 'px,0) translate(-50%,-50%) scale(' + (pop * f.scale).toFixed(2) + ')');
@@ -1829,6 +1826,7 @@ const ACT = {};                  // action name -> fn(arg, element)
 /** Open a menu (ids as in G.menu). From play it pauses the world; from the title only 'settings' opens, as an overlay. */
 export function openMenu(id, arg) {
   if (G.sys.mapTravelLocked && G.mode === 'play') return;
+  if (id === 'bag' && G.mode!=='title') return ACT.launch('pets');
   if (id === 'npcs' && !G.sys.talk?.available()) return;
   if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
@@ -2073,21 +2071,6 @@ SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G,menu.arg?.landmark); } };
 const menuShowsNPCs = () => !!G.sys.talk?.available();
 SCREENS.pause = { render: () => mainMenu(menuShowsNPCs(), !G.sys.space && G.sys.real?.activities ? MENU_META.bag[0] : null) };
-SCREENS.bag = { custom:true, build(host){
-  garage(host,equipmentButtons(),G.player.ride?.car?G.player.ride:null,
-    G.sys.real?.map?(name,lat,lon)=>openMenu('map',{fieldRegion:{locationPreview:{loc:[lat,lon],name,point:true}}}):null);
-  if(!G.sys.space)G.sys.real?.activities?.build(host, id=>{
-    if(['pocketHoops','rainLantern','pocketMusic','pocketGarden','blockPlay','handcraft'].includes(id))menu.hadLock=false;
-    resumeGame();
-  });
-
-  const flowers=core.BAG_FLOWERS.filter(id=>core.pickedCount(id)>0);
-  if(flowers.length){
-    const picks=document.createElement('p');
-    picks.textContent=flowers.map(id=>plantLabel(ITEMS[id]?.name||id)+' × '+core.pickedCount(id)).join(' · ');
-    host.append(picks);
-  }
-} };
 SCREENS.npcs = { custom:true, build(host) {
   G.sys.talk?.roster(host, target => {
     menu.hadLock = false;
@@ -2469,24 +2452,32 @@ function invEntries(tab) {
   return out;
 }
 function equipmentButtons() {
-  const bike = G.sys.mount?.stableInfo?.().find(item => item.id === 'bike');
-  const wet=inWater(G);
-  const ride = wet&&!bike?.riding?'':'<button class="bag-bike" data-act="bike">' + menuIcon('Bike') +
-    msg('bag.bike','Bike') + '<span>' + (bike?.riding ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
-  const car='<button class="bag-bike" data-act="car">'+menuIcon('Car')+
-    msg('vehicle.car','Car')+'<span>'+(G.player.ride?.car?msg('bag.dismount','Dismount'):G.sys.mount?.carPending?.()?msg('drive.cancel','Cancel'):msg('drive.summon','Summon'))+'</span></button>';
-  const sub = G.sys.real ? '<button class="bag-bike" data-act="submarine">' +
-    '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#346e78" d="M2 20l10 5v5L2 36zM19 20V9h10v5h-5v6z"/><rect x="8" y="17" width="38" height="21" rx="11" fill="#f6bd48" stroke="#294855" stroke-width="2"/><circle cx="33" cy="27" r="7" fill="#31687c"/><circle cx="18" cy="27" r="3" fill="#31687c"/></svg>' +
-    msg('dive.sub','Submarine') + '<span>' + (G.sys.real.underwater ? (G.sys.real.underwater.sub ? msg('dive.swim','Swim') : msg('dive.drive','Drive')) : msg('dive.sites','Dive sites')) + '</span></button>' : '';
-  const flying=G.player.ride?.rocket;
-  const spanish=locale.startsWith('es');
-  const ship='<button type="button" class="bag-bike" data-act="rocket">'+
-    '<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(38 24 24)" stroke="#253451" stroke-width="2" stroke-linejoin="round"><path fill="#ffae36" d="M19 35Q18 41 24 47Q30 41 29 35Z"/><path fill="#e65846" d="M17 21Q8 27 9 39L24 33L39 39Q40 27 31 21Z"/><path fill="#fffaf0" d="M24 2Q10 14 18 35H30Q38 14 24 2Z"/><path fill="#e65846" d="M17 13L24 2L31 13Z"/><circle cx="24" cy="22" r="5" fill="#6cd5ed"/></g></svg>'+
-    (spanish?'Cohete':'Rocket ship')+'<span>'+(flying?(spanish?'En vuelo':'In flight'):(spanish?'Despegar':'Launch'))+'</span></button>';
-  return ride+ship+sub+car;
+  const bike=G.sys.mount?.stableInfo?.().find(item=>item.id==='bike');
+  const ride=G.player.ride,sea=G.sys.real?.underwater;
+  const say=(en,es)=>locale.startsWith('es')?es:en;
+  const off=t('bag.dismount','Dismount');
+  const vehicles=[];
+  if(!inWater(G)||bike?.riding)vehicles.push({
+    id:'bike',name:t('bag.bike','Bike'),description:say('Pedal power','A pedales'),
+    active:bike?.riding,action:bike?.riding?off:t('bag.ride','Ride')
+  });
+  vehicles.push({
+    id:'car',name:t('vehicle.car','Car'),active:ride?.car,
+    action:ride?.car?off:G.sys.mount?.carPending?.()?t('drive.cancel','Cancel'):t('drive.summon','Summon')
+  },{
+    id:'rocket',name:say('Rocket ship','Cohete'),description:say('Space flight','Vuelo espacial'),
+    active:ride?.rocket,action:ride?.rocket?say('In flight','En vuelo'):say('Launch','Despegar')
+  });
+  if(G.sys.real)vehicles.push({
+    id:'submarine',name:t('dive.sub','Submarine'),description:say('Underwater','Bajo el agua'),
+    active:sea?.sub,action:sea?(sea.sub?t('dive.swim','Swim'):t('dive.drive','Drive')):t('dive.sites','Dive sites')
+  });
+  return vehicles;
 }
 export function petEquipment(close) {
-  const bar=el('div','pet-equipment',equipmentButtons());
+  const bar=el('div');
+  garage(bar,equipmentButtons(),G.player.ride?.car?G.player.ride:null,
+    G.sys.real?.map?(name,lat,lon)=>{close();openMenu('map',{fieldRegion:{locationPreview:{loc:[lat,lon],name,point:true}}})}:null);
   bar.onclick=e=>{
     const b=e.target.closest('button[data-act]');
     if(!b||b.disabled)return;
@@ -3644,13 +3635,6 @@ function onHit(e) {
     if (e.blocked) { floatAtHero('Dodged', 'lbl', '#fff8ea', 1, 0.8); return; }
     if (!(e.amount > 0)) return;
     if (e.shield) { if (G.settings.dmgNumbers) spawnFloat(fmtInt(Math.round(e.amount)), e.x, e.y + 0.4, e.z, 'dmg ward', '#bfefff', 0.9, 0.7); return; }
-    if (G.settings.dmgNumbers) {
-      const es=locale.startsWith('es');
-      const source=e.element==='ember' ? (es?'Fuego':'Fire') :
-        e.kind==='fall' ? (es?'Caída':'Fall') : '';
-      const loss='-'+fmtInt(Math.round(e.amount));
-      spawnFloat(source ? source+' '+loss : loss, e.x, e.y + .4, e.z, 'dmg hurt', e.element==='ember'?'#ff9352':'#ff6b6b', e.heavy?1.25:1, .9);
-    }
     return;
   }
   if (e.blocked) { if (floatBudget-- > 0) spawnFloat('Immune', e.x, e.y, e.z, 'lbl', '#d8cfb8', 0.9, 0.7); return; }
@@ -3732,8 +3716,6 @@ function bindEvents() {
   on('townlife:hurt', (e) => { if (G.mode === 'play') spawnFloat(fmtInt(e.d), e.x, e.y, e.z, 'dmg' + (e.crit ? ' crit' : ''), elemColor('none'), e.crit ? 1.4 : 1, 0.85); });      // my blow at a villager (src/townlife)
   on('duel:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'lbl', e.color, 1, 1); });      // how my blow on another player ended
   on('settings:changed', (e) => { if (e && e.key === 'friendlyFireShown') { core.saveSettings(); if (G.menu === 'settings') renderMenuBody(false); } });      // friendly fire: the server kept it on
-  on('heal:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });      // a friend was healed (src/potions/look.js)
-  on('hero:healed', (e) => { if (e && e.amount >= 1 && G.mode === 'play' && e.heroId === core.activeHeroId()) spawnFloat('+' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.3, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });
   on('hero:down', (e) => { hud.dirty = true; if (e && HEROES[e.heroId]) toast(HEROES[e.heroId].name + ' has fallen.', 'warn'); });
   on('hero:revived', (e) => { hud.dirty = true; if (e && HEROES[e.heroId] && G.mode !== 'dead' && G.mode !== 'title') toast(HEROES[e.heroId].name + ' is back on their feet.', 'info', 'heart'); });
   on('party:wiped', () => { if (ui.built) refreshDeath(); });

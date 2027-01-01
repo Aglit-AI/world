@@ -1,6 +1,6 @@
 // Related species share joint layout. Length, proportions and coat vary by
 // taxon. Sizes are illustrative unless the survey supplies mass in grams.
-export function mammalBody(row,{solid,tube,eye,rnd,pick,setScale}){
+export function mammalBody(row,{solid,tube,eye,rnd,pick,setScale},lowDetail=false){
   const [,name,,,,,family,order,,traits]=row;
   const genus=name.split(' ')[0],is=pattern=>pattern.test(family);
   const elephant=order==='Proboscidea',rhino=family==='Rhinocerotidae';
@@ -25,6 +25,73 @@ export function mammalBody(row,{solid,tube,eye,rnd,pick,setScale}){
     hoof?1.23:beaver?.83:shrew?.096:rodent?(squirrel?.27:.16):primate?.6:hare?.42:long?.38:cat||dog?.88:.43;
   const mass=traits?.mass;
   setScale((mass>0?Math.cbrt(mass/1000)*(compact?.31:long?.52:.39):length)*(.94+.12*rnd()));
+  // Keep the catalogue scale and the dedicated mammalDetail models.
+  // Here +X is forward, Y is height and Z separates the paired limbs.
+  const smallCat=genus==='Felis',wolf=genus==='Canis',ursine=genus==='Ursus';
+  if(smallCat||wolf||ursine){
+    const snow=name==='Ursus maritimus',black=name==='Ursus americanus';
+    const coat=ursine?(snow?0xe6dfcb:black?0x352f2c:0x654736):wolf?0x887c70:0xb88959;
+    const shade=ursine?(snow?0xcfc6b3:black?0x252329:0x50392e):wolf?0x514f50:0x754e39;
+    const cream=ursine?(snow?0xf5efdc:0xaa825e):wolf?0xdecba8:0xf1ddbb;
+    const H=ursine?.455:wolf?.47:.393,B=ursine?.253:wolf?.178:.154,W=ursine?.198:wolf?.138:.124;
+    const ball=(x,y,z,a,b,c,color,tilt=0)=>solid(x,y,z,a,b,c,color,tilt,lowDetail?8:12,lowDetail?5:7);
+    ball(-.025,H,0,.412,B,W,coat);
+    ball(-.252,H+.013,0,.188,B*.96,W*.94,coat);
+    ball(.209,H+.015,0,.202,B*1.09,W*1.04,coat);
+    if(!ursine)ball(.14,H-B*.53,0,.18,B*.58,W*.8,cream);
+    if(ursine&&!snow&&!black)ball(.157,H+.17,0,.186,.143,.163,coat,.15);
+    const X=ursine?.494:wolf?.482:.431,Y=H+(ursine?.093:wolf?.195:.151),R=ursine?.155:wolf?.134:.144;
+    ball(.326,(H+Y)*.5,0,.242,R*1.07,R*.93,coat,ursine?.31:.65);
+    ball(X,Y,0,R*1.08,R,R*.93,coat);
+    const noseX=X+R*(smallCat?1.12:wolf?1.93:1.66);
+    const muzzleY=Y-R*.315;
+    ball((X+R*.48+noseX)/2,muzzleY,0,(noseX-X)*.44,R*.405,R*.51,cream,-.11);
+    ball(noseX,muzzleY+.017,0,R*.176,R*.147,R*.246,ink);
+    for(const s of [-1,1]){
+      const ez=s*R*.522,ex=X+R*.74,ey=Y+R*.135;
+      ball(ex,ey,ez,R*.148,R*.131,R*.112,shade);
+      ball(ex+.006,ey,ez+s*.006,R*.119,R*.108,R*.09,ursine?ink:0xc69544);
+      ball(ex+.014,ey,ez+s*.013,.009,.013,.009,ink);
+      ball(ex+.019,ey+.006,ez+s*.018,.0035,.0035,.0035,0xfff6da);
+      const ear=[X-R*.38,Y+R*.68,s*R*.56];
+      if(ursine){
+        ball(...ear,.058,.061,.038,coat);
+        ball(ear[0]+.028,ear[1]+.013,ear[2]+s*.023,.03,.036,.025,shade);
+      }else{
+        const tip=[X-R*.49,Y+R*(wolf?1.68:1.46),s*R*.77];
+        tube(ear,tip,R*.48,.005,shade,9);
+        tube([ear[0]+.037,ear[1]+.018,ear[2]],[tip[0]+.011,tip[1]-.022,tip[2]],.031,.003,0xc38d78,7);
+        ball(noseX-.033,muzzleY-.012,s*.031,.046,.037,.04,cream);
+      }
+      for(const rear of [false,true]){
+        const x=(rear?-.259:.238)+s*(rear?.042:-.034),z=s*W*.69,k=ursine?.087:wolf?.055:.049;
+        const knee=[x+(rear?.066:-.034),H*.62,z],ankle=[x+(rear?-.055:-.012),H*.245,z];
+        const paw=[ankle[0]+.025,.04,z];
+        ball(x,H*.84,z,k*(rear?1.78:1.36),H*.41,k*1.28,coat,rear?.36:-.17);
+        tube([x,H,z],knee,k*1.23,k,coat,9);
+        tube(knee,ankle,k,k*(ursine?.81:.58),coat,9);
+        ball(...ankle,k*.68,k*.72,k*.66,coat);
+        tube(ankle,paw,k*(ursine?.81:.58),k*.63,coat,8);
+        ball(paw[0]+.018,.036,z,ursine?.098:.065,.036,k*.85,ursine?shade:cream);
+      }
+    }
+    if(!ursine){
+      const tail=wolf?[[-.34,H+.044,0,.067],[-.54,H-.044,.012,.081],[-.71,.221,.041,.085],[-.83,.147,.066,.059],[-.93,.104,.095,.004]]:
+        [[-.36,H,.012,.033],[-.54,H-.044,.036,.032],[-.693,.398,.075,.03],[-.756,.577,.113,.028],[-.743,.737,.109,.027],[-.679,.788,.089,.023]];
+      // Round the bends while retaining the two attachment endpoints.
+      const curve=[tail[0]];
+      for(let i=1;i<tail.length;i++)for(const t of [.25,.75])
+        curve.push(tail[i].map((v,k)=>v*t+tail[i-1][k]*(1-t)));
+      curve.push(tail.at(-1));
+      curve.forEach(([x,y,z,r],i)=>{
+        if(!i)return;
+        const tone=i>=curve.length-2?shade:coat;
+        tube(curve[i-1].slice(0,3),[x,y,z],curve[i-1][3],r,tone,8);
+        if(i<curve.length-1||smallCat)solid(x,y,z,r,r,r,tone,0,lowDetail?5:7,4);
+      });
+    }
+    return family;
+  }
   const h=(giraffe?.92:heavy?.42:hoof&&!pig?.56:long?.168:shrew?.182:primate?.41:cat||dog?.4:compact?.295:.24)+rnd()*.026;
   const r=Math.min(h*.89,(heavy?.308:compact?.249:long?.113:hoof?.202:.169)*(.93+.14*rnd()));
   const w=r*(.78+.16*rnd()),side=[-1,1];

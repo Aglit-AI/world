@@ -630,6 +630,56 @@ const plazaMoat=(()=>{
   };
 })();
 
+// The ground is an immutable elevation reference. Open only actually mounted
+// carriageways in both visible ground layers. Store sector and edge distance per metre, one
+// subimage upload per changed 120 m pavement patch. A sector tag prevents
+// unrelated terrain from being cut when the rolling atlas wraps.
+function streetCuts(T,renderer){
+  if(!renderer?.capabilities.isWebGL2||!renderer.copyTextureToTexture)return;
+  const size=120,side=1920,bytes=new Uint8Array(side*side*2);
+  const atlas=new T.DataTexture(bytes,side,side,T.RGFormat);
+  atlas.wrapS=atlas.wrapT=T.RepeatWrapping;
+  atlas.minFilter=atlas.magFilter=T.LinearFilter;
+  atlas.needsUpdate=true;
+  const stamp=new T.DataTexture(new Uint8Array(size*size*2),size,size,T.RGFormat);
+  const enabled={value:true},owners=new Map();
+  const mod=(x,n)=>(x%n+n)%n;
+  function write(x,z,mask){
+    const a=mod(x,side),b=mod(z,side),slot=b*side+a;
+    if(!mask&&owners.get(slot)!==x+','+z)return;
+    if(mask)owners.set(slot,x+','+z);else owners.delete(slot);
+    const tag=1+mod(Math.floor(x/side),15)+15*mod(Math.floor(z/side),15);
+    const data=stamp.image.data;
+    for(let j=0;j<size;j++){
+      for(let i=0;i<size;i++){
+        const k=j*size+i;
+        data[2*k]=mask?tag:0;
+        data[2*k+1]=mask?.[k]===1?255:mask?.[k]||0;
+      }
+      bytes.set(data.subarray(2*j*size,2*(j*size+size)),2*(slot+j*side));
+    }
+    renderer.copyTextureToTexture(new T.Vector2(a,b),stamp,atlas);
+  }
+  // Terrain and the recessed road backing must agree even at oblique
+  // angles and sector boundaries. Sample the same atlas in district metres.
+  function inject(shader,point,backing=false){
+    shader.uniforms.streetCuts={value:atlas};
+    shader.uniforms.streetCutsOn=enabled;
+    const test=`
+      vec2 streetPoint=${point};
+      vec2 sector=mod(floor(streetPoint/1920.),15.);
+      float tag=1.+sector.x+15.*sector.y;
+      float stored=texelFetch(streetCuts,ivec2(mod(floor(streetPoint),1920.)),0).r;
+      bool excavated=abs(stored*255.-tag)<.5 && texture2D(streetCuts,streetPoint/1920.).g>.5;
+    `;
+    const hook=backing?'#include <alphatest_fragment>':'#include <clipping_planes_fragment>';
+    const guard=backing?'paintBand.y<.5 && diffuseColor.a<.80':'streetCutsOn';
+    shader.fragmentShader='uniform sampler2D streetCuts; uniform bool streetCutsOn;\n'+shader.fragmentShader.replace(hook,
+      hook+'\nif('+guard+'){'+test+(backing?'if(!excavated)discard;':'if(excavated)discard;')+'}');
+  }
+  return {inject,write,enabled,dispose(){atlas.dispose();stamp.dispose();owners.clear()}};
+}
+
 export function terrain(world,survey,invalidate,frame,lighting){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
   // Keep unwrapped columns distinct at the date line. Rows are in [0,N).
@@ -659,6 +709,15 @@ export function terrain(world,survey,invalidate,frame,lighting){
   if(survey)visitSurfaces.set(survey,visits);
   const surface=surfaceMaterial(lighting,world.position,forumFrame,forumSize,forumWing,reading,visits);
   // The vertex shader lowers the underlay by up to 3.18 m at the survey.
+  const cuts=streetCuts(T,G.three.renderer);
+  if(cuts){
+    const compile=surface.onBeforeCompile,program=surface.customProgramCacheKey();
+    surface.customProgramCacheKey=()=>program+'-street-cut';
+    surface.onBeforeCompile=(shader,r)=>{compile(shader,r);cuts.inject(shader,'detailUV*8.-surveyOrigin.xz')};
+    surface.addEventListener('dispose',cuts.dispose);
+    if(survey)survey.streetCuts=cuts;
+    height.streetCuts=cuts;
+  }
   const land=groundChunks(geo,surface,-2,3.2);
   const water=waterLife(frame);
   water.attach(surface);

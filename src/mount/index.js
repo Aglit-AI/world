@@ -2,7 +2,7 @@ import {instruments} from '../berkeley/instruments.js';
 import {motor} from '../berkeley/motor.js';
 import {sfxOut} from '../audio.js';
 import {chassisMotion} from '../berkeley/impactFx.js';
-import {roadSpeed,shortDistance,launchLabel} from '../distance.js';
+import {shortDistance} from '../distance.js';
 import {transmission} from '../berkeley/driving.js';
 import {premium,isPremium} from '../pet/catalog.js';
 import {ownsPet,refreshPets} from '../pet/shop.js';
@@ -19,7 +19,7 @@ import {t as translate} from '../i18n.js';
 //   riding()                    what other players see: { k: look, r: 0 at home | 1 riding | 2 out } (relay.js, friends.js)
 // player.js reads three hooks while riding: P.ride = { h, flight } (seat height and powered flight), P.rideMul, P.rideJump.
 // =============================================================================
-import { G, C, on, emit, heroStats, heightAt, slopeAt, inWorld } from '../core.js';
+import { G, C, on, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
 import { buildMount, mountLook, companion } from './companion.js';
 import { buildCatHorse } from './model.js';
@@ -306,38 +306,17 @@ function localBurn(dt){
 }
 function dashboard(p){
   const r=p.ride;
+  // The center overlay is reserved for races and lap timing.
+  if(!r.street&&!r.lap&&!(r.finish?.left>0)){
+    if(r.meter)r.meter.hidden=true;
+    return;
+  }
   if(!r.meter){
     instruments(r);
-    r.notice=document.createElement('strong');
-    r.notice.style.cssText='position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:82vw;color:#241908;background:#ffce60;border:2px solid #fff1c4;border-radius:10px;box-shadow:0 3px 0 #572e1c,0 5px 14px #12182766;padding:6px 14px;font-size:clamp(15px,4.5vw,21px);line-height:1.2';
-    (r.board||r.meter).append(r.notice);
     document.getElementById('ui-root')?.append(r.meter);
   }
   r.meter.hidden=G.mode!=='play';
-  r.updateDial(roadSpeed(Math.hypot(p.vel.x,p.vel.z)));
   const parts=[];
-  const hero=G.party.heroes[p.heroId];
-  if(hero&&r.healthHp!==hero.hp){
-    r.healthHp=hero.hp;
-    r.healthPct=Math.ceil(100*hero.hp/heroStats(p.heroId).maxHp);
-  }
-  if(r.healthPct<100)parts.push('♥ '+r.healthPct+'%');
-  const hit=r.cooldown>0;
-  if(r.notice.hidden===hit)r.notice.hidden=!hit;
-  if(hit){
-    const kind=r.impact==='person'?translate('drive.stop','Pedestrian stop'):
-      r.impact==='tree'?translate('drive.tree','Tree hit'):translate('drive.crash','Impact');
-    const text=kind+(r.hitSpeed>=1?'  ·  '+roadSpeed(r.hitSpeed):'');
-    if(r.notice.textContent!==text)r.notice.textContent=text;
-  }else if(r.slide)parts.push(translate('drive.slide','Drift'));
-  if(r.damage>.02)parts.push(translate('drive.power','Power {value}%',{value:Math.round(100-60*r.damage)}));
-  if(r.pursuit){
-    const s=r.pursuit;
-    parts.push(s.held?tally('drive.boxed','Stopped · {n} s',2.25-s.held):
-      s.lost?tally('drive.lost','Lose patrols · {n} s',8-s.lost):
-      translate('drive.police','Pursuit · {n} units',{n:s.units}));
-  }else if(r.limit)parts.push(translate('drive.limit','Limit {n}',{n:roadSpeed(r.limit/3.6)}));
-  function tally(key,text,seconds){return translate(key,text,{n:Math.ceil(seconds)})}
   if(!r.street)r.raceDisplay?.(null);
   if(r.street){
     const l=r.street;
@@ -354,7 +333,7 @@ function dashboard(p){
     if(l.count)parts.push(translate('drive.best','Best {time} s',{time:l.best.toFixed(2)}));
     parts.push(l.count&&l.next<l.gates.length?translate('drive.gate','Gate {number} · {distance}',{number:l.next+1,distance}):
       translate('drive.line','Start · {distance}',{distance}));
-  }else if(r.result||r.ready&&r.elapsed)parts.push(launchLabel()+' · '+(r.result||r.elapsed).toFixed(2)+' s');
+  }
   const label=parts.join('   ·   ');
   r.reading.style.display=label?'block':'none';
   if(r.reading.textContent!==label)r.reading.textContent=label;
@@ -382,13 +361,14 @@ function positionVehicle(dt=0,yaw=G.cam.yaw+Math.PI,pitch=-G.cam.pitch,bank=0,ve
     }
     return;
   }
-  ship.position.y+=11;
+  ship.position.y+=ship.userData.halfHeight;
   const p=G.player;
   const clearance=G.sys.space?25:p.pos.y-Math.max(0,support(p.pos.x,p.pos.z,p.pos.y));
   // Settle the fins onto the ground progressively before contact.
   const u=Math.min(1,Math.max(0,(clearance-1)/23)),flare=u*u*(3-2*u);
   ship.userData.aim(dt,yaw,pitch,bank,p.grounded?0:Math.min(flare,p.airTime*1.3),
     power,velocity);
+  if(p.model)p.ride?.seatPilot?.(p.model);
 
 }
 function mount() {
@@ -404,10 +384,18 @@ function mount() {
     p.ride.view=ship.userData.view||0;p.ride.eye=ship.userData.eye;p.rideMul=1;p.rideJump=1;
     p.vel.x=p.vel.z=0;}
   else if(ship||m.look.form===bear){
-    p.ride={h:ship?14:m.seatY,flight:true,space:true,rocket:!!ship,descending:false};
+    p.ride={h:ship?.userData.halfHeight??m.seatY,flight:true,space:true,rocket:!!ship,descending:false};
     // Both space mounts launch on boarding. Summoning never starts a burn.
     p.ride.takingOff=G.sys.space ? !G.sys.space.airborne : p.grounded;
-    if(ship)p.ride.contact=ship.userData.contact;
+    if(ship){
+      p.ride.contact=ship.userData.contact;
+      // Both roots belong to the world scene. Keep the live rig out of
+      // the hull's disposal tree and apply the same attitude to its seat.
+      p.ride.seatPilot=actor=>{
+        actor.position.copy(ship.userData.seatOffset).applyQuaternion(ship.quaternion).add(ship.position);
+        actor.quaternion.copy(ship.quaternion);
+      };
+    }
   }
   else if (m.look.form === bike) { p.ride.bike = true; p.rideJump = 1; }
   s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
@@ -432,6 +420,10 @@ export function dismount(knocked = false, impact = false) {
   }else m.rider?.(null);
   const p = G.player;
   if(p.ride?.car){p.ride.fx?.dispose();p.ride.tracks?.dispose();p.ride.motor?.dispose();p.ride.street?.dispose();p.ride.meter?.remove();p.vel.x=p.vel.z=0}
+  if(p.ride?.rocket&&p.model){
+    p.model.position.copy(p.pos);
+    p.model.rotation.set(0,p.yaw,0);
+  }
   if(p.ride?.attitude&&p.model)p.model.rotation.set(0,p.yaw,0);
   s.riding = false; p.ride = null; p.rideMul = 1; p.rideJump = 1;
   // the Duck Horse steps forward and to the side so the hero is standing free
@@ -456,7 +448,7 @@ function rideFrame(dt) {
   s.speed = Math.hypot(s.vx, s.vz);
   if (s.swim) s.y = -1.05 * m.look.size + Math.sin(G.time.now * 2.1) * 0.03;
   else s.y = p.pos.y;
-  p.ride.h = ship ? (p.ride.car?0:14) : s.y + m.seatY - p.pos.y;
+  if(!ship)p.ride.h=s.y+m.seatY-p.pos.y;
   if (s.air && !p.ride.car && p.fallStart > p.pos.y + 5) p.fallStart = p.pos.y + 5;      // a cat always lands softly
   if (was && !s.air && !s.swim && !p.ride?.car) sfx.step(s.x, s.z, { hard: 1 });
 }

@@ -1,3 +1,4 @@
+import {botanicalNames} from './berkeley/berkleafNames.js';
 import {plantId} from './worlds/earth/ecology/plantIdentity.js';
 import {marineByName} from './worlds/ocean/life/marineLife.js';
 // The keys are saved plant IDs. Preserve the old Durant Hall 'Magnolia'
@@ -63,6 +64,13 @@ const notes=new Map([
   ['Dandelion',['Taraxacum','Each yellow head is made of many tiny flowers. The seed head opens into a sphere of parachutes above a rosette of toothed leaves.','Lawns, verges and open grass. Several species look alike.']],
   ['Fern',['','Watch for a frond uncurling from a tight coil. Spore clusters often form on the underside of a mature frond.','Many ferns favor sheltered ground. The frond alone does not establish the species.']],
   ['Pine',['Pinus','Pine needles grow in bundles. Count the needles in each bundle and compare the cone scales to narrow the identification.','Pines occupy many habitats from coastal dunes to mountains. A species has not been verified here.']],
+  ['Sasanqua camellia',['Camellia sasanqua','Glossy evergreen leaves surround white flowers with a dense centre of golden stamens. Look for blooms in autumn and early winter.','Doe Library terrace, western return']],
+  ['Cypress-family groundcover',['Cupressaceae','Short scales overlap along branching sprays. Look under the green mat for older reddish wood.','North walk by Doe Library']],
+  ['Clipped broadleaf shrub',['','Several upright stems support a rounded crown. Look for alternating leaves along the outer shoots.','Doe Library terrace']],
+  ['Strawberry tree',['Arbutus unedo','Look for rough red fruit among toothed evergreen leaves. The small bell-shaped flowers can appear alongside ripe fruit.','Doe Library terrace']],
+  ['Lesser periwinkle',['Vinca minor','Pairs of leaves grow along creeping stems. Five violet petals twist like the blades of a pinwheel.','Below the strawberry trees at Doe Library']],
+  ['Daffodil',['Narcissus','A trumpet rises from a ring of six petal-like segments. Narrow leaves emerge together from the bulb.','West of the Doe terrace']],
+  ['Rough cat’s-ear',['Hypochaeris radicata','Unlike a dandelion, this plant sends up branching stalks with several yellow heads. Look for a rosette of hairy leaves at ground level.','East of the Doe terrace']],
   ['Shrub',['','Several woody stems branch close to the soil. Leaf arrangement, fruit and flower structure help separate similar shrubs.','This planting has no verified species tag.']],
   ['Flowering shrub',['','Compare the number of petals, the arrangement of flowers and whether leaves grow in pairs. Flower color alone is unreliable.','This planting has no verified species tag.']],
 ]);
@@ -73,6 +81,7 @@ export function plantGuide(id) {
     scientific:key,marineId:marine.row[0],description:t('dive.trait.'+marine.shape,marine.note),
     habitat:t('dive.simRange','{zone} · {min}–{max} m in World',{zone:t('dive.bottom','Seabed'),min:marine.min,max:marine.max})
   };
+  if(!info&&botanicalNames.has(key))return {scientific:botanicalNames.get(key)};
   if(!info) return /^[A-Z][a-z]+ (?:× )?[a-z][a-z-]+$/.test(key)
     ? {scientific:key} : {};
   const [scientific,description,habitat,places]=info;

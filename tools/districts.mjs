@@ -122,14 +122,21 @@ async function audit(){
 // No network, task mutations or progress messages. Output stays private.
 function artistBriefs(){
   const spec=readFileSync(join(root,'skills/world-district/ONE-SHOT.md'),'utf8');
-  const exterior=spec.split('```exterior\n')[1]?.split('\n```')[0]?.trim();
-  const [building,lore]=[...spec.matchAll(/^`{3}text\n([\s\S]*?)^`{3}$/gm)].map(m=>m[1].trim());
-  function requireTerms(body,words){
-    for(const word of words)if(!body?.includes(word))throw Error('Missing artist instruction '+word);
+  function brief(label,terms){
+    const fence='```';
+    const parts=spec.split(fence+label+'\n');
+    const body=parts[1]?.split('\n'+fence)[0]?.trim();
+    if(parts.length!==2||!body||terms.some(term=>!body.includes(term)))
+      throw Error('Invalid artist brief: '+label);
+    return body;
   }
-  requireTerms(exterior,['Tier 3','Tier 2','Tier 1','No whole-building credit','[canonical ID]','[claim and evidence path]']);
-  requireTerms(building,['Google Images','Google Maps photos','Google 3D','Street View','LiDAR','floor plans','textures','sittable','restrooms','yellow thresholds','Walk','Do NOT message']);
-  requireTerms(lore,['lore','characters','species','clothing','Do NOT message']);
+  const identity=['[canonical ID]','[claim and evidence path]'];
+  const shared=brief('shared',[...identity,'notifications=true','require_review=false','before-and-after']);
+  const tiers=[
+    brief('tier0',['Tier 0','floor plans','bathrooms','maps']),
+    brief('tier1',['Tier 1','aerial view','street-level photos','Street View'])
+  ];
+  const lore=brief('text',[...identity,'lore','characters','species','clothing']);
   if(op==='artist-hints'){
     const block=spec.split('```artist-hints\n')[1]?.split('\n```')[0];
     const phases=['research','site','shell','rooms','finish','map','walk','lore','handoff'];
@@ -144,7 +151,7 @@ function artistBriefs(){
   function render(template,r){
     if(!id(r.site)||!text(r.claim))throw Error('Require a canonical site and claim');
     const prompt=template.replace('[canonical ID]',()=>r.site).replace('[claim and evidence path]',()=>r.claim);
-    if(prompt.length>12000)throw Error('Shorten the claim for '+r.site);
+    if(prompt.length>12000||prompt.trim().split(/\s+/).length>=500)throw Error('Shorten the claim for '+r.site);
     return prompt;
   }
   const raw=readFileSync(arg,'utf8');
@@ -167,11 +174,21 @@ function artistBriefs(){
     throw Error('Invalid queue header or empty claims');
   const known=new Set();
   const jobs=claims.map(r=>{
-    const {site,name,output,owner}=r;
-    const {pass='exterior'}=r;
+    const {site,name,output}=r;
+    // The Staging scheduler represents a pooled row by omitting fixed owner.
+    // Never turn a typo or a conflicting explicit pin into an open claim.
+    if(r.assignee!==undefined&&r.owner!==undefined&&r.assignee!==r.owner)
+      throw Error('Conflicting owner and assignee for '+site);
+    const assignee=r.assignee!==undefined?r.assignee:
+      r.owner!==undefined?r.owner:header.assignee;
+    const owner=assignee==='any'?undefined:assignee;
+    const {tier=r.pass==='building'?0:1,pass=tier===0?'building':'exterior'}=r;
     if(pass!=='exterior'&&pass!=='building')throw Error('Unknown artist pass for '+site);
+    if(!Number.isInteger(tier)||tier<0||tier>1||(tier===0)!==(pass==='building'))
+      throw Error('Invalid tier or conflicting pass for '+site);
     // Keep one queue identity per site across passes.
-    const message=render(pass==='exterior'?exterior:building,r);
+    const routing='Follow-up tasks inherit teamConcurrencyId='+teamGroup+' and employeeConcurrencyId='+employeeGroup+'.';
+    const message=render(shared+'\n\n'+tiers[tier]+'\n'+routing,r);
     if(!text(name)||name.length>100||!text(output)||output.length>512||
       !output.split('/').every(part=>id(part)&&!part.endsWith('.'))||
       (owner!==undefined&&!owners.includes(owner))||r.message!==undefined||r.artistChat)
@@ -182,7 +199,7 @@ function artistBriefs(){
     }
     return {site,name,owner,output,scope:'building',key:site,message};
   });
-  for(const line of [{project,owners,teamGroup,employeeGroup},...jobs])console.log(JSON.stringify(line));
+  for(const line of [{project,owners,teamGroup,employeeGroup,notifications:true,require_review:false},...jobs])console.log(JSON.stringify(line));
 }
 
 if(op==='artist-queue'||op==='artist-lore'||op==='artist-hints'){

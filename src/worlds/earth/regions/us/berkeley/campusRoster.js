@@ -116,6 +116,12 @@ export function campusRoster(student,circuit,routes){
     [t('cal.press.anika.1','When Press opened on Moffitt’s fourth-floor patio in 2017, they used a door from an aircraft hangar.'),
      t('cal.press.anika.2','It kept the sun and rain off people waiting for coffee.')],0,
     {base:'F',ownDialogue:true,place:'Moffitt Library, UC Berkeley'});
+  // https://dac.berkeley.edu/wayfinding/campus-buildings/birge-hall
+  // https://digicoll.lib.berkeley.edu/record/265181/files/berkeley_space_plan_v2_2.pdf#page=26
+  add('Linnea','Physics student','meet',35.7,-31.45,1.36,'#315778','ponytail',['glasses','backpack'],
+    [t('cal.birge.linnea.1','I’m heading to 50. Come through the north doors and follow the hall past the stairs.'),
+     t('cal.birge.linnea.2','Before the physics labs, the campus library stood here. Imagine trying to read with our lab group next door.')],0,
+    {base:'F',ownDialogue:true,place:'Birge Hall, UC Berkeley'});
   // Fictional students on the path shoulders. Each account stays at its site.
   // https://digicoll.lib.berkeley.edu/record/243480/files/bene63.pdf#page=3
   add('Della','Berkeley student','meet',-43.5,89,1.571,'#805392','long',['backpack'],

@@ -1,3 +1,4 @@
+import {towerFit} from '../worlds/earth/regions/us/berkeley/campusVisitFit.js';
 import {playKit} from './playKit.js';
 import {gladeSports} from './gladeSports.js';
 import {tourActivities} from './tourActivities.js';
@@ -421,7 +422,17 @@ async function build(coordinates){
   if(frame.home)instruments.push(['St. John’s Presbyterian Church',446,1213]);
   function instrumentAt(x,z,altitude){
     if(transport.riding||roads.inPassage)return 0;
-    if(interior.inTower||tower&&Math.hypot(x-tower.x,z-tower.z)<16)return 1;
+    const stairs=towerDoor()?.stairs;
+    if(stairs&&Math.abs(G.player.pos.y-origin.y-stairs.base-towerFit.deck)<.5){
+      // The lift faces opposite the tower's local axis. Measure from the glass cabin.
+      const yaw=stairs.yaw-Math.PI,c=Math.cos(yaw),s=Math.sin(yaw);
+      const dx=x-stairs.cx,dz=z-stairs.cz;
+      const [u,v,w,d]=towerFit.playingCabin;
+      const gapX=Math.max(0,Math.abs(dx*c-dz*s-u)-w/2);
+      const gapZ=Math.max(0,Math.abs(dx*s+dz*c-v)-d/2);
+      if(Math.hypot(gapX,gapZ)<=1.25)return 1;
+    }
+    if(interior.inTower)return 0;
     if(altitude>12&&!interior.inside())return 0;
     return instruments.some(([,u,v])=>(x-u)**2+(z-v)**2<24**2)?2:0;
   }

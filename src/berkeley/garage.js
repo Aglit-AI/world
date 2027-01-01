@@ -33,14 +33,12 @@ export function garage(host,buttons,riding,showStart){
   let [m,p]=read(),view=riding?.view??cameraChoice();
   const style=document.createElement('style');
   style.textContent=`
-  #ui-root .bag-rides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
-  #ui-root .bag-rides:has(>button:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
-  #ui-root .bag-rides [data-act=rocket]{background:#e8e4ff;border-color:#b8ade7}
-  @media(max-width:650px){#ui-root .bag-rides:has(>button:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
-  #ui-root .bag-rides button{width:auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;background:#e1efea;border:1px solid #9fbdbb;color:#183e48;padding:8px 3px;border-radius:14px;font:bold 17px var(--f-body)}
-  #ui-root .bag-rides [data-act=car]{order:1;background:#ffe4b2;border-color:#e7b676}
-  #ui-root .bag-rides [data-act=submarine]{order:2;background:#d9eafa}
-  #ui-root .bag-rides span{font-size:14px;padding:5px 9px;margin:0}
+  #ui-root .wl-journal .bag-rides .wl-scene>svg{width:94%;height:92%;filter:drop-shadow(0 5px 3px #152a4224)}
+  #ui-root .bag-rides .wl-name{margin-top:8px}
+  #ui-root .bag-rides .wl-actions button{min-height:44px}
+  #ui-root .bag-rides .wl-actions button:only-child{min-width:108px}
+  #ui-root .bag-rides .wl-scene.rocket{background:radial-gradient(ellipse at 55% 90%,#ffe2a8,transparent 58%),linear-gradient(155deg,#454a83,#aeaad6 65%,#efd4b8)}
+  #ui-root .bag-rides .wl-scene.submarine{background:linear-gradient(155deg,#c6f6ef,#77cddc 50%,#4788a7)}
   #ui-root .bag-garage{margin:0 0 10px;color:#294357;font:600 16px var(--f-body);background:#fdf8e9;border-radius:12px}
   #ui-root .bag-garage summary{cursor:pointer;padding:13px 10px;min-height:44px;box-sizing:border-box}
   #ui-root .bag-garage div{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:4px}
@@ -49,19 +47,46 @@ export function garage(host,buttons,riding,showStart){
   #ui-root .bag-garage button[aria-pressed=true]{border-color:#196967;box-shadow:inset 0 0 0 2px white,0 0 0 1px #196967}
   #ui-root .bag-garage .car-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr))}
   #ui-root .bag-garage .car-models button{overflow-wrap:anywhere;min-width:0}
-  @media(max-width:540px){#ui-root .bag-rides button{flex-direction:column;font-size:14px;overflow-wrap:anywhere}#ui-root .bag-rides span{font-size:13px;padding:3px 7px}#ui-root .bag-rides svg{width:27px;height:27px}#ui-root .bag-garage button{font-size:13px}}
   `;
-  const rides=document.createElement('div');rides.className='bag-rides';rides.innerHTML=buttons;
+  const rides=document.createElement('div');
+  rides.className='bag-rides wl-grid';rides.tabIndex=0;
+  rides.setAttribute('aria-label',say('Vehicles','Vehículos'));
+  for(const {id,name,action,description,active} of buttons){
+    const card=document.createElement('article');
+    card.className='wl-pet'+(active?' on':'');
+    card.innerHTML='<div class="wl-scene '+id+'">'+vehicleArt(id)+'</div>'+
+      '<div class="wl-name"><h3></h3></div><small></small><div class="wl-actions"><button type="button" class="wl-main"></button></div>';
+    card.querySelector('h3').textContent=name;
+    card.querySelector('small').textContent=description;
+    if(active){
+      const badge=document.createElement('span');badge.className='wl-status';
+      badge.textContent=say('In use','En uso');card.firstChild.append(badge);
+    }
+    const button=card.querySelector('button');
+    button.dataset.act=id;button.textContent=action;
+    button.setAttribute('aria-label',action+' · '+name);
+    rides.append(card);
+  }
   host.append(style,rides);
   const car=rides.querySelector('[data-act=car]');
   if(!car)return;
   const panel=document.createElement('details');panel.className='bag-garage';
+  panel.style.marginTop='10px';
+  const customize=document.createElement('button');
+  customize.type='button';customize.textContent=say('Style','Estilo');
+  customize.setAttribute('aria-expanded','false');
+  customize.onclick=()=>{
+    panel.open=!panel.open;
+    if(panel.open)panel.scrollIntoView({block:'nearest'});
+  };
+  panel.ontoggle=()=>customize.setAttribute('aria-expanded',String(panel.open));
+  car.after(customize);
   const title=document.createElement('summary'),body=document.createElement('div'),colors=document.createElement('div');
   body.className='car-models';
   const stats=document.createElement('div'),hint=document.createElement('div');
   stats.style.cssText='padding:10px;background:#234656;color:#fff;border-radius:10px;font-variant-numeric:tabular-nums';
   hint.style.cssText='padding:8px 12px;font-size:14px;line-height:1.35';
-  hint.textContent=t('drive.help','Select a car to equip it. Steer left or right. Push forward to accelerate, back to brake or reverse. Hold Drift or Space in a turn to slide, then release and countersteer. Start from rest to time {test}. Stop facing along a World road and press Race or Shift. Pass each gate in order. Press End or Shift to quit.',{test:launchLabel()});
+  hint.textContent=t('drive.help','Select a car to equip it. Steer left or right. Hold Gas to accelerate or Brake to slow down and reverse. You can also steer the stick forward or back. Hold Drift or Space in a turn to slide, then release and countersteer. Start from rest to time {test}. Stop facing along a World road and press Race or Shift. Pass each gate in order. Press End or Shift to quit.',{test:launchLabel()});
   const cameras=document.createElement('div');
   for(const [i,name] of [t('drive.chase','Chase'),t('drive.seat','Cockpit'),t('drive.hood','Hood')].entries()){
     const b=document.createElement('button');b.type='button';b.textContent=name;
@@ -84,7 +109,12 @@ export function garage(host,buttons,riding,showStart){
     }
     panel.append(places);
   }
+  const preview=car.closest('article');
   function draw(){
+    const paint=preview.querySelector('.vehicle-paint');
+    paint.setAttribute('fill',paints[p]);
+    paint.setAttribute('d',models[m][3]);
+    preview.querySelector('small').textContent=say(models[m][1],models[m][2])+' · '+names[p];
     title.textContent=t('drive.slot','Equipped car')+' · '+say(models[m][1],models[m][2])+' · '+names[p];
     const spec=tuning[models[m][0]];
     stats.textContent=t('drive.spec','{speed} · {power}/s² · {grip} g grip',{speed:roadSpeed(spec.limit),power:shortDistance(spec.power,1),grip:spec.grip});
@@ -118,4 +148,35 @@ export function garage(host,buttons,riding,showStart){
     const hint=document.createElement('div');hint.textContent=say('Paint and model changes apply on your next drive.','El color y el modelo se aplican en tu próximo viaje.');panel.append(hint);
   }
   draw();
+}
+
+// Side profiles drawn in the same palette as the vehicles in the world.
+function vehicleArt(id){
+  const art={
+    bike:`<g fill="none" stroke-width="5">
+      <g stroke="#24374a"><circle cx="39" cy="74" r="25"/><circle cx="139" cy="74" r="25"/></g>
+      <g stroke="#fff5dd" stroke-width="2"><circle cx="39" cy="74" r="21"/><circle cx="139" cy="74" r="21"/></g>
+      <path d="M39 74 66 42 83 74H39M83 74l33-34-50 2-5-11M139 74l-26-54h18" stroke="#156974"/>
+      <path d="M52 30h18M129 20h6"/><circle cx="83" cy="74" r="7" fill="#ffc059" stroke-width="3"/>
+      <path d="m83 74 6 10h7" stroke-width="3"/></g>`,
+    car:`<g transform="translate(4 0) scale(2.85)" stroke-width="1.1">
+      <path class="vehicle-paint" fill="#ed6957"/>
+      <path fill="#c8eef4" d="M25 12H35L41 18H25Z"/><path stroke="#fff1c4" d="M49 25h4M27 22h3"/>
+      <path stroke="#223b51" d="M23 30h14"/>
+      ${[15,45].map(x=>'<circle cx="'+x+'" cy="31" r="6.6" fill="#324357"/><circle cx="'+x+'" cy="31" r="3.5" fill="#e6e9e6"/>').join('')}</g>`,
+    rocket:`<g fill="#fff9dc" stroke="none"><path d="M36 19l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM144 65l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/><circle cx="60" cy="14" r="2"/><circle cx="122" cy="90" r="2"/></g>
+      <g transform="rotate(38 90 55)"><path fill="#ffb44d" d="M83 91Q82 103 90 117Q98 103 97 91Z"/>
+      <path fill="#287b85" d="M81 67 70 97 90 90 110 97 99 67Z"/>
+      <path fill="#fff6e4" d="M80 86V28L85 9 90 0 95 9 100 28V86Z"/>
+      <path fill="#298287" d="M82 21 90 0 98 21Z"/><path fill="#283b55" d="M80 86H100L97 93H83Z"/>
+      <path stroke="#eeb04c" stroke-width="4" d="M81 44h18M81 79h18"/>
+      <circle cx="90" cy="32" r="5" fill="#63c4e3"/><path fill="#f4b24f" d="M90 53l2 6 5 2-5 2-2 6-2-6-5-2 5-2Z"/></g>`,
+    submarine:`<g fill="none" stroke="#e9ffff"><circle cx="30" cy="42" r="5"/><circle cx="19" cy="26" r="3"/><circle cx="150" cy="22" r="6"/></g>
+      <path fill="#247881" d="M48 60 15 41V87L48 70ZM68 46V30H99L109 46Z"/>
+      <path fill="none" stroke-width="6" d="M84 30V16h12"/>
+      <rect x="36" y="39" width="128" height="54" rx="27" fill="#ffc54f"/>
+      <path fill="none" stroke="#fff1ad" stroke-width="4" d="M60 46h71"/>
+      ${[68,98,128].map(x=>'<circle cx="'+x+'" cy="66" r="11" fill="#ffffe4"/><circle cx="'+x+'" cy="66" r="8" fill="#377da0"/>').join('')}`
+  };
+  return '<svg viewBox="0 0 180 114" aria-hidden="true" stroke="#213950" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">'+art[id]+'</svg>';
 }

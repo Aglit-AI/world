@@ -52,6 +52,39 @@ export function scenerySource(name) {
 // Geometry and texture handles are the only prerequisites for building
 // models. Keep the same handles while images arrive so roofs and foliage
 // that have already been instanced pick up the final maps automatically.
+// Shared kit foliage. Keep pine sprays opaque at their core so seams
+// between tiers stay closed. Broadleaf cards need transparent margins.
+function foliageTile(pine) {
+  const tile = document.createElement('canvas');
+  const size = tile.width = tile.height = 512;
+  const ctx = tile.getContext('2d');
+  if (!ctx) return null;
+  let seed = 571;
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
+  if (pine) {
+    ctx.fillStyle = '#304f10';
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tones = pine ? ['#304d0b','#415f12','#52771e','#678927'] :
+    ['#496e2e','#64943f','#83ad50','#a3c563'];
+  for (let i = 0; i < (pine ? 320 : 105); i++) {
+    const a = random() * Math.PI * 2, r = Math.sqrt(random()) * 203;
+    const x = pine ? random()*size : 256+r*Math.cos(a);
+    const y = pine ? random()*size : 256+r*Math.sin(a);
+    const lean = random()-.5;
+    for (let j = 0; j < 12; j++) {
+      const side = j%2 ? 1 : -1;
+      const dx = x+lean*j*4+side*(pine ? 6 : 13);
+      const dy = y+j*4-24;
+      ctx.fillStyle = tones[Math.floor(random()*4)];
+      ctx.beginPath();
+      ctx.ellipse(dx,dy,pine ? 3 : 10,18-j*.6,lean+side*.64,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  return tile;
+}
+
 function prepareTextures(index) {
   const names = Object.entries(index.textures).concat([['ground_grass', 'tex/ground_grass.jpg'], ['ground_rock', 'tex/ground_rock.jpg']]);
   const neutral = document.createElement('canvas');
@@ -90,6 +123,14 @@ function prepareTextures(index) {
           next();
         }, 1500 * (attempt + 1));
       } else {
+        if (map.name === 'leaves_round' || map.name === 'leaves_twisted') {
+          const fallback = foliageTile(false);
+          if (fallback) {
+            map.dispose();
+            map.image = fallback;
+            map.needsUpdate = true;
+          }
+        }
         console.warn('[anime world] missing scenery texture:', map.name);
       }
     } finally {
@@ -102,6 +143,15 @@ function prepareTextures(index) {
     const warm = /^(leaves_|flowers_atlas)/.test(name);
     const cutout = warm || /^(foliage_atlas|v_vine)/.test(name);
     const map = addTexture(name, cutout ? empty : neutral, 4);
+    // The packed pine map is a solid swatch. Retain its texture handle.
+    if (name === 'leaves_pine') {
+      const needles = foliageTile(true);
+      if (needles) {
+        map.image = needles;
+        map.needsUpdate = true;
+        continue;
+      }
+    }
     const request = () => {
       map.onUpdate = null;
       queue.push([map, path]);

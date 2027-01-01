@@ -2,7 +2,8 @@
 // Terrain tiles may change before this patch gets its next animation frame.
 export function patchHeight(mesh,x,z){
   const {vertices}=mesh.userData,position=mesh.geometry.attributes.position;
-  let step=x>=-510&&x<340&&z>=-450&&z<360?2.5:10;
+  const data=mesh.userData;
+  let step=data.fine?.has(12*Math.floor((x-data.x)/10)+Math.floor((z-data.z)/10))||x>=-510&&x<340&&z>=-450&&z<360?2.5:10;
   let dx=Math.floor(x/step)*step,dz=Math.floor(z/step)*step;
   if(x-dx+z-dz>step){dx+=step;dz+=step;step=-step}
   const key=(dx-mesh.userData.x)*64+dz-mesh.userData.z;

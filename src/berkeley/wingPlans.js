@@ -34,11 +34,18 @@ export const wingPlans={
   [[-1.52,-2.16,.94,.95],[-1.52,-7.94,.94,.95],[-3.95,-5.05,.92,1.72],
    [6.65,-12.1,1.04,2.38],[9.9,-11.6,.92,2.12]]),
   revision:2,excerpt:true,floorLabel:'F2 · Koret and Bancroft Gallery',source:'https://www.lib.berkeley.edu/sites/default/files/doe_2.pdf#page=1'}),
-  {...floor(22,'3',5.4,[room('Heller Reading Room',13,-24,12.4,17.5,'hall'),
-    room('Landing',21.1,-6.5,4.3,2.3,'hall')],[[23.25,-6.5,4.3,0]],
-    [mark('heller-down','stairs','Stairs',21.1,-5.35,['2'])],
-    [[22,-11,1.44,5.6],[22,-19,1.44,5.6]]),
-   floorLabel:'F3 · Heller Reading Room',excerpt:true,coverageTier:3,
+  {...floor(22,'3',5.4,[room('Heller Reading Room',13,-24,12.4,10.5,'hall'),
+    room('Reference Room',13,-13.5,6.6,7,'hall'),room('Reading aisle',19.6,-13.5,5.8,7,'hall'),
+    // UC Berkeley doe_3.pdf and guides.lib.berkeley.edu/history/general/bancroft.
+    // Fitted public excerpt. Seminar location and all dimensions inferred.
+    room('Seminar room',2,-13.5,6,6.8,'hall'),
+    room('Cross hall',8,-9.4,5,2.7,'hall'),
+    room('Restroom 1',8,-13.5,2.5,4.1,'hall'),
+    room('Restroom 2',10.5,-13.5,2.5,4.1,'hall'),
+    room('Landing',21.1,-6.5,4.3,2.3,'hall')],[[13,-8.05,0,1.9],[8,-8.05,0,1.9],[9.25,-9.4,1.3,0],[11.75,-9.4,1.3,0],[23.25,-6.5,4.3,0],[18.55,-13.5,2.1,0],[19.6,-8.75,0,4.5],[22.5,-13.5,5.8,0]],
+    [mark('reference','service','Reference desk',17,-9.8),mark('heller-down','stairs','Stairs',21.1,-5.35,['2'])],
+    [[5,-10.45,2.8,1.1],[17,-9.8,2.75,.96],[22,-11,1.44,5.6],[22,-19,1.44,5.6]]),
+   revision:3,floorLabel:'F3 · Heller and seminar room (estimated)',excerpt:true,coverageTier:3,
    source:'https://www.lib.berkeley.edu/sites/default/files/doe_3.pdf#page=1'}],
  11:starrPlans
 };

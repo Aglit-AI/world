@@ -1,5 +1,6 @@
 import {drivePose,tackleDuration} from '../../../tacklePose.js';
 // Local street encounters. The regular NPC pass still owns rigs and culling.
+const allowPickpocket=false;
 export function streetTheft({G,C,emit,grant,heightAt,t,onCapture,pocketAgles=G.sys.pocketAgles,random=Math.random}) {
   const actions=new WeakMap(), runners=new Map();
   let chase=null,tackle=null;
@@ -30,6 +31,7 @@ export function streetTheft({G,C,emit,grant,heightAt,t,onCapture,pocketAgles=G.s
       distance(n,p.pos)<=C.INTERACT_RANGE+(n._it.radius||0)&&Math.abs(n.y-p.pos.y)<=3.6;
   }
   function offer(n){
+    if(!allowPickpocket)return null;
     if(!eligible(n)||!clear(n,G.player.pos))return null;
     if(!actions.has(n))actions.set(n,{kind:'pickpocket',id:'pocket_'+n.id,enabled:true,
       label:n.def.name,prompt:t('theft.take','Pickpocket'),use:()=>attempt(n)});

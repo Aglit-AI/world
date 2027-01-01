@@ -1,3 +1,4 @@
+import {mining} from './campusVisitFit.js';
 import * as T from 'three';
 import {box as leafBox} from '../../../../../climb/solids.js';
 // Berkeley survey exterior details. Names + centre + rim count bind each
@@ -61,7 +62,7 @@ export function berkeleyStyle(b,style){
 }
 
 const cream=0xeee5d1,bronze=0x443d35,iron=0x354143,oak=0x71472f,stone=0xb5a891;
-export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,parent,offset,glassTriangle}){
+export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,parent,offset,glassTriangle,glazedBay,roof}){
   const p=b.styleInfo?.berkeley;
   if(!p||ring!==b.rim[0]||b.outlets?.some(o=>o.front?.i===i))return false;
   const {kind:k,slot:id}=p;
@@ -74,99 +75,181 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
     if(len>26&&len<30&&Math.hypot(ring[6][0]-58.8,ring[6][1]+232.3)<.2){
       const nx=sign*(v-z)/len,nz=sign*(x-u)/len,yaw=Math.atan2(nx,nz);
       const pt=(s,y,d)=>[(x+u)/2+nz*s+nx*d,y,(z+v)/2-nx*s+nz*d];
-      const [cx,,cz]=pt(0,0,.36),base=ground(cx,cz);
-      const top=Math.min(b.eave??wall,...ring.slice(5,8).map(p=>p[2]??wall))-.18;
+      const [cx,,cz]=pt(0,0,.36),gradeAtDoor=ground(cx,cz),base=gradeAtDoor+1.17;
+      const top=Math.min(roof?.edge(0,5)??b.eave??wall,...ring.slice(5,8).map(p=>p[2]??wall));
       const h=top-base;
-      if(Number.isFinite(h)&&h>8&&!b.outlets?.some(o=>[5,6].includes(o.front?.i))){
+      if(Number.isFinite(h)&&h>10&&!b.outlets?.some(o=>[5,6].includes(o.front?.i))){
         if(i===6)return true;
-        const block=(s,y,d,w,a,t,c)=>box(...pt(s,y,d),w,a,t,yaw,c,c===glass?'pane':undefined);
-        const step=len/3,r=Math.min(step*.348,h*.223),spring=top-1.75-r;
-        const sill=base+3.33,glass=0x42555c,light=0xe7decb,shadow=0x928773;
-        const mid=(spring+sill)/2,span=spring-sill;
-        // 2014 NoeHill front elevation. Retain the surveyed trim, remove
-        // opaque blue fill. The mounted room clips this single distant skin.
+        const block=(s,y,d,w,a,t,c)=>box(...pt(s,y,d),w,a,t,yaw,c);
+        const step=len/3,r=Math.min(step*.348,h*.223),spring=top-3.13-r;
+        const sill=base+2.76,light=0xe7decb;
         function opening(s,lo,hi,w,d){
           const p=pt(s-w/2,lo,d),q=pt(s+w/2,lo,d),a=pt(s+w/2,hi,d),b=pt(s-w/2,hi,d);
           glassTriangle(p,q,a);glassTriangle(p,a,b);
           southCuts.push({center:pt(s,lo,0),tx:nz,tz:-nx,w,lo,hi});
         }
-        // Continuous entablature. Keep the lettering clear of the capitals.
-        block(0,top-.83,.22,len,1.53,.51,light);
-        block(0,top-.16,.45,len+.38,.27,.95,cream);
-        block(0,top-.39,.53,len+.18,.12,.57,stone);
-        block(0,top-1.48,.38,len,.13,.68,stone);
-        signs.push({name:b.name.toUpperCase(),engraved:true,light:true,theme:{tint:'#554434'},
-          plaque:top-.94,projection:.52,letterHeight:.43,
-          front:{a:(x+u)/2,c:(z+v)/2,nx,nz,l:len*.72}});
-        for(const j of [-1,0,1]){
-          const s=j*step;
-          opening(s,sill,spring,2*r,.29);
-          const edge=(q,d)=>pt(s+Math.cos(q*Math.PI/20)*d,spring+Math.sin(q*Math.PI/20)*d,.33);
-          for(let q=0;q<20;q++){
-            const a=edge(q,r),b=edge(q+1,r);
-            glassTriangle(pt(s,spring,.29),pt(s+Math.cos(q*Math.PI/20)*r,a[1],.29),
-              pt(s+Math.cos((q+1)*Math.PI/20)*r,b[1],.29));
-            // Fill the spandrel above the arch, behind its pale stone trim.
-            const high=spring+r,at=(i,y)=>pt(s+Math.cos(i*Math.PI/20)*r,y,.22);
-            tri(at(q+1,b[1]),at(q,a[1]),at(q,high),p.coat);
-            tri(at(q+1,b[1]),at(q,high),at(q+1,high),p.coat);
-            const tone=q===9||q===10?cream:q%2?light:0xded2bd;
-            tri(edge(q,r),edge(q,r+.39),edge(q+1,r+.39),tone);
-            tri(edge(q,r),edge(q+1,r+.39),edge(q+1,r),tone);
+        // Recess the clerestory between the stone belt and the tiled eave.
+        const belt=top-1.38;
+        block(0,top-.09,.31,len+.56,.18,.93,0x844032);
+        block(0,top-.26,.28,len+.48,.16,.76,oak);
+        for(let n=0;n<42;n++)block((n-20.5)*len/42,top-.42,.27,.15,.22,.45,bronze);
+        for(let n=-3;n<=3;n++){
+          const a=n*len/7,y=top-.856;
+          opening(a,y-.385,y+.385,1.64,-.125);
+          for(const t of [-1,1]){
+            block(a+t*.79,y,-.06,.072,.77,.09,bronze);
+            block(a,y+t*.36,-.06,1.64,.062,.09,bronze);
+            block(a+t*.27,y,-.06,.052,.72,.08,bronze);
           }
+          block(a,y-.431,.035,1.91,.105,.35,cream);
+        }
+        block(0,belt-.71,.1,len,1.39,.27,light);
+        block(0,belt-.09,.28,len+.38,.19,.68,cream);
+        block(0,belt-.26,.21,len+.18,.095,.48,stone);
+        block(0,belt-1.39,.135,len,.13,.41,stone);
+        // NoeHill front elevation (2014). Three continuous arched openings.
+        // The common chord is 18 cm ahead of the middle survey vertex.
+        // One glazing plane behind the stone, shared by street and lobby.
+        const glassD=-.145,barD=-.094;
+        const quad=(a,b,c,d,color)=>{tri(a,b,c,color);tri(a,c,d,color)};
+        const portico=spring-.36;
+        for(const j of [-1,0,1]){
+          const s=j*step,foot=j?base+.51:sill;
+          opening(s,foot,spring,2*r,glassD);
           southCuts.push({center:pt(s,0,0),tx:nz,tz:-nx,w:2*r,lo:spring,hi:spring+r});
-          // The front elevation shows radial bars above the transom.
-          // Keep this grille on the exterior even after the room mounts.
-          for(let n=-4;n<=4;n++)block(s+n*r/4,mid,.43,n%2?.072:.125,span,.08,bronze);
-          const fan=(a,d)=>pt(s+Math.cos(a)*d,spring+Math.sin(a)*d,.43);
-          function bar(a,b,c,d){tri(a,b,c,bronze);tri(a,c,d,bronze)}
-          for(let n=0;n<32;n++){
-            const a=n*Math.PI/32,b=(n+1)*Math.PI/32;
-            bar(fan(a,r*.62),fan(a,r*.72),fan(b,r*.72),fan(b,r*.62));
+          const arc=(a,q,d)=>pt(s+Math.cos(a)*q,spring+Math.sin(a)*q,d);
+          const strip=(a,b,q,u,d,color)=>quad(arc(a,q,d),arc(a,u,d),arc(b,u,d),arc(b,q,d),color);
+          for(let n=0;n<40;n++){
+            const a=n*Math.PI/40,b=(n+1)*Math.PI/40;
+            glassTriangle(pt(s,spring,glassD),arc(a,r,glassD),arc(b,r,glassD));
+            const A=arc(a,r,0),B=arc(b,r,0);
+            quad(B,A,[A[0],spring+r,A[2]],[B[0],spring+r,B[2]],light);
+            quad(arc(a,r,glassD),arc(a,r,.12),arc(b,r,.12),arc(b,r,glassD),stone);
+            strip(a,b,r,r+.32,.12,n%2?light:cream);
+            strip(a,b,r-.11,r,barD,bronze);
+            strip(a,b,r*.53,r*.67,barD,oak);
+            strip(a,b,r*.53,r*.55,barD+.01,0xb38a51);
+            strip(a,b,r*.65,r*.67,barD+.01,0xb38a51);
           }
           for(let n=1;n<10;n++){
             const a=n*Math.PI/10;
-            bar(fan(a-.024,r*.72),fan(a-.017,r),fan(a+.017,r),fan(a+.024,r*.72));
+            strip(a-.021,a+.021,r*.67,r,barD,bronze);
+            strip(a-.043,a+.043,r*.57,r*.63,barD+.012,0xc59858);
           }
-          for(let n=0;n<=3;n++)block(s,spring-n*span/3,.39,2*r,n===0?.16:.078,.12,bronze);
-          block(s,sill-.13,.38,2*r+.8,.26,.77,cream);
-          if(j){
-            const [gx,,gz]=pt(s,0,.23),floor=ground(gx,gz);
-            // The shell already supplies stone between the three lower lights.
-            if(sill-2.32>floor)block(s,(sill-2.32+floor)/2,.15,2*r+.54,sill-2.32-floor,.36,stone);
-            for(const a of [-1,0,1]){
-              const x=s+a*r*.57;
-              opening(x,sill-2.235,sill-.725,r*.40,.43);
-              for(const t of [-1,1]){
-                block(x+t*r*.218,sill-1.48,.36,r*.036,1.68,.11,bronze);
-                block(x,sill-1.48+t*.797,.36,r*.4,.084,.11,bronze);
-              }
+          block(s,spring+r*.265,barD,.082,r*.53,.08,bronze);
+          for(const side of [-1,1]){
+            block(s+side*(r+.11),(foot+spring)/2,-.055,.22,spring-foot,.29,light);
+            block(s+side*(r-.055),(foot+spring)/2,barD,.11,spring-foot,.075,bronze);
+          }
+          for(const t of (j?[-2,-1,0,1,2]:[-2,2]))
+            block(s+t*r/3,(foot+spring)/2,barD,.085,spring-foot,.074,bronze);
+          for(const y of (j?[spring,portico-1.32,foot+.47]:[spring,portico-1.32]))
+            block(s,y,barD,2*r,.105,.08,bronze);
+          if(j)block(s,base+.23,.01,2*r+.2,.56,.39,stone);
+          // Turned shafts, square plinths and layered capitals in front of the glazing.
+          for(const side of [-1,1]){
+            const axis=s+side*(j?r*.64:1.68),front=j ? .34:.94;
+            const shaft=(a,y,q)=>pt(axis+q*Math.cos(a),y,front+q*Math.sin(a));
+            for(let n=0;n<16;n++){
+              const a=n*Math.PI/8,b=(n+1)*Math.PI/8;
+              quad(shaft(a,base+.52,.36),shaft(a,portico-.79,.295),
+                shaft(b,portico-.79,.295),shaft(b,base+.52,.36),light);
             }
+            for(const [y,w,h] of [[base+.16,.96,.36],[base+.4,.84,.13],[base+.52,.76,.12],
+              [portico-.83,.71,.15],[portico-.69,.86,.14],[portico-.55,.99,.15]])
+              block(axis,y,front,w,h,w,cream);
           }
+          for(const [dy,w,h,d] of [[-.41,1.64,.18,.99],[-.18,1.74,.29,1.06],[.035,1.84,.15,1.18]])
+            block(s,portico+dy,j ? .33:.69,w*r,h,j?d:d+.47,cream);
         }
         for(const j of [-1.5,-.5,.5,1.5]){
-          const s=j*(step-.36),[gx,,gz]=pt(s,0,.38),floor=ground(gx,gz);
-          const high=top-1.58;
-          block(s,(high+floor)/2,.18,1.12,high-floor,.49,light);
-          for(const d of [-.35,.35]){
-            block(s+d,(high+floor)/2,.46,.42,high-floor,.48,cream);
-            block(s+d,high-.3,.54,.64,.34,.67,light);
-            block(s+d,floor+.42,.54,.63,.84,.73,stone);
+          const s=j*(step-.42);
+          block(s,belt-.52,.25,.62,.95,.49,cream);
+          block(s,belt-1.09,.19,.39,.24,.43,stone);
+          block(s,belt-.27,.32,.82,.23,.54,light);
+          const disk=(a,q,d)=>pt(s+Math.cos(a)*q,belt-2.54+Math.sin(a)*q,d);
+          for(let n=0;n<24;n++){
+            const a=n*Math.PI/12,b=(n+1)*Math.PI/12;
+            tri(disk(a,0,.05),disk(a,.55,.05),disk(b,.55,.05),stone);
+            quad(disk(a,.53,.06),disk(a,.7,.14),disk(b,.7,.14),disk(b,.53,.06),cream);
+            quad(disk(a,.7,.14),disk(a,.76,0),disk(b,.76,0),disk(b,.7,.14),light);
           }
         }
-        // Moore's passage and south lining share this 2.40 x 2.76 opening.
-        // Cut both surveyed wall segments even before the room is resident.
-        southCuts.push({center:pt(0,base,0),tx:nz,tz:-nx,w:2.4,lo:base-.04,hi:base+2.76});
-        block(0,base+2.93,.25,4.55,.34,.56,bronze);
+        // Berkeley MSE HMMB1: a continuous timber portal behind two free
+        // standing stone columns. The sidelights share the arch glass plane.
+        const jamb=1.2,post=1.39,doorHead=base+2.76,crown=doorHead+.56;
+        const walnut=0x704226,edgeWood=0x905834;
+        southCuts.push({center:pt(0,base,0),tx:nz,tz:-nx,w:2*r,lo:base-.04,hi:doorHead});
         for(const side of [-1,1]){
-          block(side*1.7375,base+1.38,.25,1.075,2.76,.56,bronze);
-          block(side*1.55,base+1.38,.56,.69,2.76,.12,oak);
-          block(side*1.55,base+.64,.64,.47,.82,.06,0x523826);
-          block(side*1.55,base+1.97,.64,.47,1.31,.06,bronze);
+          const width=r-post,center=side*(post+width/2);
+          const lo=base+.18;
+          const A=pt(side<0?-r:post,lo,glassD),B=pt(side<0?-post:r,lo,glassD);
+          const C=[B[0],doorHead,B[2]],D=[A[0],doorHead,A[2]];
+          glassTriangle(A,B,C);glassTriangle(A,C,D);
+          block(center,base+.09,.025,width,.18,.42,stone);
+          block(side*(r-.045),(lo+doorHead)/2,barD,.09,doorHead-lo,.075,bronze);
+          block(center,lo+.04,barD,width,.08,.075,bronze);
+          for(const y of [base+1.04,base+1.9,doorHead])
+            block(center,y,barD,width,.065,.075,bronze);
+          // Each jamb stops at the clear opening. Set the outer casing
+          // behind the shaft, leaving a shadow gap at the plinth.
+          block(side*(jamb+post)/2,base+1.38,.14,post-jamb,2.76,.56,walnut);
+          block(side*1.27,base+1.38,.44,.085,2.76,.046,edgeWood);
+          block(side*1.365,base+1.38,.432,.037,2.76,.03,bronze);
+          block(side*(post-.042),(spring+doorHead)/2,barD,.084,spring-doorHead,.08,bronze);
+        }
+        block(0,(doorHead+crown)/2,.12,2*post,crown-doorHead,.46,walnut);
+        block(0,(spring+crown)/2,barD,.077,spring-crown,.08,bronze);
+        for(const y of [doorHead+.065,crown-.085]){
+          block(0,y,.37,2*post,.13,.14,edgeWood);
+          block(0,y+.069,.395,2*post,.034,.12,oak);
+        }
+        for(const x of [-.88,0,.88]){
+          block(x,(doorHead+crown)/2,.36,.68,(crown-doorHead)*.55,.035,oak);
+          block(x,(doorHead+crown)/2,.385,.57,(crown-doorHead)*.55-.08,.026,walnut);
+        }
+        // Mining Circle staircase. Estimate the run from the front elevation.
+        // Use the same tread records for the visible granite and foot height.
+        const landing=1.62,run=.36,count=9,half=5.8;
+        const foot=landing+run*count;
+        const [fx,,fz]=pt(0,0,.36+foot);
+        const rise=(base-ground(fx,fz))/(count+1);
+        const steps=[];
+        function course(start,end,y,width){
+          const depth=end-start,center=.36+(start+end)/2;
+          steps.push({y,width});
+          const bottom=gradeAtDoor-.65;
+          // One exposed top. An overlapping cap here causes depth fighting.
+          block(0,(bottom+y)/2,center,width*2,y-bottom,depth,0xd8d0bd);
+          block(0,y-.052,center+depth/2+.012,width*2,.042,.024,0xb5aa98);
+        }
+        // Stop at the moving doors. The room owns the interior sill.
+        course(0,landing,base,half);
+        // Return the landing to the stone on either side of the room sill.
+        for(const hand of [-1,1])
+          block(hand*(half+jamb)/2,base-.12,.05,half-jamb,.24,.62,0xd8d0bd);
+        for(let n=0;n<count;n++){
+          const a=landing+n*run;
+          course(a,a+run,base-(n+1)*rise,half+.08*(n+1));
+        }
+        for(const hand of [-1,1]){
+          block(hand*9.94,gradeAtDoor+.39,.35,8.26,1.2,1.13,stone);
+          block(hand*9.94,base-.07,.42,8.28,.14,1.32,cream);
         }
         const entry={id:'cal-hmmb-south',gallery:'moore',doorType:'hinged',
           x:cx,z:cz,normal:yaw,length:2.4,primary:true,y:base,
-          glazing:{step,spring:spring-base,r}};
+          glazing:{step,spring:spring-base,r,sharedArches:true,
+            roofAt:roof&&((east,south)=>{
+              const [X,,Z]=pt(east,0,south-6.18);
+              return roof.height(X,Z)-base;
+            })},
+          stairSurface(x,z){
+            const dx=x-cx,dz=z-cz,out=dx*nx+dz*nz;
+            if(out<0||out>foot)return;
+            const across=Math.abs(dx*nz-dz*nx);
+            const tread=steps[Math.min(count,Math.max(0,Math.ceil((out-landing)/run)))];
+            if(tread&&across<=tread.width)return tread.y;
+          }};
         b.doors.push(entry);
         const pair=new T.Group();
         pair.name=entry.id;pair.position.set(cx,base,cz);pair.rotation.y=yaw;
@@ -175,12 +258,17 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
         // Like fitted campus leaves, keep these meshes out of the temporary
         // aperture shader. A single sill plane clips only below the stone.
         const geometry=new T.BoxGeometry(),clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-Y)];
-        const wood=new T.MeshStandardMaterial({color:oak,clippingPlanes});
+        const wood=new T.MeshStandardMaterial({color:0x965832,roughness:.58,clippingPlanes});
         const brass=new T.MeshStandardMaterial({color:0xd6ac64,metalness:.48,roughness:.32,clippingPlanes});
-        const pane=new T.MeshStandardMaterial({color:0x9db5ba,transparent:true,opacity:.34,
-          depthWrite:false,roughness:.18,clippingPlanes});
+        const panel=new T.MeshStandardMaterial({color:0x754123,roughness:.69,clippingPlanes});
         const leaves=[];
         for(const side of [-1,1]){
+          // Keep the hinge rebate outside the sweep and exempt from the
+          // temporary shell cut, just like the adjacent moving leaf.
+          const stop=new T.Mesh(geometry,panel);
+          stop.scale.set(.084,2.76,.106);
+          stop.position.set(side*1.176,1.38,.104);
+          pair.add(stop);
           const pivot=new T.Group();
           pivot.position.x=side*1.14;
           pair.add(pivot);
@@ -189,11 +277,18 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
             mesh.position.set(-side*d,y,z);mesh.scale.set(w,h,t);
             pivot.add(mesh);
           }
-          piece(wood,.57,.57,0,1.14,1.1,.092);
-          piece(wood,.57,2.665,0,1.14,.15,.092);
-          for(const d of [.06,1.08])piece(wood,d,1.855,0,.12,1.47,.092);
-          piece(pane,.57,1.855,0,.9,1.47,.022);
-          for(const face of [-1,1])piece(brass,1.065,1.12,face*.064,.048,.44,.044);
+          // Beaded stiles, four recessed panels and paired brass pulls.
+          piece(wood,.57,1.38,0,1.136,2.728,.092);
+          for(const face of [-1,1]){
+            for(const y of [.42,1.05,1.68,2.31]){
+              piece(panel,.57,y,face*.049,.862,.515,.014);
+              piece(wood,.57,y,face*.061,.765,.424,.023);
+            }
+            for(const d of [.086,1.054])piece(panel,d,1.38,face*.053,.018,2.66,.016);
+            for(const y of [1.01,1.34])piece(brass,1.036,y,face*.08,.06,.06,.08);
+            piece(brass,1.036,1.175,face*.12,.032,.37,.037);
+            piece(brass,.57,.065,face*.05,1.048,.064,.013);
+          }
           const q=leafBox(X,Z,.57,.06,yaw,Y,Y+2.74,'smooth',{noGrip:true,sweepRadius:2});
           leaves.push({pivot,q,side});
         }
@@ -297,8 +392,15 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
     if(!triple){
     const lintel=id===47&&primary&&b.arrivalDoor?.id==="campus-slot-47/arrival"&&Number.isFinite(b.arrivalDoor.cut?.hi)
       ? Math.max(bottom+h+.36,b.arrivalDoor.cut.hi+.255) : bottom+h+.36;
-    block(0,lintel,.18,width+.59,.49,.4,classic?cream:frame);
-    if(primary){
+    if(id===17&&primary&&b.arrivalDoor){
+      // Raised lettering on the right-hand stone pier in the north entry photo.
+      const [a,,c]=at(2.32,0,0);
+      block(2.32,bottom+1.57,.16,1.67,3.14,.32,0xc7c4bb);
+      signs.push({name:'BIRGE HALL',engraved:true,light:true,theme:{tint:'#c7c4bb'},
+        plaque:bottom+2.28,projection:.328,letterHeight:.145,
+        front:{a,c,nx,nz,l:1.55}});
+    }else block(0,lintel,.18,width+.59,.49,.4,classic?cream:frame);
+    if(primary&&!(id===17&&b.arrivalDoor)){
       const label=id===94?'CHOU HALL':id===120?'CHEIT HALL':b.name.toUpperCase();
       signs.push({name:label,engraved:true,light:classic,theme:{tint:classic?'#544836':'#f8ebc6'},
         plaque:lintel,projection:.405,letterHeight:Math.min(.26,(width+.35)/(.85*label.length)),
@@ -331,6 +433,96 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
     }
   }
 
+  // Interior partitions and furniture belong to the walkable floor plan.
+  function study(a,y,w,h,arched=false){
+    const lightStone=0xe7decb;
+    const [X,,Z]=at(a,y,0);
+    const rad=w/2,lo=y-h/2,hi=y+h/2,head=arched?hi-rad:hi;
+    glazedBay(X,y,Z,nx,nz,w,h,-.17);
+    for(const hand of [-1,1]){
+      block(a+hand*(rad-.037),(lo+head)/2,-.121,.074,head-lo,.074,frame);
+      block(a+hand*(rad+.044),(lo+head)/2,-.078,.09,head-lo,.2,lightStone);
+    }
+    block(a,lo+.033,-.12,w,.066,.08,frame);
+    block(a,lo-.078,-.016,w+.29,.15,.39,trim);
+    if(arched){
+      const arc=(n,q,d)=>at(a+Math.cos(n*Math.PI/24)*q,head+Math.sin(n*Math.PI/24)*q,d);
+      for(let n=0;n<24;n++){
+        const A=arc(n,rad,0),B=arc(n+1,rad,0);
+        const C=[A[0],hi,A[2]],D=[B[0],hi,B[2]];
+        tri(B,A,C,p.coat);tri(B,C,D,p.coat);
+        const edge=(q,d,r,e,c)=>{
+          const l=arc(n,q,d),u=arc(n,r,e),v=arc(n+1,r,e),t=arc(n+1,q,d);
+          tri(l,u,v,c);tri(l,v,t,c);
+        };
+        edge(rad,-.17,rad,.01,stone);
+        edge(rad-.09,-.115,rad,-.115,frame);
+        edge(rad,.014,rad+.15,.014,lightStone);
+      }
+      for(const t of [-.64,-.32,0,.32,.64]){
+        const barTop=head+rad*Math.sqrt(1-t*t);
+        block(a+t*rad,(lo+barTop)/2,-.115,.075,barTop-lo,.072,frame);
+      }
+      for(const t of [head,(head+lo)/2])
+        block(a,t,-.109,w,.1,.085,frame);
+    }else{
+      block(a,hi-.035,-.12,w,.07,.08,frame);
+      block(a,hi+.057,-.05,w+.26,.12,.26,trim);
+      block(a,y,-.11,.062,h,.07,frame);
+      block(a,y+h*.16,-.11,w,.072,.07,frame);
+    }
+    return true;
+  }
+  // Express each room in the entrance frame and intersect its window
+  // centres with the actual (slightly skewed) wall. Grade varies across
+  // the wings, but the occupied floors are level throughout the building.
+  if(k==='mining'&&glazedBay&&[0,2,3,8,9,10].includes(i)){
+    const [ax,az]=ring[5],[bx,bz]=ring[7],span=Math.hypot(bx-ax,bz-az);
+    const tx=(bx-ax)/span,tz=(bz-az)/span;
+    const cx=(ax+bx)/2-.36*tz,cz=(az+bz)/2+.36*tx;
+    const base=ground(cx,cz)+1.17,front=i===3||i===8,west=i<=3;
+    const coord=([X,,Z])=>front?-(X-cx)*tx-(Z-cz)*tz:(X-cx)*tz-(Z-cz)*tx;
+    const mid=coord(at(0,0,0)),rate=coord(at(1,0,0))-mid;
+    const back=mining.lead+2*mining.r;
+    const ends=[back,...mining.classEnds];
+    const bays=front?[[mining.h,mining.wingWidth[+west]]]:
+      ends.map((end,j)=>[ends[j-1]??mining.studyFront,end]);
+    for(const [start,end] of bays){
+      const center=(start+end)/2,axis=front&&!west?-center:center;
+      const a=(axis-mid)/rate;
+      if(Math.abs(a)>=L/2)continue;
+      // A room may straddle a seam in the survey. Centre the whole
+      // group on the usable part of its main wall, including both sashes.
+      const half=(end-start)/(2*Math.abs(rate));
+      const left=Math.max(-L/2,a-half),right=Math.min(L/2,a+half);
+      const width=right-left;
+      for(const [level,height] of mining.headroom.entries()){
+        const floor=base+level*mining.interval;
+        const lo=floor+.79,hi=floor+height-(level===2?.55:.38);
+        const arch=!front&&level===0;
+        const count=front?3:arch?1:2;
+        const pitch=width/count;
+        for(let j=0;j<count;j++){
+          const pos=left+(j+.5)*pitch;
+          const w=Math.min(arch?3.58:2.15,pitch*.67,2*(L/2-Math.abs(pos)-.36));
+          if(w<.65)continue;
+          study(pos,(lo+hi)/2,w,hi-lo,arch);
+          // Return the sill and jambs to the square room inside the
+          // skewed survey edge. Keep the glass in the existing aperture.
+          const [X,,Z]=at(pos,0,0);
+          const gap=front?mining.studyFront-((X-cx)*tz-(Z-cz)*tx):
+            Math.abs((X-cx)*tx+(Z-cz)*tz)-mining.wingWidth[+west];
+          const depth=Math.max(.08,gap-.07);
+          const inset=-.18-depth/2;
+          block(pos,lo-.07,inset,w+.16,.12,depth,cream);
+          for(const side of [-1,1])
+            block(pos+side*(w/2+.05),(lo+hi)/2,inset,.09,hi-lo,depth,0xd3bea0);
+          block(pos,hi+.06,inset,w+.19,.12,depth,0xd3bea0);
+        }
+      }
+    }
+    return true;
+  }
   // Windows follow one datum per edge. Drop buried rows on uphill returns.
   const bays=Math.max(1,Math.round((L-.45)/p.bay)),step=(L-.45)/bays;
   const rows=Math.max(1,Math.round((H-.46)/p.floor)),pitch=(H-.46)/rows;
@@ -359,6 +551,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
 
       if((triple&&row===0)||y-h/2<grade(a)+.32||portal&&Math.abs(a)<(width+w)/2+.57&&y-h/2<bottom+3.96)continue;
       const d=projecting ? .55:k==='logs' ? .19:.105;
+      if(k==='mining'&&glazedBay&&study(a,y,w,h))continue;
       // Seat the pane in the rebate and carry the sill back into the wall.
       const hearst=id===4||id===14;
       block(a,y,d/2,w+.16,h+.18,d+(hearst ? .09:.07),frame);

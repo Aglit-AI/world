@@ -1,7 +1,7 @@
 // Journal identity describes a taxon, never an individual or its current name.
 // Keep the previous flags readable without rewriting saves or pets.
 import { locale } from './i18n.js';
-import { speciesName, guideLabel } from './fieldLabels.js';
+import { speciesName, guideLabel, observeSpecies } from './fieldLabels.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
 
 export const animalFlag = 'wildlife.seen.';
@@ -74,11 +74,16 @@ export function recordedAnimal(flags, raw, info) {
 const text = v => typeof v === 'string' ? v.trim().slice(0,120) : '';
 // Preserve the English reference and optional translated name for a catalog
 // entry so the text list does not fetch thousands of model or detail pages.
-export function animalRecord(id, info) {
+const companionTaxa = new Map([
+  ['cat','Felis catus'],['dog','Canis lupus familiaris'],['chicken','Gallus gallus domesticus'],
+  ['campus_peregrine_falcon','Falco peregrinus'],['campus_bee','Anthophila'],['bird','Aves'],
+]);
+export function animalRecord(id, info = {}) {
   if (/^catalog_\d+$/.test(id)) {
     const row = info.row;
     const taxon = text(row?.[1]) || text(info.taxon);
-    const name = guideLabel(row ? text(row[2]) : text(info.name)) || taxon;
+    const label = guideLabel(text(row?.[2])) || guideLabel(text(info.name));
+    const name = (label && label !== taxon ? label : commonTaxa.get(taxon)) || taxon;
     const es = guideLabel(text(row?.[3]) || text(info.es));
     return {name,taxon,...(es ? {es} : {})};
   }
@@ -86,7 +91,9 @@ export function animalRecord(id, info) {
   const name = companionNames.get(id) || (nativeSpecies.has(id)
     ? commonTaxa.get(nativeSpecies.get(id).taxon) || nativeSpecies.get(id).taxon
     : text(info.name));
-  return {name};
+  const taxon = nativeSpecies.get(id)?.taxon || companionTaxa.get(id) ||
+    (!companionNames.has(id) && (text(info.taxon) || text(info.def?.taxon)));
+  return taxon ? {name,taxon} : {name};
 }
 
 export function journalName(raw, info) {
@@ -98,6 +105,9 @@ export function journalName(raw, info) {
 // Small authored roster only. Prefer species labels over a legacy pet's
 // personal name even when the previous save has no taxon metadata.
 const commonTaxa = new Map([
+  ['Turdus chiguanco','Chiguanco thrush'],['Turdus fuscater','Great thrush'],
+  ['Turdus serranus','Glossy-black thrush'],['Thraupis episcopus','Blue-gray tanager'],
+  ['Thraupis palmarum','Palm tanager'],['Corvus caurinus','American crow'],
   ['Acridotheres tristis','Common myna'],['Aphelocoma californica','California scrub-jay'],
   ['Aphelocoma woodhouseii',"Woodhouse's scrub-jay"],['Colias eurytheme','Orange sulphur'],
   ['Columba livia','Rock pigeon'],['Columba palumbus','Common wood pigeon'],
@@ -120,3 +130,25 @@ const commonTaxa = new Map([
   ['Vanessa cardui','Painted lady'],['Zenaida macroura','Mourning dove'],
   ['Zonotrichia capensis','Rufous-collared sparrow'],['Zosterops japonicus','Warbling white-eye'],
 ]);
+
+// Use only complete taxon names. Never replace parts of personal names.
+const spoken = new Map();
+for (const [id, def] of nativeSpecies) spoken.set(def.taxon, journalName(id));
+for (const [id, taxon] of companionTaxa) spoken.set(taxon, journalName(id));
+for (const [taxon,label] of spoken) observeSpecies(speciesIds.get(taxon) || journalId(taxon,{taxon}),taxon,label);
+export function spokenAnimals(line, flags) {
+  const names = new Map(spoken);
+  for (const [key,value] of Object.entries(flags || {})) {
+    if (!key.startsWith(animalFlag+'catalog_') || !value?.taxon) continue;
+    const label = journalName(key.slice(animalFlag.length),value);
+    if (label && label !== value.taxon) names.set(value.taxon,label);
+  }
+  return line.replace(/\b[A-Z][a-z]+(?: [a-z]+){0,2}\b/g, phrase => {
+    const words = phrase.split(' ');
+    for (let i=words.length; i>0; i--) {
+      const label = names.get(words.slice(0,i).join(' '));
+      if (label) return [label,...words.slice(i)].join(' ');
+    }
+    return phrase;
+  });
+}

@@ -10,6 +10,7 @@ import {retireVisitor} from './residents.js';
 import {LANTERN} from '../anime/look/palette.js';
 import {box as solid} from '../climb/solids.js';
 
+import {fitSpan} from '../worlds/earth/architecture/interiorBounds.js';
 import {glazedBlocks} from '../worlds/earth/architecture/glassOpenings.js';
 
 // QB3 west and atrium photographs, ODAC entrance close-up. Original
@@ -164,6 +165,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // high confidence. Preserve survey stations; OSM levels do not fit the tower.
   // https://qb3.berkeley.edu/facilities/stanley-hall/ (accessed 2026)
   // confirms first-floor cafe and atrium. Draft extents, not a surveyed plan.
+  const terraceGlass=48.46;
   const entry=35.11, sillX=1.35, clear=2.28, bay=4.55;
   const foot=grade(-8.44,35.48),landing=Math.max(grade(0,entry)+1.52,foot+1.97);
   const northEnd=12,southEnd=entry+bay,ceiling=23.9;
@@ -182,7 +184,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   mass(22.1,40.34,-6.8,12,37.33,granite);
   mass(22.1,40.34,12,34.98,37.33,granite,ceiling);
   mass(24.48,40.34,34.98,44.97,32.43,slate,ceiling);
-  mass(24.48,34.08,44.97,48.46,32.43,slate,ceiling);
+  mass(24.48,34.08,44.97,terraceGlass,32.43,slate,ceiling);
   // North service entrance and projecting tower.
   mass(6.9,17.92,-10.15,-5.64,23.59,grey);
   mass(17.92,34.95,-11.41,-6.8,23.59,grey);
@@ -336,7 +338,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   }
   for(let i=0;i<9;i++)pane(center,-4.55+i*4.18,35.02,2.52,2.38,true);
   for(let i=0;i<7;i++)pane(facade('x',14.5,-1),-3.29+i*4.97,30.23,3.02,2.45,true);
-  for(let i=0;i<6;i++)pane(facade('z',48.46,1),25.38+1.47*i,29.7,.95,3.56);
+  for(let i=0;i<6;i++)pane(facade('z',terraceGlass,1),25.38+1.47*i,29.7,.95,3.56);
   for(const [y,w] of [[23.1,1.03],[27.81,.76],[32.42,1.06],[37.03,.77],[41.53,.76],[46.1,.76]])
     labs(57.65,y,3.46,w,.085,.72,slate);
   for(let j=0;j<6;j++)pane(labs,57.6,25.07+4.53*j,3.18,3.34,true);
@@ -418,7 +420,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     // Drawing these solids twice would close the adjacent stairwell.
     if(f!==gallery&&lo<=gallery.y+1&&top>gallery.y+1){
       const a=Math.max(l,24.48),b=Math.min(r,38.58);
-      const c=Math.max(n,galleryEdge),d=Math.min(s,48.46);
+      const c=Math.max(n,galleryEdge),d=Math.min(s,terraceGlass);
       if(a<b&&c<d)gallery.footprints.push({kind:'partition',points:[[a,c],[b,c],[b,d],[a,d]]});
     }
   }
@@ -523,8 +525,8 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   deck(upper,40.34,46.95,46,57.32);
   deck(upper,50.95,51,46,57.32);
   deck(below,24.48,40.34,34,44.97);
-  deck(below,24.48,34.08,44.97,48.46);
-  deck(below,24.48,34.08,48.46,55,0xada69a);
+  deck(below,24.48,34.08,44.97,terraceGlass);
+  deck(below,24.48,34.08,terraceGlass,55,0xada69a);
   const stair=flight(37,2.8,galleryEdge,34.8,lower,landing);
   // Level 2 open atrium gallery, outside the controlled conference suite.
   // Rise beside the existing descending run, sharing its two end stations.
@@ -545,9 +547,9 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   room(upper,westRail,eastRail,up.start,midFlight,'Gallery stair','stairs');
   room(gallery,westRail,eastRail,midFlight,up.end,'Gallery stair','stairs');
   room(gallery,33.9,38.4,up.end,44.79,'South landing');
-  room(gallery,24.66,33.9,up.end,48.46,'Atrium gallery','room');
+  room(gallery,24.66,33.9,up.end,terraceGlass,'Atrium gallery','room');
   deck(gallery,24.66,38.4,up.end,44.79,0x554f4d);
-  deck(gallery,24.66,33.9,44.79,48.46,0x554f4d);
+  deck(gallery,24.66,33.9,44.79,terraceGlass,0x554f4d);
   // Glazed guards retain the open view to the lower atrium. Cut the
   // landing rail at the exact edges of the flight, on both floors.
   function guard(f,l,r,z){
@@ -583,8 +585,8 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   panel(below,left,right,midFlight-.45,midFlight,maple,lower+1.82);
   room(below,left,right,midFlight,stair.start,'Atrium stair','stairs');
   room(below,left,right,stair.start,44.97,'Stair landing');
-  room(below,24.48,34.08,44.97,48.46,'Terrace lobby');
-  room(below,24.48,34.08,48.46,55,'Outdoor terrace');
+  room(below,24.48,34.08,44.97,terraceGlass,'Terrace lobby');
+  room(below,24.48,34.08,terraceGlass,55,'Outdoor terrace');
   for(const [from,to,z] of [[upper,below,stair.end],[below,upper,stair.start]]){
     feature(from,'stairs','Atrium stair',stair.x,z,{
       connectionId:building+'-atrium',to:[to.id]});
@@ -592,10 +594,10 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   feature(upper,'exit','Hearst Mining Circle',sillX,entry,{publicEntry:true,outdoors:true});
   feature(upper,'service','Café counter',7,22);
   feature(upper,'exit','South entrance',southSteps.x,57.32,{outdoors:true});
-  feature(below,'exit','Terrace',29.28,48.46,{outdoors:true});
+  feature(below,'exit','Terrace',29.28,terraceGlass,{outdoors:true});
   upper.glazingLines=[[0,16.2,0,28.2],[46.95,57.32,47.65,57.32],[50.25,57.32,50.95,57.32]];
-  below.glazingLines=[[24.48,48.46,27.98,48.46],[30.58,48.46,34.08,48.46]];
-  gallery.glazingLines=[[24.66,48.46,33.9,48.46]];
+  below.glazingLines=[[24.48,terraceGlass,27.98,terraceGlass],[30.58,terraceGlass,34.08,terraceGlass]];
+  gallery.glazingLines=[[24.66,terraceGlass,33.9,terraceGlass]];
   // Continuous perimeter, with separate cuts for glass and moving leaves.
   const split=30.56,head=landing+2.85;
   // Stone foundation along the exposed sides of the raised south portal.
@@ -699,11 +701,12 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   for(const [l,r] of [[0,5],[8,9.8]])panel(upper,l,r,split-.1,split+.1);
   panel(below,24.48,40.34,34,34.18,white,landing-.22);
   panel(below,24.48,24.66,34,39.4,granite,landing-.22);
-  panel(below,24.48,24.66,39.4,48.46,granite);
-  panel(below,24.48,24.66,48.46,55,granite,grade(24.48,52)+.6);
+  panel(below,24.48,24.66,39.4,terraceGlass,granite);
+  panel(below,24.48,24.66,terraceGlass,55,granite,grade(24.48,52)+.6);
   panel(below,40.16,40.34,34,44.97,maple,landing-.22);
   panel(below,34.08,40.34,44.79,44.97);
-  panel(below,33.9,34.08,44.97,55,granite);
+  panel(below,33.9,34.08,44.97,terraceGlass,granite);
+  panel(below,33.9,34.08,terraceGlass,55,granite,Math.max(lower+1.1,grade(34.08,52)+.6));
   panel(below,24.48,34.08,54.8,55,grey,grade(29,55)+.6);
   // Guard the opening, leaving both stair landings unobstructed.
   for(const [x,z,w,d] of [[30.04,39.4,11.12,.08],[35.6,37.1,.08,4.6]]){
@@ -807,7 +810,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       length:outerLeaf,primary:false,chemSill:landing});
   }
   deck({...upper,y:southY},46.95,50.95,southSteps.end,57.32);
-  for(const [f,x,z,w,y] of [[below,29.28,48.46,9.6,lower],[upper,48.95,57.32,4,southY]]){
+  for(const [f,x,z,w,y] of [[below,29.28,terraceGlass,9.6,lower],[upper,48.95,57.32,4,southY]]){
     portal(f,x,z,Math.PI,2.6,y);
     for(const dir of [-1,1]){
       const t=x+dir*(w+2.6)/4;
@@ -827,7 +830,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     }else panel(f,x-w/2,x+w/2,z-.1,z+.1,white,ceiling,y+2.85);
     if(f===upper)block(x,(landing+y)/2,z,w,y-landing,.18,granite);
   }
-  b.doors.push({x:X(29.28,48.46),z:Z(29.28,48.46),normal:yaw,length:2.6,primary:false,chemSill:lower});
+  b.doors.push({x:X(29.28,terraceGlass),z:Z(29.28,terraceGlass),normal:yaw,length:2.6,primary:false,chemSill:lower});
   b.doors.push({x:X(48.95,57.32),z:Z(48.95,57.32),normal:yaw,length:2.6,primary:false,chemSill:southY});
   labs(48.95,southY+3.59,5.11,.27,.79,1.98,copper);
   contact(48.95,58.11,5.11,1.98,southY+3.45,southY+3.73,'roof');
@@ -889,9 +892,11 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   const readingLight=new T.PointLight(0xffe6c9,13,7,2);
   readingLight.position.set(31.75,gallery.y+2.78,46.32);root.add(readingLight);
   // Fascia, transom and contact meet the existing terrace window wall.
-  block(29.28,gallery.y-.11,48.41,9.24,.22,.13,dark);
+  const fasciaDepth=.13,fasciaZ=fitSpan(48.41,fasciaDepth,44.79,terraceGlass);
+  const near=fasciaZ-fasciaDepth/2,far=fasciaZ+fasciaDepth/2;
+  block(29.28,gallery.y-.11,fasciaZ,9.24,.22,fasciaDepth,dark);
   gallery.footprints.push({kind:'partition',points:[
-    [24.66,48.40],[33.9,48.40],[33.9,48.52],[24.66,48.52]]});
+    [24.66,near],[33.9,near],[33.9,far],[24.66,far]]});
   for(let i=0;i<8;i++){
     const z=43.13+i*.68;
     block(24.686,gallery.y+1.62,z,.052,3.24,.667,i%2?0x925736:0xa36743);

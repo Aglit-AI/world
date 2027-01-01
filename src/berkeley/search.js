@@ -26,7 +26,7 @@ const routes=[
   ['Airbnb · San Francisco','888 Brannan Street',37.7717006,-122.4050787,37.7717261,-122.4051109,'airbnb air bnb 888 brannan street soma san francisco sf',-.13],
   ['999 Brannan · San Francisco','999 Brannan Street',37.770331,-122.4065244,37.7703055,-122.4064922,'airbnb 999 brannan street soma san francisco sf',-.13],
   ['OpenAI · San Francisco','1455 Third Street',37.769812,-122.389185,37.7698763,-122.3891055,'openai open ai oai blue statue mission bay san francisco 1455 third 3rd street pierpoint lane ichiren bozu',.00873],
-  ['Plentea · Mission Bay','1515 Third Street · Suite 100',37.768957,-122.389094,37.768959,-122.389057,'plentea milk tea boba bubble tea 1515 third 3rd street 100 mission bay san francisco',-.08],
+  ['Plentea · Mission Bay','1515 Third Street · Suite 100',37.769296,-122.389145,37.769299,-122.389108,'plentea milk tea boba bubble tea 1515 third 3rd street 100 mission bay san francisco',-.08],
   ['Third Street · Cafeteria','1515 Third Street',37.769031916,-122.389101241,37.76903406,-122.38906443,'mission bay san francisco 1515 third 3rd street pizza oven cafe cafeteria horno de pizza',-.14],
   ['Seattle · Amazon Day 1','2121 7th Avenue',47.615791,-122.339896,47.615838,-122.339966,'amazon day one day1 day 1 2121 seventh avenue seattle denny triangle',-.08,undefined,'amazon-day1'],
   ['Seattle · Amazon Doppler','2021 7th Avenue',47.615159,-122.338649,47.615117,-122.338583,'amazon doppler 2021 seventh avenue seattle denny triangle',-.08,undefined,'amazon-doppler'],

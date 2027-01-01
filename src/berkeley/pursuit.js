@@ -1,7 +1,12 @@
 // Seconds of actual play only. A witnessed incident opens a pursuit.
 // Police on another deck or behind a solid block cannot make an arrest.
+const allowPursuits=false;
 export function enforcement(state,service,p,x,y,z,dt,blocked,driverRoad){
   const r=p.ride?.car?p.ride:null;
+  if(!allowPursuits){
+    if(r){r.limit=driverRoad?.limit||0;r.incident=null;r.pursuit=null}
+    return;
+  }
   if(r?.street?.circuit&&r.street.onCourse&&!state.active){
     r.limit=0;r.incident=null;r.pursuit=null;state.over=0;return;
   }

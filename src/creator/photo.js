@@ -3,6 +3,7 @@
 // Small pictures of everything one can bring, taken from the real figures: one per frame at most, kept in memory. And the ghosts in the hand.
 // =============================================================================
 import * as THREE from 'three';
+import { smoothPhone } from '../quality/index.js';
 import { G } from '../core.js';
 import * as enemies from '../worlds/dwamptopia/creatures/enemies.js';
 import * as slimes from '../worlds/dwamptopia/creatures/slimes.js';
@@ -29,21 +30,32 @@ export function face(entry, done) { const key = entry.kind === 'mine' ? entry.id
 export const drop = () => { queue.length = 0; };
 export function work() { while (queue.length) { const q = queue.shift(); if (faces.has(q.key) || tried.has(q.key)) continue; tried.add(q.key); try { const u = shoot(q.entry); if (u) { faces.set(q.key, u); q.done && q.done(u); } } catch (err) { console.warn('[own world] no picture of ' + q.entry.id, err); } return; } }
 
-function studio(SIZE) { const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 80), sun = new THREE.DirectionalLight('#fff3dc', 2.4); sun.position.set(-1.2, 1.8, 2); scene.add(sun, sun.target, new THREE.HemisphereLight('#ffffff', '#b8b0e0', 1.5)); return { scene, cam, rt: new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, samples: 4 }), buf: new Uint16Array(SIZE * SIZE * 4), cv: Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }) }; }
+const PHONE_CARD = 320;
+function studio(SIZE) { const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 80), sun = new THREE.DirectionalLight('#fff3dc', 2.4); sun.position.set(-1.2, 1.8, 2); scene.add(sun, sun.target, new THREE.HemisphereLight('#ffffff', '#b8b0e0', 1.5)); return { scene, cam, rt: new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, samples: SIZE === PHONE_CARD ? 0 : 4 }), buf: new Uint16Array(SIZE * SIZE * 4), cv: Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }) }; }
 const box = new THREE.Box3(), mid = new THREE.Vector3(), dim = new THREE.Vector3(), V = new THREE.Vector3(), one = new THREE.Box3();
 function shoot(entry) {
   return photographFigure(figure(entry));
 }
 export function photographFigure(f,pet=false) {
-  const r = G.three.renderer; if (!f || !r) return null; const SIZE=pet?512:168;
-  if(!studios.has(SIZE))studios.set(SIZE,studio(SIZE));
-  const { scene, cam, rt, buf, cv } = studios.get(SIZE), hidden = [];
+  const r = G.three.renderer; if (!f) return null;
+  if (!r) { f.free(); return null; }
+  const SIZE = pet ? (smoothPhone ? PHONE_CARD : 512) : 168;
+  const hidden = [];
+  let scene;
   try {
+    if(!studios.has(SIZE))studios.set(SIZE,studio(SIZE));
+    const { cam, rt, buf, cv } = studios.get(SIZE);
+    scene = studios.get(SIZE).scene;
     scene.add(f.obj); f.obj.updateMatrixWorld(true); box.makeEmpty(); f.obj.traverse((o) => { if (!o.isMesh || !o.visible || o.userData.isOutline) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (one.max.y - one.min.y < 0.02) { hidden.push(o); o.visible = false; return; } box.union(one); });      // no ground shadows in the picture
     if (box.isEmpty()) return null; box.getCenter(mid); box.getSize(dim); const rad = Math.max(dim.y * 0.54, Math.hypot(dim.x, dim.z) * (pet ? 0.395 : 0.46), 0.2), d = rad / Math.tan(cam.fov * Math.PI / 360) * 1.06; cam.position.copy(mid).add(V.set(0.5, 0.36, 0.8).normalize().multiplyScalar(d + rad * 0.4)); cam.lookAt(mid); cam.updateMatrixWorld();
-    const old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), auto = r.autoClear, info = r.info.autoReset, sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.autoClear = true; r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, buf); r.setRenderTarget(old); r.setClearColor(col, alpha); r.autoClear = auto; r.info.autoReset = info; r.shadowMap.autoUpdate = sh;
+    const old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), auto = r.autoClear, info = r.info.autoReset, sh = r.shadowMap.autoUpdate;
+    try {
+      r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.autoClear = true; r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, buf);
+    } finally {
+      r.setRenderTarget(old); r.setClearColor(col, alpha); r.autoClear = auto; r.info.autoReset = info; r.shadowMap.autoUpdate = sh;
+    }
     const c = cv.getContext('2d'), im = c.createImageData(SIZE, SIZE), F = THREE.DataUtils.fromHalfFloat, S = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(Math.min(1, x), 1 / 2.4) - 0.055);
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const a = ((SIZE - 1 - y) * SIZE + x) * 4, b = (y * SIZE + x) * 4, al = Math.min(1, F(buf[a + 3])); if (al < 0.004) continue; for (let k = 0; k < 3; k++) im.data[b + k] = S(Math.max(0, F(buf[a + k]) / al)); im.data[b + 3] = 255 * al; } c.putImageData(im, 0, 0); return cv.toDataURL('image/webp', pet?0.96:0.9);
-  } finally { for (const o of hidden) o.visible = true; scene.remove(f.obj); f.free(); }
+  } finally { for (const o of hidden) o.visible = true; scene?.remove(f.obj); f.free(); }
 }
 export const status = () => ({ faces: faces.size, waiting: queue.length });

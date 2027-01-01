@@ -181,6 +181,11 @@ const libraryReaders={
     'I’m here for the Mark Twain Papers.',
     'I thought my essay was due next Friday. I’d love to see how Samuel Clemens asked for an extension.',
     'How funny do you have to be to get an extension on a humor essay?']
+ ],'3':[
+   ['Nora','Reference librarian',17,-11,0,'F','#335751',
+    'The reading tables are just past this desk.','Please keep the folders in order.','Need a pencil?','desk'],
+   ['Arun','Reader',20.35,-18,1.57,'M','#85452f',
+    'I’m comparing two editions.','The margins are full of notes.','Someone drew a tiny bird here.','browse']
  ]},
  'campus-slot-11':{
   '2':[

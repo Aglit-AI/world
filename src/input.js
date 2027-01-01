@@ -18,7 +18,7 @@ const TOUCH_MOUSE_GUARD = 700;    // ms: ignore the mouse events browsers synthe
 
 // ---- logical buttons ----------------------------------------------------------
 // Each has a level per source (keyboard/mouse, virtual, gamepad) and a queued press.
-const BUTTONS = ['attack', 'skill', 'ult', 'jump', 'sprint', 'interact', 'drop', 'lockOn', 'confirm', 'cancel'];
+const BUTTONS = ['gas','brake','attack', 'skill', 'ult', 'jump', 'sprint', 'interact', 'drop', 'lockOn', 'confirm', 'cancel'];
 const kbm = {}, virt = {}, pad = {}, padPrev = {}, pressed = {};
 for (const b of BUTTONS) { kbm[b] = false; virt[b] = false; pad[b] = false; padPrev[b] = false; pressed[b] = false; }
 
@@ -400,6 +400,10 @@ export function update(dt) {
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   it.moveX = mx; it.moveZ = mz;
+  if(G.player.ride?.car){
+    if(virt.brake||pressed.brake)it.moveZ=-1;
+    else if(virt.gas||pressed.gas)it.moveZ=1;
+  }
 
   // --- look: mouse + right stick + touch drag (all get sensitivity and invert-Y)
   const sens = G.settings.sens > 0 ? G.settings.sens : 1;

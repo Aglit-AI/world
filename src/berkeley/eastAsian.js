@@ -1,4 +1,5 @@
 import {buildCirculation} from '../submaps/buildCirculation.js';
+import {CanvasTexture,RepeatWrapping,Float32BufferAttribute} from 'three';
 import {starrPlans,starrEntryFit,starrCounter,starrDeck,starrPerimeter,reveals,north,bankWest,bankEast,liftFace,roof,heights} from './starrPlan.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
@@ -227,32 +228,30 @@ function openings(edge){
   return grilles[edge]?[grilles[edge]]:[];
 }
 
-// Bronze screen with campus glass behind it. The old hole mask mipmapped
-// into a wooden lattice from Memorial Glade, so the field is one tinted
-// sheet instead of a repeating perforation.
+// Combine the perforation and shaded glass on a single double-sided
+// surface. Mip filtering averages the holes as the camera pulls away.
+// Hole spacing and shade are visual estimates, not measured transmission.
 function screenedGlass(parent,ring,sign){
-  const panes=miniature(),glass=miniature(),components=[],glazing=[];
+  const panes=miniature(),uv=[],components=[];
   for(const [i,j,id] of [[0,3,'west'],[3,4,'south'],[4,7,'east']]){
     const [a,b]=ring[i],[x,z]=ring[j],len=Math.hypot(x-a,z-b);
     const dx=(x-a)/len,dz=(z-b)/len,[l,r,lo,hi]=grilles[i];
     components.push({id:'campus-slot-11/screen/'+id,first:components.length*6,count:6,glass:true,lightSource:false});
-    glazing.push({id:'campus-slot-11/glass/'+id,first:glazing.length*6,count:6,glass:true,lightSource:false});
     panes.surface(1,1,(u,v)=>{
       const d=l+(r-l)*u;
-      return [a+dx*d+sign*dz*.28,deck+lo+(hi-lo)*v,b+dz*d-sign*dx*.28,0x6a5340];
-    },false);
-    // Campus glass sits behind the bronze field.
-    glass.surface(1,1,(u,v)=>{
-      const d=l+(r-l)*u;
-      return [a+dx*d+sign*dz*.12,deck+lo+(hi-lo)*v,b+dz*d-sign*dx*.12,0xa6c2c4];
+      uv.push(u*(r-l)/.055,v*(hi-lo)/.055);
+      return [a+dx*d+sign*dz*.3,deck+lo+(hi-lo)*v,b+dz*d-sign*dx*.3,0x393e40];
     },false);
   }
-  const shade=sheet(glass,parent,glazing);
-  shade.name='Starr · screen glass';
-  shade.material.opacity=.36;
+  const tile=document.createElement('canvas');tile.width=tile.height=32;
+  const ctx=tile.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,32,32);
+  ctx.fillStyle='#666';ctx.beginPath();ctx.arc(16,16,13,0,2*Math.PI);ctx.fill();
+  const mask=new CanvasTexture(tile);
+  mask.wrapS=mask.wrapT=RepeatWrapping;
   const mesh=sheet(panes,parent,components);
-  mesh.name='Starr · bronze screen';
-  mesh.material.opacity=.78;
+  mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2));
+  mesh.material.alphaMap=mask;mesh.material.opacity=.74;
   Object.assign(mesh.userData,{glass:true,lightSource:false,detailTier:1});
   Object.assign(mesh.userData.glazing,{revision:'starr-screen-2',visibility:null,
     evidence:'TWBTA exterior photographs and ALA C.V. Starr Library design description'});
@@ -491,7 +490,7 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
       box(...point((l+r)/2,(b+a)/2,out),r-l,a-b,d,yaw,color,role));
   }
   const east=i===4,south=i===3,top=b.eave;
-  const stone='#e5dfd2',joint='#aca498',rim='#4a3832',bronze='#6a5340',gold='#8a6a4c';
+  const stone='#e5dfd2',joint='#aca498',rim='#4a3832',bronze='#b78649',gold='#e3b875';
   // An uninterrupted dark roof lip and a grid of honed stone panels.
   block(length/2,top-.07,length+.64,.24,.78,.24,rim);
   block(length/2,top-.26,length,.09,.35,.14,'#896042');
@@ -504,12 +503,38 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs,parent,contact,li
   function screen(count){
     const [start,end,low]=grilles[i],width=end-start,base=deck+low;
     const cap=top-.34,mid=base+(cap-base)*.5,w=width/count;
-    // Frame only. The diagonal tracery read as timber scaffolding from
-    // Memorial Glade. The bronze field is the sheet in screenedGlass.
-    for(const y of [base,mid,cap])box(...point(start+width/2,y,.6),width+.26,.22,.5,yaw,bronze);
+    // Flat ribbons avoid hundreds of tiny shadow-casting solids. The lower
+    // tracery changes direction at each joint, the upper rails stay straight.
+    function bar(t,y,s,h,thick,tint,depth){
+      const scale=thick*.5/Math.hypot(s-t,h-y),dx=(y-h)*scale,dy=(s-t)*scale;
+      quad(point(t-dx,y-dy,depth),point(s-dx,h-dy,depth),
+           point(s+dx,h+dy,depth),point(t+dx,y+dy,depth),tint);
+    }
+    for(const y of [base,mid,cap])box(...point(start+width/2,y,.6),width+.26,.17,.47,yaw,bronze);
     for(let k=0;k<=count;k++){
       const left=start+k*w;
-      box(...point(left,mid,.67),.16,cap-base,.4,yaw,k%3?bronze:gold);
+      box(...point(left,mid,.67),.133,cap-base,.36,yaw,k%3?bronze:gold);
+      if(k===count)break;
+      // Fine metal crossbars sit in front of the same tinted membrane.
+      for(const f of [.25,.75])box(...point(left+w*.5,base+(cap-base)*f,.55),w,.065,.055,yaw,bronze);
+      for(let j=1;j<7;j++){
+        const t=left+w*j/7;
+        bar(t,mid,t,cap,.063,j%2?gold:bronze,.72);
+        const y=mid+(cap-mid)*(.2+.2*((j+2*k)%4));
+        bar(t,y,t+w/7,y,.064,bronze,.73);
+      }
+      const rows=5,dy=(mid-base)/rows,dx=w/4;
+      const jointX=(col,row)=>left+dx*(col+(col===0||col===4?0:.25*Math.sin(col*5+row*2+k)));
+      for(let row=0;row<rows;row++){
+        const y=base+row*dy;
+        for(let col=0;col<4;col++){
+          const l=jointX(col,row),r=jointX(col+1,row),a=jointX(col,row+1),b=jointX(col+1,row+1);
+          if(col)bar(l,y,a,y+dy,.057,bronze,.73);
+          if(row)bar(l,y,r,y,.056,bronze,.74);
+          const flip=(col+row+k)%2;
+          bar(flip?l:r,y,flip?b:a,y+dy,.064,flip?gold:bronze,.75);
+        }
+      }
     }
   }
   function slit(t){

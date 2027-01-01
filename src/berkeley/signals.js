@@ -178,12 +178,18 @@ export function signals(scene,ground){
   }
   function rebuild(blocks,x,z,radius){
     lamps.length=junctions.length=0;last=-1;
+    const extraBlades=[];
     for(const block of blocks.values())for(const p of block.sites){
+      // Share the name atlas without registering stop signs as signals.
+      if((p.type==='stop'||p.type==='streetName')&&p.streetNames?.length&&(p.x-x)**2+(p.z-z)**2<=radius**2){
+        const y=ground(p.x,p.z);
+        if(Number.isFinite(y))extraBlades.push({p,y});
+      }
       if((p.type!=='light'&&p.type!=='pedestrian')||!Number.isFinite(p.ux)||(p.x-x)**2+(p.z-z)**2>radius**2)continue;
       const y=ground(p.x,p.z);
       if(Number.isFinite(y))lamps.push({p,y,state:-1});
     }
-    blades.rebuild(lamps,x,z);
+    blades.rebuild(lamps.concat(extraBlades),x,z);
     // Stable ordering across streamed blocks. Opposing approaches share
     // a phase even on diagonals, with the transverse road half a cycle off.
     lamps.sort((a,b)=>a.p.x-b.p.x||a.p.z-b.p.z);

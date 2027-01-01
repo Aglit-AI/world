@@ -1,3 +1,5 @@
+import {roomPitch} from '../worlds/earth/architecture/roomAlignment.js';
+import {strips} from '../worlds/earth/architecture/glassOpenings.js';
 import {stockPlan,stockSuites} from './stockPlan.js';
 import {roomFinish} from './roomFinish.js';
 import * as T from 'three';
@@ -9,8 +11,8 @@ export function stockEntry(host,door,coords,ground){
   const {x,z,normal,stockSill:floor,stock:{levels,eave,use,seed,roofSource,fittingSource}}=door;
   if(!Number.isInteger(levels)||levels<1||levels>200||!Number.isFinite(eave+floor+normal)||
      !host.rim?.length||host.rim.reduce((n,r)=>n+r.length,0)>512)return;
-  const pitch=Math.min(6,(eave-floor-.12)/levels);
-  if(pitch<2.95)return;
+  const pitch=roomPitch(floor,eave,levels);
+  if(!pitch)return;
   const nx=Math.sin(normal),nz=Math.cos(normal);
   const site=(u,v=0)=>[x+nx*u-nz*v,z+nz*u+nx*v];
   const inside=entryInside(host,site);
@@ -33,11 +35,11 @@ export function stockEntry(host,door,coords,ground){
     glazedEntry:!!door.glazedEntry,exit:'Outside',
     async create(origin,floor,site,yaw){
       const {installLifts}=levels>1?await import('./libraryLifts.js'):{};
-      return assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts,inference});
+      return assemble({windows:door.frontWindows??[],origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts,inference});
     }};
 }
 
-function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts,inference}){
+function assemble({windows,origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts,inference}){
   const group=new T.Group(),store=createStore(),parts=[],plans=[];
   const [a,b]=site(0),base=origin.y+floor,angle=yaw-Math.PI/2;
   group.position.set(origin.x+a,base,origin.z+b);
@@ -58,7 +60,14 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
     solid(x,y,z,w,h,d);
   }
   const W=2*half,multi=levels>1,landing=multi?depth-2.74:depth;
-  const plaster=0xe3daca,oak=0x986746,trim=0x523e38,metal=0x425457;
+  // Indoor finishes follow room use, independent of the facade paint.
+  const [plaster,oak,trim,paving,ceiling]={
+    academic:[0xe9e2d1,0x94623c,0x53402e,0xc8beaa,0xf4efe3],
+    residential:[0xede3d5,0x9b6740,0x65452e,0xb1845a,0xf6f0e7],
+    retail:[0xeee7da,0x885a41,0x503c32,0xcac2b5,0xf8f4ec],
+    office:[0xe3e6e3,0x906b50,0x48514f,0xb5b9b8,0xf2f3ef]
+  }[inference.layout.type];
+  const metal=0x425457;
   for(let i=0;i<levels;i++){
     const y=i*pitch,top=y+pitch-.15;
     const rooms=[{x:-aisle,z:0,w:2*aisle,d:landing,kind:'hall',name:'Hall'}];
@@ -72,17 +81,28 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
       to:Array.from({length:levels},(_,j)=>'F'+(j+1)).filter(f=>f!=='F'+(i+1))});
     plans.push({...flags,stock:true,coverageTier:3,building:id,revision:2,id:'F'+(i+1),y,rooms,doors,furniture,features});
     // Slabs stop at the shaft. Close unused side pockets with a solid return.
-    part(0,y-.09,landing/2,W,.18,landing,i%2?0xb7afa0:0xc2b6a1);
-    part(0,top-.02,landing/2,W,.04,landing,0xf4efe3);
+    part(0,y-.09,landing/2,W,.18,landing,paving);
+    part(0,top-.02,landing/2,W,.04,landing,ceiling);
     solid(0,top-.04,landing/2,W,.19,landing);
     if(multi)for(const s of [-1,1])
       wall(s*(half+1.5)/2,y,landing+.065,half-1.5,pitch,.13,plaster);
     else wall(0,y,depth-.07,W,pitch,.14,plaster);
-    if(i)wall(0,y,.07,W,pitch,.14,plaster);
+    // The facade owns the glass. Cut its openings out of the painted
+    // lining while retaining the continuous contact behind each window.
+    const holes=windows.filter(p=>p.hi>y+.18&&p.lo<top-.1).map(p=>({
+      l:Math.max(.14-half,p.l),r:Math.min(half-.14,p.r),
+      lo:Math.max(y+.18,p.lo),hi:Math.min(top-.1,p.hi)
+    })).filter(p=>p.r>p.l&&p.hi>p.lo);
+    function lining(left,right){
+      solid((left+right)/2,y,.07,right-left,pitch,.14);
+      strips(left,right,y,y+pitch,holes,(l,r,lo,hi)=>
+        part((l+r)/2,(lo+hi)/2,.07,r-l,hi-lo,.14,plaster));
+    }
+    if(i)lining(-half,half);
     else part(0,y+(2.76+pitch)/2,.07,2.4,pitch-2.76,.14,plaster);
     for(const s of [-1,1]){
       wall(s*(half-.07),y,landing/2,.14,pitch,landing,plaster);
-      if(!i)wall(s*(half+1.2)/2,y,.07,half-1.2,pitch,.14,plaster);
+      if(!i)lining(s<0?-half:1.2,s<0?-1.2:half);
       part(s*(half-.154),y+.075,landing/2,.03,.15,landing,trim);
       part(s*.58,top-.065,landing/2,.16,.045,Math.min(3,landing*.6),0xfff5c8);
     }
@@ -118,7 +138,9 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
           part(fx+side*.07,y+1.07,entry,.03,.43,.71,0x6295a0);
         }
       }
-      part(cx,y+1.61,z+.19,Math.min(2,w*.5),.95,.05,accent);
+      const art=Math.min(2,w*.5);
+      if(z>0||!holes.some(p=>p.r>cx-art/2&&p.l<cx+art/2&&p.lo<y+2.09&&p.hi>y+1.13))
+        part(cx,y+1.61,z+.19,art,.95,.05,accent);
     }
     // A single wood bench in broad bays, with a clear path on the opposite side.
     if(!bays&&half>=3.2&&landing>=4){

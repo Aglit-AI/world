@@ -157,12 +157,23 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       path.some(p=>at(p,1060,3026));
   }
   const undergroundNetwork=preview?null:streetNetwork(roadFrame);
-  let until=performance.now()+4;
+  // Yield between decode slices even when scheduler.yield can resume
+  // repeatedly before paint. A hidden or suspended tab still makes progress.
+  const slice=()=>busyFrames()?1:2;
+  let until=performance.now()+slice();
   async function giveTime(){
-    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    if(globalThis.document?.visibilityState==='visible'&&globalThis.requestAnimationFrame){
+      await new Promise(resolve=>{
+        const id=requestAnimationFrame(()=>{
+          clearTimeout(timer);
+          setTimeout(resolve,0);
+        });
+        const timer=setTimeout(()=>{cancelAnimationFrame(id);resolve()},80);
+      });
+    }else if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
     else await new Promise(resolve=>setTimeout(resolve,0));
     if(signal.aborted)throw signal.reason;
-    until=performance.now()+4;
+    until=performance.now()+slice();
   }
   const network=streetNetwork(roadFrame);
   const column=(Math.round(roadFrame.ox+x0/span)%N+N)%N,row=Math.round(roadFrame.oz+z0/span);
@@ -240,6 +251,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
   const yuhwaPieces=yuhwaKeys?new Map():null;
   const yuhwaKey=([x,z])=>Math.round((x-x0)*4096/span)+','+Math.round((z-z0)*4096/span);
   const deck=pedestrianDeck(inside);
+  const walkEnds=[],lowWalks=[];
   const batches=tileBatches(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
     // Reflecting Absence. OpenFreeMap marks the two waterfall basins
@@ -473,6 +485,15 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     if(underground&&!bore)return;
     // Open cuttings and ramps can be below another road without being tunnels.
     const roadClass=String(tags.class||'').replace(/_link$/,'');
+    if(!preview&&type===2&&roadClass==='path'&&tags.subclass==='footway'&&
+       !underground&&!tags.brunnel&&!tags.bridge&&!tags.indoor&&!tags.tunnel&&
+       !Number(tags.level)&&(!tags.location||tags.location==='surface')){
+      if(!Number(tags.layer))walkEnds.push(paths);
+      else if(Number(tags.layer)===-1)for(const path of paths){
+        if(path.length===2&&path.every(([x,z])=>owns(x,z)&&!campus(x,z)))
+          lowWalks.push({path,tags});
+      }
+    }
     if(!bore&&Number(tags.layer)<0&&!/^(motorway|trunk|primary|secondary|tertiary)$/.test(roadClass))return;
     const kind=tags.subclass||tags.class;
     if(type===3&&kind==='pedestrian'){
@@ -500,7 +521,9 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       paint(paths,'#000',1);
       return;
     }
-    if(type===2){
+    if(type===2)roadLines(paths,tags,roadClass,kind,bore);
+  });
+  function roadLines(paths,tags,roadClass,kind,bore){
       const rail=tags.class==='rail'||/^(rail|narrow_gauge|tram|light_rail|subway|funicular|preserved|monorail|cable_car)$/.test(kind);
       if(['abandoned','disused','construction','proposed','razed','miniature'].includes(kind))return;
       const roadWidth=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,track:3,path:2.3,raceway:9,busway:7})[roadClass];
@@ -655,11 +678,38 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
           }
         }
       }
-    }
-  });
+  }
   for(const batch of batches){
     batch();
     if(performance.now()>=until)await giveTime();
+  }
+  // A negative layer alone can mark a short surface sidewalk at stairs.
+  // Require both ends to join mapped surface footways, plus a parallel
+  // road edge. Do not promote crossings or open-ended underpasses.
+  if(lowWalks.length){
+    const nodes=new Set();
+    for(const group of walkEnds)for(const line of group)for(const p of line)nodes.add(localKey(p));
+    for(const {path,tags} of lowWalks){
+      if(!path.every(p=>nodes.has(localKey(p))))continue;
+      const [[x,z],[a,b]]=path,dx=a-x,dz=b-z,len=Math.hypot(dx,dz);
+      if(len<1||len>24)continue;
+      const cx=(x+a)/2,cz=(z+b)/2;
+      let beside=false;
+      for(let i=Math.floor((cx-10)/cell);i<=Math.floor((cx+10)/cell);i++)
+      for(let j=Math.floor((cz-10)/cell);j<=Math.floor((cz+10)/cell);j++){
+        const part=cells.get(i+','+j);
+        if(!part)continue;
+        for(const s of part.roads){
+          if(!s.road?.drivable||s[7]||s[4]<5||s[4]>12||s.road.fast)continue;
+          const [px,pz,u,v,w]=s,l=Math.hypot(u,v);
+          if(!l||Math.abs(u*dx+v*dz)<.96*len*l)continue;
+          const along=Math.abs((cx-px)*u+(cz-pz)*v)/l;
+          const gap=Math.abs((cx-px)*v-(cz-pz)*u)/l-w/2;
+          if(along<=l/2+.5&&gap>=0&&gap<=2.5){beside=true;break}
+        }
+      }
+      if(beside)roadLines([path],{...tags,layer:0},'path','footway',false);
+    }
   }
   // Some tiles flatten a whole hipped roof and the parent into five
   // same-height buildings (e.g. Geunjeongmun, 13970/6344). Require the
@@ -1338,7 +1388,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   const other=supplement(frame,()=>{dirty=true;refresh()});
   const details=attributes(frame,()=>{coverVersion++;dirty=true;refresh()});
   const photo=ortho(frame,inside,()=>{maskVersion++;dirty=true;refresh()});
-  const distant=skyline(scene,ground,cell,blocks,seedFor,frame,photo.paintCache);
+  const distant=skyline(scene,ground,cell,blocks,seedFor,frame,photo.paintCache,inside);
   // The Otter River channel is narrower than the terrain mask.
   function otterChannel(x,z){
     const u=(frame.ox-2616+x/frame.span)*4096;
@@ -2152,6 +2202,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   let grid=null;
   let deckKey='',airborne=false,panorama=false,nextTraffic=0,nextBlock=0;
   let groundX=null,groundZ=0,builtThisFrame=false;
+  let priorX,priorZ,movingUntil=0,nextOuter=0;
   const preview=globalThis.worldPreview;
   const art=bindings(preview,{placeFurniture,placeRoadSigns});
   function invalidateArt(changed){
@@ -2371,6 +2422,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const yieldBlock=builtThisFrame&&(compactGraphics||busyFrames());
     builtThisFrame=false;
     const now=performance.now(),inspect=inspecting(x,z,altitude,velocity,now);
+    // Walking can have no velocity sample. Retain pressure through brief
+    // stops and let idle frames finish the outer ring at normal speed.
+    if(priorX!==undefined&&(x!==priorX||z!==priorZ))movingUntil=now+140;
+    priorX=x;priorZ=z;
     const high=altitude>80&&!inspect;
     if(!yieldBlock&&followPlateau(x,z,rev,now)){
       builtThisFrame=true;return;
@@ -2721,6 +2776,15 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     roadEnd?.(6);
     // Build at most one block per frame, starting at the player's feet.
+    // Never delay the nearest nine blocks or their collision updates.
+    // Keep the queue dirty so position and tile priority are re-evaluated.
+    if(pending&&!panorama&&wanted.get(pending.k).d2>2){
+      const pressure=busyFrames();
+      if((pressure||now<movingUntil)&&now<nextOuter){
+        dirty=true;refresh();
+        return;
+      }
+    }
     if(pending){
       const {k,parts,reuse}=pending,previous=blocks.get(k);
       const [gx,gz]=frame.position(...outdoorArt['giza-khufu'].center);
@@ -2899,7 +2963,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
             build(group,detail,paths,trees,sites,rails,k,cell,roadEnd);
           }else build(group,houses,paths,trees,sites,rails,k,cell,roadEnd);
         });
-        if(previous?.artDirty&&previous.group.children.length)validateDraw(group);
+        if(previous?.artDirty&&previous.group.children.length)validateDraw(group,previous.group);
         roadEnd?.(16);
       }catch(error){
         roadEnd?.(19);
@@ -2962,6 +3026,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       roadEnd?.(17);
       builtThisFrame=true;
       if(panorama)nextBlock=performance.now()+(airborne?72:42);
+      else nextOuter=performance.now()+(busyFrames()?96:48);
       dirty=dirty||more;
       if(dirty)refresh();
 
@@ -3186,6 +3251,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     grid=null;
     failedBlocks.clear();
     builtThisFrame=false;
+    priorX=priorZ=undefined;movingUntil=nextOuter=0;
     distant.reset();hover=null;panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;groundX=null;
     traffic.reset();autos.reset();other.reset();extra.clear();photo.reset();survey.reset();details.reset();
     extraFits=null;treeVersion++;

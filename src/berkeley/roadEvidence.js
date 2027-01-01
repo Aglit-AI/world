@@ -1,3 +1,4 @@
+import {utilitySites} from '../worlds/earth/streets/roadSigns.js';
 // Supplemental OSM ways share the existing, cached street window. Keep the
 // vector tile authoritative for topology and usable before any reply arrives.
 import {carriageway} from './roadLayout.js';
@@ -5,7 +6,9 @@ import {roadDividers} from './roadDividers.js';
 
 export function drivingQuery(bounds){
   return '(way[highway~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$|^(residential|unclassified|raceway)$"]'+
-    '[~"^(lanes|maxspeed|width|turn:lanes)$"~"."];way[barrier~"^(guard_rail|jersey_barrier)$"];);out geom('+bounds+') 160;';
+    '[~"^(lanes|maxspeed|width|turn:lanes|sidewalk(:(both|left|right))?(:surface)?|kerb:(left:|right:|both:)?colour)$"~"."];way[barrier~"^(guard_rail|jersey_barrier)$"];);out geom('+bounds+') 160;'+
+    '(node[power=pole];node[man_made=utility_pole];);out body 180;'+
+    '(way[power=minor_line];way[communication=line][location=overhead];);out geom('+bounds+') 80;';
 }
 
 export function postedSpeed(value){
@@ -29,9 +32,20 @@ function profile(t){
   const w=measure&&Number(measure[1].replace(',','.'))*(measure[2]==='ft'?.3048:1);
   const width=w>=5&&w<=25&&(!count||w>=count*2.65&&w<=count*4.5+2)?w:0;
   const limit=postedSpeed(t.maxspeed);
-  if(!count&&!width&&!limit)return;
+  const paint=side=>t['kerb:'+side+':colour']??t['kerb:both:colour']??t['kerb:colour'];
+  const leftKerb=paint('left'),rightKerb=paint('right');
+  function walk(side){
+    const tag=t['sidewalk:'+side]??t['sidewalk:both']??t.sidewalk;
+    const surface=t['sidewalk:'+side+':surface']??t['sidewalk:both:surface']??t['sidewalk:surface'];
+    if(surface&&!/^(asphalt|concrete|concrete:plates|paving_stones|sett|paved|brick)$/.test(surface))return false;
+    if(tag==null)return surface?true:undefined;
+    if(tag==='yes'&&t.sidewalk==='yes'&&!t['sidewalk:'+side]&&!t['sidewalk:both'])return;
+    return tag===side||tag==='both'||tag==='yes';
+  }
+  const leftWalk=walk('left'),rightWalk=walk('right');
+  if(!count&&!width&&!limit&&!leftKerb&&!rightKerb&&leftWalk==null&&rightWalk==null)return;
   const turns=one&&count&&t['turn:lanes']?.split('|');
-  return {kind,ramp,one,reverse,count,split,width,limit,layer:Number(t.layer)||0,
+  return {kind,ramp,one,reverse,count,split,width,limit,leftKerb,rightKerb,leftWalk,rightWalk,layer:Number(t.layer)||0,
     tunnel:t.tunnel==='yes',bridge:!!t.bridge&&t.bridge!=='no',
     turns:turns?.length===count?turns:undefined};
 }
@@ -45,6 +59,13 @@ export function roadEvidence(){
   function replace(rows,frame,x,z){
     const cells=new Map(),grid=new Map(),barriers=new Map();
     const window={grid,barriers,profiles:new WeakMap()};
+    window.utilities=new Map();
+    for(const p of utilitySites(rows,frame,x,z)){
+      const k=cell(p.x,p.z);
+      cells.set(k,window);
+      if(!window.utilities.has(k))window.utilities.set(k,[]);
+      window.utilities.get(k).push(p);
+    }
     let budget=12000;
     // Clipped geometry contains nulls outside the query. Never bridge gaps
     // or let a long, malformed segment allocate a global spatial index.
@@ -137,6 +158,8 @@ export function refineRoads(window,segments){
         w>=10?'double':count>=2?'yellow':road.division;
       const turns=p.turns&&p.count===count&&count*2.65<=w?p.turns:undefined;
       refined={width:w,road:{...road,lanes:count,forward,limit,turns,division,
+        leftWalk:flipped?p.rightWalk:p.leftWalk,rightWalk:flipped?p.leftWalk:p.rightWalk,
+        leftKerb:flipped?p.rightKerb:p.leftKerb,rightKerb:flipped?p.leftKerb:p.rightKerb,
         cruise:limit?Math.min(road.cruise,limit/3.6):road.cruise}};
       cache.set(p,refined);
     }
@@ -145,6 +168,7 @@ export function refineRoads(window,segments){
 }
 
 export function addRails(window,k,paths,sites,neighbors){
+  for(const p of window?.utilities?.get(k)||[])sites.push(p);
   const mapped=window?.barriers.get(k);
   if(!mapped?.length)return;
   const near=neighbors(),existing=near.flatMap(p=>p.sites.filter(q=>q.kind==='roadDivider'));

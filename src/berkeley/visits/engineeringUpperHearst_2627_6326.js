@@ -4,6 +4,92 @@
 // Only install on untouched stock. Never replace a working visit or entrance.
 import {replaceDefault,installed} from '../outline.js';
 import {surveyRoof} from '../surveyRoof.js';
+import {miniature} from '../miniatures.js';
+
+// October street view: raised bed west of the garage screen and clipped
+// planting east of the exit. Keep the survey trees at (-9,-379), (18,-381)
+// and (43,-385). Bed margins, paving and foliage sizes estimated in metres.
+function frontage({ground,parent},garage){
+  const kit=miniature(true),yaw=.161,c=Math.cos(yaw),s=Math.sin(yaw);
+  const at=(x,z,t,d)=>[x+t*c+d*s,z-t*s+d*c];
+  const leaves=[0x536439,0x6d8045,0x85914c,0x495b30];
+  const path=(x,z,length,width)=>{
+    const count=Math.ceil(length/.75),step=length/count;
+    for(let j=0;j<count;j++){
+      const [a,b]=at(x,z,(j+.5)*step,0);
+      kit.box(0xb8b2a4,a,ground(a,b)+.012,b,step+.012,.038,width,0,yaw);
+    }
+  };
+  function bed(x,z,n,width,rise){
+    for(let j=0;j<n;j++){
+      const [a,b]=at(x,z,j+.5,0),y=ground(a,b);
+      kit.box(0x75834b,a,y+rise-.12,b,1.01,.24,width,0,yaw);
+      const [u,v]=at(a,b,0,width/2);
+      kit.box(0xa69f8c,u,ground(u,v)+rise/2-.12,v,1.01,rise+.3,.19,0,yaw);
+      for(let k=0;k<3;k++){
+        const [p,q]=at(a,b,.25*Math.sin(j*4+k),(.26*k-.26)*width);
+        const h=.25+.1*Math.sin(j*7+k);
+        kit.bead(leaves[(j+k)%4],p,y+rise+h*.65,q,.54,h,.44);
+        for(let m=0;m<5;m++){
+          const t=j+k*3+m*1.26;
+          kit.rod(leaves[(j+m)%4],[p,y+rise,q],
+            [p+.32*Math.cos(t),y+rise+.32+h*m/5,q+.32*Math.sin(t)],.04,true);
+        }
+      }
+    }
+  }
+  // Campus crown clearance drops these three measured roadside trees.
+  // Narrow, high forks leave the walk below them open. Leaf form inferred.
+  function streetTree(x,z,height,radius){
+    const y=ground(x,z),wood=0x66594b;
+    const p=(u,v,w)=>[x+u,y+v,z+w];
+    const r=height*.016;
+    for(let i=0;i<6;i++){
+      const a=i*1.047;
+      kit.rod(wood,p(.62*Math.cos(a),-.05,.62*Math.sin(a)),p(0,.48,0),r*.47);
+    }
+    const fork=p(.14,height*.28,.1);
+    kit.rod(wood,p(0,-.22,0),fork,r);
+    kit.rod(wood,fork,p(-.16,height*.78,-.22),r*.83,true);
+    for(let i=0;i<13;i++){
+      const a=i*2.4+x,h=height*(.29+.036*i),w=radius*(1-i*.038);
+      const q=p(w*.54*Math.cos(a),h+height*.13,w*.54*Math.sin(a));
+      kit.rod(wood,p(.14-.022*i,h,.1-.02*i),q,r*.48,true);
+      for(let j=-1;j<=1;j++){
+        const t=a+j*.49;
+        const end=p(w*Math.cos(t),h+height*(.22+.035*j),w*Math.sin(t));
+        kit.rod(wood,q,end,r*.19,true);
+        for(let k=0;k<6;k++){
+          const angle=k*2.4+i,d=radius*.2;
+          const [u,v,b]=end;
+          kit.bead(leaves[(i+j+k+5)%4],u+d*Math.cos(angle),v+d*Math.sin(k*1.9),
+            b+d*Math.sin(angle),d*1.37,d*.82,d,angle);
+        }
+      }
+    }
+  }
+  if(garage){
+    streetTree(18,-381,22.8,4.3);
+    streetTree(43,-385,19.3,4.8);
+    bed(38,-387.2,14,1.65,.31);
+    path(29.8,-384.7,7.3,2.25);
+  }else{
+    streetTree(-9,-379,8.7,2.6);
+    bed(-8,-382.7,7,2.5,.54);
+    bed(3,-384.3,10,2.7,.58);
+    path(-8,-380.45,21,1.55);
+    // Low double rail at the west retaining wall, ending before the walk.
+    for(let j=0;j<5;j++){
+      const [a,b]=at(-8,-381.35,j*1.4,0),y=ground(a,b);
+      kit.rod(0x858785,[a,y,b],[a,y+1.02,b],.038);
+      if(j<4){
+        const [u,v]=at(a,b,1.4,0);
+        for(const h of [.63,1])kit.rod(0xadaeaa,[a,y+h,b],[u,ground(u,v)+h,v],.032);
+      }
+    }
+  }
+  kit.mesh(parent).name=garage?'Upper Hearst · exit hedge':'Goldman East · garden terrace';
+}
 
 const sites=[
   [80,40.9,-410.3,'Upper Hearst Parking Structure'],
@@ -48,7 +134,7 @@ function parking(b,{box,tri},edges){
     // Board-formed stair end and uphill retaining wall.
     if(e.i===1||e.i>=10||e.i===0){
       const rise=e.i===1?12.7:8.8;
-      put(l/2,base+rise/2-.5,0,l,rise+1,.32,stone);
+      put(l/2,base+rise/2-2,0,l,rise+4,.32,stone);
       for(let a=1.45;a<rise;a+=1.45)put(l/2,base+a,.17,l,.034,.028,'#78786e');
       if(e.i===1){
         for(let s=.24;s<l;s+=.28)put(s,base+6.3,.166,.023,12.6,.024,'#8e8f87');
@@ -120,7 +206,7 @@ function goldman(b,{box,tri,quad},edges){
 }
 // Dev visit loader uses apply. The original campus owner can also pass
 // its working {houses} before district rendering without editing visit tiles.
-export {upperHearst as apply};
+export function apply(cell){return upperHearst(cell)}
 export function upperHearst(cell){
   const result=[];
   for(const [slot,x,z,name] of sites){
@@ -136,7 +222,10 @@ export function upperHearst(cell){
     const garage=slot===80,edges=walls(h.rim[0],garage);
     const draw=garage?parking:goldman;
     result.push(replaceDefault(cell,h,{id:'campus-slot-'+slot,height:garage?12.81:h.height,
-      draw:(b,api)=>draw(b,api,edges),blockedAt:collision(edges)}));
+      draw(b,api){
+        draw(b,api,edges);
+        if(api.parent&&api.ground)frontage(api,garage);
+      },blockedAt:collision(edges)}));
   }
   return result;
 }

@@ -255,6 +255,10 @@ export const outdoorArt={
 // Attachments are drawn by their existing campus, plaza, or street owners.
 // Anchor points come from the actual facade edges and path geometry.
 export const attachedStops={
+  'berkeley-macchi-bears':['Macchi Bears',[37.874021894,-122.258742397],[37.874056748,-122.258756167],.21,'Edmund Schulte Beckum bronze McLaughlin Hall Berkeley Engineering'],
+  'berkeley-anthony-pelican':['The Pelican',[37.870599325,-122.258125603],[37.870551713,-122.258131293],.21,'Frances Rich bronze bird UC Berkeley Anthony Hall California Pelican'],
+  'berkeley-creek-grizzly':['Grizzly Bear',[37.869957912,-122.260589364],[37.869930962,-122.260608710],.46,'UC Berkeley Cal Strawberry Creek bear sculpture Raymond Puccinelli Alumni House'],
+  'berkeley-football-players':['The Football Players',[37.870765516,-122.262723107],[37.870723295,-122.262736763],.14,'UC Berkeley Douglas Tilden football players sculpture Grinnell Pathway Valley Life Sciences'],
   'shibuya-hachiko':['Hachikō Memorial Statue',[35.6590597,139.7006279],[35.65906136394288, 139.70066245415495],-.09,'Shibuya Tokyo Station Hachi Hachiko Akita loyal dog Takeshi Ando 安藤士 忠犬ハチ公像 渋谷駅 ハチ公前広場 Estatua perro fiel Japón',{searchOnly:true}],
   'miyamasu-kobayashi':['Kobayashi portrait relief',[35.6603887,139.7035162],[35.6598659,139.7038954],.055,'Miyamasu Mitake Shrine Shibuya Tokyo 宮益御嶽神社 小林總一郎 小林総一郎 retrato relieve Kobayashi',{searchOnly:true}],
   'miyamasu-1906':['Miyamasu war memorial',[35.6604162,139.7035072],[35.6598659,139.7038954],.055,'Miyamasu Mitake Shrine Shibuya Tokyo Russo-Japanese War 1906 宮益御嶽神社 戰役紀念 日露戦争 戦役記念 monumento guerra ruso japonesa',{searchOnly:true}],

@@ -59,7 +59,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  const {parts,w:windows}=starr?starrLevel(group):cafe?moffittCafe(wings[29]):koretLevel(group);
  let koret;
  if(slot===22){
-  group.userData.revision='koret-gallery-heller-5';
+  group.userData.revision='koret-gallery-heller-7';
   yield;
   bancroftGalleryShell(parts);
   yield;
@@ -172,7 +172,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  }
  if(!starr)librarySigns(group,T,slot);
  function label(u,v,y){
-  if(koret&&-v>=11.2)return y-datum>=5.3?'Heller Reading Room':'Stairs';
+  if(koret&&-v>=11.2)return y-datum>=5.3?(-v<19.6&&u>=-13.5?'Reference Room':'Heller Reading Room'):'Stairs';
   if(koret&&inGallery(-v,u))return 'Bancroft Gallery';
   if(!starr)return cafe?(u< -3.2?'Café seating':'Passage'):(-v< -1.95?'Koret desk':'Koret Lobby');
   const f=stack.level(-v,u,y-datum);
@@ -186,6 +186,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
   }:{dimensions:{depth:24,half:14.5,opening:-10.9,ceiling:10},totalHeight:10,
    contains:(u,v)=>(u>=-9.2&&-v>=-3.55&&-v<=4.1)||inGallery(-v,u)||
      (-v>=11.2&&-v<=25.4&&u>=-6.5&&u<=-4.2)||
+     (-v>=2&&-v<13&&u>=-13.5&&u<=-6.7)||
      (-v>=13&&-v<=25.4&&u>=-24&&u<=-6.5)}),
   mapAt(u,v,y){
    const sheet=stack?stack.level(-v,u,y-datum):plans[koret&&y-datum>=5.3?1:0];

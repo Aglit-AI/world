@@ -5,6 +5,7 @@
 // east bay rhythms and unobserved door depths are estimates. Never replace
 // an arrival, mapped room, surveyed height override or protected campus art.
 import {replaceDefault,installed} from '../outline.js';
+import {storefront} from '../amenities.js';
 
 const sites=[
   {id:'campus-slot-12',name:'Sutardja Dai Hall (CITRIS)',height:28,door:0,
@@ -46,13 +47,22 @@ export function apply(cell){
 
 export function engineeringBlumDai(cell){
   const results=[];
-  for(const site of sites){
-    const candidates=cell.houses.filter(h=>matches(h,site));
+  for(const footprint of sites){
+    // EFTO-4225 hold applies even before the arrival metadata is populated.
+    if(footprint.id==='campus-slot-47')continue;
+    const candidates=cell.houses.filter(h=>matches(h,footprint));
     if(candidates.length!==1)continue;
     const h=candidates[0];
+    // The campus frontage survey picks the recessed court on edge 2.
+    // The unannotated stock fixture uses the adjoining west return.
+    const site=footprint.id==='campus-slot-12'&&h.front?.i===2
+      ? {...footprint,door:2} : footprint;
     if(h.entryEdge!=null&&h.entryEdge>=0&&h.entryEdge!==site.door)continue;
     if(installed(h)||h.reconstruction||h.entry||h.entryId||h.arrivalDoor||
-       h.doors?.length||h.outlets?.length||h.mappedEntry||h.mountedFloor||
+       h.doors?.length||h.mappedEntry||h.mountedFloor||
+       (h.outlets?.length&&!(h.outlets.length===1&&h.outlets[0].name==='Qualcomm Cafe'&&
+         h.outlets[0].front?.displayOnly===true&&h.outlets[0].front.i===3&&
+         !h.outlets[0].entryId&&!h.outlets[0].door))||
        h.styleInfo?.berkeley?.slot===47||h.front?.entrance!=null||
        (h.front?.i!=null&&h.front.i!==site.door)||h.model||h.draw||h.profile||
        h.surveyHeight||h.hidden||h.lift||h.part||h.planOnly||h.tiered||h.edited||
@@ -67,13 +77,87 @@ export function engineeringBlumDai(cell){
   return results;
 }
 
-function shell(b,{box,tri,quad,ground,parent,T},site,side){
+function shell(b,{box,tri,quad,ground,parent,T,signs},site,side){
   const ring=b.rim[0],blum=side===1,base=b.base;
+  // Hearst, October Street View. Keep the existing mapped mature trees and
+  // paths. Infer lower canopy lobes, understory density and bed widths.
+  // The small Dai island sits between the two surveyed paths by the racks.
+  function crown(x,y,z,r,h,seed){
+    const rim=[],upper=[];
+    for(let j=0;j<8;j++){
+      const a=.785398*j+seed,d=r*(.90+.10*Math.sin(j*8+seed));
+      const dx=Math.cos(a)*d,dz=Math.sin(a)*d;
+      rim.push([x+dx,y+h*.37,z+dz]);
+      upper.push([x+dx*.68,y+h*(.72+.1*Math.cos(j+seed)),z+dz*.68]);
+    }
+    for(let j=0;j<8;j++){
+      const k=(j+1)%8;
+      tri([x,y,z],rim[j],rim[k],0x35482c);
+      quad(rim[j],upper[j],upper[k],rim[k],j%3?0x506338:0x45582f);
+      tri(upper[j],[x,y+h,z],upper[k],j%2?0x607346:0x687848);
+    }
+  }
+  for(const [x,z,h] of blum?[[-102,-341,12.6],[-94,-341,12.7],[-76,-346,12.7]]:
+      [[-63,-353,10.7],[-46,-356,12.6]]){
+    // Surveyed trees can be culled by the stock scenery pass. Root the
+    // spreading forks at the mapped trunk, never in the footpath beside it.
+    const y=ground(x,z);
+    function limb(p,q,r,s){
+      const at=(v,k,t)=>[v[0]+t*Math.cos(k),v[1],v[2]+t*Math.sin(k)];
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4,b=(j+1)*Math.PI/4;
+        quad(at(p,a,r),at(q,a,s),at(q,b,s),at(p,b,r),j%3?0x574638:0x483b32);
+      }
+    }
+    const root=[x,y+.48,z],fork=[x+.24,y+h*.29,z-.09];
+    limb([x,y-.55,z],root,.59,.38);
+    limb(root,fork,.38,.29);
+    for(let j=0;j<7;j++){
+      const a=x+j*2.4,d=1.1+(j%3)*.68;
+      const elbow=[fork[0]+d*.53*Math.cos(a),fork[1]+1+j*.21,z+d*.53*Math.sin(a)];
+      limb(fork,elbow,.21,.135);
+      for(let k=-1;k<=1;k++){
+        const t=a+.48*k,r=d+.82;
+        const tip=[x+r*Math.cos(t),y+h*(.54+.041*j)+k*.49,z+r*Math.sin(t)];
+        limb(elbow,tip,.13,.042);
+        for(let m=0;m<6;m++){
+          const angle=t+2.4*m,reach=.38+.19*m;
+          const u=tip[0]+reach*Math.cos(angle),v=tip[2]+reach*Math.sin(angle);
+          const top=tip[1]+.65+.48*Math.sin(m*7+j);
+          limb(tip,[u,top,v],.048,.014);
+          crown(u,top-.38,v,.85+.16*(m%3),1.6+.22*(j%3),angle);
+        }
+      }
+    }
+  }
+  if(blum){
+    const edge=wall(ring,3,side);
+    for(let j=0;j<33;j++){
+      if(j===12||j===13||j===23)continue;
+      const [x,z]=edge.at(1.8+j*1.04,1.48);
+      const y=ground(x,z);
+      box(x,y-.04,z,1.06,.15,1.32,edge.yaw,0x745b41);
+      const [u,v]=edge.at(1.8+j*1.04,2.14);
+      box(u,ground(u,v),v,1.05,.22,.12,edge.yaw,0x998774);
+      crown(x,y,z,.67,.65+.22*Math.sin(j*4),j);
+    }
+  }else{
+    for(let j=0;j<4;j++){
+      const x=-51.1+j*.48,z=-348.86-.075*j;
+      crown(x,ground(x,z),z,.34,.56+.1*Math.sin(j),j);
+    }
+  }
   const panes=[];
   const wood=0x704e40,sand=0xb08e78,steel=0x4c4841;
   function glassSheet(a,c,h){
     const A=[a[0],a[1]+h,a[2]],C=[c[0],c[1]+h,c[2]];
     panes.push(...a,...c,...C,...a,...C,...A);
+  }
+  // Retain the mapped display on the west terrace and its sign. Its
+  // front is display-only, with no entry or movable door to supersede.
+  for(const outlet of b.outlets??[]){
+    storefront(outlet,{ground,box,quad,glassSheet,put:()=>{}});
+    signs.push(outlet);
   }
   const edgeHeight=blum?[10.5,10.5,10.5,10.5,10.5,10.5]:
     [16,10,10,14,14,14,14,14,10,10,16,16,20,20,20,20,20,20,20];

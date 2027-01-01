@@ -1,3 +1,4 @@
+import {sodaBands} from '../visits/engineeringHearst.js';
 import {sodaArrival,sodaRooms,lobbyCut} from './sodaArrival.js';
 // Surveyed roof plates and penthouse. Gallery openings and the cladding are estimates.
 export function arcade(T,p,compact=false){
@@ -173,6 +174,7 @@ export function arcade(T,p,compact=false){
  }
  for(let i=0;i<n;i++)box(cx,4.62,f+.3+i*.38,span*1.21,.22,.13,bronze)
  if(p.entrances)sodaRooms.set(p,sodaArrival(T,scene,p,box,tile))
+ sodaBands(box,p,deck)
  const data=new Uint8Array(128*128*4)
  for(let j=0;j<128;j++)for(let i=0;i<128;i++){
   const k=i+128*j,V=(i%16===0||j%16===0)?18:Math.sin(Math.floor(i/16)*41+Math.floor(j/16)*83)*16+Math.cos(Math.floor(i/16)*13+Math.floor(j/16)*5)*9

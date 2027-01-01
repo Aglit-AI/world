@@ -131,16 +131,7 @@ function residence(b,{x,z,u,v,l,i,base,wall,box,quad,signs}){
     }
     return;
   }
-  if(i===edge){
-    door(mid,b.name.toUpperCase(),5.89,true);
-    if(modern){
-      const [a,,c]=at(mid-5.1,0,4.05),tint='#bb592d';
-      for(const dir of [-1,1])strip(mid-5.1+dir*.93,base+.22,4.05,.14,1.77,.12,'#c49b62');
-      strip(mid-5.1,base+.78,4.05,1.89,.78,.12,tint);
-      signs.push({name:b.name,engraved:true,light:true,theme:{tint},
-        front:{a,c,nx:dz,nz:-dx,l:1.82},letterHeight:.46,plaque:base+.78,projection:.086});
-    }
-  }
+  if(i===edge)door(mid,null,5.89,true);
   if(l<6)return;
   const long=l>25,bays=Math.max(1,Math.round((l-.75)/(modern?4.93:3.65)));
   const span=(l-.75)/bays;
@@ -212,6 +203,7 @@ function residence(b,{x,z,u,v,l,i,base,wall,box,quad,signs}){
       strip(s+side*.14,base+1.16,.55,.058,.75,.078,brass);
     }
     strip(s,base+3.17,1.03,width+.32,.31,2.31,white);
+    if(!name)return;
     strip(s,base+3.48,2.09,width,.62,.22,dining?'#465c53':'#374665');
     signs.push({name,engraved:true,light:true,theme:{tint:dining?'#465c53':'#374665'},
       front:{a,c,nx:dz,nz:-dx,l:width-.26},letterHeight:.53,plaque:base+3.48,projection:2.23});

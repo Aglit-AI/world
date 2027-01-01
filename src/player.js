@@ -2171,12 +2171,13 @@ function leaveRocket(grounded){
     v.y=Math.min(0,v.y);
   }
   G.sys.mount.dismount(false,true);
-  // The ride pose raises the hips into the cockpit. Transfer that height
-  // to the exit motion once, so it is not also in the pose crossfade.
-  const h=S.active;
-  if(h){
-    h.pose[BY]=0;
-    setAnim(h,'fall',{restart:true});
+  // The capsule fades around the player. Resume from the controller,
+  // never interpolate the body down through the fuel tank.
+  if(S.active){
+    S.active.root.position.copy(P.pos);
+    S.active.root.rotation.set(0,P.yaw,0);
+    S.active.pose[BY]=0;
+    setAnim(S.active,grounded?'land':'fall',{restart:true});
   }
   P.rocketExit=reducedLaunchMotion?.matches?1:0;
   if(grounded)S.landAnimT=.32;
@@ -3063,7 +3064,6 @@ export function update(dt) {
     if (stunned) {
       dropAction(true);
       if (S.base !== 'ground' && S.base !== 'air' && S.base !== 'swim') { setBase(P.grounded ? 'ground' : 'air'); S.climbCdT = 0.4; S.glideCdT = 0.4; S.jumped = false; }
-      setAnim(h, 'hit', { restart: true }); setFace(h, 'hurt'); h.moodT = 0.7;
     }
   }
   const free = mode === 'play' && !dead && !stunned;
@@ -3167,7 +3167,7 @@ export function update(dt) {
   // --- animation + model
   let name = null, sp01 = 0;
   if (S.dead) name = 'death';
-  else if (S.stunned) name = S.tumble?.anim||'hit';
+  else if (S.stunned && S.tumble?.anim) name = S.tumble.anim;
   else {
     switch (S.base) {
       case 'ground':
@@ -3204,12 +3204,9 @@ export function update(dt) {
     if(P.ride||S.dead||S.stunned||P.rocketExit>=1)P.rocketExit=null;
     else{
       P.rocketExit=Math.min(1,P.rocketExit+dt/.96);
-      if(P.rocketExit<.82&&P.grounded&&!P.action){
-        name='fall';S.landAnimT=.32;
-      }
     }
   }
-  if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
+  if (P.ride && name) name = P.ride.rocket?'sit':'ride';                                        // on a Cat Horse (mount/)
   else if (P.deck && name && name !== 'death') name = P.deck.tourPose || (P.deck.windowSeat ? 'sit' : P.deck.cabin || P.deck.bus ? (P.deck.walking ? 'walk' : 'idle') : P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit');
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
@@ -3242,15 +3239,7 @@ export function update(dt) {
     S.waterY += S.shoreLift * 16 * t * t * (1 - t) * (1 - t);
   }
   h.root.position.set(p.x,p.y+S.hopVis+S.waterY,p.z);
-  if(P.rocketExit!=null){
-    // Only the rendered body steps out. The controller and its hitbox
-    // are already free to walk, jump or fall from the point of contact.
-    const t=smoothstep(0,.84,P.rocketExit),reach=2.6*Math.sin(PI*t);
-    h.root.position.y+=(14-h.hipY)*(1-t)+.5*Math.sin(PI*t);
-    h.root.position.x-=Math.sin(G.cam.yaw)*reach;
-    h.root.position.z-=Math.cos(G.cam.yaw)*reach;
-  }
-  h.root.rotation.y = P.yaw;
+  h.root.rotation.set(0,P.yaw,0);
   h.rig.rotation.set(S.tilt, 0, S.bank);
   if (S.tumble) {
     h.rig.rotation.set(S.tumble.pitch, 0, S.tumble.roll);
@@ -3266,6 +3255,7 @@ export function update(dt) {
   h.tackleMotion=S.tumble?.tackle;
   try { updateHumanoid(h, dt, sp01); } finally { h.tackleMotion=null; }
   if(mode==='play')G.sys.matchAction?.pose(h,dt);
+  P.ride?.seatPilot?.(h.root);
   if (h.stepped && S.base === 'ground' && P.speed > 0.5) {
     const deck=onDeck(p.x,p.z,p.y);
     const water=!deck&&!P.ride&&!P.seat&&!P.deck&&G.sys.real?.waterContact?.(p.x,p.z,p.y);
@@ -3730,7 +3720,7 @@ export function updateCamera(dt) {
   const remaining=exiting?1-smoothstep(.06,.95,P.rocketExit):0;
   CAM.rocket=exiting?Math.min(CAM.rocket||0,remaining):damp(CAM.rocket||0,P.ride?.rocket?1:0,ease,dt);
   if(splash||exiting)cam.pitch=clamp(cam.pitch+.245*(previousTrim-CAM.buffalo),C.CAM_PITCH_MIN,flightPitch);
-  const tx = p.x, ty = p.y + CAM.rocket*9 + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
+  const tx = p.x, ty = p.y + CAM.rocket*13 + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
   // W steers through this lens. Follow the mount without translational
   // lag, even while orbital assets load. A fast frame is not a teleport.
   const flying = P.ride?.space && !P.grounded;
@@ -3760,7 +3750,7 @@ export function updateCamera(dt) {
     const gap=3.54+(tall?.48:0)+portrait*1.65+.16*rush;
     wantDist=P.ride.length+gap+lead+Math.max(-.3,wantDist-C.CAM_DIST);
   }
-  wantDist += (traffic?.steering ? 4 : 0) + CAM.rocket*26 + CAM.buffalo * (P.grounded ? 1.45 : 2.4);
+  wantDist += (traffic?.steering ? 4 : 0) + CAM.rocket*37 + CAM.buffalo * (P.grounded ? 1.45 : 2.4);
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
   const f = shot ? null : cam.focus;
   if (mode === 'dialogue' && f) {
@@ -4027,7 +4017,6 @@ export function init(ctx) {
     P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms);
     P.maxStamina = ms;
   });
-  on('hero:healed', (e) => { const h = S.active; if (h && e && e.heroId === P.heroId && !S.dead) { setFace(h, 'happy'); h.moodT = 1.0; } });
   on('hero:levelup', (e) => { const h = S.active; if (h && e && e.heroId === P.heroId && !S.dead) { setFace(h, 'happy'); h.moodT = 1.6; } });
   on('quest:completed', () => { const h = S.active; if (h && !S.dead) { setFace(h, 'happy'); h.moodT = 2.0; } });
   on('mode:changed', (e) => {

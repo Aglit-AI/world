@@ -208,7 +208,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .vital-bar, .vital-en { position: relative; overflow: hidden; background: #231d36db; border-radius: 2px .55em .12em 2px; box-shadow: 0 0 0 1px #101630c7; }
 .vital-bar { height: max(7px, .58em); margin-top: .23em; }
 .vital-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px #fff0bc94, inset 0 -1px #661a344d; }
-.vital-hp { position: absolute; inset: 0; background: linear-gradient(95deg, #ef4c62, #ff9875); transform-origin: left center; transition: transform .14s ease-out; }
+.vital-hp { position: absolute; inset: 0; background: linear-gradient(95deg, #ef4c62, #ff9875); transform-origin: left center; }
 .vital-hp.low { background: #ff343b; }
 .vital-ward { position: absolute; left: 0; right: 0; top: 0; height: 40%; background: var(--shield); transform-origin: left center; opacity: 0; }
 .vital-ward.gain { animation: lr-flash .4s ease; }
