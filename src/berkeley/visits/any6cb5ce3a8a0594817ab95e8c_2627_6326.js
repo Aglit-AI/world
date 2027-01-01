@@ -44,7 +44,7 @@ export function apply(data,frame,key,i,j){
     return a>-.09&&a<edge.w+.09&&Math.abs(b)<.16&&(n!==front||Math.abs(a-door)>.79)
    })
   }
-  function draw(build,{box,tri,ground}){
+  function draw(build,{box,tri,ground,glassSheet}){
    const Y=build.base,wall='#ded6c4',trim='#33434b'
    function slab(e,s,y,d,w,h,l,c){
     const [x,z]=e.at(s,-d)
@@ -57,29 +57,35 @@ export function apply(data,frame,key,i,j){
     const w=e.w,base=Math.min(-.25,...[0,w].map(t=>ground(...e.at(t,0))-Y-.22))
     const panel=(a,b,l,h)=>slab(e,(a+b)/2,(l+h)/2,0,b-a,h-l,.2,wall)
 
+    const cuts=[]
     if(n===front){
-     panel(0,door-.86,base,H)
-     panel(door+.86,w,base,H)
-     panel(door-.86,door+.86,2.29,H)
+     cuts.push([door-.86,door+.86,base,2.29])
      for(const side of [-1,1]){
       block(door+.845*side,1.14,-.1,.07,2.28,.44,trim)
-      block(door+.8*side,1.12,-.69,.05,2.24,.83,trim)
-      block(door+.8*side,1.65,-.69,.07,.61,.64,'#aaa996')
+      const leaf=door+.8*side
+      block(leaf,.68,-.69,.05,1.36,.83,trim)
+      block(leaf,2.105,-.69,.05,.27,.83,trim)
+      for(const d of [-.31,-1.07])block(leaf,1.665,d,.05,.61,.07,trim)
+      glassSheet(point(leaf,1.36,-1.035),point(leaf,1.36,-.345),.61)
      }
-    }else panel(0,w,base,H)
+    }
     const bar=(x,y,a,b,c,d=.13)=>slab(e,x,y,d,a,b,.08,c)
     bar(w/2,H-.8,w+.22,.13,'#bcb39e',.21)
     bar(w/2,H,w+.14,.08,'#efe6ce')
     bar(w/2,2.6,w,.055,'#eae0cf')
     function pane(x,y,a,b,blind=false){
-     bar(x,y,a,b,trim)
-     bar(x,y,a-.12,b-.13,blind?'#b6b6a9':'#899a9b',.18)
-     bar(x,y,.046,b,trim,.23)
-     bar(x,y-b/2,a+.08,.07,'#c1b6a0',.23)
-     if(blind)for(let j=1;j<12;j++)bar(x,y-b/2+b*j/12,a-.13,.014,'#96998f',.23)
+     const left=x-a/2,right=x+a/2,sill=y-b/2,head=y+b/2
+     cuts.push([left,right,sill,head])
+     const foot=u=>{const [px,pz]=e.at(u,.025);return [px,Y+sill+.06,pz]}
+     glassSheet(foot(left+.06),foot(right-.06),b-.12)
+     for(const u of [left+.03,right-.03])bar(u,y,.06,b,trim,.015)
+     for(const v of [sill+.03,head-.03])bar(x,v,a,.06,trim,.015)
+     if(a>.65)bar(x,y,.042,b-.12,trim,.015)
+     bar(x,sill,a+.08,.07,'#c1b6a0',.11)
+     if(blind)for(let j=1;j<19;j++)bar(x,sill+b*j/19,a-.12,.052,'#b6b6a9',-.145)
     }
     if(garden){
-     if(w<2)return
+     if(w<2){panel(0,w,base,H);return}
      const bays=Math.floor(w/1.7),span=w/bays
      for(let k=0;k<bays;k++){
       const x=span*(k+.5),width=Math.min(1.54,span-.23)
@@ -89,17 +95,37 @@ export function apply(data,frame,key,i,j){
      }
     }else if(n===1){
      pane(.71*w,1.15,1.65,2.22)
-     for(let j=1;j<6;j++)bar(.71*w,.1+j*.35,1.59,.035,trim,.23)
+     for(let j=1;j<6;j++)bar(.71*w,.1+j*.35,1.53,.035,trim,.015)
      for(const x of [.29,.71]){
       pane(x*w,4.04,1.69,1.46,true)
       pane(x*w,6.86,1.21,1.42)
      }
      for(const x of [.46,.54])pane(x*w,7.16,.54,.8)
     }else for(const x of [.24,.73])for(const y of [1.6,4.06,6.86])pane(x*w,y,1.18,1.39)
+    // Fill only the solid spans between openings in each horizontal band.
+    const levels=[...new Set([base,H,...cuts.flatMap(c=>c.slice(2))])].sort((a,b)=>a-b)
+    for(let k=1;k<levels.length;k++){
+     const lo=levels[k-1],hi=levels[k]
+     let cursor=0
+     for(const [a,b] of cuts.filter(c=>c[2]<hi&&c[3]>lo).sort((a,b)=>a[0]-b[0])){
+      if(a>cursor)panel(cursor,a,lo,hi)
+      cursor=Math.max(cursor,b)
+     }
+     if(cursor<w)panel(cursor,w,lo,hi)
+    }
    })
+   // Keep the stepped wings hollow and align floor edges to the surveyed rim.
+   const spans=garden?[[15,0,1,14],[13,2,3,12],[11,4,5,10],[9,6,7,8]]:[[0,1,2,3]]
+   for(const [a,b,c,d] of spans){
+    for(const y of garden?[0,3.02,H-.48]:[0,2.83,5.56,H-.72]){
+     const v=i=>[p[i][0],Y+y,p[i][1]]
+     tri(v(a),v(c),v(b),'#bca78e',true)
+     tri(v(a),v(d),v(c),'#bca78e',true)
+    }
+   }
    if(garden){
     // Pair the opposite edges of each wing and the recessed central bay.
-    for(const [a,b,c,d] of [[15,0,1,14],[13,2,3,12],[11,4,5,10],[9,6,7,8]]){
+    for(const [a,b,c,d] of spans){
      const roof=k=>[p[k][0],Y+H-.42,p[k][1]]
      tri(roof(a),roof(c),roof(b),'#f4f2ec',true)
      tri(roof(a),roof(d),roof(c),'#f4f2ec',true)
