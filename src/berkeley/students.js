@@ -529,6 +529,13 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
   student('Luz','Northside student','walk',-226,-425,0,'#40756c','bun',['satchel'],
     [studentText('cal.walk.luz.1','My study group meets outside The Campus Store. I usually sneak next door for a bánh mì and coffee first.')],-5,
     {...euclidWalk(.5),base:'F',search:'Luz · Euclid Avenue'});
+  // Waiting spots beside the photographed entrances, outside the door swings.
+  student('Inez','Berkeley student','meet',-213.65,173.8,-2.65,'#35746d','braid',['satchel'],
+    [studentText('cal.dwinelle.inez','I tell everyone to meet by the three doors under the balcony.')],0,
+    {base:'F',place:'Dwinelle Hall',ownDialogue:true});
+  student('Kiran','Berkeley student','meet',-267.95,-26.25,1.4,'#925139','curly',['backpack'],
+    [studentText('cal.moffitt.kiran','I can see my study group through the library doors.')],0,
+    {base:'M',place:'Moffitt Library',ownDialogue:true});
   return {
     follow,arrive,resetBerth,
     // Keep fixed destinations on the map without exposing student positions.

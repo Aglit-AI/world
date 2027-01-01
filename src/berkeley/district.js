@@ -3007,6 +3007,12 @@ roads.habitatVersion=()=>hallRevision+roads.generation+roads.artGeneration+(fram
 const roofCells=new Map();
 let roofRevision;
 roads.indoorHabitat=(x,z,y,pad=0,vegetation=false)=>{
+  // The paved court extends beyond the bottom tread of Dwinelle's east stair.
+  if(vegetation&&x>-219&&x<-204&&z>164&&z<181){
+    const east=x+218.6,south=z-170.45;
+    const across=.214*east-.977*south,out=.977*east+.214*south;
+    if(Math.abs(across)<5.8+pad&&out>2.6-pad&&out<12.84+pad)return true;
+  }
   const plan=roads.campusFloor(x,z,y);
   if(plan&&(!vegetation||!plan.outdoors))return !plan.outdoors;
   if(!offset)return false;

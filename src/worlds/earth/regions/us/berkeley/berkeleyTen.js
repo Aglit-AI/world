@@ -244,6 +244,14 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
     if(triple){
       b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
       // ODAC dwinelle_building.jpg. Estimate the landing and gallery from door heights.
+      // Plaza slabs follow the existing slope. Keep the joints below a shoe width.
+      const slab=(a,d)=>at(a,grade(a,d)+.048,d);
+      for(let j=0;j<10;j++)for(let k=0;k<9;k++){
+        const a=(j-5)*1.16,d=2.76+k*1.12;
+        const A=slab(a,d),B=slab(a+1.15,d),C=slab(a+1.15,d+1.11),D=slab(a,d+1.11);
+        const tint=[0xb4a899,0xb8ad9e,0xafa495][(j+2*k)%3];
+        tri(A,D,C,tint);tri(A,C,B,tint);
+      }
       const deck=bottom+3.84, metal=0x89918e;
       for(let j=0;j<5;j++){
         const top=bottom+.65-.13*j;
