@@ -119,7 +119,7 @@ export function apply(data,frame,key,i,j){
         for(const sign of [-1,1])put(door+sign*.94,1.88,step+.7,.085,landing+1.64-step,.085,'#433d36')
         put(4.7,-.55,top-.6,.69,B.eave-top+1.05,.71,wall)
         put(4.7,-.55,B.eave+.45,.82,.14,.84,trim)
-        // Freestanding arch over the open north side passage.
+        // March 2025 view: a stucco screen surrounds the open side passage.
         const gate=L+.78,gy=soil(gate,0)
         for(const edge of [-1,1])put(gate+edge*.685,0,gy-.16,.19,2.03,.24,wall)
         function arch(angle,radius){
@@ -131,18 +131,25 @@ export function apply(data,frame,key,i,j){
           tri(arch(u,.59),arch(v,.59),arch(u,.78),wall,true)
           tri(arch(v,.59),arch(v,.78),arch(u,.78),wall,true)
         }
+        // Fill only the spandrels, keeping the arched opening and path clear.
+        for(let i=0;i<32;i++){
+          const u=-.78+(i+.5)*1.56/32
+          const bottom=gy+1.86+Math.sqrt(Math.max(0,.78**2-u*u))
+          put(gate+u,0,bottom,1.56/32,gy+2.71-bottom,.21,wall)
+        }
+        put(gate,0,gy+2.71,1.65,.095,.29,trim)
         // Grade the front walk and grass in short strips, stopping before the street.
         for(let m=0;m<22;m++){
           const d=2.18+m*.31
-          put(door,d,soil(door,d)-.09,1.2,.12,.33,'#b3aa99')
+          put(door,d,soil(door,d)-.06,1.2,.15,.33,'#b3aa99')
           for(let j=0;j<10;j++){
             const s=2.76+j*.63
-            put(s,d,soil(s,d)-.11,.635,.14,.315,['#657d40','#718449','#74884b'][(m+j*7)%3])
+            put(s,d,soil(s,d)-.09,.635,.14,.315,['#657d40','#718449','#74884b'][(m+j*7)%3])
           }
         }
         for(let m=0;m<11;m++){
           const d=.38+m*.28
-          put(.42,d,soil(.42,d)-.08,.85,2.12-.048*m,.31,m%2?'#435434':'#485a36')
+          put(.39,d,soil(.39,d)-.08,1.03,2.35-.023*m,.31,m%2?'#435434':'#485a36')
         }
         for(let m=0;m<28;m++){
           const s=3.13+m*.215,d=.47+.23*Math.sin(m*5),y=soil(s,d)
