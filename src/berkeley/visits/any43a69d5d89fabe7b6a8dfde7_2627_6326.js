@@ -36,9 +36,9 @@ export function apply(data,frame,key,i,j){
         return t>-.12&&t<L+.12&&Math.abs((U-u)*b-(V-v)*a)<.15&&(k!==entry||Math.abs(t-door)>.59)
       })
     }
-    function draw(B,{box,tri,ground}){
+    function draw(B,{box,tri,ground,glassSheet}){
       const base=B.base,wall=white?'#e1dfd4':'#d0a267',trim=white?'#faf4e7':'#714733'
-      const roof=white?'#444144':'#644a3d',glass='#425561',wood='#855e43'
+      const roof=white?'#444144':'#644a3d',wood='#855e43'
       const floor=(u,v)=>ground(...at(u,v))
       function put(u,v,y,w,h,d,color,angle=0){
         const [x,z]=at(u,v)
@@ -49,21 +49,55 @@ export function apply(data,frame,key,i,j){
         tri(a,b,c,color,true)
         if(d)tri(a,c,d,color,true)
       }
-      function pane(add,t,y,w,H){
-        add(t,.12,y,w,H,.13,trim)
-        add(t,.2,y+.09,w-.16,H-.18,.05,glass)
-        add(t,.24,y,.045,H,.04,trim)
-        add(t,.24,y+H*.54,w,.045,.04,trim)
-        add(t,.2,y-.04,w+.15,.09,.31,trim)
+      // Shared dimensions for jambs, reveals and the recessed sheet.
+      function panel(add,point,l,r,low,high,windows){
+        const fill=(a,b,y,h)=>add((a+b)/2,0,y,b-a,h-y,.2,wall)
+        const cuts=[l,r,...windows.flatMap(([t,y,w])=>[t-w/2,t+w/2])].sort((a,b)=>a-b)
+        for(let i=1;i<cuts.length;i++){
+          const a=cuts[i-1],b=cuts[i]
+          let last=low
+          for(const [t,y,w,H] of windows){
+            if(Math.abs((a+b)/2-t)>=w/2)continue
+            fill(a,b,last,y)
+            last=y+H
+          }
+          fill(a,b,last,high)
+        }
+        for(const [t,y,w,H] of windows){
+          const edge=d=>pt(...point(t+d,-.03),y+.06)
+          glassSheet(edge(.06-w/2),edge(w/2-.06),H-.12)
+          for(const sign of [-1,1]){
+            add(t+sign*(w/2-.03),.02,y,.06,H,.24,trim)
+            add(t,.02,y+(sign>0?H-.06:0),w,.06,.24,trim)
+          }
+          add(t,0,y,.035,H,.06,trim)
+          add(t,0,y+H*.54,w,.036,.06,trim)
+          add(t,.07,y-.05,w+.15,.08,.32,trim)
+        }
       }
+      // Thin decks follow the stepped wings, leaving the rooms empty.
+      const decks=white?[[0,5.26,0,7.22],[-6.82,5.26,7.22,13.58],[-6.82,-3.04,13.58,17.94],[1.49,5.26,13.58,18.21]]:
+        [[0,7.7,0,9.14],[-3.52,8.54,9.14,15.1]]
+      for(const [l,r,z,f] of decks)for(const level of [0,white?3.34:3.05])
+        put((l+r)/2,(z+f)/2,base+level-.13,r-l,.13,f-z,'#ae9477')
       sides.forEach(({L,a,b,point},k)=>{
         const add=(t,d,y,w,H,D,col)=>put(...point(t,d),y,w,H,D,col,Math.atan2(-b,a))
         const bottom=Math.min(base,floor(...point(0,0)),floor(...point(L,0)))-.45
         const top=base+(white?3.42:6.05)
         const gap=k===entry?door:0
+        const windows=[],bays=Math.floor(L/2.35)
+        if(!(white&&k===1))for(let n=0;n<bays;n++){
+          const t=L*(n+.5)/bays
+          if(gap&&Math.abs(t-gap)<=1.47)continue
+          windows.push([t,base+.85,1.32,1.49])
+        }
+        if(!white)for(let n=0;n<bays;n++){
+          const t=L*(n+.5)/bays
+          if(!gap||Math.abs(t-gap)>1.47)windows.push([t,base+3.82,1.4,1.37])
+        }
         if(gap){
-          add((gap-.65)/2,0,bottom,gap-.65,top-bottom,.19,wall)
-          add((L+gap+.65)/2,0,bottom,L-gap-.65,top-bottom,.19,wall)
+          panel(add,point,0,gap-.65,bottom,top,windows.filter(q=>q[0]<gap))
+          panel(add,point,gap+.65,L,bottom,top,windows.filter(q=>q[0]>gap))
           add(gap,0,base+2.27,1.3,top-base-2.27,.19,wall)
           for(const sign of [-1,1]){
             add(gap+sign*.63,0,base,.1,2.28,.48,trim)
@@ -73,7 +107,7 @@ export function apply(data,frame,key,i,j){
           const rise=base-floor(...point(gap,.6))
           const count=Math.max(1,Math.ceil(rise/.16))
           for(let n=0;n<count;n++)add(gap,.17+n*.29,base-.12-n*rise/count,1.55,.12,.31,'#a49a89')
-        }else add(L/2,0,bottom,L+.06,top-bottom,.2,wall)
+        }else panel(add,point,0,L,bottom,top,windows)
         add(L/2,.07,top-.2,L+.2,.2,.32,trim)
         if(white&&k===1){
           add(L/2,.14,base,4.42,2.35,.1,'#d2d0c7')
@@ -81,29 +115,39 @@ export function apply(data,frame,key,i,j){
           for(let n=0;n<4;n++)add(L/2,.23,base+n*.56,4.44,.055,.05,trim)
           return
         }
-        const bays=Math.floor(L/2.35)
-        for(let n=0;n<bays;n++){
-          const t=L*(n+.5)/bays
-          if(!gap||Math.abs(t-gap)>1.47)pane(add,t,base+.85,1.32,1.49)
-          if(!white)pane(add,t,base+3.82,1.4,1.37)
-        }
       })
       function gable(x,r,z,f,y,peak,cross=false){
         const m=(x+r)/2
         const P=(u,v,h)=>cross?pt(v,u,h):pt(u,v,h)
-        for(const e of [x-.21,r+.21])face(P(e,z-.25,y),P(e,f+.25,y),P(m,f+.25,peak),P(m,z-.25,peak),roof)
-        for(const v of [z,f])face(P(x,v,y),P(r,v,y),P(m,v,peak),null,wall)
+        for(const e of [x-.21,r+.21]){
+          const spans=cross&&e<x?[[z-.25,-5.82],[-4.24,-2.58],[-1,f+.25]]:[[z-.25,f+.25]]
+          for(const [a,b] of spans)face(P(e,a,y),P(e,b,y),P(m,b,peak),P(m,a,peak),roof)
+        }
+        for(const v of [z,f]){
+          if(white&&z===0&&v===0){
+            const h=base+5.49,d=(r-x)*.5*(peak-h)/(peak-y)
+            face(P(x,v,y),P(m-d,v,h),P(m-.685,v,h),P(m-.685,v,y),wall)
+            face(P(r,v,y),P(m+d,v,h),P(m+.685,v,h),P(m+.685,v,y),wall)
+            face(P(m-d,v,h),P(m+d,v,h),P(m,v,peak),null,wall)
+          }else if(!(white&&z===7.08&&v===f))face(P(x,v,y),P(r,v,y),P(m,v,peak),null,wall)
+        }
       }
       if(white){
         gable(7.22,13.58,-6.82,5.27,base+3.42,B.eave,true)
         gable(0,5.28,0,10.4,base+3.42,B.eave-.3)
         for(const x of [-6.82,1.48])gable(x,x+3.78,12.1,x<0?17.94:18.22,base+3.42,base+5.63)
         const front=(t,d,y,w,H,D,col)=>put(t,-d,y,w,H,D,col)
-        pane(front,2.64,base+3.88,1.37,1.5)
+        panel(front,(t,d)=>[t,-d],1.955,3.325,base+3.42,base+5.49,[[2.64,base+3.88,1.37,1.5]])
         for(const x of [-5.03,-1.79]){
-          put(x,8,base+3.91,1.58,1.63,1.81,wall)
-          gable(x-.8,x+.8,7.08,9.26,base+5.54,base+6.14)
-          pane((t,d,...rest)=>put(t,7.08-d,...rest),x,base+4.09,1.08,1.27)
+          const start=base+3.42
+          for(const sign of [-1,1]){
+            const u=x+.79*sign
+            face(pt(u,7.08,start),pt(u,7.08,base+5.54),pt(u,9.13,base+5.54),null,wall)
+            face(pt(u,9.13,base+5.54),pt(u,10.4,B.eave),pt(u,10.4,base+5.54),null,roof)
+            face(pt(u,9.13,base+5.54),pt(x,9.13,base+5.54),pt(x,10.4,B.eave),pt(u,10.4,B.eave),roof)
+          }
+          gable(x-.8,x+.8,7.08,10.4,base+5.54,base+6.14)
+          panel((t,d,...args)=>put(t,7.08-d,...args),(t,d)=>[t,7.08-d],x-.79,x+.79,start,base+5.54,[[x,base+4.09,1.08,1.27]])
         }
         put(-3.4,6.5,base+2.81,6.95,.22,1.72,trim)
         for(const x of [-6.6,-3.45,-.18])put(x,5.8,base,.17,2.83,.17,trim)
