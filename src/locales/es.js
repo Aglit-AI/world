@@ -1607,6 +1607,7 @@ export default {
   "title.retry": "Volver a iniciar sesión",
   "title.terms": "Condiciones",
   "title.privacy": "Privacidad",
+  "title.source": "Código fuente",
   "title.report": "Informar de un problema",
   "title.link": "¿Quieres asociar tu partida de invitado a esta cuenta?",
   "title.move": "Vincular mi partida",
