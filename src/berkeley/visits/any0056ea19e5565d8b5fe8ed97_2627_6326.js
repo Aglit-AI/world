@@ -107,8 +107,15 @@ function install(data,frame,i,j,hilgard){
           for(let f=0;f<2;f++){
             const s=f?m-3.68+k*.29:m-1.65-k*.29,y=foot+(8*f+k+1)*rise,d=f?.75:2.07
             put(s,d,y-rise-.03,.3,rise+.03,1.2,wall)
-            put(s,d+.56,y,.29,.79,.11,wall)
-            put(s,d+.56,y+.79,.3,.055,.13,iron)
+            const point=(i,j,h)=>{const [x,z]=at(s+(f?1:-1)*i*.145,d+.56+j*.06);return [x,y+i*rise/2+h,z]}
+            const panel=(a,b,c,e,color)=>{tri(a,b,c,color,true);tri(a,c,e,color,true)}
+            for(const j of [-1,1])for(const [lo,hi,color] of [[-.1,.79,wall],[.79,.85,cream]])
+              panel(point(-1,j,lo),point(1,j,lo),point(1,j,hi),point(-1,j,hi),color)
+            panel(point(-1,-1,.85),point(1,-1,.85),point(1,1,.85),point(-1,1,.85),cream)
+            if(k===0||k===7){
+              const i=k===0?-1:1
+              panel(point(i,-1,-.1),point(i,1,-.1),point(i,1,.85),point(i,-1,.85),wall)
+            }
           }
         }
         put(m-4.36,1.4,foot+8*rise-.18,1.12,.18,2.53,wall)
