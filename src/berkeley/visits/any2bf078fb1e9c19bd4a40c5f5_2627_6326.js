@@ -12,7 +12,13 @@ export function apply(data,frame,key,i,j){
 
   function build(id,plan,west){
     const ref=plan.map(([x,y])=>frame.position(Math.atan(Math.sinh(Math.PI*(1-2*(j+y/4096)/16384)))*180/Math.PI,(i+x/4096)*360/16384-180))
-    const near=(ring,other)=>ring.every(([x,z])=>other.some(([u,v])=>Math.hypot(x-u,z-v)<1.15))
+    // Tile simplification can omit the shallow return at 2301.
+    // Measure both borders so a partial outline cannot claim its neighbor.
+    const near=(ring,other)=>ring.every(([x,z])=>other.some(([u,v],k)=>{
+      const [X,Z]=other[(k+1)%other.length],a=X-u,b=Z-v
+      const t=Math.max(0,Math.min(1,((x-u)*a+(z-v)*b)/(a*a+b*b||1)))
+      return Math.hypot(x-u-t*a,z-v-t*b)<(west?1.58:1.15)
+    }))
     const hits=[]
     for(const cell of data.cells.values())for(const h of cell.houses){
       const p=h.rim?.[0]
