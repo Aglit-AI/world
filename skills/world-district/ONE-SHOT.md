@@ -31,9 +31,7 @@ Tier 0 — Build internal maps for each adjacent building from floor plans and p
 ```artist-hints
 research|Attach each sourced reference screenshot using proof.filePath.
 site|Avoid conflicts.
-shell|Follow skills/world-district/ROADS.md. Connect streets, freeway ramps and garage access across tiles. Preserve legal turns and separate overpasses. Drive changed links on Dev at race pace where appropriate. Show route proof or flag untested links.
-
-Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Show the first visible implementation change on Dev with image proof.
+shell|Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Show the first visible implementation change on Dev with image proof.
 rooms|Align openings and connect documented underground parking, basements and passages.
 finish|Drive connected streets and freeway ramps across seams per skills/world-district/ROADS.md. Show route proof.
 map|Score maps.
