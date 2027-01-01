@@ -31,7 +31,11 @@ export function apply(data,frame,key,i,j){
     if(k)return Math.abs(d)<.14;
     const q=Math.abs(s-C);
     if(Math.abs(d)<.15&&q>G||d>0&&d<1.1&&Math.abs(q-G)<.12)return true;
-    if(house)return d<-.9&&d>-1.14&&[C-G,C,C+G].some(p=>Math.abs(s-p)<.11);
+    if(house){
+     if(d<0&&d>-.76&&s>.18&&s<2.58)return true;
+     if(d<-.9&&d>-1.14&&[C-G,C,C+G].some(p=>Math.abs(s-p)<.11))return true;
+     return d>.78&&d<2.04&&(q<.15||Math.abs(q-1.28)<.12);
+    }
     return d<0&&d>-2.2&&Math.abs(s-W*.746)<1.55;
    });
   }
@@ -86,13 +90,22 @@ export function apply(data,frame,key,i,j){
     B(1.38,y+2,-.75,1.72,1.9,.12,I);B(1.38,y+2,-.83,1.5,1.66,.05,V);
     B(1.38,y+2,-.87,.06,1.72,.06,I);
     for(const x of [C-G,C,C+G])B(x,y+1.9,-1,.15,2.9,.15,I);
-    for(const x of [C-.74,C+.74]){
-     B(x,y+1.72,.99,1.32,2.45,.12,I);
-     B(x,y+1.72,.9,1.1,2.32,.08,'#3c4842');
-     B(x,y+2.2,.84,.79,.87,.05,V);
-     for(let i=-1;i<=1;i++)B(x+i*.22,y+2.2,.8,.035,.87,.04,K);
+    // Door leaves swing inward against the outer jambs. Both paths remain open.
+    B(C,y+2.78,.88,G*2,.24,.19,I);
+    for(const sign of [-1,1]){
+     const x=C+sign*1.28;
+     B(x,y+1.63,1.42,.09,2.17,1.08,'#3c4842');
+     B(x-sign*.06,y+2.12,1.42,.05,.82,.77,V);
+     for(let i=-1;i<=1;i++)B(x-sign*.1,y+2.12,1.42+i*.22,.04,.83,.034,K);
     }
-    for(let m=0;m<5;m++)B(C,y+.52-m*.13,-.35-m*.32,G*2,.15,1.05,'#89877d');
+    for(const x of [C-1.38,C,C+1.38])B(x,y+1.63,.88,.15,2.2,.2,I);
+    const foot=grade(C,-2.21),landing=Math.max(y+.55,foot+.28);
+    B(C,landing-.09,.04,G*2,.18,1.85,'#89877d');
+    for(let m=1;m<=5;m++){
+     const d=-.74-m*.32,top=landing-(landing-foot)*m/6;
+     const bottom=Math.min(top-.08,grade(C,d)-.04);
+     B(C,(top+bottom)/2,d,G*2,top-bottom,.34,'#89877d');
+    }
     B(2.2,grade(2.2,-2)-.035,-2,4.3,.09,2.1,'#87944e');
     for(const x of [.65,1.24,3.6,4.1])bush(x,-1.44,.8);
    }else{
