@@ -194,7 +194,7 @@ try {
   check('another version is told to reload', no3.code === 'version');
   const wb = await B.enter({ t: 'join', room: wa.room.slice(0, 3).toLowerCase() + ' ' + wa.room.slice(3), pass: 'lamp oil' });
   check('second player joins with a hand-typed code', wb && wb.t === 'welcome' && wb.you === 1 && wb.players.length === 2);
-  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada b#TRAV' && wb.players[1].n === 'Ada b2#TRAV', wb.players.map((p) => p.n).join(' / '));
+  check('invalid names receive unique guest handles', wa.players[0].n === 'Warden#TRAV' && wb.players[1].n === 'Warden2#TRAV', wb.players.map((p) => p.n).join(' / '));
   // Exercise the rollover after both have joined, even on a slow host.
   check('room starts on day four', wa.env.d === 4 && wb.env.d === 4);
   hub.rooms.get(A.room).hours = 23.999;
@@ -377,10 +377,11 @@ try {
   for (const j of junk) { if (!cur || cur.code !== null) { if (cur) kicked++; cur = new Bot('J'); await cur.enter({ t: 'make' }); clearInterval(cur.beat); } cur.ws.send(j); n++; await wait(12); }
   check(n + ' malformed messages: no fault, repeat offenders thrown out', hub.faults === 0 && kicked >= 3, kicked + ' connections closed'); cur.bye();
   {   // random bytes and random fields, straight at the message handlers
-    const F = new Bot('F'); await F.enter({ t: 'make' }); clearInterval(F.beat);
-    const link = [...hub.links].find((l) => l.player && l.player.name === 'F#TRAV'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
+    const F = new Bot('Finch'); await F.enter({ t: 'make' }); clearInterval(F.beat);
+    const link = [...hub.links].find((l) => l.player && l.player.seat === F.seat), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
     let r = 7; const rnd = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k;
     const any = (d = 0) => [0, 1, -1, 2.5, 1e308, null, true, '', 'sorrel', 'lamp', 'ult', 'x'.repeat(40), {}, [], [1, 2, 3], d < 3 ? [any(d + 1), any(d + 1)] : 0, d < 3 ? { id: any(d + 1), lv: any(d + 1) } : 0, 65535, 4294967296, '\ud800'][rnd(20)];
+    check('a valid guest handle survives admission', link?.player.name === 'Finch#TRAV', link?.player.name);
     link.trouble = () => {}; link.msgs.take = link.bytes.take = () => true;       // no throwing out: every message must be survived
     for (let i = 0; i < 8000; i++) {
       if (i % 4) { const m = { t: names[rnd(names.length)] }; for (const k of ['l', 'e', 'i', 'x', 'y', 'z', 's', 'k', 'h', 'a', 'm', 'id', 'd', 'why', 'p', 'prof', 'open', 'c', 'v', 'room', 'seat', 'clock']) if (rnd(2)) m[k] = any(); link.over = false; link.hear(JSON.stringify(m)); }
