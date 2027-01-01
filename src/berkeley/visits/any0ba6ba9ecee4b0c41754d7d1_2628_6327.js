@@ -38,10 +38,17 @@ export function apply(data,frame,key,i,j){
    })
   }
   function draw(b,kit){
-   const {base,eave:top}=b,{tri,ground}=kit
+   const {base,eave:top}=b,{tri,ground,glassSheet}=kit
    const roof=ring.map(([x,z])=>[x,top,z])
    const stone=booth?'#958b78':'#d3c8b5',cap=booth?'#c4bdae':'#65635c',metal='#413d36'
    for(const m of [1,2])tri(roof[0],roof[m+1],roof[m],booth?'#888d91':'#726966')
+   if(booth){
+    const floor=ring.map(([x,z])=>[x,ground(x,z)+.012,z])
+    for(const m of [1,2]){
+     tri(floor[0],floor[m+1],floor[m],'#ad9e89')
+     tri(roof[0],roof[m],roof[m+1],'#d3caba')
+    }
+   }
    edges.forEach(({x,z,L,dx,dz},n)=>{
     const {band,p}=surface(x,z,dx,dz,kit)
     const grade=u=>ground(x+dx*u,z+dz*u)
@@ -72,16 +79,25 @@ export function apply(data,frame,key,i,j){
       tri(a,c,r,tint)
       tri(a,r,s,tint)
      }
-    }else panel(0,L,low,top)
+    }else if(!booth||n!==front)panel(0,L,low,top)
     band(L/2,top+.1,-.045,L+.1,.22,.21,stone)
     band(L/2,top+.23,-.04,L+.16,.07,.31,cap)
     if(n!==front)return
     if(booth){
      for(let m=0;m<4;m++){
-      const u=L*(m+.5)/4,y=grade(u)+1.57
-      band(u,y,.025,1.14,1.25,.095,'#684936')
-      band(u,y,.086,.96,1.07,.04,'#394443')
-      band(u,y+.32,.125,.98,.04,.055,metal)
+      const u=L*(m+.5)/4,y=Math.min(grade(u)+1.57,top-1.04)
+      const left=u-.48,right=u+.48,sill=y-.535,head=y+.535
+      panel(m*L/4,left,low,top)
+      panel(right,(m+1)*L/4,low,top)
+      panel(left,right,low,sill)
+      panel(left,right,head,top)
+      const wood='#684936'
+      for(const side of [-1,1]){
+       band(u+side*.52,y,-.055,.08,1.23,.245,wood)
+       band(u,y+side*.575,-.055,.96,.08,.245,wood)
+      }
+      glassSheet(p(left,sill,-.096),p(right,sill,-.096),head-sill)
+      band(u,y+.32,-.065,.96,.035,.055,metal)
       band(u,y-.62,.2,1.29,.09,.46,cap)
       band(u,y+.72,.14,1.32,.13,.38,'#c6bca5')
      }
