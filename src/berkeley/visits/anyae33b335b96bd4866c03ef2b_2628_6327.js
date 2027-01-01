@@ -39,7 +39,7 @@ export function apply(data,frame,key,i,j){
       (v<.12&&Math.abs(u-divider)<.1&&Math.abs(v+d*.47)>.65)||
       (v< -d+.12&&u>divider-.1)||(Math.abs(v)<.12&&u<divider)
   }
-  function draw(b,{box,tri,ground}){
+  function draw(b,{box,tri,ground,glassSheet}){
     const y=b.base,t=b.eave-y,plaster='#e1d9cb',cream='#f7f0df',slate='#655f55'
     function part(u,v,H,W,L,D,color){
       const [a,k]=point(u,v)
@@ -58,7 +58,10 @@ export function apply(data,frame,key,i,j){
     for(const dir of [-1,1])wall(mid+dir*(span+1.68)/4,-d,(span-1.68)/2,.16)
     part(mid,-d,.49,1.68,.98,.16,plaster)
     part(mid,-d,2.19,1.68,.3,.16,plaster)
-    part(mid,-d,1.51,1.68,1.06,.04,'#46545a')
+    // Recess the clear pane inside the plaster reveal, behind the sash.
+    const sill=u=>{const [a,k]=point(u,-d+.005);return [a,y+.98,k]}
+    glassSheet(sill(mid-.84),sill(mid+.84),1.06)
+    part(0,0,t-.045,2*w,.09,2*d,'#e9e3d7')
     for(const u of [-.84,0,.84])part(mid+u,-d-.05,1.51,.07,1.12,.12,cream)
     for(const H of [.97,1.61,2.05])part(mid,-d-.06,H,1.82,.065,.15,cream)
     for(let k=0;k<5;k++)part(-w-.09,-d+.66,2.12+k*.084,.06,.046,.68,slate)
