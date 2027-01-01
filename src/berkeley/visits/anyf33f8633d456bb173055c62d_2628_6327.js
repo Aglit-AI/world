@@ -10,7 +10,7 @@ const sites=[
  [473598436,6.35,'#918d82',[[2.4,1.4],[13.1,-.5],[14.5,7],[8.6,8],[8.9,9.8],[5.1,10.5],[4.8,8.7],[3.7,8.9]]],
  [473598555,6.6,'#d5c4a5',[[13.3,-6.5],[25.1,-8.3],[25.8,-4.1],[28.1,-4.4],[29.7,6],[17.9,7.8],[16.7,-.1],[14.4,.3]]]
 ]
-const wood='#644b39',cream='#eee3cb',slate='#494846',glass='#506371'
+const wood='#644b39',cream='#eee3cb',slate='#494846'
 function edges(ring){
  return ring.map(([x,z],i)=>{
   const [a,b]=ring[(i+1)%ring.length],l=Math.hypot(a-x,b-z),dx=(a-x)/l,dz=(b-z)/l
@@ -52,7 +52,7 @@ export function apply(data,frame,key,i,j){
    return walls.some(e=>e.u(x,z)>-.08&&e.u(x,z)<e.l+.08&&Math.abs(e.d(x,z)+.09)<.17)
   }
   function draw(b,kit){
-   const {ground,tri,quad}=kit,{base,eave}=b
+   const {ground,tri,quad,glassSheet}=kit,{base,eave}=b
    const {p,band}=surface(front.x,front.z,front.dx,front.dz,kit)
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)}
    const g=grade(door,0),trim=corner?wood:cream
@@ -77,43 +77,75 @@ export function apply(data,frame,key,i,j){
     spans.sort((l,r)=>r(mid)-l(mid))
     for(let m=1;m<spans.length;m+=2){
      const f=spans[m-1],r=spans[m]
+     // Slabs follow the same concave footprint spans as the roof.
+     for(const y of [g+.32,eave-3.05,...(corner?[eave-5.94]:[]),eave-.06]){
+      const A=p(a,y,f(a)),B=p(a,y,r(a)),C=p(c,y,r(c)),D=p(c,y,f(c))
+      quad(A,B,C,D,'#ab9071')
+      quad(D,C,B,A,cream)
+     }
      quad(roof(a,f(a)),roof(a,r(a)),roof(c,r(c)),roof(c,f(c)),slate)
     }
    }
+   // The reveal, cut and pane share the same clear span. No backing sheet.
+   function pane({band:B,p:point},u,y,w,h,paint,paired=false){
+    const a=u-w/2,c=u+w/2,sill=y-h/2
+    glassSheet(point(a,sill,-.1),point(c,sill,-.1),h)
+    for(const v of [a,c])B(v,y,-.055,.075,h+.12,.19,paint)
+    for(const v of [sill,y+h/2])B(u,v,-.045,w+.12,.08,.21,paint)
+    B(u,y,-.065,w,.048,.07,paint)
+    if(paired)B(u,y,-.055,.075,h,.11,paint)
+    B(u,sill-.05,.04,w+.22,.085,.24,paint)
+   }
    walls.forEach(({x,z,dx,dz,l},n)=>{
-    const {band:B}=surface(x,z,dx,dz,kit)
+    const face=surface(x,z,dx,dz,kit),{band:B}=face
     const low=Math.min(base,ground(x,z),ground(x+l*dx,z+l*dz))-.48
-    const wall=(a,c,y)=>B((a+c)/2,(eave+y)/2,-.1,c-a,eave-y,.2,color)
-    if(n)wall(0,l,low)
-    else{wall(0,door-.8,low);wall(door+.8,l,low);wall(door-.8,door+.8,g+2.55)}
+    const holes=[]
+    function cut(u,w,bottom,top){holes.push([u-w/2,u+w/2,bottom,top])}
+    if(!n){
+     cut(door,1.6,low,g+2.55)
+     if(!corner&&!twin)cut(2.485,2.97,g+.32,g+2.93)
+    }
     B(l/2,eave-.06,.05,l+.14,.17,.24,trim)
     B(.05,(low+eave)/2,.025,.13,eave-low,.09,trim)
-    if(!corner&&l>2)for(let y=base+.3;y<eave-.17;y+=.24){
-     if(n||y>g+2.56)B(l/2,y,.013,l,.023,.024,twin?'#77756e':'#b3a488')
-     else for(const [a,c] of [[0,door-.8],[door+.8,l]])B((a+c)/2,y,.013,c-a,.023,.024,'#998e80')
-    }
     const count=n?Math.floor(l/3):2
     for(let m=0;m<count;m++){
      const u=n?l*(m+.5)/count:W*(m?.79:.21)
      if(!n&&corner)B(u,g+1.12,.04,W*.32,2.24,.12,wood)
      for(let f=0;f<2;f++){
-      if(!n&&!f&&(corner||Math.abs(u-door)<1.75))continue
+      if(!n&&f===1&&(Math.abs(u-door)<1.75||(!corner&&!twin&&m===0)))continue
       const y=eave-1.62-f*2.85
       if(y<low+1)continue
       const w=n?1.06:twin?1.96:1.32
-      B(u,y,.055,w+.18,1.72,.11,trim)
-      B(u,y,.12,w,1.54,.045,glass)
-      B(u,y,.15,w,.055,.055,trim)
-      if(twin)B(u,y,.15,.062,1.55,.06,cream)
-      B(u,y-.87,.13,w+.3,.085,.28,trim)
+      cut(u,w,y-.77,y+.77)
+      pane(face,u,y,w,1.54,trim,twin&&!n)
       if(corner&&!n&&!f)B(u,y+.93,.21,w+.32,.09,.49,slate)
      }
+    }
+    const levels=[...new Set([low,eave,...holes.flatMap(h=>h.slice(2))])].sort((a,b)=>a-b)
+    holes.sort((a,b)=>a[0]-b[0])
+    for(let k=1;k<levels.length;k++){
+     const y=levels[k-1],top=levels[k]
+     function panel(a,c){
+      if(c-a<.001)return
+      B((a+c)/2,(top+y)/2,-.1,c-a,top-y,.2,color)
+      if(!corner&&l>2)for(let h=base+.3;h<eave-.17;h+=.24)
+       if(h>=y&&h<top)B((a+c)/2,h,.013,c-a,.023,.024,twin?'#77756e':'#b3a488')
+     }
+     let start=0
+     for(const [a,c,sill,head] of holes)if(head>y&&sill<top){
+      panel(start,a)
+      start=Math.max(start,c)
+     }
+     panel(start,l)
     }
    })
    for(const s of [-1,1])band(door+s*.8,g+1.28,-.41,.13,2.57,.82,wood)
    band(door,g+2.54,-.4,1.6,.12,.8,cream)
-   band(door,g+1.29,-.88,1.64,2.59,.13,wood)
-   band(door,g+1.66,-.8,.87,1.04,.04,glass)
+   // Fixed glazed leaf at the back of the existing entrance recess.
+   for(const s of [-1,1])band(door+s*.6275,g+1.29,-.88,.385,2.59,.13,wood)
+   band(door,g+.57,-.88,.87,1.14,.13,wood)
+   band(door,g+2.38,-.88,.87,.4,.13,wood)
+   glassSheet(p(door-.435,g+1.14,-.88),p(door+.435,g+1.14,-.88),1.04)
    const left=twin?.24:door-1.36,right=twin?W-.24:door+1.36
    band((left+right)/2,g+2.84,.94,right-left,.2,2.1,slate)
    for(const u of [left+.12,right-.12,...(twin?[door-1.13,door+1.13]:[])]){
@@ -126,10 +158,13 @@ export function apply(data,frame,key,i,j){
     // Chamfered ground-floor bay facing Channing.
     for(const [a,d,c,f] of [[1,.01,1.62,.6],[1.62,.6,3.35,.6],[3.35,.6,3.97,.01]]){
      const L=Math.hypot(c-a,f-d),[x,,z]=p(a,0,d),[X,,Z]=p(c,0,f)
-     const {band:B}=surface(x,z,(X-x)/L,(Z-z)/L,kit)
-     B(L/2,g+1.44,0,L,3,.13,color)
-     B(L/2,g+1.69,.08,L-.12,1.79,.09,wood)
-     B(L/2,g+1.69,.14,L-.23,1.66,.04,glass)
+     const face=surface(x,z,(X-x)/L,(Z-z)/L,kit),{band:B}=face
+     const w=L-.22
+     B(L/2,g+.4,-.1,L,.8,.2,color)
+     B(L/2,g+2.73,-.1,L,.54,.2,color)
+     for(const u of [.055,L-.055])B(u,g+1.63,-.1,.11,1.66,.2,color)
+     pane(face,L/2,g+1.63,w,1.66,wood)
+     quad(p(a,g+.32,d),p(a,g+.32,0),p(c,g+.32,0),p(c,g+.32,f),wood)
      B(L/2,g+2.96,.06,L+.08,.13,.28,slate)
      quad(p(a,g+3,d),p(a,g+3,0),p(c,g+3,0),p(c,g+3,f),slate)
     }
