@@ -1,11 +1,12 @@
 // Carleton St. OSM contributors, Maps aerial and Jan 2018 Street View facing south.
 // Heights, rear openings, porch depth, grade transitions and planting inferred.
-// 819915739 (2320) screened by canopy: retain fallback. Preserve district street trees.
+// 2320: Street View @37.86202,-122.26153 heading 164. Preserve district street trees.
 import {installed,replaceDefault} from '../outline.js';
 const row=[
  [819914773,7.5,[[3072,3063],[3096,3060],[3101,3091],[3084,3093],[3083,3086],[3076,3087]],'#653f37',.8],
  [819915709,7.1,[[3101,3058],[3119,3056],[3124,3090],[3106,3093]],'#baceda',.34],
- [819915241,6.9,[[3137,3054],[3160,3050],[3166,3085],[3143,3089]],'#634437',.32]
+ [819915241,6.9,[[3137,3054],[3160,3050],[3166,3085],[3143,3089]],'#634437',.32],
+ [819915739,3.28,[[3042,3069],[3062,3066],[3066,3097],[3046,3100]],'#e4cbb6',.49]
 ];
 export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6327)return;
@@ -25,9 +26,10 @@ export function apply(data,frame,key,i,j){
   const [[X,Z],[a,b]]=ring,W=Math.hypot(a-X,b-Z),c=(a-X)/W,s=(b-Z)/W;
   const local=([x,z])=>[(x-X)*c+(z-Z)*s,(z-Z)*c-(x-X)*s];
   const D=local(ring[2])[1],cut=kind?0:local(ring[4])[0],short=kind?D:local(ring[5])[1];
-  const door=W*f,blue=kind===1,porch=blue?1.58:1.22;
+  const tudor=kind===3,door=W*f,blue=kind===1,porch=blue?1.58:1.22;
   function blockedAt(x,z){
    const [u,d]=local([x,z]),r=u-door;
+   if(tudor&&d<-.12)return d>-.86&&u>W*.55&&u<W;
    if(d<-.12)return Math.abs(Math.abs(r)-porch)<.13&&Math.abs(d+1.45)<.14;
    if(d<1.25&&Math.abs(r)<.5)return false;
    if(Math.abs(r+.57)<.07&&d<1.05)return true;
@@ -41,6 +43,66 @@ export function apply(data,frame,key,i,j){
    const side=(x,l,r)=>B(x,(H-.65)/2,(l+r)/2,.16,H+.65,r-l,wall);
    side(0,0,short);side(W,0,D);panel(cut,W,D);
    if(cut){side(cut,short,D);panel(0,cut,short)}
+   if(tudor){
+    // Viewed from the north, the projecting east gable appears on the left.
+    const oak='#493b33',tile='#504341',stone='#a88469',r=.61,spring=2.03;
+    panel(0,door-r,0);panel(door+r,W,0);
+    const arch=(angle,radius,z)=>p(door+radius*Math.cos(angle),spring+radius*Math.sin(angle),z);
+    for(let n=0;n<16;n++){
+     const t=n*Math.PI/16,u=(n+1)*Math.PI/16;
+     quad(arch(t,r,0),arch(u,r,0),p(door+r*Math.cos(u),H,0),p(door+r*Math.cos(t),H,0),wall);
+     quad(arch(t,r,-.11),arch(u,r,-.11),arch(u,r+.15,-.11),arch(t,r+.15,-.11),n%2?stone:'#b0947c');
+     quad(arch(t,r,-.11),arch(u,r,-.11),arch(u,r,.43),arch(t,r,.43),oak);
+    }
+    for(const k of [-1,1]){
+     B(door+k*(r+.08),spring/2,.12,.16,spring,.64,stone);
+     B(door+k*.65,.12,-.34,.14,.24,.54,stone);
+    }
+    B(door-.56,1.32,.55,.08,2.45,1.05,oak);
+    const start=W*.59,mid=(start+W)/2,peak=H+2.35;
+    panel(start,W,-.84);side(start,-.84,0);side(W,-.84,0);
+    tri(p(start,H,-.84),p(W,H,-.84),p(mid,peak,-.84),wall);
+    for(const x of [start-.19,W+.19]){
+     quad(p(x,H-.12,-1.1),p(mid,peak+.13,-1.1),p(mid,peak+.13,3.92),p(x,H-.12,3.92),tile);
+     quad(p(x,H-.12,-1.11),p(mid,peak+.13,-1.11),p(mid,peak-.06,-1.11),p(x,H-.31,-1.11),oak);
+    }
+    for(const x of [start+.08,mid-.93,mid+.93,W-.08]){
+     const high=peak-2.35*Math.abs(x-mid)/(mid-start);
+     B(x,high/2,-.96,.12,high,.08,oak);
+    }
+    for(const y of [.63,2.73,H])B(mid,y,-.96,W-start,.115,.08,oak);
+    B(mid,4.45,-.96,.42,.79,.09,oak);
+    for(const [x,z] of [[mid,-.84],[W*.228,0]]){
+     windowAt(x,1.87,z,1.75);
+     for(const k of [-1,1])B(x+k*.43,1.87,z-.25,.055,1.56,.055,oak);
+    }
+    for(const z of [-.18,D+.22])
+     quad(p(-.24,H,z),p(W+.24,H,z),p(W+.24,H+1.95,3.7),p(-.24,H+1.95,3.7),tile);
+    for(const x of [0,W]){
+     tri(p(x,H,0),p(x,H,D),p(x,H+1.95,3.7),wall);
+     for(let n=1;n<=3;n++){
+      const k=x?1:-1;
+      B(x+k*.11,1.82,n*D/4,.14,1.65,1.38,oak);
+      B(x+k*.2,1.82,n*D/4,.06,1.45,1.18,'#52636b');
+     }
+    }
+    for(const x of [W*.24,W*.7])windowAt(x,1.82,D);
+    B(W*.56,4.8,3.4,.48,2.14,.56,stone);
+    B(W*.56,5.9,3.4,.59,.12,.68,oak);
+    const terrain=(x,d)=>{const [u,,v]=p(x,0,d);return ground(u,v)-build.base};
+    B(door,.07,-.32,1.35,.23,.68,'#978a7c');
+    for(let n=0;n<11;n++){
+     const d=-.95-n*.57,x=door-.52*Math.sin(n*.31);
+     B(x,terrain(x,d)+.015,d,1.14,.064,.58,'#bcb1a5');
+     B(1.46,terrain(1.46,d)+.01,d,2.84,.05,.59,'#857d75');
+     const u=W-.83-.26*Math.sin(n),y=terrain(u,d);
+     for(let m=0;m<11;m++){
+      const t=m*2.4;
+      tri(p(u-.15,y,d),p(u+.78*Math.cos(t),y+.48+.37*Math.sin(m),d+.62*Math.sin(t)),p(u+.16,y,d+.13),m%2?'#65753e':'#899049');
+     }
+    }
+    return;
+   }
    panel(0,door-.72,0);panel(door+.72,W,0);panel(door-.72,door+.72,0,3.35);
    B(door-.58,2.15,.53,.09,2.3,1.06,'#69362a');
    for(const k of [-1,1]){
