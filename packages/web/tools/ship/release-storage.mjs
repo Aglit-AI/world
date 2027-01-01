@@ -2,8 +2,8 @@
 // blob, or the already extracted file, before sharing any storage.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { constants, copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { lstatSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clientAssets } from '../client-assets.mjs';
 const [mode,rev,to,other] = process.argv.slice(2);
@@ -11,31 +11,35 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url));
 if (!/^[a-f0-9]{40}$/.test(rev)) throw Error('Missing release revision');
 if (mode === 'source') {
   const list = execFileSync('git',['-C',root,'ls-tree','-rz',rev,'--','packages/web/assets'], {maxBuffer:32*1024*1024}).toString();
+  const base = join(to,'packages/web/assets');
+  execFileSync('/bin/cp',['-cR',join(root,'packages/web/assets'),base]);
+  const seen = new Set();
   for (const row of list.split('\0').filter(Boolean)) {
     const match = /^100644 blob ([0-9a-f]{40})\t(packages\/web\/assets\/.+)$/.exec(row);
     if (!match) throw Error('Unexpected asset record');
     const [,id,name] = match, src = join(root,name), dst = join(to,name);
     if (!lstatSync(src).isFile() || !resolve(dst).startsWith(resolve(to)+'/')) throw Error(name);
-    mkdirSync(dirname(dst),{recursive:true});
-    copyFileSync(src,dst,constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL);
+    if (!lstatSync(dst).isFile()) throw Error(name);
+    seen.add(dst.normalize('NFC'));
     const body = readFileSync(dst);
     if (createHash('sha1').update('blob '+body.length+'\0').update(body).digest('hex') !== id)
       throw Error('Asset differs from commit: '+name);
   }
+  for (const file of readdirSync(base,{recursive:true})) {
+    const path = join(base,file);
+    if (!lstatSync(path).isDirectory() && !seen.has(path.normalize('NFC'))) throw Error('Untracked asset: '+file);
+  }
 } else if (mode === 'share') {
   const base=join(to,'assets');
-  for (const name of readdirSync(base,{recursive:true})) {
-    const dst=join(base,name),src=join(other,'assets',name),st=lstatSync(dst);
-    if (!st.isFile() || st.size<16384 || !lstatSync(src,{throwIfNoEntry:false})?.isFile()) continue;
-    const original=readFileSync(dst);
-    if (!readFileSync(src).equals(original)) continue;
-    const tmp=dst+'.apfs-'+process.pid;
-    copyFileSync(src,tmp,constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL);
-    try {
-      if (!readFileSync(tmp).equals(original)) throw Error('Asset changed: '+name);
-      renameSync(tmp,dst);
-    } finally {rmSync(tmp,{force:true});}
-  }
+  const copies = join(to,'clone-'+process.pid);
+  execFileSync('/bin/cp',['-cR',join(other,'assets'),copies]);
+  try {
+    for (const name of readdirSync(base,{recursive:true})) {
+      const dst=join(base,name),src=join(copies,name),st=lstatSync(dst);
+      if (!st.isFile() || st.size<16384 || !lstatSync(src,{throwIfNoEntry:false})?.isFile()) continue;
+      if (readFileSync(src).equals(readFileSync(dst))) renameSync(src,dst);
+    }
+  } finally {rmSync(copies,{recursive:true,force:true});}
 } else if (mode === 'previous') {
   const meta=JSON.parse(readFileSync(join(to,'server/hosted.json'),'utf8'));
   const {prefix}=await clientAssets(to);

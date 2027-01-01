@@ -306,9 +306,12 @@ package)
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
   if [ "$PUBLIC" = 1 ]; then
-    node "$scratch/src/packages/web/tools/pack-cdn.mjs" "$scratch/cdn" "$scratch/out"
+    WORLD_SHIP_SCRATCH_LINKS=1 node "$scratch/src/packages/web/tools/pack-cdn.mjs" "$scratch/cdn" "$scratch/out"
   fi
   rm -rf -- "$scratch/cdn"
+  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d /Library/Aglitica/production/releases/current/assets ]; then
+    node "$root/tools/ship/release-storage.mjs" share "$commit" "$scratch/out" /Library/Aglitica/production/releases/current
+  fi
   ( cd "$scratch" && COPYFILE_DISABLE=1 tar -czf package.tar out )
   mv "$scratch/package.tar" "$work/package.tar"
   sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
