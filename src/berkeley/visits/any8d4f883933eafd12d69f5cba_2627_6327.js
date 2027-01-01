@@ -35,7 +35,7 @@ export function apply(data,frame,key,i,j){
       if(a<0||a>L||b<0||b>W||(a>end&&b>tail))return false
       return a>.78||Math.abs(b-door)>.68
     }
-    function draw(b,{box,tri,quad,ground}){
+    function draw(b,{box,tri,quad,ground,glassSheet}){
       const base=b.base,H=b.eave-base,plinth=blue?1.72:1.1,trim='#f1e7d2'
       const p=(a,t,y)=>[c*(a+u)+s*(v+t),base+y,c*(t+v)-s*(a+u)]
       function part(a,t,y,l,w,d,color){
@@ -43,48 +43,75 @@ export function apply(data,frame,key,i,j){
         box(x,Y,z,l,d,w,yaw,color)
       }
       const brick=blue?'#a36250':'#82766c'
-      function shell(a,l,w,h){
-        part(a+l/2,w/2,plinth/2-.48,l,w,plinth+.96,brick)
-        part(a+l/2,w/2,(plinth+h)/2,l,w,h-plinth,paint)
-        part(a+l/2,w/2,h-.13,l+.38,w+.39,.27,trim)
+      // Inside and outside faces terminate at the same jambs.
+      function wall(side,line,start,stop,low,high,openings){
+        const point=(t,y)=>side?p(t,line,y):p(line,t,y)
+        function slab(a,b,y,z,color=paint,d=.19){
+          if(b-a<.001||z-y<.001)return
+          const t=(a+b)/2
+          part(side?t:line,side?line:t,(y+z)/2,side?b-a:d,side?d:b-a,z-y,color)
+        }
+        let cursor=start
+        for(const [t,w,sill,head,skip] of openings){
+          const l=t-w/2,r=t+w/2
+          slab(cursor,l,low,high)
+          slab(l,r,low,sill)
+          slab(l,r,head,high)
+          cursor=r
+          if(skip)continue
+          glassSheet(point(l,sill),point(r,sill),head-sill)
+          for(const j of [l,r])slab(j-.065,j+.065,sill,head,trim,.26)
+          for(const y of [sill,head])slab(l-.12,r+.12,y-.07,y+.07,trim,.32)
+          slab(l,r,sill+.91,sill+.97,trim,.09)
+          slab(t-.023,t+.023,sill,head,trim,.075)
+        }
+        slab(cursor,stop,low,high)
       }
-      shell(.8,end-.8,W,H)
-      if(blue){
-        shell(end,L-end,tail,H-3)
-        part((end+L)/2,tail/2,H-3,L-end+.28,tail+.28,.23,roof)
+      const floor=(a,l,w,y)=>part(a+l/2,w/2,y-.08,l,w,.16,'#b89c80')
+      floor(0,end,W,plinth)
+      floor(0,end,W,H)
+      part(end/2,W/2,H-.08,end+.49,W+.49,.18,trim)
+      for(const t of [.08,W-.08])part(end/2,t,(plinth-1)/2,end,.19,plinth+1,brick)
+      for(const a of [.08,end-.08])part(a,W/2,(plinth-1)/2,.19,W,plinth+1,brick)
+      const upper=plinth+3.07,bay=W-2.04
+      const win=(t,y,w=1.28)=>[t,w,y+.66,y+2.39]
+      for(const y of blue?[plinth,upper]:[plinth]){
+        const top=blue&&y===plinth?upper:H
+        const front=[win(1.32,y)]
+        if(y===plinth)front.push([door,1.4,y,y+2.35,true])
+        if(blue&&y===plinth){
+          front.push([bay,2.6,y,y+2.84,true])
+          wall(false,-.78,bay-1.3,bay+1.3,y,y+2.84,[win(bay,y,1.6)])
+          for(const t of [bay-1.3,bay+1.3])wall(true,t,-.78,.09,y,y+2.84,[win(-.36,y,.53)])
+          for(const h of [y,y+2.84])part(-.4,bay,h,.99,2.86,.16,trim)
+        }else front.push(win(bay,y))
+        wall(false,.08,0,W,y,top,front)
+        const side=[]
+        for(let a=2.1;a<end-1;a+=3.38)side.push(win(a,y))
+        for(const t of [.08,W-.08])wall(true,t,0,end,y,top,side)
+        if(blue&&y===plinth){
+          floor(end,L-end,tail,y)
+          floor(end,L-end,tail,upper)
+          for(const t of [.08,tail-.08]){
+            wall(true,t,end,L,y,upper,[win(end+2.6,y)])
+            part((end+L)/2,t,(y-1)/2,L-end,.18,y+1,brick)
+          }
+          wall(false,end,tail,W,y,upper,[])
+          wall(false,L-.08,0,tail,y,upper,[win(1.65,y),win(tail-1.6,y)])
+          part(L-.08,tail/2,(y-1)/2,.18,tail,y+1,brick)
+          part((end+L)/2,tail/2,upper,L-end+.24,tail+.24,.17,roof)
+        }else wall(false,end-.08,0,W,y,top,[win(1.8,y),win(W-1.8,y)])
       }
-      part(.4,W/2,plinth/2-.48,.8,W,plinth+.96,brick)
-      for(const [lo,hi] of [[0,door-.7],[door+.7,W]])
-        part(.4,(lo+hi)/2,(H+plinth)/2,.8,hi-lo,H-plinth,paint)
-      part(.4,door,(H+plinth+2.35)/2,.8,1.4,H-plinth-2.35,paint)
+      if(blue)floor(0,end,W,upper)
+      for(const t of [door-.73,door+.73])part(.37,t,plinth+1.19,.88,.14,2.38,trim)
+      part(.38,door,plinth+2.36,.88,1.5,.14,trim)
       part(.776,door,plinth+1.16,.055,1.38,2.32,blue?'#90203a':'#50382f')
-      for(const t of [door-.73,door+.73])part(-.08,t,plinth+1.2,.21,.15,2.4,trim)
       part(-.5,door,plinth+2.49,1.65,2.24,.2,trim)
       for(let y=plinth+.2;y<H-.3;y+=.235){
-        part(end/2,-.012,y,end,.028,.025,trim)
-        part(end/2,W+.012,y,end,.028,.025,trim)
-        if(y>plinth+2.4)part(-.016,W/2,y,.034,W,.027,trim)
-      }
-      function sash(a,t,y,side=0){
-        const pane=(off,w,h,col,Y=y)=>part(a+(side?0:off),t+(side?off:0),Y,side?w:.075,side?.075:w,h,col)
-        pane(0,1.46,1.95,trim)
-        pane(.055,1.19,1.68,'#394e61')
-        pane(.11,1.23,.075,trim,y+.16)
-        pane(.115,.055,1.7,trim)
-        pane(.114,1.53,.12,trim,y-.94)
-      }
-      const levels=blue?[plinth+1.5,plinth+4.62]:[plinth+1.48]
-      for(const y of levels){
-        for(const t of [1.43,W-1.92]){
-          const bay=blue&&t>4&&y<4
-          if(bay)part(-.36,t,y-.12,.75,2.56,2.92,paint)
-          sash(bay?-.84:-.13,t,y)
-          if(t<tail-.7&&(!blue||y<4))sash(L+.04,t,y)
-        }
-        for(let a=2.3;a<end-1;a+=3.38){
-          sash(a,-.15,y,1)
-          sash(a,W+.05,y,1)
-        }
+        const r=y-(blue&&y>=upper?upper:plinth)
+        if(r>.59&&r<2.47)continue
+        for(const t of [-.023,W+.023])part(end/2,t,y,end,.025,.024,trim)
+        if(r>2.5&&(!blue||y>upper))part(-.025,W/2,y,.026,W,.026,trim)
       }
       const A=p(-.34,-.33,H),B=p(L>end?end+.33:L+.33,-.33,H),
             C=p(end+.33,W+.33,H),D=p(-.34,W+.33,H)
@@ -92,10 +119,14 @@ export function apply(data,frame,key,i,j){
       const R=p(hip,W/2,H+rise),S=p(end-hip,W/2,H+rise)
       quad(A,R,S,B,roof)
       quad(D,C,S,R,roof)
-      tri(A,D,R,north?paint:roof)
+      if(!north)tri(A,D,R,roof)
       tri(B,S,C,north?paint:roof)
       if(north){
-        sash(-.22,W/2,H+1.42)
+        const mid=W/2,q=(t,y)=>p(0,t,H+y)
+        wall(false,0,mid-1.45,mid+1.45,H,H+3.16,[win(mid,H,1.06)])
+        tri(A,q(mid-1.45,0),q(mid-1.45,3.16),paint)
+        tri(D,q(mid+1.45,3.16),q(mid+1.45,0),paint)
+        tri(q(mid-1.45,3.16),q(mid+1.45,3.16),R,paint)
         for(let k=0;k<24;k++)for(const sign of [-1,1])
           part(-.23,W/2+sign*(W/2+.28)*(1-k/24),H+rise*k/24,.26,.29,.3,trim)
       }
