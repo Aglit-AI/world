@@ -45,7 +45,7 @@ async function deliver(input,env){
     if(Number.isSafeInteger(row.engagement)&&row.engagement>0&&row.engagement<=86400000)
       body.events[0].params.engagement_time_msec=row.engagement;
     const result=await fetch('https://www.google-analytics.com/mp/collect?measurement_id=G-C9YZ8Y8MJP&api_secret='+encodeURIComponent(env.WORLD_CITY_SECRET),
-      {method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(4000)});
+      {method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(4000)});
     if(!result.ok)throw new Error("City report failed");
     recent.set(client,visit);accepted=true;
   }
