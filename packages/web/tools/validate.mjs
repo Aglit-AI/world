@@ -47,9 +47,29 @@ for (const id in D.NPCS) { const n = D.NPCS[id]; for (const t of n.talk) if (!D.
   if (!bodied.size) E('anime bodies: could not read FOLK in src/worlds/dwamptopia/settlements/villagers.js');
   for (const [id, where] of named) if (!bodied.has(id)) E('npc ' + id + ' (' + where + ') has no anime body: add FOLK.' + id + ' in src/worlds/dwamptopia/settlements/villagers.js or registerVillager(\'' + id + '\', …)'); }
 // quests
+// Earth residents and their dialogues are registered only while in range.
+// Build the same local dialogue graph without spawning visitors in Dwamptopia.
+const { fieldTeam, fieldTalk } = await import('../src/worlds/earth/districts/tiputiniCrew.js');
+const visitors = new Map(), offers = Object.create(null);
+for (const person of fieldTeam) {
+  const { id, field, name, east, south } = person;
+  if (!id || !name || !Number.isFinite(east) || !Number.isFinite(south) ||
+      D.NPCS[id] || visitors.has(id)) E('invalid field visitor ' + id);
+  const def = { id, routine: {}, talk: [{ when: null, dialogue: id }] };
+  fieldTalk(def, field, offers);
+  visitors.set(id, def);
+}
+for (const [id, q] of Object.entries(D.QUESTS)) {
+  if (!visitors.has(q.giver)) continue;
+  const offer = offers[q.offer];
+  if (!offer?.lines.some(([speaker, line]) => speaker === q.giver && line) ||
+      !visitors.get(q.giver).talk.some(t => t.dialogue === q.offer) ||
+      !offer.choices?.some(c => c.actions?.some(([action, target]) => action === 'startQuest' && target === id)))
+    E('unreachable field quest ' + id);
+}
 const usedDialogues = new Set();
 for (const id of D.QUEST_ORDER) if (!D.QUESTS[id]) E('QUEST_ORDER ' + id);
-for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.next]) E('quest next ' + id); if (q.type === 'main' && id !== 'mq1' && !Object.values(D.QUESTS).some((o) => o.next === id)) E('main quest unreachable ' + id); if (!D.QUEST_ORDER.includes(id)) E('quest not in order ' + id); if (!D.NPCS[q.giver]) E('quest giver ' + id); if (q.type === 'side' && !q.byItself && !D.DIALOGUES[q.offer]) E('quest offer ' + id); if (q.offer) usedDialogues.add(q.offer);
+for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.next]) E('quest next ' + id); if (q.type === 'main' && id !== 'mq1' && !Object.values(D.QUESTS).some((o) => o.next === id)) E('main quest unreachable ' + id); if (!D.QUEST_ORDER.includes(id)) E('quest not in order ' + id); if (!D.NPCS[q.giver] && !visitors.has(q.giver)) E('quest giver ' + id); if (q.type === 'side' && !q.byItself && !D.DIALOGUES[q.offer] && !(visitors.has(q.giver) && offers[q.offer])) E('quest offer ' + id); if (q.offer) usedDialogues.add(q.offer);
   for (const [r] of q.rewards.items || []) if (!refOk(r)) E('quest reward ' + id + ' ' + r);
   q.steps.forEach((s, si) => { if (s.say) { if (!D.DIALOGUES[s.say]) E('quest say ' + id); usedDialogues.add(s.say); } checkActions('quest ' + id + ' step ' + si, s.onComplete);
     for (const o of s.objectives) { const w = 'quest ' + id + ' step ' + si + ' ' + o.type;
