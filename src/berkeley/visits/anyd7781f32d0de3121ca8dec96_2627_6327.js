@@ -6,7 +6,7 @@ import {surface} from '../../worlds/earth/regions/us/berkeley/campusMasonry.js';
 export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6327)return;
  for(const [way,floors,points] of [
-  [819915469,4,[[3988,2879],[3990,2905],[3937,2909],[3935,2883]]],
+  [819915469,3,[[3988,2879],[3990,2905],[3937,2909],[3935,2883]]],
   [819915687,1,[[3919,2851],[3920,2875],[3903,2876],[3901,2852]]]
  ]){
   const matches=[];
@@ -34,7 +34,7 @@ export function apply(data,frame,key,i,j){
     if(k)return Math.abs(d)<.13;
     const r=Math.abs(u-m);
     return Math.abs(d)<.13&&r>g||d<0&&d>-1.55&&Math.abs(r-g)<.11||
-      Math.abs(d+1.5)<.1&&r>.85&&r<g||main&&d>.3&&d<5&&Math.abs(r-1.13)<.08;
+      Math.abs(d+1.5)<.1&&r>.85&&r<g||main&&Math.hypot(r-3.15,d-3.1)<.18;
    });
   }
   function draw(b,kit){
@@ -80,17 +80,53 @@ export function apply(data,frame,key,i,j){
    }
    for(const d of [.17,.6])B(m,t+.28,-D*d,3.4,.56,1.24,'#e4e1dc');
    for(const u of [W*.24,W*.76])for(const d of [.28,.76])B(u,t+.16,-D*d,.46,.32,.46,'#a8a59e');
+   // Raised coping at the outer corners and each side of the central bay.
+   for(const sign of [-1,1]){
+    for(const u of [m+sign*(m-.56),m+sign*(g+.58)]){
+     B(u,t+.5,-.08,1.12,.37,.22,cream);
+     B(u,t+.7,-.08,1.19,.076,.33,trim);
+    }
+    B(m+sign*(m-.25),y+height/2,.095,.09,height,.09,trim);
+    B(m+sign*.85,y+1.14,-1.41,.085,2.32,.11,metal);
+   }
+   B(m,t+.62,-.57,2*g,.11,2.04,'#897254');
+   B(m,y+2.23,-1.41,1.7,.14,.14,metal);
    for(let n=0;n<16;n++){
     const d=.18+n*.35,v=grade(m,d)+.04;
-    B(m,v-.055,d,2.15,.11,.36,'#b7afa0');
-    for(const s of [-1,1])if(d<5){
-     B(m+s*1.13,v+.87,d,.058,.06,.36,metal);
-     if(n%3===0)B(m+s*1.13,v+.43,d,.06,.9,.06,metal);
+    const step=n<3;
+    const top=step?Math.max(v,y-.01-n*.115):v;
+    B(m,top-.21,d,step?2.32:2.15,.42,.36,step?'#996044':'#b7afa0');
+   }
+   // Two front garden trees, sparse foliage as seen in the panorama.
+   for(const sign of [-1,1]){
+    const u=m+sign*3.15,v=grade(u,3.1),H=sign>0?1:.81;
+    function limb(x,h,z,X,Y,Z,r,R){
+     const pt=(a,b,c,w,i)=>p(u+a+w*Math.cos(i),v+b*H,3.1+c+w*Math.sin(i));
+     for(let i=0;i<5;i++){
+      const a=i*1.256637,b=a+1.256637;
+      const l=pt(x,h,z,r,a),q=pt(x,h,z,r,b),k=pt(X,Y,Z,R,a),j=pt(X,Y,Z,R,b);
+      kit.tri(l,k,q,'#675544');kit.tri(q,k,j,'#735f4c');
+     }
+    }
+    limb(0,-.22,0,.03,.38,0,.31,.155);
+    limb(.03,.38,0,0,2,0,.155,.105);
+    for(let i=0;i<7;i++){
+     const a=i*2.4+sign,c=Math.cos(a),s=Math.sin(a),h=1.3+i*.1;
+     limb(0,h,0,c*.76,h+1.43,s*.76,.075,.04);
+     for(let j=-1;j<=1;j++){
+      const X=Math.cos(a+j*.49)*(j?1.85:1.1),Z=Math.sin(a+j*.49)*(j?1.85:1.1),Y=h+3.18+.63*Math.sin(i+j);
+      limb(c*.76,h+1.43,s*.76,X,Y,Z,.04,.012);
+      for(let k=0;k<5;k++){
+       const t=a+k*2.4,x=X+.5*Math.cos(t),z=Z+.5*Math.sin(t),y=Y+.27+k*.09;
+       limb(X,Y,Z,x,y,z,.014,.004);
+       kit.tri(p(u+x-.19,v+y*H,3.1+z),p(u+x+.17,v+y*H-.12,3.19+z),p(u+x,v+y*H+.24,3.24+z),k%2?'#81904c':'#667246');
+      }
+     }
     }
    }
    for(const s of [-1,1])for(let n=0;n<10;n++){
     const u=m+s*(1.85+n%5*.79),d=1.36+Math.floor(n/5)*2.08,v=grade(u,d);
-    B(u,v-.08,d,.82,.21,2.1,'#806851');
+    B(u,v-.08,d,.82,.21,2.1,'#99583e');
     for(let q=0;q<22;q++){
      const a=q*2.4,x=u+.51*Math.cos(a),z=d+.74*Math.sin(a);
      kit.tri(p(x-.23,v,z),p(x+.22,v,z+.12),p(u,v+.65+.3*Math.cos(q+n),d),['#476038','#63743b','#798547'][q%3]);
