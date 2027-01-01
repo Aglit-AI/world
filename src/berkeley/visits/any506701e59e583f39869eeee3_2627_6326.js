@@ -33,10 +33,19 @@ export function apply(data,frame,key,i,j){
    return walls.some(([a,b,f,e])=>u>a-.1&&u<b+.1&&v>f-.1&&v<e+.1)
   }
   function draw(B,{box,tri,glassSheet,ground,T,parent}){
+   // Reference the street threshold, not the uphill center of the lot.
+   const threshold=ground(...world(apt?2.25:0,0))
    const cream="#f5f1e6",wall=apt?"#d8bea5":"#e3e6e3",metal="#805b48"
    function put(u,v,y,w,d,t,col){
     const [x,z]=world(u,v)
-    box(x,B.base+y+t/2,z,w,t,d,yaw,col)
+    // Extend perimeter footings below the downhill corner.
+    if(y===-1||y===-.5){
+     const bottom=Math.min(y,ground(...world(u-w/2,v-d/2))-threshold-.25,
+      ground(...world(u+w/2,v-d/2))-threshold-.25)
+     t+=y-bottom
+     y=bottom
+    }
+    box(x,threshold+y+t/2,z,w,t,d,yaw,col)
    }
    // Each row shares the same cut lines for casing, reveal and clear pane.
    function row(side,at,inward,start,end,low,high,windows){
@@ -49,7 +58,7 @@ export function apply(data,frame,key,i,j){
     const point=(u,y)=>{
      const plane=at+.045*inward
      const [x,z]=side?world(plane,u):world(u,plane)
-     return [x,B.base+y,z]
+     return [x,threshold+y,z]
     }
     let cursor=start
     for(const [u,w,sill,height] of windows){
@@ -67,14 +76,14 @@ export function apply(data,frame,key,i,j){
     strip(cursor,end,low,high)
    }
    function hip(a,b,f,e,y){
-    const p=(u,v,t)=>{const [x,z]=world(u,v);return [x,B.base+t,z]}
+    const p=(u,v,t)=>{const [x,z]=world(u,v);return [x,threshold+t,z]}
     const A=p(a,f,y),C=p(b,f,y),D=p(b,e,y),E=p(a,e,y)
     const F=p((a+b)/2,f+3,y+1.4),G=p((a+b)/2,e-3,y+1.4)
     for(const face of [[A,C,F],[C,D,F],[D,G,F],[D,E,G],[E,A,G],[A,F,G]])tri(...face,"#706866",true)
    }
    for(const [a,b,f,e] of walls){
     const top=f&&!apt?8.3:H,m=(a+b)/2,n=(f+e)/2
-    put(m,n,-.15,b-a,e-f,.15,"#96897e")
+    if(f)put(m,n,-.15,b-a,e-f,.15,"#96897e")
     const levels=[2.55,...(top>7?[5.55]:[]),top]
     for(let k=0;k<levels.length-1;k++){
      const low=levels[k],high=levels[k+1]
@@ -140,8 +149,9 @@ export function apply(data,frame,key,i,j){
     put(3.85,6,0,.12,1.3,2.45,metal)
     for(let k=0;k<3;k++){
      const u=(k-1)*3
-     put(u,-.06,-.4,2.85,.15,2.98,cream)
-     for(let l=-4;l<=4;l++)put(u+l*.3,-.15,0,.018,.035,2.48,"#bbb9af")
+     const foot=Math.min(-.1,ground(...world(u-1.45,0))-threshold-.08)
+     put(u,-.06,foot,2.85,.15,2.58-foot,cream)
+     for(let l=-4;l<=4;l++)put(u+l*.3,-.15,foot,.018,.035,2.48-foot,"#bbb9af")
      put(u,-.18,.96,.07,.06,.22,metal)
     }
     put(2.6,-.22,3,1.65,.46,.8,wall)
@@ -154,15 +164,22 @@ export function apply(data,frame,key,i,j){
    }
    const drive=apt?2.25:0,w=apt?5.7:9
    for(let k=0;k<12;k++){
-    const v=-.25-k*.5,[x,z]=world(drive,v)
-    const y=ground(x,z)-B.base
-    put(drive,v,y-.08,w,.51,.11,"#bcad97")
+    const v=-.25-k*.5
+    // Grade the paving in both axes so the outer edge meets the slope.
+    const corner=(u,d)=>{
+     const [px,pz]=world(u,d)
+     return [px,ground(px,pz)+.045,pz]
+    }
+    const a=corner(drive-w/2,v-.25),b=corner(drive+w/2,v-.25)
+    const c=corner(drive+w/2,v+.25),d=corner(drive-w/2,v+.25)
+    tri(a,b,c,"#bcad97",true)
+    tri(a,c,d,"#bcad97",true)
     for(const side of [-1,1]){
      const u=drive+side*(w/2+.6)
      if(!apt&&side===1)continue
      const [px,pz]=world(u,v),base=ground(px,pz)
-     put(u,v,base-B.base-.22,1.15,.52,.32,"#836449")
-     put(u-side*.56,v,base-B.base-.2,.11,.54,.5,apt?"#ae785d":cream)
+     put(u,v,base-threshold-.22,1.15,.52,.32,"#836449")
+     put(u-side*.56,v,base-threshold-.2,.11,.54,.5,apt?"#ae785d":cream)
      if(k%2===0){
       const bush=new T.Mesh(new T.DodecahedronGeometry(.68,1),new T.MeshLambertMaterial({color:k%4?"#627435":"#788443"}))
       bush.position.set(px,base+.49,pz);bush.scale.set(.9,1+k*.045,1.13);parent.add(bush)
