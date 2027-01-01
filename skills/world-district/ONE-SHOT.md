@@ -17,11 +17,11 @@ When reachable, dispatch per ANY.md. Each Tier 1 parent creates five distinct ad
 ```
 
 ```tier1
-Tier 1 — Target 5–8 adjacent new shells. Under three verified is partial. Match aerial view to street-level photos or Street View. Recreate visible trees, shrubs, hedges, lawns, beds, planters, fences and paths at reference scale and density. Reconstruct from scratch on bare footprints with replaceDefault per SKILL.md. Supply complete shells and walking collision. Match silhouette, floor count, setbacks, bay spacing, facade materials, glazing, recessed doors, signs and sidewalk grade. Model arches around real openings. Preserve protected work, interiors, collision and access. Trim alone fails. Compare each facade beside its reference at matching angle and scale. Correct major mismatches. Include yards in proof. Report unresolved buildings as partial. Show matched aerial and street comparisons. Check public parking maps and street photos for underground garages, basement entries and pedestrian underpasses. Rebuild visible portals, ramps, retaining walls, gates and signs. Pass locations and evidence into the grouped Tier 0 brief.
+Tier 1 — Target 5–8 adjacent new shells. Under three verified is partial. Match aerial view to street-level photos or Street View. Recreate visible trees, shrubs, hedges, lawns, beds, planters, fences and paths at reference scale and density. Reconstruct from scratch on bare footprints with replaceDefault per SKILL.md. Build hollow shells and walking collision. Use glassSheet in real window openings per GLASS.md. No opaque backing. Prove interior depth through transparent glass. Match silhouette, floor count, setbacks, bay spacing, facade materials, glazing, recessed doors, signs and sidewalk grade. Model arches around real openings. Preserve protected work, interiors, collision and access. Trim alone fails. Compare each facade beside its reference at matching angle and scale. Correct major mismatches. Include yards in proof. Report unresolved buildings as partial. Show matched aerial and street comparisons. Check public parking maps and street photos for underground garages, basement entries and pedestrian underpasses. Rebuild visible portals, ramps, retaining walls, gates and signs. Pass locations and evidence into the grouped Tier 0 brief.
 ```
 
 ```tier0
-Tier 0 — Build internal maps for each adjacent building from floor plans and photos. Map rooms, bathrooms and circulation per floor. Label inferred geometry. Align windows, entrances, stairs, elevators and maps. Include underground parking, basements and shared passages where documented. Check public parking guides, signs and floor plans. Model posted levels, sloped ramps, stalls, columns, clearances and pedestrian exits. Connect stairs and lifts continuously. Preserve closed access. Identify unknown layouts. Walk each accessible floor and back to street level. Attach reference, map and matched Dev proof below grade. Research local close-up photos to match plant and tree species and placement. Ground NPCs and dialogue in local history, lore and daily life.
+Tier 0 — Build internal maps for each adjacent building from floor plans and photos. Map rooms, bathrooms and circulation per floor. Label inferred geometry. Align windows, entrances, stairs, elevators and maps. Preserve transparent glazing and sightlines per GLASS.md. Include underground parking, basements and shared passages where documented. Check public parking guides, signs and floor plans. Model posted levels, sloped ramps, stalls, columns, clearances and pedestrian exits. Connect stairs and lifts continuously. Preserve closed access. Identify unknown layouts. Walk each accessible floor and back to street level. Attach reference, map and matched Dev proof below grade. Research local close-up photos to match plant and tree species and placement. Ground NPCs and dialogue in local history, lore and daily life.
 ```
 
 ```text
@@ -31,8 +31,8 @@ Tier 0 — Build internal maps for each adjacent building from floor plans and p
 ```artist-hints
 research|Attach each sourced reference screenshot using proof.filePath.
 site|Avoid conflicts.
-shell|Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Show the first visible implementation change on Dev with image proof.
-rooms|Align openings and connect documented underground parking, basements and passages.
+shell|Build hollow shells. Cut wall openings. Use glassSheet for transparent glass without backing. Self-register first Dev save per SKILL.md. Show oblique proof through each facade. Propagate.
+rooms|Keep clear glass transparent from both sides. Align openings and connect documented underground parking, basements and passages.
 finish|Drive connected streets and freeway ramps across seams per skills/world-district/ROADS.md. Show route proof.
 map|Score maps.
 walk|Use ?dev=1. Verify street-to-garage routes both ways. Show lower-level proof.

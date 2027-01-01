@@ -8,6 +8,10 @@ Read tools/_local/any/research/EFTO-N.json for the **parent** ticket when availa
 
 For new Tier 1 work, survey 5–8 adjacent eligible primary buildings along a continuous frontage plus nearby alternates. Exclude authored shells, claims, sheds and duplicate parts. Verify the live tile and check parent evidence. A small frontage file may omit most buildings. Use the mapped survey too. Send eligible IDs in preference order through ANY.md. The selector skips claims and possible existing work before reservation. After assignment stay within the reserved IDs. If blocked use the remaining assigned neighbors. Never take someone else's property or invent details to meet a number.
 
+## Transparent glass
+
+Read GLASS.md. Leave Tier 1 hollow. Cut actual openings and use glassSheet for clear glazing. Preserve sightlines when adding Tier 0 rooms. Show oblique Dev views proving depth through windows. Opaque backing fails.
+
 ## Completion
 
 Reconstruct all eligible buildings. Target 5–8 newly visible shells. Below three is partial, including legacy pairs. Count only distinct newly rebuilt buildings confirmed in hosted Dev, never preserved work, decoration, garages counted twice or code that skipped installation. Check the live replacement for each footprint. Correct a mismatch once, then record gaps. For Tier 0 verify documented accessible interiors and underground connections separately.
