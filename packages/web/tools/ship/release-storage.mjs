@@ -9,7 +9,19 @@ import { clientAssets } from '../client-assets.mjs';
 const [mode,rev,to,other] = process.argv.slice(2);
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 if (!/^[a-f0-9]{40}$/.test(rev)) throw Error('Missing release revision');
-if (mode === 'source') {
+if (mode === 'digest') {
+  // Stable across independent clones. Include empty directories and reject links.
+  const hash = createHash('sha256');
+  function visit(rel) {
+    const file = join(to, rel), stat = lstatSync(file);
+    if (!stat.isDirectory() && !stat.isFile()) throw Error('Invalid package entry: ' + rel);
+    hash.update(JSON.stringify([rel, stat.mode, stat.isFile() ? stat.size : null]) + '\n');
+    if (stat.isFile()) hash.update(readFileSync(file));
+    else for (const name of readdirSync(file).sort()) visit(join(rel, name));
+  }
+  visit('');
+  console.log(hash.digest('hex'));
+} else if (mode === 'source') {
   const list = execFileSync('git',['-C',root,'ls-tree','-rz',rev,'--','packages/web/assets'], {maxBuffer:32*1024*1024}).toString();
   const base = join(to,'packages/web/assets');
   execFileSync('/bin/cp',['-cR',join(root,'packages/web/assets'),base]);
