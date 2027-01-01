@@ -138,12 +138,20 @@ export function apply(data,frame,key,i,j){
       const x=U+.8*Math.sin(m*4+t),z=V+.85*Math.cos(m*4+t)
       limb([U,H,V],[x,H+.68,z],.044,.012)
       for(let n=0;n<8;n++){
-       const b=n*2.4+t,l=x+.59*Math.cos(b),v=z+.55*Math.sin(b)
-       const k=H+.57+.43*Math.sin(3*b)
-       const L=pt(l-.43,k,v-.24),R=pt(l+.4,k+.13,v+.19)
-       const tint=['#78452e','#995538','#ad6943','#67582f'][(j+n)%4]
-       tri(L,pt(l,k+.47,v-.39),R,tint)
-       tri(R,pt(l,k-.21,v+.48),L,tint)
+       const b=n*2.4+t+m*.93,l=x+.46*Math.cos(b),v=z+.48*Math.sin(b)
+       const k=H+.63+.28*Math.sin(3*b),rad=.28+.11*Math.sin(b*9)
+       const tint=['#754228','#975337','#b66b3e','#705426'][(j+n+m)%4]
+       const mid=pt(l,k,v)
+       for(let q=0;q<5;q++){
+        const angle=b+q*1.257,dx=Math.cos(angle)*rad,dz=Math.sin(angle)*rad
+        const tip=pt(l+dx,k+.24*Math.cos(angle*4),v+dz)
+        const fold=pt(l+dx*.52,k+.14,v+dz*.52)
+        for(const side of [-1,1]){
+         const sidePt=pt(l+dx*.55+side*dz*.38,k-.055,v+dz*.55-side*dx*.38)
+         tri(mid,sidePt,fold,tint)
+         tri(fold,sidePt,tip,tint)
+        }
+       }
       }
      }
     }
