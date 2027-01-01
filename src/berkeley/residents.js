@@ -663,7 +663,9 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
       hosts.localStreet(x,z,limit-(guest?1:0),reserved);
       return;
     }
-    if(!frame.home){
+    if(frame.home){
+      hosts.follow(westWalks,x,z,limit-occupied.size-(guest?1:0),spaced);
+    }else{
       if(visitors===undefined){
         visitors=[];
         import('./visitors.js').then(m=>{visitors=m.visitorGroups;generation=-1}).catch(()=>{visitors=null});
@@ -805,6 +807,19 @@ function walkLap(id,x,z,lane,origin,ground,clear,roads,lift=.133){
 
 // Each destination owns a small, fixed cast. The normal quest system builds
 // the figures as they enter view and handles their dialogue and speech bubbles.
+// Short sidewalk loops outside Cal, in the same survey frame as perimeterWest.
+// Reuse the local roster, animation, dialogue and collision-aware lap routine.
+const westWalks=[
+  ['inez','Inez','Printmaker',-897,-26,'#964737','I pick up proofs on University before the shops get busy.'],
+  ['dev','Dev','Bike commuter',-748,-177,'#305661','I walk my bike here. The Oxford corners get crowded between classes.'],
+  ['mei','Mei','Architecture student',-624,462,'#517151','Look down Bancroft. The shop windows step down the hill.']
+].map(([key,name,title,x,z,top,text])=>({
+  lat:37.87206-z/111319.49,lon:-122.257832+x/87876,localOnly:true,
+  people:[{id:'cal_west_'+key,name,title,east:0,south:-1.4,perimeter:true,
+    walk:[2.8,.43,.95,.6],walkLift:0,base:key==='dev'?'M':'F',height:1.7,
+    skin:key==='dev'?'#aa7350':'#dba77f',style:'curly',color:'#392d2b',top,
+    extras:[key==='mei'?'backpack':'satchel'],line:[text]}]
+}));
 function campusHosts(frame,roads,ground,origin,blocked,scratch){
   const cast=new Map();
   const street={localOnly:true};
@@ -908,7 +923,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     // Check the actual phase on the lane rather than its nominal base.
     const clear=(a,b)=>{
       const h=ground(a,b);
-      return Number.isFinite(h)&&(!p.field||!p.walk||roads.clearSite(a,b,.48))&&!blocked(a,b)&&
+      return Number.isFinite(h)&&(!(p.field||p.perimeter)||!p.walk||roads.clearSite(a,b,.48))&&!blocked(a,b)&&
         !G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
     };
     const laneX=cx+east,laneZ=cz+south;
