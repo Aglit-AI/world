@@ -98,8 +98,28 @@ export function apply(data,frame,key,i,j){
    });
    const {p,band:B}=face(edges[0]);
    const grade=(a,d)=>{const [x,,z]=p(a,0,d);return kit.ground(x,z)};
-   B(door,t+.58,-1.38,rose?2.6:3.2,1.19,2.86,cream);
-   B(door,t+1.2,-1.38,rose?2.8:3.4,.11,3.05,lip);
+   const stair=rose?door:4.55;
+   B(stair,t+.58,-1.38,rose?2.6:3.65,1.19,2.86,cream);
+   B(stair,t+1.2,-1.38,rose?2.8:3.82,.11,3.05,lip);
+   if(!rose){
+    // 2537 reads left to right looking east. Keep the opening clear below.
+    B(door,y+2.64,.15,2.51,.31,.35,'#ded0b5');
+    ['abged','afgcd','abgcd','abc'].forEach((segments,index)=>{
+     const u=door+(.3-index*.2),v=y+2.64;
+     for(const [id,x,z] of [['a',0,1],['b',-1,.5],['c',-1,-.5],['d',0,-1],['e',1,-.5],['f',1,.5],['g',0,0]])
+      if(segments.includes(id))B(u+x*.055,v+z*.098,.34,x?.023:.128,x?.108:.023,.025,metal);
+    });
+    for(let n=0;n<4;n++)B(4.55,y+2.85+n*2.89,.331,3.61,.07,.066,'#d6cbb5');
+   }else{
+    for(const side of [-1,1]){
+     for(let n=0;n<7;n++)B(door+side*(.76+n*.095),y+1.34,.065,.036,2.66,.06,metal);
+     for(let f=0;f<3;f++){
+      const v=y+3.78+f*2.89;
+      B(door+side*.94,v,.46,.74,.055,.075,metal);
+      for(let n=0;n<5;n++)B(door+side*(.64+n*.14),v-.47,.46,.039,.95,.05,'#858078');
+     }
+    }
+   }
    for(let n=0;n<9;n++){
     const d=.21+.42*n,H=grade(door,d);
     B(door,H-.055+Math.max(0,(rose?3:1)-n)*.105,d,rose?3.7:2.55,.19,.44,'#c6bcaa');
@@ -133,10 +153,24 @@ export function apply(data,frame,key,i,j){
      const x=U+X*1.23,z=D+Z*1.23;
      limb(x,Y+1.7+(H-1.7)*.52,z,x+X+s*Z,Y+H+.39,z+Z-s*X,.068);
     }
-    if(!rose)for(let m=0;m<8;m++){
-     const x=U+X*1.5,z=D+Z*1.5,h=Y+H-.5;
-     const pt=q=>p(x+1.26*Math.cos(q),h,z+1.26*Math.sin(q));
-     for(const s of [-1,1])kit.tri(pt(m*.785),pt((m+1)*.785),p(x,h+s*1.57,z),s>0?'#718340':'#465d32');
+    if(rose){
+     for(let m=0;m<5;m++){
+      const f=.65+.07*m,x=U+X*2.36*f,z=D+Z*2.36*f,h=Y+1.7+(H-1.7)*f;
+      const q=A+1.23*Math.sin(m*4+n);
+      limb(x,h,z,x+1.39*Math.cos(q),h+1.15+.4*Math.sin(m),z+1.39*Math.sin(q),.034);
+     }
+    }else{
+     const x=U+X*1.32,z=D+Z*1.32,h=Y+H-.58;
+     const pt=(m,s)=>{
+      const q=m*Math.PI/4+.22*n,R=(s?1.02:1.56)+.16*Math.cos(m*4+n);
+      return p(x+R*Math.cos(q),h+s*.93+.15*Math.sin(q*3+n),z+R*Math.sin(q));
+     };
+     for(let m=0;m<8;m++)for(const s of [-1,1]){
+      const color=s>0?['#798d43','#697f39','#627938'][n%3]:'#485e34';
+      kit.tri(pt(m,0),pt(m+s,0),pt(m,s),color);
+      kit.tri(pt(m,s),pt(m+s,0),pt(m+s,s),color);
+      kit.tri(pt(m,s),pt(m+s,s),p(x,h+s*1.29,z),s>0?'#879646':'#3c5432');
+     }
     }
    }
   }
