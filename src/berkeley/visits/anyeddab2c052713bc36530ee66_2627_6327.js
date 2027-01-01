@@ -31,39 +31,92 @@ export function apply(data,frame,key,i,j){
    if(Math.abs(d-D)<.12||Math.min(w,W-w)<.12&&d>R)return true
    return Math.abs(d-R)<.13&&Math.abs(w-door)>.79&&!(apt&&(w<W*.24||w>W*.68&&w<W*.9))
   }
-  function draw(b,{box,tri,quad,ground}){
+  function draw(b,{box,tri,quad,ground,glassSheet}){
    const Y=b.base??ground(c*L+s*T,c*T-s*L)
    const p=(d,y,w)=>[c*(L+d)+s*(T+w),Y+y,c*(T+w)-s*(L+d)]
    const put=(d,y,w,a,h,k,col)=>box(...p(d,y,w),a,h,k,yaw,col)
-   const wall=apt?'#d6cbb3':home?'#e6c99e':'#b5ad9c',trim='#f3eee2',glass='#445766',roof=apt?'#dbd8cf':home?'#604b44':'#535860'
+   const wall=apt?'#d6cbb3':home?'#e6c99e':'#b5ad9c',trim='#f3eee2',roof=apt?'#dbd8cf':home?'#604b44':'#535860'
    const top=apt?H-3:H
-   for(const w of [0,W])put((D+R)/2,top/2,w,D-R,top,.15,wall)
-   put(D,top/2,W/2,.16,top,W,wall)
-   put(R,(top+2.6)/2,W/2,.16,top-2.6,W,wall)
+   // Each band owns its inner and outer faces. Widths are clear openings.
+   function band(side,plane,lo,hi,base,cap,centres,width,y,height=1.72,paint=wall){
+    const at=(u,v)=>side?p(u,v,plane):p(plane,v,u)
+    const block=(l,r,b,t,depth=.18,color=paint)=>{
+     if(r-l>.001&&t-b>.001)box(...at((l+r)/2,(b+t)/2),side?r-l:depth,t-b,side?depth:r-l,yaw,color)
+    }
+    const sash=width<.5?'#56443f':trim
+    let cursor=lo
+    const sill=y-height/2,head=y+height/2
+    for(const u of centres){
+     const l=u-width/2,r=u+width/2
+     if(l<cursor+.075||r>hi-.075)continue
+     block(cursor,l,base,cap)
+     block(l,r,base,sill)
+     block(l,r,head,cap)
+     for(const edge of [l,r])block(edge-.034,edge+.034,sill,head,.225,sash)
+     for(const h of [sill,head])block(l-.055,r+.055,h-.04,h+.04,.24,sash)
+     if(width>1.1)block(u-.023,u+.023,sill,head,.09,trim)
+     if(width>.5){
+      const rail=y+(apt?-.22:0)
+      block(l,r,rail-.023,rail+.023,.09,trim)
+     }
+     glassSheet(at(l,sill),at(r,sill),height)
+     cursor=r
+    }
+    block(cursor,hi,base,cap)
+   }
+   const span=(l,r,step)=>Array.from({length:Math.max(0,Math.ceil((r-l)/step))},(_,i)=>l+i*step)
+   const slab=y=>put((D+R)/2,y-.075,W/2,D-R,.15,W,'#bcae98')
+   slab(0)
+   if(apt){
+    for(const w of [0,W])put((D+R)/2,1.3,w,D-R,2.6,.18,wall)
+    put(D,1.3,W/2,.18,2.6,W,wall)
+   }
    for(const [a,b] of apt?[[.24*W,door-.8],[door+.8,.68*W],[.9*W,W]]:[[0,door-.8],[door+.8,W]])
-    put(R,1.3,(a+b)/2,.18,2.6,b-a,wall)
+    put(R,apt?1.3:1.05,(a+b)/2,.18,apt?2.6:2.1,b-a,wall)
+   // Keep the entrance clear to the original 2.6 m lintel.
    for(const w of [door-.83,door+.83]){
     put(R,1.32,w,.32,2.64,.11,trim)
     put(R+.42,1.3,w,.84,2.6,.07,wall)
    }
    put(R,2.65,door,.28,.14,1.78,trim)
-   const windowAt=(d,y,w,side=false,width=1.35)=>{
-    const rect=(a,h,k,col)=>put(d,y,w,side?k:a,h,side?a:k,col)
-    rect(.21,1.91,width+.18,trim);rect(.25,1.72,width,glass);rect(.29,1.78,.055,trim)
-    rect(.3,.052,width,trim)
+   const tower=.527*W
+   for(let n=0;n<(apt?3:2);n++){
+    const y=apt?4.65+n*3.04:3.08+3.24*n
+    const base=apt?(n?3.13+n*3.04:2.6):n?4.58:0
+    const cap=apt?(n===2?top:6.17+n*3.04):n?H:4.58
+    if(n||apt)slab(n?base:3.02)
+    if(apt){
+     for(const [a,b,slots] of [[0,tower-1.455,[.075,.14,.285,.425]],[tower+1.455,W,[.63,.745,.86,.93]]])
+      band(false,R,a,b,base,cap,slots.map(t=>t*W),1.27,y)
+    }else if(n)band(false,R,0,W,base,cap,[.26,.61,.76].map(t=>t*W),1,y)
+    else{
+     band(false,R,0,door-.8,2.1,cap,[],1,y)
+     band(false,R,door-.8,door+.8,2.6,cap,[],1,y)
+     band(false,R,door+.8,W,2.1,cap,[.65*W,.84*W],1,y)
+    }
+    for(const w of [0,W])band(true,w,R,D,base,cap,span(R+2,D-1,3.65),1.35,y)
+    band(false,D,0,W,base,cap,span(1.5,W-1,3.4),1.35,y)
    }
-   for(let n=0;n<(apt?3:levels);n++){
-    const y=apt?4.65+n*3.04:home?3.08+3.24*n:2.4
-    for(const w of apt?[.075,.14,.285,.425,.63,.745,.86,.93]:home?(n?[.26,.61,.76]:[.65,.84]):[.23,.79])
-     windowAt(R-.08,y,w*W,false,apt?1.27:1)
-    for(let d=R+2;d<D-1;d+=3.65)for(const w of [0,W])windowAt(d,y,w,true)
-    for(let w=1.5;w<W-1;w+=3.4)windowAt(D,y,w)
-   }
+   if(home)slab(H)
    if(apt){
     put(D/2,top,W/2,D,.26,W,trim)
-    put(D/2+1,H-1.5,W/2,D-5,3,W*.69,wall)
+    const a=.155*W,b=.845*W
+    for(const d of [3.5,D-1.5])for(const [l,r] of [[a,tower-1.455],[tower+1.455,b]])
+     band(false,d,l,r,top,H,span(l+1.1,r-.8,3),1.35,H-1.55)
+    put(D-1.5,H-1.5,tower,.18,3,2.91,wall)
+    for(const w of [a,b])put(D/2+1,H-1.5,w,D-5,3,.18,wall)
     put(D/2+1,H,W/2,D-3,.26,W*.77,trim)
-    for(let w=.22*W;w<.83*W;w+=3)windowAt(3.5,H-1.55,w)
+    const red='#af5f58'
+    for(let n=0;n<4;n++){
+     const low=n?3.13+n*3.04:2.6,high=n===3?15.7:6.17+n*3.04
+     band(false,-.15,tower-1.455,tower+1.455,low,high,[tower],.37,4.65+3.03*n,1.38,red)
+     const back=n===3?3.5:R
+     for(const w of [tower-1.455,tower+1.455])put((back-.15)/2,(low+high)/2,w,back+.15,high-low,.14,red)
+     put((back-.15)/2,high,tower,back+.15,.13,2.91,red)
+    }
+    for(let y=2.85;y<15.7;y+=.27)for(const sign of [-1,1])
+     put(-.245,y,tower+sign*.85,.022,.018,1.2,'#954f49')
+    put(.5,2.6,tower,1.3,.12,2.91,red)
     for(const w of [.285*W,.745*W]){
      for(let n=0;n<4;n++){
       const y=3.02+n*3.04
@@ -73,8 +126,6 @@ export function apply(data,frame,key,i,j){
       for(const k of [-2.08,2.08])put(.38,y+.58,w+k,1.61,1.1,.14,wall)
      }
     }
-    put(.54,9.35,.527*W,1.38,12.7,2.91,'#af5f58')
-    for(let n=0;n<4;n++)put(-.17,4.65+3.03*n,.527*W,.1,1.38,.37,'#323c42')
     for(const w of [.045,.205,.37,.47,.59,.67,.81,.97])put(.96,7.7,w*W,.45,9.2,.19,'#a99f89')
     for(const w of [.025,.225,.69,.895])put(.65,1.5,w*W,.65,3,.54,wall)
     for(let i=0;i<34;i++)put(1.6,12.87,W*i/33,.05,.93,.052,'#383932')
@@ -85,8 +136,14 @@ export function apply(data,frame,key,i,j){
      quad(p(-.3,H,w),p(D+.32,H,w),p(D+.32,peak,W/2),p(-.3,peak,W/2),roof,true)
      put(D/2,H,w,D+.67,.2,.16,trim)
     }
+    for(const w of [-.32,W+.32]){
+     quad(p(-.32,H,w),p(-.32,peak,W/2),p(-.32,peak-.18,W/2),p(-.32,H-.18,w),trim,true)
+    }
     for(const d of [R,D])tri(p(d,H,0),p(d,H,W),p(d,peak,W/2),wall,true)
     if(home){
+     put(R-.12,H-.08,W/2,.16,.17,W,trim)
+     for(const w of [.08,W-.08])put(R-.1,6.4,w,.2,3.72,.16,trim)
+     for(const w of [.26,.61,.76])put(R-.14,5.4,W*w,.25,.095,1.15,trim)
      put(.94,1.27,W/2,2,.12,W,trim)
      for(const side of [-1,1]){
        for(let n=0;n<6;n++)put(-1.68+n*.29,.106*(n+1)+.49,door+side*.97,.055,.212*(n+1)+.98,.055,'#55463d')
