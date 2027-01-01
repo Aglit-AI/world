@@ -57,34 +57,73 @@ export function apply(data,frame,key,i,j){
  }
 }
 
-function shell(b,{box,tri,ground},walls,tall,count,doors,tree){
+function shell(b,{box,tri,ground,glassSheet},walls,tall,count,doors,tree){
  const Y=b.base,H=b.eave-Y,ink='#25272a',stone='#716962',ivory='#ebe8df'
  const center=walls.reduce(([a,c],e)=>[a+e.x/walls.length,c+e.z/walls.length],[0,0])
  walls.forEach(({L,u,v,at},k)=>{
   const yaw=-Math.atan2(v,u)
   const slab=(s,y,w,h,d,o,c)=>{if(w>0&&h>0)box(...at(s,Y+y,o),w,h,d,yaw,c)}
   const strip=(a,b,lo,hi,c,d=.22,o=-.11)=>slab((a+b)/2,(lo+hi)/2,b-a,hi-lo,d,o,c)
+  function pane(a,b,lo,hi,d){
+   if(b>a)glassSheet(at(a,Y+lo,d),at(b,Y+lo,d),hi-lo)
+  }
   const top=Y+H-.42
   tri(at(0,top),[center[0],top,center[1]],at(L,top),'#918f87')
   tri(at(0,Y+.015),[center[0],Y+.015,center[1]],at(L,Y+.015),'#968a7d')
+  tri(at(L,top-.15),[center[0],top-.15,center[1]],at(0,top-.15),'#ded6c9')
+  // Keep the upper rooms empty, with a floor and ceiling at each spandrel.
+  for(let n=0;n<(tall?5:1);n++){
+   const y=Y+4.16+n*3.02
+   tri(at(0,y),[center[0],y,center[1]],at(L,y),'#ac9987')
+   tri(at(L,y-.14),[center[0],y-.14,center[1]],at(0,y-.14),'#e4ded2')
+  }
   strip(0,L,H-.08,H+.04,ink,.38,-.08)
   if(k!==walls.length-1){
-   strip(0,L,-1.5,H-.08,tall?'#c5bbae':ivory)
-   if(k===1)for(let j=0;j<4;j++)for(let n=0;n<(tall?5:2);n++){
-    const s=L*(j+.5)/4,y=1.85+n*3.15
-    slab(s,y,L*.15,1.88,.09,.04,ink)
-    slab(s,y,L*.15-.17,1.68,.04,.1,'#67818a')
+   const finish=tall?'#c5bbae':ivory
+   if(k!==1)strip(0,L,-1.5,H-.08,finish)
+   else{
+    let bottom=-1.5
+    for(let n=0;n<(tall?6:2);n++){
+     const lo=n?5.08+(n-1)*3.02:1.01,hi=lo+1.68
+     strip(0,L,bottom,lo,finish)
+     let last=0
+     for(let j=0;j<4;j++){
+      const s=L*(j+.5)/4,a=s-L*.075+.085,b=s+L*.075-.085
+      strip(last,a-.07,lo,hi,finish)
+      strip(a-.07,a,lo,hi,ink)
+      strip(b,b+.07,lo,hi,ink)
+      strip(a-.07,b+.07,lo-.07,lo,ink,.15,.01)
+      strip(a-.07,b+.07,hi,hi+.07,ink,.15,.01)
+      pane(a,b,lo,hi,-.11)
+      last=b+.07
+     }
+     strip(last,L,lo,hi,finish)
+     bottom=hi
+    }
+    strip(0,L,bottom,H-.08,finish)
    }
    return
   }
   const w=L/count
-  strip(0,L,3.8,H-.08,tall?'#874533':ivory)
+  if(!tall)strip(0,L,3.8,H-.08,ivory)
   let a=0
   for(const g of [...doors,L+1]){
    strip(a,g-1,-1.5,.52,stone,.18,-.22)
-   strip(a,g-1,.52,3.8,'#304249',.12,-.24)
-   strip(a,g-1,3,3.13,ink,.12,-.14)
-   for(let t=a+.82;t<g-1.05;t+=.86)slab(t,2.12,.065,3.28,.16,-.13,ink)
+   const head=tall?3.8:3.54
+   if(!tall)strip(a,g-1,head,3.8,ink)
+   for(let j=0;j<count;j++){
+    const left=Math.max(a+.04,j*w+.155),right=Math.min(g-1.04,(j+1)*w-.155)
+    if(right<=left)continue
+    if(right-left<.28){
+     strip(left,right,.52,head,stone,.3,-.15)
+     continue
+    }
+    pane(left,right,.52,3,-.19)
+    pane(left,right,3.13,head,-.19)
+    strip(left,right,3,3.13,ink,.12,-.14)
+    const lights=Math.ceil((right-left)/1.12)
+    for(let i=1;i<lights;i++)slab(left+i*(right-left)/lights,(head+.52)/2,.055,head-.52,.16,-.13,ink)
+   }
    if(g<L){
     const [x,,z]=at(g,0),grade=ground(x,z)-Y
     for(const side of [-1,1])slab(g+side*.98,1.47,.12,3.18,1,-.45,ink)
@@ -110,17 +149,24 @@ function shell(b,{box,tri,ground},walls,tall,count,doors,tree){
   }
   for(let j=0;j<count;j++){
    const s=w*(j+.5),c=['#873e30','#a2492d','#b75a30','#ce782e'][j]
-   strip(j*w,(j+1)*w,3.8,H-.1,c,.08,.05)
-   for(let i=1;i<6;i++)slab(j*w+w*i/6,(H+3.8)/2,.014,H-4,.025,.1,'#753e32')
+   const left=s-w*.35,right=s+w*.35
+   strip(j*w,left-.09,3.8,H-.08,c)
+   strip(right+.09,(j+1)*w,3.8,H-.08,c)
+   strip(left-.09,right+.09,3.8,4.82,c)
+   for(const side of [-1,1])slab(s+side*w*.42,(H+3.8)/2,.018,H-4,.025,.01,'#753e32')
+   let last=4.82
    for(let n=0;n<5;n++){
-    const y=6.23+3.02*n
-    slab(s,y,w*.76,3,.52,.33,ink)
-    for(let q=-1;q<=1;q++){
-     slab(s+q*w*.228,y,w*.214,2.43,.045,.61,q===1?'#506b73':'#617c82')
-     slab(s+q*w*.228,y+.65,w*.22,.062,.065,.66,ink)
-    }
-    slab(s,y-1.29,w*.79,.12,.72,.36,'#343638')
+    const y=6.23+3.02*n,lo=y-1.215,hi=y+1.215
+    strip(left-.09,right+.09,last,lo,ink,.88,.22)
+    strip(left-.09,left,lo,hi,ink,.88,.22)
+    strip(right,right+.09,lo,hi,ink,.88,.22)
+    pane(left,right,lo,hi,.54)
+    for(const side of [-1,1])slab(s+side*w*.35/3,y,.062,2.43,.14,.56,ink)
+    slab(s,y+.65,right-left,.062,.14,.56,ink)
+    slab(s,y-1.29,w*.79,.12,.94,.25,'#343638')
+    last=hi
    }
+   strip(left-.09,right+.09,last,H-.08,ink,.88,.22)
    for(const t of [-.15,.15])slab(s+t,4.47,.16,.16,.06,.14,ink)
   }
  })
