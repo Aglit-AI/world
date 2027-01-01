@@ -1325,6 +1325,20 @@ for(const original of source){
   }
   if(offset&&!visualOnly){
     const store=parent.userData.climb??=createStore();
+    // Dwinelle east landing and five treads, in the berkeleyWall entrance frame.
+    if(academic?.berkeley?.slot===0&&b.name==='Dwinelle Hall'){
+      const ring=b.rim[0],i=academic.berkeley.main;
+      const [a,c]=ring[i],[u,v]=ring[i+1],scale=winding(ring)/Math.hypot(u-a,v-c);
+      const nx=(v-c)*scale,nz=(a-u)*scale,x=(a+u)/2,z=(c+v)/2;
+      const base=offset.y+ground(x+.15*nx,z+.15*nz);
+      for(let j=-1;j<5;j++){
+        const d=j<0?.53:1.24+j*.34,y=base+.65-.13*Math.max(0,j);
+        const tread=climbBox(offset.x+x+nx*d,offset.z+z+nz*d,5.825,j<0?.55:.175,
+          Math.atan2(nx,nz),y-.16,y,'roof');
+        tread.stair=true;
+        store.add(tread);
+      }
+    }
     // Only the ground-floor footprint opens into the court. Keep the scanned roof.
     const shell=reviewed?.contactShell;
     if(shell){

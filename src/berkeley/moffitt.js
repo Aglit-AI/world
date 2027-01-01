@@ -162,6 +162,12 @@ function installMoffitt(b,parent,ground,contact,signs){
         bars.push([handle,1.04,face*.09,.031,yaw ? .91 : .31,.032,0x958b78]);
         for(const dy of [-1,1])bars.push([handle,1.04+dy*(yaw ? .42 : .13),face*.063,.033,.033,.056,metal]);
       }
+      // ODAC lower entry. The two notices move with the right leaf.
+      if(id==='moffitt-south-3'&&side===1){
+        bars.push([center,1.4,.018,.195,.28,.012,0xeceada],
+          [center,1.47,.026,.16,.055,.006,0x538ab8],
+          [center-.23,1.4,.018,.19,.11,.012,metal]);
+      }
       render(hinge,bars,paint);render(hinge,lights,glass);
       const q=hit(side*pivot,width,2.39,.15);
       if(q){
@@ -192,6 +198,24 @@ function installMoffitt(b,parent,ground,contact,signs){
     const [x,z]=at(main+dx,0);
     if(contact)contacts.push(contact(x,z,.42,.66,angle,landing,landing+2.86));
   }
+  // Vertical reveals in the cast piers and the blue receptacle in the east return.
+  for(const dx of [-3.75,-1.25,1.25,3.75]){
+    for(const t of [-.16,0,.16])
+      fixed.push([main+dx+t,1.44,.344,.045,2.75,.044,0xded6c4]);
+    fixed.push([main+dx,.065,.34,.42,.13,.08,0xa79f8f]);
+  }
+  const binX=main+4.52;
+  fixed.push([binX,.54,.84,.84,1.09,.74,0x254779],
+    [binX,1.11,.84,.88,.1,.78,0x375b96],
+    [binX,.92,1.218,.65,.17,.03,0x202937],
+    [binX,.79,1.25,.72,.065,.12,metal]);
+  if(contact){
+    const [px,pz]=at(binX,.84);
+    contacts.push(contact(px,pz,.88,.82,angle,floor,floor+1.16));
+  }
+  for(let i=0;i<10;i++)for(let j=0;j<5;j++)
+    fixed.push([main+(i-4.5)*1.12,.008,.54+j*1.08,1.108,.024,1.068,
+      [0xbcb6a9,0xb6afa2,0xc3bcaf][(i+2*j)%3]]);
   const [ax,az]=at(main,0);
   fixed.push([main,landing-floor+3.1,.53,8.22,.5,1.94,sky]);
   // ODAC shows the south opener on the pier beside the left pair.
@@ -212,6 +236,7 @@ function installMoffitt(b,parent,ground,contact,signs){
       const [a,b]=at(x,z);
       const q=contact(a,b,w,d,angle,y-h,y);
       q.kind='roof';
+      if(x===main)q.stair=true;
       if(tilt){
         const base=q.top;
         q.sampleTop=(px,pz)=>base+tilt*Math.max(0,Math.min(1,((px-q.x)*q.c-(pz-q.z)*q.s)/w+.5));
@@ -219,7 +244,7 @@ function installMoffitt(b,parent,ground,contact,signs){
         q.lo+=Math.min(0,tilt);
       }
     }
-    deck(main,1.3,7.5,2.6,landing,.17);
+    deck(main,2.7,11.2,5.4,landing+.02,.19);
     deck(east+4,-28,8,30,floor+rise,.18);
     deck(54.95,terrace,3.5,3,floor+rise,.15,delta);
   }

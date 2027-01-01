@@ -241,7 +241,37 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
   if(portal){
     const [X,,Z]=at(0,0,0);
     const h=Math.min(2.6,H-.85);
-    if(!east&&(!primary||!b.arrivalDoor)){
+    if(triple){
+      b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
+      // ODAC dwinelle_building.jpg. Estimate the landing and gallery from door heights.
+      const deck=bottom+3.84, metal=0x89918e;
+      for(let j=0;j<5;j++){
+        const top=bottom+.65-.13*j;
+        block(0,top-.6,1.24+j*.34,11.65,1.2,.35,stone);
+        block(0,top-.022,1.4+j*.34,11.66,.044,.085,cream);
+      }
+      block(0,bottom+.15,.53,11.65,1,1.1,stone);
+      for(const side of [-1,1]){
+        for(const d of [1,2.7])block(side*1.75,bottom+1.06-(d-1)*.38,d,.065,.94,.065,metal);
+        for(let j=0;j<10;j++)block(side*1.75,bottom+1.54-j*.065,1+j*.17,.078,.115,.19,metal);
+      }
+      for(const a of [-3.5,0,3.5]){
+        block(a,bottom+1.97,.065,2.08,2.66,.18,frame);
+        block(a,bottom+2.93,.17,1.9,.59,.06,glass,'pane');
+        for(const side of [-1,1]){
+          block(a+side*.48,bottom+1.65,.176,.92,1.99,.09,metal);
+          for(const [y,height] of [[1.12,.49],[2,.99]])
+            block(a+side*.48,bottom+y,.235,.77,height,.048,glass,'pane');
+          block(a+side*.14,bottom+1.48,.275,.24,.065,.06,bronze);
+        }
+      }
+      block(0,deck-.09,.81,L-.12,.18,1.68,cream);
+      for(const y of [.15,.68,.91])block(0,deck+y,1.56,L-.16,.045,.052,metal);
+      for(let j=0;j<=16;j++)block((j/16-.5)*(L-.21),deck+.46,1.56,.045,.93,.045,metal);
+      for(const side of [-1,1])block(side*(L/2-.105),deck+.91,.78,.05,.05,1.56,metal);
+      signs.push({name:'DWINELLE HALL',engraved:true,light:true,theme:{tint:'#544836'},
+        plaque:bottom+1.99,projection:.035,letterHeight:.115,front:{a:X+5.31*nz,c:Z-5.31*nx,nx,nz,l:1.32}});
+    }else if(!east&&(!primary||!b.arrivalDoor)){
       b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
       const count=triple?3:k==='auditorium'&&width>4?2:1;
       const span=width/count;
@@ -256,6 +286,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
         }
       }
     }
+    if(!triple){
     const lintel=id===47&&primary&&b.arrivalDoor?.id==="campus-slot-47/arrival"&&Number.isFinite(b.arrivalDoor.cut?.hi)
       ? Math.max(bottom+h+.36,b.arrivalDoor.cut.hi+.255) : bottom+h+.36;
     block(0,lintel,.18,width+.59,.49,.4,classic?cream:frame);
@@ -281,6 +312,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
         block(0,lintel+(id===25 ? .065:-.06),depth*.72,.28,.45,.28,0xe6c580);
       }
       if(k==='terrace')block(0,lintel+.81,depth-.06,width+.87,.77,.13,stone);
+    }
     }
     if(k==='screen'||k==='grid'||k==='garden'){
       // Short foliage edges only. Keep them inside the wall trim envelope.
@@ -317,7 +349,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
         if(Math.hypot(X+213.95,Z-49.75)<2.1+w/2||Math.hypot(X+234.2,Z-22)<2.1+w/2)continue;
       }
 
-      if(y-h/2<grade(a)+.32||portal&&Math.abs(a)<(width+w)/2+.57&&y-h/2<bottom+3.96)continue;
+      if((triple&&row===0)||y-h/2<grade(a)+.32||portal&&Math.abs(a)<(width+w)/2+.57&&y-h/2<bottom+3.96)continue;
       const d=projecting ? .55:k==='logs' ? .19:.105;
       // Seat the pane in the rebate and carry the sill back into the wall.
       const hearst=id===4||id===14;
@@ -327,10 +359,10 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
         for(const side of [-1,1])
           block(a+side*(w/2+.052),y,.088,.098,h+.12,.21,trim);
       }
-      block(a,y,d+.055,w,h,.055,glass,'pane');
+      block(a,y,d+(id===0 ? .044:.055),w,h,.055,glass,'pane');
       const panes=k==='grille'?5:projecting||k==='lab'||k==='craft'?3:2;
-      for(let t=1;t<panes;t++)block(a+w*(t/panes-.5),y,d+.11,.065,h,.055,frame);
-      if(classic||timber||k==='oriel'||k==='lab')block(a,y+h*.16,d+.11,w,.07,.065,frame);
+      for(let t=1;t<panes;t++)block(a+w*(t/panes-.5),y,d+(id===0 ? .09:.11),.065,h,.055,frame);
+      if(classic||timber||k==='oriel'||k==='lab')block(a,y+h*.16,d+(id===0 ? .09:.11),w,.07,.065,frame);
       if(classic||projecting)block(a,y-h/2-.115,d+(hearst ? .055:.081),w+.39,.15,hearst ? .392:.34,trim);
       if(k==='fins'||k==='brise'||k==='grid')block(a-step*.48,y,.24,.15,pitch-.14,k==='brise' ? .99:.54,trim);
       if(k==='louvers'||k==='screen')for(let t=0;t<3;t++)
