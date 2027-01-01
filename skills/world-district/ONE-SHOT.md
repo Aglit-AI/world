@@ -17,7 +17,7 @@ When reachable, dispatch per ANY.md. Each Tier 1 parent creates five distinct ad
 ```
 
 ```tier1
-Tier 1 — Target 5–8 adjacent new shells. Under three verified is partial. Match aerial view to street-level photos or Street View. Recreate visible trees, shrubs, hedges, lawns, beds, planters, fences and paths at reference scale and density. Reconstruct from scratch on bare footprints with replaceDefault per SKILL.md. Build hollow shells and walking collision. Use glassSheet in real window openings per GLASS.md. No opaque backing. Prove interior depth through transparent glass. Match silhouette, floor count, setbacks, bay spacing, facade materials, glazing, recessed doors, signs and sidewalk grade. Model arches around real openings. Preserve protected work, interiors, collision and access. Trim alone fails. Compare each facade beside its reference at matching angle and scale. Correct major mismatches. Include yards in proof. Report unresolved buildings as partial. Show matched aerial and street comparisons. Check public parking maps and street photos for underground garages, basement entries and pedestrian underpasses. Rebuild visible portals, ramps, retaining walls, gates and signs. Pass locations and evidence into the grouped Tier 0 brief.
+Tier 1 — Target 5–8 adjacent new shells. Under three verified is partial. Match aerial view to street-level photos or Street View. Recreate visible trees, shrubs, hedges, lawns, beds, planters, fences and paths at reference scale and density. Reconstruct from scratch on bare footprints with replaceDefault per SKILL.md. Build hollow shells and walking collision. Use glassSheet in real window openings per GLASS.md. No opaque backing. Prove interior depth through transparent glass. Match silhouette, floor count, setbacks, bay spacing, facade materials, glazing, recessed doors, signs and sidewalk grade. Model arches around real openings. Preserve protected work, interiors, collision and access. Trim alone fails. Match every facade to Street View at the same angle and scale. Revise the biggest visible mismatch at least once after first render. Show reference, first render and revision. Include yards in proof. Report unresolved buildings as partial. Show matched aerial and street comparisons. Check public parking maps and street photos for underground garages, basement entries and pedestrian underpasses. Rebuild visible portals, ramps, retaining walls, gates and signs. Pass locations and evidence into the grouped Tier 0 brief.
 ```
 
 ```tier0
@@ -33,7 +33,7 @@ research|Attach each sourced reference screenshot using proof.filePath.
 site|Avoid conflicts.
 shell|Build hollow shells. Cut wall openings. Use glassSheet for transparent glass without backing. Self-register first Dev save per SKILL.md. Show oblique proof through each facade. Propagate.
 rooms|Keep clear glass transparent from both sides. Align openings and connect documented underground parking, basements and passages.
-finish|Drive connected streets and freeway ramps across seams per skills/world-district/ROADS.md. Show route proof.
+finish|Match Street View or street photos. Revise the biggest facade mismatch once. Show reference, first render and revision. Drive road seams per ROADS.md with proof.
 map|Score maps.
 walk|Use ?dev=1. Verify street-to-garage routes both ways. Show lower-level proof.
 lore|Preserve characters.
