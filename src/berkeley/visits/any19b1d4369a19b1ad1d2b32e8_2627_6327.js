@@ -34,8 +34,18 @@ export function apply(data,frame,key,i,j){
       return t>-.12&&t<L+.12&&Math.abs(d)<.18&&(n!==0||Math.abs(t-W/2)>1.12)
     })
   }
-  function draw(b,{box,tri,ground}){
-    const base=b.base??ground(b.x,b.z),cream='#d8bfaa',oak='#704542',pane='#39494b',roof='#94745c'
+  function draw(b,{box,tri,ground,glassSheet}){
+    const base=b.base??ground(b.x,b.z),cream='#d8bfaa',oak='#704542',roof='#94745c'
+    // Slabs follow the surveyed notches, leaving both storeys hollow.
+    const faces=[[0,1,2],[2,3,4],[2,4,5],[2,5,7],[5,6,7],[7,8,9],
+      [9,10,11],[7,9,11],[7,11,0],[7,0,2]]
+    for(const y of [0,3.65,H]){
+      const v=points.map(([x,z])=>[x,base+y,z])
+      for(const [a,b,c] of faces){
+        if(y<H)tri(v[a],v[c],v[b],'#957559')
+        if(y>0)tri(v[a],v[b],v[c],'#e3d9c9')
+      }
+    }
     edges.forEach(({L,c,s,at},n)=>{
       const yaw=-Math.atan2(s,c),mid=L/2
       function put(t,y,d,w,a,r,col){
@@ -45,16 +55,21 @@ export function apply(data,frame,key,i,j){
       function pt(t,y,d){const [x,z]=at(t,d);return [x,base+y,z]}
       function face(a,b,c,d,col){tri(a,b,c,col);tri(a,c,d,col)}
       const foot=Math.min(-.35,...[0,mid,L].map(t=>ground(...at(t,0))-base-.18))
-      function wall(a,b,top){
-        put((a+b)/2,(foot+top)/2,0,b-a,top-foot,.21,cream)
+      const bays=n?Math.floor(L/3.25):3
+      function strip(a,b,low,high){
+        if(b>a)put((a+b)/2,(low+high)/2,0,b-a,high-low,.21,cream)
+      }
+      for(const [a,b] of n?[[0,L]]:[[0,mid-1.2],[mid+1.2,L]]){
+        strip(a,b,foot,1.175)
+        strip(a,b,2.905,3.56)
         put((a+b)/2,(foot+.48)/2,.035,b-a,.48-foot,.26,'#887669')
       }
-      if(n)wall(0,L,H)
-      else{
-        wall(0,mid-1.2,H);wall(mid+1.2,L,H)
+      strip(0,L,3.56,4.695)
+      strip(0,L,6.425,H)
+      if(!n){
         for(let k=0;k<24;k++){
           const u=(k-11.5)/10,y=2.04+Math.sqrt(1.44-u*u)
-          put(mid+u,(H+y)/2,0,.101,H-y,.21,cream)
+          put(mid+u,(3.56+y)/2,0,.101,3.56-y,.21,cream)
           put(mid+u,y+.085,.12,.11,.18,.12,oak)
         }
         for(const a of [-1,1]){
@@ -64,21 +79,35 @@ export function apply(data,frame,key,i,j){
       }
       for(const y of [3.56,4.25,H])put(mid,y,.1,L+.12,.19,.22,oak)
       put(0,H/2,.1,.21,H,.22,oak)
-      const bays=n?Math.floor(L/3.25):3
-      for(let k=0;k<bays;k++){
-        const t=(k+.5)*L/bays
-        for(const y of [2.04,5.56]){
-          if(!n&&k===1&&y<3)continue
+      for(const y of [2.04,5.56]){
+        const sill=y-.865,head=y+.865
+        let start=0
+        for(let k=0;k<bays;k++){
+          const t=(k+.5)*L/bays
+          if(!n&&k===1&&y<3){
+            strip(start,mid-1.2,sill,head)
+            start=mid+1.2
+            continue
+          }
           const count=n?2:3
           for(let q=0;q<count;q++){
-            const a=t+(q-(count-1)/2)*.85
-            put(a,y,.17,.86,1.98,.18,oak)
-            put(a,y,.274,.69,1.73,.05,pane)
-            put(a,y+.38,.31,.75,.06,.06,cream)
-            put(a,y+.63,.31,.04,.48,.06,cream)
+            const a=t+(q-(count-1)/2)*.85,left=a-.345,right=a+.345
+            strip(start,left,sill,head)
+            start=right
+            glassSheet(pt(left,sill,-.035),pt(right,sill,-.035),head-sill)
+            for(const side of [-1,1]){
+              put(a+side*.384,y,.03,.078,1.93,.29,oak)
+              put(a,y+side*.915,.05,.69,.10,.26,oak)
+            }
+            put(a,y+.38,.015,.69,.052,.095,cream)
+            put(a,y+.635,.015,.04,.46,.095,cream)
           }
-          put(t,y-1,.22,count*.85+.24,.13,.38,oak)
+          put(t,y-1,.14,count*.85+.24,.13,.32,oak)
         }
+        strip(start,L,sill,head)
+      }
+      for(let k=0;k<bays;k++){
+        const t=(k+.5)*L/bays
         if(!n){
           for(const a of [-1,1])put(t+a*1.56,5.55,.14,.2,3.1,.24,oak)
           for(let m=-2;m<=2;m++){
