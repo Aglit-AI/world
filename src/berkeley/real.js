@@ -20,6 +20,7 @@ import {waterContacts} from './dives/contacts.js';
 import {swell} from './dives/swell.js';
 import { slacklineSurface } from './slackline.js';
 import {developerMap,recordCost} from '../quality/index.js';
+import {inSurvey} from './surveyPlaces.js';
 import {reviewedSites} from './reviewed/sites.js';
 import {eastBearing as bridgeEastBearing} from './reviewed/bridgePlan.js';
 import {detailHistory} from './coverage.js';
@@ -1719,14 +1720,18 @@ async function build(coordinates){
     // of block. The chart is released by main only after a successful draw.
     if(mapScene){
       const now=performance.now(),[u,v]=toLocal();
+      // Surveyed campus ground and colliders ship with the district.
+      // The surrounding terrain mesh can rebuild without moving this floor.
+      const surveyed=inSurvey(frame,u,v);
       if(mapScene.trip!==trip||now>=mapScene.deadline||!G.sys.mapTravelLocked)mapScene=null;
-      else if(landing?.waitUntil||u!==x||v!==z||!outer.landingReady(u,v)||
-              !reviewed.syncLanding()||!roads.landingReady(u,v,outer.revision)){
+      else if(landing?.waitUntil||u!==x||v!==z||!reviewed.syncLanding()||
+              (surveyed ? !G.player.grounded||!Number.isFinite(ground(u,v,true)) :
+               !outer.landingReady(u,v)||!roads.landingReady(u,v,outer.revision))){
         mapScene.sample=null;
       }else{
         // Neighboring cells, shops, art and planting keep streaming during play.
         const last=mapScene.sample, y=G.player.pos.y;
-        if(last&&last.x===u&&last.z===v&&last.rev===outer.revision&&
+        if(last&&last.x===u&&last.z===v&&(surveyed||last.rev===outer.revision)&&
            last.review===frame.reviewRevision&&Math.abs(last.y-y)<.01)mapScene=null;
         else mapScene.sample={x:u,z:v,y,rev:outer.revision,review:frame.reviewRevision};
       }
