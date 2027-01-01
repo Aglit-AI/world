@@ -13,14 +13,19 @@ const sites=[
 export function apply(data,frame,key,i,j){
   if(i!==2627||j!==6326)return
   for(const [number,height,floors,front,wall,roof,points] of sites){
-    const expected=points.map(([x,y])=>frame.position(
-      Math.atan(Math.sinh(Math.PI*(1-2*(j+y/4096)/16384)))*180/Math.PI,(i+x/4096)*360/16384-180))
+    // OpenFreeMap adds a north corner to Overture's 1514 outline. Append it to preserve front edge 2.
+    const project=([x,y])=>frame.position(
+      Math.atan(Math.sinh(Math.PI*(1-2*(j+y/4096)/16384)))*180/Math.PI,(i+x/4096)*360/16384-180)
+    const expected=points.map(project)
+    const street=number===1514?[...expected,project([1981,2949])]:null
     const hits=[]
     for(const cell of data.cells.values())for(const h of cell.houses){
       const ring=h.rim?.[0]
-      if(h.rim?.length!==1||ring.length!==points.length)continue
-      const p=expected.map(([x,z])=>ring.find(([u,v])=>Math.hypot(u-x,v-z)<.18))
-      if(p.every(Boolean)&&new Set(p).size===points.length)hits.push({cell,h,p})
+      if(h.rim?.length!==1)continue
+      const target=ring.length===expected.length?expected:street
+      if(!target||target.length!==ring.length)continue
+      const p=target.map(([x,z])=>ring.find(([u,v])=>Math.hypot(u-x,v-z)<.18))
+      if(p.every(Boolean)&&new Set(p).size===target.length)hits.push({cell,h,p})
     }
     if(hits.length!==1)continue
     const [{cell,h,p}]=hits
@@ -81,6 +86,20 @@ export function apply(data,frame,key,i,j){
             put(s,.65,g-.06,1.14,.41,.64,'#98765e')
             for(let t=-2;t<=2;t++)put(s+t*.19,.64+.05*(t%2),g+.34,.28,.39-.04*t*t,.48,t%2?'#66754b':'#576b44')
           }
+          // March 2025 Oxford photo: solid balcony fronts on the north bay.
+          // Projection and return depths estimated from the visible side.
+          if(number===1514){
+            const bay=L/3
+            for(let f=1;f<floors;f++){
+              const deck=y+f*step
+              put(bay/2,.58,deck-.14,bay+.1,.16,1.38,trim)
+              put(bay/2,1.21,deck,bay+.1,1.03,.14,'#f2eadc')
+              for(const side of [0,bay])put(side,.64,deck,.12,1.03,1.16,trim)
+              put(bay/2,1.21,deck+1.03,bay+.16,.055,.19,metal)
+            }
+            put(m,.54,top-.25,L+.4,.24,1.6,trim)
+          }
+          if(number===1528)put(m,.13,top-.19,L+.38,.18,.62,'#655846')
           put(m,-4,top-.26,1.8,.54,1.1,'#c7c4b8')
           put(m,-4,top+.28,1.96,.09,1.22,trim)
         }
