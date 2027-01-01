@@ -35,9 +35,9 @@ export function apply(data,frame,key,i,j){
    })
   }
   const height=house?10.3:11.4
-  function draw(B,{box,tri,ground,T,parent}){
+  function draw(B,{box,tri,glassSheet,ground,T,parent}){
    const base=B.base,top=B.eave,cap=base+(house?7.85:5.75)
-   const wall=house?'#d2d3d1':'#eadbc2',trim=house?'#37404b':'#33272a',glass='#435566',roof=house?'#767a83':'#684e49',stone='#bfb6a8'
+   const wall=house?'#d2d3d1':'#eadbc2',trim=house?'#37404b':'#33272a',roof=house?'#767a83':'#684e49',stone='#bfb6a8'
    const point=(s,d,y)=>{const [x,z]=front.at(front.L/2+s,d);return [x,y,z]}
    function place(e){return (s,d,y,w,h,t,c)=>{
     const [x,z]=e.at(e.L/2+s,d)
@@ -45,35 +45,88 @@ export function apply(data,frame,key,i,j){
    }}
    const put=place(front)
    for(const face of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(...p)),[])){
-    tri(...face.reverse().map(n=>[pts[n][0],cap,pts[n][1]]),house?roof:'#c7c4ba',true)
+    const slab=(y,color)=>tri(...face.map(n=>[pts[n][0],y,pts[n][1]]),color,true)
+    face.reverse()
+    slab(cap,house?roof:'#c7c4ba')
+    slab(cap-.065,'#e3ddd0')
+    for(const y of house?[base+.03,base+1.25,base+4.58]:[base+1.25]){
+     slab(y,'#aa8867')
+     slab(y-.1,'#e1dccc')
+    }
    }
-   function windowBay(P,s,d,y,w,h){
-    P(s,d,y,w+.15,h+.16,.19,trim)
-    P(s,d+.11,y+.08,w,h,.05,glass)
-    P(s,d+.15,y+h*.62,w,.055,.06,trim)
-    P(s,d+.16,y-.04,w+.28,.1,.29,wall)
-    if(w>1.15)P(s,d+.15,y+.08,.065,h,.06,trim)
+   // Each opening removes the full wall thickness. The same jamb coordinates
+   // bound the reveal and its clear sheet, including the projecting bays.
+   function panel(e,mid,width,bottom,head,depth,holes,color=wall){
+    const P=place(e)
+    const rows=[...new Set([bottom,head,...holes.flatMap(o=>[o.y,o.y+o.h])])].sort((a,b)=>a-b)
+    holes.sort((a,b)=>a.s-b.s)
+    for(let n=1;n<rows.length;n++){
+     const lo=rows[n-1],hi=rows[n],y=(lo+hi)/2
+     let left=mid-width/2
+     function fill(right){
+      if(right-left<.0001)return
+      P((left+right)/2,depth,lo,right-left,hi-lo,.22,color)
+      if(house&&e===front&&depth===0){
+       for(let j=0;j<20;j++){
+        const line=base+4.72+j*.15
+        if(line>=lo&&line<hi)P((left+right)/2,.116,line,right-left,.017,.022,'#b4b7b6')
+       }
+      }
+     }
+     for(const o of holes)if(y>o.y&&y<o.y+o.h){
+      fill(o.s-o.w/2)
+      left=o.s+o.w/2
+     }
+     fill(mid+width/2)
+    }
+    for(const {s,y,w,h,open} of holes){
+     if(open)continue
+     const corner=t=>{
+      const [x,z]=e.at(e.L/2+s+t*(w/2-.055),depth-.025)
+      return [x,y+.055,z]
+     }
+     glassSheet(corner(-1),corner(1),h-.11)
+     for(const k of [-1,1]){
+      P(s+k*(w/2-.03),depth,y,.06,h,.155,trim)
+      P(s,depth,y+(k>0?h-.06:0),w,.06,.155,trim)
+     }
+     P(s,depth+.02,y+h*.61,w,.043,.085,trim)
+     P(s,depth+.065,y-.065,w+.11,.075,.25,wall)
+     if(w>1.24)P(s,depth+.025,y,.057,h,.09,trim)
+    }
    }
    for(const e of edges){
     const P=place(e),L=e.L,low=Math.min(base,ground(...e.at(0,0)),ground(...e.at(L,0)))-.3
+    const holes=[]
     if(e===front){
-     for(const side of [-1,1])P(side*(L+door)/4,0,low,(L-door)/2,cap-low,.22,wall)
-     P(0,0,base+4,door,cap-base-4,.22,wall)
+     holes.push({s:0,w:door,y:low,h:base+4-low,open:true})
      for(const side of [-1,1]){
       P(side*door/2,-.45,low,.16,base+4-low,1,trim)
-      P(side*(door/2-.12),-.57,base+1.3,.09,2.65,.88,trim)
+      if(house){
+       const s=side*3.28
+       holes.push({s,y:base+.36,w:1.11,h:.54},{s,y:base+5.1,w:2.04,h:1.98},
+        {s,y:base+1.35,w:3.45,h:3.13,open:true})
+       for(const k of [-1,1])P(s+k*1.76,.4,base+1.35,.15,3.13,.84,wall)
+       P(s,.42,base+1.25,3.65,.1,.94,wall)
+       panel(e,s,3.65,base+1.35,base+4.48,.82,[-1,0,1].map(k=>({
+        s:s+k*1.06,y:base+1.98,w:1.01,h:2.17
+       })))
+      }else holes.push({s:side*2.94,y:base+1.58,w:2.55,h:2.42})
      }
+     if(house)holes.push({s:0,y:base+5.28,w:1.14,h:1.6})
+     else for(let n=-2;n<=2;n++)holes.push({s:n*.96,y:cap+.13,w:.88,h:2.12-Math.abs(n)*.32})
      P(0,-.48,base+3.95,door,.16,1,trim)
+     panel(e,0,L,low,house?cap:base+8.05,0,holes)
      continue
     }
-    P(0,0,low,L+.05,cap-low,.22,wall)
-    P(0,.08,cap-.15,L+.12,.23,.3,house?trim:stone)
     const count=Math.floor(L/(house?2.9:3.4))
     for(let m=0;m<count;m++){
      const s=L*((m+.5)/count-.5)
-     windowBay(P,s,.12,base+(house?2:1.65),house?1.2:1.52,house?1.64:2.55)
-     if(house)windowBay(P,s,.12,base+5.22,1.14,1.68)
+     holes.push({s,y:base+(house?2:1.65),w:house?1.27:1.6,h:house?1.72:2.63})
+     if(house)holes.push({s,y:base+5.22,w:1.21,h:1.76})
     }
+    panel(e,0,L+.05,low,cap,0,holes)
+    P(0,.08,cap-.15,L+.12,.23,.3,house?trim:stone)
    }
    const face=(a,b,c)=>tri(point(...a),point(...b),point(...c),roof,true)
    const plane=(a,b,c,d)=>{face(a,b,c);face(a,c,d)}
@@ -81,33 +134,24 @@ export function apply(data,frame,key,i,j){
     for(const k of [-1,1]){
      if(k===1)face([k*6.45,.65,cap],[-k*6.45,.65,cap],[0,-5.6,top])
      plane([k*6.45,.65,cap],[k*6.45,-13.7,cap],[0,-8.2,top],[0,-5.6,top])
-     put(k*3.28,.37,base+1.35,3.65,3.15,.9,wall)
-     for(let n=-1;n<=1;n++)windowBay(put,k*3.28+n*1.06,.86,base+1.98,.93,2.09)
-     windowBay(put,k*3.28,.14,base+5.1,1.97,1.92)
-     windowBay(put,k*3.28,.12,base+.36,1.11,.54)
      put(k*3.28,.44,base+4.48,3.9,.18,1.15,trim)
-     for(let n=0;n<20;n++)put(k*3.32,.119,base+4.72+n*.15,5,.021,.03,'#b4b7b6')
     }
     face([-6.45,-13.7,cap],[6.45,-13.7,cap],[0,-8.2,top])
     put(0,0,cap-.18,12.65,.22,.61,trim)
     put(3.8,-6,cap,.65,2.27,.83,'#88665b')
-    windowBay(put,0,.14,base+5.28,1.08,1.52)
    }else{
     for(const k of [-1,1]){
      plane([k*5.42,.84,base+8.05],[k*5.42,-24,base+8.05],[0,-24,top],[0,.84,top])
      put(k*4.91,-11.8,cap,.24,2.33,23.6,wall)
      if(k===1)for(const d of [0,-23.6]){
-      put(0,d,cap,10,2.32,.2,wall)
+      if(d!==0)put(0,d,cap,10,2.32,.2,wall)
       tri(point(-5,d,base+8.05),point(5,d,base+8.05),point(0,d,top),wall,true)
      }
      for(const s of [1.64,3.65]){
       put(k*s,2.4,base+1.23,.43,3.18,.48,wall)
       for(const y of [1.23,4.18])put(k*s,2.4,base+y,.61,.24,.64,stone)
      }
-     put(k*2.94,.16,base+1.34,3.18,2.86,.21,trim)
-     windowBay(put,k*2.94,.33,base+1.58,2.49,2.32)
     }
-    for(let n=-2;n<=2;n++)windowBay(put,n*.96,.17,base+5.19,.78,3.04-Math.abs(n)*.46)
     put(0,1.38,base+4.39,9.04,.35,3.21,trim)
     for(let n=-7;n<=7;n++)put(n*.6,1.65,base+4.73,.17,.23,3.48,trim)
     put(0,-42,cap,11,.18,21,'#e1ded4')
@@ -120,14 +164,16 @@ export function apply(data,frame,key,i,j){
    // Inferred open timber leaves, set against the reveals. Leave the centre clear.
    for(const side of [-1,1]){
     const leaf=side*(door/2-.18)
-    put(leaf,-.58,level+.13,.055,1.98,.77,'#654435')
-    put(leaf-side*.04,-.58,level+1.08,.045,.89,.61,glass)
+    put(leaf,-.58,level+.13,.055,.95,.77,'#654435')
+    for(const d of [-.925,-.235])put(leaf,d,level+1.08,.055,.89,.08,trim)
+    put(leaf,-.58,level+1.97,.055,.14,.77,trim)
+    glassSheet(point(leaf,-.885,level+1.08),point(leaf,-.275,level+1.08),.89)
     put(leaf-side*.06,-.3,level+.9,.075,.17,.045,'#b89a61')
     const s=side*width/2
     put(s,landing/2,level+.83,.075,.085,landing+.06,trim)
     for(let d=.08;d<landing;d+=.29)put(s,d,level,.05,.86,.05,trim)
    }
-   put(0,-.74,level+2.25,door-.19,.37,.08,glass)
+   glassSheet(point(-door/2+.08,-.74,level+2.25),point(door/2-.08,-.74,level+2.25),.37)
    put(0,-.7,level+2.18,door,.09,.14,trim)
    const rise=(level-approach(end))/stairs
    for(let n=0;n<stairs;n++){
