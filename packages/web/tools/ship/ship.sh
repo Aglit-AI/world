@@ -133,7 +133,12 @@ extract_source() {
   scratch=$(mktemp -d "$work/build.XXXXXXXX")
   trap 'cd "$root"; rm -rf -- "$scratch"' EXIT
   mkdir "$scratch/src"
-  git -C "$root/../.." archive "$commit" | tar -x -C "$scratch/src"
+  if [ "$(uname -s)" = Darwin ] && [ "$commit" = "$(git rev-parse HEAD)" ]; then
+    git -C "$root/../.." archive "$commit" -- . ':!packages/web/assets' | tar -x -C "$scratch/src"
+    node "$root/tools/ship/release-storage.mjs" source "$commit" "$scratch/src"
+  else
+    git -C "$root/../.." archive "$commit" | tar -x -C "$scratch/src"
+  fi
   if [ -n "$(find "$scratch/src" -type f \( -name '*.env' -o -name '*.env.*' -o -name '.dev.vars*' \) ! -path "$scratch/src/packages/web/tools/ship/ship.env.example" -print -quit)" ]; then
     fail "Private configuration in source archive. Refusing release."
   fi
@@ -162,7 +167,7 @@ cdn_command() (
     echo "$proof" > "$scratch/request"
     printf '%s\n' "${scratch##*/}" > "$scratch/location"
     mv "$scratch/location" "$work/cdn-request"
-    for ((i=0; i<600; i++)); do
+    for ((i=0; i<2400; i++)); do
       if [ -f "$scratch/$request.ok" ] && grep -Fxq "$proof" "$scratch/$request.ok"; then
         rm -f "$work/cdn-request"
         return 0
@@ -207,13 +212,28 @@ prepare_cdn() {
   # The export reads assets only from hash-checked packages.
   rm -rf -- "$scratch/src/packages/web/assets"
   unpack_checked "$commit" "$scratch/client"
+  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d "$far/out/assets" ]; then
+    node "$root/tools/ship/release-storage.mjs" share "$commit" "$scratch/client/out" "$far/out"
+  fi
   local packages=("$scratch/client/out")
   prev=
   if [ -s "$WORK/cdn-live" ]; then
     read -r prev _ < "$WORK/cdn-live"
     if [ "$prev" = "$commit" ]; then read -r _ prev < "$WORK/cdn-live"; fi
     if [ -n "$prev" ]; then
-      unpack_checked "$prev" "$scratch/previous"
+      if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [[ "$prev" =~ ^[0-9a-f]{40}$ ]] &&
+         [ ! -e "$WORK/$prev/package.tar" ] && [ ! -L "$WORK/$prev/package.tar" ]; then
+        # Old archives may have been retired. Reuse only the public client
+        # when its immutable fingerprint still matches both signed-off receipts.
+        installed="/Library/Aglitica/production/releases/${prev:0:12}"
+        [ -d "$installed" ] && [ ! -L "$installed" ] || fail "Previous release unavailable."
+        mkdir -p "$scratch/previous/out/server"
+        cp -cR "$installed/src" "$installed/assets" "$scratch/previous/out/"
+        cp -c "$installed/server/hosted.json" "$scratch/previous/out/server/"
+        node "$root/tools/ship/release-storage.mjs" previous "$prev" "$scratch/previous/out" "$WORK/$prev"
+      else
+        unpack_checked "$prev" "$scratch/previous"
+      fi
       packages+=("$scratch/previous/out")
     fi
   fi
@@ -289,7 +309,7 @@ package)
     node "$scratch/src/packages/web/tools/pack-cdn.mjs" "$scratch/cdn" "$scratch/out"
   fi
   rm -rf -- "$scratch/cdn"
-  ( cd "$scratch" && COPYFILE_DISABLE=1 tar -cf package.tar out )
+  ( cd "$scratch" && COPYFILE_DISABLE=1 tar -czf package.tar out )
   mv "$scratch/package.tar" "$work/package.tar"
   sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
   echo "$commit $version $sum" > "$work/package"
@@ -305,6 +325,9 @@ candidate)
   ssh_ "mkdir -p '$far' && rm -rf '$far/out'"
   copy_ "$work/package.tar" "$root/tools/ship/smoke.mjs"
   ssh_ "cd '$far' && echo '$sum  package.tar' | shasum -a 256 -c - >/dev/null && tar -xf package.tar && '$REMOTE_NODE' smoke.mjs out $REMOTE_SMOKE_PORT"
+  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d /Library/Aglitica/production/releases/current/assets ]; then
+    node "$root/tools/ship/release-storage.mjs" share "$commit" "$far/out" /Library/Aglitica/production/releases/current
+  fi
   if [ -n "$PREPARE" ]; then
     out=$(host_cmd "$PREPARE" 2>&1) || { echo "$out"; fail "The Production computer did not take $version as its candidate."; }
     echo "$out"; grep -q "$version" <<< "$out" || fail "The candidate the Production computer made is not $version."
