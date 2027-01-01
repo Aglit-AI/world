@@ -43,12 +43,15 @@ function build(cell,h,p,id,front,height){
    return Math.abs(d)<.17&&(n!==entry||Math.abs(s-door)>.59)
   })
  }
- function draw(B,{box,tri,ground,T}){
+ function draw(B,{box,tri,ground,T,glassSheet}){
   const white='#eee7d8',wall=brick?'#975c45':corner?'#e7e5de':'#dfd8c5',tile=brick?'#835447':'#934e38',dark='#413732'
   const top=B.eave-(hil?.28:brick?2.8:1.65),base=B.base
   const V=([x,z],y)=>[x,y,z]
-  for(const f of T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[]))
+  for(const f of T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[])){
    tri(...f.map(k=>V(p[k],top)),hil?'#bab5a7':tile,true)
+   tri(...f.map(k=>V(p[k],base+.015)),'#aa9073',true)
+   if(!brick)tri(...f.map(k=>V(p[k],base+2.96)),'#c9b89d',true)
+  }
   // Ridge parallel to the long side, with separate lower tile returns.
   const face=edges[front],m=face.L/2
   if(!hil){
@@ -69,12 +72,24 @@ function build(cell,h,p,id,front,height){
     if(w>0&&r>0)box(x,y+r/2,z,w,r,t,yaw,c)
    }
    const grade=(s,d)=>ground(...at(s,d)),low=Math.min(base,grade(0,0),grade(L,0))-.3
-   const band=(l,r)=>put((l+r)/2,0,low,r-l,top-low,.22,wall)
+   const cuts=[]
+   function envelope(){
+    const stops=[...new Set([0,L,...cuts.flatMap(c=>[c.l,c.r])])].sort((a,b)=>a-b)
+    cuts.sort((a,b)=>a.bottom-b.bottom)
+    for(let i=1;i<stops.length;i++){
+     const l=stops[i-1],r=stops[i]
+     let y=low
+     for(const c of cuts){
+      if(c.l>=r||c.r<=l)continue
+      put((l+r)/2,0,y,r-l,c.bottom-y,.22,wall)
+      y=Math.max(y,c.head)
+     }
+     put((l+r)/2,0,y,r-l,top-y,.22,wall)
+    }
+   }
    if(n===entry){
-    band(0,door-.66);band(door+.66,L)
     const y=grade(door,0)
-    put(door,0,y+2.48,1.32,top-y-2.48,.22,wall)
-    put(door,0,low,1.32,y-low,.22,wall)
+    cuts.push({l:door-.66,r:door+.66,bottom:y,head:y+2.48})
     for(const sign of [-1,1])put(door+sign*.66,.08,y,.12,2.48,.25,white)
     if(hil||brick){
      const arc=t=>V(at(door+.66*Math.cos(t),.12),y+1.82+.66*Math.sin(t))
@@ -89,14 +104,18 @@ function build(cell,h,p,id,front,height){
      const d=.25+k*.5
      put(door,d,grade(door,d)-.07,1.32,.09,.5,'#b6ad9f')
     }
-   }else band(0,L)
+   }
    put(L/2,.09,top-.15,L+.1,hil?.43:.17,.29,hil?white:dark)
    function windowBay(s,y,w,h){
-    put(s,.125,y,w+.16,h+.15,.1,white)
-    put(s,.19,y+.07,w,h,.05,'#536775')
-    for(let k=1;k<4;k++)put(s-w/2+w*k/4,.23,y+.07,.033,h,.045,white)
-    for(let k=1;k<3;k++)put(s,.23,y+.07+h*k/3,w,.032,.05,white)
-    put(s,.19,y-.04,w+.3,.095,.28,'#c2baa7')
+    const l=s-w/2,r=s+w/2,bottom=y+.07,head=Math.min(bottom+h,top-.21)
+    if(head<=bottom||l<.08||r>L-.08)return
+    cuts.push({l,r,bottom,head})
+    glassSheet(V(at(l,-.025),bottom),V(at(r,-.025),bottom),head-bottom)
+    for(const x of [l-.04,r+.04])put(x,.04,bottom-.075,.08,head-bottom+.15,.19,white)
+    for(const t of [bottom-.075,head])put(s,.04,t,w,.075,.19,white)
+    for(let k=1;k<4;k++)put(l+w*k/4,.01,bottom,.033,head-bottom,.065,white)
+    for(let k=1;k<3;k++)put(s,.01,bottom+(head-bottom)*k/3,w,.032,.065,white)
+    put(s,.13,bottom-.13,w+.3,.095,.28,'#c2baa7')
    }
    if(!main){
     const count=Math.floor(L/3)
@@ -105,7 +124,7 @@ function build(cell,h,p,id,front,height){
      if(n!==entry||Math.abs(s-door)>1.55)windowBay(s,base+1,1.2,1.48)
      if(!brick)windowBay(s,base+3.85,1.24,1.58)
     }
-    return
+    return envelope()
    }
    if(villa){
     const g=corner?L/2:L-3.15
@@ -139,6 +158,7 @@ function build(cell,h,p,id,front,height){
     windowBay(m,base+3.85,2.45,1.56)
     for(const s of [1.55,L-1.55])windowBay(s,base+1,1.5,1.38)
    }
+   envelope()
    // Small foundation shrubs, clear of driveway and entry.
    for(const s of (corner?[]:villa?[.65,1.56,2.28,5.25]:[m-1.65,m+1.65])){
     for(let k=0;k<84;k++){
