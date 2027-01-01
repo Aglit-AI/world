@@ -15,13 +15,17 @@ export function apply(data,frame,key,i,j){
   for(const cell of data.cells.values())for(const h of cell.houses){
    const r=h.rim?.[0]
    if(!r||h.rim.length!==1)continue
-   const p=expected.map(([x,z])=>r.find(([u,v])=>Math.hypot(x-u,z-v)<.44))
+   // The Dev z14 street tile simplifies the two-corner return at 1633 Arch.
+   const simplified=id===826243168&&r.length===12
+   const corners=simplified?expected.filter((_,k)=>k!==10&&k!==11):expected
+   if(r.length!==corners.length)continue
+   const p=corners.map(([x,z])=>r.find(([u,v])=>Math.hypot(x-u,z-v)<.44))
    if(p.every(Boolean)&&new Set(p).size===p.length&&r.length===p.length)hits.push({cell,h,p})
   }
   if(hits.length!==1)continue
   const [{cell,h,p}]=hits
   if(installed(h)||h.authored||h.protected||h.hidden||h.lift||h.tiered||h.part||h.planOnly||h.model||h.profile||h.draw||h.edited||h.reviewedShell||h.surveyHeight||h.colonnade||h.mappedCanopy||h.mappedPost||h.entryId||h.entry||h.interior||h.interiorMap||h.rooms?.length||h.doors?.length||h.reconstruction||h.front?.entrance!=null||h.residence||h.heritage||(h.detailTier??4)!==4||(h.coverageTier??4)!==4)continue
-  build(cell,h,p,id,front,height)
+  build(cell,h,p,id,id===826243168&&p.length===12?10:front,height)
  }
 }
 function build(cell,h,p,id,front,height){
