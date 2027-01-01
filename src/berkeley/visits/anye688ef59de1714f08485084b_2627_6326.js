@@ -1,13 +1,13 @@
 // Oxford St, OSM contributors 826280324 / 826280336 / 826280331.
 // Overture z14 outlines and heights. Esri World Imagery at 37.8795,-122.2673:
 // pale membrane roofs, service stacks and south bays. Street elevations,
-// entrances, floor counts, finishes and planting inferred pending street photos.
+// March 2025 Street View. Entries, planting and rear bays inferred.
 import {installed,replaceDefault} from '../outline.js'
 
 const sites=[
-  [1514,11.70,4,2,'#d9cbb7','#f0ece3',[[1984,2949],[1984,2955],[1997,2953],[1999,2973],[1932,2984],[1928,2957]]],
-  [1522,9.62,3,3,'#b4b8b3','#eeeae1',[[1989,2979],[1995,2978],[1995,2980],[2000,2979],[2003,2998],[1993,3001],[1993,3000],[1972,3003],[1971,2997],[1978,2996],[1977,2988],[1970,2990],[1969,2984],[1989,2981]]],
-  [1528,7.56,2,1,'#d2cdb5','#afaFA8',[[1947,3030],[1999,3021],[2004,3051],[1952,3059],[1951,3050],[1946,3051],[1944,3039],[1949,3038]]]
+  [1514,10.2,3,2,'#d9cbb7','#f0ece3',[[1984,2949],[1984,2955],[1997,2953],[1999,2973],[1932,2984],[1928,2957]]],
+  [1522,7.56,2,3,'#ede7d9','#eeeae1',[[1989,2979],[1995,2978],[1995,2980],[2000,2979],[2003,2998],[1993,3001],[1993,3000],[1972,3003],[1971,2997],[1978,2996],[1977,2988],[1970,2990],[1969,2984],[1989,2981]]],
+  [1528,9.62,3,1,'#d2cdb5','#afaFA8',[[1947,3030],[1999,3021],[2004,3051],[1952,3059],[1951,3050],[1946,3051],[1944,3039],[1949,3038]]]
 ]
 
 export function apply(data,frame,key,i,j){
@@ -40,9 +40,9 @@ export function apply(data,frame,key,i,j){
         return s>-.12&&s<L+.12&&Math.abs(d)<.18
       })
     }
-    function draw(B,{box,tri,ground}){
+    function draw(B,{box,tri,ground,glassSheet}){
       const y=B.base,top=B.eave,step=(top-y-.35)/floors
-      const trim='#eee7d6',metal='#485350',glass='#506873'
+      const trim='#eee7d6',metal='#485350'
       // Slice at every vertex to span the rear notches without filling them.
       const levels=[...new Set(p.map(q=>q[1]))].sort((a,b)=>a-b)
       for(let n=1;n<levels.length;n++){
@@ -51,7 +51,7 @@ export function apply(data,frame,key,i,j){
           .map(e=>z=>e.x+(z-e.z)*(e.u-e.x)/(e.v-e.z)).sort((a,b)=>a(mid)-b(mid))
         for(let k=0;k<spans.length;k+=2){
           const l=spans[k],r=spans[k+1]
-          for(const [Y,color] of [[top-.26,roof],[y,'#9b9589']]){
+          for(const [Y,color] of [[top-.26,roof],...Array.from({length:floors},(_,f)=>[y+step*f,'#9b9589'])]){
             const A=[l(lo),Y,lo],C=[r(hi),Y,hi]
             if(r(lo)-l(lo)>.00001)tri(A,C,[r(lo),Y,lo],color,true)
             if(r(hi)-l(hi)>.00001)tri(A,[l(hi),Y,hi],C,color,true)
@@ -68,11 +68,8 @@ export function apply(data,frame,key,i,j){
         put(m,0,low,L,y-low,.23,'#918c81')
         if(face){
           for(const side of [-1,1]){
-            put(m+side*(m+.79)/2,0,y,m-.79,2.35,.2,wall)
             put(m+side*.79,-.36,y,.1,2.35,.8,metal)
-            put(m+side*.68,-.68,y,.15,2.28,.08,glass)
           }
-          put(m,0,y+2.35,L,top-y-2.35,.2,wall)
           put(m,.35,y+2.38,2.56,.13,1.66,metal)
           put(m,-.4,y+2.29,1.5,.08,.88,trim)
           for(let t=0;t<8;t++){
@@ -86,20 +83,35 @@ export function apply(data,frame,key,i,j){
           }
           put(m,-4,top-.26,1.8,.54,1.1,'#c7c4b8')
           put(m,-4,top+.28,1.96,.09,1.22,trim)
-        }else put(m,0,y,L,top-y,.2,wall)
+        }
+        put(m,0,top-.35,L,.35,.2,wall)
         put(m,0,top-.05,L+.09,.09,.31,trim)
-        if(L<2.6)return
-        const count=face? (number===1528?5:3):Math.max(1,Math.round(L/(number===1514?3.65:3.2)))
+        if(number===1522){
+          put(m,.09,top-.36,L+.28,.22,.48,trim)
+          put(m,.12,top-.14,L+.34,.14,.52,'#af6243')
+          put(m,.06,y+step,L+.1,.15,.32,trim)
+        }
+        if(L<2.6){put(m,0,y,L,top-y-.35,.2,wall);return}
+        const count=face?(number===1528?5:3):Math.max(1,Math.round(L/3.4))
+        const bay=L/count
         for(let f=0;f<floors;f++){
-          if(f&&number!==1522)put(m,.1,y+f*step,L,.10,.08,trim)
+          const floor=y+f*step
           for(let n=0;n<count;n++){
-            const s=L*(n+.5)/count,w=Math.min(L/count-.63,face?1.92:1.54),sill=y+f*step+.83
-            if(!f&&face&&Math.abs(s-m)<1.32)continue
-            put(s,.113,sill,w,1.45,.07,metal)
-            put(s,.155,sill+.07,w-.14,1.3,.03,glass)
-            put(s,.18,sill+.04,.055,1.36,.05,trim)
-            put(s,.18,sill+1.06,w,.045,.05,metal)
-            put(s,.155,sill-.07,w+.18,.09,.24,trim)
+            const s=bay*(n+.5),door=face&&!f&&n===(count-1)/2
+            const w=door?1.58:Math.min(bay-.55,face?2.2:1.45)
+            const sill=door?floor:floor+.78,head=door?floor+2.35:sill+1.52
+            for(const sign of [-1,1])put(s+sign*(bay+w)/4,0,floor,(bay-w)/2,step,.2,wall)
+            put(s,0,head,w,floor+step-head,.2,wall)
+            if(door)continue
+            put(s,0,floor,w,sill-floor,.2,wall)
+            const corner=t=>{const [x,z]=at(t,-.032);return [x,sill,z]}
+            glassSheet(corner(s-w/2),corner(s+w/2),head-sill)
+            for(const sign of [-1,1])put(s+sign*(w-.055)/2,0,sill,.055,head-sill,.15,trim)
+            put(s,.02,head-.055,w,.055,.15,trim)
+            put(s,.04,sill-.04,w+.13,.09,.23,trim)
+            put(s,0,sill+(number===1522?1.10:.73),w,.045,.095,trim)
+            const lights=face?3:2
+            for(let a=1;a<lights;a++)put(s+w*(a/lights-.5),0,sill,.048,head-sill,.08,trim)
           }
         }
       })
