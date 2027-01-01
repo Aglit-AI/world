@@ -1,6 +1,6 @@
 # The next songs
 
-Written 2026-12-22. Numbers 1 to 3 have trial recordings made on the free plan (README.md, "Songs being tried"); 4 to 6 are not made yet.
+Planning notes from 2026-12-22. See [the recording inventory](README.md) for current provenance and playback status.
 Make the ones to keep on the paid plan, two takes at most each. Before publishing any of them, check that the plan in use on that day allows it (README.md, "What the terms allow").
 
 ## What is weak now
@@ -21,7 +21,7 @@ Found by measuring the files, not by ear, so listen before replacing one. "Quiet
 
 Vocals off unless it says otherwise. No artist, band, game, film or existing song is named, and nothing is uploaded.
 
-1. **Die Glockenmutter** (`bell-mother.m4a`). German lyrics and section plan: `bell-mother.md`. Vocals on.
+1. **Die Glockenmutter**. German lyrics and section plan: `bell-mother.md`. Vocals on.
    `grand orchestral and choral boss battle, dramatic dark waltz in D minor, 3/4 at 66 bpm, solo soprano singing in German over a huge mixed choir, tolling church bells, low brass, racing strings, pipe organ, harpsichord, deep war drums, slow menacing verses, soaring chorus, double-time finale, ends on one voice and one bell`
 2. **Battle** (`fight.m4a`).
    `driving orchestral battle music, D minor, 150 bpm, 4/4, full energy from the first bar, no intro, galloping strings, taiko and snare, bright brass melody you can hum, fiddle runs, wooden flute answering, steady beat throughout, no fade out, instrumental`
