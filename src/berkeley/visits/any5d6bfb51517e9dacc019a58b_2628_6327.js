@@ -108,7 +108,7 @@ export function apply(data,frame,key,i,j){
         for(let t=0;t<count;t++){
           const u=w*(t+.5)/count
           for(let row=0;row<2;row++){
-            if(!row&&k===1&&Math.abs(u-entry)<1.72)continue
+            if(row===1&&k===1&&Math.abs(u-entry)<1.72)continue
             const y=eave-1.62-row*height/2
             band(u,y,.05,1.54,1.72,.1,trim)
             band(u,y,.112,1.32,1.51,.035,pane)
