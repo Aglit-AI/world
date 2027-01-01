@@ -42,24 +42,64 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri}=kit,base=b.base,top=b.eave;
+   const {ground,tri,glassSheet}=kit,base=b.base,top=b.eave;
    const wall=south?'#ead9b7':'#e4e8df',trim=south?'#fff3dc':'#fbfbef';
    const roof=south?'#985344':'#646960',iron='#424840';
    const surfaces=walls.map(({x,z,dx,dz})=>surface(x,z,dx,dz,kit));
    const {p,band:B}=surfaces[0],depth=walls[1].l;
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
+   // One opening schedule cuts both the structural wall and the siding.
+   function facade(k,holes,frame,out=0){
+    const {band, p:point}=surfaces[k];
+    for(const [u,y,w,h,voidOnly] of holes){
+     if(voidOnly)continue;
+     const sill=y-h/2,left=u-w/2,right=u+w/2;
+     glassSheet(point(left,sill,out-.11),point(right,sill,out-.11),h);
+     for(const a of [left-.047,right+.047])band(a,y,out-.065,.094,h+.18,.31,frame);
+     for(const v of [sill-.045,sill+h+.045])band(u,v,out-.065,w,.09,.31,frame);
+     band(u,sill-.12,out+.045,w+.32,.085,.32,dwight?'#41404a':frame);
+     band(u,y+.08,out-.06,w,.054,.076,frame);
+     if(w>1.5)band(u,y,out-.04,.055,h,.072,frame);
+    }
+    return (u,y,d,w,h,t,color)=>{
+     const cut=(a,b,lo,hi,n)=>{
+      if(b-a<.0001||hi-lo<.0001)return;
+      for(;n<holes.length;n++){
+       const [x,v,width,height]=holes[n];
+       const l=Math.max(a,x-width/2),r=Math.min(b,x+width/2);
+       const bot=Math.max(lo,v-height/2),cap=Math.min(hi,v+height/2);
+       if(r<=l||cap<=bot)continue;
+       cut(a,l,lo,hi,n+1);cut(r,b,lo,hi,n+1);
+       cut(l,r,lo,bot,n+1);cut(l,r,cap,hi,n+1);
+       return;
+      }
+      band((a+b)/2,(lo+hi)/2,d,b-a,hi-lo,t,color);
+     };
+     cut(u-w/2,u+w/2,y-h/2,y+h/2,0);
+    };
+   }
+   // Thin, two-sided floor and ceiling slabs follow the surveyed quadrilateral.
+   for(const y of [base+(dwight?1.5:.48),base+(dwight?4.44:3.42),top-.1]){
+    const v=ring.map(([x,z])=>[x,y,z]);
+    for(const n of [1,2]){
+     tri(v[0],v[n],v[n+1],'#b29a7b');
+     tri(v[0],v[n+1],v[n],'#e5ddcf');
+    }
+   }
    if(dwight){
     // March 2025, looking south. Depth of rear wing and stair rise inferred.
     const tan='#ac9679',clay='#794f46',pink='#cd9074',slate='#41404a',ivory='#e5cfab';
     const bay=L*.14,peak=L*.39,wing=L*.76;
-    const pane=(F,u,y,d,w,h)=>{
-     F(u,y,d,w+.22,h+.23,.14,pink);
-     F(u,y,d+.09,w,h,.06,'#434354');
-     F(u,y,d+.14,w,.07,.062,slate);
-     F(u,y-h/2-.12,d+.12,w+.34,.12,.27,slate);
-    };
     walls.forEach(({l},k)=>{
-     const F=surfaces[k].band;
+     const holes=[];
+     if(k){
+      for(let n=1;n<=3;n++)for(const y of [2.72,6.03])holes.push([n*l/4,base+y,1.12,1.93]);
+     }else{
+      for(const u of [L*.32,L*.57,L*.86])holes.push([u,base+6.06,1.03,2.12]);
+      for(const u of [bay,L*.86])holes.push([u,base+2.8,1.25,2.15]);
+      holes.push([bay,base+6.05,2.04,2.98,true]);
+     }
+     const F=facade(k,holes,pink);
      const panel=(u,w)=>{
       F(u,base+1.5,-.12,w,5,.24,tan);
       for(let n=0;n<21;n++)F(u,base+.26+n*.18,.008,w,.022,.03,'#88755f');
@@ -78,10 +118,9 @@ export function apply(data,frame,key,i,j){
       F(l/2,y+.13,.12,l+.32,.085,.34,ivory);
       for(let n=.1;n<l;n+=.34)F(n,y-.13,.17,.09,.12,.12,ivory);
      }
-     if(k)for(let n=1;n<=3;n++)for(const y of [2.72,6.03])pane(F,n*l/4,base+y,.07,1.12,1.93);
     });
     const ridge=top+3.12;
-    for(const d of [0,-depth]){
+    for(const d of [-depth]){
      const left=p(0,top,d),right=p(wing,top,d),tip=p(peak,ridge,d);
      tri(left,tip,right,clay);tri(right,tip,left,clay);
     }
@@ -95,11 +134,16 @@ export function apply(data,frame,key,i,j){
      }
     }
     B((wing+L)/2,top-.06,-depth/2,L-wing+.24,.16,depth+.42,slate);
-    for(const u of [peak-.55,peak+.55])pane(B,u,top+.97,.09,.72,1.34);
-    for(const u of [L*.32,L*.57,L*.86])pane(B,u,base+6.06,.09,1.03,2.12);
-    for(const u of [bay,L*.86])pane(B,u,base+2.8,.08,1.25,2.15);
-    B(bay,base+6.1,.49,2.26,3.43,1.18,clay);
-    for(const u of [bay-.53,bay+.53])pane(B,u,base+6.05,1.13,.68,2.21);
+    const attic=facade(0,[peak-.55,peak+.55].map(u=>[u,top+.97,.72,1.34]),pink);
+    const rise=1.82,left=peak*rise/3.12,right=wing-(wing-peak)*rise/3.12;
+    attic((left+right)/2,top+rise/2,-.11,right-left,rise,.22,clay);
+    const gable=(a,b,c)=>{tri(a,b,c,clay);tri(c,b,a,clay)};
+    gable(p(0,top,0),p(left,top,0),p(left,top+rise,0));
+    gable(p(wing,top,0),p(right,top,0),p(right,top+rise,0));
+    gable(p(left,top+rise,0),p(right,top+rise,0),p(peak,ridge,0));
+    const bayFront=facade(0,[bay-.53,bay+.53].map(u=>[u,base+6.05,.68,2.21]),pink,1.08);
+    bayFront(bay,base+6.065,.97,2.26,3.41,.22,clay);
+    for(const s of [-1,1])B(bay+s*1.075,base+6.065,.43,.11,3.41,.91,clay);
     for(const y of [4.36,7.77])B(bay,base+y,.57,2.56,.24,1.43,slate);
     B(entry,base+4.13,1.02,4.92,.42,2.39,tan);
     B(entry,base+4.38,1.02,5.05,.16,2.55,slate);
@@ -131,7 +175,13 @@ export function apply(data,frame,key,i,j){
    const corners=ring.map(([x,z])=>[x,top,z]);
    const ridge=[p(depth*.42,top+1.85,-depth/2),p(L-depth*.42,top+1.85,-depth/2)];
    walls.forEach(({l},k)=>{
-    const {band:F}=surfaces[k],a=corners[k],c=corners[(k+1)%4];
+    const holes=[],count=k%2?3:south&&!k?3:4;
+    for(let n=0;n<count;n++)for(let f=0;f<2;f++){
+     const u=(n+.5)*l/count;
+     if(!k&&!f&&Math.abs(u-entry)<2.08)continue;
+     holes.push([u,base+1.88+f*3.12,k%2?1.28:1.94,1.55]);
+    }
+    const F=facade(k,holes,trim),a=corners[k],c=corners[(k+1)%4];
     const r=ridge[k===1||k===2?1:0];
     tri(a,r,c,roof);
     if(k%2===0)tri(c,r,ridge[k===0?1:0],roof);
@@ -153,16 +203,6 @@ export function apply(data,frame,key,i,j){
      }
      F(entry,base+2.85,-.36,2,.16,.88,iron);
      F(entry,base+3,.56,2.6,.19,1.88,trim);
-    }
-    const count=k%2?3:south&&!k?3:4;
-    for(let n=0;n<count;n++)for(let f=0;f<2;f++){
-     const u=(n+.5)*l/count,y=base+1.88+f*3.12,w=k%2?1.28:1.94;
-     if(!k&&!f&&Math.abs(u-entry)<2.08)continue;
-     F(u,y,.055,w+.19,1.74,.1,trim);
-     F(u,y,.116,w,1.55,.042,f?'#596971':'#778587');
-     F(u,y+.14,.15,w,.066,.06,trim);
-     F(u,y,.154,.06,1.55,.06,trim);
-     F(u,y-.84,.13,w+.32,.1,.29,trim);
     }
     if(south)F(l/2,base+3.46,.12,l+.28,.24,.4,trim);
    });
