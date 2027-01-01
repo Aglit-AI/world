@@ -319,12 +319,19 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
 
       if(y-h/2<grade(a)+.32||portal&&Math.abs(a)<(width+w)/2+.57&&y-h/2<bottom+3.96)continue;
       const d=projecting ? .55:k==='logs' ? .19:.105;
-      block(a,y,d/2,w+.16,h+.18,d+.07,frame);
+      // Seat the pane in the rebate and carry the sill back into the wall.
+      const hearst=id===4||id===14;
+      block(a,y,d/2,w+.16,h+.18,d+(hearst ? .09:.07),frame);
+      if(hearst){
+        block(a,y+h/2+.13,.103,w+.36,.14,.27,trim);
+        for(const side of [-1,1])
+          block(a+side*(w/2+.052),y,.088,.098,h+.12,.21,trim);
+      }
       block(a,y,d+.055,w,h,.055,glass,'pane');
       const panes=k==='grille'?5:projecting||k==='lab'||k==='craft'?3:2;
       for(let t=1;t<panes;t++)block(a+w*(t/panes-.5),y,d+.11,.065,h,.055,frame);
       if(classic||timber||k==='oriel'||k==='lab')block(a,y+h*.16,d+.11,w,.07,.065,frame);
-      if(classic||projecting)block(a,y-h/2-.115,d+.081,w+.39,.15,.34,trim);
+      if(classic||projecting)block(a,y-h/2-.115,d+(hearst ? .055:.081),w+.39,.15,hearst ? .392:.34,trim);
       if(k==='fins'||k==='brise'||k==='grid')block(a-step*.48,y,.24,.15,pitch-.14,k==='brise' ? .99:.54,trim);
       if(k==='louvers'||k==='screen')for(let t=0;t<3;t++)
         block(a,y+h*.49-t*.23,.29,w+.13,.095,.46,k==='screen'?oak:stone);

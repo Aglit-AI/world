@@ -453,7 +453,10 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
     for(const sign of [-1,1]){
       const border=half-3.46;
       wall(sign*3.46,sign*half,.94,59.23,light,.10);
-      at(sign*(half-border/2),30.05,-.009,border,58.32,.20,grey);
+      // Back the stone skin at .10 and return both edges to the shaft.
+      at(sign*(half-border/2),30.05,-.002,border,58.32,.20,grey);
+      for(const edge of [3.46,half])
+        quad(p(sign*edge,.94),p(sign*edge,59.23),p(sign*edge,59.23,.10),p(sign*edge,.94,.10),grey);
       at(sign*3.36,30.05,.05,.085,58.32,.12,shade);
       at(sign*3.24,30.05,.065,.095,58.32,.14,light);
     }
