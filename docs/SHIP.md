@@ -7,7 +7,7 @@ The steps are in `.aglit/pipelines.yaml`; each one is `bash packages/web/tools/s
 Track the game by its World commit. Desktop, mobile, Web and API releases run independently.
 The controller can be shared, so check its available disk space if a run cannot start.
 Check admits a commit from main. Later merges queue while that release finishes.
-Public verifies that the release includes the live version before preparation and after backup.
+Check records the deployed revision. Public verifies the game still matches it before preparation and after backup. Later merges do not change this baseline.
 On a local Mac the checked package is a private APFS directory. Candidate and Public verify each independent clone against the same SHA-256 tree digest. Remote deliveries still use tar archives.
 A retry skips the switch if that version is healthy. Guest play can ship independently of sign-in.
 

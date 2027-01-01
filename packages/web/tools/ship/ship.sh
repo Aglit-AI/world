@@ -109,16 +109,13 @@ require_idle_game() {
     if [ "$sample" != 6 ]; then sleep 1; fi
   done
 }
-# Check admitted this commit from main. Later merges belong to the next run.
-# A retry may finish publishing the same version, but never roll back a newer game.
-require_forward_release() {
-  local live
-  live=$(host_cmd "$HEALTH" | node -e '
-    const h = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-    if (h.ok !== true || !/^[0-9a-f]{12}$/.test(h.version)) process.exit(1);
-    console.log(h.version)') || fail "Cannot identify the live game. Players are unchanged."
-  git -C "$root" merge-base --is-ancestor "$live" "$commit" ||
-    fail "Release $short does not include live game $live. Use rollback to go back."
+# Pin the rollout to the installed game. Only a deployment changes this baseline.
+require_expected_game() {
+  local expected
+  read -r expected < "$work/baseline" || fail "Missing deployment baseline."
+  healthy && return 0
+  [[ $expected =~ ^[0-9a-f]{40}$ ]] && ( version=${expected:0:12}; healthy ) ||
+    fail "Live game changed after admission. Players are unchanged."
 }
 
 case $step in
@@ -277,6 +274,19 @@ check)
   git merge-base --is-ancestor "$commit" FETCH_HEAD || fail "$short is not on main in our repository. Nothing was run."
   mkdir -p "$work"
   rm -f "$work/check" "$work/package" "$work/candidate"
+  baseline=
+  if [ -s "$WORK/cdn-live" ]; then
+    read -r baseline _ < "$WORK/cdn-live"
+    [[ $baseline =~ ^[0-9a-f]{40}$ ]] || fail "Invalid live release receipt."
+    if git merge-base --is-ancestor "$baseline" FETCH_HEAD 2>/dev/null; then
+      git merge-base --is-ancestor "$baseline" "$commit" || fail "This run predates the live game."
+    fi
+  elif [ -n "$HEALTH" ]; then
+    observed=$(host_cmd "$HEALTH" | node -e 'console.log(JSON.parse(require("node:fs").readFileSync(0,"utf8")).version)')
+    [[ $observed =~ ^[0-9a-f]{12}$ ]] || fail "Unknown game version."
+    baseline=$(git rev-parse --verify "$observed^{commit}")
+  fi
+  printf '%s\n' "$baseline" > "$work/baseline"
   extract_source
   cd "$scratch/src/packages/web"
   echo "Checking $short"
@@ -372,7 +382,7 @@ public)
   receipt candidate
   grep -q ' prepared ' "$work/candidate" || fail "$version was only rehearsed; make it a real candidate first."
   remote_dir
-  require_forward_release
+  require_expected_game
   prepare_cdn
   if healthy 2>/dev/null; then
     publish_cdn
@@ -390,7 +400,7 @@ public)
   [[ $proof =~ ^world-backup[[:space:]]$version[[:space:]]$nonce[[:space:]][0-9a-f]{64}$ ]] ||
     fail "No verified save backup for $version. Players are unchanged."
   printf '%s\n' "$proof" > "$work/backup"
-  require_forward_release
+  require_expected_game
   require_idle_game
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
