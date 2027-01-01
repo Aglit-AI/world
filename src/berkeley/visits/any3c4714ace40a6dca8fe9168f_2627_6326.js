@@ -46,7 +46,7 @@ function build(cell,h,p,front,number,id){
       return s>=-.12&&s<=e.L+.12&&Math.abs(d)<.16&&(e!==f||Math.abs(s-entry)>.68)
     })
   }
-  function draw(b,{box,tri,ground}){
+  function draw(b,{box,tri,glassSheet,ground}){
     const base=b.base,top=b.eave,trim=cottage?'#604237':modern?'#544238':'#eeeade'
     const wall=cottage?'#e0ceae':modern?'#8f816b':'#e5e3d8'
     const put=(e,s,d,y,w,H,t,c)=>{
@@ -59,28 +59,50 @@ function build(cell,h,p,front,number,id){
       const L=e.L,m=L/2,low=Math.min(base,ground(...e.at(0,0)),ground(...e.at(L,0)))-.24
       const block=(a,b,y,H,c)=>put(e,(a+b)/2,-.105,y,b-a,H,.21,c)
       if(e===f){
-        block(0,entry-.73,low,top-low,wall)
-        block(entry+.73,L,low,top-low,wall)
-        block(entry-.73,entry+.73,base+2.38,top-base-2.38,wall)
         for(const side of [-1,1])face(entry+side*.73,-.31,base,.09,2.4,.72,trim)
         face(entry,-.3,base+2.34,1.55,.13,.78,trim)
         face(entry-.59,-.52,base,.16,2.3,.15,'#684532')
-      }else block(0,L,low,top-low,wall)
+      }
       put(e,m,.025,top-.18,L+.08,.2,.16,trim)
       put(e,m,.015,base+2.83,L,.15,.08,trim)
       const panes=e===f&&modern?5:Math.floor(L/3)
-      for(let k=0;k<panes;k++){
-        const step=L/panes,s=(k+.5)*step
-        for(const up of [0,1]){
-          if(!up&&e===f&&Math.abs(s-entry)<step/2+.8)continue
-          const ribbon=up&&modern&&e===f,w=ribbon?step-.06:Math.min(1.92,step*.66)
-          const y=base+(up?3.58:.91),H=ribbon?2.05:1.52
-          put(e,s,.04,y-.08,w+.13,H+.16,.095,trim)
-          put(e,s,.103,y,w,H,.046,up?'#819ba5':'#485961')
-          put(e,s,.14,y,w,.11,.045,'#a1afb0')
-          if(!ribbon)put(e,s,.15,y,.06,H,.045,trim)
-          if(cottage)put(e,s,.15,y+1.15,w,.055,.04,trim)
+      for(const upper of [false,true]){
+        const bottom=upper?base+2.93:low,head=upper?top:base+2.93
+        const openings=[]
+        if(!upper&&e===f)openings.push({left:entry-.73,right:entry+.73,door:true})
+        for(let k=0;k<panes;k++){
+          const step=L/panes,s=(k+.5)*step
+          if(!upper&&e===f&&Math.abs(s-entry)<step/2+.8)continue
+          const ribbon=upper&&modern&&e===f
+          const w=ribbon?step-.12:Math.min(1.92,step*.66)
+          openings.push({left:s-w/2,right:s+w/2,ribbon})
         }
+        let cursor=0
+        for(const {left,right,door,ribbon} of openings.sort((a,b)=>a.left-b.left)){
+          block(cursor,left,bottom,head-bottom,wall)
+          cursor=right
+          if(door){
+            block(left,right,base+2.38,head-base-2.38,wall)
+            continue
+          }
+          const y=base+(upper?3.58:.91),H=ribbon?2.05:1.52
+          const w=right-left,s=(left+right)/2
+          block(left,right,bottom,y-bottom,wall)
+          block(left,right,y+H,head-y-H,wall)
+          for(const x of [left,right])put(e,x,-.085,y,.064,H,.19,trim)
+          for(const v of [y,y+H])put(e,s,-.065,v-.034,w+.06,.068,.23,trim)
+          const sill=x=>{
+            const [u,v]=e.at(x,-.121)
+            return [u,y+.034,v]
+          }
+          glassSheet(sill(left+.032),sill(right-.032),H-.068)
+          if(south&&upper&&(e===f||e===edges[3])){
+            // March 2025 photo: three lights across the pale street-facing group.
+            for(const shift of [-w/6,w/6])put(e,s+shift,-.074,y,.045,H,.084,trim)
+          }else if(!ribbon)put(e,s,-.074,y,.052,H,.084,trim)
+          if(cottage)put(e,s,-.074,y+1.15,w,.05,.084,trim)
+        }
+        block(cursor,L,bottom,head-bottom,wall)
       }
     }
     // Cut the survey polygon at each ridge and return. Each strip has
@@ -113,6 +135,17 @@ function build(cell,h,p,front,number,id){
         const tint=roof(c)>roof(a)?(south?'#777e8a':'#896353'):shade
         tri(A,B,C,tint,true)
         tri(A,C,D,tint,true)
+        // Reuse roof strips so both levels follow the stepped outline.
+        for(const [y,up] of [[base,true],[base+2.78,false],[base+2.94,true],[top-.04,false]]){
+          const [a0,b0,c0,d0]=[A,B,C,D].map(([x,,z])=>[x,y,z])
+          if(up){
+            tri(a0,b0,c0,'#ad906f')
+            tri(a0,c0,d0,'#ad906f')
+          }else{
+            tri(a0,c0,b0,'#e3dac8')
+            tri(a0,d0,c0,'#e3dac8')
+          }
+        }
       }
     }
     uv.forEach(([x,y],i)=>{
