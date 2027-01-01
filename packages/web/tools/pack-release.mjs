@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { rm } from 'node:fs/promises';
 // Packs the files a hosted server needs into a new folder: the page, src/, assets/ and server/. No notes, tools or dotfiles.
 //   node tools/pack-release.mjs OUT --origin https://host[:port] [--frame https://console.example]... [--preview] [--forwarded] [--version TEXT]
 //                               [--environment production|dev] [--public] [--login https://login.example] [--edge-key-hash HEX] [--from FOLDER]
@@ -50,7 +52,23 @@ const keep = (src) => {
   if (activeArt && path.dirname(path.dirname(src)) === art && /^rev-/.test(path.basename(path.dirname(src))) &&
       path.basename(path.dirname(src)) !== activeArt) return corrections.has(src);
   return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
-for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part === 'server' ? '../server' : part), path.join(out, part), { recursive: true, filter: keep, mode: constants.COPYFILE_FICLONE });
+for (const part of ['index.html', 'src', 'assets', 'server']) {
+  const src = path.join(root, part === 'server' ? '../server' : part);
+  const dest = path.resolve(out, part);
+  if (part === 'assets' && process.platform === 'darwin' && process.env.WORLD_SHIP_CLONE === '1') {
+    // Use native APFS cloning on the verified asset tree, then apply the same exclusions.
+    execFileSync('/bin/cp', ['-cR', src, dest]);
+    async function filterTree(rel) {
+      for (const entry of await readdir(path.join(dest, rel), { withFileTypes: true })) {
+        const name = path.join(rel, entry.name);
+        if (!keep(path.join(src, name))) await rm(path.join(dest, name), { recursive: true });
+        else if (entry.isDirectory()) await filterTree(name);
+        else if (!entry.isFile()) throw Error('Unexpected asset: ' + name);
+      }
+    }
+    await filterTree('');
+  } else await cp(src, dest, { recursive: true, filter: keep, mode: constants.COPYFILE_FICLONE });
+}
 if (settings.public && settings.environment === 'production' && !settings.preview) {
   const catalog = await runtimeAssets(out);
   settings.clientPrefix = (await clientAssets(out)).prefix;

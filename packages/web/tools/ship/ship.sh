@@ -200,13 +200,21 @@ cdn_command() (
     node tools/ship/publish-cdn.mjs "$1" "$scratch/cdn" "$prefix"
   fi
 )
+package_digest() { node "$root/tools/ship/release-storage.mjs" digest "$1" "$2"; }
 unpack_checked() {
   local dir="$WORK/$1" hash sha release
   [[ $1 =~ ^[a-f0-9]{40}$ ]] || fail "Invalid client revision."
   read -r sha release hash < "$dir/package"
-  [[ "$sha" = "$1" && "$release" = "${1:0:12}" && "$hash" = "$(shasum -a 256 "$dir/package.tar" | cut -d' ' -f1)" ]] || fail "Client package changed."
-  mkdir "$2"
-  tar -xf "$dir/package.tar" -C "$2"
+  [[ "$sha" = "$1" && "$release" = "${1:0:12}" ]] || fail "Wrong package receipt."
+  mkdir -p "$2"
+  if [[ $hash = tree-* ]]; then
+    [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] || fail "Local Mac package required."
+    cp -cR "$dir/out" "$2/out"
+    [ "tree-$(package_digest "$1" "$2/out")" = "$hash" ] || fail "Client package changed."
+  else
+    [ "$(shasum -a 256 "$dir/package.tar" | cut -d' ' -f1)" = "$hash" ] || fail "Client package changed."
+    tar -xf "$dir/package.tar" -C "$2"
+  fi
 }
 prepare_cdn() {
   [ "$PUBLIC" = 1 ] || return 0
@@ -214,7 +222,7 @@ prepare_cdn() {
   # The export reads assets only from hash-checked packages.
   rm -rf -- "$scratch/src/packages/web/assets"
   unpack_checked "$commit" "$scratch/client"
-  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d "$far/out/assets" ]; then
+  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d "$far/out/assets" ] && [ ! -d "$work/out" ]; then
     node "$root/tools/ship/release-storage.mjs" share "$commit" "$scratch/client/out" "$far/out"
   fi
   local packages=("$scratch/client/out")
@@ -224,7 +232,7 @@ prepare_cdn() {
     if [ "$prev" = "$commit" ]; then read -r _ prev < "$WORK/cdn-live"; fi
     if [ -n "$prev" ]; then
       if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [[ "$prev" =~ ^[0-9a-f]{40}$ ]] &&
-         [ ! -e "$WORK/$prev/package.tar" ] && [ ! -L "$WORK/$prev/package.tar" ]; then
+         [ ! -e "$WORK/$prev/out" ] && [ ! -e "$WORK/$prev/package.tar" ] && [ ! -L "$WORK/$prev/package.tar" ]; then
         # Old archives may have been retired. Reuse only the public client
         # when its immutable fingerprint still matches both signed-off receipts.
         installed="/Library/Aglitica/production/releases/${prev:0:12}"
@@ -303,7 +311,7 @@ package)
   login=(); [ -n "$LOGIN" ] && login=(--login "$LOGIN")
   if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
-  node "$scratch/src/packages/web/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src/packages/web" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
+  WORLD_SHIP_CLONE=1 node "$scratch/src/packages/web/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src/packages/web" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
   rm -rf -- "$scratch/src/packages/web/assets"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
@@ -314,9 +322,16 @@ package)
   if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d /Library/Aglitica/production/releases/current/assets ]; then
     node "$root/tools/ship/release-storage.mjs" share "$commit" "$scratch/out" /Library/Aglitica/production/releases/current
   fi
-  ( cd "$scratch" && COPYFILE_DISABLE=1 tar -czf package.tar out )
-  mv "$scratch/package.tar" "$work/package.tar"
-  sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
+  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ]; then
+    sum=$(package_digest "$commit" "$scratch/out")
+    sum="tree-$sum"
+    if [ -e "$work/out" ]; then mv "$work/out" "$scratch/prior"; fi
+    mv "$scratch/out" "$work/out"
+  else
+    ( cd "$scratch" && COPYFILE_DISABLE=1 tar -czf package.tar out )
+    mv "$scratch/package.tar" "$work/package.tar"
+    sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
+  fi
   echo "$commit $version $sum" > "$work/package"
   echo "Packaged $version ($sum)." ;;
 
@@ -324,14 +339,19 @@ candidate)
   receipt package
   rm -f "$work/candidate"
   read -r _ _ sum < "$work/package"
-  [ "$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)" = "$sum" ] || fail "The package changed after it was checked."
   remote_dir
   [[ $REMOTE_NODE =~ ^[A-Za-z0-9._/-]+$ ]] || fail "REMOTE_NODE must be a plain path."
   ssh_ "mkdir -p '$far' && rm -rf '$far/out'"
-  copy_ "$work/package.tar" "$root/tools/ship/smoke.mjs"
-  ssh_ "cd '$far' && echo '$sum  package.tar' | shasum -a 256 -c - >/dev/null && tar -xf package.tar && '$REMOTE_NODE' smoke.mjs out $REMOTE_SMOKE_PORT"
-  if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d /Library/Aglitica/production/releases/current/assets ]; then
-    node "$root/tools/ship/release-storage.mjs" share "$commit" "$far/out" /Library/Aglitica/production/releases/current
+  if [[ $sum = tree-* ]]; then
+    unpack_checked "$commit" "$far"
+    "$REMOTE_NODE" "$root/tools/ship/smoke.mjs" "$far/out" "$REMOTE_SMOKE_PORT"
+  else
+    [ "$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)" = "$sum" ] || fail "The package changed after it was checked."
+    copy_ "$work/package.tar" "$root/tools/ship/smoke.mjs"
+    ssh_ "cd '$far' && echo '$sum  package.tar' | shasum -a 256 -c - >/dev/null && tar -xf package.tar && '$REMOTE_NODE' smoke.mjs out $REMOTE_SMOKE_PORT"
+    if [ "$HOST" = local ] && [ "$(uname -s)" = Darwin ] && [ -d /Library/Aglitica/production/releases/current/assets ]; then
+      node "$root/tools/ship/release-storage.mjs" share "$commit" "$far/out" /Library/Aglitica/production/releases/current
+    fi
   fi
   if [ -n "$PREPARE" ]; then
     out=$(host_cmd "$PREPARE" 2>&1) || { echo "$out"; fail "The Production computer did not take $version as its candidate."; }
