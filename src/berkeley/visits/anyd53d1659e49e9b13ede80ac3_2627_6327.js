@@ -111,7 +111,31 @@ export function apply(data,frame,key,i,j){
     B(door+k*porch,1.05,-2.33,.105,.1,1.8,trim);
     for(let n=0;n<8;n++)B(door+k*porch,.59,-1.55-n*.22,.06,.91,.06,trim);
    }
-   B(door,3.43,-.84,porch*2+.48,.22,1.99,trim);
+   // Street View: shallow bowed cornice on 2328, shingled entry gable on 2322–24.
+   const reach=porch+.24;
+   if(blue){
+    const arc=(i,y)=>p(door+reach*Math.cos(i*Math.PI/16),y,-1.24-.88*Math.sin(i*Math.PI/16));
+    B(door,3.46,-.61,reach*2,.22,1.27,trim);
+    for(let i=0;i<16;i++){
+     tri(p(door,3.57,-1.24),arc(i,3.57),arc(i+1,3.57),roof);
+     tri(p(door,3.35,-1.24),arc(i+1,3.35),arc(i,3.35),trim);
+     quad(arc(i,3.35),arc(i,3.57),arc(i+1,3.57),arc(i+1,3.35),trim);
+     quad(arc(i,3.57),arc(i,3.63),arc(i+1,3.63),arc(i+1,3.57),'#777064');
+    }
+    for(const k of [-1,1])for(const y of [1.11,3.23])
+     B(door+k*porch,y,-1.45,.38,.23,.38,trim);
+   }else if(kind===0){
+    const ridge=4.32;
+    tri(p(door-reach,3.33,-1.84),p(door+reach,3.33,-1.84),p(door,ridge,-1.84),wall);
+    for(const k of [-1,1]){
+     const edge=door+k*reach;
+     quad(p(edge,3.33,-2),p(door,ridge,-2),p(door,ridge,.04),p(edge,3.33,.04),'#493833');
+     quad(p(edge,3.33,-2),p(door,ridge,-2),p(door,ridge-.12,-2),p(edge,3.21,-2),trim);
+     B(door+k*porch,2.17,-1.45,.245,2.37,.245,wall);
+     B(door+k*porch,1.23,-1.45,.41,.52,.41,'#844f3e');
+    }
+    B(door,3.32,-.92,reach*2,.1,1.85,wall);
+   }else B(door,3.43,-.84,porch*2+.48,.22,1.99,trim);
    B(door,.49,-.83,porch*2+.2,.99,1.7,'#998378');
    const grade=(x,d)=>{const [u,,v]=p(x,0,d);return ground(u,v)-build.base};
    const g=Math.min(.94,grade(door,-3.4));
