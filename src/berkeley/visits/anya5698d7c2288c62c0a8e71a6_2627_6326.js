@@ -43,9 +43,9 @@ export function apply(data,frame,key,i,j){
         return s>-.12&&s<L+.12&&Math.abs(d)<.17
       })
     }
-    function draw(B,{box,tri,ground}){
+    function draw(B,{box,tri,ground,glassSheet}){
       const base=B.base,top=B.eave-(red?2:1.65),floor=base+.48
-      const cream='#f3ebd6',wood=corner?'#657c69':'#82664b',glass='#455969'
+      const cream='#f3ebd6',wood=corner?'#657c69':'#82664b'
       const [cx,cz]=front.at(front.L*.49,-(corner?4.8:red?6:7.6))
       const peak=[cx,B.eave,cz]
       for(const [n,{at,L,a,b}] of edges.entries()){
@@ -57,15 +57,9 @@ export function apply(data,frame,key,i,j){
         const terrain=(s,d)=>ground(...at(s,d))
         const low=Math.min(base,terrain(0,0),terrain(L,0))-.35
         const middle=floor+2.91
-        function panel(l,r,y,end){
-          put((l+r)/2,0,y,r-l,Math.min(end,middle)-y,.2,paint)
-          put((l+r)/2,0,Math.max(middle,y),r-l,end-Math.max(middle,y),.2,red?'#e7ded0':paint)
-        }
+        const openings=[]
         if(face){
-          panel(0,door-.59,low,top)
-          panel(door+.59,L,low,top)
-          panel(door-.59,door+.59,low,floor)
-          panel(door-.59,door+.59,floor+2.25,top)
+          openings.push([door-.59,door+.59,floor,floor+2.25])
           for(const sign of [-1,1]){
             put(door+sign*.59,-.21,floor,.11,2.25,.65,wood)
             put(door+sign*.66,.13,floor,.1,2.38,.12,cream)
@@ -83,40 +77,67 @@ export function apply(data,frame,key,i,j){
               put(door+side*.74,d,floor-k*rise+.82,.065,.07,.35,'#454744')
             }
           }
-        }else panel(0,L,low,top)
-        if(red)put(L/2,.105,middle-.07,L,.13,.09,cream)
-        if(corner)for(let y=floor;y<top;y+=.24){
-          if(face&&y<floor+2.26)continue
-          put(L/2,.105,y,L,.019,.03,'#c5c8c1')
         }
+        if(red)put(L/2,.105,middle-.07,L,.13,.09,cream)
         function windowBay(s,y,w,height,wide){
           const panes=wide?5:2
-          put(s,.119,y-.08,w+.19,height+.18,.1,cream)
-          put(s,.182,y,w,height,.052,glass)
-          put(s,.205,y+height*.7,w,.042,.04,cream)
+          const left=s-w/2,right=s+w/2
+          openings.push([left,right,y,y+height])
+          const sill=t=>{const [x,z]=at(t,-.025);return [x,y,z]}
+          glassSheet(sill(left),sill(right),height)
+          for(const edge of [left-.04,right+.04])put(edge,.055,y,.08,height,.19,cream)
+          put(s,.055,y+height,w+.16,.09,.19,cream)
+          if(wide&&!corner){
+            for(const side of [-1,1])put(s+side*w*.39,.005,y+height*.87,w*.22,.033,.055,cream)
+          }else put(s,.005,y+height*.7,w,.035,.055,cream)
           for(let q=1;q<panes;q++){
-            const f=wide?[0,.14,.27,.73,.86][q]:.5
-            put(s+w*(f-.5),.215,y,.045,height,.04,cream)
+            const f=wide?[0,.11,.22,.78,.89][q]:.5
+            put(s+w*(f-.5),.005,y,.038,height,.055,cream)
           }
-          put(s,.18,y-.14,w+.36,.13,.39,cream)
-          if(red&&wide)for(const f of [-.39,.39])put(s+w*f,.18,y-.35,.14,.23,.27,wood)
+          put(s,.085,y-.13,w+.36,.13,.4,cream)
+          if(red&&wide){
+            put(s,.19,y-.24,w+.43,.14,.5,cream)
+            for(const f of [-.42,-.18,.18,.42])put(s+w*f,.23,y-.48,.15,.25,.34,wood)
+          }
           if(corner&&!wide)for(const f of [-1,1])put(s+f*(w/2+.24),.14,y,.29,height,.09,wood)
         }
         for(const upper of [false,true]){
           const y=(upper?middle:floor)+.71
           if(face){
-            windowBay(L*.68,y,L*(corner?.31:.37),1.5,true)
-            if(upper)windowBay(door,y,1.14,1.44,false)
-            else if(red)windowBay(1.02,y,1.02,1.13,false)
+            windowBay(L*(red&&upper?.56:.68),y,L*(corner?.31:red&&upper?.29:.37),1.5,true)
+            if(upper&&!red)windowBay(door,y,1.14,1.44,false)
+            else if(red&&!upper)windowBay(1.02,y,1.02,1.13,false)
           }else if(L>3){
             const count=Math.max(1,Math.floor(L/3.4))
             for(let k=0;k<count;k++)windowBay((k+.5)*L/count,y,1.23,1.38,false)
           }
         }
+        // Divide each wall at the sill and head elevations, then fill only solid spans.
+        openings.sort((a,b)=>a[0]-b[0])
+        const cuts=[...new Set([low,middle,top,...openings.flatMap(o=>o.slice(2))])].sort((a,b)=>a-b)
+        for(let k=1;k<cuts.length;k++){
+          const bottom=cuts[k-1],end=cuts[k]
+          let start=0
+          function solid(stop){
+            if(stop<=start)return
+            const mid=(start+stop)/2,width=stop-start
+            put(mid,0,bottom,width,end-bottom,.2,red&&bottom>=middle?'#e7ded0':paint)
+            if(corner)for(let h=floor;h<end;h+=.24){
+              if(h>=bottom&&h+.019<=end)put(mid,.105,h,width,.019,.03,'#c5c8c1')
+            }
+          }
+          for(const [left,right,sill,head] of openings){
+            if(head<=bottom||sill>=end)continue
+            solid(left)
+            start=Math.max(start,right)
+          }
+          solid(L)
+        }
         const vertex=(s,d,y)=>{const [x,z]=at(s,d);return [x,y,z]}
         put(L/2,.12,top-.16,L+.45,.18,.49,cream)
         tri(vertex(-.22,.22,top),vertex(L+.22,.22,top),peak,roof,true)
         tri(vertex(0,0,floor-.06),vertex(L,0,floor-.06),[cx,floor-.06,cz],'#93806a',true)
+        tri(vertex(0,0,middle),vertex(L,0,middle),[cx,middle,cz],'#b69e83',true)
         if(!face)continue
         if(red){
           const g=vertex(L*.58,.19,top+1.09)
@@ -146,7 +167,7 @@ export function apply(data,frame,key,i,j){
           }
         }
         if(red||corner){
-          const s=red?L*.56:L*.84,d=depth-.98,y=terrain(s,d)
+          const s=red?L*.155:L*.84,d=depth-.98,y=terrain(s,d)
           const [x,z]=at(s,d)
           // Tapered trunk, branch forks and overlapping faceted leaf clusters.
           function limb(p,q,r,t,c){
