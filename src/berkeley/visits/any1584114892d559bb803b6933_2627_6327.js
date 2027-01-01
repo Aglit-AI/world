@@ -42,44 +42,83 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,quad,ground}=kit,base=b.base,top=b.eave;
-   const masonry=tall?'#63554d':'#c3b7a6',trim='#393735',glass='#46585c',wood='#ae7853';
+   const {tri,quad,ground,glassSheet}=kit,base=b.base,top=b.eave;
+   const masonry=tall?'#63554d':'#c3b7a6',trim='#393735',wood='#ae7853';
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {p,band:B}=face(walls[0]);
-   const roof=corners.map(([x,z])=>[x,top,z]);
-   for(let k=1;k<4;k++)tri(roof[0],roof[k+1],roof[k],tall?'#bcbab2':'#e6e4df');
-   function windowRow(A,u,y,width){
-    A(u,y,.025,width,2.13,.1,trim);
-    A(u,y,.086,width-.22,1.91,.04,glass);
-    A(u,y,.126,.09,1.95,.06,'#b2aaa0');
-    A(u+width*.39,y,.14,width*.14,2,.07,wood);
-    A(u,y-1.08,.12,width+.09,.1,.22,'#968574');
+   const lintel=base+(tall?4.65:3.05);
+   // No interior partitions. The slab depths and unobserved elevations are inferred.
+   function slab(y,color){
+    const ring=corners.map(([x,z])=>[x,y,z]);
+    const underside=ring.map(([x,h,z])=>[x,h-.16,z]);
+    for(let k=1;k<4;k++){
+     tri(ring[0],ring[k+1],ring[k],color);
+     tri(underside[0],underside[k],underside[k+1],'#d5cec0');
+    }
+   }
+   slab(top,tall?'#bcbab2':'#e6e4df');
+   slab(base,'#a59178');
+   if(tall)for(let f=0;f<4;f++)slab(top-3.28*(f+1),'#b29980');
+   function pane(point,left,right,sill,head,depth){
+    if(head>sill&&right>left)glassSheet(point(left,sill,depth),point(right,sill,depth),head-sill);
    }
    walls.forEach((wall,n)=>{
-    const {band:A}=face(wall),l=wall.l;
-    A(l/2,top+.1,0,l+.1,.24,.32,trim);
-    if(!n)return;
-    A(l/2,(base-1+top)/2,-.15,l,top-base+1,.3,masonry);
-    if(tall&&n!==4){
-     const cols=Math.floor(l/4);
-     for(let f=0;f<4;f++)for(let k=0;k<cols;k++)
-      windowRow(A,l*(k+.5)/cols,top-2.45-f*3.28,2.48);
-     if(n===3)for(let k=0;k<cols;k++)A(l*(k+.5)/cols,base+2,.04,l/cols-.6,3.7,.12,glass);
+    const {band:A,p:point}=face(wall),l=wall.l;
+    const cols=Math.floor(l/4);
+    function fill(left,right,low,high){
+     if(right>left&&high>low)A((left+right)/2,(low+high)/2,-.16,right-left,high-low,.32,masonry);
     }
+    // Wall strips and glazing share the same reveal boundaries.
+    function row(sill,head,openings){
+     let end=0;
+     for(const [u,width] of openings){
+      const left=u-width/2,right=u+width/2;
+      fill(end,left,sill,head);
+      for(const x of [left+.045,right-.045])A(x,(sill+head)/2,-.12,.09,head-sill,.13,trim);
+      for(const y of [sill+.045,head-.045])A(u,y,-.12,width,.09,.14,trim);
+      pane(point,left+.09,right-.09,sill+.09,head-.09,-.16);
+      A(u,(sill+head)/2,-.105,.055,head-sill-.18,.09,'#b2aaa0');
+      A(u,sill-.045,.03,width+.08,.09,.22,'#968574');
+      if(sill>lintel)A(right-.055,(sill+head)/2,-.025,.11,head-sill,.08,wood);
+      end=right;
+     }
+     fill(end,l,sill,head);
+    }
+    A(l/2,top+.1,0,l+.1,.24,.32,trim);
+    if(!tall||n===4){fill(0,l,n?base-1:lintel,top);return}
+    if(n===3){
+     fill(0,l,base-1,base+.3);
+     row(base+.3,base+3.85,Array.from({length:cols},(_,k)=>[l*(k+.5)/cols,l/cols-.6]));
+     fill(0,l,base+3.85,lintel);
+    }else if(n)fill(0,l,base-1,lintel);
+    const openings=[];
+    if(n){
+     for(let k=0;k<cols;k++)openings.push([l*(k+.5)/cols,2.48]);
+    }else for(let k=0;k<count;k++){
+     const u=w*(k+.5);
+     openings.push([u-.86,2.42],[u+1.44,1.24]);
+    }
+    let low=lintel;
+    for(let f=3;f>=0;f--){
+     const y=top-1.72-f*3.28;
+     fill(0,l,low,y-1.02);
+     row(y-1.02,y+1.02,openings);
+     low=y+1.02;
+    }
+    fill(0,l,low,top);
    });
-   const lintel=base+(tall?4.65:3.05);
-   B(L/2,(top+lintel)/2,-.16,L,top-lintel,.32,masonry);
    for(let a=0;a<count;a++){
     const u=w*(a+.5),[x,,z]=p(u,0,0),y=ground(x,z),high=lintel-y;
     for(const side of [-1,1]){
      B(u+side*(w/2-.19),y+high/2-.38,-recess/2,.38,high+.76,recess+.06,masonry);
      const span=w/2-1.24;
-     B(u+side*(.86+span/2),y+1.26,-recess,span,2.52,.09,glass);
+     const center=u+side*(.86+span/2);
+     pane(p,center-span/2,center+span/2,y+.34,y+2.46,-recess);
      B(u+side*.87,y+1.26,-recess+.04,.09,2.52,.15,trim);
      B(u+side*(.86+span/2),y+.17,-recess+.04,span,.34,.15,trim);
     }
     B(u,y+2.52,-recess,w-.76,.12,.16,trim);
-    B(u,(lintel+y+2.58)/2,-recess,w-.76,Math.max(.04,high-2.58),.1,glass);
+    pane(p,u-w/2+.38,u+w/2-.38,y+2.58,lintel-.22,-recess);
     B(u,lintel-.11,-recess/2,w-.76,.22,recess,trim);
     // Lettering visible from Telegraph. Bay order runs north to south.
     const name=tall?(a===4?'PAPA JOHNS':''):a===0?'SAPPHIRE':a===2?'Kiraku':'';
@@ -92,12 +131,7 @@ export function apply(data,frame,key,i,j){
       plaque,letterHeight:tall?.26:.2,front:{a:x,c:z,nx:walls[0].dz,nz:-walls[0].dx,l:w-.9}});
     }
     if(tall){
-     for(let f=0;f<4;f++){
-      const cy=top-2.42-f*3.28;
-      windowRow(B,u-.86,cy,2.42);
-      windowRow(B,u+1.44,cy,1.24);
-     }
-     if(a===1)B(u,base+10,.16,.7,14,.35,wood);
+     if(a===1)B(u+w/2-.15,base+10,.09,.18,11,.15,wood);
     }else{
      const color=['#29262a','#898379','#887761','#a09b90','#302e30'][a];
      const edge=(s,k)=>p(u+s*(w/2-.12),y+2.88+1.28*Math.cos(k*Math.PI/16),1.36*Math.sin(k*Math.PI/16));
