@@ -105,7 +105,24 @@ export function apply(data,frame,key,i,j){
      cut(door,1.6,low,g+2.55)
      if(!corner&&!twin)cut(2.485,2.97,g+.32,g+2.93)
     }
-    B(l/2,eave-.06,.05,l+.14,.17,.24,trim)
+    if(twin&&!n){
+     // 2704: two separate white rake boards, with siding up to each peak.
+     for(const peak of [W/4,3*W/4]){
+      for(let t=.09;t<1.5;t+=.24){
+       const half=Math.min(W/4,(1.58-t)/.58)
+       B(peak,eave+t,.014,2*half,.024,.03,'#77756e')
+      }
+      for(const side of [-1,1]){
+       const end=peak+side*W/4
+       const a=Math.min(peak,end),c=Math.max(peak,end)
+       const v=(u,h,d)=>p(u,eave+rise(u)+h,d)
+       quad(v(a,-.14,.19),v(c,-.14,.19),v(c,.085,.19),v(a,.085,.19),cream)
+       quad(v(a,.085,.19),v(c,.085,.19),v(c,.085,-.08),v(a,.085,-.08),slate)
+       quad(v(a,-.14,-.08),v(c,-.14,-.08),v(c,-.14,.19),v(a,-.14,.19),cream)
+      }
+     }
+     for(const u of [W*.21,W*.79])B(u,eave-1.62,.065,.12,1.65,.14,cream)
+    }else B(l/2,eave-.06,.05,l+.14,.17,.24,trim)
     B(.05,(low+eave)/2,.025,.13,eave-low,.09,trim)
     const count=n?Math.floor(l/3):2
     for(let m=0;m<count;m++){
