@@ -139,21 +139,39 @@ export function apply(data,frame,key,i,j){
       tri(D,E,F,'#797879',true)
     }
     hip(walls[6],walls[6].L,5,1.45)
-    hip(front,front.L,5.4,1.03)
+    // January street photo: a broad slate slope drops toward the porch.
+    // Its rear tie-in and projection are inferred from the visible eave.
     hip(walls[3],walls[3].L,3.25,.87)
     part(front,1,-10,top,1.05,.62,1.3,'#aaa8a1')
-    // Open porch, shallow gable, narrow fascia and a clear path to the threshold.
+    const width=front.L+.72,lip=base+4.68
+    const slope=(x,t)=>point(front,m+x,(1-t)*1.38-t*.48,lip+t*(top+.47-lip))
+    for(let k=0;k<12;k++){
+      const t=k/12,u=(k+1)/12
+      const a=slope(-width/2,t),b=slope(width/2,t)
+      const c=slope(width/2,u),d=slope(-width/2,u)
+      const shade=['#706f70','#747373','#6c6c6d'][k%3]
+      tri(a,b,c,shade,true)
+      tri(a,c,d,shade,true)
+    }
+    part(front,m,1.32,lip-.16,width,.16,.18,clay)
+    part(front,m,.65,lip-.22,width,.08,1.42,trim)
     for(const side of [-1,1]){
+      const end=side*width/2
+      tri(slope(end,0),slope(end,1),point(front,m+end,-.48,lip),slate,true)
       const x=m+side*2.02
-      const a=point(front,x,1.62,base+2.7),b=point(front,m,1.62,base+4.48)
-      const c=point(front,x,-.2,base+2.7),d=point(front,m,-.2,base+4.48)
+      const a=point(front,x,1.68,base+2.7),b=point(front,m,1.68,base+4.6)
+      const c=point(front,x,-.2,base+2.7),d=point(front,m,-.2,base+4.6)
       tri(a,b,c,slate,true)
       tri(b,c,d,slate,true)
-      tri(a,b,point(front,m,1.62,base+2.7),plaster,true)
-      const e=[a[0],a[1]-.14,a[2]],f=[b[0],b[1]-.14,b[2]]
-      tri(a,b,e,clay,true)
-      tri(e,b,f,clay,true)
+      tri(point(front,x,1.54,base+2.7),point(front,m,1.54,base+4.6),
+          point(front,m,1.54,base+2.7),'#d6ddd5',true)
+      for(const [offset,color] of [[0,clay],[.12,trim]]){
+        const strip=(p,h)=>[p[0],p[1]-offset-h,p[2]]
+        tri(strip(a,0),strip(b,0),strip(a,.12),color,true)
+        tri(strip(a,.12),strip(b,0),strip(b,.12),color,true)
+      }
       part(front,m+side*1.43,1.21,base,.21,2.76,.24,trim)
+      part(front,m+side*1.43,1.21,base+2.48,.31,.22,.33,trim)
     }
     part(front,m,.68,base-.16,3.42,.15,1.65,'#ab9b8a')
     // The approach beyond the photographed porch is inferred. Keep a continuous
