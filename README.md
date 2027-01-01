@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://world.aglit.ai/"><img src="assets/world-share.png" width="760" alt="A glowing blue Earth surrounded by golden constellations"></a>
+  <a href="https://world.aglit.ai/"><img src="assets/world-share.png" width="500" alt="A glowing blue Earth surrounded by golden constellations"></a>
 </p>
 
 <h1 align="center">Aglit World</h1>
@@ -11,12 +11,42 @@
 
 <p align="center">
   <strong><a href="https://world.aglit.ai/">Play now</a></strong> &nbsp; · &nbsp;
+  <a href="#explore-world">Screenshots</a> &nbsp; · &nbsp;
   <a href="#how-the-swarm-builds-world">How it’s built</a> &nbsp; · &nbsp;
   <a href="#first-trip">First trip</a> &nbsp; · &nbsp;
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
   <a href="#run-locally">Run locally</a> &nbsp; · &nbsp;
   <a href="#license">License</a>
 </p>
+
+## Explore World
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/readme/memorial-glade.jpg"><img src="docs/readme/memorial-glade.jpg" width="100%" alt="A player and companion on Memorial Glade with Sather Tower and Doe Library ahead"></a>
+      <strong>Start at UC Berkeley</strong><br>
+      Cross Memorial Glade toward Sather Tower. Look for squirrels on the lawn and a volleyball game beside the library.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/readme/earth-map.jpg"><img src="docs/readme/earth-map.jpg" width="100%" alt="Interactive campus map showing landmarks, search and a list of destinations"></a>
+      <strong>Choose your next stop</strong><br>
+      Press <kbd>M</kbd> to open the interactive map. Select a nearby landmark, search for a city or pick a dive site.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/readme/great-barrier-reef.jpg"><img src="docs/readme/great-barrier-reef.jpg" width="100%" alt="A yellow submarine and diver among reef fish and branching corals off Cairns"></a>
+      <strong>Dive the Great Barrier Reef</strong><br>
+      Head to Cairns and take a submarine below the waves. Follow the contours of the reef and watch for schools of fish.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/readme/orbit.jpg"><img src="docs/readme/orbit.jpg" width="100%" alt="Earth from orbit with constellations and flight controls on screen"></a>
+      <strong>Fly into orbit</strong><br>
+      Look back at Earth against the constellations. Use the flight controls to steer toward your next destination.
+    </td>
+  </tr>
+</table>
 
 ## What World captures
 
