@@ -23,7 +23,9 @@ const metal=0x363b39;
 // over the adjoining hillside. Mesh and walking probes read this grid.
 function moffittGrade(x,z,height){
   const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c;
-  const t=Math.max(0,(-3-u)/8,(u-15.6)/14,(-3.5-v)/5,(v-5.7)/15);
+  const t=Math.min(
+    Math.max(0,(-3-u)/8,(u-15.6)/14,(-3.5-v)/5,(v-5.7)/15),
+    Math.max(0,(-10.6-u)/5,(u+2)/4,(.4-v)/3,(v-5.6)/6));
   if(t>=1)return height;
   // Unmodified survey at FSM centre, in metres relative to Berkeley.
   return T.MathUtils.lerp(-17.913,height,t*t*(3-2*t));
@@ -160,6 +162,12 @@ function installMoffitt(b,parent,ground,contact,signs){
         bars.push([handle,1.04,face*.09,.031,yaw ? .91 : .31,.032,0x958b78]);
         for(const dy of [-1,1])bars.push([handle,1.04+dy*(yaw ? .42 : .13),face*.063,.033,.033,.056,metal]);
       }
+      // ODAC lower entry. The two notices move with the right leaf.
+      if(id==='moffitt-south-3'&&side===1){
+        bars.push([center,1.4,.018,.195,.28,.012,0xeceada],
+          [center,1.47,.026,.16,.055,.006,0x538ab8],
+          [center-.23,1.4,.018,.19,.11,.012,metal]);
+      }
       render(hinge,bars,paint);render(hinge,lights,glass);
       const q=hit(side*pivot,width,2.39,.15);
       if(q){
@@ -190,6 +198,24 @@ function installMoffitt(b,parent,ground,contact,signs){
     const [x,z]=at(main+dx,0);
     if(contact)contacts.push(contact(x,z,.42,.66,angle,landing,landing+2.86));
   }
+  // Vertical reveals in the cast piers and the blue receptacle in the east return.
+  for(const dx of [-3.75,-1.25,1.25,3.75]){
+    for(const t of [-.16,0,.16])
+      fixed.push([main+dx+t,1.44,.344,.045,2.75,.044,0xded6c4]);
+    fixed.push([main+dx,.065,.34,.42,.13,.08,0xa79f8f]);
+  }
+  const binX=main+4.52;
+  fixed.push([binX,.54,.84,.84,1.09,.74,0x254779],
+    [binX,1.11,.84,.88,.1,.78,0x375b96],
+    [binX,.92,1.218,.65,.17,.03,0x202937],
+    [binX,.79,1.25,.72,.065,.12,metal]);
+  if(contact){
+    const [px,pz]=at(binX,.84);
+    contacts.push(contact(px,pz,.88,.82,angle,floor,floor+1.16));
+  }
+  for(let i=0;i<10;i++)for(let j=0;j<5;j++)
+    fixed.push([main+(i-4.5)*1.12,.008,.54+j*1.08,1.108,.024,1.068,
+      [0xbcb6a9,0xb6afa2,0xc3bcaf][(i+2*j)%3]]);
   const [ax,az]=at(main,0);
   fixed.push([main,landing-floor+3.1,.53,8.22,.5,1.94,sky]);
   // ODAC shows the south opener on the pier beside the left pair.
@@ -210,6 +236,7 @@ function installMoffitt(b,parent,ground,contact,signs){
       const [a,b]=at(x,z);
       const q=contact(a,b,w,d,angle,y-h,y);
       q.kind='roof';
+      if(x===main)q.stair=true;
       if(tilt){
         const base=q.top;
         q.sampleTop=(px,pz)=>base+tilt*Math.max(0,Math.min(1,((px-q.x)*q.c-(pz-q.z)*q.s)/w+.5));
@@ -217,9 +244,41 @@ function installMoffitt(b,parent,ground,contact,signs){
         q.lo+=Math.min(0,tilt);
       }
     }
-    deck(main,1.3,7.5,2.6,landing,.17);
+    deck(main,2.7,11.2,5.4,landing+.02,.19);
     deck(east+4,-28,8,30,floor+rise,.18);
     deck(54.95,terrace,3.5,3,floor+rise,.15,delta);
+  }
+  // FSM south patio, west of the lower doorway. Rise, paving and furniture
+  // are estimates. Keep the centre approach clear of the three broad steps.
+  function patio(x,z,w,d,base,h,tint,solid=true){
+    fixed.push([x,base+h/2,z,w,h,d,tint]);
+    if(contact&&solid){
+      const [px,pz]=at(x,z);
+      const q=contact(px,pz,w,d,angle,floor+base,floor+base+h);
+      q.kind='roof';
+    }
+  }
+  const paving=0xcac4b6,seat=0x996542;
+  patio(-6.6,3,8,5.2,-.15,.60,0xa39c8f);
+  for(let i=0;i<8;i++)for(let j=0;j<5;j++)
+    patio(-10.1+i,.92+j*1.04,.985,1.025,.438,.015,[paving,0xc4bdad,0xd1cabc][(i+2*j)%3],false);
+  for(let i=0;i<2;i++){
+    const x=-2.4+.4*i,top=.30-.15*i;
+    patio(x,3,.4,5.2,-.06,top+.06,paving);
+    patio(x+.16,3,.06,5.18,top,.003,0xe4decf,false);
+  }
+  for(const [x,z,w,d] of [[-10.47,3,.26,5.2],[-6.5,5.47,7.7,.26]]){
+    patio(x,z,w,d,.45,.39,0xaca599);
+    patio(x,z,w+.06,d+.06,.84,.07,paving);
+  }
+  for(const x of [-8.75,-5.35]){
+    patio(x,3,.16,.16,.45,.70,metal);
+    patio(x,3,1.42,.78,1.15,.055,seat);
+    for(const side of [-1,1]){
+      const z=3+side*.88;
+      for(const dx of [-.53,.53])patio(x+dx,z,.07,.34,.45,.39,metal);
+      patio(x,z,1.46,.4,.84,.065,seat);
+    }
   }
   render(root,fixed,paint);
   live.set(primary,{pairs,contacts,stamp:0});

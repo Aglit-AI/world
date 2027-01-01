@@ -3,6 +3,8 @@
 export const unionX=-141.7,unionZ=292.3,unionYaw=.155;
 const c=Math.cos(unionYaw),s=Math.sin(unionYaw);
 export const unionSite=(u,v)=>[unionX+c*u+s*v,unionZ-s*u+c*v];
+// Metres from the MLK survey anchor. Shared by the ramp and soil cut.
+export const garageRamp={west:-141,east:-132,north:56,south:75};
 export const unionRim=[[0,0],[-30.6,-.1],[-30.6,-1.4],[-52.2,-1.9],[-51.4,35.9],
   [-54.8,35.9],[-51,51.3],[-40.3,50.8],[-39.9,59.8],[-37.5,67.1],[-23.6,69.8],
   [-8.1,69.7],[-6.8,60.2],[0,60]];

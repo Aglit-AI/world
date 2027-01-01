@@ -171,6 +171,28 @@ export async function roofBuilder(fetchAsset,inside,offset,frame){
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
       -Infinity,offset.y+y+height,'wall',{tree,form,base:y+offset.y}));
   }
+  // Keep a separate campus copy so the shared model kit stays unchanged.
+  // Narrow the lower bole, blending back before the first major forks.
+  function campusBark(name){
+    const key=name+'_campus';
+    if(parts.has(key))return key;
+    const high=name==='tree_twisted_a'?3.6:5.65;
+    const pieces=parts.get(name).map(piece=>{
+      if(!piece.slot.startsWith('Bark_'))return piece;
+      const lods=piece.lods.map(source=>{
+        const geo=source.clone(),p=geo.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const f=.56+.44*T.MathUtils.smoothstep(p.getY(i),.65,high);
+          p.setXYZ(i,p.getX(i)*f,p.getY(i),p.getZ(i)*f);
+        }
+        geo.computeBoundingBox();geo.computeBoundingSphere();
+        return geo;
+      });
+      return {...piece,lods,geo:lods.at(-1)};
+    });
+    parts.set(key,pieces);
+    return key;
+  }
   function put(name,x,y,z,yaw,w,h,d,tint,species,override=false,evergreen,visual){
     if(thirdEvergreens.has(name)&&!parts.has(name))parts.set(name,thirdParts(T,name));
     if(name==='Ginkgo'&&!parts.has(name))parts.set(name,ginkgoParts(T));
@@ -187,7 +209,8 @@ export async function roofBuilder(fetchAsset,inside,offset,frame){
       lowPlant(x,y,z,species||(name==='bush'?'Shrub':'Flowering shrub'),'shrub',
         .76*Math.min(crown.x*w,crown.z*d),crown.h*h);
     }
-    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'),name.startsWith('pine')?'pine':'tree');
+    const campus=frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355;
+    const stem=offset&&barkRadius[name]&&[barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h];
     // Keep the fitted trunk collider and clearance. Explicit inventory
     // overrides own their geometry, proportions and colour.
     if(!override&&species&&treeHeight[name]){
@@ -202,6 +225,13 @@ export async function roofBuilder(fetchAsset,inside,offset,frame){
       }
     }
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
+    const tapered=campus&&!visual&&name.startsWith('tree_twisted_');
+    if(stem){
+      const pine=name.startsWith('pine');
+      const radius=tapered?.56*barkRadius[name]*Math.sqrt(w*d):stem[0];
+      trunk(x,y,z,radius,stem[1],species||(pine?'Pine':'Broadleaf tree'),pine?'pine':'tree');
+    }
+    if(tapered)name=campusBark(name);
     if(visual)name=leafParts(parts,name,visual,T,foliageMat);
     if(!batches.has(name))batches.set(name,[]);
     const id=plantId(species);

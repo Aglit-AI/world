@@ -3,6 +3,7 @@
 // BEP 2023 pp18,20,28. Survey rim 56 retains its roof and collision.
 // Grouped bays and reveals are estimated. No continuous wall behind glass.
 import * as T from 'three';
+import {box as solid} from '../../../mechanics/climb/solids.js';
 import {mcconePlans,point as planPoint,rise} from './mcconePlan.js';
 
 const cream=0xe3d5ba,shade=0xc4b598,aluminium=0x948e81,bronze=0x38393a;
@@ -12,7 +13,16 @@ const pending=new WeakMap();
 // lights per leaf. Inward travel is a fit to keep the ramp landing free.
 // Share the exact hinge transforms with the streamed room's contact boxes.
 export const southPair={pivot:1.15,depth:.12,width:1.144,height:2.65,thickness:.088};
-function southDoors(parent,door){
+// The city outlives facade redraws. Rebind the new survey record to
+// the same hinges and solids without disturbing a crossing in progress.
+const southOwners=new WeakMap();
+function southDoors(parent,door,store,origin){
+  const owner=southOwners.get(parent);
+  if(owner){
+    door.arrivalContacts=owner.arrivalContacts;
+    door.setEntranceProgress=owner.setEntranceProgress;
+    return;
+  }
   const {pivot,depth,width,height,thickness}=southPair;
   const frame=new T.Group();
   frame.name='McCone · south lobby doors';
@@ -38,19 +48,19 @@ function southDoors(parent,door){
     leaves.push(hinge);
   }
   parent.add(frame);
-  // The shell already has an opening. Exclude the operable pair from
-  // openThreshold's wall cut while keeping its terrain clearance.
-  door.openShell=true;
-  // The visit supplies only collision-store handles. Read the same local
-  // matrices Three renders, in district metres before the world offset.
+  // One pair of solids in both the street and the resident floor.
+  // Reserve the full sweep before the first change of pose.
+  origin??={x:0,y:0,z:0};
+  const contacts=door.arrivalContacts=leaves.map(()=>solid(0,0,thickness/2,width/2,
+    0,0,height,'smooth',{noGrip:true,sweepRadius:width+thickness}));
   const transform=new T.Matrix4();
-  door.mcconeSwing=(angle,contacts,origin)=>{
+  door.setEntranceProgress=t=>{
+    const angle=t*Math.PI/2;
     frame.updateMatrix();
     for(let i=0;i<leaves.length;i++){
       const hinge=leaves[i],side=i===0?-1:1;
       hinge.rotation.y=side*angle;
       hinge.updateMatrix();
-      if(!contacts)continue;
       const m=transform.multiplyMatrices(frame.matrix,hinge.matrix).elements;
       const hit=contacts[i],center=-side*width/2;
       hit.c=m[0];hit.s=m[8];
@@ -59,6 +69,17 @@ function southDoors(parent,door){
       hit.lo=origin.y+m[13];hit.top=hit.lo+height;
     }
   };
+  door.setEntranceProgress(0);
+  // Fixed jambs remain solid as the player crosses into the room store.
+  const x=origin.x+door.x,z=origin.z+door.z,y=origin.y+door.havilandSill;
+  for(const side of [-1,1]){
+    const v=side*(pivot+.38);
+    contacts.push(solid(x+v*Math.cos(door.normal),z-v*Math.sin(door.normal),
+      .38,.18,door.normal,y,y+height,'wall',{noGrip:true}));
+  }
+  contacts.push(solid(x,z,pivot,.18,door.normal,y+height,y+3.32,'wall',{noGrip:true}));
+  for(const hit of contacts)store?.add(hit);
+  southOwners.set(parent,door);
 }
 function finish(parent,batches){
   const cube=new T.BoxGeometry(),pose=new T.Object3D();
@@ -186,7 +207,7 @@ function structure(put,a,base){
   }
 }
 
-export function mcconeExterior(b,{i,parent,ground,grade,point,yaw,top,half,a}){
+export function mcconeExterior(b,{i,parent,doorOwner,store,offset,ground,grade,point,yaw,top,half,a}){
   const south=i===5,west=i===9,base=sill(b.rim[0],ground);
   if(i===0)pending.set(b,new Map());
   const batches=pending.get(b)??new Map();
@@ -326,7 +347,7 @@ export function mcconeExterior(b,{i,parent,ground,grade,point,yaw,top,half,a}){
   if(i===12){
     finish(parent,batches);
     const southDoor=b.doors.find(d=>d.primary&&d.glazedEntry&&Number.isFinite(d.havilandSill));
-    if(southDoor)southDoors(parent,southDoor);
+    if(southDoor)southDoors(doorOwner??parent,southDoor,doorOwner?.userData.climb??store,offset);
     pending.delete(b);
   }
   return glazing;

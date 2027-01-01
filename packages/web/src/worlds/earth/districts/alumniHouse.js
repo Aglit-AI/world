@@ -18,6 +18,8 @@ export async function alumniReception(origin,floor,site,yaw){
   const room=inferredRoom(origin,floor,site,yaw,'Alumni House',{
     depth,width:half*2,ceiling,kind:'hall',ordinary:true,wing
   });
+  // The undecorated hall template supplies no seating until furnished.
+  room.seats??=[];
   const {group,store,seats}=room,base=group.position.y,kit=miniature();
   const id='cal-alumni-south',outer=-half-wing.span,pass=(wing.near+wing.far)/2;
   const rooms=[

@@ -88,6 +88,9 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
   font: 600 clamp(11px, calc(1.9vmin + 2px), 16px)/1.32 var(--f-body); color: var(--ink);
   user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased;
 }
+/* Keep the HUD aligned with the canvas after focusing a scrolled menu item.
+   Only inner panels should scroll. Hidden overflow permits focus scrolling. */
+#ui-root.m-play { overflow: clip; }
 #ui-root *, #ui-root *::before, #ui-root *::after { box-sizing: border-box; }
 :where(#ui-root) button {
   font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; pointer-events: auto;
@@ -205,7 +208,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .vital-bar, .vital-en { position: relative; overflow: hidden; background: #231d36db; border-radius: 2px .55em .12em 2px; box-shadow: 0 0 0 1px #101630c7; }
 .vital-bar { height: max(7px, .58em); margin-top: .23em; }
 .vital-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px #fff0bc94, inset 0 -1px #661a344d; }
-.vital-hp { position: absolute; inset: 0; background: linear-gradient(95deg, #ef4c62, #ff9875); transform-origin: left center; transition: transform .14s ease-out; }
+.vital-hp { position: absolute; inset: 0; background: linear-gradient(95deg, #ef4c62, #ff9875); transform-origin: left center; }
 .vital-hp.low { background: #ff343b; }
 .vital-ward { position: absolute; left: 0; right: 0; top: 0; height: 40%; background: var(--shield); transform-origin: left center; opacity: 0; }
 .vital-ward.gain { animation: lr-flash .4s ease; }
@@ -378,6 +381,12 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 .pr-verb { font-weight: 700; color: #ffd98a; }
 .hud-hints { position: absolute; left: 235px; right: 235px; bottom: .7em; display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
 @media (max-width: 1190px) { .hud-hints { display: none; } }
+@media (max-width: 1190px) {
+  .hud-hints.flight-keys { display: flex; left: 18%; right: 18%; gap: .25em .85em; }
+}
+@media (max-width: 760px) {
+  .hud-hints.flight-keys { left: 4%; right: 4%; bottom: 7em; font-size: 12px; }
+}
 .hud-hints span { display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; }
 .in-combat .hud-hints { opacity: .55; }
 .hud-fps { position: absolute; left: .7em; bottom: .4em; font: 600 .7em var(--f-display); color: var(--paper); text-shadow: var(--outline); }
@@ -1075,11 +1084,7 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 .title-actions .world-notices { order:4; color:#a3ede6; }
 html.exploring-earth #ui-root :is(.sk-skill,.sk-ult,.sk-deny,.tb-attack,.tb-lock,.hud-combo,.tm-keys,.tm-row,.spr) { display:none !important; }
 .title-welcome { flex-basis:100%; font:700 21px/1.2 var(--f-display); color:var(--gold); overflow-wrap:anywhere; text-align:center; }
-.title-signin { display:flex; order:2; flex-basis:100%; align-items:center; gap:6px; font-size:14px; }
-.title-signin span { white-space:nowrap; padding-inline:4px; }
-.title-actions .title-signin .btn.sso { flex:1; min-width:0; min-height:44px; padding:6px 3px; gap:5px; }
 .title-actions .title-retry { order:2; min-height:44px; flex-basis:100%; }
-@media (max-width:350px) { .title-signin span { padding:0; font-size:12px; } }
 @supports (height: 100dvh) {
   #game-canvas, #ui-root { height:100dvh; }
 }
@@ -1408,7 +1413,17 @@ html { overscroll-behavior: none; }
 .atlas-sources p {margin:0}
 .atlas-sources p+p {margin-top:9px;padding-top:8px;border-top:1px solid var(--world-line)}
 .atlas-sources b {display:block;margin-bottom:2px}
-.atlas-sources a {color:#225d63}
+.atlas-sources a,.journal-credits a {color:#225d63;text-underline-offset:3px}
+.journal-credits {color:var(--world-ink);font:500 16px/1.55 var(--f-body);overflow-wrap:anywhere;padding:0 10px 8px 2px}
+.journal-credits p {margin:0 0 16px}
+.journal-credits b,.journal-credits summary {font:700 19px/1.3 var(--f-display)}
+.journal-credits b {display:block;margin-bottom:5px}
+.journal-credits details {border-top:1px solid var(--world-line)}
+.journal-credits summary {padding:12px 0;cursor:pointer}
+.journal-credits details>a,.journal-credits details>div {display:block;padding:5px 0}
+.journal-credits details[open] {padding-bottom:10px}
+.atlas-credit summary {text-align:center}
+.atlas-credit summary::after {flex:none}
 .atlas .map-side {display:flex;flex-direction:column;gap:.55em;min-width:0}
 .atlas form {display:flex;gap:.3em}
 .atlas .atlas-search {flex:none;flex-wrap:wrap;justify-content:center;gap:8px 6px}
@@ -1527,13 +1542,19 @@ html { overscroll-behavior: none; }
 .atlas .atlas-save input {min-width:0;flex:1 1 9em}
 .atlas-saved {display:flex;align-items:center;border-bottom:1px solid #a3906c55}
 .atlas-saved .atlas-option {flex:1;min-width:0;overflow-wrap:anywhere;border:0}
-.atlas-saved .atlas-option::before {display:none}
+.atlas-saved .atlas-option .atlas-route {min-width:0;overflow-wrap:anywhere}
+.atlas-locality {display:block;font-size:.84em;line-height:1.35;color:#526264;margin-top:.18em;white-space:normal;overflow-wrap:anywhere}
+.atlas-locality[hidden] {display:none}
+.atlas-option::before {display:none}
 .atlas-saved-heading {font:700 14px var(--f-body);color:var(--ink-soft);margin:14px 0 5px}
 .atlas .atlas-save {padding:10px;border-radius:12px;background:#107c880c}
 .atlas .atlas-save button {flex:1 0 auto;min-height:44px}
 .atlas .atlas-saved {gap:8px;padding:4px 6px;border-radius:8px}
 .atlas .atlas-saved:hover {background:#107c880b}
 .atlas-saved button:last-child {font:600 13px var(--f-body);color:#863626;background:transparent;border:0;min-height:44px;cursor:pointer}
+.atlas-option .atlas-route {min-width:0;overflow-wrap:anywhere}
+.atlas-locality {display:block;font-size:.84em;line-height:1.35;color:#526264;margin-top:.18em;white-space:normal;overflow-wrap:anywhere}
+.atlas-locality[hidden] {display:none}
 .atlas-option::before {content:'◆';color:#107c88}
 .atlas-option small {margin-left:auto;white-space:nowrap}
 .atlas-option:hover,.atlas-option:focus {background:#fff7db}
@@ -1555,6 +1576,19 @@ html { overscroll-behavior: none; }
   .mp-map .menu-body>.map {grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
   .mp-map .map-side {max-height:40vh;max-height:min(245px,42dvh)}
   .mp-map .atlas:has(.atlas-trip:not([hidden])) .map-side {max-height:min(245px,32dvh)}
+  /* Reserve space for map controls and keep paging outside the results list. */
+  .mp-map .menu-body>.atlas:has(.atlas-search) {grid-template-rows:minmax(174px,1fr) minmax(0,auto)}
+  .mp-map .atlas:has(.atlas-search) .map-side {
+    display:flex;gap:0;max-height:56dvh;padding-block:2px;
+  }
+  .mp-map .atlas:has(.atlas-search) .atlas-list:not(:empty) {flex:0 1 auto;min-height:44px;overflow-y:auto}
+  .mp-map .atlas:has(.atlas-search) .atlas-option {padding-block:2px}
+  .mp-map .atlas:has(.atlas-search) .atlas-browse button {padding-inline:4px}
+  .mp-map .atlas:has(.atlas-search) .atlas-filter {flex:1;min-width:84px}
+  @media (max-width:360px) {
+    .mp-map .atlas:has(.atlas-search) .atlas-browse button {font-size:13px;padding-inline:2px}
+    .mp-map .atlas:has(.atlas-search) .atlas-filter {min-width:72px}
+  }
   .mp-map .dream-resume {padding:4px 6px 8px}
   .mp-map .dream-resume p {display:none}
 }
@@ -1746,9 +1780,7 @@ html.tc-on .cursor-release { display:none; }
 /* Use the same vector lettering as the Aglit home page. */
 .aglit-mark {display:block;width:min(90%,340px);height:auto;margin:12px auto 16px;filter:brightness(0) invert(1) drop-shadow(0 2px 6px #081b34aa)}
 .L-title .login-options {flex:1 0 100%;order:2;text-align:center;font-size:14px}
-.login-options summary {list-style:none;cursor:pointer;padding:10px;color:#fff8e7}
-.login-options summary::-webkit-details-marker {display:none}
-.login-options u {color:#ffe1a4;text-underline-offset:3px}
+.login-options button {background:none;border:0;color:#195e60;font:inherit;font-weight:700;cursor:pointer;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 .L-title .look-nav {position:fixed;z-index:3;display:flex;flex-direction:column;gap:9px;right:max(4vw,env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
 .L-title .look-nav button {background:#0c2038db;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;min-height:64px;border-radius:16px;font:600 11px Manrope,system-ui,sans-serif;box-shadow:0 3px 10px #00163033}
 .L-title .look-nav button:is(:hover,[aria-expanded=true]) {background:#284668;border-color:#ffe5a6;color:#ffe5a6}
@@ -1764,7 +1796,6 @@ html.tc-on .cursor-release { display:none; }
   .L-title .look-nav {gap:3px;right:6px}
   .L-title .look-nav button {width:63px;min-height:44px;font-size:10px}
   .L-title .aglit-mark {width:55%;margin:4px auto}
-  .login-options summary {padding:5px}
 }
 
 .L-title .look-nav button {width:50px;min-height:50px;border-radius:50%;font-size:0;gap:0;backdrop-filter:none}
@@ -1915,10 +1946,6 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   transform-origin:left center;opacity:.93;
 }
 .arrival-cloud.east {left:auto;right:-4%;scale:-1 1;transform-origin:center}
-.arrival-chart a {
-  position:absolute;bottom:max(8px,env(safe-area-inset-bottom));right:12px;
-  color:white;background:#10263ad9;font:500 12px/1.6 var(--f-body);padding:1px 6px;border-radius:4px;
-}
 .arrival-chart::before,.arrival-chart::after {
   content:"";position:absolute;width:40vmin;aspect-ratio:1;border-radius:50%;
   border:2px solid #fff2bc;box-shadow:0 0 0 1px #17395277;
@@ -1975,8 +2002,7 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   }
   .arrival-earth.from-orbit .arrival-orb {animation:arrival-approach 4s ease-out both}
   .arrival-earth.arrival-ready .arrival-orb {opacity:0;transform:scale(3.6)}
-  .arrival-chart.arrival-earth.arrival-ready::before,
-  .arrival-earth.arrival-ready a {opacity:0;transition:opacity .32s .29s ease-in-out}
+  .arrival-chart.arrival-earth.arrival-ready::before {opacity:0;transition:opacity .32s .29s ease-in-out}
   .arrival-chart.arrival-earth .arrival-cloud {
     animation:none;transform:translateX(-54%);opacity:.83;
   }

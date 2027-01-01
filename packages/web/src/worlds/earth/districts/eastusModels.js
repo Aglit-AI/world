@@ -248,7 +248,8 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       const n=i===0?1:3;
       for(let j=0;j<n;j++){
         const t=j*tau/3+i,a=n===1?0:.61*cos(t),b=n===1?0:.61*sin(t),r=.28+.025*i;
-        block(a,h,b,.076,.087,2,dark);
+        // Span both rails. The second tier has two hangers only 5 cm apart.
+        block(a,h,0,i===1?.044:.076,.087,2,dark);
         rod([a,h,b],[a,h-.28,b],.043,dark);
         const rim=(f,v)=>loop(14,q=>[a+r*f*cos(q),h-.24-v*r,b+r*f*sin(q)]);
         const profile=[[0,.06],[.47,.13],[.62,.33],[.75,1.11],[1,1.42],[1.03,1.55],[.91,1.56],[.65,1.1],[.45,.43],[0,.38]];

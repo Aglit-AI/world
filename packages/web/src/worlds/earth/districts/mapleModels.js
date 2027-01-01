@@ -340,7 +340,15 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
        const y=1.15+i*.97;frame(-.42+.91*y/5.46,0,i*pi/2);
        const p=[[-.38,y-.39,0],[1.02,y+.33,0],[-.23,y+.43,0],[-.38,y-.39,0]];
        line(p,.067,steel);for(let j=1;j<4;j++)F([p[j-1],p[j],[...p[j].slice(0,2),.23],[...p[j-1].slice(0,2),.23]],steel);
+       // Follow each pointer in its rotated frame, leaving space below the tip.
+       C(-.14,.1,.56,.32,y+.49,0,y-.44);
+       C(.37,.1,.48,.32,y+.46,0,y-.14);
+       C(.84,.1,.48,.32,y+.42,0,y+.09);
       }frame();P(-.33,0,.65,3);
+      // Follow the taper above the ground contact.
+      P(.14,0,.22,3.8,3);
+      P(.28,0,.15,4.6,3.8);
+      P(.42,0,.09,5.46,4.6);
       break;
     }
     case 'maple-trois-disques': {
@@ -383,6 +391,8 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(const s of both){
        for(let i=0;i<6;i++)L([s*1.96,.68,0],[s*2+.35*cos(i),0,.55*sin(i)],.17,grey,.065);
        P(s*1.98,0,.43,1.84);
+       // Bridge each curved shoulder between the root and crown contacts.
+       C(s*1.44,-s*.11,.74,.5,2.16,0,1.8);
       }C(0,0,3.2,.6,3.05,0,2.14);
       break;
     }
@@ -400,6 +410,10 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       D(0,0,-.1,21.24,.475,cedar,.41,18);P(0,0,.59,21.3);
       for(let i=0;i<6;i++){
        const y=1.95+3.49*i;
+       // The carved faces project beyond the shaft. Keep the beak overhead.
+       C(0,.55,.76,.46,y+.48,0,i?y-.68:0);
+       if(i===2||i===4)C(0,.74,.8,.26,y-.37,0,y-.61);
+       if(i===5)C(0,1,.3,.76,y+.15,0,y-.31);
        D(0,0,y-1.77,.17,.49,black);
        O(0,y,.32,.47,.99,.32,i%2?black:cedar,0,0,10);
        for(const s of both){
@@ -424,12 +438,20 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
        frame(0,0,i*pi/2);
        const petal=(u,v)=>[(u-.5)*(.2+1.44*sin(pi*v)),.43+2.87*v-.3*u*u,.13+1.56*v*v+.25*sin(pi*u)];
        grid(15,28,petal,steel);
+       // Follow the four flaring petals above the central post.
+       C(0,.76,1.62,.36,2.05,0,1.7);
+       C(0,1,1.46,.42,2.45,0,2.05);
+       C(0,1.29,1.08,.46,2.85,0,2.45);
+       C(0,1.64,.58,.6,3.3,0,2.85);
        for(let j=1;j<12;j++)Tub(path(8,t=>petal(t*8/7,j/12)),.019,grey,false,5,9);
       }
       break;
     }
     case 'maple-fontaine-wallace': {
-      foot(0,0,.82,.82,.16,bronze);B(0,.55,0,.59,.78,.59,bronze);P(0,0,.41,2.75);
+      foot(0,0,.82,.82,.16,bronze);B(0,.55,0,.59,.78,.59,bronze);
+      C(0,0,.59,.59,.94);P(0,0,.35,2.2);
+      P(0,0,.41,1.06,.95);P(0,0,.41,2.52,2.2);
+      P(0,0,.29,2.58,2.52);P(0,0,.18,2.61,2.58);P(0,0,.09,2.75,2.61);
       D(0,0,.95,.11,.31,bronze,.41);
       for(let i=0;i<4;i++){
        frame(0,0,i*pi/2);
@@ -451,7 +473,7 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
        const a=pi*u,r=sin(v*pi),y=cos(v*pi);
        return [1.65*cos(a)*r,1.59+1.18*y,s*(.45+.076*sin(32*y)-.32*Math.exp(-65*y*y))*r*sin(a)];
       },0x967347);
-      C(0,0,3.25,1.07,2.77);
+      C(0,0,3.3,1.004,2.77);
       break;
     }
     case 'maple-girafes': {
@@ -474,8 +496,13 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
        const t=i*tau/6,k=cos(t),s=sin(t);
        const p=[.62*k,2.26+.46*s,.49*s],q=[1.27*k,3.11,.89*s];
        Tub([[0,2,0],p,q],.24,iron);
-       L(q,[1.94*k,4.65-.84*Math.abs(s),1.13*s],.23,iron,.012);
-       if(i<5){L(p,[1.62*k,0,.99*s],.34,iron,.051);P(1.42*k,.93*s,.31,2.26)}
+       // The outer caps complete the municipal 4.06 m span.
+       L(q,[2.02*k,4.65-.84*Math.abs(s),1.13*s],.23,iron,.012);
+       if(i<5){
+        const a=1.62*k,b=.99*s;
+        L(p,[a,Math.min(0,grade(a,b)-.04),b],.34,iron,.051);
+        P(1.42*k,.93*s,.31,2.26);
+       }
        L(p,[p[0],p[1],p[2]+.29],.073,grey,.073,6);
       }P(0,0,.86,2.66,1.52);
       break;
@@ -484,12 +511,14 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       const gold=0xe59214;
       for(let j=-1;j<=1;j++){
        const y=5.5+j*1.28;
-       for(let k=0;k<7;k++)B(2.28*j,y*(k+.5)/7,0,.91,y/7-.014,1.14,gold);
+       const bottom=Math.min(0,grade(2.28*j,0))-.03,top=y/7-.007;
+       B(2.28*j,(bottom+top)/2,0,.91,top-bottom,1.14,gold);
+       for(let k=1;k<7;k++)B(2.28*j,y*(k+.5)/7,0,.91,y/7-.014,1.14,gold);
        for(let k=0;k<3;k++)B(2.28*j,y-.27+k*.125,0,.94+.09*k,.117,1.2,0xfab423);
        C(j*2.28,0,1,1.2,y);
       }
       B(0,5.64,0,6.04,.75,1.04,gold,0,.51);
-      for(let i=-3;i<=3;i++)B(i*.74,5.98+i*.412,0,.47,.61,1.13,0xffbf37,0,.51);
+      for(let i=-3;i<=3;i++)B(i*.74,5.883+i*.412,0,.47,.61,1.13,0xffbf37,0,.51);
       break;
     }
     case 'maple-le-phare-du-cosmos': {
@@ -505,6 +534,7 @@ export function maple({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
        H(0,8,1.18,.36,.073,steel);B(0,8,1.14,.53,.56,.12,black);
       }
       D(0,0,9,.6,1.16,blue,.4,8);P(0,0,.72,7.12,2.61);
+      P(0,0,1.24,9.04,7.12);P(0,0,.78,9.6,9.04);
       break;
     }
     case 'maple-porte-de-jour': {

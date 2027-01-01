@@ -41,7 +41,7 @@ function fitTree(x,z,h,n,fits){
     const reach=crownRadius[key]*Math.max(u,v);
     for(const k of [1,.81,.66]){
       const width=scale*k,r=reach*width;
-      if(fits(x,z,r+margin))return {key,w:width*u,h:scale,d:width*v,r};
+      if(fits(x,z,r+margin))return {key,w:width*u,h:Math.min(scale,width*1.18),d:width*v,r};
     }
     if(key==='tree_twisted_a')key='tree_twisted_b';
     else if(key==='tree_twisted_b')key='tree_round_b';
@@ -79,10 +79,17 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
     const n=rand();
     if(approach(x,z,h))continue;
     const tree=soil(x,z,.32)&&fitTree(x,z,h,n,fits);
-    const tone=rand()<.04?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
+    const tone=rand()<.04?'#65874b':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
     const yaw=rand()*6.28;
-    if(tree){
-      const oak=h>=7&&h<=21&&n<.52&&creek.some(([u,v])=>(x-u)**2+(z-v)**2<27*27);
+    // Tower conifers have individual Berkleaf positions, replacing these
+    // scan peaks. Still consume the planting draws to keep other sites stable.
+    const replaced=(x===7&&z===-17)||(x===-11&&z===-11)||(x===24&&z===-22)||
+      (x===22&&z===14)||(x===-11&&z===23)||(x===31&&z===-4)||(x===4&&z===35);
+    if(tree&&!replaced){
+      // Berkeley Space Plan II 2.7 describes mature live oaks south of Birge.
+      // Species inferred for this stand, preserving the surveyed stems.
+      const birgeOak=(x===73&&z===-2)||(x===57&&z===9)||(x===36&&z===12);
+      const oak=birgeOak||h>=7&&h<=21&&n<.52&&creek.some(([u,v])=>(x-u)**2+(z-v)**2<27*27);
       const west=westStand.has(x+','+z);
       if(!approachBeds?.tree(x,z,tree.h*heights[tree.key],tree.r,yaw))
         kit.put(tree.key,x,ground(x,z)-.18,z,yaw,tree.w,tree.h,tree.d,
@@ -99,6 +106,7 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
       // Leave the Mining Circle turf open beneath mapped crowns.
       // Filter only after sampling so the next tree keeps its random seed.
       if((u-73.4)**2+(v+180.8)**2<28**2)continue;
+      if(replaced||u*u+v*v<29*29||(u-279.4)**2+(v-284.5)**2<32||Math.abs(u+80)<5&&Math.abs(v+218.4)<3)continue;
       if(besideDurantPlant(u,v)||approachBeds?.reserved(u,v))continue;
       const name=bayShrub(u,v,j===0),[mesh,tint,rise]=gardenShrubs.get(name);
       kit.put(mesh,u,ground(u,v)-.13,v,a,size,size*rise,size,tint,name);

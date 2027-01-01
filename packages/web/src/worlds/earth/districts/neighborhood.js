@@ -175,8 +175,8 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
       },i*1300);
     }
   }
-  function follow(x,z){
-    const now=performance.now();
+  let nearZoo=false,zooX=Infinity,zooZ=Infinity,zooOX,zooOZ,zooSpan;
+  function followExhibits(x,z){
     blackRhino?.follow(x,z,G.time.playSec);
     garden?.follow(x,z,G.time.playSec);
     troop?.follow(x,z,G.time.playSec);
@@ -201,6 +201,20 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     }
     eagle?.follow(x,z,G.time.playSec);
     lake?.follow(x,z,G.time.playSec);
+  }
+  function follow(x,z){
+    const now=performance.now();
+    // These nineteen exhibits are all at the SF Zoo and Lake Merced.
+    // Recheck after reprojection or 100 m of travel. Run one final far
+    // update on exit so each exhibit can release its own meshes.
+    const wasNear=nearZoo;
+    if(blackRhino&&(frame.ox!==zooOX||frame.oz!==zooOZ||frame.span!==zooSpan||
+        Math.abs(x-zooX)>100||Math.abs(z-zooZ)>100)){
+      const [lat,lon]=frame.coords(x,z);
+      nearZoo=Math.abs(lat-37.73)<.055&&Math.abs(lon+122.5)<.065;
+      zooX=x;zooZ=z;zooOX=frame.ox;zooOZ=frame.oz;zooSpan=frame.span;
+    }
+    if(nearZoo||wasNear)followExhibits(x,z);
     const familiar=wildlife?.animate(x,z,G.time.playSec);
     const nearby=residents?.animate(x,z,G.time.playSec);
     animal=nearby&&(!familiar||(x-nearby.labelX)**2+(z-nearby.labelZ)**2<

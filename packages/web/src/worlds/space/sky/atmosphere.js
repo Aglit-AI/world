@@ -63,7 +63,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     roll=angles.z;shoulder=smooth(Math.log1p(Math.max(0,height)),.22,2.8);
     eyeBase=G.cam.fov||65;
     eye.quaternion.copy(inv).multiply(view.quaternion);
-    focus=p.ride?.rocket?11:1.8;dist=p.ride?.rocket?32:7;
+    focus=p.ride?.rocket?15:1.8;dist=p.ride?.rocket?43:7;
     dropped=ballistic=pilot.state.free;active=arrived=approaching=true;
   }
   let lifting=false;
@@ -225,8 +225,8 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     if(approaching)shoulder=Math.min(shoulder,smooth(height,.18,1.45));
     if(p.ride?.space){
       const adapt=1-Math.exp(-dt*5);
-      dist+=((G.cam.dist+(p.ride.rocket?28.4:2.4))-dist)*adapt;
-      focus+=((p.ride.rocket?11:1.8)-focus)*adapt;
+      dist+=((G.cam.dist+(p.ride.rocket?39.4:2.4))-dist)*adapt;
+      focus+=((p.ride.rocket?15:1.8)-focus)*adapt;
     }
     const normal=dist*(1+.85*shoulder),lensScale=Math.tan(fov*rad/2);
     // Zoom changes depth only. Scaling the shoulder offsets too pushed

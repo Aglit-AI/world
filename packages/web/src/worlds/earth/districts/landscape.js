@@ -1,13 +1,13 @@
+import {creekSculptures} from './creekSculptures.js';
 import {G} from '../../../core.js';
-import {miniature} from './miniatures.js';
-import {box as railBox,createStore} from '../../../mechanics/climb/solids.js';
+import {creekLandscape,stoneParapets} from './creekLandscape.js';
 import {surveySlabs} from './terrain.js';
 import {belowFloor,floorCutout} from '../regions/us/berkeley/campusFloorMask.js';
 import {northCampusWalks} from './northCampusWalks.js';
 import {esplanadeWalk} from './esplanadeWalk.js';
 import {physicsAccess,physicsGrounds} from './physicsGrounds.js';
 import {sodaAccess,sodaGrounds} from './sodaGrounds.js';
-import {maskCorySteps,onCorySteps} from './corySteps.js';
+import {maskCorySteps} from './corySteps.js';
 import {durantGarden} from './durantGarden.js';
 import {doeLeafLitter} from './doeTerracePlanting.js';
 import {havilandPath} from './havilandPath.js';
@@ -20,8 +20,6 @@ import {unionX,unionZ,unionYaw,unionRim,unionSite} from './sproulFootprints.js';
 import {channel,streams,creekSection,insideCreekSurvey,sectionDepth} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../../../characters/look/cohesion.js';
-import { busyFrames } from '../../../rendering/quality/index.js';
-import { pavingMesh, pavingRows } from '../../../rendering/environment/paving.js';
 import {pave as drape} from './pavement.js';
 
 // Metres along the Sather Gate walk, west and east edges measured from
@@ -186,42 +184,30 @@ function crossings(city,paths,creeks,ground,wet,offset){
       const a=x+dx*t*span+dz*s*half,b=z+dz*t*span-dx*s*half;
       return [a,ground(a,b)+.07+.21*(1-t*t),b,(s+1)/2,(t+1)/2*repeats];
     };
-    // Dwinelle–Alumni House footway, campus.json path across the South
-    // Fork. Timber rails inferred from campus creek crossings, not a
-    // measured railing survey. Retain the mapped width and arched lift.
-    // https://www.sfgate.com/file/100/68/10068-UC-Berkeley-Campus-Master-Plan_2022.pdf#page=41
-    if(Math.hypot(x+260,z-221.8)<1.6){
-      const art=miniature(),yaw=Math.atan2(dx,dz),n=Math.ceil(span*2/1.55);
-      const store=offset&&(city.userData.climb??=createStore());
-      for(const side of [-1,1]){
-        let prev;
-        for(let i=0;i<=n;i++){
-          const [u,y,v]=pt(side,2*i/n-1);
-          art.box('#72492f',u,y+.43,v,.14,1.34,.14,0,yaw);
-          art.box('#ac8053',u,y+1.11,v,.17,.045,.17,0,yaw);
-          if(prev){
-            const [a,b,c]=prev,len=Math.hypot(u-a,v-c);
-            for(const h of [.16,.55,1.02]){
-              const col=h===1.02?'#b18255':'#835a39';
-              art.rod(col,[a,b+h,c],[u,y+h,v],h===1.02?.075:.05);
-            }
-            if(store)store.add(railBox(offset.x+(a+u)/2,offset.z+(c+v)/2,.073,len/2+.01,
-              yaw,offset.y+Math.min(y,b)-.12,offset.y+b+1.1,'wall',{tilt:y-b,thick:1.26}));
-          }
-          prev=[u,y,v];
-        }
-      }
-      art.mesh(city).name='Strawberry Creek · Dwinelle footbridge';
-    }
+    const masonry=Math.hypot(x+260,z-221.8)<1.6;
+    if(masonry)stoneParapets(city,offset,pt,dx,dz,half,span);
     // A shallow arch with a continuous walkable top. Keep the two ends at
     // path grade and extend the fascia down past the water on both sides.
     const drop=p=>[p[0],p[1]-.34,p[2],p[3],p[4]-.16];
-    const strip=(a,b,c,d)=>{face(a,b,c);face(a,c,d)};
+    const stoneFaces=[];
+    const strip=(a,b,c,d)=>{
+      if(masonry){
+        for(const p of [a,b,c,a,c,d])stoneFaces.push(p[0],p[1],p[2]);
+      }else{face(a,b,c);face(a,c,d)}
+    };
     let a=pt(-1,-1),b=pt(1,-1);
     for(let j=1,n=Math.ceil(span*3);j<=n;j++){
       const t=2*j/n-1,c=pt(-1,t),d=pt(1,t);
       strip(a,c,d,b);strip(a,drop(a),drop(c),c);strip(b,d,drop(d),drop(b));
       a=c;b=d;
+    }
+    if(masonry){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(stoneFaces,3));
+      geo.computeVertexNormals();
+      const deckMesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xa6a093,side:T.DoubleSide}));
+      deckMesh.name='Dwinelle bridge · paved arch';
+      deckMesh.receiveShadow=true;city.add(deckMesh);
     }
   }
   for(const [width,path] of paths)if(width>0&&width<5)for(let i=1;i<path.length;i++){
@@ -243,7 +229,7 @@ function crossings(city,paths,creeks,ground,wet,offset){
     }
   }
   const stone=(x,z)=>onBridge(x,z)?.041:0;
-  if(!pos.length)return stone;
+  if(!centres.length)return stone;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
@@ -259,7 +245,7 @@ function crossings(city,paths,creeks,ground,wet,offset){
   };
 }
 
-// A single signed distance field lets flagstones, the dirt margin and the
+// A single signed distance field lets the path shader, the dirt margin and the
 // grass cutoff share a boundary even where several survey paths intersect.
 export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighting){
   const W=1701,H=1601;
@@ -344,19 +330,9 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
       if(dist>-2&&!surface[j*W+i])lanes[j*W+i]=Math.max(lanes[j*W+i],dist);
     }
   }
-  const inside=(x,z,stones=false)=>{
+  const inside=(x,z)=>{
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
-    return i<0||i>=W||j<0||j>=H||stones&&surface[j*W+i]>=2?-3:lanes[j*W+i];
-  };
-  // Gardner Level A. The terrace supplies solid stone above circulation.
-  // A second path draped on the buried survey cuts the lifts and desk.
-  // Cull only decorative stones under this continuous part of the slab.
-  const flagstones=(x,z)=>{
-    if(x>-109&&x< -85&&z> -73&&z< -50){
-      const dx=x+116.6,dz=z+84.6,u=.96*dx-.28*dz,v=.28*dx+.96*dz;
-      if(u>=3.56&&u<=21&&v>=19.8&&v<=34)return -3;
-    }
-    return onCorySteps(x,z)||belowFloor(x,z)?-3:inside(x,z,true);
+    return i<0||i>=W||j<0||j>=H?-3:lanes[j*W+i];
   };
   northCampusWalks(lanes,surface,W,colors.push('#b9b7b1')-1);
   const soil=(x,z,pad=0)=>{
@@ -381,9 +357,11 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   if(physics)city.userData.physicsGrounds=physicsGrounds(data,kit,heightAt,soil,occluders);
   doeLeafLitter(data,soil,surface,colors,W);
   havilandPath(city,data,heightAt,offset,lighting,lanes,surface,colors,W);
+  creekSculptures(city,heightAt,offset);
+  creekLandscape(city,data,heightAt,kit,soil,occluders,offset);
   // The Memorial Pool walk, its approaches and the Glade paths share the
   // survey's lane mask. Mark only bare pedestrian samples as hard paving
-  // so pavingRows cannot lay village flagstones over them. Preserve the
+  // in the low-detail terrain bake. Preserve the
   // pool, seat wall, roads, creek and other explicitly painted surfaces.
   const gladeWalk=colors.push('#afb0b1')-1;
   for(let z=-167;z<=-68;z+=.5){
@@ -434,11 +412,42 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   geo.computeVertexNormals();
   const slabs=surveySlabs(heightAt);
   let lastSlabs;
+  // The 768-pixel terrain bake spans 850 m. Recover the surveyed
+  // half-metre path distances at pixel scale without extra geometry.
+  // Leave other surveyed materials, roads, water and plazas untouched.
+  const walkBytes=new Uint8Array(W*H);
+  for(let k=0;k<walkBytes.length;k++){
+    if(!surface[k]||surface[k]===gladeWalk)
+      walkBytes[k]=Math.max(0,Math.min(255,Math.round(128+lanes[k]*112)));
+  }
+  const walkMap=new T.DataTexture(walkBytes,W,H,G.three.renderer?.capabilities.isWebGL2===false?T.LuminanceFormat:T.RedFormat);
+  walkMap.minFilter=walkMap.magFilter=T.LinearFilter;walkMap.needsUpdate=true;
   const turf=terrainMat(ground);
+  turf.addEventListener('dispose',()=>walkMap.dispose());
   const shade=turf.onBeforeCompile,program=turf.customProgramCacheKey();
   turf.customProgramCacheKey=()=>program+(slabs?'-floor-cut-slabs':'-floor-cut');
   turf.onBeforeCompile=shader=>{
     shade(shader);
+    heightAt.streetCuts?.inject(shader,'vWP.xz-uGR.xy-vec2(510.,445.)');
+    shader.uniforms.surveyWalk={value:walkMap};
+    shader.fragmentShader='uniform sampler2D surveyWalk;\n'+shader.fragmentShader.replace('glow = g.glow;',`
+      glow = g.glow;
+      {
+        vec2 metres=vWP.xz-uGR.xy;
+        float depth=(texture2D(surveyWalk,(metres*2.+.5)/vec2(1701.,1601.)).r*255.-128.)/112.;
+        float aa=clamp(fwidth(depth)*.65,.015,.24);
+        float mask=smoothstep(-aa,aa,depth)*(1.-smoothstep(38.,86.,dist));
+        float lip=smoothstep(.12-aa,.12+aa,depth);
+        vec2 joints=abs(fract(metres/1.75)-.5)*1.75;
+        float seam=1.-smoothstep(.009,.009+max(.008,fwidth(metres.x)+fwidth(metres.y)),min(joints.x,joints.y));
+        float grain=lkNoise(metres*7.)-.5;
+        vec3 finish=mix(vec3(.24,.232,.21),vec3(.53,.505,.459),lip);
+        finish*=1.+grain*.09-.18*seam*(1.-smoothstep(4.,18.,dist));
+        lit=mix(lit,finish,mask);
+        shd=mix(shd,finish*vec3(.55,.58,.75),mask);
+        g.gr*=1.-mask;
+      }
+    `);
     const point='vWP.xz-uGR.xy-vec2(510.,445.)';
     const campusCut=floorCutout(point,shader);
     const slabCut=slabs?.cutout(point,shader)??'';
@@ -529,7 +538,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
     const {roads,outer}=stream();
     const outside=a< -510||b< -445||a+100>340||b+100>355;
-    const rev=roads.habitatVersion()+(outside?roads.coverVersion+outer.revision:0);
+    const rev=roads.habitatVersion()+roads.coverVersion+(outside?outer.revision:0);
     const moved=a!==lastX||b!==lastZ;
     const regrade=moved||lastHeight!==outer.revision;
     const now=performance.now();
@@ -567,7 +576,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
       ctx.fillStyle='#000';
       ctx.fill(path);ctx.lineWidth=1.2;ctx.stroke(path);
     }
-    // The streamed road mask excludes the campus. Rasterize the survey
+    // The campus survey also owns buildings. Rasterize the survey
     // footprints once per patch, retaining courtyard holes and a wall margin.
     const halls=(a<=340&&a+100>=-510&&b<=355&&b+100>=-445)?grassHalls:edgeGrassHalls;
     if(halls.length){
@@ -603,18 +612,21 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
         ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+dx*reach,z+dz*reach);
         ctx.lineWidth=Math.min(3,radius*1.5+.8);ctx.stroke();
       }
-      roads.draw((points,width,rail,plaza)=>{
+    }
+    // Mounted street widths can differ from the survey even in a fully
+    // surveyed patch. Apply their exclusion after the short-turf paint.
+    ctx.fillStyle=ctx.strokeStyle='#000';
+    roads.draw((points,width,rail,plaza)=>{
+        if(!outside&&!width&&!plaza)return;
         if(plaza){
           ctx.beginPath();
           for(const ring of plaza){if(!ring.length)continue;ctx.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);ctx.closePath()}
           ctx.fill('evenodd');return;
         }
-        const [x,z]=points[0];
-        if(width&&(x<a-16||x>a+116||z<b-16||z>b+116))return;
+        if(!points.length)return;
         ctx.beginPath();for(const [u,v] of points)ctx.lineTo(u,v);
         if(width){ctx.lineWidth=width+(width>=7?3.4:1.3);ctx.stroke()}else ctx.fill();
-      },a-18,b-18,a+118,b+118);
-    }
+    },a-18,b-18,a+118,b+118);
     // Same half-wall margin as the survey pass, in district metres.
     ctx.fillStyle=ctx.strokeStyle='#000';
     ctx.lineWidth=1.2;
@@ -627,8 +639,11 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     for(let k=0;k<16384;k++){
       const u=a+((k%128)+.5)/1.28,v=b+(Math.floor(k/128)+.5)/1.28;
       const h=Math.floor((k>>7)*40/128)*41+Math.floor(k%128*40/128);
-      const shortTurf=cover[k*4]===255;
-      if((cover[k*4+3]&&!shortTurf)||heights[h]<=(offset?.y||0)-95.9||!soil(u,v,.68)){
+      const shortTurf=cover[k*4]===255||u*u+v*v<43*43;
+      if((cover[k*4+3]&&!shortTurf)||heights[h]<=(offset?.y||0)-95.9||!soil(u,v,.68)||
+         (u-279.4)**2+(v-284.5)**2<30||Math.abs(u+80)<4.5&&Math.abs(v+218.4)<2.6||
+         (u-71.7)**2+(v-86.1)**2<2.56||(u+242.3)**2+(v-234)**2<1.96||
+         (u+25.8)**2+(v-162.6)**2<1.44||(u+429.8)**2+(v-144.1)**2<2.89){
         rgba[k*4+3]=0;continue;
       }
       let slope=cellSlope[h];
@@ -653,46 +668,8 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     for(let k=0;k<pavingEdge.length;k++)if(pavingEdge[k])rgba[k*4+3]=0;
     lawn.shade.needsUpdate=true;
   }
-  const paving=new T.Group(), patches=new Map();
-  // 100 paving steps per patch. Keep the joints aligned across patch boundaries.
-  let laying, finished, skipped=0;
-  function pave(x,z,otherBuild){
-    const a=Math.round(x/70),b=Math.round(z/70);
-    if(finished && finished.a===a && finished.b===b)return;
-    finished=null;
-    // Keep the nearest patch progressing even on a long stream of blocks.
-    if(otherBuild && skipped++<3)return;
-    skipped=0;
-    const until=performance.now()+(otherBuild ? .6 : busyFrames() ? 1 : 2.5);
-    if(laying&&(Math.abs(laying.i-a)>1||Math.abs(laying.j-b)>1))laying=null;
-    for(const [key,p] of patches){
-      if(Math.abs(p.i-a)<=1&&Math.abs(p.j-b)<=1)continue;
-      paving.remove(p.mesh);p.mesh.geometry.dispose();patches.delete(key);
-    }
-    for(const di of [0,-1,1])for(const dj of [0,-1,1]){
-      const i=a+di,j=b+dj,u=i*70-35,v=j*70-35,key=i+','+j;
-      if(u>340||u+70< -510||v>355||v+70< -445||patches.has(key))continue;
-      if(!laying)laying={i,j,key,job:pavingRows({matte:true,ground,heightAt,inside:flagstones,box:[u,v,u+70,v+70]})};
-      let part;
-      do { part=laying.job.next(); } while(!part.done && performance.now()<until);
-      if(part.done){
-        const mesh=part.value;
-        lighting?.receive(mesh.material);
-        paving.add(mesh);
-        patches.set(laying.key,{i:laying.i,j:laying.j,mesh});
-        laying=null;
-        // A room can be open before this patch arrives. Use the mesh as the
-        // event root so paving.remove restores its material ahead of disposal.
-        city.dispatchEvent({type:'street:mounted',group:mesh});
-      }
-      return;
-    }
-    finished={a,b};
-  }
-  if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[-510,-445,340,355]}));
-  city.add(paving);
   kit.flush(city);
-  let blades=true,stones=true,bricks=false,concrete=false;
+  let blades=true,bricks=false,concrete=false;
   return (cam,walking,altitude=0,otherBuild=false)=>{
     if(preview?.pendingSeats&&!otherBuild&&!document.hidden)otherBuild=preview.applySeats();
     kit.follow(cam.position);
@@ -702,19 +679,13 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     if(!otherBuild&&!concrete&&(cam.position.x+202)**2+(cam.position.z-306)**2<155**2){
       lowerSproulPaving(city,heightAt);concrete=true;otherBuild=true;
     }
-    // Terrain already carries the path and vegetation colours. Above the
-    // canopy, skip rebuilding thousands of grass cells and individual slabs.
-    // Keep the last patches so descending in place needs no extra bake.
     blades=altitude<(blades?34:26);
-    stones=altitude<(stones?68:52);
     const radius=Math.min(38,cam.grassRadius??38);
     if(radius!==grassRadius){grassRadius=radius;grass.setRadius(radius)}
     if(walking&&blades)moveGrass(cam.position.x,cam.position.z);
     // Kumnung's underground road passes directly below a planted bank.
-    // Restore both surface batches on the first frame outside the bore.
+    // Restore the grass on the first frame outside the bore.
     const inKumnung=walking&&stream().outer?.belowKumnung;
     grass.group.visible=walking&&blades&&hasGrass&&!inKumnung;
-    if(offset&&walking&&stones)pave(cam.position.x,cam.position.z,otherBuild);
-    paving.visible=walking?stones&&!inKumnung:cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
   };
 }

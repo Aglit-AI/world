@@ -1,5 +1,14 @@
 // Spanish. Quest and commission IDs follow data.js. Each step uses its zero-based position.
 export default {
+  'quest.sq_tiputini.name':'Un destello sobre el cruce',
+  'quest.sq_tiputini.desc':'Busca a Inés en el cruce de Tiputini, en la selva amazónica. Identifica un ave con las pistas de tres testigos.',
+  'quest.sq_tiputini.step.0':'Desde Inés, recorre los tres senderos en cualquier orden',
+  'quest.sq_tiputini.step.0.objective.0':'Leo · 24 m al norte',
+  'quest.sq_tiputini.step.0.objective.1':'Paz · 24 m al este',
+  'quest.sq_tiputini.step.0.objective.2':'Teo · 24 m al oeste',
+  'quest.sq_tiputini.step.1':'Dile qué ave era a Inés, de rojo en el cruce',
+  'quest.sq_tiputini.step.1.objective.0':'Identificar el ave',
+  'story.alertStep':'Paso {step} de {total}',
   'story.started': 'Nueva misión · {name}',
   'story.mainDone': 'Misión principal completada',
   'story.sideDone': 'Misión secundaria completada',

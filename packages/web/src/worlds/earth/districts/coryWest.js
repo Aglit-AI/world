@@ -2,6 +2,7 @@
 // straddle the SW door. Heights are relative to its grade, v runs north.
 // R+C 2018 pp.1,2,10,12 and March 2025 SW Street View, see coryHall.js.
 import * as T from 'three';
+import {coryNorth} from './visits/engineeringHearst.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {doorLeaf,box} from '../../../mechanics/climb/solids.js';
@@ -137,6 +138,7 @@ export function coryWest(b,parent,ground,offset,store){
   const lintel=add(box(offset.x+rx,offset.z+rz,.75,1.2,yaw,Y+2.76,Y+cap,'wall'));
   owners.set(b,{floor,rise,door,contacts,move});
   parent.add(root);
+  coryNorth(parent,b);
   return {
     cover(top,sample){
       lintel.top=top;

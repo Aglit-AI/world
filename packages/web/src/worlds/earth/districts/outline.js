@@ -1,4 +1,4 @@
-import {preserved} from './handmade.js';
+import {handmade,preserved} from './handmade.js';
 import {minFootprint} from '../../../buildings/architecture/parts.js';
 const bounds=new WeakMap(),tileIndexes=new WeakMap();
 function box(h){
@@ -121,6 +121,12 @@ export function fillOutlines(tiles,ways,inside,campus){
     if(campus(x,z,source.rim?.[0]))continue;
     const intersects=h=>h.matchesSpan?h.matchesSpan(source):overlaps(source,h,inside);
     if(visit(source,k=>layers.some(layer=>layer.get(k)?.some(intersects))))continue;
+    // Campo de’ Fiori's open-air market was traced as one building
+    // enclosing the Bruno monument. Keep the adjoining outlines.
+    if(source.id==='overture-46b2e5a4-2e05-4e85-aeb5-86d01377fa13'&&
+       source.source==='Overture'&&source.geometrySource==='Microsoft ML Buildings'&&
+       source.rim.length===1&&source.rim[0].length===16&&Math.abs(source.size-527.16)<2&&
+       source.height===3&&!source.levels&&!source.name&&!source.metadata&&!source.shape)continue;
     if(blocksRoute(source))continue;
     const k=cell(x)+','+cell(z);
     if(!extra.has(k))extra.set(k,{houses:[],roads:[],rails:[],sites:[],trees:[]});
@@ -154,11 +160,52 @@ export function outline(row,frame){
 // footprint. Keep stacks, raised walkways and modeled parts independent.
 export const installed=h=>!!(preserved(h)||h.authored||h.campusArt);
 
+// A proper edge crossing creates a solid wedge. Otherwise interval ordering
+// is constant between vertex heights, even for coincident edges and holes.
+function intersects(h,q){
+  const a=box(h),b=box(q),lo=Math.max(a.top,b.top),hi=Math.min(a.bottom,b.bottom);
+  if(hi<=lo||a.left>=b.right||b.left>=a.right)return false;
+  const side=([x,z],[u,v],[r,t])=>(u-x)*(t-z)-(v-z)*(r-x);
+  for(const r of h.rim)for(const s of q.rim)
+    for(let i=0,j=r.length-1;i<r.length;j=i++)
+      for(let k=0,l=s.length-1;k<s.length;l=k++)
+        if(side(r[j],r[i],s[k])*side(r[j],r[i],s[l])<0&&
+           side(s[l],s[k],r[i])*side(s[l],s[k],r[j])<0)return true;
+  const cuts=new Set([lo,hi]);
+  for(const part of [h,q])for(const r of part.rim)for(const [,z] of r)
+    if(z>lo&&z<hi)cuts.add(z);
+  let prev=lo;
+  for(const end of [...cuts].sort((x,y)=>x-y)){
+    if(end===prev)continue;
+    const z=(prev+end)/2,x=crossings(h,z),y=crossings(q,z);
+    prev=end;
+    for(let i=1,j=1;i<x.length&&j<y.length;){
+      if(Math.min(x[i],y[j])-Math.max(x[i-1],y[j-1])>1e-8)return true;
+      if(x[i]<y[j])i+=2;else j+=2;
+    }
+  }
+  return false;
+}
+
+const stock=h=>(h.detailTier==null||h.detailTier===4)&&(h.coverageTier==null||h.coverageTier===4)&&!installed(h)&&!h.part&&!h.planOnly&&!h.model&&!h.profile&&!h.draw&&
+  !h.edited&&!h.reviewedShell&&!h.surveyHeight&&h.coverageTier!==2&&!h.colonnade&&
+  !h.mappedCanopy&&!h.mappedPost&&!h.entryId&&!!h.rim?.[0]?.length;
+
+// Install only in the visit's working cell. The original tile remains reusable.
+export function replaceDefault(cell,h,{id,height,draw,blockedAt,skyline}){
+  const i=cell.houses.indexOf(h);
+  if(i<0||!stock(h)||h.hidden||h.lift||h.tiered||!id||!Number.isFinite(height)||height<=0||
+     typeof draw!=='function'||typeof blockedAt!=='function')throw Error('Expected a default footprint and complete reconstruction');
+  const replacement={...h,...handmade,height,reconstruction:draw,campusArt:{id,blockedAt,skyline}};
+  cell.houses=cell.houses.with(i,replacement);
+  return replacement;
+}
+
 function duplicate(h,q,inside,stack=false){
   if(h===q||installed(h)||h.part||h.planOnly||!h.rim?.[0]?.length)return false;
   if(!stack&&(h.lift>0||h.tiered))return false;
+  if(!stack)return stock(h)&&intersects(h,q);
   if(!overlaps(h,q,inside))return false;
-  if(h.inferred&&!stack)return true;
   // Compare occupied widths, not bounding boxes. Shared walls, concave
   // setbacks and holes must not erase a legitimate neighboring address.
   const b=box(h);
@@ -172,7 +219,7 @@ function duplicate(h,q,inside,stack=false){
         covered+=Math.max(0,Math.min(a[i],c[j])-Math.max(a[i-1],c[j-1]));
     }
   }
-  return total>0&&covered>=total*(stack ? .95 : .55);
+  return total>0&&covered>=total*.95;
 }
 
 // Compile only the nearby streaming window when its sources change. Never
@@ -212,6 +259,7 @@ export function authoredParts(parts,inside,previous=new Map()){
     if(visit(base,k=>areas.get(k)?.some(q=>{
       if(checked.has(q))return false;
       checked.add(q);
+      if(q.reconstruction&&group.every(stock))return intersects(base,q);
       return group.every(h=>duplicate(h,q,inside,true));
     })))replaced.add(anchor);
   }

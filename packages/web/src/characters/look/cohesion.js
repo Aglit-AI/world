@@ -270,7 +270,7 @@ const FRAG_BODY = `
  #ifdef LK_TERRAIN
   float dist = distance(vWP, cameraPosition); LkG g = lkGround(vWP.xz, dist); vec3 Nw = normalize(g.n); lit = g.lit; shd = g.shd; glow = g.glow;
   #ifdef LK_GEO
-  Nw = normalize(normal*mat3(viewMatrix)); { float rk = 1. - smoothstep(.77, .83, Nw.y + ragged*.2); lit = mix(lit, vColor.rgb, rk); shd = mix(shd, vColor.rgb*vec3(.62, .55, .80), rk); g.gr *= 1. - rk; g.con *= .35; }    // shaped land (src/buildings/construction/): lit by its real shape, rock on its banks
+  Nw = normalize(normal*mat3(viewMatrix)); { float rk = 1. - smoothstep(.77, .83, Nw.y + ragged*.2); lit = mix(lit, vColor.rgb, rk); shd = mix(shd, vColor.rgb*vec3(.62, .55, .80), rk); g.gr *= 1. - rk; g.con *= .35; }    // shaped land (src/build/): lit by its real shape, rock on its banks
   #endif
   #ifdef LK_DETAIL
   { float d = .6*lkLum(texture2D(uDet, vWP.xz/9.).rgb) + .4*lkLum(texture2D(uDet, vWP.zx/31.).rgb); d = clamp(pow(d, .4545)/uDetP.x - 1., -1., 1.)*uDetP.y*(1. - smoothstep(25., 60., dist)); lit *= 1. + d; shd *= 1. + .6*d; }

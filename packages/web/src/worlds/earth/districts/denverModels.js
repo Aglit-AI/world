@@ -1,3 +1,4 @@
+import {box as solid} from '../../../mechanics/climb/solids.js';
 import * as T from 'three';
 import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
 
@@ -146,6 +147,7 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
     case 'denver-anemotive-tower-6':{
       foot(0,0,.18,.25,iron);
       disk(0,0,.2,7.07,.097,0x175c46,.043,10);
+      post(0,0,.097,7.27,.2);
       for(let j=0;j<9;j++){
         const t=j*2.4,y=4.3+j*.32,r=1.58-Math.abs(j-4)*.16;
         const u=r*cos(t),v=r*sin(t);
@@ -242,12 +244,22 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
       break;
     }
     case 'denver-indeterminate-line':{
-      frame(0,0,-1.21);
+      const yaw=-1.21;
+      frame(0,0,yaw);
       const line=new T.CatmullRomCurve3([[-5,6.9,-2],[-2,7.23,-1],[1,5.9,0],[3,.23,.7],[.2,.48,1],[-2.9,2.8,1],[-2.1,5.98,.6],[1.63,6.42,.1],[3.58,3.26,-.4],[.8,.28,-.9],[-2.5,1.23,-1.4],[-3,4.71,-2],[-.2,6.5,-2.5],[4.9,.18,-3]].map(p=>new T.Vector3(...p)));
       const pts=line.getSpacedPoints(94);
       pts.slice(1).forEach((p,i)=>{
         bar(pts[i].toArray(),p.toArray(),.48,.51,i%9?rust:0x84462d);
-        if(i%2===0)contact(p.x,p.z,.97,.68,p.y+.55,0,p.y-.58);
+        if(!store)return;
+        // Project each tilted steel bar onto its own horizontal axis.
+        // Include torso contact while keeping the high loops walkable below.
+        const q=pts[i],dx=p.x-q.x,dz=p.z-q.z,dy=p.y-q.y;
+        const run=hypot(dx,dz),half=.24/hypot(run,dy);
+        const [u,,v]=g.point((q.x+p.x)/2,0,(q.z+p.z)/2);
+        const base=offset.y+g.base;
+        store.add(solid(offset.x+x+u,offset.z+z+v,run/2+half*Math.abs(dy),.255,
+          yaw+Math.atan2(-dz,dx),base+Math.min(q.y,p.y)-half*run,
+          base+Math.max(q.y,p.y)+half*run,'thing',{fixed:true,crossbar:true}));
       });
       break;
     }
@@ -332,9 +344,11 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
         for(const s of [0,1]){
           grid(5,22,(u,v)=>point(u,v,1.13+s*.13),s?0x193ab4:0x14266e);
           grid(1,22,(u,v)=>point(s,v,1.13+u*.13),0x0f2585);
+          // Close each cut end across the steel thickness, leaving the axial hole open.
+          grid(5,1,(u,v)=>point(s?u:1-u,s,1.13+v*.13),0x0f2585);
         }
       }
-      post(0,0,1.22,2.82);
+      post(0,0,1.26,2.91);
       break;
     }
     case 'denver-face-the-sun':{
@@ -405,7 +419,12 @@ export function denver({id,x,z,work,outlineOnly=false},ground,{box,quad,tri,pare
       plate([[-.48,.83],[.62,.62],[.62,2.94],[-.48,2.74]],.32,.13,0xeee4d2,stone);
       plate([[-.52,.08],[.22,.08],[.22,.66],[-.52,.8]],.39,.17,0xb6ac9c);
       block(.46,.27,.37,.29,.54,.34,stone);
-      contact(0,0,1.31,1.04,3.38);
+      // Keep the projecting step low and the recessed sides clear.
+      contact(0,0,1.14,.56,3.02);
+      contact(-.39,-.1,.47,.68,3.38);
+      contact(.07,.32,1.1,.13,2.94,0,.62);
+      contact(-.15,.39,.74,.17,.8,0,.08);
+      contact(.46,.37,.29,.34,.54);
       break;
     }
     case 'denver-camino':{

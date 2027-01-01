@@ -332,7 +332,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-internees':{
-    slab(3.84,.63,1.63,shade);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(1.92*a,.815*b))));
+    slab(3.84,.63-foot,1.63,shade,foot);
     block(0,1.45,0,.59,2,.5,bronze);
     oval(0,2.16,0,.92,.83,.4,bronze);
     for(let i=0;i<43;i++){
@@ -437,7 +438,13 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-onofrio':{
-    disk(0,0,-.3,.68,4.45,stone,4.45,16);
+    // Seat the downhill edge without moving the level basin.
+    let foot=-.3;
+    for(let i=0;i<16;i++){
+      const a=i*PI/8;
+      foot=Math.min(foot,grade(4.45*sin(a),4.45*cos(a))-.02);
+    }
+    disk(0,0,foot,.38-foot,4.45,stone,4.45,16);
     disk(0,0,.38,.36,4.28,chalk,4.36,16);
     disk(0,0,.74,.015,4.03,0x638881,4.03,16);
     disk(0,0,.75,3.47,3.41,stone,3.41,16);
@@ -472,7 +479,7 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       beam([0,1.79,.5],[0,1.73,.74],.047,iron);
       for(const s of both)tube([[0,2.13,.73],[s*.12,2.26,.6],[0,2.46,.28]],.042,white);
     }
-    post(0,0,1.19,2.2);
+    post(0,0,1.21,2.2);
     break;
   }
   case 'adria-makarska':{
@@ -618,7 +625,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       }
       contact(0,0,2.86,2.48,.76);
     }
-    slab(1.94,.27,1.66,stone);slab(1.56,.33,1.24,chalk,.27);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(.97*a,.83*b))));
+    slab(1.94,.27-foot,1.66,stone,foot);slab(1.56,.33,1.24,chalk,.27);
     block(0,2.71,-.18,1.16,4.29,.82,chalk);
     contact(0,0,1.25,1.26,5);
     for(const s of both){
@@ -675,6 +683,31 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'adria-matos':{
     frame(0,0,.16);
+    // Estimated promenade furnishings, entirely behind the seat or at its ends.
+    const patina=0x24443f;
+    for(const side of both){
+      const a=side*1.68,b=-.19,y=grade(a,b);
+      disk(a,b,y-.12,.24,.24,shade,.24,8);
+      disk(a,b,y+.12,.36,.18,stone,.31,8);
+      disk(a,b,y+.48,.065,.33,chalk,.33,8);
+      post(a,b,.31,y+.55);
+      oval(a,y+.55,b,.32,.14,.32,0x436335,0,0,8);
+      for(let j=0;j<12;j++){
+        const t=j*tau/12,h=y+.61+.06*sin(5*t);
+        oval(a+.24*cos(t),h,b+.24*sin(t),.09,.082,.09,j%3?0xb62e47:0xffdfce,0,0,6);
+      }
+      const u=side*1.14,v=-.54,k=grade(u,v);
+      disk(u,v,k-.09,.4,.135,patina,.092,8);
+      disk(u,v,k+.31,2.04,.068,patina,.04,8);
+      for(const h of [.33,2.18,2.32])disk(u,v,k+h,.055,.09,gold,.09,8);
+      disk(u,v,k+2.35,.13,.07,patina,.19,4);
+      disk(u,v,k+2.48,.43,.17,0xffdf98,.24,4);
+      for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])
+        beam([u+i*.17,k+2.48,v+j*.17],[u+i*.24,k+2.91,v+j*.24],.019,patina,.019,5);
+      disk(u,v,k+2.91,.22,.32,patina,.035,4);
+      disk(u,v,k+3.13,.105,.046,gold,0,8);
+      post(u,v,.13,k+3.24);
+    }
     for(const s of both){
       const y=grade(s*1.09,0);
       block(s*1.09,(.449+y)/2,0,.107,.53-y,.5,iron);
@@ -693,7 +726,12 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-fisherman':{
-    disk(0,0,-.12,.43,2.59,stone);
+    let foot=-.12;
+    for(let i=0;i<40;i++){
+      const t=tau*i/40;
+      foot=Math.min(foot,grade(2.59*sin(t),2.59*cos(t))-.01);
+    }
+    disk(0,0,foot,.31-foot,2.59,stone);
     disk(0,0,.31,.03,2.48,0x689490);
     hoop(0,.34,0,2.51,.099,chalk,PI/2);
     post(0,0,2.6,.38);
@@ -716,7 +754,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-marulic':{
-    slab(2.32,.39,1.96,stone);slab(1.73,1.68,1.43,chalk,.39);slab(1.87,.164,1.54,stone,2.07);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(1.16*a,.98*b))));
+    slab(2.32,.39-foot,1.96,stone,foot);slab(1.73,1.68,1.43,chalk,.39);slab(1.87,.164,1.54,stone,2.07);
     const {head,arm}=carving(1.45);
     disk(0,0,2.23,1.89,.596,bronze,.38,13);
     for(let i=-4;i<=4;i++)beam([.124*i,2.269,.59-.016*i*i],[.084*i,3.947,.34-.009*i*i],.057,edge,.038);
@@ -732,7 +771,8 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'adria-preradovic':{
     frame(0,0,-2.54);
-    slab(3.09,.35,2.87,shade);slab(2.59,.427,2.29,stone,.35);
+    const foot=Math.min(0,...both.flatMap(a=>both.map(b=>grade(1.545*a,1.435*b))));
+    slab(3.09,.35-foot,2.87,shade,foot);slab(2.59,.427,2.29,stone,.35);
     taper([[0,.77,0,2.03,1.93],[0,2.87,0,1.71,1.54]],chalk);
     slab(2.09,.251,1.95,stone,2.87);
     const {head,arm,leg}=carving(1.54);

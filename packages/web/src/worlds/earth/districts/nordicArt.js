@@ -344,7 +344,7 @@ export const nordicArt={
     source:"https://www.hamhelsinki.fi/en/sculptures/rumba-2/",
     hint:"Trace the twisting black branches against the sky.",
     fact:"Martti Aiha heard a rumba in passing traffic. Even the broadest black flourishes of this fifteen-metre sculpture are aluminium.",
-    center:[60.163162,24.904861],view:[60.1632942,24.9051363],pitch:-0.24,width:20,height:15,radius:10.6,clearance:0,
+    center:[60.163162,24.904861],view:[60.16327749,24.90509446],pitch:-0.24,width:20,height:15,radius:10.6,clearance:0,
     pose:[[21.9,9.15,-21.15],[0,4.36,0],45]
   },
   'nordic-pipe-propeller':{

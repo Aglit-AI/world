@@ -1,3 +1,9 @@
+import {views as viewsb202612310530} from './vistab202612310530.js';
+import {views as viewsb202612310430} from './vistab202612310430.js';
+import {views as viewsb202612310415} from './vistab202612310415.js';
+import {views as viewsb202612310033} from './vistab202612310033.js';
+import {views as viewsb202612310017} from './vistab202612310017.js';
+import {views as scenicViews} from './vistasites.js';
 // One registry for the Dev map, Lucky and the expansion inventory.
 // Never use a footprint or room center as the player's position.
 import {arrivals} from './popularData.js';
@@ -97,6 +103,18 @@ export function registry(original,groups){
     stops.push(stop);ids.set(identity,stop);routes.set(signature,{stop,explicit:!!key});
   }
   for(const p of original)add(p,'original');
+  for(const [areaId,name,loc,look] of viewsb202612310530)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
+  for(const [areaId,name,loc,look] of viewsb202612310430)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
+  for(const [areaId,name,loc,look] of viewsb202612310415)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
+  for(const [areaId,name,loc,look] of viewsb202612310033)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
+  for(const [areaId,name,loc,look] of viewsb202612310017)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
+  for(const [areaId,name,loc,look] of scenicViews)
+    add({areaId,name,loc,look,outdoor:true,placeFirst:true,view:{pitch:.04}},'walks');
   // M Dock dry path, looking down the gangway from the shore side of the rail.
   add({areaId:'uc-berkeley-dragon-boat',name:'Berkeley Marina · Cal Dragon Boat',
     loc:[37.864081,-122.315675],look:[37.864277,-122.315719],

@@ -684,8 +684,11 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     const d=landing+n*tread,y=rakeY(d+tread/2)
     slab(west,east,d,n===7?lip:d+tread,y,'#514447')
     for(const k of signs){
-      add(axis+k*5.53,d+.046,y+.004,1.13,.008,.078,'#c19573')
-      add(axis+k*5.53,d-.004,y+.071,1.13,.008,.115,LANTERN)
+      // Depth increases downstage. Fit the marker to the exposed riser below the upper tread.
+      const aisleX=axis+k*5.53
+      add(aisleX,d-.035,y+drop+.002,1.13,.004,.07,'#c19573')
+      add(aisleX,d+.008,y+drop-.026,1.13,.052,.016,black)
+      add(aisleX,d+.017,y+drop-.032,1.04,.014,.004,LANTERN)
     }
   }
   // Roda row numbering runs east to west, unlike the Peet's house.

@@ -2,6 +2,18 @@ import plantFacts from './plantFacts-es.js';
 
 export default {
   ...plantFacts,
+  'botany.Banana plant.name':'Platanera',
+  'botany.Banana plant.detail':'Las hojas nuevas se desenrollan desde un cilindro de bases foliares superpuestas. Tras dar fruto, el tallo muere y brotan nuevos retoños de la base.',
+  'botany.Banana plant.site':'Se cultiva en jardines cálidos. El ejemplo del valle representa un cultivo moderno.',
+  'botany.Baccharis latifolia.name':'Chilca',
+  'botany.Baccharis latifolia.detail':'Busca hojas dentadas con tres nervios marcados y grupos de pequeñas cabezuelas florales.',
+  'botany.Baccharis latifolia.site':'Matorrales y bordes de bosques andinos. La plantación del santuario ilustra un registro regional.',
+  'botany.Fuchsia boliviana.name':'Fucsia boliviana',
+  'botany.Fuchsia boliviana.detail':'Las flores rojas y tubulares cuelgan en racimos bajo las hojas. Los colibríes las visitan en busca de néctar.',
+  'botany.Fuchsia boliviana.site':'Bordes de bosques andinos húmedos. La plantación del santuario ilustra un registro regional.',
+  'botany.Masdevallia veitchiana.name':'Wakanki',
+  'botany.Masdevallia veitchiana.detail':'La flor naranja de la orquídea wakanki termina en tres puntas alargadas.',
+  'botany.Masdevallia veitchiana.site':'Laderas rocosas de los Andes peruanos, incluido Machu Picchu.',
   'botany.Amazon broadleaf tree.name':'Árbol amazónico de hoja ancha',
   'botany.Amazon broadleaf tree.detail':'Busca las raíces anchas que sobresalen de la base de algunos troncos. Compara las copas altas con los árboles jóvenes que crecen en los claros.',
   'botany.Amazon broadleaf tree.site':'En la parcela Puma de Tiputini, Ecuador, crece un bosque alto siempreverde. Cuando cae un árbol, la luz llega al suelo y nuevas plantas ocupan el claro.',

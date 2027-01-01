@@ -152,6 +152,16 @@ export function reliefPatch(body,signal){
     if(!grid&&!source){
       const u=x*rad,t=y*rad;
       const a=R*Math.cos(t)*Math.cos(u),b=R*Math.sin(t),c=R*Math.cos(t)*Math.sin(u);
+      if(body.id==='Venus'){
+        // Broad volcanic rises, folded ridge belts and fractured lava plains.
+        const fold=Math.sin(.042*a+.027*b+.035*c+1.7*Math.sin(.052*c-.031*b));
+        const rise=.5+.5*Math.sin(.014*a-.009*c)*Math.cos(.017*b+.011*c);
+        const crest=1-Math.sqrt(.008+fold*fold);
+        return 920*(rise*rise-.25)+370*(crest*crest-.2)+detail*(
+          62*Math.sin(.29*a+.16*c)*Math.cos(.23*b-.14*c)+
+          11*Math.sin(1.2*c+.83*b)*Math.cos(.92*a)+
+          1.8*Math.sin(6*a+3*b)*Math.cos(5*c-2*b));
+      }
       z=Math.min(1,R/90)*(95*Math.sin(a*.27+c*.13)*Math.cos(b*.32)+
          29*Math.sin(a+c*.72)*Math.cos(1.6*b)+3.5*Math.cos(4.7*c+3.*b)*Math.sin(5.2*a));
     }
@@ -200,6 +210,8 @@ export function reliefPatch(body,signal){
         if(moon){
           lunarColor(ink,altitude);
           ink.multiplyScalar(.68+.32*smooth(altitude,-4600,-1400));
+        }else if(body.id==='Venus'){
+          ink.set(0x854127).lerp(tint,.15+.85*smooth(altitude,-260,550));
         }else ink.copy(tint).multiplyScalar(.78+.38*smooth(altitude,-3900,3800));
         colors.setXYZ(k,ink.r,ink.g,ink.b);
       }

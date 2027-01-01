@@ -1,3 +1,4 @@
+import {authoredParts} from './outline.js';
 import {savedPaint} from './roofArchive.js';
 import {skylineAxis,towerWalls} from '../../../buildings/architecture/towerOutline.js';
 import * as T from 'three';
@@ -359,9 +360,9 @@ export function railView(group,houses,ground,seedFor,coords){
   if(step.value)group.add(step.value.mesh);
 }
 
-export function skyline(scene,ground,cell,blocks,seedFor,frame,photo){
+export function skyline(scene,ground,cell,blocks,seedFor,frame,photo,inside){
   const slots=new Map(),byCell=new Map(),covered=new Set(),dirty=new Set();
-  let queue=[],stamp='',version=-1,sources=[];
+  let queue=[],stamp='',version=-1,sources=[],filtered=new Map();
   function dispose(batch){
     if(!batch)return;
     for(const c of batch.cells)byCell.delete(c.k);
@@ -369,7 +370,7 @@ export function skyline(scene,ground,cell,blocks,seedFor,frame,photo){
   }
   function reset(){
     for(const s of slots.values())dispose(s.live);
-    slots.clear();byCell.clear();covered.clear();dirty.clear();queue=[];sources=[];stamp='';version=-1;
+    slots.clear();byCell.clear();covered.clear();dirty.clear();queue=[];sources=[];filtered.clear();stamp='';version=-1;
   }
   function changed(c){
     return c.parts.some((p,i)=>p.deckVersion!==c.decks[i]);
@@ -380,7 +381,7 @@ export function skyline(scene,ground,cell,blocks,seedFor,frame,photo){
       const k=x+','+z,parts=[];
       for(const map of sources){
         const p=map.get(k);
-        if(p)parts.push(p);
+        if(p)parts.push(filtered.get(p)??p);
       }
       if(parts.length)cells.push({k,parts,decks:parts.map(p=>p.deckVersion)});
     }
@@ -404,6 +405,7 @@ export function skyline(scene,ground,cell,blocks,seedFor,frame,photo){
       if(cells)maps.push(cells);
     }
     const remap=maps.length!==sources.length||maps.some((m,i)=>m!==sources[i]);
+    if(remap)filtered=authoredParts(maps.flatMap(m=>[...m.values()]),inside,filtered);
     sources=maps;
     const r=horizon/cell+1;
     queue=[];

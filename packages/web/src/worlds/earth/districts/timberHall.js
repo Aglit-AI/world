@@ -23,36 +23,289 @@ export function palaceFrame(frame,x,z){
 // https://encykorea.aks.ac.kr/Article/E0002438 (7 x 5 bays, 48 columns).
 // Roof rises and beam widths are local estimates. Retain the 8 m mapped
 // body of the pavilion and fit the gable above its timber bearing line.
+// Gyeongbokgung, OpenFreeMap 20261227_080001_pt © OpenStreetMap contributors.
+// Each record matches one exterior in 4096-unit tile coordinates. For the
+// compound wings the straight skeleton gives hip, valley and ridge vertices
+// [x,z,inset], triangle indices and exact holes. No bounding-box roof spans
+// a courtyard. Heights and timber spacing are inferred from nearby halls.
+const palaceWings=new Map([
+  ["3535,3551 3567,3552 3567,3572 3552,3572 3552,3565 3535,3565",["hall",[[3535,3551,0.0],[3567,3552,0.0],[3567,3572,0.0],[3552,3572,0.0],[3552,3565,0.0],[3535,3565,0.0],[3558.629,3558.371,6.629],[3541.891,3558.109,6.891],[3559.5,3564.5,7.5],[3559.5,3559.269,7.5]],[6,0,7,6,1,0,6,9,1,8,1,9,8,2,1,3,2,8,9,3,8,9,4,3,9,6,4,7,4,6,7,5,4,0,5,7],[]]],
+  ["3496,3565 3515,3565 3515,3575 3558,3575 3558,3598 3516,3598 3516,3603 3496,3603",["hall",[[3496,3565,0.0],[3515,3565,0.0],[3515,3575,0.0],[3558,3575,0.0],[3558,3598,0.0],[3516,3598,0.0],[3516,3603,0.0],[3496,3603,0.0],[3505.5,3574.5,9.5],[3505.5,3584.5,9.5],[3506.0,3588.0,10.0],[3506.0,3593.0,10.0],[3546.5,3586.5,11.5],[3507.5,3586.5,11.5]],[1,0,8,9,1,8,9,2,1,13,2,9,13,3,2,13,12,3,4,3,12,13,4,12,13,5,4,13,10,5,11,5,10,11,6,5,7,6,11,10,7,11,10,0,7,0,9,8,9,10,13,9,0,10],[]]],
+  ["3452,3856 3452,3877 3441,3877 3441,3856",["hall"]],
+  ["3421,4055 3425,3939 3440,3939 3435,4049 3432,4049 3432,4056",["gallery",[[3421,4055,0.0],[3425,3939,0.0],[3440,3939,0.0],[3435,4049,0.0],[3432,4049,0.0],[3432,4056,0.0],[3426.696,4043.696,5.304],[3426.587,4050.072,5.413],[3428.379,4042.071,6.929],[3432.2,3946.453,7.453]],[6,0,7,6,1,0,6,9,1,6,8,9,2,1,9,8,2,9,8,3,2,6,3,8,6,4,3,7,4,6,7,5,4,0,5,7],[]]],
+  ["3449,4030 3450,4010 3485,4011 3484,4031",["hall"]],
+  ["3451,3973 3452,3954 3487,3955 3487,3975",["hall"]],
+  ["3476,4064 3476,4049 3502,4050 3502,4064",["hall"]],
+  ["3509,4086 3510,4048 3581,4050 3579,4089",["great"]],
+  ["3535,4027 3535,4025 3557,4026 3557,4042 3535,4041",["hall",[[3535,4027,0.0],[3535,4025,0.0],[3557,4026,0.0],[3557,4042,0.0],[3535,4041,0.0],[3536.911,4027.0,1.911],[3549.008,4033.637,7.992],[3542.992,4033.363,7.992]],[1,0,5,7,1,5,7,2,1,7,6,2,3,2,6,7,3,6,7,4,3,5,4,7,5,0,4],[]]],
+  ["3522,3971 3521,3986 3507,3986 3508,3970",["hall"]],
+  ["3581,3973 3613,3974 3611,4043 3535,4041 3535,4040 3490,4038 3492,3954 3508,3955 3508,3970 3522,3971 3521,3986 3507,3986 3506,4026 3557,4026 3557,4028 3595,4029 3597,3989 3580,3989",["gallery",[[3581,3973,0.0],[3613,3974,0.0],[3611,4043,0.0],[3535,4041,0.0],[3535,4040,0.0],[3490,4038,0.0],[3492,3954,0.0],[3508,3955,0.0],[3508,3970,0.0],[3522,3971,0.0],[3521,3986,0.0],[3507,3986,0.0],[3506,4026,0.0],[3557,4026,0.0],[3557,4028,0.0],[3595,4029,0.0],[3597,3989,0.0],[3580,3989,0.0],[3499.632,4032.211,6.211],[3550.213,4034.611,6.787],[3601.448,4035.959,6.787],[3542.155,4033.155,7.155],[3542.599,4033.599,7.599],[3605.014,3981.377,7.623],[3549.313,4033.687,7.687],[3605.084,3981.453,7.697],[3513.716,3978.214,7.786],[3498.033,4030.497,7.852],[3588.391,3981.117,7.883],[3499.311,3978.117,7.883],[3499.899,3962.611,8.101],[3602.988,4034.532,8.254],[3499.719,3977.711,8.281],[3499.723,3977.715,8.285]],[23,0,28,23,1,0,23,25,1,31,1,25,31,2,1,20,2,31,20,3,2,3,24,22,3,19,24,3,20,19,21,3,22,21,4,3,18,4,21,18,5,4,18,27,5,29,5,27,29,6,5,29,30,6,29,32,30,29,33,32,7,6,30,32,7,30,32,8,7,33,8,32,33,9,8,33,26,9,10,9,26,33,10,26,33,11,10,33,29,11,27,11,29,27,12,11,27,18,12,21,12,18,21,13,12,21,24,13,21,22,24,19,13,24,19,14,13,20,14,19,20,15,14,31,15,20,31,16,15,31,23,16,31,25,23,28,16,23,28,17,16,0,17,28],[]]],
+  ["3522,3959 3581,3961 3580,3996 3521,3995",["great"]],
+  ["3519,3804 3519,3780 3560,3780 3560,3769 3578,3769 3578,3803",["hall",[[3519,3804,0.0],[3519,3780,0.0],[3560,3780,0.0],[3560,3769,0.0],[3578,3769,0.0],[3578,3803,0.0],[3569.0,3789.0,9.0],[3569.0,3778.0,9.0],[3566.403,3791.597,11.597],[3530.898,3791.898,11.898]],[1,0,9,8,1,9,8,2,1,8,6,2,7,2,6,7,3,2,4,3,7,6,4,7,6,5,4,6,8,5,9,5,8,9,0,5],[]]],
+  ["3519,3804 3500,3804 3501,3853 3512,3853 3513,3864 3487,3862 3486,3741 3607,3740 3608,3791 3599,3791 3598,3751 3501,3752 3503,3794 3519,3795",["gallery",[[3519,3804,0.0],[3500,3804,0.0],[3501,3853,0.0],[3512,3853,0.0],[3513,3864,0.0],[3487,3862,0.0],[3486,3741,0.0],[3607,3740,0.0],[3608,3791,0.0],[3599,3791,0.0],[3598,3751,0.0],[3501,3752,0.0],[3503,3794,0.0],[3519,3795,0.0],[3603.4,3786.489,4.511],[3602.504,3746.334,4.619],[3514.36,3799.36,4.64],[3496.249,3857.849,4.849],[3498.076,3798.851,5.149],[3507.189,3858.269,5.269],[3601.648,3745.503,5.459],[3495.164,3746.492,5.568],[3493.164,3797.302,6.698],[3493.998,3855.466,7.051],[3493.438,3748.317,7.378],[3494.762,3795.691,8.309]],[18,0,16,18,1,0,18,22,1,18,25,22,23,1,22,23,2,1,23,17,2,19,2,17,19,3,2,4,3,19,17,4,19,17,5,4,17,23,5,22,5,23,22,6,5,22,24,6,22,25,24,21,6,24,21,7,6,21,20,7,15,7,20,15,8,7,15,14,8,9,8,14,15,9,14,15,10,9,20,10,15,20,11,10,20,21,11,24,11,21,24,12,11,24,18,12,24,25,18,16,12,18,16,13,12,0,13,16],[]]],
+  ["3433,3641 3433,3597 3446,3597 3446,3615 3497,3616 3498,3605 3512,3605 3512,3623 3548,3623 3548,3601 3566,3601 3565,3637 3515,3637 3515,3642",["hall",[[3433,3641,0.0],[3433,3597,0.0],[3446,3597,0.0],[3446,3615,0.0],[3497,3616,0.0],[3498,3605,0.0],[3512,3605,0.0],[3512,3623,0.0],[3548,3623,0.0],[3548,3601,0.0],[3566,3601,0.0],[3565,3637,0.0],[3515,3637,0.0],[3515,3642,0.0],[3501,3629,0.0],[3501,3623,0.0],[3448,3623,0.0],[3448,3629,0.0],[3500.162,3619.531,3.469],[3443.981,3618.981,4.019],[3506.5,3628.5,5.5],[3506.5,3617.5,5.5],[3441.946,3635.054,6.054],[3507.454,3635.454,6.454],[3439.5,3603.5,6.5],[3439.5,3621.374,6.5],[3555.0,3630.0,7.0],[3508.0,3630.0,7.0],[3508.0,3634.914,7.0],[3504.682,3612.318,7.318],[3504.536,3615.536,7.464],[3440.5,3633.591,7.5],[3440.5,3622.394,7.5],[3556.618,3628.382,8.618],[3556.875,3609.875,8.875]],[32,0,31,0,24,1,0,25,24,0,32,25,2,1,24,25,2,24,25,3,2,32,3,25,3,18,4,3,19,18,3,32,19,30,4,18,30,5,4,30,29,5,6,5,29,30,6,29,6,20,7,6,21,20,6,30,21,27,7,20,27,8,7,27,26,8,33,8,26,33,9,8,33,34,9,10,9,34,33,10,34,33,11,10,26,11,33,26,12,11,26,27,12,28,12,27,28,13,12,23,13,28,23,0,13,0,22,31,0,23,22,28,14,23,28,15,14,15,20,21,20,28,27,20,15,28,30,15,21,15,19,16,15,18,19,15,30,18,32,16,19,32,17,16,32,22,17,32,31,22,23,17,22,23,14,17],[[[3501,3629],[3501,3623],[3448,3623],[3448,3629]]]]],
+  ["3442,3588 3442,3569 3469,3569 3469,3564 3493,3564 3492,3586 3458,3585 3458,3588",["hall",[[3442,3588,0.0],[3442,3569,0.0],[3469,3569,0.0],[3469,3564,0.0],[3493,3564,0.0],[3492,3586,0.0],[3458,3585,0.0],[3458,3588,0.0],[3450.118,3576.882,7.882],[3450.0,3580.0,8.0],[3450.0,3577.0,8.0],[3477.282,3577.282,8.282],[3479.819,3574.819,10.819],[3481.65,3574.845,10.845]],[10,0,9,10,1,0,8,1,10,8,2,1,8,11,2,12,2,11,12,3,2,13,3,12,13,4,3,5,4,13,12,5,13,5,8,6,5,11,8,5,12,11,10,6,8,10,7,6,10,9,7,0,7,9],[]]],
+  ["3684,3906 3697,3906 3696,3943 3787,3945 3788,3910 3802,3910 3801,3959 3683,3957",["gallery",[[3684,3906,0.0],[3697,3906,0.0],[3696,3943,0.0],[3787,3945,0.0],[3788,3910,0.0],[3802,3910,0.0],[3801,3959,0.0],[3683,3957,0.0],[3689.492,3949.196,6.338],[3690.348,3912.474,6.474],[3793.666,3952.011,6.863],[3794.829,3917.027,7.027],[3690.262,3949.999,7.123],[3793.979,3951.712,7.168]],[1,0,9,8,1,9,8,2,1,12,2,8,12,3,2,12,10,3,13,3,10,13,4,3,13,11,4,5,4,11,13,5,11,13,6,5,10,6,13,10,7,6,10,12,7,8,7,12,8,0,7,8,9,0],[]]],
+  ["3697,3905 3699,3849 3717,3850 3716,3878 3765,3879 3765,3885 3794,3886 3793,3904 3763,3904 3762,3919 3747,3918 3748,3906",["hall",[[3697,3905,0.0],[3699,3849,0.0],[3717,3850,0.0],[3716,3878,0.0],[3765,3879,0.0],[3765,3885,0.0],[3794,3886,0.0],[3793,3904,0.0],[3763,3904,0.0],[3762,3919,0.0],[3747,3918,0.0],[3748,3906,0.0],[3755.978,3898.803,7.352],[3755.058,3911.066,7.454],[3707.678,3858.508,9.012],[3706.667,3886.824,9.012],[3784.331,3894.836,9.164],[3755.336,3894.336,9.664],[3752.372,3891.372,12.628],[3751.175,3891.36,12.64],[3750.075,3892.368,13.67],[3711.173,3891.59,13.685]],[15,0,21,15,1,0,15,14,1,2,1,14,15,2,14,15,3,2,21,3,15,21,4,3,4,19,18,19,21,20,19,4,21,17,4,18,17,5,4,16,5,17,16,6,5,7,6,16,17,7,16,17,8,7,17,19,8,17,18,19,20,8,19,8,13,9,8,12,13,8,20,12,10,9,13,12,10,13,12,11,10,20,11,12,20,0,11,20,21,0],[]]],
+  ["3600,3935 3600,3954 3581,3954 3581,3961 3563,3960 3564,3934",["hall",[[3600,3935,0.0],[3600,3954,0.0],[3581,3954,0.0],[3581,3961,0.0],[3563,3960,0.0],[3564,3934,0.0],[3572.286,3945.286,8.714],[3572.164,3951.659,8.836],[3590.368,3944.368,9.632],[3573.484,3944.134,9.866]],[1,0,8,9,1,8,9,2,1,9,6,2,7,2,6,7,3,2,4,3,7,6,4,7,6,5,4,6,9,5,8,5,9,8,0,5],[]]],
+  ["3597,4070 3598,4056 3624,4057 3624,4071",["hall"]],
+  ["3684,4059 3752,4062 3751,4073 3744,4073 3744,4088 3752,4088 3751,4099 3682,4096",["gallery",[[3684,4059,0.0],[3752,4062,0.0],[3751,4073,0.0],[3744,4073,0.0],[3744,4088,0.0],[3752,4088,0.0],[3751,4099,0.0],[3682,4096,0.0],[3694,4085,0.0],[3736,4087,0.0],[3737,4073,0.0],[3694,4071,0.0],[3740.619,4069.784,3.381],[3739.85,4091.338,4.15],[3688.826,4065.58,5.174],[3738.768,4093.232,5.232],[3746.097,4093.391,5.391],[3745.856,4067.367,5.633],[3738.337,4092.781,5.663],[3688.233,4090.499,5.767],[3689.451,4065.014,5.768],[3738.198,4067.198,5.802],[3738.174,4067.222,5.826],[3688.155,4090.417,5.845]],[22,0,20,0,17,1,0,21,17,0,22,21,2,1,17,21,2,17,21,3,2,22,3,21,4,18,15,4,13,18,4,12,13,12,3,22,12,4,3,16,4,15,16,5,4,6,5,16,15,6,16,15,7,6,7,19,23,7,18,19,7,15,18,14,7,23,14,0,7,14,20,0,18,8,19,18,9,8,18,13,9,12,9,13,12,10,9,22,10,12,22,11,10,22,14,11,22,20,14,23,11,14,23,8,11,23,19,8],[[[3694,4085],[3736,4087],[3737,4073],[3694,4071]]]]],
+  ["3746,4051 3747,4011 3824,4014 3822,4054",["gallery",[[3746,4051,0.0],[3747,4011,0.0],[3824,4014,0.0],[3822,4054,0.0],[3755,4042,0.0],[3802,4044,0.0],[3803,4022,0.0],[3756,4020,0.0],[3751.886,4015.507,4.314],[3750.465,4046.153,4.342],[3807.61,4017.778,4.414],[3806.382,4048.785,4.595],[3751.533,4015.832,4.652],[3750.794,4046.505,4.68],[3812.279,4043.369,10.24],[3813.21,4023.871,10.284]],[9,0,13,9,1,0,9,12,1,8,1,12,8,2,1,2,10,15,2,8,10,14,2,15,14,3,2,11,3,14,11,0,3,11,13,0,13,4,9,13,5,4,13,11,5,14,5,11,14,6,5,14,10,6,14,15,10,8,6,10,8,7,6,12,7,8,12,4,7,12,9,4],[[[3755,4042],[3802,4044],[3803,4022],[3756,4020]]]]],
+  ["3768,4099 3770,4063 3814,4065 3815,4061 3832,4061 3831,4072 3840,4072 3839,4103 3828,4102 3829,4076 3821,4076 3820,4102",["gallery",[[3768,4099,0.0],[3770,4063,0.0],[3814,4065,0.0],[3815,4061,0.0],[3832,4061,0.0],[3831,4072,0.0],[3840,4072,0.0],[3839,4103,0.0],[3828,4102,0.0],[3829,4076,0.0],[3821,4076,0.0],[3820,4102,0.0],[3775,4074,0.0],[3774,4090,0.0],[3814,4091,0.0],[3814,4076,0.0],[3828.81,4074.0,2.0],[3831.078,4074.0,2.0],[3771.092,4092.664,2.736],[3772.368,4071.05,2.811],[3817.148,4094.228,3.148],[3817.564,4072.614,3.564],[3772.901,4094.624,4.651],[3814.877,4096.36,5.336],[3775.077,4068.617,5.38],[3818.169,4070.598,5.402],[3834.385,4077.437,5.437],[3815.748,4070.543,5.457],[3833.694,4096.998,5.497],[3815.706,4070.582,5.499],[3823.787,4068.5,7.5],[3820.856,4068.5,7.5]],[18,0,22,18,1,0,1,19,24,1,18,19,29,1,24,29,2,1,2,27,25,2,29,27,31,2,25,31,3,2,30,3,31,30,4,3,16,4,30,16,5,4,17,5,16,17,6,5,17,26,6,28,6,26,28,7,6,8,7,28,26,8,28,26,9,8,26,17,9,16,9,17,16,10,9,16,27,10,16,25,27,16,31,25,16,30,31,29,10,27,11,20,23,11,21,20,21,10,29,21,11,10,22,11,23,22,0,11,18,12,19,18,13,12,22,13,18,22,14,13,22,20,14,22,23,20,21,14,20,21,15,14,29,15,21,29,12,15,29,19,12,29,24,19],[[[3775,4074],[3774,4090],[3814,4091],[3814,4076]]]]],
+  ["3686,4126 3687,4108 3761,4111 3761,4115 3829,4118 3828,4132",["gallery",[[3686,4126,0.0],[3687,4108,0.0],[3761,4111,0.0],[3761,4115,0.0],[3829,4118,0.0],[3828,4132,0.0],[3821.482,4124.697,7.022],[3753.915,4121.779,7.085],[3695.514,4117.373,9.021],[3751.931,4119.709,9.069]],[1,0,8,9,1,8,9,2,1,7,2,9,7,3,2,6,3,7,6,4,3,5,4,6,7,5,6,7,0,5,7,8,0,7,9,8],[]]],
+  ["3603,4119 3604,4087 3623,4088 3622,4119",["hall"]],
+  ["3529,4135 3529,4134 3550,4135 3549,4150 3528,4149",["hall",[[3529,4135,0.0],[3529,4134,0.0],[3550,4135,0.0],[3549,4150,0.0],[3528,4149,0.0],[3529.987,4135.035,0.987],[3541.992,4142.142,7.515],[3536.044,4141.859,7.515]],[1,0,5,5,2,1,5,6,2,5,7,6,3,2,6,7,3,6,7,4,3,5,4,7,5,0,4],[]]],
+  ["3465,4113 3466,4081 3486,4082 3485,4113",["hall"]],
+  ["3170,243 3192,243 3190,298 3168,297",["west"]],
+  ["3193,243 3215,243 3213,298 3191,298",["west"]],
+  ["3174,195 3203,196 3203,205 3218,206 3217,221 3173,219",["west",[[3174,195,0.0],[3203,196,0.0],[3203,205,0.0],[3218,206,0.0],[3217,221,0.0],[3173,219,0.0],[3209.915,213.074,7.596],[3195.249,212.252,7.751],[3185.567,207.482,12.076],[3190.894,207.695,12.106]],[9,0,8,9,1,0,7,1,9,7,2,1,6,2,7,6,3,2,4,3,6,7,4,6,7,5,4,7,8,5,7,9,8,0,5,8],[]]],
+  ["3217,243 3239,244 3237,298 3215,298",["west"]],
+  ["3240,244 3262,245 3260,299 3238,299",["west"]],
+  ["3552,137 3528,136 3529,115 3552,116",["hall"]],
+  ["3343,373 3344,348 3387,350 3385,375",["hall"]],
+  ["3741,481 3741,476 3757,476 3757,486 3741,486",["hall",[[3741,481,0.0],[3741,476,0.0],[3757,476,0.0],[3757,486,0.0],[3741,486,0.0],[3746.0,481.0,5.0],[3752.0,481.0,5.0]],[1,0,5,6,1,5,6,2,1,3,2,6,5,3,6,5,4,3,0,4,5],[]]],
+  ["3668,398 3697,400 3697,407 3668,406",["gallery"]],
+  ["3710,409 3697,409 3698,399 3710,399",["hall"]],
+  ["3710,401 3731,402 3733,338 3744,338 3742,410 3710,409",["gallery",[[3710,401,0.0],[3731,402,0.0],[3733,338,0.0],[3744,338,0.0],[3742,410,0.0],[3710,409,0.0],[3734.673,405.974,3.795],[3713.964,405.158,3.964],[3738.338,343.507,5.507],[3736.546,404.214,5.613]],[6,0,7,6,1,0,9,1,6,9,2,1,9,8,2,3,2,8,9,3,8,9,4,3,6,4,9,6,5,4,6,7,5,0,5,7],[]]],
+  ["3684,375 3685,348 3726,350 3725,377",["hall"]],
+  ["3824,144 3764,142 3767,68 3837,70 3832,198 3823,198 3824,170 3763,168 3763,155 3824,157",["gallery",[[3824,144,0.0],[3764,142,0.0],[3767,68,0.0],[3837,70,0.0],[3832,198,0.0],[3823,198,0.0],[3824,170,0.0],[3763,168,0.0],[3763,155,0.0],[3824,157,0.0],[3825,135,0.0],[3827,80,0.0],[3778,78,0.0],[3776,133,0.0],[3828.5,139.647,4.5],[3827.668,193.496,4.504],[3828.711,165.601,4.551],[3828.704,161.861,4.704],[3771.118,137.52,4.715],[3829.545,139.91,4.72],[3831.978,75.392,4.807],[3773.367,72.995,4.812],[3829.125,140.298,5.125],[3831.632,75.017,5.168],[3772.457,73.848,5.69],[3770.053,136.378,5.82],[3769.497,161.713,6.497],[3826.843,163.593,6.497]],[18,0,14,18,1,0,18,25,1,24,1,25,24,2,1,21,2,24,21,3,2,21,23,3,20,3,23,20,4,3,4,16,15,16,17,27,16,22,17,16,19,22,16,20,19,16,4,20,5,4,15,16,5,15,16,6,5,27,6,16,27,7,6,27,26,7,8,7,26,27,8,26,27,9,8,27,17,9,22,9,17,22,0,9,22,14,0,20,10,19,20,11,10,23,11,20,23,12,11,23,21,12,24,12,21,24,13,12,24,18,13,24,25,18,14,13,18,14,10,13,14,19,10,14,22,19],[[[3825,135],[3827,80],[3778,78],[3776,133]]]]],
+  ["3752,180 3670,177 3674,64 3756,67",["gallery",[[3752,180,0.0],[3670,177,0.0],[3674,64,0.0],[3756,67,0.0],[3683,135,0.0],[3743,137,0.0],[3746,77,0.0],[3686,75,0.0],[3742,167,0.0],[3743,151,0.0],[3683,149,0.0],[3682,165,0.0],[3751.022,72.38,4.785],[3748.25,146.23,4.942],[3750.648,71.98,5.172],[3680.981,69.544,5.285],[3748.029,142.467,5.296],[3746.966,172.466,5.297],[3675.939,170.507,5.706],[3677.006,140.514,5.711],[3677.299,142.725,6.082],[3676.422,171.024,6.207],[3679.998,70.446,6.222],[3745.908,173.453,6.32],[3746.27,144.109,6.996],[3678.245,141.842,6.996]],[21,0,23,21,1,0,18,1,21,18,2,1,2,19,22,19,20,25,19,18,20,19,2,18,15,2,22,15,3,2,15,14,3,12,3,14,12,0,3,0,17,23,0,13,17,13,16,24,13,12,16,13,0,12,25,4,19,25,5,4,25,16,5,25,24,16,12,5,16,12,6,5,14,6,12,14,7,6,14,15,7,22,7,15,22,4,7,22,19,4,13,8,17,13,9,8,24,9,13,24,10,9,24,20,10,24,25,20,18,10,20,18,11,10,21,11,18,21,8,11,21,17,8,21,23,17],[[[3683,135],[3743,137],[3746,77],[3686,75]],[[3742,167],[3743,151],[3683,149],[3682,165]]]]]
+]);
+
+function courtRoof(nodes,indices,x0,z0,unit,rise){
+  const scale=rise/Math.max(...nodes.map(p=>p[2]));
+  const points=nodes.map(([x,z,d])=>[x0+x*unit,d*scale,z0+z*unit]);
+  return (host,cap,{tri})=>{
+    const world=points.map(([x,y,z])=>[x,cap+y,z]);
+    const planes=[];
+    for(let i=0;i<indices.length;i+=3){
+      const a=world[indices[i]],b=world[indices[i+1]],c=world[indices[i+2]];
+      const dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-a[0],ez=c[2]-a[2];
+      const det=dx*ez-ex*dz;
+      if(Math.abs(det)<1e-8)continue;
+      tri(a,b,c,host.tile,true);
+      planes.push({a,b,c,dx,dz,ex,ez,det});
+    }
+    // Reuse the rendered planes for player support, clipped by district
+    // to the original exterior and every open courtyard.
+    return {clipped:true,height(x,z){
+      for(const {a,b,c,dx,dz,ex,ez,det} of planes){
+        const u=((x-a[0])*ez-(z-a[2])*ex)/det;
+        const v=((z-a[2])*dx-(x-a[0])*dz)/det;
+        if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001)return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
+      }
+      return cap;
+    }};
+  };
+}
+
 export function seoulRanges(cells,x0,z0,span,row){
   const table=new Map([
     ['3308,4055 3311,3975 3387,3978 3385,4058','pond'],
     ['3316,117 3317,88 3374,90 3373,119','sujeong'],
-    ['3752,180 3670,177 3674,64 3756,67','court'],
-    ['3824,144 3764,142 3767,68 3837,70 3832,198 3823,198 3824,170 3763,168 3763,155 3824,157','court'],
     ['3697,101 3697,82 3733,83 3733,102','hall'],
     ['3783,102 3783,86 3820,87 3820,103','hall'],
     ['3519,95 3520,66 3564,67 3562,97','hall'],
-    ['3461,84 3462,66 3491,68 3491,85','hall'],
+    // Cheonchujeon, west of Sajeongjeon. Five front bays and three
+    // returns, painted brackets and dark tiled hips. Paint estimated from
+    // https://www.ohmynews.com/NWS_Web/View/img_pg.aspx?CNTN_CD=IA000238051
+    ['3461,84 3462,66 3491,68 3491,85','cheonchu'],
+    ['3291,178 3314,178 3313,228 3290,227','hall'],
+    ['3278,257 3298,258 3297,282 3278,281','hall'],
     ['3590,89 3590,72 3622,73 3621,90','hall']
   ]);
   const unit=span/4096;
   for(const {houses} of cells.values())for(const h of houses){
-    if(Math.abs((h.x-x0)/unit-3550)>300||Math.abs((h.z-z0)/unit-(row===6343?4016:108))>100||
+    if(Math.abs((h.x-x0)/unit-3550)>390||Math.abs((h.z-z0)/unit-(row===6343?3840:200))>330||
        h.authored||h.protected||h.edited||h.part||h.steps||h.model||h.profile||h.campusArt||
        h.levels||h.lift||h.shape||h.roofHeight||h.entryId||h.surveyHeight||h.measured||h.tile||
        h.detailTier!=null&&h.detailTier!==4||h.coverageTier!=null&&h.coverageTier!==4)continue;
-    const role=table.get(h.rim[0].map(([x,z])=>Math.round((x-x0)/unit)+','+Math.round((z-z0)/unit)).join(' '));
+    const key=ring=>ring.map(([x,z])=>Math.round((x-x0)/unit)+','+Math.round((z-z0)/unit)).join(' ');
+    const exterior=key(h.rim[0]),fit=palaceWings.get(exterior);
+    const role=fit?.[0]??table.get(exterior);
     if(!role)continue;
-    const pond=role==='pond',court=role==='court';
-    if(pond?row!==6343||h.height!==8:row!==6344||!h.unknown)continue;
-    const art={wall(b,ctx){hallWall(b,{...ctx,sign:ctx.courtyard?-1:1,entry:false})}};
-    if(court)art.innerRingArt={wall:art.wall};
-    Object.assign(h,{east:{imperial:true,korean:true,hall:!court,gallery:court,flat:court},
-      colour:h.colour||'#994538',tile:'#464d57',pitched:false,unknown:false,
-      height:pond?8:court?5.2:role==='sujeong'?10.2:8.25,
-      roofHeight:pond||court?0:role==='sujeong'?4.45:3.6,
+    const pond=role==='pond',range=role==='gallery';
+    const [,nodes,indices,holes=[]]=fit||[];
+    if(fit&&(holes.length!==h.rim.length-1||holes.some((r,i)=>key(h.rim[i+1])!==r.join(' '))))continue;
+    if(pond?row!==6343||h.height!==8:!h.unknown||(!fit&&row!==6344))continue;
+    // Hole winding can already be reversed in the vector tile. Face
+    // the joinery into each open court regardless of decoder convention.
+    const sides=h.rim.map((ring,i)=>{
+      let area=0;
+      for(let j=0;j<ring.length;j++){
+        const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length];
+        area+=(x-h.x)*(v-h.z)-(z-h.z)*(u-h.x);
+      }
+      return (Math.sign(area)||1)*(i?-1:1);
+    });
+    const art={wall(b,ctx){
+      const index=ctx.courtyard?b.rim.findIndex(r=>r[ctx.i]?.[0]===ctx.x&&r[ctx.i][1]===ctx.z):0;
+      hallWall(b,{...ctx,sign:sides[index]??1,entry:false});
+    }};
+    if(role==='cheonchu')cheonchuRoom(h,art);
+    // AKS E0002435: Gangnyeongjeon has eleven by five bays.
+    // Both royal sleeping halls omit the raised yongmaru.
+    const great=role==='great',west=role==='west';
+    const rise=west?2.25:nodes?Math.min(range?2.25:3.55,Math.max(1.25,Math.max(...nodes.map(p=>p[2]))*unit*.49)):
+      great?4.55:range?1.8:role==='sujeong'?4.45:fit?Math.min(3.6,Math.max(1.55,Math.sqrt(h.size)*.27)):3.6;
+    if(nodes)art.roof=courtRoof(nodes,indices,x0,z0,unit,rise);
+    if(holes.length)art.innerRingArt={wall:art.wall};
+    Object.assign(h,{east:{imperial:true,korean:true,hall:!range,gallery:range,flat:false,sleeping:great?(exterior.startsWith('3509,4086 ')?11:9):0,west,cheonchu:role==='cheonchu'},
+      colour:h.colour||(west?'#bca886':range?'#884134':'#994538'),tile:'#464d57',pitched:false,unknown:false,
+      height:pond?8:fit?rise+(range?3.7:west?3.45:great?5.55:4.35):role==='sujeong'?10.2:8.25,
+      roofHeight:pond?0:rise,
       campusArt:pond?pondHall(h):art});
   }
+}
+
+// Local +z points out of the south elevation. The single room and track
+// are estimates, registered to the original four exterior corners.
+function cheonchuRoom(h,art){
+  const [a,b,c,d]=h.rim[0],x=(a[0]+d[0])/2,z=(a[1]+d[1])/2;
+  const length=Math.hypot(d[0]-a[0],d[1]-a[1]),C=(d[0]-a[0])/length,S=(d[1]-a[1])/length;
+  const yaw=-Math.atan2(S,C),half=.94,head=2.55;
+  const local=(u,v)=>[(u-x)*C+(v-z)*S,(v-z)*C-(u-x)*S];
+  const world=(u,v)=>[x+C*u-S*v,z+S*u+C*v];
+  const [left,lz]=local(...b),[right,rz]=local(...c);
+  const depth=-(lz+rz)/2,id='gyeongbokgung-cheonchujeon',name='천추전 · Cheonchujeon Hall';
+  const door={x,z,id:id+'-south',normal:yaw,length:half*2,primary:true};
+  const room={id:'hall',x:-length/2,z:-depth,w:length,d:depth,name,kind:'room',
+    estimated:true,confidence:'low',trainingEligible:false,source:'OpenFreeMap 14/13970/6344, OhmyNews IA000238051'};
+  const plans=[{id:'G',building:id,revision:1,floorLabel:'1F',rooms:[room],windows:[],
+    doors:[[0,0,2*half,0]],footprints:[],obstacles:[],furniture:[],y:0,
+    features:[{id:door.id,kind:'exit',name:'마당 · Courtyard',x:0,z:0,outdoors:true,publicEntry:true,to:[]}]}];
+  function inside(u,v){
+    const f=(u-left)/(right-left);
+    return v<=0&&v>=lz+(rz-lz)*f&&u>=-length/2+(left+length/2)*v/lz&&u<=length/2+(right-length/2)*v/rz;
+  }
+  let active;
+  h.name=name;h.anchor=door;
+  Object.assign(art,{id,door,entryId:door.id,plans,approach:6,
+    splitContact(i,wall){
+      if(i!==3)return false;
+      wall(...a,...world(-half,0));wall(...world(half,0),...d);
+      return true;
+    },
+    drawElevation(host,ctx){
+      if(ctx.i!==3)return false;
+      const {base,top,box,quad,signs}=ctx,y=base+.15;
+      const point=(u,h)=>[x+C*u,h,z+S*u];
+      const panel=(l,r,lo,hi)=>quad(point(l,lo),point(r,lo),point(r,hi),point(l,hi),'#934034');
+      const step=length/5,high=top-.83,sill=base+.87+(high-base-.87)*.24;
+      for(let i=-2;i<=2;i++){
+        const l=(i-.5)*step,r=(i+.5)*step;
+        if(!i){
+          panel(l,-half,base-9,top);panel(half,r,base-9,top);panel(-half,half,y+head,top);
+        }else{
+          const w=step*.335;
+          panel(l,r,base-9,sill);panel(l,r,high,top);
+          panel(l,i*step-w,sill,high);panel(i*step+w,r,sill,high);
+        }
+      }
+      hallWall(host,{...ctx,wall:top,sign:1,entry:true});
+      host.doors.push({...door,y});
+      for(const side of [-1,1])box(x+side*C*(half+.065),y+head/2,z+side*S*(half+.065),.13,head,.23,yaw,'#632a22');
+      box(x,y+head+.09,z,2.22,.18,.32,yaw,'#315347');
+      box(x-S*.19,y+head+.53,z+C*.19,1.62,.58,.12,yaw,'#342820');
+      signs.push({name:'殿秋千',engraved:true,theme:{tint:'#d6b170'},plaque:y+head+.53,letterHeight:.34,
+        projection:.26,front:{a:x,c:z,nx:-S,nz:C,l:1.62}});
+      return true;
+    },
+    interior(host,{parent,T,box,tri,ground,solid,store,offset}){
+      const quad=(a,b,c,d,t)=>{tri(a,b,c,t);tri(a,c,d,t)};
+      const y=host.base+.15;
+      const lerp=(p,q,t)=>[p[0]+(q[0]-p[0])*t,y,p[1]+(q[1]-p[1])*t];
+      for(let j=0;j<28;j++){
+        const f=j/28,g=(j+1)/28;
+        quad(lerp(a,b,f),lerp(d,c,f),lerp(d,c,g),lerp(a,b,g),['#a37a58','#aa805b','#9a7051','#aa7953'][j%4]);
+      }
+      for(const side of [-1,1]){
+        const [u,v]=world(side*length*.29,-depth/2);
+        box(u,y+1.9,v,.25,3.8,.25,yaw,'#792f24');
+        box(u,y+3.86,v,.36,.23,depth-.3,yaw,'#395f4d');
+      }
+      box(x+S*depth/2,y+4.02,z-C*depth/2,length-.16,.12,depth-.15,yaw,'#674335');
+      const root=new T.Group(),geo=new T.BoxGeometry();
+      root.position.set(x,y,z);root.rotation.y=yaw;root.name=door.id;
+      const wood=new T.MeshStandardMaterial({color:0x6e3329,roughness:.84});
+      const paper=new T.MeshStandardMaterial({color:0xd6ccaa,roughness:.96});
+      const metal=new T.MeshStandardMaterial({color:0x96794e,metalness:.45});
+      const leaves=[];
+      const contact=(u,v,w,t,lo,hi,kind,options)=>{
+        const [px,pz]=world(u,v);
+        return store&&offset?store.add(solid(px+offset.x,pz+offset.z,w/2,t/2,yaw,y+lo+offset.y,y+hi+offset.y,kind,options)):null;
+      };
+      // A positive floor contact lets the walking solver distinguish the
+      // sill from an abrupt terrain rise. Keep it inside the skewed rim.
+      const tread={stair:true,noGrip:true};
+      contact(0,-depth/2,length-.9,depth-.55,-.12,0,'wall',tread);
+      contact(0,-.24,1.88,.48,-.14,0,'wall',tread);
+      for(let i=0;i<2;i++){
+        const v=.19+i*.38,level=-i*.075;
+        const [u,w]=world(0,v);
+        box(u,y+level-.15,w,1.86,.3,.38,yaw,i?'#b3a48f':'#cabda7');
+        contact(0,v,1.86,.38,level-.30,level,'wall',tread);
+      }
+      contact(0,-depth/2,length-.16,depth-.15,3.96,4.08,'roof');
+      for(const side of [-1,1])contact(side*length*.29,-depth/2,.25,.25,0,3.8,'wall');
+      contact(0,0,2*half,.24,head,head+.6,'wall');
+      for(const side of [-1,1]){
+        const leaf=new T.Group();
+        function part(mat,u,v,w,h,t,q=0){
+          const m=new T.Mesh(geo,mat);m.position.set(u,v,q);m.scale.set(w,h,t);leaf.add(m);
+        }
+        part(wood,0,.31,half,.62,.085);
+        part(paper,0,1.585,half-.09,1.93,.035);
+        for(let i=-3;i<=3;i++)part(wood,i*(half-.054)/6,1.585,Math.abs(i)===3?.054:.021,1.93,.07);
+        for(const v of [.63,1.22,1.91,2.51])part(wood,0,v,half,.06,.078);
+        for(const q of [-.055,.055])part(metal,-side*.37,1.1,.05,.19,.05,q);
+        root.add(leaf);
+        leaves.push({side,leaf,hit:contact(side*half/2,-.12,half,.16,0,head,'smooth',{noGrip:true,sweepRadius:1.6})});
+      }
+      const state={y,ground,slide:active?.slide??0,last:0,move(f){
+        state.slide=f;
+        for(const {side,leaf,hit} of leaves){
+          const u=side*(half/2+f*(half+.04));
+          leaf.position.set(u,0,-.12);
+          if(hit){const [px,pz]=world(u,-.12);hit.x=offset.x+px;hit.z=offset.z+pz;}
+        }
+      }};
+      state.move(state.slide);parent.add(root);
+      parent.addEventListener('added',()=>{active=state});
+      parent.addEventListener('removed',()=>{if(active===state)active=null});
+      if(parent.parent)active=state;
+    },
+    tickEntry(px,pz){
+      if(!active)return;
+      const [u,v]=local(px,pz),now=performance.now(),dt=Math.min(.08,(now-active.last)/1000);
+      active.last=now;
+      const near=Math.abs(u)<1.5&&Math.abs(v+.12)<2.5;
+      if(Math.abs(v+.12)<.63&&Math.abs(u)>1.5&&Math.abs(u)<2.5)return;
+      const f=Math.max(0,Math.min(1,active.slide+(near?1:-1)*dt*3.2));
+      if(f!==active.slide)active.move(f);
+    },
+    blockedAt(px,pz){
+      const [u,v]=local(px,pz);
+      if(!active)return inside(u,v);
+      if(Math.abs(v+.12)<.12&&Math.abs(u)>=active.slide*(half+.04)&&Math.abs(u)<=half+active.slide*(half+.04))return true;
+      for(const [p,q] of [[a,b],[b,c],[c,d]]){
+        const dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((px-p[0])*dx+(pz-p[1])*dz)/(dx*dx+dz*dz)));
+        if(Math.hypot(px-p[0]-dx*t,pz-p[1]-dz*t)<.18)return true;
+      }
+      return Math.abs(v)<.16&&Math.abs(u)>half&&Math.abs(u)<length/2||
+        Math.abs(v+depth/2)<.15&&Math.abs(Math.abs(u)-length*.29)<.15;
+    },
+    walkAt(px,pz){
+      if(!active)return;
+      const [u,v]=local(px,pz);
+      if(inside(u,v))return active.y;
+      if(Math.abs(u)<.93&&v>0&&v<=.76)return active.y-(v>.38?.075:0);
+    },
+    mapAt(px,pz,feet){
+      const [u,v]=local(px,pz);
+      if(active&&inside(u,v)&&Math.abs(feet+active.ground(x,z)-active.y)<.65)
+        return {name,plans,id:'G',room:name,x:u,z:v,planAngle:-yaw,obstacles:[],outline:true};
+    }});
 }
 
 function pondHall(h){
@@ -945,12 +1198,12 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
   if(!b.zhenduEnds&&b.size<w*d*3.05||Math.min(w,d)<1.6)return;
   if(w<d){[w,d]=[d,w];[dx,dz]=[-dz,dx]}
   const {hall,pavilion,japanese,imperial}=b.east,lip=Math.min(d*.31,imperial?(hall?1.12:.48):hall?1.65:.68);
-  const yaw=-Math.atan2(dz,dx),brass=hall?'#f2c06a':'#9e9ea3',frame=japanese?'#503730':hall?'#8d3031':'#554341';
+  const yaw=-Math.atan2(dz,dx),brass=b.east.korean?'#67686a':hall?'#f2c06a':'#9e9ea3',frame=japanese?'#503730':hall?'#8d3031':'#554341';
   // A single inferred hip spans each 8–14 m crown. No intermediate gallery.
   const tiers=b.taiheAnnex?1:hall&&rise>4.8?pavilion&&rise>7?3:2:1;
   const point=(u,h,v)=>[x+dx*u-dz*v,h,z+dz*u+dx*v];
   if(b.zhendu==='gate')return zhenduRoof(point,w,d,y,rise,tint,{box,tri,quad},x,z,yaw);
-  const face=(a,b,c,d)=>{tri(a,b,c,tint,true);tri(c,d,a,tint,true)};
+  const face=(a,b,c,d,shade)=>{tri(a,b,c,shade,true);tri(c,d,a,shade,true)};
   const sections=[];
   for(let j=0;j<tiers;j++){
     // Palace Museum 236453 / 236491. 23.8 m above the mapped 4 m base.
@@ -1010,7 +1263,9 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
     };
     for(let side=0;side<4;side++){
       // Ordinary wings share the silhouette, with fewer subdivisions.
-      const count=imperial?(hall?4:2):hall?10:6,steps=imperial?2:4;
+      const courses=b.east.korean;
+      const count=courses?Math.min(144,2*Math.ceil((side%2?D:W)/.32)):imperial?(hall?4:2):hall?10:6;
+      const steps=courses?4:imperial?2:4;
       // Emit the same faces in order. Keep the last section for the next
       // bay rather than evaluating the same height at each shared corner.
       function section(t){
@@ -1034,12 +1289,16 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
         quad(left[0],right[0],right[k],left[k],brass);
         quad(left[k],right[k],right[k+1],left[k+1],frame);
         quad(left[k+1],right[k+1],right[k+2],left[k+2],frame);
-        for(let r=0;r<steps;r++)face(left[r],right[r],right[r+1],left[r+1]);
+        // Modulate the existing roof faces so tile courses follow the
+        // swept hip all the way to the ridge without a second roof.
+        const shade=courses&&tint===b.tile&&i%2?'#515861':tint;
+        for(let r=0;r<steps;r++)face(left[r],right[r],right[r+1],left[r+1],shade);
         left=right;
       }
       if(hall)box(...left[0],.22,.44,.22,yaw,brass);
     }
     if(wing&&!j)continue;
+    if(b.east.sleeping)continue;
     if(ridge>.15)box(x,bottom+H,z,2*ridge+.48,.27,.34,yaw,brass);
     else if(j===tiers-1)box(x,bottom+H+.29,z,.29,.82,.29,yaw,brass);
   }
@@ -1060,9 +1319,19 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
   if(b.east.plinth||b.east.trim)return;
   const imperial=b.east.imperial;
   const pitch=imperial?(b.east.gallery?3.25:4.6):hall?3.75:3;
-  const bays=b.zhendu==='range'?Math.max(3,Math.round(l/3.65)):b.taiheWing?(l>30?9:3):Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
+  const bays=b.east.sleeping?(l>22?b.east.sleeping:5):b.east.cheonchu?(l>11?5:3):b.zhendu==='range'?Math.max(3,Math.round(l/3.65)):b.taiheWing?(l>30?9:3):Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
   at(l/2,wall-.28,l+.28,.54,.54,.18,beam);
   at(l/2,wall-.59,l+.2,.09,.58,.18,brass);
+  if(b.east.korean){
+    at(l/2,wall-.14,l+.24,.069,.11,.458,'#8cad87');
+    at(l/2,wall-.43,l+.24,.056,.12,.456,'#b25837');
+    const n=Math.max(2,Math.round(l/.41));
+    for(let i=0;i<n;i++){
+      const t=(i+.5)*l/n;
+      at(t,wall-.25,.14,.15,.38,.5,'#31584b');
+      if(b.east.cheonchu||b.east.sleeping)at(t,wall-.25,.09,.09,.035,.7,'#db9054');
+    }
+  }
   // Only the matched side-court bodies. The existing projecting stone
   // course ends 70 mm below base. Keep its cap level but seat each bay
   // on the same local grade as the wall. Leave the entrance course alone.
@@ -1079,11 +1348,20 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
       }
       at((a+c)/2,(bottom+base+.45)/2,c-a,base+.45-bottom,.57,.15,'#b8ab9f')
     }
+  }else if(b.east.cheonchu&&entry){
+    const width=l/2-.94;
+    for(const side of [-1,1])at(l/2+side*(.94+width/2),base+.19,width,.52,.57,.15,'#b8ab9f');
   }else at(l/2,base+.19,l+.42,.52,.57,.15,'#b8ab9f');
   for(let i=0;i<=bays;i++){
     const t=i*step;
     at(t,(wall+base)/2,.26,wall-base,.33,.24,timber);
     at(t,wall-.52,.59,.25,.84,.29,beam);
+    if(b.east.korean){
+      at(t,base+.42,.45,.28,.49,.23,'#c2b49d');
+      at(t,wall-.68,.43,.14,.57,.29,'#773831');
+      at(t,wall-.5,.29,.18,.17,.69,'#648d70');
+      at(t,wall-.5,.13,.095,.045,.79,'#c88849');
+    }
     if(hall&&!imperial){
       at(t,wall-.28,1.08,.18,1.2,.39,timber);
       at(t,wall-.13,.64,.16,1.48,.43,brass);
@@ -1093,6 +1371,7 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
     if(b.taiheWing&&!entry&&(bays===3||i===0||i===8||
        (b.taiheWing==='west'?nx<0:nx>0)))continue;
     const mid=t+step/2,door=entry&&i===Math.floor(bays/2);
+    if(door&&b.east.cheonchu)continue;
     const low=door?ground(x+dx*mid,z+dz*mid):base+.87,high=wall-.83;
     if(high-low<.7)continue;
     const width=step*(imperial?.67:.74);
@@ -1100,6 +1379,19 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
       // Solid lower rail, dark lattice and a green bracket over each post.
       // Avoid adding a second projecting window kit to the courtyard.
       const sill=low+(high-low)*.24;
+      if(b.east.korean){
+        // Slender green lattice leaves the original registered pane clear.
+        const divisions=b.east.cheonchu||b.east.sleeping?8:b.east.gallery?4:6;
+        for(let j=0;j<=divisions;j++){
+          if(j===divisions/2)continue;
+          at(mid+width*(j/divisions-.5),(sill+high)/2,.037,high-sill,.055,.169,'#365548','windowFrame');
+        }
+        for(const f of [.22,.43,.83,1])at(mid,sill+(high-sill)*f,width+.07,.04,.05,.172,'#365548','windowFrame');
+        at(mid,high+.105,width+.14,.12,.14,.16,'#71332a');
+        at(mid,low+.03,width+.07,.085,.12,.15,'#76352c');
+        if(b.east.cheonchu)for(let j=-2;j<=2;j++)
+          at(mid+j*width*.18,(low+sill)/2,width*.12,.115,.052,.078,'#b99572');
+      }
       if(b.zhendu||b.taiheWing){
         // Dark recessed timber screens, not modern openPanes glazing.
         at(mid,(high+sill)/2,width,high-sill,.08,.075,'#382729');

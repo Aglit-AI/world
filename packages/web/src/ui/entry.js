@@ -25,8 +25,9 @@ const revision='20261230.1',cookie='world.playTerms=';
 const policyURL=page=>new URL('/src/legal/'+page+'.html?v='+revision,location.origin).href;
 const lifetime=365*86400;
 let accepted=false, pending=false;
-export function confirmed(){
-  if(testing||accepted)return true;
+export function confirmed(){ return testing || hasAcceptance(); }
+function hasAcceptance(){
+  if(accepted)return true;
   try{
     const pair=document.cookie.split(';').map(item=>item.trim()).find(item=>item.startsWith(cookie));
     if(!pair)return false;
@@ -117,9 +118,9 @@ function promptPlayer(stats){
     dialog.showModal();
   });
 }
-export async function confirmEntry(){
+export async function confirmEntry({review=false}={}){
   if(pending)return false;
-  if(confirmed())return true;
+  if(review ? hasAcceptance() : confirmed())return true;
   pending=true;
   let timer;
   try{

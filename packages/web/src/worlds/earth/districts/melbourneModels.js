@@ -99,12 +99,31 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         block(a,top-.27,0,.996,.54,2.42,j%2?slate:'#505960',0,Math.atan(rise/20));
       }
       contact(-8.31,0,3.34,2.2,3.18);contact(8.33,0,3.37,2.2,3.52);
-      contact(0,0,13.3,2.18,.68);
+      // Follow the rising sheet between the two rolls at half-metre intervals.
+      if(store){
+        const width=13.3/27;
+        let i=0,left=strip(0,0,.048),right=left;
+        for(let j=-13;j<=13;j++){
+          const a=j*width;
+          while(right[0]<a&&i<224){
+            left=right;
+            right=strip(++i/224,0,.048);
+          }
+          const t=(a-left[0])/(right[0]-left[0]);
+          contact(a,0,width,2.18,left[1]+t*(right[1]-left[1]));
+        }
+      }
       break;
     }
     // Woodward's open C. Separate the falling threads from the steel header.
     case '1091146':{
-      disk(0,0,-.22,.28,5.05,slate,5.05,64);
+      // Keep the basin level and extend its skirt to the downhill rim.
+      let bottom=-.22;
+      for(let i=0;i<32;i++){
+        const [a,,b]=radial(i*tau/32,5.05,0);
+        bottom=Math.min(bottom,grade(a,b)-.12);
+      }
+      disk(0,0,bottom,.06-bottom,5.05,slate,5.05,64);
       disk(0,0,.06,.03,4.82,'#488591',4.82,64);
       disk(0,0,.09,.05,2.64,'#78858a');
       const angle=t=>.56+(tau-1.12)*t;
@@ -129,6 +148,7 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         }
       }
       post(0,0,5.05,.09,-Infinity,'roof');
+      post(0,0,2.64,.14,-Infinity,'roof');
       break;
     }
     // Armstrong's Eagle. Swept wooden silhouette within the 25 m envelope.
@@ -159,7 +179,10 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         face([a,b,m,brow],ivory);face([b,m,tip],ash);
         face([m,tip,brow],chalk);face([a,brow,[2.05,24.15,0]],chalk);
       }
-      post(-.45,0,1.82,25);
+      // Fit the oval lower trunk without blocking the narrow sides at grade.
+      post(-.45,0,1.51,3);
+      for(const d of [-1,1])post(-.45+d*.44,0,1.30,3);
+      post(-.45,0,1.82,25,3);
       break;
     }
     // Federation Bells. Model all 39 inverted bowls, including their inner
@@ -182,6 +205,8 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
           hoop(a,rim,b,.964*size,.036*size,'#e4b774',PI/2,0,20);
           beam([a,y+.1,b],[a,rim-.22*size,b],.026,basalt);
           post(a,b,.14,y);
+          // Carry feet on the inner bronze floor without filling the open bowl.
+          post(a,b,.42*size,y+.14*size,y);
         }
       }
       break;
@@ -307,10 +332,11 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
         oval(0,y+.787,.259,.02,.033,.021,red,0,.2,8);
         for(const s of [-1,1]){
           const shoulder=[.204*s,y+.633,.07],elbow=[s*.258,y+.475,.192];
-          const hip=[.136*s,y+.254,-.119],knee=[s*.184,y+.415,.214],ankle=[s*.14,y+.082,.081];
+          const sole=grade(s*.14,.157);
+          const hip=[.136*s,y+.254,-.119],knee=[s*.184,y+.415,.214],ankle=[s*.14,sole+.082,.081];
           beam(hip,knee,.112,lacquer,.087);beam(knee,ankle,.074,deep,.053);
           oval(...knee,.086,.091,.08,lacquer,0,0,8);
-          oval(s*.14,y+.049,.157,.071,.061,.163,lacquer,0,0,9);
+          oval(s*.14,sole+.049,.157,.071,.061,.163,lacquer,0,0,9);
           oval(...shoulder,.079,.078,.083,lacquer,0,0,9);
           beam(shoulder,elbow,.075,lacquer,.06);
           oval(...elbow,.06,.059,.06,deep,0,0,8);
@@ -502,7 +528,8 @@ export function melbourne({id,x,z,work},ground,{parent},store,offset){
       }
       tube([[1.23,6.43,.09],[1.63,6.15,.21],[1.694,5.52,.52],[1.81,5.25,.57]],.038,hide);
       oval(1.848,5.156,.575,.07,.169,.068,patch,.35);
-      post(0,0,.51,4.88);contact(0,.24,4.55,1.38,7.96,0,4.71);
+      // Enclose the leaning trunk and raised bark at walking height.
+      post(.075,.015,.595,4.88);contact(0,.24,4.55,1.38,7.96,0,4.71);
       break;
     }
     default:return;

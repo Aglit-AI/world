@@ -1,6 +1,10 @@
 // Stable contributor IDs span works and cities. A name in the label may
 // also be a patron, a donor, or the subject. Never infer authorship from text.
 const contributors={
+  'schulte-beckum':{name:'Edmund Schulte Beckum',aliases:['Edmund Schulte-Beckum']},
+  'frances-rich':{name:'Frances Rich',aliases:['Frances L. Rich']},
+  'douglas-tilden':{name:'Douglas Tilden',aliases:[]},
+  'raymond-puccinelli':{name:'Raymond Puccinelli',aliases:['Raimondo Puccinelli']},
   'marian-brown':{name:'Marian Brown',aliases:[]},
   'neville-garrick':{name:'Neville Garrick',aliases:[]},
   'andrea-hill':{name:'Andrea Hill',aliases:[]},

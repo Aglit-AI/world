@@ -5,7 +5,7 @@
 // =============================================================================
 import { NET } from './protocol.js';
 
-const TICK = 1000 / NET.TICK_HZ, WINDOW = 2500, LEAST = 100, MOST = 400;
+const TICK = 1000 / NET.TICK_HZ, WINDOW = 2500, LEAST = TICK, MOST = 400;
 const GLIDE = 160, EASE = 100;                              // ms to go on along the last way when news is late, and to ease back when it comes
 
 /**
@@ -23,7 +23,7 @@ export function createPace() {
       while (late.length > 60 || p - late[0][0] > WINDOW) late.shift();
       if (late.length < 8) return;
       const s = late.map((v) => v[1]).sort((a, b) => a - b), want = Math.min(MOST, Math.max(LEAST, s[Math.ceil(s.length * 0.95) - 1] + TICK));
-      delay = want > delay ? want : delay + (want - delay) * 0.02;
+      delay = want > delay ? want : delay + (want - delay) * 0.06;
     },
     /** room = the room's clock now, p = performance.now(). */
     view(room, p) {
@@ -37,7 +37,7 @@ export function createPace() {
   };
 }
 
-export const createTrack = () => ({ live: false, x: 0, y: 0, z: 0, ex: 0, ey: 0, ez: 0, at: -1e9, over: false, newest: 0, a: null, c: null, k: 0 });
+export const createTrack = () => ({ live: false, x: 0, y: 0, z: 0, ex: 0, ey: 0, ez: 0, at: -1e9, over: false, newest: 0, vx: 0, vz: 0, until: 0, a: null, c: null, k: 0 });
 /**
  * Where the thing with these rows ({ t, x, y, z }, oldest first, at least one) was at time t. Fills m.x, m.y, m.z, and m.a, m.c, m.k: the two rows it
  * is between and how far along. known = time of the newest snapshot of any kind: a thing it does not mention has not moved.
@@ -49,16 +49,31 @@ export function playback(m, rows, t, snap, known, p) {
   if (Math.hypot(c.x - a.x, c.z - a.z) > snap) k = 1;
   let x = a.x + (c.x - a.x) * k, y = a.y + (c.y - a.y) * k, z = a.z + (c.z - a.z) * k;
   const over = t > end.t && !(known > end.t);
+  let vx = 0, vz = 0;
   if (over && n > 1) {                                      // late news: glide on for a moment along the last way
     const b = rows[n - 2], q = end.t - b.t, s = q > 0 && q < 250 ? Math.min(t - end.t, GLIDE) / q : 0;
-    if (s > 0 && Math.hypot(end.x - b.x, end.z - b.z) < snap) { x = end.x + (end.x - b.x) * s; z = end.z + (end.z - b.z) * s; }
+    if (s > 0 && Math.hypot(end.x - b.x, end.z - b.z) < snap) {
+      vx = (end.x - b.x) / q; vz = (end.z - b.z) / q;
+      x = end.x + (end.x - b.x) * s; z = end.z + (end.z - b.z) * s;
+    }
   }
   if (m.live && m.over && (!over || end.t !== m.newest)) {   // and here it is: ease over to where it really went
-    m.ex = m.x - x; m.ey = m.y - y; m.ez = m.z - z; m.at = p;
+    // Compare at the same playback instant. Comparing against the last rendered
+    // frame adds a frame of lag on every packet, even at constant velocity.
+    const advance = Math.max(0, Math.min(t, m.newest + GLIDE) - m.until);
+    const decay = Math.max(0, 1 - (p - m.at) / EASE);
+    m.ex = m.rawX + m.vx * advance + m.ex * decay - x;
+    m.ez = m.rawZ + m.vz * advance + m.ez * decay - z;
+    m.ey = m.rawY + m.ey * decay - y;
+    m.at = p;
     if (Math.hypot(m.ex, m.ez) > snap) m.at = -1e9;
   }
   const w = m.live ? Math.max(0, 1 - (p - m.at) / EASE) : 0;
   m.x = x + m.ex * w; m.y = y + m.ey * w; m.z = z + m.ez * w;
+  if (over) {
+    m.rawX = x; m.rawY = y; m.rawZ = z;
+    m.vx = vx; m.vz = vz; m.until = t;
+  }
   m.live = true; m.over = over; m.newest = end.t; m.a = a; m.c = c; m.k = k;
   return m;
 }

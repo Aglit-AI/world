@@ -165,7 +165,11 @@ export function flightSize(type,traits){
 }
 export function flightModel(type,size,name){
   const {swift,gull,crow,dove,galah,study:mark={},owl,raptor,wader,marine,water,parrot,hummer,burst}=type;
+  const snowy=owl&&/^(Bubo scandiacus|Nyctea scandiaca)$/.test(name);
+  const barn=owl&&type.family==='Tytonidae';
+  const tuft=owl&&!snowy&&/^(Bubo|Asio|Otus|Megascops|Ketupa) /.test(name);
   let {paint}=type;
+  if(snowy)paint=[0xffffff,0xe1e6ec,0xf9fafc,0xcbd1da,ink];
   if(!paint){
     const [back,breast,head,bill]=birdColors(name,type.family,type.order);
     paint=[head,back,breast,((back&0xfefefe)>>>1)+0x0b0c10,bill];
@@ -175,7 +179,7 @@ export function flightModel(type,size,name){
   const kea=mark.shape==='kea',pied=mark.shape==='pied',lapwing=mark.shape==='lapwing';
   const magpie=mark.shape==='magpie';
   const girth=swift||hummer?.085:mark.slender||wader?.095:dove||parrot||water||burst||owl?.133:.114;
-  const cap=owl?.128:swift||wader||marine?.064:pied?.119:lapwing?.076:parrot?.108:.09;
+  const cap=owl?(snowy?.153:barn?.141:.128):swift||wader||marine?.064:pied?.119:lapwing?.076:parrot?.108:.09;
   const billLength=pied?.247:kea?.105:galah?.081:size.bill||(hummer||wader?.196:crow||gull||water||marine?.124:swift?.044:.069);
   const neck=.50-billLength-cap;
   const rear=mark.longTail?.64:1;
@@ -239,9 +243,14 @@ export function flightModel(type,size,name){
     if(mark.brow)oval(1,mark.brow,s*cap*.78,.084,neck,.012,.012,.063,6);
     if(mark.ring||type.eyeRing)oval(1,mark.ring||cream,s*cap*.91,.062,neck+.017,.011,.021,.022,6);
     if(owl){
-      oval(1,breast,s*.054,.051,neck+.089,.058,.063,.033,7);
-      oval(1,0xe5af47,s*.049,.063,neck+.118,.022,.022,.009,6);
-      oval(1,ink,s*.049,.063,neck+.126,.013,.013,.006,5);
+      if(tuft)tube(1,back,[[s*.078,.125,neck,.034,.028],[s*.127,.218,neck-.033,0]],6);
+      oval(1,barn?cream:breast,s*.054,.051,neck+cap-.035,.072,barn?.102:.082,.046,9);
+      if(snowy)for(const z of [-.09,-.01,.07]){
+        oval(0,0x525969,s*.088,.093,z,.031,.009,.012,6);
+        oval(0,0x525969,s*.115,-.046,z,.013,.022,.008,6);
+      }
+      oval(1,barn||name.startsWith("Strix ")?0x483329:tuft?0xff992b:0xffd639,s*.053,.063,neck+cap+.009,.031,.032,.012,8);
+      oval(1,ink,s*.053,.063,neck+cap+.019,.017,.018,.007,7);
     }else oval(1,ink,s*cap*.94,.062,neck+.017,.012,.011,.012,5);
     if(cheek)oval(1,cheek,s*cap*.87,.033,neck-.019,.008,.022,.036,5);
     if(mark.spots)for(let i=0;i<4;i++){

@@ -1,3 +1,4 @@
+import { bucket, moduleBytes } from '../../../web/tools/previous-modules.mjs';
 import { relayCities } from './virtual.js';
 import { forecast } from '../../../server/weather.mjs';
 import { appLinks } from '../../../web/tools/app-links.mjs';
@@ -58,6 +59,25 @@ export default {
       return new Response(request.method === 'HEAD' ? null : association, {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }
       });
+    }
+    // Only absent immutable modules reach the Worker. Use the asset binding
+    // directly, without cookies, range headers or a recursive Worker request.
+    const prior = /^(\/r\/[0-9a-f]{24})\/(src\/[a-zA-Z0-9_./-]+\.js)$/.exec(url.pathname);
+    if (prior && env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) {
+      const [, prefix, name] = prior;
+      const pack = await env.ASSETS.fetch(here + prefix + '/' + bucket(name));
+      if (pack.status === 200) {
+        const body = moduleBytes(new Uint8Array(await pack.arrayBuffer()), name);
+        if (body) {
+          const headers = new Headers();
+          for (const key of ['Content-Security-Policy', 'Cross-Origin-Resource-Policy', 'Referrer-Policy', 'X-World-Client'])
+            if (pack.headers.has(key)) headers.set(key, pack.headers.get(key));
+          headers.set('Content-Type', 'text/javascript; charset=utf-8');
+          headers.set('X-Content-Type-Options', 'nosniff');
+          headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+          return new Response(request.method === 'HEAD' ? null : body, { headers });
+        }
+      }
     }
     const game = exact(env.GAME_ORIGIN);
     if (!game) return away();

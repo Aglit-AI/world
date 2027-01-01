@@ -103,7 +103,10 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         for(const j of [0,.54,1])tube(path(11,(_,k)=>wing(j,k/10)),.029,shine,false,5,16);
         tube(path(8,(_,k)=>wing(k/7,1)),.038,shine);
       }
-      frame();contact(0,0,2.331,1.752,.36,.18);contact(0,0,1.457,.642,3.71,.18);
+      // Cover the asymmetric foot and the rear lean at head height.
+      frame(0,0,.18);
+      contact(0,0,2.331,1.752,.36);
+      contact(-.018,0,1.588,.74,3.71);
       break;
     }
     case 'pld-cheminees':{
@@ -111,7 +114,10 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       for(const e of sides){
         frame(3.886*e,2.227*e,-.524);
         const height=e===1?9.362:11.735,h=grade(0,0);
-        block(0,h+.07,0,2.305,.295,2.106,stone);
+        // Seat the downhill corners without moving the stone tread or flue.
+        const tread=h+.2175;
+        block(0,tread-.2,0,2.305,.4,2.106,stone);
+        contact(0,0,2.305,2.106,tread);
         disk(0,0,h+.209,height-.428,.719,iron,.741,24);
         for(let j=0;j<6;j++){
           const t=j*tau/6;
@@ -197,10 +203,13 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         block(a,1.43,0,.128,1.373,.214,rail);
         beam([a,.839,-1.177],[a,.839,1.177],.101,rail);
         for(const k of sides){
-          tube([[a,.846,.207*k],[a,.719,.621*k],[a,.263,.771*k],[a,.082,.948*k]],.102,rail);
-          block(a,.049,.898*k,.402,.116,.509,rail);
+          // Seat stays level. Fit each shoe over the local pavement slope.
+          const b=.898*k, rise=grade(a,b);
+          const bottom=Math.min(...sides.flatMap(u=>sides.map(v=>grade(a+.201*u,b+.2545*v))))-.009;
+          tube([[a,.846,.207*k],[a,.719,.621*k],[a,.263+.65*rise,.771*k],[a,.082+rise,.948*k]],.102,rail);
+          block(a,(bottom+rise+.107)/2,b,.402,rise+.107-bottom,.509,rail);
           hoop(a,.663,.185*k,.173,.046,rail,0,PI/2,14);
-          disk(a,.997*k,.088,.042,.047,steel);
+          disk(a,.997*k,.088+rise,.042,.047,steel);
         }
         contact(a,0,.339,2.32,1.11);
         for(let i=0;i<4;i++)beam([a-.034,1.434+i*.171,-.103],[a-.034,1.434+i*.171,.106],.037,steel,.037,8);
@@ -241,7 +250,10 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       block(0,8.729,0,4.252,.087,1.493,basalt);
       for(const e of sides)beam([e*1.434,8.771,-.837],[e*1.434,8.771,.837],.069,iron);
       tube([[2.392,8.68,.613],[1.872,8.769,.619],[1.072,8.798,.054],[-1.844,8.76,.161]],.05,steel);
-      post(0,0,.25,7.42);contact(0,0,4.728,1.966,8.966,0,7.411);break;
+      post(0,0,.25,.741);
+      post(0,0,.159,6.974,.741);
+      post(0,0,.337,7.482,6.974);
+      contact(0,0,4.728,1.966,8.966,0,7.411);break;
     }
     case 'pld-signaux':{
       frame(0,0,axis);
@@ -389,7 +401,18 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       for(const u of [0,1])tube(path(15,(_,k)=>nail(u,k/14,.047)),.048,groove);
       for(const t of [0,1])tube(path(23,(_,k)=>nail(k/22,t,.051)),.038,t?light:groove);
       for(let j=1;j<10;j++)tube(path(15,(_,k)=>nail(j/10,k/14,.047)),.012,'#a97d4a',false,4,17);
-      post(-.178,0,2.243,11.36);
+      // Follow the leaning bronze and the rounded tip. The asymmetric
+      // section bulges toward the nail, shifting its contact centre.
+      post(-.19,.24,2.324,2);
+      post(-.23,.19,2.094,3.6,2);
+      post(-.16,.17,1.93,6,3.6);
+      post(.092,.15,1.856,7.5,6);
+      post(.334,.13,1.87,9.65,7.5);
+      post(.374,.11,1.704,10.72,9.65);
+      post(.428,.064,1.438,11.35,10.72);
+      post(.47,.014,1.193,11.68,11.35);
+      post(.49,-.014,.911,11.92,11.68);
+      post(.5,-.06,.623,12,11.92);
       break;
     }
     case 'pld-grand-toscano':{
@@ -451,7 +474,9 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
     }
     case 'pld-point-growth':{
       frame(0,0,.14);
-      bevel(0,0,-.077,1.341,.294,stone);
+      // Seat the offset plinth in the plaza while keeping its upper face level.
+      bevel(0,-.02,-.077,1.341,.314,stone);
+      post(0,-.077,1.341,.294);
       disk(0,0,.207,.158,.723,shadow,.692);
       mirror=[vertices.length/3];
       oval(0,1.489,0,1.219,1.218,1.22,shine,0,0,42);
@@ -498,7 +523,9 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         }
         // The return fold at the foot spreads the load across a triangular shoe.
         sheet([leg(0,1),leg(0,0),[-.857,-.05,length+.138],leg(.225,.186)],[.046,0,0],red,seam);
-        contact(-.195,length-.032,1.21,1.143,4.49);
+        // Keep the arch side clear behind the projecting return shoe.
+        contact(.05,length-.112,.76,.984,4.49);
+        contact(-.59,length+.07,.54,.52,4.49);
       }
       frame(0,0,axis);
       for(const e of sides){
@@ -517,7 +544,8 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
         disk(a,b,y+.232,h-.289,.15,'#dfefef',.15,12);
         disk(a,b,y+h-.108,.146,.151,silver,.149,12);
         disk(a,b,y+h+.032,.158,.066,iron,.038,8);
-        points.push([a,y+h+.191,b]);post(a,b,.161,y+h+.181);
+        // Recess the open rod ends so even the tilted rims sit inside the caps.
+        points.push([a,y+h+.16,b]);post(a,b,.161,y+h+.181);
       }
       for(let i=0;i<25;i++){
         const a=points[i],b=points[(i+6)%25],level=2.58+.529*cos(i*.529);
@@ -600,15 +628,28 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       ];
       for(const pts of lines){
         const curve=new T.CatmullRomCurve3(pts.map(vec)),frames=curve.computeFrenetFrames(164,false);
+        // Seat the steel feet on sloping paving. Keep the high arcs fixed
+        // and use the same adjusted centerline for contact and rendering.
+        const seated=u=>{
+          const p=curve.getPointAt(u);
+          if(p.y<2.5){
+            const t=Math.min(1,(2.5-p.y)/2);
+            // A near-vertical cut end has less steel below its center
+            // than a horizontal bend. Blend over the last four sections.
+            const end=Math.max(0,1-41*Math.min(u,1-u));
+            p.y+=Math.min(0,grade(p.x,p.z)+.06-.16*end)*t*t*(3-2*t);
+          }
+          return p;
+        };
         const section=(i,j)=>{
           const a=j*PI/2+.785;
-          return curve.getPointAt(i/164).addScaledVector(frames.normals[i],cos(a)*.362)
+          return seated(i/164).addScaledVector(frames.normals[i],cos(a)*.362)
             .addScaledVector(frames.binormals[i],sin(a)*.358).toArray();
         };
         for(let j=0;j<4;j++)grid(164,1,(u,t)=>section(Math.round(u*164),j+t),['#3e4145','#262c30','#46474a','#262729'][j]);
         for(const n of [0,164])face([0,1,2,3].map(j=>section(n,j)),basalt);
         for(let i=0;i<=80;i++){
-          const p=curve.getPointAt(i/80);
+          const p=seated(i/80);
           if(p.y<2.622)post(p.x,p.z,.291,p.y+.266,p.y-.271);
         }
       }

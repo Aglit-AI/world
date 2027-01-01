@@ -1,3 +1,4 @@
+import {interiorRuns,fitSpan} from './interiorBounds.js';
 import * as T from 'three';
 import {roomFinish} from '../../worlds/earth/districts/roomFinish.js';
 import {box,createSolids,createStore} from '../../mechanics/climb/solids.js';
@@ -110,9 +111,10 @@ export function floorBuilding(origin,floor,site,yaw,name,source,door,residential
     if(door.shellGlass||hi<=lo||Math.hypot(x-u,z-v)<.01)return;
     const len=Math.hypot(x-u,z-v),dx=(z-v)/len*.025,dz=(u-x)/len*.025;
     const sign=inside((x+u)/2+dx,(z+v)/2+dz)?1:-1;
-    const p=[x+dx*sign,lo,z+dz*sign],q=[u+dx*sign,lo,v+dz*sign];
-    const r=[q[0],hi,q[2]],s=[p[0],hi,p[2]];
-    lining.push(...(sign===1?[...p,...q,...r,...p,...r,...s]:[...p,...r,...q,...p,...s,...r]));
+    interiorRuns(edges,inside,x+dx*sign,z+dz*sign,u+dx*sign,v+dz*sign,(a,b,c,d)=>{
+      const p=[a,lo,b],q=[c,lo,d],r=[c,hi,d],s=[a,hi,b];
+      lining.push(...(sign===1?[...p,...q,...r,...p,...r,...s]:[...p,...r,...q,...p,...s,...r]));
+    });
   }
   for(const edge of edges){
     if(edge===entry)continue;
@@ -141,7 +143,11 @@ export function floorBuilding(origin,floor,site,yaw,name,source,door,residential
   const upper=new T.Group();level.add(upper);
   if(count>1&&!door.shellGlass){
     const close=miniature();
-    for(const p of gaps)close.box(p.lo?'#637f90':cream,p.v,(p.lo+p.hi)/2,.055,p.width,p.hi-p.lo,.04);
+    for(const p of gaps){
+      const x=fitSpan(p.v,p.width,left,right);
+      if(x===null||!fits(x,.055,p.width,.04))continue;
+      close.box(p.lo?'#637f90':cream,x,(p.lo+p.hi)/2,.055,p.width,p.hi-p.lo,.04);
+    }
     roomFinish(close.mesh(upper).material);
   }
   upper.visible=false;
@@ -253,7 +259,7 @@ export function floorBuilding(origin,floor,site,yaw,name,source,door,residential
       for(let i=0;i<3;i++)kit.box(iron,s*1.64,.47+i*.22,1.17,.035,.12,.94);
     }
   }
-  kit.box(cream,0,clear-.06,1.4,1.12,.08,.53);
+  if(fits(0,1.4,1.12,.53))kit.box(cream,0,clear-.06,1.4,1.12,.08,.53);
   roomFinish(kit.mesh(level).material);
   // Share each mesh across identical floors. The lift and stair core are
   // already fixed in building space, and only the active floor owns the UI.

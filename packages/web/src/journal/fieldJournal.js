@@ -7,7 +7,7 @@ import { BIOMES } from '../worlds/dwamptopia/content/data.js';
 import { nativeSpecies } from '../wildlife/nativeSpecies.js';
 import { locale, t } from '../i18n.js';
 import { fishDetails, plantLabel } from './fieldLabels.js';
-import { animalFlag, companionNames, journalId, journalName } from './animalIdentity.js';
+import { animalRecord, animalFlag, companionNames, journalId, journalName } from './animalIdentity.js';
 import { food } from '../worlds/earth/food/foodRegistry.js';
 import { recordedArt } from './artCollection.js';
 import { artworks } from '../worlds/earth/districts/publicArt.js';
@@ -96,7 +96,8 @@ export function fieldEntries(tab) {
       const name = journalName(id, wild || value);
       if (!name) continue;
       const entry = {id,name,place,facts:value.facts,kind:local?.kind || (id === 'bird' ? 'bird' : 'animal')};
-      if (catalog) entry.taxon = text(value.taxon);
+      const record = animalRecord(id,wild || value);
+      if (record.taxon) entry.taxon = record.taxon;
       bySpecies.set(id,entry);
       entries.push(entry);
     }

@@ -103,8 +103,15 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       loft([[4.99,1.25,1,.43,.36],[5.23,1.24,1.14,.3,.44],[6,1.25,.91,.18,.23]],lit,5);
       block(1.25,4.61,1.014,.94,.085,.19,deep);
       block(1.25,4.49,1,.78,.16,.26,lit);
-      contact(-.91,0,3.58,2.46,7.92);
-      contact(1.42,0,2.36,2.35,6.72,0,3.85);
+      // Follow the two tapering slabs and the head above the open side.
+      for(const j of pair){
+        contact(-.91+j*.91,0,1.84,2.14,3.79);
+        contact(-.96+j*.78,-.1,1.74,2.29,5.53,0,3.79);
+        contact(-.87+j*.68,-.18,1.42,1.95,6.5,0,5.53);
+        contact(-.74+j*.54,-.21,.84,1.51,8-j*.14,0,6.5);
+      }
+      contact(1.24,-.08,2.58,1.95,6.76,0,3.87);
+      contact(1.25,1.08,2.12,.48,6.28,0,4.98);
       break;
     }
     case 'chileno-caballo':{
@@ -217,12 +224,22 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'chileno-babel':{
       block(0,2.03,0,.246,4.4,.216,0xb0bdc3);
       block(.076,2.12,.128,.021,4.18,.027,0xe1e7e8);
+      const radius=v=>.14+.458*sin(v*PI)**.48;
       grid(5,92,(u,v)=>{
-        const t=v*PI*4.8,r=.14+.458*Math.sin(v*PI)**.48+.078*u;
+        const t=v*PI*4.8,r=radius(v)+.078*u;
         return [r*sin(t),.16+3.88*v+.148*u,r*cos(t)];
       },0xd7dfe1);
       for(let i=0;i<11;i++)beam([-.094,.42+i*.34,.116],[-.094,.42+i*.34,.138],.016,bronze,.015,6);
-      post(0,0,.66,4.23);
+      contact(0,.017,.246,.25,4.23);
+      // Bound two mesh rows at a time in the tangent frame of the ribbon.
+      // Keep the open turns clear of the upper spine's climb surface.
+      if(store)for(let i=0;i<46;i++){
+        const a=i/46,b=(i+1)/46,half=PI*2.4/46,t=(2*i+1)*half;
+        const inner=Math.min(radius(a),radius(b))*cos(half);
+        const outer=Math.max(radius(a),radius(b))+.078,mid=(inner+outer)/2;
+        contact(mid*sin(t),mid*cos(t),2*outer*sin(half),outer-inner,
+          .308+3.88*b,t,.16+3.88*a);
+      }
       break;
     }
     case 'chileno-volare':{
@@ -235,31 +252,53 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       loft([[.91,0,0,.44,.26],[1.14,0,.03,.44,.28],[1.44,0,.045,.32,.25],
         [1.68,0,0,.371,.275],[1.87,0,0,.4,.217],[1.94,0,0,0,0]],c,19,.027);
-      post(0,0,.48,2.1);
+      // Keep the shoulder tips above the torso and clear the gap between them.
+      for(const j of pair){
+        post(j*.241,0,.32,1.27,.63);
+        post(j*.215,-.112,.254,1.37,.85);
+        post(j*.318,.018,.251,2.06,1.51);
+        post(j*.462,.04,.186,2.12,1.78);
+        post(j*.514,.047,.102,2.17,2.12);
+      }
+      contact(0,.02,.89,.58,1.24,0,.91);
+      contact(0,.025,.76,.55,1.87,0,1.24);
+      contact(0,0,.816,.45,1.905,0,1.85);
+      contact(0,0,.42,.23,1.94,0,1.905);
       break;
     }
     case 'chileno-fenix':{
       pad(1.29,.42,1.07);
+      // Keep the open space between the legs and follow each tilted steel plate.
+      function plate(a,y,b,w,h,d,color,yaw,tilt){
+        block(a,y,b,w,h,d,color,yaw,tilt);
+        const c=Math.abs(cos(tilt)),s=Math.abs(sin(tilt)),half=(h*c+w*s)/2;
+        contact(a,b,w*c+h*s,d,y+half,yaw,y-half);
+      }
       for(const j of pair){
+        contact(j*.196,.009,.142,.122,1.36,0,.42);
+        contact(j*.215,.121,.322,.31,.5,0,.42);
         beam([j*.215,.42,.017],[j*.178,1.355,0],.033,0x563b2b,.052,6);
         for(let k=-1;k<=1;k++)beam([j*.212,.47,0],[j*.215+k*.129,.441,.242],.03,deep,.016,5);
-        block(j*.204,1.657,0,.231,1.01,.123,0x603327,.31*j,.28*j);
-        block(j*.289,1.561,.082,.191,.682,.037,0x81482e,-j*.27,j*.44);
-        block(j*.093,.73,-.101,.203,.452,.071,0x452f2a,j*.27,j*.31);
+        plate(j*.204,1.657,0,.231,1.01,.123,0x603327,.31*j,.28*j);
+        plate(j*.289,1.561,.082,.191,.682,.037,0x81482e,-j*.27,j*.44);
+        plate(j*.093,.73,-.101,.203,.452,.071,0x452f2a,j*.27,j*.31);
       }
-      block(.036,2.286,.015,.105,.89,.111,deep,0,-.103);
-      block(.143,2.673,.009,.205,.095,.116,0x713727,0,-.23);
-      post(0,0,.46,2.12);
+      plate(.036,2.286,.015,.105,.89,.111,deep,0,-.103);
+      plate(.143,2.673,.009,.205,.095,.116,0x713727,0,-.23);
       break;
     }
     case 'chileno-lemucura':{
       disk(0,0,-.12,.72,.368,0x8e8d83,.371,22);
+      post(0,0,.371,.6);
       for(const j of pair){
+        post(j*.163,j*.05,.124,.591+2.17+j*.119,.591);
         disk(j*.163,j*.05,.591,2.17+j*.119,.124,0xa7a69d,.107,16);
         for(let i=0;i<5;i++)oval(j*.163+.043*sin(i),.91+i*.341,.11+j*.05,.016,.023,.009,0x77756e,0,0,6);
       }
-      for(const y of [1.2,1.64,2.13])beam([-.17,y,-.055],[.17,y,.055],.039,bronze,.039,8);
-      post(0,0,.37,2.88);
+      for(const y of [1.2,1.64,2.13]){
+        beam([-.17,y,-.055],[.17,y,.055],.039,bronze,.039,8);
+        contact(0,0,Math.hypot(.34,.11),.078,y+.039,-Math.atan2(.11,.34),y-.039);
+      }
       break;
     }
     case 'chileno-totem':{
@@ -269,19 +308,29 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         const c=[0xb3aa8e,0x8e8766,0xd0c7a4,0x7b775c][(i*i+3*k+i*k)%4];
         beam([.238*a,h,.238*b],[.305*a,h+.021*sin(i*k),.305*b],.056,c,.015,4);
       }
-      post(0,0,.32,2.46);
+      post(0,0,.32,2.435); // Top of the raised texture above the 2.41 m core.
       break;
     }
     case 'chileno-bosque':{
       disk(0,0,-.13,.84,.381,0xb7ab97,.384,20);
       tube([[0,.69,0],[.081,.977,0],[-.17,1.33,0],[.086,1.683,.062],[.117,2.33,0]],.104,bronze);
+      post(0,0,.409,.71);
+      post(0,0,.26,2.38,.7);
+      // Fit each leaf at its own height and yaw. The block rotates around
+      // Z then X before yaw, so project its dimensions in that same order.
+      function leaf(a,y,b,w,h,d,ink,yaw,tilt,pitch){
+        block(a,y,b,w,h,d,ink,yaw,tilt,pitch);
+        const width=w*Math.abs(cos(tilt))+h*Math.abs(sin(tilt));
+        const rise=w*Math.abs(sin(tilt))+h*Math.abs(cos(tilt));
+        const depth=d*Math.abs(cos(pitch))+rise*Math.abs(sin(pitch));
+        const half=(rise*Math.abs(cos(pitch))+d*Math.abs(sin(pitch)))/2;
+        contact(a,b,width,depth,y+half,yaw,y-half);
+      }
       for(const [a,y,b,t] of [[-.54,1.21,.07,.12],[-.41,1.55,-.17,-.33],[.46,1.45,.11,-.55],[.32,1.88,-.16,.53],[-.29,2.04,.03,.87],[.28,2.285,.09,.23]]){
         beam([0,y-.21,0],[a,y,b],.051,bronze,.034,6);
-        block(a,y,b,.465,.386,.049,0x448c80,t,t,.24);
-        block(a-.146,y+.056,b+.065,.219,.348,.037,0x66978b,t-.42,t+.28,-.1);
+        leaf(a,y,b,.465,.386,.049,0x448c80,t,t,.24);
+        leaf(a-.146,y+.056,b+.065,.219,.348,.037,0x66978b,t-.42,t+.28,-.1);
       }
-      post(0,0,.409,2.38);
-      contact(0,0,1.54,.62,2.52,0,1);
       break;
     }
     case 'chileno-percepcion':{
@@ -710,7 +759,21 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       limb([.69,5.52,.2],[.46,5.4,.64],[.22,5.95,.51],.121,m);
       limb([.7,4.98,.14],[.05,5.17,.79],[-.3,4.72,.96],.24,m);
       for(const j of pair)for(let n=0;n<4;n++)oval(-.16+j*(.39-n*.073),5.96-.12*n,.56,.064,.093,.04,s);
-      post(0,0,1.48,6.8);
+      // Separate the square cornice from the two figures above it.
+      contact(0,0,3.35,3.35,1.355,0,1.165);
+      contact(0,0,3.15,3.15,1.595,0,1.405);
+      contact(0,0,2.94,2.94,4.12,0,1.2);
+      contact(0,0,3.14,3.14,3.945,0,3.755);
+      contact(0,0,3.46,3.46,4.205,0,4.015);
+      contact(0,0,3.21,3.21,4.395,0,4.205);
+      post(0,0,1.36,4.72,4.395);
+      post(-.4,0,.77,5.14,4.53);
+      post(-.47,0,.49,5.72,5.14);
+      contact(-.4,0,.89,.59,6.61,0,5.72);
+      post(-.35,0,.21,7.32,6.61);
+      contact(.59,0,1.34,.85,5.26,0,4.61);
+      post(.84,0,.24,5.76,5.26);
+      post(.93,0,.18,6.15,5.76);
       break;
     }
     case 'chileno-icarus':{
@@ -737,7 +800,29 @@ export function chileno({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         limb([.15,1.8,.32+j*.11],[.7,1.93,.34+j*.16],[1.2,1.54,.34+j*.13],.153,l);
         for(let n=0;n<6;n++)beam([-.52,2.14,.28],[-1.46+n*.112,1.52,.1+j*.11*n],.088,p,.029,6);
       }
-      post(0,0,.82,2.92);
+      // Separate the cap, folded wings and figures so the space above the plinth stays clear.
+      contact(0,0,2.68,1.77,1.27,0,1.13);
+      contact(0,0,2.2,1.42,1.52,0,1.27);
+      for(const j of pair){
+        contact(.26+j*1.22,-.49,.66,.105,1.96,0,1.5);
+        contact(.26+j*.92,-.46,.61,.155,2.29,0,1.79);
+        contact(.26+j*.6,-.39,.78,.24,2.5,0,2.14);
+      }
+      contact(.39,-.33,1.03,.26,2.65,0,1.55);
+      contact(.51,-.14,.83,.51,2.69,0,1.52);
+      contact(.4,-.05,.88,.35,2.74,0,2.43);
+      post(.36,-.04,.32,2.86,2.6);
+      post(.24,.19,.225,3.315,2.81);
+      post(.87,.17,.21,2.64,1.97);
+      contact(-.19,.19,.72,.3,2.53,0,1.98);
+      contact(-.24,.34,1.13,.43,2.17,0,1.55);
+      contact(-.56,.31,.7,.52,2.32,0,1.89);
+      post(-.93,.32,.207,2.32,1.88);
+      contact(-.48,.61,.29,.33,1.97,0,1.4);
+      contact(.56,.34,.93,.48,2.1,0,1.43);
+      contact(1.11,.34,.3,.43,1.85,0,1.49);
+      contact(-1.08,.12,.51,.32,1.81,0,1.48);
+      contact(-.81,.16,.55,.45,2.08,0,1.8);
       break;
     }
     case 'chileno-bombero':{

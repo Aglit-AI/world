@@ -521,6 +521,10 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       stone(2.171,3.024,3.024,2.884,cream,.103);
       stone(5.055,2.966,2.966,.492,marble,-.145);
       pedestal([[5.547,3.344,3.344,.196,shade],[5.743,3.511,3.511,.204,cream],[5.947,2.926,2.926,.289,lightStone],[6.236,2.754,2.754,.139,marble],[6.375,2.376,2.376,.102,d]]);
+      // Stone shoulder and the four straight faces of the chamfered ledge.
+      contact(0,0,4.584,4.584,.557);
+      contact(0,0,4.528,3.848,.911);
+      contact(0,0,3.848,4.528,.911);
       contact(0,0,4.361,4.361,2.178);contact(0,0,2.9,2.9,6.474);
       for(let i=0;i<4;i++){
         side(t,i*PI/2);
@@ -695,7 +699,12 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       stone(.685,1.536,1.352,1.402,w,.041);
       stone(2.087,1.558,1.335,.211,grey,-.098);
       pedestal([[2.298,1.835,1.566,.123,w],[2.421,1.478,1.214,.098,c]]);
-      contact(0,0,1.931,1.788,2.51);
+      // Keep both lower treads below the narrower shaft and cornice.
+      contact(0,0,2.142,1.965,.34);
+      contact(0,0,1.931,1.73,.562);
+      contact(0,0,1.886,1.658,.685);
+      contact(0,0,1.835,1.566,2.421);
+      contact(0,0,1.478,1.214,2.519);
       glyphs('MEMLING',0,1.701,.651,.155,lightStone);
       print([0,1.351,.67],.592,lightStone);
       for(let k of sides){
@@ -732,7 +741,12 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       stone(.895,1.776,1.598,1.832,'#8c9391',.079);
       stone(2.727,1.74,1.519,.183,bluestone,-.085);
       pedestal([[2.91,2.019,1.816,.122,grey],[3.032,1.887,1.728,.13,lightStone],[3.162,1.61,1.421,.081,d]]);
-      contact(0,0,2.181,2.034,3.17);
+      // Keep each tread distinct from the narrower shaft and cornice.
+      contact(0,0,2.681,2.399,.302);
+      contact(0,0,2.391,2.117,.465);
+      contact(0,0,2.143,1.909,.676);
+      contact(0,0,2.046,1.814,.895);
+      contact(0,0,2.019,1.816,3.243);
       glyphs('SIMON STEVIN',0,2.152,.758,.157,graphite);
       glyphs('SP',-.09,1.66,.774,.099,graphite);glyphs('B',.139,1.66,.774,.099,graphite);
       hoop(.044,1.661,.775,.045,.005,graphite,0,0,10);
@@ -771,6 +785,8 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       stone(.888,2.076,1.889,2.297,slate,.11);
       stone(3.185,1.938,1.779,.252,bluestone,-.149);
       pedestal([[3.437,2.323,2.165,.147,grey],[3.584,2.214,2.01,.152,slate],[3.736,1.9,1.829,.095,d]]);
+      contact(0,0,2.721,2.474,.387);
+      contact(0,0,2.482,2.286,.684);
       contact(0,0,2.28,2.122,3.81);
       glyphs('JAN VAN EYCK',0,2.237,.889,.161,salt);
       for(let k of sides){
@@ -806,7 +822,11 @@ export function vlaams({id,x,z,work},ground,{parent},store,offset){
       stone(.322,1.738,1.521,1.382,shade,.161);
       pedestal([[1.704,1.521,1.262,.111,lightStone],[1.815,1.406,1.172,.097,d]]);
       glyphs('GUIDO GEZELLE',0,1.253,.663,.119,soot);
-      contact(0,0,1.86,1.538,1.911);
+      // Bound the tapered stone at its foot and keep each cap ledge separate.
+      contact(0,0,2.029,1.813,.322);
+      contact(0,0,1.738,1.521,1.704);
+      contact(0,0,1.521,1.262,1.815);
+      contact(0,0,1.406,1.172,1.912);
       for(let k of sides)boot(.193*k,d,.163*k,1.909,.081-.09*k,1.23);
       profiles([[1.996,.429,.325,.028,.027],[2.486,.387,.296,0,.029],[2.988,.298,.249,-.021,0],[3.231,.271,.211,-.019,.013]],c,26,.052);
       const p=torso([-.012,3.053,.007],.359,c,d,.016,.087,[[-1.031,.597,.138,-.707,-.292,.428],[1.092,.792,.141,.687,.852,1.109]],true,false);

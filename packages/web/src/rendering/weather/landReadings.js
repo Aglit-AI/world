@@ -32,13 +32,13 @@ export function landReadings(hud,real,elevation){
   }
   const c=real.climate?.temperatureC,meters=elevation??real.landElevation?.();
   const temp=formatTemperature(c);
-  const height=shortDistance(meters);
+  const height=shortDistance(meters),altitude=hud.land.children[3];
   if(hud.land.children[1].textContent!==temp)hud.land.children[1].textContent=temp;
-  if(hud.land.lastChild.textContent!==height)hud.land.lastChild.textContent=height;
+  if(altitude.textContent!==height)altitude.textContent=height;
   const desc=t('dive.elevation','Elevation')+' '+height;
-  if(hud.land.lastChild.title!==desc){
-    hud.land.lastChild.title=desc;
-    hud.land.lastChild.setAttribute('aria-label',desc);
+  if(altitude.title!==desc){
+    altitude.title=desc;
+    altitude.setAttribute('aria-label',desc);
   }
 }
 

@@ -273,7 +273,7 @@ export function patchAt(x, z) {
   if (TERRAIN.patch !== null && inPatch(x, z)) return TERRAIN.patch;
   const ps = TERRAIN.patches;
   for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return p; }
-  return TERRAIN.open === null ? null : TERRAIN.open(x, z);     // shaped stretches of open land, found by grid square (src/buildings/construction/)
+  return TERRAIN.open === null ? null : TERRAIN.open(x, z);     // shaped stretches of open land, found by grid square (src/build/)
 }
 
 const _w = new Float64Array(BIOME_COUNT);

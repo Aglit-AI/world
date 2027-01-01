@@ -460,6 +460,20 @@ html.world-keyboard .guide-touch,html:not(.world-keyboard) .guide-keys {display:
 #ui-root .field-portrait svg {width:86%;height:86%}
 #ui-root .record-toast {background:var(--world-surface);color:var(--world-ink);padding:4px 20px 4px 4px;gap:11px;box-shadow:0 0 0 2px var(--world-gold),0 6px 18px #0b183955}
 #ui-root .record-toast .field-portrait {width:48px;height:48px;border-radius:50%}
+/* The scroll and book match their HUD shortcuts. Leave room for long names. */
+#ui-root .toast.activity-toast {
+  background:var(--world-surface);color:var(--world-ink);gap:9px;
+  border-radius:18px;padding:8px 12px;line-height:1.24;
+  max-width:min(90vw,440px);box-sizing:border-box;
+  box-shadow:0 0 0 2px var(--world-gold),0 5px 16px #0b183955;
+}
+#ui-root .activity-toast .world-icon {width:26px;height:26px;flex:none}
+#ui-root .activity-toast .field-portrait {width:36px;height:36px;flex:none}
+#ui-root .activity-copy {min-width:0;overflow-wrap:anywhere;text-align:left}
+#ui-root .activity-copy small {display:flex;align-items:center;gap:5px;margin-top:3px;color:#465970;font-size:.91em;font-weight:500}
+#ui-root .activity-copy small .world-icon {width:17px;height:17px}
+#ui-root .activity-count {flex:none;font-variant-numeric:tabular-nums;background:#d6efe5;color:#15584d;border-radius:12px;padding:4px 8px}
+
 .field-list small {display:block;color:var(--ink-soft);font-weight:500}
 .field-list .empty {justify-content:center}
 #ui-root .swap-page .pause-actions {flex:none}
@@ -967,3 +981,16 @@ html:not(.world-keyboard) .dlg-choice kbd {display:none}
 }
 #ui-root .style-link span {margin-left:auto;color:#745127;font-size:.88em}
 #ui-root .style-link svg:last-child {margin-left:0}
+
+.world-fitting .profile-fields {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;padding:6px 2px 12px;text-align:left}
+.world-fitting .profile-fields > :is(p,label:nth-child(3),button:only-of-type) {grid-column:1/-1}
+.world-fitting .look-studio:has(.profile-fields) .studio-rotation {display:none}
+.world-fitting .profile-fields label {display:grid;gap:5px;min-width:0}
+.world-fitting .profile-fields :is(input,select) {box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;
+  background:#fffdf6;border:1px solid var(--world-line);border-radius:12px;color:var(--world-ink);color-scheme:light;font:600 16px var(--f-body)}
+.world-fitting .profile-fields input:read-only {background:#ede9df;color:#635f57}
+.world-fitting .profile-fields p {font:500 16px/1.3 var(--f-body);margin:0;color:var(--world-ink)}
+.world-fitting .profile-fields button {min-height:44px}
+.world-fitting .profile-fields [role=status]:empty {display:none}
+.world-fitting .profile-fields [role=status] {color:#864024}
+.world-fitting .profile-fields button.primary {background:#185e60!important;color:white!important}

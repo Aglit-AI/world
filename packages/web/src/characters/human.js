@@ -1,8 +1,10 @@
+import {critters,plush} from './wardrobe/critters.js';
 // Imported from complete Mazat Sculpt VRMs. Each frame keeps its own mesh,
 // rest pose, face and skinning. The only unit conversion is uniform.
 import { tailoring } from './wardrobe/tailoring.js';
 import { garmentGLSL } from './wardrobe/garmentInk.js';
 import { fittedHats, headwear } from './wardrobe/headwear.js';
+import { equipment } from './wardrobe/expedition.js';
 import * as T from 'three';
 import { LOOK, styleLight, worldStyle } from './look/hooks.js';
 import { lucasInk } from './lucasInk.js';
@@ -631,7 +633,7 @@ export function cutHuman(model={},look={},crowd=false){
   const bottomStyle=['cargo','flareleg','joggers','aline'].indexOf(lower)+1;
   const jacket=pattern?.[0]||coatIds[coat]||(F?'Bow':'Tie');
   const wrap=coat==='robe';
-  const cut=look.cut||model.hair?.style;
+  const cut=look.hat==='orbitHelmet'?'sweep':look.cut||model.hair?.style;
   const hair=blocks[cut]&&['bramble','spikes','wispy','swept','part','fringe','hime','pony','tails','bob','braid','twins','sweep','ivy','buns','low','shag','knot','curls','tail','lob','long'].includes(cut)?cut:F?'long':'sweep';
   const outfit=[id+'Face',id+(skirt?'SkinSkirt':'SkinPants'),id+'Cap',hair,id+jacket,id+(skirt?'Skirt':'Pants'),id+(tall?'Boot':'Shoe')];
   // Keep joined garment boundaries at source resolution. Reducing two
@@ -673,7 +675,7 @@ export function cutHuman(model={},look={},crowd=false){
     const extent=scale/17400;
     const isSkirt=name===id+'Skirt',isPants=name===id+'Pants',isBoot=name===id+'Boot';
     const fitted=fittedHats.includes(look.hat);
-    const coveredCrown=fitted||look.hat==='kippah'||look.hat==='lampcap'||look.hat==='beret';
+    const coveredCrown=critters.some(r=>r[1]===look.hat)||fitted||look.hat==='kippah'||look.hat==='lampcap'||look.hat==='beret';
     const liftFringe=isHair&&['sweep','long','shag','wispy','swept','part','bramble','spikes','fringe','bob'].includes(hair);
     for(const o of offsets){
       const slot=src.getUint8(o+13),{role,value,kind}=channelsById[slot];
@@ -1149,7 +1151,22 @@ function accessories(look,dye,model,low){
     put(new T.SphereGeometry(1,low?6:10,low?4:6).scale(w,h,d).rotateZ(tilt),c,b,x,y,z);
   }
   const lucas=model.portrait==='lucas';
-  if(lucas && look.hat!=='beret'){
+  const toy=critters.find(row=>row[1]===look.hat);
+  if(toy){
+    // Pack the plush and trim into the existing skinned avatar draw.
+    const k=.00121;
+    plush(toy,(c,x,y,z,w,h,d,angle=0)=>{
+      if(low&&w<5)return;
+      const g=new T.SphereGeometry(1,w>90?(low?12:24):(low?6:10),w>90?(low?7:12):(low?4:7));
+      put(g.scale(w*k,h*k,d*k).rotateZ(angle),rgb(c),5,x*k,1.711+y*k,z*k-.02);
+    },dye.bits||'#51cec6');
+  }
+  const helmet=look.hat==='orbitHelmet';
+  if(helmet||look.face==='diveMask')
+    equipment(helmet?look.hat:look.face,(g,c,x,y,z)=>put(g,rgb(c),5,x,1.621+y,z),low);
+  if(look.back==='airTank'||look.back==='lifeSupport')
+    equipment(look.back,(g,c,x,y,z)=>put(g,rgb(c),3,x,1.313+y,z-.19),low);
+  if(lucas && !toy && !helmet && look.hat!=='beret'){
     // The little split curl from his original costume, skinned with the crown.
     for(const side of [-1,1]){
       const h=side > 0 ? .058 : .029;
@@ -1187,7 +1204,7 @@ function accessories(look,dye,model,low){
       jewel(s*.049,1.803,-.011,.004,.062,.004,ink,5,-s*.38);
       pin(s*.072,1.858,-.011,gold);
     }
-    if(look.back&&look.back!=='pack'){
+    if(look.back&&!['pack','airTank','lifeSupport'].includes(look.back)){
       const w=look.back==='wings';
       jewel(s*(w?.215:.072),1.32,-.172,w?.089:.054,w?.29:.116,.034,cloth,3,-s*(w?.81:.54));
       if(w)jewel(.166*s,1.15,-.17,.057,.19,.032,gold,3,s*1.2);

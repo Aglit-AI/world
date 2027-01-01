@@ -222,7 +222,8 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     case 'slovenia-borstnik': {
       plinth(.89,.17);b(0,.26,0,.69,.18,.69,G);b(0,1.13,0,.54,1.59,.54,S);b(0,1.92,0,.6,.073,.6,S);
       portrait(1.95,1.29,W,'beard broad',-.082,.28,true);
-      for(let i=-2;i<=2;i++)l([-.09+i*.021,2.42,.165],[-.13+i*.011,2.24,.17],.012,G,.006,5);post(0,0,.34,h);
+      for(let i=-2;i<=2;i++)l([-.09+i*.021,2.42,.165],[-.13+i*.011,2.24,.17],.012,G,.006,5);
+      contact(0,0,.69,.69,.35);contact(0,0,.54,.54,1.925);post(0,0,.34,h,1.8835);
       break;
     }
     case 'slovenia-betetto': {
@@ -234,7 +235,7 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     case 'slovenia-gregorcic': {
       plinth(.85,.29);d(0,0,.29,1.17,.321,S,.246,8);d(0,0,1.46,.15,.25,W,.41,8);
       portrait(1.61,1.26,B,'bare beard',-.026,.32,true);
-      for(const i of [-1,1]){for(const j of [-1,1]){const y=grade(i*.91,j*.69)-.09;b(i*.91,(2.4+y)/2,j*.69,.176,2.4-y,.176,S);post(i*.91,j*.69,.14,2.41)}
+      for(const i of [-1,1]){for(const j of [-1,1]){const y=grade(i*.91,j*.69)-.09;b(i*.91,(2.4+y)/2,j*.69,.176,2.4-y,.176,S);contact(i*.91,j*.69,.176,.176,2.4)}
         arc(g.path(15,t=>[.91*cos(PI*15*t/14),2.38+.91*sin(PI*15*t/14),i*.69]),.112,W);b(i*.91,2.4,0,.21,.2,1.63,W)}post(0,0,.36,2.41);
       break;
     }
@@ -253,13 +254,21 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     case 'slovenia-ramovs': {
       plinth(.58,1.48,.48);portrait(1.48,1.15,B,'spec bare',.04,.323,true);
       for(let j=0;j<6;j++)b(-.13+j*.049,1.14,.244,.024,.055,.012,G,0,j%2?.15:-.08);
-      b(.04,1.678,.172,.066,.14,.034,D,0,-.11);post(0,0,.31,h);
+      b(.04,1.678,.172,.066,.14,.034,D,0,-.11);
+      // Project the cap and offset shoulders separately onto the walking plane.
+      contact(0,0,.605,.505,1.48);
+      contact(.016,0,.744,.346,1.78);
+      post(.04,.029,.19,h,1.78);
       break;
     }
     case 'slovenia-nahtigal': {
       plinth(.6,1.51,.49,G);portrait(1.51,1.19,B,'lip broad bare',-.055,.29,true);
       for(const i of [-1,1])o(-.04+.054*i,1.78,.164,.061,.038,.024,D,i*.3);
-      for(let j=0;j<8;j++)b(-.17+j*.047,1.17,.249,.024,.048,.012,S,0,j%3*.1);post(0,0,.33,h);
+      for(let j=0;j<8;j++)b(-.17+j*.047,1.17,.249,.024,.048,.012,S,0,j%3*.1);
+      // Match the stone cap and the portrait's left-shifted shoulder ring.
+      contact(0,0,.625,.515,1.51);
+      contact(-.022,0,.691,.357,1.82);
+      post(-.055,.03,.19,h,1.82);
       break;
     }
     case 'slovenia-miklosic': {
@@ -270,6 +279,9 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       body(0,.07,1.01,-.12,.23,'coat',[[-.19,.39,.18],[-.2,.35,-.31],[.2,.37,.25],[.24,.37,-.24]],[[-.36,1.32,.1],[-.4,1.71,.03],[.38,1.1,.05],[.19,.84,.17]],W,.87);
       o(.29,1,1.09,.275,.341,.063,G);b(.29,1.05,1.16,.18,.13,.017,W);
       for(let j=-2;j<=2;j++){o(j*.155,1.93+.1*sin(j),-.74,.081,.108,.081,G);b(j*.155,1.65,-.73,.131,.38,.1,G,0,j*.13)}contact(0,0,1.7,1.99,3.5);
+      // The seated figure and tablet project beyond the shaft on the viewing side.
+      contact(.13,1.09,.88,.19,1.32,0,.36);
+      contact(0,0,1.8,1.65,.865,0,.36);
       break;
     }
     case 'slovenia-revolucija': {
@@ -340,7 +352,8 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       plinth(3.94,.24,1.41,G);
       for(let i=-1;i<=1;i++){const v=i===0?1.91:1.59;b(i*1.26,1,0,.15,1.8,.2,D);b(i*1.26,v,0,1.19,2,.25,G);
         for(let j=-1;j<=1;j++){const u=i*1.26+j*.31,a=v+.39-.18*Math.abs(j);o(u,a,.153,.11,.169,.061,S);l([u,a-.13,.145],[u-j*.14,v-.72,.149],.114,S,.158,6);l([u,a-.21,.16],[u+.24,a+.23,.148],.061,S,.035,5)}
-        contact(i*1.26,0,1.19,.34,v+1)}
+        // Include the raised relief at +.307 m and keep the back flush.
+        contact(i*1.26,.0925,1.19,.435,v+1)}
       for(let j=0;j<4;j++)b(0,.247,.26+j*.105,2.5-.12*j,.016,.022,D);
       break;
     }
@@ -369,7 +382,10 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     case 'slovenia-delavci': {
       plinth(3.32,.23,1.71,G);
       for(let i=-1;i<=1;i++){const u=i*1.01;body(u,.23,1.55+.12*i,.11*i,.257,i?'broad':'hat',[[-.14,.45,.08],[-.19,.06,.17],[.16,.46,-.14],[.21,.06,-.2]],[[-.31,1,.19],[-.17,.86,.29],[.35,1.17,.12],[.21,1.27,.27]],B,i*.12);
-        l([u-.56,1,.49+i*.12],[u+.53,2.49,.49+i*.12],.045,D);b(u+.51,2.47,.48+i*.12,i?.45:.7,i===1?.32:.144,.159,L,0,-.62)}contact(0,0,3.45,1.38,3);
+        l([u-.56,1,.49+i*.12],[u+.53,2.49,.49+i*.12],.045,D);b(u+.51,2.47,.48+i*.12,i?.45:.7,i===1?.32:.144,.159,L,0,-.62)}
+      // Boots and tool shafts sit forward of the heads and raised blades.
+      contact(-.072,.109,3.066,1.228,1.8);
+      contact(.116,.18,3.362,1,3.114,0,1.8);
       break;
     }
     case 'slovenia-vrhovnik': {
@@ -412,7 +428,10 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       plinth(5.88,.25,3.74);b(0,.26,0,5.57,.036,3.41,0x608384);d(0,0,.27,.137,1.34,G,1.32,24);
       for(let j=0;j<6;j++){const a=j*PI/3,u=.99*sin(a),v=.99*cos(a),k=j%2?1:-1;g.frame(u*cos(yaw)+v*sin(yaw),v*cos(yaw)-u*sin(yaw),yaw+a);
         body(0,.407,.88,.069*k,.19,j%2?'coat':'bare',[[-.25,.43,.15*k],[-.35,.063,.1*k],[.23,.45,-.12*k],[.34,.086,-.15*k]],[[-.38,1.19,-.09],[-.49,1.07,-.28],[.37,1.15,-.14],[.49,1.07,-.28]])}
-      g.frame(0,0,yaw);for(const i of [-1,1])for(let j=-2;j<=2;j++)arc([[i*2.56,.29,j*.57],[i*2.22,.94,j*.53],[i*1.42,.36,j*.45]],.023,0xb3d5d1);post(0,0,1.42,h);
+      g.frame(0,0,yaw);for(const i of [-1,1])for(let j=-2;j<=2;j++)arc([[i*2.56,.29,j*.57],[i*2.22,.94,j*.53],[i*1.42,.36,j*.45]],.023,0xb3d5d1);
+      // The low disk projects beyond the dancers. Keep the water jets passable.
+      post(0,0,1.34,.407);
+      post(0,0,1.33,1.922);
       break;
     }
     case 'slovenia-trojica': {
@@ -489,6 +508,12 @@ export function slovenia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       plinth(.82,.39,.737);body(0,.39,.897,.17,.182,'hat',[[-.39,.49,.05],[-.066,.061,.031],[.276,.62,.173],[.33,.106,-.089]],[[-.25,1.38,.054],[-.56,1.19,.16],[.498,1.48,.15],[.34,1.72,.08]],B);
       o(.152,1.82,.121,.104,.044,.021,D,.191);
       for(let j=0;j<4;j++)b(.029+j*.031,1.222+j*.096,.122,.081,.081,.024,j%2?D:L,0,.785);post(0,0,.43,h);
+      // The extended hand and raised elbow project past the central post.
+      if(store)for(const [a,b,c,r,half] of [[-.56,1.19,.16,.042,.057],[.498,1.48,.15,.044,.044]]){
+        const [u,v,w]=g.point(.897*a,.39+.897*b,.897*c);
+        const y=g.base+offset.y+v;
+        store.add({x:x+offset.x+u,z:z+offset.z+w,r,lo:y-half,top:y+half,kind:'thing',fixed:true,crossbar:true});
+      }
       break;
     }
     case 'slovenia-ribe': {

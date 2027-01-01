@@ -1,3 +1,4 @@
+import {glazing} from './monumentGlazing.js';
 import {box as solid,round} from '../../../mechanics/climb/solids.js';
 
 // Original faceted studies. Local metres, +z south. The park axis tilts east of north.
@@ -347,12 +348,14 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     }
     case 'eastasia-gates':{
       yaw=-.29;
-      // Thin edge rails and etched strokes keep the sightlines open in the opaque street batch.
+      // Batch the glass between the existing rails, leaving each portal open.
+      const panes=glazing(parent);
       const glass='#96c6ca',etch='#d6ebdd';
       for(let i=0;i<10;i++){
         const a=(i-4.5)*7.8;
         for(const s of sides){
           const u=a+2.19*s;
+          panes.pane(p([u,.28,-.45]),p([u,.28,.45]),p([u,8.94,.45]),p([u,8.94,-.45]));
           for(const k of sides)block(u,4.5,k*.45,.105,9,.065,glass);
           block(u,.14,0,.27,.28,1.06,metal);
           for(let j=0;j<26;j++){
@@ -368,8 +371,11 @@ export function eastasia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
           block(a,8.94,s*.45,4.46,.12,.09,glass);
         }
         for(let j=-9;j<=9;j++)block(a+j*.225,8.91,0,.045,.11,.9,etch);
+        panes.pane(p([a-2.19,8.94,-.45]),p([a+2.19,8.94,-.45]),
+          p([a+2.19,8.94,.45]),p([a-2.19,8.94,.45]));
         wall(a,0,4.4,1,9,8.82);
       }
+      panes.finish();
       return;
     }
     case 'eastasia-bell':{

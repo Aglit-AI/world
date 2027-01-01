@@ -468,6 +468,8 @@ export default {
   "map.snapshot": "Vista de una visita anterior",
   "map.previousVisit": "Visita anterior",
   "map.moreArt": "No se pudieron cargar más obras. Vuelve a abrir Arte para intentarlo de nuevo.",
+  "map.traveling": "Viajando…",
+  "map.travelingTo": "Viajando a {place}…",
   "map.pin": "Marcador",
   "map.pinOnly": "Solo marcador · sin acceso peatonal verificado",
   "map.looking": "Buscando dirección…",

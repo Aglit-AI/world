@@ -409,7 +409,11 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     }
     for(const s of pair){
       const a=s*.887;
-      contact(a,0,.66,.65,1.15);
+      // Keep the seat clear between the arm rails and the sloping back.
+      contact(a,0,.47,.51,.48);
+      contact(a+s*.24,0,.114,.566,1.1);
+      contact(a+s*.274,0,.074,.15,1.2);
+      for(const k of pair)contact(a,k*.232,.462,.038,.705);
       beam([s*.3,.744,0],[a,.436,0],.037,iron);
       for(const k of pair){
         for(const l of pair){
@@ -712,7 +716,8 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     block(0,.581,1.027,1.092,.53,.041,0xd1cbbf);
     for(let j=0;j<3;j++)block(0,.699-j*.097,1.05,.814-.071*j,.023,.007,0x977e51);
     block(0,1.057,0,1.7,.086,1.7,bronze);
-    contact(0,0,2.05,2.05,1.1);
+    contact(0,0,2.048,2.048,1.013);
+    contact(0,0,1.7,1.7,1.1);
     contact(0,0,1.89,1.48,4.51);
     // Weight on the upright partisan's forward boot. His companion sags across his arm.
     for(const [a,v,k,t] of [[-.53,.393,-.413,.38],[-.082,-.368,-.11,-.182]]){
@@ -1461,6 +1466,7 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     disk(0,0,low,.093-low,2.32,0xaca69b,2.32,40);
     post(0,0,2.32,.093);
     block(0,.156,0,2.91,.136,2.91,0x789495);
+    contact(0,0,2.91,2.91,.224);
     for(let j=0;j<4;j++){
       frame(0,0,-2.66+j*PI/2);
       block(0,.269,1.45,3,.36,.094,0x879b9c);
@@ -1538,7 +1544,12 @@ export function slovakia({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       egg(a,grade(a,.96)+.047,.96,.056,.047,.118,shine);
       for(let k=-2;k<=2;k++)egg(a+.019*k,grade(a,.96)+.037,1.057-.004*k*k,.011,.016,.028,br);
     }
-    contact(.623,.509,.99,1.132,1.078);
+    // Keep the paving beside the feet clear of the seated torso.
+    contact(.645,.285,.35,.29,y+1.06);
+    contact(.917,.278,.35,.112,y+.44);
+    contact(.333,.504,.298,.25,y+.556);
+    contact(.716,.57,.55,.238,y+.202);
+    for(const a of [.201,.525])contact(a,.863,.14,.444,grade(a,.96)+.158);
   }else if(id==='slovakia-rozarium'){
     frame(0,0,2.84);
     const stone=0xa08181;

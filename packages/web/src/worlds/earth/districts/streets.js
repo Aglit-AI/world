@@ -1,3 +1,7 @@
+import {refineRoads,addRails} from './roadEvidence.js';
+import {roadDividers} from './roadDividers.js';
+import {carriageway} from './roadLayout.js';
+import {arrivalSurrounds} from './luckySurrounds/index.js';
 import {gulchSite} from './zooGulch.js';
 import {bongoSite} from './zooBongo.js';
 import {snowSite} from './zooSnowLeopard.js';
@@ -35,8 +39,10 @@ import {channel,creekSection,sectionDepth} from './creeks.js';
 import {cemeteryAt,cemeteryPlots} from './cemetery.js';
 import {treeClearance} from '../ecology/treeSpace.js';
 import {inventoryTrees} from '../ecology/plantIdentity.js';
+import {archRoofs,archTrees} from './archFrontage.js';
 import {downtownPlants} from './downtownPlants.js';
 import {plantRadius} from '../ecology/plants.js';
+import {sanctuaryPlants} from '../ecology/plantIdentity.js';
 import {woodlandBlock} from './visits/pyongyangWoods.js';
 import {hillPlanting} from './visits/moranWoodland.js';
 import {mappedTreeKind,mergePlanting,specimen} from '../ecology/planting.js';
@@ -74,7 +80,7 @@ import {tileBatches} from './vector.js';
 import {busyFrames,compactGraphics} from '../../../rendering/quality/index.js';
 
 import {N,projection,polarRow,packEnd} from '../geography/projection.js';
-const antarcticStart=polarRow(-63);
+const antarcticStart=polarRow(-63),antarcticCircle=polarRow(-66.56);
 // Only Dev requests the known, versioned index. Production never loads
 // experimental visits. Leave discovery off the critical startup path.
 let visitIndex;
@@ -151,15 +157,34 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       path.some(p=>at(p,1060,3026));
   }
   const undergroundNetwork=preview?null:streetNetwork(roadFrame);
-  let until=performance.now()+4;
+  // Yield between decode slices even when scheduler.yield can resume
+  // repeatedly before paint. A hidden or suspended tab still makes progress.
+  const slice=()=>busyFrames()?1:2;
+  let until=performance.now()+slice();
   async function giveTime(){
-    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    if(globalThis.document?.visibilityState==='visible'&&globalThis.requestAnimationFrame){
+      await new Promise(resolve=>{
+        const id=requestAnimationFrame(()=>{
+          clearTimeout(timer);
+          setTimeout(resolve,0);
+        });
+        const timer=setTimeout(()=>{cancelAnimationFrame(id);resolve()},80);
+      });
+    }else if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
     else await new Promise(resolve=>setTimeout(resolve,0));
     if(signal.aborted)throw signal.reason;
-    until=performance.now()+4;
+    until=performance.now()+slice();
   }
   const network=streetNetwork(roadFrame);
   const column=(Math.round(roadFrame.ox+x0/span)%N+N)%N,row=Math.round(roadFrame.oz+z0/span);
+  let survey;
+  if(!preview){
+    try{
+      const {roadSurvey}=await import('./roadSurvey.js');
+      survey=roadSurvey(column+','+row,roadFrame);
+    }catch(e){missingScenery(e)}
+    if(signal.aborted)throw signal.reason;
+  }
   const cover=coverBuilder(x0,z0,span,row<packEnd,column+N*row);
   // Optional regional data. Keep the vector tile playable on load failure.
   let fallback,restoreBuilding,inDprk;
@@ -171,6 +196,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     ]);
   }
   if(signal.aborted)throw signal.reason;
+  let midlandWalk;
   const cells=new Map(),hidden=[],names=[],features=[],landmarks=[],stations=[],tracks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
@@ -206,10 +232,35 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     {end:-1,tip:[12,1421],near:[41,1441],kind:'motorway',a:[553,1677],b:[-64,1385]},
     {end:-1,tip:[1199,1463],near:[1189,1482],kind:'motorway',a:[1194,1480],b:[1204,1449],layer:2,toRamp:true}
   ]:null;
+  // Campus Road over I-10, z14 2813/6541. The transportation bridge
+  // footprint and three sidewalk lines describe ONE 22–29 m structure.
+  // Require the actual polygon before folding pavement into its two spans.
+  let campusDeck=false;
+  const localKey=([x,z])=>Math.round((x-x0)*4096/span)+','+Math.round((z-z0)*4096/span);
   const roofFaces=[];
+  // 유화문, southwest of Geunjeongmun. OpenFreeMap 14/13970/6344.
+  // The four flat map components partition the same parent exactly.
+  // Two have six vertices. Keep the generic hip detector unchanged.
+  const yuhwaKeys=column===13970&&row===6344?[
+    '3402,414 3429,415 3428,456 3400,455',
+    '3400,455 3409,447 3420,447 3428,456',
+    '3428,456 3420,447 3414,447 3414,424 3422,424 3429,415',
+    '3402,414 3429,415 3422,424 3410,424',
+    '3402,414 3410,424 3414,424 3414,447 3409,447 3400,455',
+  ]:null;
+  const yuhwaPieces=yuhwaKeys?new Map():null;
+  const yuhwaKey=([x,z])=>Math.round((x-x0)*4096/span)+','+Math.round((z-z0)*4096/span);
   const deck=pedestrianDeck(inside);
+  const walkEnds=[],lowWalks=[];
   const batches=tileBatches(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
+    // Reflecting Absence. OpenFreeMap marks the two waterfall basins
+    // as lakes. Exclude those ways before both preview and full cover
+    // so schools, swimming and casting agree with the handmade voids.
+    if(column===4823&&row===6160&&layer==='water'&&
+       (tags.id===697722178||tags.id===697722181))return;
+    if(column===2813&&row===6541&&layer==='transportation'&&tags.class==='bridge'&&
+       paths.some(p=>['3688,2226','3643,2057','3614,1954','3663,1928','3743,2213'].every(k=>p.some(q=>localKey(q)===k))))campusDeck=true;
     if(layer==='transportation')deck.transport(type,tags,paths);
     // Preserve art POIs for M, including when the subtype is more precise.
     const poiKind=layer==='poi'&&/^(artwork|sculpture|statue|bust|memorial)$/i.test(tags.subclass)
@@ -368,6 +419,14 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         }
         if(support&&size<=16&&mapped>=2.4&&!lift)house.mappedPost=true;
         if(canopy&&lift>=2.4)house.mappedCanopy=true;
+        // Midland Park, Lambton Quay. Packed building 11503373670 covers
+        // pedestrian way 11650275672. Keep the 4 m roof over the walkway.
+        if(column===16146&&row===10258&&mapped===4&&!lift&&!house.reviewedShell&&
+           !tags.hide_3d&&!levels&&r.length===5&&
+           r.map(([a,b])=>[Math.round((a-x0)*4096/span),Math.round((b-z0)*4096/span)]).join(';')===
+             '1075,1053;1078,1045;1084,1048;1039,1155;1033,1152'){
+          midlandWalk=house;
+        }
         // Preserve explicit non-occupiable components through survey enrichment.
         const component=tags['building:part']||tags.building;
         if(/^(roof|canopy|wall|retaining_wall|stairs|steps|plinth|foundation|platform|pedestal|terrace_slab)$/.test(component))
@@ -389,6 +448,14 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         // A single vector feature can contain unrelated buildings. Match
         // each exterior separately before inferring the surrounding block.
         restoreBuilding?.(house,tags,preview);
+        if(yuhwaKeys&&(r.length===4||r.length===6)){
+          const key=r.map(yuhwaKey).join(' ');
+          if(yuhwaKeys.includes(key)){
+            const plain=unknown&&!lift&&mapped===5&&!tags.hide_3d&&
+              Object.keys(tags).every(k=>k==='render_height'||k==='render_min_height');
+            yuhwaPieces.set(key,plain&&!yuhwaPieces.has(key)?house:null);
+          }
+        }
         if(unknown&&!lift&&mapped===5&&!tags.hide_3d&&r.length>=3&&r.length<=4&&
            Object.keys(tags).every(k=>k==='render_height'||k==='render_min_height')&&
            !installed(house)&&!house.model&&!house.edited&&!house.reviewedShell)
@@ -418,6 +485,15 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     if(underground&&!bore)return;
     // Open cuttings and ramps can be below another road without being tunnels.
     const roadClass=String(tags.class||'').replace(/_link$/,'');
+    if(!preview&&type===2&&roadClass==='path'&&tags.subclass==='footway'&&
+       !underground&&!tags.brunnel&&!tags.bridge&&!tags.indoor&&!tags.tunnel&&
+       !Number(tags.level)&&(!tags.location||tags.location==='surface')){
+      if(!Number(tags.layer))walkEnds.push(paths);
+      else if(Number(tags.layer)===-1)for(const path of paths){
+        if(path.length===2&&path.every(([x,z])=>owns(x,z)&&!campus(x,z)))
+          lowWalks.push({path,tags});
+      }
+    }
     if(!bore&&Number(tags.layer)<0&&!/^(motorway|trunk|primary|secondary|tertiary)$/.test(roadClass))return;
     const kind=tags.subclass||tags.class;
     if(type===3&&kind==='pedestrian'){
@@ -445,7 +521,9 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       paint(paths,'#000',1);
       return;
     }
-    if(type===2){
+    if(type===2)roadLines(paths,tags,roadClass,kind,bore);
+  });
+  function roadLines(paths,tags,roadClass,kind,bore){
       const rail=tags.class==='rail'||/^(rail|narrow_gauge|tram|light_rail|subway|funicular|preserved|monorail|cable_car)$/.test(kind);
       if(['abandoned','disused','construction','proposed','razed','miniature'].includes(kind))return;
       const roadWidth=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,track:3,path:2.3,raceway:9,busway:7})[roadClass];
@@ -457,7 +535,14 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       if(preview&&(kind==='platform'||standardWidth<3&&!rail&&!dunes))return;
       if(!preview&&!bore&&!dunes)routes.push({paths,width:standardWidth+4});
       for(const path of paths){
-        const width=dunes&&formerHighway(row,path,x0,z0,span)?6.8:standardWidth;
+        const pair=campusDeck&&tags.brunnel==='bridge'?localKey(path[0])+'/'+localKey(path.at(-1)):'';
+        const main=pair==='3718,2219/3676,2066'||pair==='3676,2066/3642,1939';
+        if(pair&&kind==='footway'&&['3645,2057/3693,2225','3741,2214/3660,1929','3616,1953/3645,2057'].includes(pair))continue;
+        const circuit=roadClass==='raceway'&&((column===8863||column===8864)&&row>=5747&&row<=5748||
+          (column===8614||column===8615)&&row>=5852&&row<=5854);
+        const extra=!rail&&!bore&&survey?.profile(path,tags,roadClass,ramp);
+        const width=main?18:circuit?12:dunes&&formerHighway(row,path,x0,z0,span)?6.8:
+          carriageway(standardWidth,roadClass,ramp,Number(tags.lanes)||extra?.lanes);
         if(dunes){
           if(preview&&width<3)continue;
           if(!preview)routes.push({paths:[path],width:width+4});
@@ -473,6 +558,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         const bridge=!bore&&(tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(+tags.layer>0&&!driveway&&!agoraWalk));
         const layer=bore?-Math.min(6,Math.max(1,Math.abs(Number(tags.layer)||1))):Math.min(4,Math.max(1,+tags.layer||1));
         const route=!preview&&(rail||bridge||bore)?{kind,line:tags.name||tags.ref,service:tags.service,bridge,tunnel:bore,layer,path,length:0,points:[0],stops:[]}:null;
+        if(route&&main)route.campusDeck=true;
+        if(route&&pair==='3676,2066/3485,2142')route.campusRamp=true;
         // Give the lane network and the deck fitter the same junction.
         if(joins&&route&&bridge&&!rail&&tags.brunnel==='bridge'&&path.length>=2){
           const at=([x,z],[a,b])=>Math.abs((x-x0)*4096/span-a)<.5&&Math.abs((z-z0)*4096/span-b)<.5;
@@ -529,7 +616,9 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         if(rail&&route&&!route.service){
           if(!bore)tracks.push(route);
         }
-        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?(bore?undergroundNetwork:network).add(path,width,kind,ramp?{...tags,class:roadClass,ramp:1}:tags,bridge):null;
+        const laneTags=extra?{...tags,...extra}:tags;
+        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?(bore?undergroundNetwork:network).add(path,width,kind,ramp?{...laneTags,class:roadClass,ramp:1}:laneTags,bridge):null;
+        if(street&&circuit)street.road.division='none';
         // Sloat two-way facility, OpenFreeMap 15060813132. Match the bend
         // rather than all cycleways in the zoo and Lake Merced tile.
         // https://www.sfmta.com/projects/sloat-blvd-quick-build-project
@@ -589,11 +678,38 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
           }
         }
       }
-    }
-  });
+  }
   for(const batch of batches){
     batch();
     if(performance.now()>=until)await giveTime();
+  }
+  // A negative layer alone can mark a short surface sidewalk at stairs.
+  // Require both ends to join mapped surface footways, plus a parallel
+  // road edge. Do not promote crossings or open-ended underpasses.
+  if(lowWalks.length){
+    const nodes=new Set();
+    for(const group of walkEnds)for(const line of group)for(const p of line)nodes.add(localKey(p));
+    for(const {path,tags} of lowWalks){
+      if(!path.every(p=>nodes.has(localKey(p))))continue;
+      const [[x,z],[a,b]]=path,dx=a-x,dz=b-z,len=Math.hypot(dx,dz);
+      if(len<1||len>24)continue;
+      const cx=(x+a)/2,cz=(z+b)/2;
+      let beside=false;
+      for(let i=Math.floor((cx-10)/cell);i<=Math.floor((cx+10)/cell);i++)
+      for(let j=Math.floor((cz-10)/cell);j<=Math.floor((cz+10)/cell);j++){
+        const part=cells.get(i+','+j);
+        if(!part)continue;
+        for(const s of part.roads){
+          if(!s.road?.drivable||s[7]||s[4]<5||s[4]>12||s.road.fast)continue;
+          const [px,pz,u,v,w]=s,l=Math.hypot(u,v);
+          if(!l||Math.abs(u*dx+v*dz)<.96*len*l)continue;
+          const along=Math.abs((cx-px)*u+(cz-pz)*v)/l;
+          const gap=Math.abs((cx-px)*v-(cz-pz)*u)/l-w/2;
+          if(along<=l/2+.5&&gap>=0&&gap<=2.5){beside=true;break}
+        }
+      }
+      if(beside)roadLines([path],{...tags,layer:0},'path','footway',false);
+    }
   }
   // Some tiles flatten a whole hipped roof and the parent into five
   // same-height buildings (e.g. Geunjeongmun, 13970/6344). Require the
@@ -630,6 +746,23 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       for(const {h} of faces)discard.add(h);
     }
     if(discard.size)for(const c of cells.values())c.houses=c.houses.filter(h=>!discard.has(h));
+  }
+  if(yuhwaPieces?.size===5){
+    const pieces=yuhwaKeys.map(key=>yuhwaPieces.get(key));
+    const live=new Set();
+    for(const cell of cells.values())for(const h of cell.houses)live.add(h);
+    // All five must still be plain ground shells. Never remove a partial
+    // set, a replacement, a protected roof, or the independent connector.
+    if(pieces.every((h,i)=>h&&live.has(h)&&h.rim.length===1&&
+      h.rim[0].map(yuhwaKey).join(' ')===yuhwaKeys[i]&&h.unknown&&h.height===5&&
+      !installed(h)&&!h.protected&&!h.edited&&!h.reviewedShell&&!h.model&&!h.profile&&!h.lift&&
+      !h.part&&!h.levels&&!h.shape&&!h.roofHeight&&!h.entryId&&!h.draw&&
+      !h.surveyHeight&&!h.measured&&!h.colour&&!h.tile&&!h.glass&&
+      (h.detailTier==null||h.detailTier===4)&&(h.coverageTier==null||h.coverageTier===4))&&
+      Math.abs(pieces[0].size-pieces.slice(1).reduce((s,h)=>s+h.size,0))<.01){
+      const redundant=new Set(pieces.slice(1));
+      for(const cell of cells.values())cell.houses=cell.houses.filter(h=>!redundant.has(h));
+    }
   }
   deck.resolve();
   if(column===13489&&row===6207)taiheWings(cells,x0,z0,span);
@@ -683,9 +816,13 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       const x=x0+u*span+4*Math.sin(i+j*19),z=z0+v*span+4*Math.sin(i*31-j);
       if(owns(x,z)&&!campus(x,z))at(x,z).trees.push([x,z,'wood']);
     }
+    if(midlandWalk)Object.assign(midlandWalk,{lift:3.4,mappedCanopy:true});
     return {cells,mask,names};
   }
   network.finish();undergroundNetwork.finish();
+  for(const _ of roadDividers(cells,survey?.barriers,owns,at)){
+    if(performance.now()>=until)await giveTime();
+  }
   indexStreetNames(cells,names);
   if(performance.now()>=until)await giveTime();
   restoreOutline?.(hidden,at);
@@ -895,6 +1032,9 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     }
     data.sites.push({kind:'outcrop',x,z,red:surface.red,slopeOnly:kind!=='stone'&&kind!=='rust',seed});
   }
+  if(column===2627&&row===6326)archTrees(roadFrame,cells,at);
+
+  if(midlandWalk)Object.assign(midlandWalk,{lift:3.4,mappedCanopy:true});
   return {cells,names,features,mask:surface,applyParcels,treeFits:treeClearance(footprints(cells),inside)};
 }
 export function streets(scene,ground,inside,build,refresh,frame){
@@ -1171,6 +1311,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const fallback=j<packEnd||j>=antarcticStart?'snow':'';
     if(mask&&(mask.paving?.(x,z)||frame.reviewPaving?.(x,z)))return 'hard';
     const kind=mask?coverAt(mask,u-i,v-j):'';
+    // Antarctic ice sheets have no generic lawns or woodland. Keep mapped
+    // shoreline, volcanic rock, station paving and the subantarctic islands.
+    if(j>=antarcticCircle&&(!kind||kind==='grass'||kind==='woods'||kind==='field'||kind==='scrub'))
+      return slope>.85?'stone':'snow';
     // Keep wildflowers out of the Little Puffer display track and apron.
     if(i===2616&&j===6335){
       const dx=(u-i)*4096-3587.947,dz=(v-j)*4096-655.563;
@@ -1244,7 +1388,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   const other=supplement(frame,()=>{dirty=true;refresh()});
   const details=attributes(frame,()=>{coverVersion++;dirty=true;refresh()});
   const photo=ortho(frame,inside,()=>{maskVersion++;dirty=true;refresh()});
-  const distant=skyline(scene,ground,cell,blocks,seedFor,frame,photo.paintCache);
+  const distant=skyline(scene,ground,cell,blocks,seedFor,frame,photo.paintCache,inside);
   // The Otter River channel is narrower than the terrain mask.
   function otterChannel(x,z){
     const u=(frame.ox-2616+x/frame.span)*4096;
@@ -1893,6 +2037,22 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }
         if(t.controller.signal.aborted)return;
       }
+      // Apply the mapped ruin only after higher-detail visit art has first refusal.
+      if(tx===4890&&j===8796&&!streetError&&document.getElementById('dev-version')){
+        const ruins=await import('./machuPicchuRuinStock.js').catch(missingScenery);
+        if(t.controller.signal.aborted)return;
+        try{ruins?.apply(result,Object.assign(projection(),{ox,oz,span}),tx,j)}
+        catch(error){missingScenery(error)}
+      }
+      if(!streetError&&document.getElementById('dev-version')){
+        const pending=arrivalSurrounds(tx,j);
+        if(pending){
+          const surroundings=await pending.catch(missingScenery);
+          if(t.controller.signal.aborted)return;
+          try{surroundings?.apply(result,Object.assign(projection(),{ox,oz,span}),tx,j)}
+          catch(error){missingScenery(error)}
+        }
+      }
       if(tx===14166&&j===6547&&!preview&&!streetError){
         // Tokiwa Park, Ube. OSM contributors, ways 287208656 and
         // 287208663. Retain grass and surveyed trees. No new paving.
@@ -2012,6 +2172,18 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // height keep completed blocks, but only construct new street geometry
   // where a tower could meet the rider. Check again during a descent even
   // when hovering over the same block.
+  // A cold skyline has base tiles only. After a short hover, promote
+  // the same nine nearby blocks as low flight so supplemental outlines
+  // use the normal authored masks, route exclusions and terrain queue.
+  let hover=null;
+  function inspecting(x,z,altitude,velocity,now){
+    if(!(altitude>80&&altitude<=160)||velocity&&Math.hypot(velocity.x,velocity.z)>5){
+      hover=null;
+      return false;
+    }
+    if(!hover||Math.hypot(x-hover.x,z-hover.z)>24)hover={x,z,since:now};
+    return now-hover.since>=1200;
+  }
   let clearance=Infinity;
   function nearRoofs(a,b,ceiling,tiles){
     const close=new Set();
@@ -2030,6 +2202,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   let grid=null;
   let deckKey='',airborne=false,panorama=false,nextTraffic=0,nextBlock=0;
   let groundX=null,groundZ=0,builtThisFrame=false;
+  let priorX,priorZ,movingUntil=0,nextOuter=0;
   const preview=globalThis.worldPreview;
   const art=bindings(preview,{placeFurniture,placeRoadSigns});
   function invalidateArt(changed){
@@ -2208,7 +2381,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   let gradeDeferred=false;
-  function follow(x,z,rev,altitude=0,roadEnd,velocity,deferBake=false){
+  function follow(x,z,rev,altitude=0,roadEnd,velocity,deferBake=false,driving=false){
     // Wake the same cell even when the DEM failed or the user left the
     // arrival flow without a new terrain revision.
     if(gradeDeferred&&!deferBake)dirty=true;
@@ -2248,7 +2421,12 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // into a new cell or changing terrain bypasses this pause.
     const yieldBlock=builtThisFrame&&(compactGraphics||busyFrames());
     builtThisFrame=false;
-    const now=performance.now(),high=altitude>80;
+    const now=performance.now(),inspect=inspecting(x,z,altitude,velocity,now);
+    // Walking can have no velocity sample. Retain pressure through brief
+    // stops and let idle frames finish the outer ring at normal speed.
+    if(priorX!==undefined&&(x!==priorX||z!==priorZ))movingUntil=now+140;
+    priorX=x;priorZ=z;
+    const high=altitude>80&&!inspect;
     if(!yieldBlock&&followPlateau(x,z,rev,now)){
       builtThisFrame=true;return;
     }
@@ -2301,7 +2479,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Predict the next cell from movement, independent of camera aim.
     // Only reschedule when the projected cell changes. Never shift the
     // current collision grid, landing priority or visible neighbourhood.
-    const speed=panorama&&velocity?Math.hypot(velocity.x,velocity.z):0;
+    const speed=(panorama||driving)&&velocity?Math.hypot(velocity.x,velocity.z):0;
     const lead=speed>5?Math.min(4,cell/speed):0;
     const aheadX=lead?Math.floor((x+velocity.x*lead)/cell)-a:0;
     const aheadZ=lead?Math.floor((z+velocity.z*lead)/cell)-b:0;
@@ -2355,6 +2533,18 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(distance<nearestDistance){nearestDistance=distance;nearest={k,tx,tz,distant:true}}
       }else{
         const t={controller:new AbortController()};tiles.set(k,t);fetchTile(tx,tz,t);
+      }
+    }
+    // A fast driver can cross a block in just over two seconds.
+    // Preload at most one more vector tile ahead, after local requests,
+    // without evicting the driver's current block or its neighbours.
+    if(driving&&!panorama&&!tunnel&&(leadX||leadZ)){
+      const tx=Math.floor(ox+(a+.5+3*leadX)*cell/span);
+      const tz=Math.floor(oz+(b+.5+3*leadZ)*cell/span);
+      const k=tileKey(tx,tz);
+      if(tz>=0&&tz<N&&!keep.has(k)){
+        keep.add(k);
+        if(!tiles.has(k))nearest={k,tx,tz,distant:false};
       }
     }
     // Keep the current skyline first. With spare cache space, fetch one
@@ -2461,6 +2651,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         t.data.applyParcels(fresh);
         context.push(...t.data.names);
       }
+      archRoofs(fresh);
       characterize(fresh,context,frame.coords);
       for(const [k,part] of fresh){
         const old=extra.get(k);
@@ -2493,7 +2684,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     version=rev;
     let pending=null,more=false;
     // Strict comparison keeps the original scan order for equal distances.
+    let leadPriority=0;
     function queue(k,d2,parts,reuse=false,houses){
+      d2-=leadPriority;
       if(pending&&d2>=pending.d2){more=true;return}
       if(pending)more=true;
       pending={k,d2,parts,reuse,houses};
@@ -2506,6 +2699,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const old=blocks.get(k);
       if((tunnel||passing)&&d2>2)continue;
       const incoming=Math.abs(i-a-leadX)<=1&&Math.abs(j-b-leadZ)<=1;
+      // Keep the centre and all eight neighbours first. Within the
+      // outer ring, finish the approaching side before the trailing edge.
+      leadPriority=driving&&incoming&&d2>2?d2-2.5:0;
       if(towers?!towers.has(k):panorama&&d2>2&&!incoming&&(!old||old.rev===rev))continue;
       const parts=[];
       for(const tile of tiles.values()){
@@ -2539,6 +2735,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           roadEnd?.(20);
           // Preserve the locked footprints while allowing late street details.
           if(houses!==old.houses||old.roadside!==details.roadside.get(k)||
+             (details.driving.get(k)&&old.evidence!==details.driving.get(k))||
              old.furniture!==details.furniture.get(k)||old.planting!==details.planting.get(k)){
             queue(k,d2,parts,true,houses);continue;
           }
@@ -2579,6 +2776,15 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     roadEnd?.(6);
     // Build at most one block per frame, starting at the player's feet.
+    // Never delay the nearest nine blocks or their collision updates.
+    // Keep the queue dirty so position and tile priority are re-evaluated.
+    if(pending&&!panorama&&wanted.get(pending.k).d2>2){
+      const pressure=busyFrames();
+      if((pressure||now<movingUntil)&&now<nextOuter){
+        dirty=true;refresh();
+        return;
+      }
+    }
     if(pending){
       const {k,parts,reuse}=pending,previous=blocks.get(k);
       const [gx,gz]=frame.position(...outdoorArt['giza-khufu'].center);
@@ -2593,6 +2799,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const added=extra.get(k)?.houses,checks=[];
       const offTrack=h=>installed(h)||!traffic.onTrack(h,inside);
       const paths=parts.flatMap(p=>p.roads),rails=parts.flatMap(p=>p.rails);
+      const evidence=details.driving.get(k)||previous?.evidence;
       let group=new T.Group(),houses,baseCandidates,candidates,trees,sites,treeEdge;
       try{
         houses=reuse?(pending.houses||previous.houses):details.withShops(parts.flatMap(p=>p.houses).filter(h=>installed(h)||!added||!h.inferred||
@@ -2661,6 +2868,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }).flatMap(h=>preserved(h)||h.part||h.tiered||h.campusArt||h.authored||h.east?.imperial?[h]:photo.split(h)).map(h=>preserved(h)||h.authored||h.part||h.campusArt||h.styleInfo?.spec?h:photo.roof(h.stepped?h:other.enrich(h))),inside).filter(offTrack);
         roadEnd?.(7);
         sites=parts.flatMap(p=>p.sites);
+        if(evidence){
+          refineRoads(evidence,paths);
+          for(const part of parts)if(part.tunnelRoads)refineRoads(evidence,part.tunnelRoads);
+          addRails(evidence,k,paths,sites,()=>mapParts((block.i+.5)*cell,(block.j+.5)*cell,cell));
+        }
         for(let i=0;i<sites.length;i++)if(sites[i].kind==='playground')
           sites[i]=friendSite(sites[i],frame,inside);
         // Rungra Alpa Mare. Replace only the three ground pitches
@@ -2714,13 +2926,20 @@ export function streets(scene,ground,inside,build,refresh,frame){
         mappedWalks(paths,frame,k,cell,details.roadside,sites);
         group.userData.draws=captureDraws(preview,true,()=>{
           art.placeRoadSigns(frame,k,key,sites,mapParts,houses,inside);
-          const furniture=details.furniture.get(k);
+          let furniture=details.furniture.get(k);
+          // A late OSM detail response can contain the same memorial seats.
+          if(furniture&&sites.some(p=>p.memorialSeat)){
+            const seats=sites.filter(p=>p.memorialSeat);
+            furniture={...furniture,points:furniture.points.filter(p=>p.type!=='bench'||
+              !seats.some(q=>(p.x-q.x)**2+(p.z-q.z)**2<.25))};
+          }
           if(furniture)art.placeFurniture(paths,sites,furniture,houses,inside,treeFits,surface);
           baseCandidates=reuse?previous.baseCandidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);
           candidates=downtownPlants(frame,mergePlanting(baseCandidates,details.planting.get(k)));
           // Store inferred stems with the block. Late mask checks compare
           // candidates by identity to avoid rebaking an unchanged grove.
           if(!frame.home){
+            candidates=sanctuaryPlants(frame,candidates,k,cell);
             const [px,pz]=plotCenter();
             if(Math.abs(px)<14000&&Math.abs(pz)<14000)candidates=pumaTrees(frame,k,cell,candidates);
           }
@@ -2744,7 +2963,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
             build(group,detail,paths,trees,sites,rails,k,cell,roadEnd);
           }else build(group,houses,paths,trees,sites,rails,k,cell,roadEnd);
         });
-        if(previous?.artDirty&&previous.group.children.length)validateDraw(group);
+        if(previous?.artDirty&&previous.group.children.length)validateDraw(group,previous.group);
         roadEnd?.(16);
       }catch(error){
         roadEnd?.(19);
@@ -2784,8 +3003,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
       else edgeChange(k,undefined,treeEdge);
       const busPosts=sites.filter(p=>p.type==='bus'&&p.draw);
       const tunnelRails=parts.some(p=>p.tunnelRails)?parts.flatMap(p=>p.tunnelRails||[]):null;
-      const crossings=crossingPlan(paths.find(s=>s.walks)?.walks);
-      blocks.set(k,{treeEdge,passing,tunnelRails,crossings,floorStudy:houses.find(h=>h.campusArt?.mapAt)?.campusArt,trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
+      // Each memorial block shares the same site overlay and mount lifetime.
+      const crossings=crossingPlan(paths.find(s=>s.walks)?.walks)??sites.find(p=>p.plazaMap)?.plazaMap;
+      blocks.set(k,{treeEdge,evidence,passing,tunnelRails,crossings,floorStudy:houses.find(h=>h.campusArt?.mapAt)?.campusArt,trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
         shops:reuse&&!pending.houses?previous.shops:details.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       if(paths.some(s=>s[7]?.rungra))group.userData.rungraDeck=true;
       generation++;scene.add(group);if(tunnel)surfaceView(true);
@@ -2806,6 +3026,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       roadEnd?.(17);
       builtThisFrame=true;
       if(panorama)nextBlock=performance.now()+(airborne?72:42);
+      else nextOuter=performance.now()+(busyFrames()?96:48);
       dirty=dirty||more;
       if(dirty)refresh();
 
@@ -3030,7 +3251,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     grid=null;
     failedBlocks.clear();
     builtThisFrame=false;
-    distant.reset();panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;groundX=null;
+    priorX=priorZ=undefined;movingUntil=nextOuter=0;
+    distant.reset();hover=null;panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;groundX=null;
     traffic.reset();autos.reset();other.reset();extra.clear();photo.reset();survey.reset();details.reset();
     extraFits=null;treeVersion++;
     for(const t of tiles.values())t.controller.abort();
@@ -3038,6 +3260,47 @@ export function streets(scene,ground,inside,build,refresh,frame){
     deckKey='';
     resolved.clear();resolvedKey='';
     coverVersion++;maskVersion++;waterVersion++;tiles.clear();dirty=true;last='';retry=0;
+  }
+  // Grip follows the actual carriageway, including rounded joins, before
+  // a pavement texture is uploaded. The alpha mask also covers sidewalks.
+  function driveSurface(x,z,y,driver){
+    let shoulder=false,best=Infinity,road;
+    const speed=driver?Math.hypot(driver.x,driver.z):0;
+    for(let i=Math.floor((x-15)/cell);i<=Math.floor((x+15)/cell);i++)
+    for(let j=Math.floor((z-15)/cell);j<=Math.floor((z+15)/cell);j++){
+      const block=blocks.get(i+','+j);
+      if(!block)continue;
+      for(const part of block.parts){
+        const rows=belowSurface?part.tunnelRoads:part.roads;
+        if(!rows)continue;
+        for(const s of rows){
+          const dx=x-s[0],dz=z-s[1],r=s[4]*.5;
+          if(Math.abs(dx)>r+6||Math.abs(dz)>r+6)continue;
+          const u=s[2],v=s[3],t=Math.max(-.5,Math.min(.5,(dx*u+dz*v)/(u*u+v*v||1)));
+          const d2=(dx-u*t)**2+(dz-v*t)**2;
+          if(d2>(r+2)**2)continue;
+          const h=s.deck?s.deck.start[0]*(.5-t)+s.deck.end[0]*(.5+t):
+            belowSurface?passageFloor(x,z):ground(x,z);
+          if(h==null||Math.abs(y-h)>1.15)continue;
+          if(s.reserve&&Math.sign(s.reserve)*(dx*v-dz*u)>=(r-Math.abs(s.reserve))*Math.hypot(u,v)){
+            shoulder=true;continue;
+          }
+          if(driver){
+            if(d2<=r*r&&s.road?.drivable){
+              const angle=speed>1?1-Math.abs(u*driver.x+v*driver.z)/(speed*Math.hypot(u,v)||1):0;
+              const score=d2+16*angle;
+              if(score<best){best=score;road=s.road}
+            }
+            continue;
+          }
+          if(d2<=r*r&&s[4]>=5&&s.road?.surface!=='unpaved'&&
+             !/^(footway|steps|cycleway|pedestrian|track|path)$/.test(s.road?.kind))return 'road';
+          shoulder=true;
+        }
+      }
+    }
+    if(driver)return road;
+    return shoulder?'verge':surface(x,z);
   }
   function nearestRoad(x,z,limit=50,approach=false){
     let best=null;
@@ -3392,7 +3655,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   },get flora(){return flora},planting(next){
     if(next.size===flora.size&&[...next].every(v=>flora.has(v)))return;
     flora=next;treeVersion++;dirty=true;
-  },near,nearPlants,follow,invalidateArt,invalidateFieldFacades,blocked,reset,nearestRoad,names,venues,entrances,draw,get generation(){return generation},get pending(){return dirty}};
+  },driveSurface,driverRoad:(x,z,y,v)=>driveSurface(x,z,y,v),near,nearPlants,follow,invalidateArt,invalidateFieldFacades,blocked,reset,nearestRoad,names,venues,entrances,draw,get generation(){return generation},get pending(){return dirty}};
   return api;
 }
 

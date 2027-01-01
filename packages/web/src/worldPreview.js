@@ -246,8 +246,22 @@ export function watch(state,G){
   // A late initial response must never overwrite a newer version.
   readModelVersion(initial).then(version=>{state.fieldModel??=version})
     .catch(error=>{state.fieldModel??='local';console.warn('[preview]',error)});
-  const bar=document.createElement('div');
+  const bar=document.createElement('div');bar.id='world-preview-controls';
   bar.style.cssText='position:fixed;bottom:30px;left:8px;z-index:2147483000;display:flex;align-items:center;gap:3px;max-width:calc(100vw - 16px)';
+  // A pending update used to put a trusted one-tap reload over the movement stick.
+  // Keep ordinary touch notices passive. Explicit Dev controls still allow applying.
+  const touch=globalThis.matchMedia?.('(any-pointer: coarse)').matches===true;
+  if(touch){
+    Object.assign(bar.style,{bottom:'auto',top:'calc(env(safe-area-inset-top, 0px) + 26px)',left:'50%',transform:'translateX(-50%)',width:'max-content'});
+    // The server's version label also becomes clickable on missing scenery.
+    const version=document.getElementById('dev-version');
+    version?.addEventListener('click',event=>{
+      if(G.mode==='play'&&!window.confirm('Reload World to get the latest build?')){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },true);
+  }
   const badge=document.createElement('span'),apply=document.createElement('button'),toggle=document.createElement('button');
   for(const b of [badge,apply,toggle]){
     b.style.cssText='background:#122d35;color:white;font:12px system-ui;border:none;border-radius:8px;padding:5px 9px;touch-action:manipulation';
@@ -265,10 +279,12 @@ export function watch(state,G){
     clearTimeout(hideNotice);
     const debug=controls();
     bar.style.display=debug||brief?'flex':'none';
-    bar.style.pointerEvents=debug||pending?'auto':'none';
-    badge.hidden=!debug&&pending&&text===status;
-    badge.textContent=shown=text;
-    apply.hidden=!debug&&!pending;
+    const passive=touch&&!debug;
+    bar.style.pointerEvents=debug||(pending&&!passive)?'auto':'none';
+    badge.hidden=!passive&&!debug&&pending&&text===status;
+    shown=text;
+    badge.textContent=passive&&pending?'Update available · refresh when ready':text;
+    apply.hidden=!debug&&(!pending||passive);
     apply.textContent=pending?'Apply update':'Reload';
     apply.title='Reload at your current World position. Open #dev to show this action again.';
     toggle.hidden=!debug;
@@ -308,7 +324,8 @@ export function watch(state,G){
   }
   // This click is the only navigation path. A blocked attempt is never queued.
   apply.onclick=async event=>{
-    if(!event.isTrusted||applying)return;
+    if(!event.isTrusted||applying||apply.hidden)return;
+    if(touch&&!window.confirm('Reload World at your current position?'))return;
     applying=true;
     try{
       const v=await latest();

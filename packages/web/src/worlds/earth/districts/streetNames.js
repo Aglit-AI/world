@@ -64,7 +64,7 @@ function connectedArms(paths,streets,x,z,parts){
 export function nameSignalPosts(posts,paths,streets,parts){
   const junctions=[];
   for(const p of posts){
-    if(p.type!=='light')continue;
+    if(p.type!=='light'&&p.type!=='stop'&&p.type!=='streetName')continue;
     const x=p.junctionX,z=p.junctionZ;
     let j=junctions.find(q=>(q.x-x)**2+(q.z-z)**2<4);
     if(!j){

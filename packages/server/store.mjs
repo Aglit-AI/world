@@ -1,3 +1,4 @@
+import { validPlayerName, validPlayerTag, upperTag } from '#game/net/playerHandle.js';
 // World server — store.mjs
 // Keeps each player's journey on this server as well as in their browser, with or without an account. The only file here that writes.
 //   open(dir, opts) -> store       one data folder, given at start; nothing else on this machine is written, nothing is started, nothing is called
@@ -117,6 +118,10 @@ export function open(dir, opts = {}) {
     CREATE INDEX IF NOT EXISTS guest_expiry ON guest_names(expires);
     CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
       folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
+    CREATE TABLE IF NOT EXISTS player_renames (
+      player TEXT PRIMARY KEY REFERENCES player_names(player) ON DELETE CASCADE,
+      next_change INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS journey_owners (
       player TEXT PRIMARY KEY REFERENCES player_names(player) ON DELETE CASCADE, owner TEXT NOT NULL UNIQUE
     ) STRICT;
@@ -147,6 +152,8 @@ export function open(dir, opts = {}) {
     removeFriend: 'DELETE FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',
     friendCount: 'SELECT count(*) AS n FROM friendships WHERE sender=? OR recipient=?',
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
+    cooldown: 'SELECT next_change FROM player_renames WHERE player=?',
+    renamed: 'INSERT INTO player_renames VALUES (?,?) ON CONFLICT(player) DO UPDATE SET next_change=excluded.next_change',
     owner: 'SELECT owner FROM journey_owners WHERE player=?',
     newOwner: 'INSERT INTO journey_owners(player,owner) VALUES (?,?)',
     dropProfile: 'DELETE FROM player_names WHERE player=?',
@@ -154,7 +161,7 @@ export function open(dir, opts = {}) {
     dropSessions: 'DELETE FROM signins WHERE player=?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
     taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
-    other: 'SELECT 1 FROM player_names WHERE folded=? AND tag=? COLLATE NOCASE AND player<>? LIMIT 1',
+    other: 'SELECT 1 FROM player_names WHERE folded=? AND player<>? LIMIT 1',
     expired: 'DELETE FROM guest_names WHERE expires<=?',
     guest: 'SELECT main, requested FROM guest_names WHERE device=?',
     busy: 'SELECT 1 FROM guest_names WHERE folded=? AND device<>?',
@@ -234,7 +241,7 @@ export function open(dir, opts = {}) {
 
   return {
     full: fullNow,
-    petPurchases:petPurchases(db),
+    petPurchases:petPurchases(db,tx),
     limits: { bytes: maxBytes, guests: maxGuests },
     villages, floorPlans,
     /** The guest a raw cookie key belongs to, or null. Touches it once a day; refresh = time to send the cookie again. */
@@ -302,7 +309,7 @@ export function open(dir, opts = {}) {
         q.expired.run(now);
         const prev = device && q.guest.get(device);
         const wanted = prev && prev.requested === requested ? prev.main : main;
-        const name = freeBase(wanted, key => active.has(key) || !!q.busy.get(key,device || ''));
+        const name = freeBase(wanted, key => active.has(key) || !!q.taken.get(key) || !!q.busy.get(key,device || ''));
         if (device && (!prev || !active.has(foldName(prev.main))) && (prev || q.countGuests.get().n < 20000))
           q.keep.run(device,name,foldName(name),requested,now+DAY);
         return name;
@@ -327,22 +334,33 @@ export function open(dir, opts = {}) {
       });
     },
     profile(player, requested, customTag) {
-      if (customTag !== undefined && (typeof customTag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(customTag) || /^trav$/i.test(customTag))) return null;
+      const editing = requested !== undefined || customTag !== undefined;
+      if (editing && (!validPlayerName(requested) || !validPlayerTag(customTag))) return null;
+      if (editing) customTag = upperTag(customTag);
       return tx(() => {
         const old = q.profile.get(player);
         let main = requested || old?.main || 'Player';
+        const now = Date.now();
+        let nextChange = q.cooldown.get(player)?.next_change || 0;
+        if (nextChange <= now) nextChange = 0;
         // Repair legacy guest tags when the account next opens. Keep its ID and friendships.
         let tag = customTag || (/^trav$/i.test(old?.tag) ? undefined : old?.tag);
         if (!old || old.main !== main || old.tag !== tag) {
-          if (!tag) tag = String(randomInt(1000000)).padStart(6, '0');
-          const taken = folded => !!q.other.get(folded, tag, player);
+          if (old && editing && nextChange) return { error: 'rename_cooldown', nextChange };
+          if (!tag) do { tag = String(randomInt(1000, 10000)); } while (!validPlayerTag(tag));
+          // BEGIN IMMEDIATE serializes claims across all rooms and tags.
+          const taken = folded => !!q.other.get(folded, player);
           if (customTag && taken(foldName(main))) return null;
           main = freeBase(main, taken);
           const folded = foldName(main);
           q.name.run(player, main, folded, tag);
           if (!old) q.newOwner.run(player, randomBytes(12).toString('hex'));
+          else if (editing) {
+            nextChange = now + 30 * DAY;
+            q.renamed.run(player, nextChange);
+          }
         }
-        return { main, tag, journey: !!q.byAccount.get(player), created: !old };
+        return { main, tag, nextChange, journey: !!q.byAccount.get(player), created: !old };
       });
     },
     // Account keys stay on the server. Names may change without breaking a relationship.

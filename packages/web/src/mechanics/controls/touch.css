@@ -173,7 +173,7 @@ html.tc-on body:has(#once-hint:not([hidden])) #lesson { display: none; }
 
 html.tc-busy .hud-prompt { visibility: hidden !important; }
 html.tc-on .menu-panel [data-craft] { margin: 4px 4px 10px; }
-/* building with pieces (src/worlds/dwamptopia/housing/raise/ sets rs-on): its own .rs-b buttons take the places of the ones not needed */
+/* building with pieces (src/raise/ sets rs-on): its own .rs-b buttons take the places of the ones not needed */
 html:not(.rs-on) .tc-pad .rs-b { display: none; }
 html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) { display: none !important; }
 @media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
@@ -322,6 +322,8 @@ html.exploring-earth:not(.rs-on) .tc-pad .tc-b.down {
   transform: scale(.94); background: var(--world-gold) !important; color: var(--world-ink) !important;
   border-color: #fff9e8 !important;
 }
+.tc-pad.tc-driving .tc-dash::after { content:attr(aria-label); font:700 11px/1 var(--f-body); }
+.tc-pad.tc-driving .tc-dash { display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .tc-dash   { --col: 1; --row: 2; }
 /* Spears use their own throw action in place of sword/hammer parry. */
 .tc-parry, .tc-pad .spr { --col: 2; --row: 2; }
@@ -376,3 +378,6 @@ html.tc-on.exploring-earth.tc-left:not(.rs-on) { --tc-clearance: calc(var(--tc-r
   html.tc-on .wl-paw:not([hidden]) { left: calc(var(--tc-sl) + 140px); }
   html.tc-on.tc-left .wl-paw:not([hidden]) { left: auto; right: calc(var(--tc-sr) + 140px); }
 }
+
+.tc-pad.tc-driving .tc-fly { --col: 0; --row: 1.2; display:grid; align-content:center }
+.tc-pad.tc-driving :is(.tc-fly,.tc-drop)::after { content:attr(aria-label); font:700 11px/1 var(--f-body) }

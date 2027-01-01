@@ -197,7 +197,7 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
           depth=Math.min(depth,-stone);
           if(depth<min)continue;
         }
-        const scale=Math.min(size*(.83+.3*random(i,j,salt+3)),water?Infinity:floor*.96);
+        const scale=id===432480?size:Math.min(size*(.83+.3*random(i,j,salt+3)),water?Infinity:floor*.96);
         candidates.push({px,pz,depth,distance:distance+(depth-y)**2,scale,angle:home&&squid?.25:random(i,j,salt+2)*6.28});
       }
       if(!candidates.length){release(spec);continue}

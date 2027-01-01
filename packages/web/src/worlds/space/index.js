@@ -23,7 +23,7 @@ import * as T from 'three';
 import {t,number} from '../../i18n.js';
 import {elevationSources} from './surfaces/elevationGrid.js';
 import {distanceKm,compactKm,shortDistance} from '../../distance.js';
-import {chaseView,advance,flightMotion} from './flight/vehicle.js';
+import {rocket,chaseView,advance,flightMotion} from './flight/vehicle.js';
 import {flightRider} from './surfaces/walk.js';
 import {flightWake} from './flight/wake.js';
 import {bearRocket} from './objects/bear.js';
@@ -266,21 +266,34 @@ export async function departureModel(){
   const lines=new T.LineSegments(new T.BufferGeometry(),linePaint());
   lines.visible=false;scene.add(lines);stars.push(lines);
   try{
-    const [mesh]=await Promise.all([
-      globe({id:'Earth',radius:solar.Earth}),
-      layers.prepare(worldState).catch(error=>console.warn('[space] shader warmup',error))
-    ]);
+    // A driver may never report parallel shader completion. Precompilation
+    // is optional: the first actual draw can finish compiling either pass.
+    const warm=async (prepare,ms)=>{
+      let timer;
+      try {
+        await Promise.race([prepare(),new Promise(done=>{timer=setTimeout(done,ms);})]);
+      } catch(error) { console.warn('[space] shader warmup',error); }
+      finally { clearTimeout(timer); }
+    };
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    let mesh;
+    try {
+      [mesh]=await Promise.all([
+        globe({id:'Earth',radius:solar.Earth},controller.signal),
+        warm(()=>layers.prepare(worldState),900)
+      ]);
+    } finally { clearTimeout(timeout); }
     layers.globe(mesh.geometry);
     scene.add(mesh);
-    try{await worldState.three.renderer.compileAsync?.(scene,camera);}
-    catch(error){console.warn('[space] orbital warmup',error);}
+    await warm(()=>worldState.three.renderer.compileAsync?.(scene,camera),500);
     return {mesh,layers,flight,stars,discard(){layers.dispose();dispose(scene);}};
   }catch(error){layers.dispose();dispose(scene);throw error;}
 }
 export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const ui=controls(), abort=new AbortController(), signal=abort.signal;
   const {scene,camera,pose,skyDome,light,ambient,lights}=departureModel?.flight||flightScene();
-  let chase,bear,rider;
+  let chase,bear,rider,flightShip;
   // Ascents keep the existing World mount. Build the distant chase rig
   // only if the rider actually needs it for another body or a route.
   function prepareChase(){
@@ -485,6 +498,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   function close(){
     if(signal.aborted) return;
     emit('area:departed');
+    G.sys.space?.challenge?.leave();
     abort.abort();manual.reset(); G.sys.space=null;
     G.focus=null;
     if(worldLabels) worldLabels.style.visibility=previousVisibility;
@@ -546,6 +560,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
             observer.addScaledVector(new T.Vector3(0,1,0).applyQuaternion(q),body.radius*1.28);
             camera.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-1.42));
           }
+          lunarArrival=body===moonSite&&!site;
           motion.near=body;piloting=true;
           attitude.setFromQuaternion(camera.quaternion,'YXZ');yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
         }
@@ -601,7 +616,79 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     ensureRide();
     air.arrive(camera,date);
   }
+  // A single distress site in the Moon's sunward approach. Work in lunar
+  // kilometres until the final camera transform, then render the hull in metres.
+  const moonSite=bodies.find(b=>b.id==='Moon'),wreckPoint=new T.Vector3(),siteAxes=new T.Object3D();
+  let lunarArrival=false,salvage,loadingWreck=false,atWreck=false;
+  function findWreck(renderer,date){
+    atWreck=false;
+    if(!G.sys.space?.canPlay||!piloting||!moonSite||terrain.body&&terrain.body!==moonSite)return;
+    const center=position(moonSite,date);
+    const radius=moonSite.radius+arrivalHeight(moonSite);
+    if(Math.abs(observer.distanceTo(center)-radius)>15)return;
+    const up=center.clone().negate().normalize().applyAxisAngle(new T.Vector3(0,1,0),.55);
+    orient(siteAxes,'Moon',date);
+    const v=up.clone().applyQuaternion(siteAxes.quaternion.clone().invert());
+    const basis=horizon(siteAxes,Math.asin(clamp(v.y,-1,1))*180/Math.PI,Math.atan2(-v.z,v.x)*180/Math.PI).invert();
+    // Offset to port of the main descent corridor, away from the direct line of flight.
+    wreckPoint.set(-.026,-.084,-.014).applyQuaternion(basis).addScaledVector(up,radius);
+    if(terrain.body===moonSite)wreckPoint.sub(terrain.relative);
+    else wreckPoint.add(center).sub(observer);
+    const metres=wreckPoint.length()*1000;
+    if(metres>12000)return;
+    if(!salvage&&!loadingWreck){
+      loadingWreck=true;
+      import('./flight/challenge.js').then(({distressSite})=>{
+        if(!signal.aborted)salvage=distressSite();
+      }).catch(error=>console.warn('[distress]',error));
+    }
+    if(!salvage||metres<1)return;
+    wreckPoint.multiplyScalar(1000).applyQuaternion(camera.quaternion.clone().invert());
+    if(wreckPoint.z>=0)return;
+    const half=-wreckPoint.z*Math.tan(camera.fov*Math.PI/360);
+    if(Math.abs(wreckPoint.x)>half*camera.aspect+12||Math.abs(wreckPoint.y)>half+12)return;
+    salvage.draw(renderer,camera,wreckPoint,metres);
+    atWreck=metres<160 && Math.abs(wreckPoint.x)<half*camera.aspect && Math.abs(wreckPoint.y)<half;
+  }
+  const slots=Array.from({length:6},()=>({kind:'flightActivity',enabled:false}));
+  G.interactables.push(...slots);
+  signal.addEventListener('abort',()=>{
+    salvage?.dispose();
+    for(const item of slots){
+      const i=G.interactables.indexOf(item);
+      if(i>=0)G.interactables.splice(i,1);
+    }
+    clearActivity();
+  },{once:true});
+  function clearActivity(){
+    if(slots.includes(G.focus))G.focus=null;
+    if(slots.includes(G.focusChoices[0]))G.focusChoices.length=0;
+    if(slots.includes(G.numberedChoices[0]))G.numberedChoices.length=0;
+    for(const item of slots)item.enabled=false;
+  }
+  function offerActivity(){
+    clearActivity();
+    if(G.uiHold||G.mode!=='play'||!G.sys.net?.spaceActions)return;
+    const items=G.sys.net.spaceActions(G.sys.space);
+    if(!items.length)return;
+    G.focusChoices.length=G.numberedChoices.length=0;
+    items.forEach((action,i)=>{
+      const item=Object.assign(slots[i],action,{enabled:true});
+      if(items.length>1){G.focusChoices.push(item);G.numberedChoices.push(item);}
+    });
+    G.focus=slots[0];
+  }
+
   function input(dt){
+    const pending=G.pendingChoice;
+    if(slots.includes(pending?.item)){
+      G.pendingChoice=null;
+      const {item,prompt,label}=pending;
+      if(item.enabled&&item.prompt===prompt&&item.label===label)item.use();
+      return;
+    }
+    if(G.intent.interact && slots.includes(G.focus) && G.focus.enabled){G.focus.use();return;}
+    if(G.sys.space?.challenge)return;
     const it=G.intent;
     if(terrain.walking&&it.lookY)lookedAfterLanding=true;
     if(it.interact&&G.focus===board){board.use();return;}
@@ -801,6 +888,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
           if(!terrain.body)roll*=Math.exp(-dt*.9);
           camera.rotation.set(pitch,yaw,roll,'YXZ');
         }
+        // Synchronize the initial orbital offset with the pilot's first
+        // gravity frame. The Moon travels kilometres during asset loading.
+        if(lunarArrival){
+          lunarArrival=false;
+          if(current===moonSite&&terrain.body===moonSite)
+            observer.copy(position(moonSite,date)).add(terrain.relative);
+        }
         const before=motion.near;
         if(nav.target||nav.following){
           motion.free=false;
@@ -918,7 +1012,22 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(riding)rider??=flightRider(bear);
     // Keep the feature alive during an inspection. Navigation
     // and physics remain paused with every other Examine dialogue.
-    if(terrain.draw(renderer,camera,solarDt,bear,riding,chase,rider,pose))return;
+    // The atmosphere pass uses the mounted hull. Beyond it, use the
+    // camera-relative flight pose so Earth coordinates never enter the orbit scene.
+    const aboard=!!G.player.ride?.rocket;
+    if(aboard&&!flightShip){flightShip=rocket();chase.stage.add(flightShip)}
+    if(flightShip){
+      flightShip.visible=aboard;
+      if(aboard){
+        flightShip.position.copy(pose.position);
+        flightShip.quaternion.copy(pose.rotation);
+        flightShip.userData.burn(pose.power,pose.time);
+      }
+    }
+    if(terrain.draw(renderer,camera,solarDt,bear,riding,chase,rider,pose)){
+      if(aboard)chase.draw(renderer,camera.aspect,pose,dt,null,null);
+      return;
+    }
     // A luminous disc fills more of the hull's sky throughout approach.
     const glow=photosphere(terrain.body)?Math.pow(terrain.body.radius/
       (terrain.body.radius+Math.max(0,terrain.height)),2):0;
@@ -933,6 +1042,14 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       const fix=checkpoint();
       const {x,y,z}=observer;
       return {world:'Space',x,y,z,body:fix?.id,offset:fix?.offset,rotation:fix?.rotation};
+    },
+    get canPlay(){return !!model&&!busy&&!flight&&!nav.target&&!earthMap&&!terrain.walking;},
+    get atWreck(){return atWreck;},
+    get starSite(){
+      // Map arrivals skim above the plasma. Use the active stellar surface
+      // instead of requiring exact hull contact or relying on the map selection.
+      const body=terrain.body;
+      return this.canPlay && photosphere(body) && local()===body && terrain.height<=arrivalHeight(body)*1.01 ? body.id : null;
     },
     get source(){return study.source;},
     arrival(){
@@ -975,7 +1092,21 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     map(body,header,layer){body.append(ui.panel);atlas.attach(header,layer);refresh();return ()=>{atlas.hide();ui.panel.remove();};},
     draw(renderer,world,eye){
       try{
+        const session=G.sys.space?.challenge;
+        if(session){
+          try{
+            showBearings(camera,frameDate,[],null,false);
+            offerActivity();
+            session.draw(renderer);prevTime=performance.now();return;
+          }
+          catch(error){console.warn('[activity]',error);session.leave();}
+        }
+        clearActivity();
         draw(renderer,world,eye);
+        try{
+          findWreck(renderer,frameDate);
+          offerActivity();
+        }catch(error){console.warn('[space activity]',error);}
         rendered=!!model&&!signal.aborted;
 
         announcePlace();

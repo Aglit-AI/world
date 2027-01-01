@@ -171,8 +171,11 @@ export function arrivals(frame,roads,list,points,show,feet){
   const campus=region({city:'Berkeley',state:'California',country:'United States'});
   const stanford=region({city:'Stanford',state:'California',country:'United States'});
   let refreshAfter=0;
+  const huayna=region({city:'Machu Picchu',state:'Cusco',country:'Peru',countrycode:'PE'});
   function regionAt(x,z,known){
     const [lat,lon]=frame.coords(x,z);
+    // Cover the summit arrival radius even before a reverse lookup completes.
+    if(!known?.length&&Math.hypot(lat+13.15667085,(lon+72.54603309)*.974)<.00135)return huayna;
     // Survey bounds are reliable even with no connection. Both the first
     // arrival and the next hall, path or shop must see the same locality.
     if(frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355)known=campus;

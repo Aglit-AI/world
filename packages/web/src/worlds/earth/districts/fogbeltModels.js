@@ -302,6 +302,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       slab(0,0,1.827,1.004,.223,shade);
       stone(.223,1.823,.998,.081,paleStone,.052);
       block(0,.336,0,1.616,.064,.887,oxide);
+      contact(0,0,1.616,.887,.368);
       post(-.375,0,.472,2.544);
       post(.441,0,.409,1.987);
       trousers([-.488,1.433,.004],[-.516,.93,.074],[-.594,.469,.106],.142,patina,oxide);
@@ -921,6 +922,7 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
         contact(0,0,w,w,.102+h*(j+1));
       }
       block(0,.854,-.362,2.418,.271,2.321,paleStone);
+      contact(0,-.362,2.418,2.321,.9895);
       block(0,1.096,-.362,2.147,.247,2.02,grey);
       prism(rect(1.213,1.856,1.664,0,-.36),rect(2.621,1.666,1.518,0,-.36),paleStone);
       block(0,2.637,-.36,1.816,.133,1.684,grey);
@@ -956,6 +958,11 @@ export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store
       frame(0,0,-2.88);
       slab(0,0,1.752,1.371,.168,shade);
       stone(.168,1.593,1.249,.177,paleStone,.116);
+      // Follow the sloped granite reveal in eight narrow contact bands.
+      for(let i=1;i<=8;i++){
+        const inset=.116*i/8;
+        contact(0,0,1.593-2*inset,1.249-2*inset,.168+.177*i/8);
+      }
       stone(.345,1.24,1.008,.865,grey,.077);
       pedestal([[1.21,1.227,.942,.121,shade],[1.331,1.347,1.143,.089,paleStone],[1.42,1.252,1.024,.061,patina]]);
       contact(0,0,1.273,1.02,3.332);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {box as pierBox} from '../../../mechanics/climb/solids.js';
 import {sculpture} from './artGeometry.js';
 
 // Sculptural studies in World metres. See harbourArt for artwork, artist,
@@ -245,7 +246,16 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
         tint.toArray(rgb,first+3*(i*46+j));
       }
       disk(0,0,-.25,.4,.089,steel);
-      post(0,0,1.06,4.14);
+      // Keep the path clearance below the shoulder. Follow the upper
+      // mesh rings so landings reach the crown of the drop.
+      post(0,0,1.06,2.2);
+      post(0,0,1.432,2.81,2.2);
+      post(0,0,1.71,4.4,2.81);
+      post(0,0,1.558,4.77,4.4);
+      post(0,0,1.349,5.01,4.77);
+      post(0,0,1.134,5.26,5.01);
+      post(0,0,.816,5.38,5.26);
+      post(0,0,.576,5.5,5.38);
       break;
     }
     case 'harbour-3322805380':{
@@ -358,7 +368,10 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       break;
     }
     case 'harbour-2623038766':{
-      disk(0,0,-.53,.693,4.43,grey);
+      // Keep the pool level and seat its downhill wall below the waterfront grade.
+      let foot=-.53;
+      for(let i=0;i<40;i++)foot=Math.min(foot,grade(4.43*cos(i*tau/40),4.43*sin(i*tau/40))-.08);
+      disk(0,0,foot,.163-foot,4.43,grey);
       disk(0,0,.163,.094,4.25,water);
       hoop(0,.212,0,4.304,.121,cream,PI/2,0,64);
       frame(0,0,-1.68);
@@ -377,7 +390,15 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       wing([[-1.35,.31,.897,.01,.01],[-.52,.72,1.05,.481,.467],[.39,.93,1.04,.477,.416],[1.48,1.026,.89,.012,.014]],'#f0eee4');
       for(const [x,z] of [[-2.67,.89],[1.97,.64],[-.34,1.42]])for(let i=0;i<3;i++)hoop(x,.266,z,.25+i*.131,.008,foam,PI/2,0,24);
       post(0,0,4.32,.31);
-      contact(0,0,5.68,1.673,2.4);
+      // Stepped landings along the two tapered wings and the lower third form.
+      for(const [x,z,w,d,h] of [
+        [-3.4,.09,.7,.56,.82],[-2.8,.13,.6,1.16,1.1],[-2.25,.18,.5,1.4,1.56],
+        [-1.75,.18,.5,1.51,2.18],[-1.25,.12,.5,1.34,2.81],[-.77,0,.46,.9,3.31],
+        [-.13,-.13,.82,.56,3.48],[.54,-.26,.52,.59,2.34],[1.06,-.4,.52,1.02,2.25],
+        [1.57,-.44,.5,1.4,1.88],[2.07,-.32,.5,1.23,1.51],[2.6,-.22,.56,1.02,1.24],
+        [3.15,-.14,.54,.8,1],[3.63,-.09,.42,.35,.65],
+        [-.87,1,.62,.65,1.05],[0,1.05,1.12,.9,1.38],[.93,.97,.74,.54,1.26]
+      ])contact(x,z,w,d,h);
       break;
     }
     case 'harbour-2639549985':{
@@ -485,6 +506,14 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       for(let k of sides)oval(k*.105,2.787,.023,.219,.246,.271,bronze,.12*k);
       beam([0,2.955,0],[.043,3.168,.018],.038,darkBronze,.019);
       contact(0,0,3.422,.705,2.974);
+      // Keep the apple stem and both rising leaf tips above the main contact.
+      post(0,.023,.16,3.033,2.96);
+      post(.043,.018,.038,3.168,3.02);
+      for(const k of sides){
+        contact(k*1.19,-.048,.37,.31,3.27,0,2.96);
+        contact(k*1.38,-.019,.31,.24,3.55,0,3.24);
+        contact(k*1.57,.009,.20,.14,3.781,0,3.52);
+      }
       break;
     }
     case 'harbour-6087473131':{
@@ -525,7 +554,12 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           facet(p,.043,.057,.046,j%2?shade:cream);
         }
       }
+      // Keep the two low shells' projecting lips below the upright cluster.
       contact(0,0,2.637,1.317,2.19);
+      contact(-.725,.635,1.59,.73,.78);
+      contact(.487,.68,1.94,.68,.90);
+      contact(1.44,.065,.48,.71,1.56);
+      contact(.106,-.665,.64,.16,2.19);
       break;
     }
     case 'harbour-10213463747':{
@@ -543,7 +577,9 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
         }
         block(0,g+h+.016,0,.441,.131,.428,'#a6623a');
         block(0,g+h+.094,0,.372,.035,.351,'#bd8057');
-        contact(0,0,.378,.375,h+g+.107);
+        // Low copper heads project beyond the timber at walking height.
+        if(h<=1.61)contact(0,0,.441,.428,h+g+.1115);
+        else contact(0,0,.378,.375,h+g+.107);
       }
       break;
     }
@@ -931,7 +967,8 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
         beam([k*.075,2.175,.312],[k*.104,2.179,.191],.004,bronze);
       }
       beam([-.017,2.175,.311],[.017,2.175,.311],.004,amber);
-      contact(0,0,1.075,1.051,.766);
+      // Use the projecting cap as the continuous pedestrian boundary.
+      contact(0,0,1.149,1.1,.764);
       post(0,0,.233,2.312);
       break;
     }
@@ -1240,6 +1277,7 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       frame(0,0,-1.49);
       slab(0,0,1.973,3.714,.387,slate);
       block(0,.512,0,1.794,.286,3.53,grey);
+      contact(0,0,1.794,3.53,.655);
       // The forward end curves up around the party on the prow.
       const waka=(t,k,v)=>[k*(.739*(1-t**3)+.057)*(.43+.57*v),.594+.413*v+.657*t**5,-1.703+3.489*t];
       for(const k of sides){
@@ -1355,6 +1393,31 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       break;
     }
     case 'harbour-2640328306':{
+      // Frank Kitts Park pier. Estimated deck profile follows the streamed
+      // waterfront rise. Keep the shared ocean open below each span.
+      const landing=.65,shore=grade(-19,0)+.08;
+      const profile=[[-19,shore],[-6.76,grade(-6.76,0)+.31],[-5.36,grade(-5.36,0)+.35],[-1,landing],[1.27,landing]];
+      for(let i=1;i<profile.length;i++){
+        const [a,h]=profile[i-1],[b,k]=profile[i],span=b-a;
+        function panel(center,width,lift,depth,ink){
+          const top=h+lift,end=k+lift;
+          const q=[[a,top,center-width/2],[a,top,center+width/2],[b,end,center+width/2],[b,end,center-width/2]];
+          plate(q,[0,-depth,0],ink,iron);
+          store?.add(pierBox(x+offset.x+(a+b)/2,z+offset.z+center,width/2,span/2,PI/2,
+            base+offset.y+Math.min(top,end)-depth,base+offset.y+top,'thing',
+            {fixed:true,tilt:end-top,thick:depth}));
+        }
+        panel(0,2.4,0,.19,'#978575');
+        for(const side of sides){
+          const edgeZ=1.14*side;
+          panel(edgeZ,.09,1.04,1.04,steel);
+          const count=Math.ceil(span/1.65);
+          for(let j=0;j<count;j++)block(a+span*j/count,h+(k-h)*j/count+.52,edgeZ,.085,1.04,.12,graphite);
+        }
+      }
+      block(1.23,landing+.52,0,.08,1.04,2.4,steel);
+      contact(1.23,0,.08,2.4,landing+1.04,0,landing);
+      const first=vertices.length;
       // Pause the spray part-way through the sweep. Thin open ribbons
       // trace the jets from the mast and lose width as the water falls.
       const stem=t=>[.267*t+1.846*t*t,.273+11.73*t,.134*t*t];
@@ -1373,7 +1436,9 @@ export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           for(let i=0;i<4;i++)facet(add(spray(.5,.8+.194*random()),[.168*random(),.222*random(),.124*random()]),.016,.063,.017,foam);
         }
       }
-      post(0,0,.46,2.72);
+      for(let i=first+1;i<vertices.length;i+=3)vertices[i]+=landing;
+      post(0,0,.779,landing+.144,landing-.311);
+      post(0,0,.46,landing+2.72,landing);
       break;
     }
     default:return;

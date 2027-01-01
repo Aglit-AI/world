@@ -1,8 +1,11 @@
+import {laneCount,edgeYellow} from './roadLayout.js';
 import {taedongFrame} from './taedongBridge.js';
 // Resolve bridge profiles over the nearby road graph. A tile boundary or a
 // change of road class isn't an abutment. Only an open end meets the ground.
 // The graph is temporary. A segment retains only its two fitted cross sections.
-const key=(x,z)=>Math.round(x*50)+','+Math.round(z*50);
+// Stabilize shared segment ends before snapping to the local grid.
+const snapRoad=v=>Math.round(Math.round(v*1e6)/20000);
+const key=(x,z)=>snapRoad(x)+','+snapRoad(z);
 const railKey=(x,z)=>Math.floor(x/12)+','+Math.floor(z/12);
 const ease=t=>t>=1?1:t*t*(3-2*t);
 function add(map,id,value){
@@ -333,13 +336,14 @@ function deckFloor(faces,solid){
 export function renderDeck(s,ground,quad,box,solid){
   const [x,z,dx,dz,width]=s;
   const {start:a,end:b,barrier,piers}=s.deck;
+  const campus=s[7]?.campusDeck;
   const rungra=s[7]?.rungra;
   const okryu=s[7]?.okryu;
   const endDistance=okryu||rungra?Math.min(s[8],s[7].length-s[8]):0;
   const spread=okryu?ease(endDistance/30):0;
   const taedong=s[7]?.taedong;
   const w=rungra?22:taedong?7.2:width+spread*(17.4-width);
-  const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=rungra?15.65:taedong?6.03:h+(w>=7?1.22:.26)+4.33*spread;
+  const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=campus?12.9:rungra?15.65:taedong?6.03:h+(w>=7?1.22:.26)+4.33*spread;
   const overlap=s[7]?.rungraLink?.[2];
   // Recess the overlapping pavement slightly so the main road paint
   // remains continuous. Leave the shared lower junction flush.
@@ -365,7 +369,7 @@ export function renderDeck(s,ground,quad,box,solid){
     const y=a[0]+t*(b[0]-a[0])-recess;
     return [px,y+grade+(bank?bank*(ground(px,pz)-ground(x+ux*u,z+uz*u)):0),pz];
   }
-  const faces=solid&&(overlap||(okryu&&endDistance<32)||a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
+  const faces=solid&&(campus||overlap||(okryu&&endDistance<32)||a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
   function band(left,right,color,from=0,to=1){
     const p=point(from,left),q=point(from,right),r=point(to,right),s=point(to,left);
     quad(p,q,r,s,color);
@@ -387,8 +391,8 @@ export function renderDeck(s,ground,quad,box,solid){
     if(b>a)band(d-.075,d+.075,white,a,b);
     if(b<1)band(d-.075,d+.075,road,b,1);
   }
-  const marked=barrier&&w>=7,edge=h-(marked?.27:0);
-  const lanes=okryu||rungra?4:Math.min(Math.floor(w/2.65),Math.max(2,Math.round(meta.lanes||2)));
+  const marked=barrier&&(w>=7||meta.freeway),edge=h-(marked?.27:0);
+  const lanes=okryu||rungra?4:laneCount(meta,w);
   if(garden){
     const planks=Math.ceil(l/.18);
     for(let j=0;j<planks;j++)band(-h,h,j%2?road:'#a87f59',j/planks,(j+1)/planks);
@@ -428,10 +432,12 @@ export function renderDeck(s,ground,quad,box,solid){
     if(solid)solid(u,v,len*.5+.04,.085,yaw,y-.08,y+1.04,0);
   }
   for(const sign of [-1,1]){
-    const k=side*sign;
-    if(w>=7){
+    // West is the positive side for both northbound spans. Carry
+    // the broad sidewalk out to the mapped footprint on either side.
+    const k=campus?(sign>0?14.4:-11.4):side*sign;
+    if(w>=7||marked){
       if(marked){
-        band(sign*edge,sign*(h-.11),white);
+        band(sign*edge,sign*(h-.11),edgeYellow(meta,sign)?yellow:white);
         band(sign*(h-.11),sign*h,road);
       }
       band(sign*h,sign*(h+.22),'#97999e');
@@ -544,7 +550,10 @@ export function renderDeck(s,ground,quad,box,solid){
         const hi=Math.min(from+l,overlap>0?s[7].length-5:edge);
         if(hi-lo>.001)parapet(lo,hi,k);
       }
-    }else if(barrier){
+    }else if(campus){
+      const distance=s[7].path.length===2&&s[7].kind==='primary'?s[7].length-s[8]:s[8];
+      if(sign<0||distance>6)parapet(from,from+l,k);
+    }else if(barrier&&(!s[7]?.campusRamp||from>14.4)){
       quad(shift(start,.84),shift(end,.84),shift(end,.94),shift(start,.94),'#e0d3b0');
       const [u,y,v]=point(.5,k);
       box(u,y+.43,v,.09,.91,.09,0,'#5f6070');

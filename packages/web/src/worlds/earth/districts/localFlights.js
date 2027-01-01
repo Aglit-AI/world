@@ -20,7 +20,30 @@ export function localFlights(frame,roads,ground,origin,blocked,root){
   const pose=new T.Object3D();
   const plan=landingPlanner(frame,roads,ground,origin,blocked);
   let current,source,birds=[],retry=0;
+  function removeBranch(q){
+    if(!q?.limb)return;
+    q.limb.removeFromParent();
+    q.limb.geometry.dispose();
+    q.limb.material.dispose();
+    q.limb=null;q.branchStop=null;
+  }
+  function showBranch(q,p){
+    if(!q.limb&&!p?.tree||q.limb&&q.branchStop===p)return;
+    removeBranch(q);
+    if(!p?.tree)return;
+    const start=new T.Vector3(p.tx,p.y-.32,p.tz);
+    const direction=new T.Vector3(p.x,p.y-.064,p.z).sub(start);
+    const length=direction.length()+.29;
+    const limb=q.limb=new T.Mesh(new T.CylinderGeometry(.044,.143,length,8),
+      new T.MeshStandardMaterial({color:0x70503b,roughness:1}));
+    direction.normalize();
+    limb.position.copy(start).addScaledVector(direction,length*.5);
+    limb.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction);
+    q.branchStop=p;
+    root.add(limb);
+  }
   function clear(){
+    removeBranch(current);
     current?.load.abort();
     current?.batch?.dispose();
     current=null;
@@ -237,6 +260,7 @@ export function localFlights(frame,roads,ground,origin,blocked,root){
     let best=11**2,nearest;
     for(const bird of q.members){
       const flight=birdPose(q,bird,time);
+      if(q.bird.type.owl)showBranch(q,bird.stop);
       const {x:u,y,z:v,pitch,yaw,bank,flap,fold,legs,look,rest}=flight;
       const dist=(x-u)**2+(z-v)**2;
       if(dist>46**2||bird.hiddenUntil>time)continue;

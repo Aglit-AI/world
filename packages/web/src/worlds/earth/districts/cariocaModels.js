@@ -634,12 +634,19 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       const rim='#b8871e',y='#efc032',back='#e0a832';
       const edge=[[-1.387,1.66,.036],[-.216,3.2,-1.179],[1.36,1.585,-.087],[.132,.02,1.15]];
       const hole=edge.map(v=>mix(v,[.044,1.531,.049],.273));
+      // Seat the folded return on the slope without moving the aperture.
+      const toe=edge[3],heel=[-1.201,.131,-1.168],bend=[-.99,.061,-.786];
+      for(const foot of [toe,bend,heel]){
+        foot[1]=Math.min(foot[1],grade(foot[0],foot[2])-.015);
+      }
       for(let j=0;j<4;j++){
         const n=(j+1)%4;
         plate([edge[j],edge[n],hole[n],hole[j]],[.011,0,-.068],j%2?y:back,rim);
       }
-      plate([edge[3],[-.99,.061,-.786],[-1.201,.131,-1.168],edge[0]],[-.048,.005,0],y,rim);
+      plate([toe,bend,heel,edge[0]],[-.048,.005,0],y,rim);
       contact(-.524,.037,1.956,.246,1.459,.531);
+      const dx=toe[0]-heel[0],dz=toe[2]-heel[2];
+      contact((toe[0]+heel[0])/2,(toe[2]+heel[2])/2,Math.hypot(dx,dz),.1,1.459,Math.atan2(-dz,dx));
       break;
     }
     case 'carioca-4483860013':{
@@ -647,6 +654,10 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       const paint='#c92921',rim='#791e19',hot='#e83d29';
       const points=[[-2.087,2.676,.559],[.202,5.89,-.584],[2.126,3.277,-2.394],[-.216,.008,-1.271]];
       const hinge=[[-2.084,2.676,.559],[.202,5.89,-.584],[1.386,3.231,1.247],[-.886,.019,2.399]];
+      // Seat both folded corners and the connecting plate on the sloping verge.
+      for(const foot of [points[3],hinge[3]]){
+        foot[1]=Math.min(foot[1],grade(foot[0],foot[2])-.015);
+      }
       for(let [ring,ns,tint] of [[points,[0,1,2,3],paint],[hinge,[1,2,3],hot]]){
         const h=ring.map(v=>mix(v,ring.reduce((a,b)=>a.map((x,i)=>x+.25*b[i]),[0,0,0]),.207));
         for(let i of ns){
@@ -662,12 +673,20 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-4575375006':{
       frame(0,0,.412);
       const inox='#bcc5c5',rim='#789196',bright='#eef2ed';
-      disk(0,0,-.218,.393,3.634,slate,3.634,38);
+      // Keep the steel sun level and seat the full basin on the sloping plaza.
+      let low=0,high=0;
+      for(let i=0;i<38;i++){
+        const a=tau*i/38,g=grade(3.634*sin(a),3.634*cos(a));
+        low=Math.min(low,g);
+        high=Math.max(high,g);
+      }
+      const bottom=low-high-.218;
+      disk(0,0,bottom,.175-bottom,3.634,slate,3.634,38);
       disk(0,0,.175,.023,3.426,'#538088',3.426,38);
       hoop(0,.187,0,3.527,.102,shade,PI/2,0,36);
-      post(0,0,3.616,.261);
+      post(0,0,3.616,high+.261);
       profiles([[.198,.777,.777],[.369,.749,.743],[.418,.457,.457],[3.859,.284,.291],[4.671,.46,.46]],rim,19);
-      post(0,0,.733,4.667);
+      post(0,0,.733,high+4.667);
       hoop(0,5,0,1.04,.044,inox,0,0,34);
       beam([0,4.017,.019],[0,4.956,.538],.123,inox,.143);
       profiles([[4.812,.147,.147,0,.522],[4.945,.432,.432,0,.522],[5.122,.574,.574,0,.522],[5.146,.507,.507,0,.522],[5.047,.404,.404,0,.522]],inox,19);
@@ -686,13 +705,16 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
           }
         }
       });
+      for(let i=1;i<vertices.length;i+=3)vertices[i]+=high;
       break;
     }
 
     case 'carioca-1190057242':{
       const t=PI+.279253,c='#425a52',d='#2a443f';
       frame(0,0,t);
-      for(let [a,b,r,i]of [[-.293,1.039,5.587,ash],[.746,.49,5.174,shade],[1.236,1.796,4.915,grey],[3.032,.268,5.05,ash]]){
+      // Keep the stone courses and rails level across the sloping plaza.
+      const bottom=Math.min(-.293,...oct(0,5.587,5.587,2.481).map(([u,,v])=>grade(u,v)-.1));
+      for(let [a,b,r,i]of [[bottom,.746-bottom,5.587,ash],[.746,.49,5.174,shade],[1.236,1.796,4.915,grey],[3.032,.268,5.05,ash]]){
         trim(a,r,r,2.481,b,i);post(0,0,r,a+b);
       }
       profiles([[3.3,3.337,3.337],[3.721,3.348,3.348],[4.118,2.876,2.876],[7.925,2.401,2.401],[8.038,2.614,2.614],[8.798,2.604,2.604],[8.926,2.911,2.911],[9.211,2.934,2.934],[9.366,2.59,2.59],[9.7,2.594,2.594]],c,16);
@@ -727,7 +749,8 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       plate([at(-.137,.387,-.021),at(.156,.361,-.059),at(.477,-.182,-.626),at(-.191,-.149,-.483)],[0,.081,-.128],patina,d);
       around(32,(u,j)=>{
         const a=radial(u,6.121,0),b=radial(u+tau/32,6.121,0);
-        block(a[0],.713,a[2],.063,1.425,.063,ironGrey);
+        const foot=Math.min(0,grade(a[0],a[2])-.04);
+        block(a[0],(1.425+foot)/2,a[2],.063,1.425-foot,.063,ironGrey);
         for(let h of [.21,1.163])bar(add(a,[0,h,0]),add(b,[0,h,0]),.041,.048,ironGrey);
         if(j%4===0)facet(add(a,[0,1.549,0]),.136,.234,.136,bronzeLight);
       });
@@ -835,6 +858,8 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
       const c='#684832',d='#443528',light='#9f744a';
       slab(0,0,1.014,.994,.161,marble);
       contact(0,0,.632,.659,1.788);
+      // The saxophone bell projects beyond the torso and stone footing.
+      post(-.109,.594,.113,1.211);
       trousers([-.099,.961,.016],[-.163,.586,.2],[-.201,.207,.248],.101,c,d);
       trousers([.091,.961,.016],[.109,.59,-.049],[.146,.208,-.196],.105,c,d);
       coat([0,.149,0],1.766,c,d,.387,.046);
@@ -883,7 +908,12 @@ export function carioca({id,x,z,work,outlineOnly=false},ground,{parent},store,of
     case 'carioca-10280256279':{
       frame(0,0,-2.243);
       const c='#896247',d='#583f30',l='#a88061';
-      for(let k of sides)for(let j of sides)block(.358*k,.133,.238*j,.061,.279,.065,d);
+      // Extend only the downhill crate legs. Keep the lid and figure level.
+      for(let k of sides)for(let j of sides){
+        const u=.358*k,v=.238*j;
+        const foot=Math.min(-.0065,...sides.flatMap(i=>sides.map(h=>grade(u+.0305*i,v+.0325*h)-.012)));
+        block(u,(.2725+foot)/2,v,.061,.2725-foot,.065,d);
+      }
       for(let i=0;i<3;i++)for(let k of sides){
         block(0,.052+.086*i,.254*k,.809,.072,.036,c);
         block(.392*k,.052+.086*i,0,.034,.071,.472,c);

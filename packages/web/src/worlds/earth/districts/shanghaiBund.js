@@ -312,6 +312,30 @@ function riverElevation({current,p,q,role,pitch},ground,{box,quad,tri,parent},st
       }
       return;
     }
+    if(role==='hsbc'||role==='customs'){
+      // Relief on the river side only. Keep the ground storey open and
+      // put the shafts on bay divisions, clear of the window centres.
+      const span=(role==='hsbc'?6:4)-count%2;
+      const width=(span+1)*bay;
+      for(let j=0;j<=span;j++){
+        const u=(j-span/2)*bay;
+        block(u,5.65,-.52,1.42,.52,1.19,ash);
+        block(u,6.07,-.56,1.23,.32,1.24,stone);
+        block(u,14,-.49,.96,15.54,1.08,stone);
+        for(const side of [-1,1])block(u+side*.37,14,-1.04,.095,15.54,.12,ash);
+        block(u,21.95,-.55,1.22,.36,1.24,ash);
+        block(u,22.31,-.57,1.58,.36,1.38,stone);
+      }
+      block(0,5.18,-.54,width,.42,1.43,stone);
+      block(0,22.64,-.59,width,.32,1.54,joint);
+      block(0,22.98,-.61,width+.38,.36,1.65,stone);
+      course(0,.38,.64,1.86,width,.88,ash);
+      course(0,.38,1.86,2.17,width+.54,1.23,stone);
+      for(let i=-span;i<=span;i++){
+        block(i*bay/2,top+1.25,-.11,bay*.39,.71,.14,joint);
+        block(i*bay/2,top+1.25,-.19,bay*.33,.56,.09,stone);
+      }
+    }
     if(role!=='hsbc')return;
     // Ribbed metal cupola on an inset stone drum. The curved bands
     // share one profile with the stepped roof contacts.

@@ -1,3 +1,5 @@
+import {enforcement} from '../districts/pursuit.js';
+import {impact as carImpact} from '../districts/driving.js';
 import {thirdStops} from '../districts/muniStops.js';
 import {bumpApology} from '../districts/bumpApology.js';
 import {selected} from '../districts/calendar.js';
@@ -19,6 +21,7 @@ const modes={bus:'Bus',tram:'Tram',rail:'Train',subway:'Metro',ferry:'Ferry'};
 export function transit(frame,roads,origin,ground,blocked){
   const rail=roads.traffic,autos=roads.autos;
   let offer,transition;
+  let pursuit={over:0};
   // Prefer mapped line names. Regional names describe the simulation,
   // never a live trip or a promised destination.
   function serviceName(x,z,bus){
@@ -150,6 +153,7 @@ export function transit(frame,roads,origin,ground,blocked){
     post.enabled=exitRequested=false;seat=null;
   }
   function reset(shift){
+    if(!shift){pursuit={over:0};autos.service.dispatch=null}
     clearDriver();clearNearby();scanAt=0;options=[];
     if(shift&&seat?.cabin&&!seat.localRail){
       rail.rebase();
@@ -619,6 +623,13 @@ export function transit(frame,roads,origin,ground,blocked){
     if(G.trafficSpeaker===speaker)G.trafficSpeaker=null;
     speaker=null;
   }
+  const ramLines=[
+    t('traffic.ohDear','Oh dear!'),
+    t('traffic.whoa','Whoa!'),
+    t('traffic.hangOn','Hang on!'),
+    t('traffic.myWheels','My wheels!'),
+  ];
+  let nextRamLine=0;
   function driverLine(car,ram,hello=null){
     if(!car)return;
     const now=performance.now();
@@ -627,7 +638,8 @@ export function transit(frame,roads,origin,ground,blocked){
       if(speaker?.hello)clearDriver();
       car.speechUntil=now+3250;
     }
-    const text=hello||(ram?t('traffic.ohDear','Oh dear!'):bumpApology());
+    const text=hello||(ram?ramLines[nextRamLine]:bumpApology());
+    if(!hello&&ram)nextRamLine=(nextRamLine+1)%ramLines.length;
     const name=car.bounds?t('traffic.operator','Train operator'):narrow(car.type)?t('traffic.rider','Rider'):
       car.type===5?t('traffic.passenger','Passenger'):driverName(car)+' · '+t('traffic.driver','Driver');
     speaker={car,hello,bark:{text,t:2.7},def:{name,model:{height:1.5}}};
@@ -676,7 +688,30 @@ export function transit(frame,roads,origin,ground,blocked){
     const sweep=previous&&(px-x)**2+(pz-z)**2<9;
     const fromX=sweep?px:x,fromZ=sweep?pz:z;
     previous=false;
-    if(G.mode!=='play'||p.state!=='ground'||!p.grounded||p.deck||p.seat||p.climb?.on||G.uiHold||G.intent.jump)return;
+    if(G.mode!=='play'||p.state!=='ground'||!p.grounded||p.deck||p.seat||p.climb?.on||G.uiHold||(G.intent.jump&&!p.ride?.car))return;
+    if(p.ride?.car){
+      const r=p.ride,a=r.length-r.width;
+      const u=Math.sin(p.yaw),v=Math.cos(p.yaw);
+      let best;
+      for(const offset of [a,0,-a]){
+        const dx=u*offset,dz=v*offset;
+        const hit=autos.contact(x+dx,p.pos.y-origin.y,z+dz,fromX+dx,fromZ+dz,r.width);
+        if(hit&&(!best||hit.t<best.t||hit.t===best.t&&hit.depth>best.depth))best=hit;
+      }
+      if(best){
+        const {car,nx,nz,depth}=best;
+        const incoming=(car.pace||0)*(nx*car.ux+nz*car.uz);
+        const approach=-p.vel.x*nx-p.vel.z*nz;
+        if(approach>4&&approach+incoming>4){r.incident='traffic';r.incidentTime=1}
+        carImpact(p,nx,nz,'traffic',incoming);
+        if(!car.bounds)autos.hold(car,.8);
+        if(approach+incoming>2&&!car.bounds&&!G.settings?.reducedMotion)car.bump=Math.min(1,(approach+incoming)/20);
+        if(!car.rival&&approach+incoming>1)driverLine(car,approach>.3);
+        G.sys.player.trafficSlide(nx,nz,depth);
+      }
+      previous=true;px=p.pos.x-origin.x;pz=p.pos.z-origin.z;
+      return;
+    }
     if(p.ride&&!p.ride.bike){
       // Use relative motion at the contact normal, including side and rear
       // impacts. Only road vehicles that support the stunt can roll over.
@@ -706,15 +741,20 @@ export function transit(frame,roads,origin,ground,blocked){
     if(!hit)return;
     const {car,side,front,nx,nz,depth}=hit;
     const speed=Math.min(car.pace*front,hit.closing/Math.max(.008,G.time.dt));
-    // An actual closing impact, including a slow bump, speaks once.
-    // Pushing a stationary door never triggers an apology.
-    if(speed>.55&&now>=nextBump)driverLine(car,false);
+    // Sprinting into a parked car also gets a tumble. A stationary
+    // overlap or a gentle nudge never launches the player.
+    const running=Math.min(hit.closing/Math.max(.008,G.time.dt),-p.vel.x*nx-p.vel.z*nz);
+    const strike=Math.max(speed,running>3.3?running:0);
+    if(speed>.55&&strike<=2.3&&now>=nextBump)driverLine(car,false);
     // Keep resolving contact during recovery without restarting the fall.
-    if(now>=nextBump&&speed>2.3){
-      const strength=Math.min(.86,.32+.048*speed);
+    if(now>=nextBump&&strike>2.3){
+      const strength=Math.min(1,.7+.035*strike);
       if(p.ride?.bike)G.sys.mount.dismount(true);
-      if(G.sys.player.trafficBump(side*car.uz+.22*car.ux,-side*car.ux+.22*car.uz,side,strength))
+      if(G.sys.player.trafficBump(nx,nz,side,strength,strike)){
+        clearDriver();
+        if(speed>11)p.crashSpeed=Math.max(p.crashSpeed||0,speed);
         nextBump=now+1800;
+      }
     }
     G.sys.player.trafficSlide(nx,nz,depth);
     px=p.pos.x-origin.x;pz=p.pos.z-origin.z;
@@ -772,6 +812,20 @@ export function transit(frame,roads,origin,ground,blocked){
       const meter=G.sys.guestFrameCosts;
       const start=meter?.timingArrivals?performance.now():0;
       checkBumper(x,z);
+      if(G.mode==='play'&&!G.uiHold&&!G.sys.mapTravelLocked&&(p.ride?.car||pursuit.active)){
+        if(autos.raceFrame(p,x,p.pos.y-origin.y,z,Math.min(.1,G.time.dt))==='unavailable')
+          emit('toast',{text:t('drive.alignRoad','Stop facing along a clear stretch of road.'),kind:'info'});
+        const street=p.ride?.car&&roads.driverRoad?.(x,z,p.pos.y-origin.y,p.vel);
+        const result=enforcement(pursuit,autos.service,p,x,p.pos.y-origin.y,z,Math.min(.1,G.time.dt),blocked,street);
+        if(result==='escaped')emit('toast',{text:t('drive.free','Pursuit ended'),kind:'info'});
+        if(result==='caught'){
+          const [lat,lon]=frame.coords(x,z);
+          if(p.ride?.car)G.sys.mount.dismount();
+          p.vel.x=p.vel.z=0;
+          G.sys.ui.openMenu('countyBooking',{lat,lon,country:pursuit.country,reason:pursuit.reason});
+          return;
+        }
+      }
       if(start){
         meter.contactMs+=performance.now()-start;
         if(!meter.fleetAt||start-meter.fleetAt>=1000){

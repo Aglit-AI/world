@@ -1,3 +1,4 @@
+import { moduleBytes } from '../previous-modules.mjs';
 // Only the dedicated output of tools/pack-cdn.mjs may be published.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -83,13 +84,33 @@ async function validate(root) {
 // Wrangler reads only this temporary tree. The signed-off export remains
 // unchanged for verification, retries and the other half of paired publication.
 async function upload(root, plan) {
-  if (!plan.rules.length) return deploy(root);
+  if (!plan.rules.length && !plan.bundles.size) return deploy(root);
   const tmp = await mkdtemp(path.join(path.dirname(root), 'static-'));
   try {
     const target = path.join(tmp, 'public');
     await cp(root, target, { recursive: true, mode: constants.COPYFILE_FICLONE,
       filter: src => !plan.omit.has(path.relative(root, src).split(path.sep).join('/')) });
-    await writeFile(path.join(target, '_redirects'), plan.rules.join('\n') + '\n', { flag: 'wx' });
+    for (const [key, files] of plan.bundles) {
+      const index = Object.create(null), parts = [];
+      let offset = 0;
+      for (const file of files) {
+        const bytes = await readFile(file.file);
+        index[file.name] = [offset, bytes.length];
+        parts.push(bytes);
+        offset += bytes.length;
+      }
+      const directory = Buffer.from(JSON.stringify(index)), header = Buffer.alloc(4);
+      header.writeUInt32BE(directory.length);
+      const archive = Buffer.concat([header, directory, ...parts]);
+      check(archive.length <= 25 * 1024 * 1024, 'Previous module bucket too large');
+      for (const file of files) {
+        const body = moduleBytes(archive, file.name);
+        check(body && createHash('sha256').update(body).digest('hex') === file.digest,
+          'Previous module mismatch: ' + file.name);
+      }
+      await writeFile(path.join(target, key), archive, { flag: 'wx' });
+    }
+    if (plan.rules.length) await writeFile(path.join(target, '_redirects'), plan.rules.join('\n') + '\n', { flag: 'wx' });
     deploy(target);
   } finally {
     await rm(tmp, { recursive: true, force: true });
@@ -101,7 +122,7 @@ async function confirmTarget() {
   // Pin the reviewed name, route, entry point and absence of resource provisioning.
   const toml = (await readFile(config, 'utf8')).replaceAll('\r\n', '\n');
   check(createHash('sha256').update(toml).digest('hex') ===
-    '5b8ce8206ea0f8d5b880d8e6fee7c41cdb836f9d30a559fe64bd836658507e71', 'Review changed Worker config');
+    'a96852f06b93e2ef689cae005b36470f14943b2f4f97a5e253148f45ae263b7e', 'Review changed Worker config');
   const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + account +
     '/workers/scripts/' + worker + '/settings', {
     headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(15000)
@@ -147,7 +168,7 @@ async function verify(root, plan) {
         const response = await get(probe.url);
         check(response.status === 200 &&
           createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex') === probe.digest,
-          'Previous wildlife asset mismatch');
+          'Previous client asset mismatch');
       }
       const page = await get('/');
       check(page.status === 200 && page.headers.get('x-world-client') === prefix && (await page.text()).includes(marker), 'Live page version mismatch');

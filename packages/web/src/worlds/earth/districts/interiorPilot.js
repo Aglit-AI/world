@@ -168,9 +168,9 @@ function registeredEntry(b,door){
   // McCone ground level. Use the actual stair and ramp landing rather
   // than the terrain beneath it. West and service doors stay separate.
   if(b.name==='McCone Hall'&&door.primary&&door.glazedEntry&&
-      Number.isFinite(door.havilandSill)&&Math.hypot(x+155.2,z+192.7)<.85){
+      door.entranceId==='cal-mccone-south'&&Number.isFinite(door.havilandSill)&&door.setEntranceProgress){
     return {name:b.name,site,floor:door.havilandSill,yaw:normal-Math.PI/2,outward:normal,
-      doorType:door.doorType??'unknown',portico:true,glazedEntry:true,previewGlass:true,
+      doorType:door.doorType,permanentArrival:true,portico:true,glazedEntry:true,previewGlass:true,
       depth:74.2,half:2.18,ceiling:3.07,offset:.8,radius:1,exit:'Outside',inferred:true,
       async create(origin,floor,site,yaw){
         const {mcconeHall}=await import('./mcconeHall.js');
@@ -439,6 +439,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   let room=null,offTravel,readyAt=0,pending=false,ticket=0,active=false;
   const venues=[...authoredVenues(district,galleries,ground),...publicVenues(district,root),...haasEntry(district)];
+  const miningEntry=venues.find(v=>v.id==='cal-hmmb-south');
   const mallEntry=venues.find(v=>v.gallery?.mallCourt);
   for(const door of district.city.userData.shopEntrances||[]){
     venues.push({id:door.id,tenant:door.name,name:door.name,source:door,
@@ -1178,6 +1179,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   function surface(x,z){
     // The outdoor flight remains underfoot before, during and after room mount.
+    const stairs=miningEntry?.threshold?.stairSurface?.(x-origin.x,z-origin.z);
+    if(stairs!==undefined)return stairs;
     const court=mallEntry?.front?.courtSurface?.(x,z);
     if(court!==undefined)return court;
     if(!room)return;
@@ -1421,8 +1424,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         venue.threshold?.setEntranceProgress?venue.threshold:
         venue.source?.setEntranceProgress?venue.source:null;
       // These rooms already drive the return approach in track().
-      const localMotion=place.davisPortals===true||venue.id==='cal-doe-main'||place.glazedEntryId==='campus-slot-5-west'||
-        place.glazedEntryId==='campus-slot-56-south';
+      const localMotion=place.davisPortals===true||venue.id==='cal-doe-main'||place.glazedEntryId==='campus-slot-5-west';
       place.sharedEntrance=!localMotion&&!!(entrance||place.bindShopDoor);
       place.moveDoor=t=>{
         place.restore?.moveDoor?.(t);

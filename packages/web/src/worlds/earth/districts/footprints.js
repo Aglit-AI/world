@@ -212,6 +212,20 @@ export async function buildingWays(tx,tz,frame,signal){
   try{
     const batches=tileBatches(data,x0,z0,span,(layer,type,tags,paths)=>{
       if(layer!=='building'||type!==3||tags.is_underground||!tags.id||+tags.min_height>=2)return;
+      // Machu Picchu plaza. These two unmeasured detections create modern
+      // dwellings on open ground. Reject only the reviewed four-corner rings
+      // before generating shells or contacts. Keep surveyed revisions.
+      if(tx===4890&&tz===8796&&tags['@geometry_source']==='Google Open Buildings'&&
+         !tags.name&&!tags['@name']&&!tags.height&&!tags.num_floors&&!tags.roof_shape&&
+         paths.length===1&&paths[0].length===4){
+        const ring=tags.id==='78372757-c797-41c8-bdcf-87e35f31b1e8'
+          ?[[1628,1679],[1627,1674],[1633,1673],[1634,1678]]
+          :tags.id==='95b5eb5f-8447-4d96-81d3-16d3d2a6f284'
+            ?[[1629,1687],[1627,1682],[1633,1680],[1635,1685]]:null;
+        if(ring&&paths[0].every(([x,z],k)=>
+          Math.abs((x-x0)*4096/span-ring[k][0])<.01&&
+          Math.abs((z-z0)*4096/span-ring[k][1])<.01))return;
+      }
       // Zhendu Gate, open paving at the south stair. This unmeasured
       // detection at tile (204,3143) extruded a glass cabin in the court.
       if(tx===13489&&tz===6207&&[

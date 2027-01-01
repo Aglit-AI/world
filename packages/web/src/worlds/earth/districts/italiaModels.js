@@ -370,13 +370,13 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     grid(10,5,(s,t)=>add(arc(s),[r*cos(t*tau),r*sin(t*tau),0]),jet);
     for(let i=0;i<2;i++)grid(13,1,(u,v)=>add(q,radial(tau*u,r*(3.7+5*i+.638*v+.483*sin(tau*3*u)),.008)),jet);
   }
-  function basin(t,w,d,y,r=.28,scallop=0,petals=4,c=tuff,n=48){
+  function basin(t,w,d,y,r=.28,scallop=0,petals=4,c=tuff,n=48,extendFooting=false){
     frame(0,0,t);
     const at=(u,b,Y)=>{const a=u*tau,l=1+scallop*cos(petals*a);return [sin(a)*(w*l-b),Y,cos(a)*(d*l-b)]};
     const levels=[[-.196,.038],[.1*y,0],[.24*y,.044],[y-.085,.044],[y,0],[y+.085,r*.32],[y+.087,r-.024],[y-.009,r],[y-.133,r]];
-    // Piazza della Signoria falls below the north edge of Neptune's basin.
+    // Both piazzas slope beneath the outer basin.
     // Extend only the footing so the rim and water stay level.
-    if(id==='italia-159395911'){
+    if(id==='italia-159395911'||extendFooting){
       for(let i=0;i<n;i++){
         const [x,,z]=at(i/n,levels[0][1],0);
         levels[0][0]=Math.min(levels[0][0],grade(x,z)-.12);
@@ -813,7 +813,11 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       const t=-2.267;
       frame(0,0,t);
       slab(0,0,3.408,3.408,.227);
-      for(let j=0;j<3;j++)stone(.227+.296*j,3.301-j*.249,3.301-j*.249,.296,j===1?ash:shade,.052);
+      for(let j=0;j<3;j++){
+        const y=.227+.296*j,w=3.301-j*.249;
+        stone(y,w,w,.296,j===1?ash:shade,.052);
+        contact(0,0,w,w,y+.296);
+      }
       pedestal([[1.115,2.461,2.461,1.637,'#a29385'],[2.752,2.626,2.626,.252,shade],[3.004,2.369,2.369,1.526,'#93877c'],[4.53,2.678,2.678,.339,shade],[4.869,2.081,2.081,.496,ash],[5.365,1.76,1.76,.135,patina]]);
       contact(0,0,2.581,2.581,5.5);
       around(4,(u,i)=>{
@@ -876,6 +880,8 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
         waterJet([j*.416,.819,-.09],[j*.46,.613,.623],.086,.014);
       }
       contact(0,.004,2.646,1.673,1.55);
+      // The lower shell projects past the stone backing.
+      post(0,.29,1.18,.748);
       break;
     }
     case 'italia-662008076':{
@@ -913,7 +919,7 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     }
     case 'italia-662063745':{
       const t=-1.963;
-      basin(t,4.716,4.728,.461,.314,.049,4,cream);
+      basin(t,4.716,4.728,.461,.314,.049,4,cream,48,true);
       around(4,u=>{
         side(t,u);
         const p=dolphin([0,.674,.915],1.943,cream,wash);
@@ -977,8 +983,16 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     case 'italia-128740184':{
       const t=.128;
       frame(0,0,t);
-      for(let j=0;j<3;j++)disk(0,0,.182*j-.046,.232,5.04-j*.303,j===1?shade:tuff,5.016-j*.298,8);
-      post(0,0,5.014,.531);
+      // The piazza falls south. Keep all three treads level and extend
+      // only the lowest riser beneath the paving.
+      let bottom=-.046;
+      around(8,u=>{bottom=Math.min(bottom,grade(5.04*sin(u),5.04*cos(u))-.12)});
+      for(let j=0;j<3;j++){
+        const y=j===0?bottom:.182*j-.046,top=.182*j+.186,r=5.04-j*.303;
+        disk(0,0,y,top-y,r,j===1?shade:tuff,5.016-j*.298,8);
+        // Opposite octagon edges bound each strip of the walkable tread.
+        for(let k=0;k<4;k++)contact(0,0,2*r*cos(PI/8),2*r*sin(PI/8),top,(k+.5)*PI/4);
+      }
       disk(0,0,.521,.652,3.129,wash,3.566,8);
       basin(t,3.82,3.82,1.426,.26,.036,4,cream,16);
       disk(0,0,1.33,.012,3.409,pool,3.409,16);
@@ -1174,7 +1188,7 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     }
     case 'italia-2676800498':{
       const t=.072;
-      basin(t,7.195,8.27,.419,.29,.039,8,cream,56);
+      basin(t,7.195,8.27,.419,.29,.039,8,cream,56,true);
       basin(t,5.239,6.014,1.167,.312,.051,8,'#d1ad94',48);
       post(0,0,1.627,1.993);
       around(12,(u,j)=>{
@@ -1308,7 +1322,7 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     }
     case 'italia-262032514':{
       const t=-3.074;
-      basin(t,7.026,8.051,.358,.275,.069,8,cream,64);
+      basin(t,7.026,8.051,.358,.275,.069,8,cream,64,true);
       basin(t,4.953,5.794,1.286,.37,.087,8,'#c59885',48);
       post(0,0,1.558,1.728);
       profiles([[1.071,1.508,1.36],[1.446,1.711,1.629],[1.712,1.33,1.221]],tuff,24,.118);
@@ -1715,7 +1729,11 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     case 'italia-662908307':{
       const t=-2.116;
       frame(0,0,t);
-      slab(0,0,4.51,4.51,.231,shade);
+      // Santa Croce slopes away under the north corner of the plinth.
+      const half=2.255;
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*half,j*half))))-.12;
+      block(0,(.231+bottom)/2,0,2*half,.231-bottom,2*half,shade);
+      contact(0,0,2*half,2*half,.231);
       pedestal([[.231,4.062,4.062,.286,cream],[.517,3.619,3.619,.392,white],[.909,3.302,3.302,.563,tuff],[1.472,2.428,2.428,2.798,white],[4.27,2.671,2.671,.286,cream],[4.556,2.886,2.886,.321,marble],[4.877,2.221,2.221,.358,white]]);
       contact(0,0,3.517,3.517,4.913);
       contact(0,0,2.587,2.587,5.235);
@@ -1788,8 +1806,17 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     case 'italia-138802347':{
       const t=-1.962;
       frame(0,0,t);
-      slab(0,0,8.634,8.634,.112,slate);
-      railing(4.068,4.068,.779,5);
+      // Keep the deck level and bury the downhill corner of the footing.
+      const half=4.317,rail=4.068;
+      let bottom=-.12;
+      for(const i of sides)for(const j of sides)bottom=Math.min(bottom,grade(i*half,j*half)-.12);
+      block(0,(.112+bottom)/2,0,2*half,.112-bottom,2*half,slate);
+      contact(0,0,2*half,2*half,.112);
+      railing(rail,rail,.779,5);
+      for(const k of sides){
+        contact(k*rail,0,.138,2*rail+.138,.861);
+        contact(0,k*rail,2*rail+.138,.138,.861);
+      }
       for(let j=0;j<4;j++)stone(.111+.213*j,6.461-.663*j,6.461-.663*j,.213,j%2?shade:grey,.045);
       pedestal([[.963,3.466,3.466,.359,tuff],[1.322,2.872,2.872,.384,shade],[1.706,2.476,2.476,2.441,'#a69887'],[4.147,2.802,2.802,.396,cream],[4.543,2.256,2.256,.238,shade],[4.781,1.674,1.674,.093,patina]]);
       contact(0,0,5.486,5.486,1.29);
@@ -1819,7 +1846,11 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     case 'italia-555645445':{
       const t=-1.885;
       frame(0,0,t);
-      slab(0,0,8.585,9.941,.132,grey);
+      // Seat the downhill edge and keep the chain enclosure solid without the duplicate building.
+      const bottom=Math.min(0,...sides.flatMap(i=>sides.map(j=>grade(i*4.2925,j*4.9705))))-.12;
+      block(0,(.132+bottom)/2,0,8.585,.132-bottom,9.941,grey);
+      contact(0,0,8.585,9.941,.132);
+      contact(0,0,8.44,9.79,.722);
       railing(4.151,4.826,.722,6);
       for(let j=0;j<4;j++)stone(.132+j*.215,5.18-.413*j,7.28-.483*j,.215,shade,.031);
       pedestal([[.992,3.719,5.73,.477,tuff],[1.469,3.382,5.41,.363,marble],[1.832,2.598,4.612,3.096,'#b9977e'],[4.928,3.57,5.78,.361,cream],[5.289,3.737,5.924,.338,tuff],[5.627,3.868,5.993,.241,marble],[5.868,2.449,4.603,.382,shade]]);

@@ -40,12 +40,14 @@ function finishes(){
 // carries its grain with it. Shop fixtures use the same unit cube at many scales.
 export function roomFinish(mat,kind='mixed'){
   mat.map=finishes();
+  mat.userData.sharedRoomFinish=true;
   mat.customProgramCacheKey=()=> 'room-finish-1/'+kind;
   mat.onBeforeCompile=shader=>{
     const varying='varying vec3 finishMask;\n';
     const lettering=kind==='lettering';
     const choose={
       wood:'vec3(0.,1.,0.)',tile:'vec3(1.,0.,0.)',paint:'vec3(0.,0.,1.)',
+      gallery:'slab ? vec3(1.,0.,0.) : warm ? vec3(0.,1.,0.) : vec3(0.,0.,1.)',
       mixed:'warm ? vec3(0.,1.,0.) : slab ? vec3(1.,0.,0.) : vec3(0.,0.,1.)'
     }[lettering?'mixed':kind];
     shader.vertexShader=varying+shader.vertexShader.replace('#include <color_vertex>',`
@@ -62,6 +64,9 @@ export function roomFinish(mat,kind='mixed'){
         #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
           warm=vColor.r>vColor.b*1.8 && vColor.r>vColor.g*1.28;
         #endif
+        ${kind==='gallery'?`// Pale stone floors repeat above the ground level.
+        slab=normal.y>.99 && vColor.r>.36 && vColor.r<.74 && vColor.g>.31 && vColor.b>.24 && vColor.b<vColor.r;
+        warm=warm && vColor.r<.42 && vColor.g<.22;`:''}
         finishMask=${choose};
         vec3 a=abs(normal);
         bool flatFace=a.y>=max(a.x,a.z);

@@ -1,5 +1,7 @@
 // The villager and its shared distance model both call the same two pose
 // hooks. Keep the instruments on these moving bones while the outfit loads.
+import {carBounce,reassurance} from './carBounce.js';
+import {locale} from '../../../i18n.js';
 import {bumpApology} from './bumpApology.js';
 import * as T from 'three';
 import {G} from '../../../core.js';
@@ -200,6 +202,23 @@ export function poseBumpedStudent(n,h,pose,facing,dt){
   const turn=T.MathUtils.smoothstep(t,0,.22)*(1-T.MathUtils.smoothstep(t,.6,.94));
   const delta=facing-n.yaw;
   const yaw=n.yaw+turn*Math.atan2(Math.sin(delta),Math.cos(delta));
+  if(pose.vehicle){
+    carBounce(pose);
+    const offset=pose.shift-.65*Math.sin(Math.PI*t/.94);
+    h.root.position.set(n.x+offset*Math.sin(facing),n.y+pose.lift,n.z+offset*Math.cos(facing));
+    h.root.rotation.set(pose.pitch,yaw,pose.roll,'YXZ');
+    if(pose.phase!==pose.anim){
+      pose.phase=pose.anim;
+      h.setAnim(pose.anim,{restart:true});
+    }
+    if(t>=.65&&!pose.apologized){
+      pose.apologized=true;
+      n.bark={text:reassurance(locale),t:2.8};
+      n._barkCd=5;
+    }
+    h.update(dt,0);
+    return;
+  }
   // Brief recoil, a low landing on one hip, then lean forward to stand.
   const ease=T.MathUtils.smoothstep;
   const down=ease(t,.045,.34)*(1-ease(t,.52,.87));

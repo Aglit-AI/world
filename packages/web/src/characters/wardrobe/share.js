@@ -6,13 +6,13 @@ import { G, on } from '../../core.js';
 
 const EMPTY = Object.freeze({ l: {}, w: {}, f: 0 });
 const mine = { l: {}, w: {}, f: 0 }, told = { l: null, w: null, f: null };
-let where = '', wait = 0;
+let where = '', connection = null, wait = 0;
 
 export function put(part, value) { mine[part] = value; flush(); }
 export const of = (friend) => (friend && friend.fit) || EMPTY;
 function flush() {
-  const net = G.sys.net; if (!net || !net.live || !net.link) { where = ''; return; }
-  const at = net.room + ':' + net.you; if (at !== where) { where = at; told.l = told.w = told.f = null; }
+  const net = G.sys.net; if (!net || !net.live || !net.link) { where = ''; connection = null; return; }
+  const at = net.room + ':' + net.you + ':' + (net.link.welcomeCount || 0); if (at !== where || net.link !== connection) { connection = net.link; where = at; told.l = told.w = told.f = null; }
   const now = performance.now(); if (now < wait) return;
   const m = { t: 'fit' }; let any = false;
   for (const k of ['l', 'w', 'f']) { const s = JSON.stringify(mine[k]); if (s !== told[k]) { m[k] = mine[k]; any = s; } }

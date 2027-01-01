@@ -212,7 +212,7 @@ export function creatureGuide(entry) {
     return {scientific:taxon,habitat:t('dive.simRange','{zone} · {min}–{max} m in World',{zone:label,min:marine.min,max:marine.max}),
       description:t('dive.trait.'+marine.shape,marine.note),regions:[]};
   }
-  const found = guide.get(taxon || id);
+  const found = guide.get(taxon) || guide.get(id);
   const measure=dimensions(taxon);
   if (found && measure) return {...found,[measure[0]]:number(measure[1])+' cm'};
   if (found) return found;

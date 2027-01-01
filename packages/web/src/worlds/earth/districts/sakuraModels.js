@@ -76,7 +76,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-bema':{
     frame(0,0,0);
     D(0,0,-.06,1.81,.2,stone,.19,13);for(let j=0;j<9;j++)B(.05,.42+j*.033,.185,.12,.019,.043,white);for(let y of [.95,1.43])O(-.07,y,.186,.042,.05,.012,black);for(let j=0;j<48;j++)O(.18*sin(j),.1+j*.033,.18*cos(j),.027,.07,.026,j%2?0x918c81:stone,0,0,6);
-    contact(0,0,.4,.4,1.75);
+    // Round shaft and raised stone details, with the projecting steps on the walk side.
+    post(0,0,.207,1.75);
+    contact(.05,.185,.12,.043,.6935,0,.4105);
     break;
   }
   case 'sakura-shona':{
@@ -88,7 +90,7 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-crook':{
     frame(0,0,0);
     O(-.055,.325,0,.145,.385,.19,shadow,-.09);Tub([[.14,0,0],[.15,.38,0],[.16,.7,0],[.04,.81,0],[-.06,.66,0]],.041,bronze);for(let i=-1;i<=1;i++)O(-.055+i*.066,.665,.065,.057,.094,.061,bronze,-i*.22);
-    contact(0,0,.4,.4,.86);
+    post(0,0,.213,.86);
     break;
   }
   case 'sakura-spiral':{
@@ -98,17 +100,67 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'sakura-pillar':{
     frame(0,0,0);
-    for(let i=0;i<5;i++){let t=[0,.12,-.1,.08,-.06][i];B(t*.19,i*.2+.097,0,.22,.207,.31,i%2?0x24232a:0x383941,t,t);B(t*.19,i*.2+.191,0,.222,.008,.311,shadow,t,t)} contact(0,0,.25,.33,1);
+    const layers=[];
+    for(let i=0;i<5;i++){
+      const t=[0,.12,-.1,.08,-.06][i],a=t*.19;
+      function slab(y,w,h,d,color){
+        B(a,y,0,w,h,d,color,t,t);
+        layers.push({a,y,w:w/2,h:h/2,d:d/2,c:cos(t),s:sin(t)});
+      }
+      slab(i*.2+.097,.22,.207,.31,i%2?0x24232a:0x383941);
+      slab(i*.2+.191,.222,.008,.311,shadow);
+    }
+    if(store){
+      const cx=x+offset.x,cz=z+offset.z,foot=base+offset.y;
+      // Keep one lateral contact. A vertical probe can land on an exposed
+      // lower slab or on the narrow tilted side of the block above it.
+      store.add({x:cx,z:cz,hx:.125,hz:.165,c:1,s:0,lo:-Infinity,
+        top:foot+1.008,kind:'thing',fixed:true,
+        sampleTop(px,pz){
+          let height=0;
+          for(const {a,y,w,h,d,c,s} of layers){
+            const dx=px-cx-a,dz=pz-cz,u=dx*c-dz*s;
+            if(Math.abs(dx*s+dz*c)>d||Math.abs(u)>w*c+h*Math.abs(s))continue;
+            const cap=(h+u*s)/c;
+            const side=s?(w-Math.sign(s)*u*c)/Math.abs(s):Infinity;
+            height=Math.max(height,y+Math.min(cap,side));
+          }
+          // Keep the existing side guard in the narrow padding outside the mesh.
+          return foot+(height||1);
+        }});
+    }
     break;
   }
   case 'sakura-nested':{
     frame(0,0,0);
-    for(let i=0;i<10;i++)for(let j=0;j<(i<5?10:i===7||i===8?25:20);j++)B((i-4.5)*.05,.025+j*.05,0,.049,.049,j>=20?.1:.25,(i+j)%3?0xffdb14:0xf4c909); contact(0,0,.5,.25,1.28);
+    for(let i=0;i<10;i++)for(let j=0;j<(i<5?10:i===7||i===8?25:20);j++)B((i-4.5)*.05,.025+j*.05,0,.049,.049,j>=20?.1:.25,(i+j)%3?0xffdb14:0xf4c909);
+    contact(-.125,0,.25,.25,.5);
+    contact(.125,0,.25,.25,1);
+    contact(.15,0,.1,.1,1.25,0,1);
     break;
   }
   case 'sakura-notch':{
     frame(0,0,0);
-    plinth(.25,1.33,.25,0xbbacad);for(let j=0;j<24;j++){let h=.08*Math.abs(sin(PI*(j+.5)/12));B((j-11.5)*.0104,1.33+h/2,0,.0105,h,.25,0xbbacad)} contact(0,0,.25,.25,1.41);
+    plinth(.25,1.33,.25,0xbbacad);
+    const pitch=.0104,width=.0105,heights=[];
+    for(let j=0;j<24;j++){
+      const h=.08*Math.abs(sin(PI*(j+.5)/12));
+      heights.push(h);
+      B((j-11.5)*pitch,1.33+h/2,0,width,h,.25,0xbbacad);
+    }
+    if(store){
+      // One continuous bollard. At a seam the taller of the two strips wins.
+      const cx=x+offset.x,ledge=offset.y+base+1.33;
+      store.add({x:cx,z:z+offset.z,hx:.125,hz:.125,c:1,s:0,lo:-Infinity,
+        top:ledge+Math.max(...heights),kind:'thing',fixed:true,
+        sampleTop(px){
+          const u=px-cx,i=Math.floor(u/pitch+11.5);
+          let rise=0;
+          for(let j=Math.max(0,i);j<=Math.min(23,i+1);j++)
+            if(Math.abs(u-(j-11.5)*pitch)<=width/2)rise=Math.max(rise,heights[j]);
+          return ledge+rise;
+        }});
+    }
     break;
   }
   case 'sakura-mirror':{
@@ -178,7 +230,8 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'sakura-crescent':{
     frame(0,0,0);
     G(24,4,(u,v)=>[.09*sin(u*7)+(v-.5)*(.12+.15*u),u*1.6,.1*sin(v*PI)],red);O(-.028,1.58,0,.114,.147,.09,red);G(24,4,(u,v)=>[.22*cos(PI*u),1.96-(.16+.12*v)*sin(PI*u),.07],gold);
-    contact(0,0,.45,.4,2);
+    // The head and curved sheet span z = -.088 to .10 m.
+    contact(0,.006,.44,.19,1.96);
     break;
   }
   case 'sakura-breeze':{
@@ -285,7 +338,10 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'sakura-fold':{
     frame(0,0,1.571);
-    B(0,.39,0,2.7,.125,.6,0xd8bea1);for(let i=0;i<7;i++)B((i-3)*.43,.18,0,.119,.36,.59,0xc4a589);for(let s of pair){B(s*.67,.56,0,1.39,.255,.093,0xe6cfaf,s*.319);B(s*.67,.56,-.21,1.35,.25,.074,white)} contact(0,0,2.7,.6,.69);
+    B(0,.39,0,2.7,.125,.6,0xd8bea1);
+    // Sink the ribs 15 mm into the sloping walk while keeping their tops level.
+    for(let i=0;i<7;i++)B((i-3)*.43,.1725,0,.119,.375,.59,0xc4a589);
+    for(let s of pair){B(s*.67,.56,0,1.39,.255,.093,0xe6cfaf,s*.319);B(s*.67,.56,-.21,1.35,.25,.074,white)} contact(0,0,2.7,.6,.69);
     break;
   }
   case 'sakura-waiting':{
@@ -503,7 +559,9 @@ export function sakura({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     O(0,.451,0,2.135,.076,.915,steel,0,0,24);
     for(let s of pair)for(let j=-12;j<=12;j++){let a=j*.152,r=Math.sqrt(Math.max(0,1-(a/2)**2));
     Tub(P(11,t=>[a*(1-.48*t)+s*t*.97,.462+1.286*t*r,-.491*r-.257*sin(t*PI)+s*.018]),.017,steel,false,5,8);
-    L([a,.167,-.16*r],[a*.89+s*.249,.416,.597*r],.013,steel,.013,5)} contact(0,0,4.27,1.83,1.67);
+    L([a,.167,-.16*r],[a*.89+s*.249,.416,.597*r],.013,steel,.013,5)}
+    // Follow the oval seat ends while enclosing the flared steel rods.
+    for(const [w,d] of [[2.34,1.83],[3.12,1.56],[3.84,1.30],[4.27,.90]])contact(0,0,w,d,1.67);
     break;
   }
   default:return;

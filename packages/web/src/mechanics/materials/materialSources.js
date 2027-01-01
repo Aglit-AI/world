@@ -24,3 +24,7 @@ const sources={
   dysprosium:[['Northern Minerals · Browns Range','https://invest.northernminerals.com.au/browns-range-hre'],['Mindat · Wolverine','https://www.mindat.org/loc-446168.html']],
 };
 export const materialSources=id=>sources[id]||[mrds];
+
+export function materialCredits(){
+  return new Map(Object.values(sources).flat().map(([label,url])=>[url,label]));
+}

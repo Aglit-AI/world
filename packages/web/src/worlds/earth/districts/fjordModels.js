@@ -541,8 +541,10 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       const t=-2.963;
       frame(0,0,t);
       bed(0,0,2.11,2.11,.189,slate);
-      pedestal([[.189,1.934,1.934,.287,gneiss],[.476,1.762,1.762,.209,lightStone],[.685,1.528,1.528,.17,ash],
-        [.855,1.388,1.388,1.485,grey],[2.34,1.525,1.525,.134,ash],[2.474,1.714,1.714,.113,dust],[2.587,1.236,1.236,.138,green]]);
+      const courses=[[.189,1.934,1.934,.287,gneiss],[.476,1.762,1.762,.209,lightStone],[.685,1.528,1.528,.17,ash],
+        [.855,1.388,1.388,1.485,grey],[2.34,1.525,1.525,.134,ash],[2.474,1.714,1.714,.113,dust],[2.587,1.236,1.236,.138,green]];
+      pedestal(courses);
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
       glyphs('HOLBERG',0,1.889,.701,.156,slate);
       const rail='#739b89';
       for(let m=0;m<4;m++){
@@ -583,6 +585,9 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       stone(.153,1.137,1.076,1.19,grey,.049);
       plaque(0,.799,.522,.609,.391,low,washed,6);
       block(0,1.407,0,1.101,.135,1.093,oxide);
+      // Bound the tapered plinth at mid-width and keep the cap separate.
+      contact(0,0,1.088,1.027,1.343,0,.153);
+      contact(0,0,1.101,1.093,1.4745,0,1.3395);
       const s=.301,{p,arm,legs,h}=sitter([0,2.562,-.104],s,'#3d453d',low,.064,.189,1.127,-1.214);
       cap(h,s,green,low,-.073);
       legs([[-.566,-1.696,.248],[-.913,-3.329,-.029]],[[.612,-1.729,.389],[.908,-3.329,.125]]);
@@ -621,6 +626,10 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
     case 'fjord-3848205869':{
       frame(0,0,-.328);
       bed(0,0,1.682,1.38,.379,ash);
+      // Follow the coat's clipped corners and the narrower stone head above it.
+      contact(0,0,1.488,.538,2.494,0,.379);
+      contact(-.019,.004,.948,1.096,2.494,0,.379);
+      contact(0,.105,.774,.592,3.423,0,2.494);
       glyphs('HENRIK IBSEN',0,.231,.697,.125,soot);
       const c='#96928b',lit='#bcb6a8',d='#67655f';
       loft([oct(.379,.485,.413,.143),oct(1.25,.744,.476,.207,0,-.027),
@@ -650,6 +659,9 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,.737);
       bed(0,0,1.161,1.019,.159,gneiss);
       stone(.159,1.047,.967,.711,grey,.061);
+      // Approximate the tapered stone at half height and include its bronze cap.
+      contact(0,0,1.047-.061,.967-.061,.87,0,.159);
+      contact(0,0,.904,.851,.9495,0,.8685);
       glyphs('AMALIE SKRAM',0,.565,.457,.081,soot);
       block(0,.909,0,.904,.081,.851,green);
       const s=.292,{p,l,arm,h}=sitter([0,2.049,-.028],s,verdi,oxide,-.128,-.067,.993,-.81,false);
@@ -740,6 +752,11 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,2.484);
       bed(0,0,4.123,2.103,.169,slate);
       for(let j=0;j<3;j++)block(-.121*j,.187+.083*j,0,4.13-.29*j,.087,2.09-.13*j,j%2?charcoal:bluestone);
+      // Follow the two steel supports up to the belly, leaving the projecting ends open.
+      contact(-1.46,0,.55,1.48,1.24,0,.391);
+      contact(-.43,0,.38,1.12,1.04,0,.39);
+      contact(-1.12,0,.64,1.27,2.34,0,1.24);
+      contact(.09,0,1.08,1.58,2.34,0,1.04);
       // Fold both flanks away from the centre crease. Open negative
       // spaces split the horse's forelegs, neck, rider and swept tail.
       const foil=(a,b,c,tone)=>plate([a,b,c],[.015,-.022,-.043],tone,cool,steel);
@@ -843,7 +860,9 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,-.45);
       const c='#524434',d='#332e25',l='#7c6a52';
       bed(0,0,1.24,1.057,.111,bluestone);
-      pedestal([[.111,1.086,.88,.743,'#42494c'],[.854,1.121,.921,.066,graphite]]);
+      const courses=[[.111,1.086,.88,.743,'#42494c'],[.854,1.121,.921,.066,graphite]];
+      pedestal(courses);
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
       glyphs('1958',0,.64,.448,.086,ash);
       print([0,.418,.449],.678,gneiss,4);
       const a=[-.397,1.747,-.019],b=[.044,2.416,.005];
@@ -877,7 +896,9 @@ export function fjord({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,.283);
       const c='#625743',d='#352f29',e='#81715b';
       bed(0,0,1.208,1.257,.154,slate);
-      pedestal([[.154,1.106,1.123,.838,'#8c8987'],[.992,.897,.968,.102,d]]);
+      const courses=[[.154,1.106,1.123,.838,'#8c8987'],[.992,.897,.968,.102,d]];
+      pedestal(courses);
+      for(const [y,w,d,h] of courses)contact(0,0,w,d,y+h,0,y);
       plaque(0,.543,.565,.761,.554,graphite,aged,6);
       const s=.329,{p,l,h,arm,legs}=sitter([0,2.271,.012],s,c,d,.029,.019,.976,-1.237);
       legs([[-.475,-1.814,.259],[-.527,-3.311,.339]],[[.477,-1.791,-.053],[.637,-3.311,-.341]]);

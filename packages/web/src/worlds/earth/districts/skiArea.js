@@ -40,7 +40,7 @@ export function skiArea(root,origin,frame,roads,outer,blocked){
     lifts.clear();
     for(const h of actors)h?.free();
     actors.length=0;
-    frame.skiTrail=null;scanX=pageX=Infinity;lastCheck=-Infinity;changed=true;
+    frame.skiRun=null;frame.skiTrail=null;scanX=pageX=Infinity;lastCheck=-Infinity;changed=true;
   }
   function load(x,z,time){
     if(frame.home||time<retry||Math.hypot(pageX-x,pageZ-z)<900)return;
@@ -138,6 +138,22 @@ export function skiArea(root,origin,frame,roads,outer,blocked){
     for(const r of runs)r.near=r.nearest(x,z);
     runs.sort((a,b)=>a.near.dist-b.near.dist);
   }
+  // The mask also includes lift cables. Only offer skiing on actual runs.
+  function skiRun(x,z){
+    if(!frame.skiTrail?.(x,z)||!roads.winter.snowy(x,z))return null;
+    let best=10,match=null;
+    for(const run of runs){
+      if(run.near.dist>80)break;
+      const {dist,s}=run.nearest(x,z);
+      if(dist>=best||s>=run.length-1)continue;
+      const a=run.at(s),b=run.at(s+6);
+      const yaw=Math.atan2(b.x-a.x,b.z-a.z);
+      const offset=(z-a.z)*Math.sin(yaw)-(x-a.x)*Math.cos(yaw);
+      match={yaw,offset,pitch:Math.atan2(ground(a.x,a.z)-ground(b.x,b.z),Math.max(1,Math.hypot(b.x-a.x,b.z-a.z)))};
+      best=dist;
+    }
+    return match;
+  }
   function updateRide(dt){
     const p=G.player,{line,seat,start}=ride;
     if(p.seat!==seat){ride=null;return}
@@ -232,6 +248,7 @@ export function skiArea(root,origin,frame,roads,outer,blocked){
       }
     }
     if(ride)updateRide(dt);
+    frame.skiRun=inside||ride||nearest||!runs.length?null:skiRun;
     prompt.enabled=!!nearest&&!G.player.seat;
     if(nearest&&!G.interactables.includes(prompt))G.interactables.push(prompt);
     skiing(x,z,motion,!inside&&daylight&&weather.weather!=='storm');

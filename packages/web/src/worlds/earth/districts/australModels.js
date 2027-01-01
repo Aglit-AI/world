@@ -63,7 +63,11 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       oval(.23,2.45,.24,.21,.21,.23,patina);
       beam([.25,2.42,.37],[.28,2.24,.59],.1,bronze,.01);
-      post(0,0,.42,2.5);
+      // Keep the taper clear of the path and catch the spread wings above it.
+      post(0,0,.28,1.68);
+      contact(0,-.13,1.94,.28,2.71,0,1.36);
+      post(0,0,.36,2.67,1.57);
+      post(.23,.32,.24,2.66,2.2);
       break;
     }
     case 'austral-belconnen-owl': {
@@ -94,7 +98,10 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       around(42,(t,i)=>{
         const r=.62+i%3*.16,h=3.45+1.76*cos(t)**2;
         disk(r*cos(t),r*sin(t),.31,h,.055,i%2?steel:light,.055,6);
-        tube(path(9,u=>[(r+1.51*u)*cos(t),h+.31+.55*u-(h+.5)*u*u,(r+1.51*u)*sin(t)]),.017,0xbcdde0,false,4,9);
+        tube(path(9,(_,j)=>{
+          const u=j/8,reach=r+1.51*u;
+          return [reach*cos(t),.31+h*(1-u*u)+.55*u*(1-u),reach*sin(t)];
+        }),.017,0xbcdde0,false,4,9);
       });
       post(0,0,3.08,.36);post(0,0,1.04,5.4);
       break;
@@ -102,9 +109,13 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'austral-two-to-tango': {
       for(const s of sides){
         const curve=t=>[s*(.72+.67*sin(t*6+s*.65)),4.7*t,s*.43+.43*sin(t*4)];
-        grid(20,2,(u,v)=>{const [a,h,b]=curve(u);return [a+.55*(v-.5),h,b+.37*v]},blue);
+        grid(20,2,(u,v)=>{const [a,h,b]=curve(u);return [a+.55*(v-.5),h,b+.37*(v-.5)]},blue);
         tube(path(18,t=>curve(t*18/17)),.074,0x203975);
         const [a,,b]=curve(0);post(a,b,.62,2.65);
+        // Follow the steel where it bends away from the foot at walking height.
+        for(const t of [.1,.2,.3,.35]){
+          const [u,h,v]=curve(t);post(u,v,.45,h+.24);
+        }
       }
       break;
     }
@@ -126,7 +137,9 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       plate([[-.98,.48],[-.72,1.56],[-.48,.78],[.54,.78],[.9,1.38],[1,.48]],0,.47,iron);
       hoop(0,2,0,1.25,.15,gold,.1);
       hoop(0,2,.018,1.14,.052,bronze,.1);
-      contact(0,0,2.56,1,3.36);
+      // Keep the deep plinth below the thinner, pitched ring.
+      contact(0,0,2.45,1,.54);
+      contact(0,0,2.8,.55,3.4,0,.54);
       break;
     }
     case 'austral-dream-lens': {
@@ -198,7 +211,10 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       block(.015,1.41,0,.44,.35,.28,0x603822);
       block(0,1.69,.02,.18,.29,.19,c);
       block(0,1.75,.115,.16,.15,.079,c);
-      post(0,0,.3,1.87);
+      // Separate the broad arm span from the narrower torso and head.
+      contact(0,.0175,.44,.355,1.585);
+      contact(0,.02,.649,.148,1.52);
+      contact(0,.04,.18,.23,1.835,0,1.545);
       break;
     }
     case 'austral-te-aika': {
@@ -234,7 +250,9 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
           beam([.12*cos(t),h-.99,.12*sin(t)],[cos(t),h+.12,sin(t)],.035,steel);
           oval(.65*cos(t),h+.19,.65*sin(t),.2,.45,.22,patina,.43*cos(t),0,6);
         });
-        post(0,0,.26,h);
+        // Keep the wider contact at the braces and follow the shaft below.
+        post(0,0,.15,h);
+        post(0,0,.26,h,h-.99);
       }
       break;
     }
@@ -309,7 +327,11 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         tube([[.04,.39,s*.23],[-.32,.11,s*.32],[.31,.06,s*.37]],.062,bronze);
         tube([[.46,.56,s*.14],[.45,.27,s*.24],[.74,.08,s*.27]],.052,bronze);
       }
-      contact(-.25,0,2.36,.79,.87);
+      // Keep the reclining body's width off the tapered tail.
+      contact(.165,0,1.53,.79,.87);
+      const tailYaw=-Math.atan2(.16,1.25);
+      contact(-.84,-.064,.54,.38,.46,tailYaw);
+      contact(-1.34,-.128,.52,.22,.25,tailYaw);
       break;
     }
     case 'austral-whale-tails': {
@@ -504,7 +526,9 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'austral-gravity-circle': {
-      block(0,.09,0,2.67,.2,1,steel);
+      // Seat the plinth on the sloping forecourt without moving its top.
+      const foot=Math.min(-.01,...sides.flatMap(i=>sides.map(j=>ground(x+i*1.335,z+j*.5)-base-.01)));
+      block(0,(.19+foot)/2,0,2.67,.19-foot,1,steel);
       plate([[-.69,.17],[.69,.17],[0,1.44]],0,.7,steel);
       block(0,1.51,0,4.05,.19,.48,light,0,.057);
       hoop(-.83,2.23,0,.61,.093,0xbd1428);
@@ -582,7 +606,8 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       block(0,.13,0,1.57,.28,.56,steel);
       beam([0,.24,0],[0,.82,0],.064,steel);
-      contact(0,0,2.57,.5,2.83);
+      contact(0,0,1.57,.56,.27);
+      contact(0,0,2.63,.36,2.83);
       break;
     }
     case 'austral-illumicube': {
@@ -605,6 +630,7 @@ export function austral({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         frame(0,0,t+PI/4);
         for(let i=0;i<26;i++)block(0,.65+i*.266,.699-i*.014,.34,.246,.045,[0x5b8e99,0x95b6bc,0x36687b][i%3],0,0,-.053);
       });
+      frame(); // The square plinth sits on the world axes, unlike the tiled faces.
       contact(0,0,2.05,2.05,.5);post(0,0,.89,7.8);
       break;
     }

@@ -4,6 +4,7 @@ import {C,G,hashStr,emit,makeRng} from '../../../core.js';
 import {roadLocation} from '../streets/traffic/trafficWorld.js';
 import {localTime,trafficPeriod} from './trafficCounts.js';
 import {densityWindow,densityPeriod} from '../streets/streetDensity.js';
+import {inPuma,puma} from './tiputini.js';
 import {libraryStudents} from './libraryStudents.js';
 import {inKorea,localPerson,localStops} from '../regions/korea/koreaResidents.js';
 import {visitorVoice,campusVoice} from './monumentTalk.js';
@@ -248,7 +249,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
   let visit=Math.floor(Math.random()*4294967296);
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
   const scratch={},hosts=campusHosts(frame,roads,ground,origin,blocked,scratch);
-  let visitors,reviewRevision,period;
+  let visitors,reviewRevision,period,crew;
   function position(n,x,y,z,yaw){
     Object.assign(n,{x,y,z,yaw});
     Object.assign(n._it,{x,y,z});
@@ -480,6 +481,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
   }
   let seated;
   function openSurvey(landmark){
+    emit('lucas:met',{});
     emit('menu:open',{menu:'survey',arg:{landmark}});
     return true;
   }
@@ -638,6 +640,15 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     }
     courtVisitors(frame,x,z,art);
     const inView=viewingLanes(art,x,z);
+    if(!frame.home&&inPuma(...frame.coords(x,z))){
+      for(const post of occupied.values())release(post);
+      if(!crew){
+        crew=import('./tiputiniCrew.js').then(m=>{crew=m;generation=-1})
+          .catch(err=>{crew=null;console.warn('Tiputini visitors',err)});
+      }
+      if(crew.fieldTeam)hosts.forest(crew,x,z,limit-(guest?1:0));
+      return;
+    }
     const local=!frame.home&&inKorea(...frame.coords(x,z));
     if(local){
       // Keep generic visitors out of local roles.
@@ -652,7 +663,9 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
       hosts.localStreet(x,z,limit-(guest?1:0),reserved);
       return;
     }
-    if(!frame.home){
+    if(frame.home){
+      hosts.follow(westWalks,x,z,limit-occupied.size-(guest?1:0),spaced);
+    }else{
       if(visitors===undefined){
         visitors=[];
         import('./visitors.js').then(m=>{visitors=m.visitorGroups;generation=-1}).catch(()=>{visitors=null});
@@ -794,10 +807,39 @@ function walkLap(id,x,z,lane,origin,ground,clear,roads,lift=.133){
 
 // Each destination owns a small, fixed cast. The normal quest system builds
 // the figures as they enter view and handles their dialogue and speech bubbles.
+// Short sidewalk loops outside Cal, in the same survey frame as perimeterWest.
+// Reuse the local roster, animation, dialogue and collision-aware lap routine.
+const westWalks=[
+  ['inez','Inez','Printmaker',-897,-26,'#964737','I pick up proofs on University before the shops get busy.'],
+  ['dev','Dev','Bike commuter',-748,-177,'#305661','I walk my bike here. The Oxford corners get crowded between classes.'],
+  ['mei','Mei','Architecture student',-624,462,'#517151','Look down Bancroft. The shop windows step down the hill.']
+].map(([key,name,title,x,z,top,text])=>({
+  lat:37.87206-z/111319.49,lon:-122.257832+x/87876,localOnly:true,
+  people:[{id:'cal_west_'+key,name,title,east:0,south:-1.4,perimeter:true,
+    walk:[2.8,.43,.95,.6],walkLift:0,base:key==='dev'?'M':'F',height:1.7,
+    skin:key==='dev'?'#aa7350':'#dba77f',style:'curly',color:'#392d2b',top,
+    extras:[key==='mei'?'backpack':'satchel'],line:[text]}]
+}));
 function campusHosts(frame,roads,ground,origin,blocked,scratch){
   const cast=new Map();
   const street={localOnly:true};
   let school,townsendCast;
+  function forest(team,x,z,capacity){
+    if(school!==team){reset();school=team}
+    if(!roads.ready)return;
+    const [cx,cz]=frame.position(...puma);
+    const hour=localTime('America/Guayaquil',trafficPeriod()).hour;
+    const distance=p=>Math.hypot(cx+p.east-x,cz+p.south-z);
+    // Keep the trail games available after dark and allow room for walking loops.
+    const nearby=team.fieldTeam.filter(p=>distance(p)<(cast.has(p.id)?132:104)&&
+      (p.field.index<7||p.id==='puma_eva'||p.id==='puma_raul'||hour>=6&&hour<19||distance(p)<45||cast.has(p.id)))
+      .sort((a,b)=>distance(a)-distance(b)).slice(0,capacity);
+    const keep=new Set(nearby.map(p=>p.id));
+    for(const [id,def] of cast)if(!keep.has(id)){
+      retireVisitor(id,def);cast.delete(id);
+    }
+    for(const p of nearby)if(!cast.has(p.id))add(p,p.field.index,cx,cz);
+  }
   function localStreet(x,z,capacity,inView){
     if(school!==street){reset();school=street}
     if(!roads.ready)return;
@@ -881,7 +923,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     // Check the actual phase on the lane rather than its nominal base.
     const clear=(a,b)=>{
       const h=ground(a,b);
-      return Number.isFinite(h)&&!blocked(a,b)&&
+      return Number.isFinite(h)&&(!(p.field||p.perimeter)||!p.walk||roads.clearSite(a,b,.48))&&!blocked(a,b)&&
         !G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
     };
     const laneX=cx+east,laneZ=cz+south;
@@ -930,6 +972,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     dressStudent(id,name,p.walk?'walk':'meet',model,index,p.korean?
       {base,color,korean:true,cold:p.cold,skirt:p.skirt,wardrobe:p.wardrobe,cut:p.cut,eye:'#392b26'}:{base,color,trim:p.trim});
     const yaw=chair?.yaw??p.facing??Math.atan2(cx-x,cz-z);
+    if(p.field)school.fieldOutfit(model,p.field);
     if(id==='plaza_tibo')model.pattern.skin='pearl';
     if(id==='wang_brenda'){
       // Same campus wardrobe on the moving mesh and the conversation rig.
@@ -979,7 +1022,8 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       def.floorId=p.floorId;
       def.guideVisible=()=>cast.get(id)===def&&Math.abs(G.player.pos.y-origin.y-indoorY)<1.35;
     }
-    if(p.counter){
+    if(p.field)school.fieldTalk(def,p.field,DIALOGUES);
+    else if(p.counter){
       const {shop,order,leave}=p.counter;
       SHOPS[shop.id]={...shop,keeper:id};
       def.shop=shop.id;
@@ -1067,5 +1111,5 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
       if((!school.localOnly&&!p.walk)||cast.size<capacity)add(p,i,cx,cz);
     });
   }
-  return {follow,localStreet,reset,get count(){return cast.size}};
+  return {follow,forest,localStreet,reset,get count(){return cast.size}};
 }

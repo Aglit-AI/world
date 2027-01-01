@@ -411,20 +411,40 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       break;
     }
     case 'straits-emporium':{
-      person(-1.86,.1,1.04,down,[.49,1.17,.31]);person(-.92,0,1,[-.32,1,.32],[.32,1,.32]);
+      // Keep each bronze and its load rigid above the knees on the sloped bank.
+      const yaw=atan2(ex,ez),c=cos(yaw),s=sin(yaw);
+      let first=vertices.length;
+      function settle(a,b,k,step=0){
+        const sole=t=>grade(a+t*.121*k,b+t*k*step)+.008*k;
+        const left=sole(-1),right=sole(1),rise=(left+right)/2;
+        for(let j=first;j<vertices.length;j+=3){
+          const side=vertices[j]*c-vertices[j+2]*s-a;
+          const blend=Math.min(1,Math.max(0,(.46*k-vertices[j+1])/(.31*k)));
+          vertices[j+1]+=rise+blend*((side<0?left:right)-rise);
+        }
+        first=vertices.length;
+        return rise;
+      }
+      person(-1.86,.1,1.04,down,[.49,1.17,.31]);
+      const trader=settle(-1.86,.1,1.04);
+      person(-.92,0,1,[-.32,1,.32],[.32,1,.32]);
       for(const s of S)B(-.92,1.1+s*.175,.34,.66,.046,.06,br);
       repeat(9,i=>{
         const a=-1.21+.072*i;
         L([a,.94,.34],[a,1.26,.34],.012,hi);
         repeat(4,j=>O(a,.98+.048*j+.05*sin(i),.34,.029,.022,.029,deep));
       });
+      const counter=settle(-.92,0,1);
       person(.54,.08,.94,[-.41,1.47,.04],[.29,1.48,.04],.22);
       L([-.24,1.39,.09],[1.34,1.39,.09],.039,hi);
       for(const a of [-.19,1.29]){
         L([a,.64,.09],[a,1.4,.09],.019,br);O(a,.49,.09,.31,.24,.26,br);
       }
+      const porter=settle(.54,.08,.94,.22);
       person(1.98,-.43,.96,[-.21,1.51,.11],[.21,1.51,.11]);O(1.98,1.75,-.41,.46,.22,.29,hi);
-      K(-1.38,0,1.61,.9,1.78);K(.84,0,3.03,1.44,1.91);
+      const carrier=settle(1.98,-.43,.96);
+      K(-1.38,0,1.61,.9,Math.max(1.84+trader,1.78+counter));
+      K(.84,0,3.03,1.44,Math.max(1.67+porter,1.97+carrier));
       break;
     }
     case 'straits-makan-angin':{
@@ -493,8 +513,12 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       break;
     }
     case 'straits-procession':{
+      const yaw=atan2(ex,ez),c=cos(yaw),s=sin(yaw);
       for(const a of [-1.18,0,1.18]){
-        person(a,0,.95,[-.12,1.07,.36],[.21,1.43,.31],a?-.24:.25);
+        const first=vertices.length,step=a?-.24:.25;
+        const sole=t=>grade(a+t*.121*.95,.95*(t*step+.068));
+        const left=sole(-1),right=sole(1),rise=(left+right)/2;
+        person(a,0,.95,[-.12,1.07,.36],[.21,1.43,.31],step);
         L([a-.12,.61,.32],[a+.28,2.94,.32],.028,hi);
         L([a-.3,2.77,.32],[a+.72,2.77,.32],.028,hi);
         if(a)G(8,5,(u,v)=>[a-.29+.91*u,2.76-v*.76,.36+.09*sin(u*tau+v)],pat);
@@ -503,19 +527,34 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
           repeat(5,i=>H(.59,2.07+i*.105,.31,.25-.019*(i-2)**2,.016,br,pi/2));
           L([.59,1.79,.31],[.59,2.77,.31],.026,br);
         }
-        R(a,.09,.44,2.81);
+        // Fit each shoe to the slope while keeping the carried assembly rigid.
+        for(let j=first;j<vertices.length;j+=3){
+          const side=vertices[j]*c-vertices[j+2]*s-a;
+          const blend=Math.min(1,Math.max(0,(.46-vertices[j+1])/.31));
+          vertices[j+1]+=rise+blend*((side<0?left:right)-rise);
+        }
+        R(a,.09,.44,2.81+rise);
       }
       break;
     }
     case 'straits-settlers':{
-      person(-.71,.11,1,[-.32,1.04,.31],[.42,1.22,.24],-.19);
-      person(.43,-.11,.98,[-.36,1.11,.38],[.36,.89,.21],.12);
+      const yaw=atan2(ex,ez),c=cos(yaw),s=sin(yaw);
       for(const a of [-.71,.43]){
-        const b=a<0?.11:-.11;
+        const b=a<0?.11:-.11,k=a<0?1:.98,step=a<0?-.19:.12;
+        // Seat each rounded ankle just below grade and blend into the shins.
+        const sole=t=>grade(a+t*.121*k,b+k*(t*step+.068))+.014*k;
+        const left=sole(-1),right=sole(1),rise=(left+right)/2,first=vertices.length;
+        if(a<0)person(a,b,k,[-.32,1.04,.31],[.42,1.22,.24],step);
+        else person(a,b,k,[-.36,1.11,.38],[.36,.89,.21],step);
         L([a,.31,b],[a,.91,b],.269,br,.195);
         repeat(5,i=>B(a+(i-2)*.067,.59,b+.214,.021,.56,.034,hi,0,.03*i));
         for(const s of S)O(a,1.69,b,.188,.097,.162,hi,s*.23);
-        R(a,b,.4,1.8);
+        for(let j=first;j<vertices.length;j+=3){
+          const side=vertices[j]*c-vertices[j+2]*s-a;
+          const blend=Math.min(1,Math.max(0,(.46-vertices[j+1])/.31));
+          vertices[j+1]+=rise+blend*((side<0?left:right)-rise);
+        }
+        R(a,b,.4,1.8+rise);
       }
       O(1.09,.24,.04,.31,.29,.29,br);R(1.09,.04,.3,.51);
       break;
@@ -523,12 +562,22 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
     case 'straits-samsui-women':{
       repeat(3,i=>{
         const a=(i-1)*1.2,b=i===1?.31:-.12;
-        person(a,b,.95,[-.21,1.25,.19],[.21,1.27,.2],i===1?.2:-.19,0,stone);
+        // Keep each carving upright and blend the two sole heights into the shins.
+        const yaw=atan2(ex,ez),c=cos(yaw),s=sin(yaw);
+        const first=vertices.length,step=i===1?.2:-.19;
+        const sole=s=>grade(a+s*.121*.95,b+.95*(s*step+.068));
+        const left=sole(-1),right=sole(1),rise=(left+right)/2;
+        person(a,b,.95,[-.21,1.25,.19],[.21,1.27,.2],step,0,stone);
         B(a,1.16,b-.33,.61,.81,.39,'#918778',0,.07,.15);
         B(a,1.67,b,.49,.17,.52,stone,.14,-.13);
         F([[a-.29,1.74,b+.24],[a+.32,1.8,b+.23],[a+.27,1.33,b-.36],[a-.24,1.39,b-.32]],stone);
         for(const s of S)C([[a+.19*s,1.22,b+.19],[a+.18*s,1.46,b],[a+.24*s,1.37,b-.47]],.038,dark);
-        K(a,b-.13,.68,.89,1.78);
+        for(let j=first;j<vertices.length;j+=3){
+          const side=vertices[j]*c-vertices[j+2]*s-a;
+          const blend=Math.min(1,Math.max(0,(.46-vertices[j+1])/.31));
+          vertices[j+1]+=rise+blend*((side<0?left:right)-rise);
+        }
+        K(a,b-.13,.68,.89,1.78+rise);
       });
       break;
     }
@@ -789,22 +838,29 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       break;
     }
     case 'straits-chopin':{
+      // Keep the keyboard and chair level at the pianist's feet on the sloping bank.
+      const seat=grade(-1.12,.56),listener=grade(1.43,-.96);
       person(-1.12,.08,.99,[-.07,1.23,.38],[.57,1.22,.27],0,.41);
       B(-1.11,.428,0,.52,.096,.5,deep);
-      for(const s of S)for(const t of S)L([-1.11+s*.2,0,t*.2],[-1.11+s*.2,.43,t*.2],.031,br);
+      for(const s of S)for(const t of S)L([-1.11+s*.2,grade(-1.11+s*.2,t*.2)-seat-.012,t*.2],[-1.11+s*.2,.43,t*.2],.031,br);
       B(-1.12,.69,-.22,.56,.55,.055,br);
+      const page=vertices.length;
       B(-1.44,.032,.49,.36,.039,.47,hi,-.18);
       repeat(6,i=>B(-1.44,.055,.38+i*.042,.261,.009,.011,br,-.18));
+      for(let i=page;i<vertices.length;i+=3)
+        vertices[i+1]+=ground(x+vertices[i],z+vertices[i+2])-base-seat-.015;
       B(-.52,.732,.44,1.49,.122,.344,br);
       repeat(29,i=>B(-1.21+i*.05,.809,.418,.044,.044,.21,i%3?hi:deep));
       O(.79,.79,.08,1.044,.134,.75,br);
       B(.224,.79,.16,.85,.24,1.23,br);
-      for(const [a,b] of [[-.03,.62],[.12,-.39],[1.49,.01]])L([a,0,b],[a,.8,b],.057,br,.096);
+      for(const [a,b] of [[-.03,.62],[.12,-.39],[1.49,.01]])L([a,grade(a,b)-seat-.012,b],[a,.8,b],.057,br,.096);
       C([[-.22,1.04,.74],[.79,1.29,.79],[1.76,1.54,.07],[.63,1.31,-.56],[-.22,1.04,-.48]],.047,hi,true);
       L([1.51,.84,.12],[1.64,1.53,.18],.024,br);
+      const companion=vertices.length;
       O(1.43,.41,-.96,.22,.53,.18,br);head(1.44,1.17,-.94,.128,br);
-      C([[1.51,.82,-.96],[1.25,.62,-.75],[.81,.19,-.84]],.125,br);
-      K(.24,0,3.27,1.61,1.47);R(1.37,-.99,.32,1.35);
+      C([[1.51,.82,-.96],[1.25,.62,-.75],[.81,.19+grade(.81,-.84)-listener,-.84]],.125,br);
+      for(let i=0;i<vertices.length;i+=3)vertices[i+1]+=i<companion?seat:listener;
+      K(.24,0,3.27,1.61,1.47+seat);R(1.37,-.99,.32,1.35+listener);
       break;
     }
     case 'straits-bicycle':{
@@ -822,20 +878,33 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
         limb([.034,1.32,s*.114],[.184,1.083,s*.21],[.34,.98,s*.23],.053,br);
       }
       H(.01,.28,0,.103,.021,hi);K(0,0,1.77,.48,1.49);
+      // Pitch the complete bronze along the axle-to-axle grade, keeping both tires seated.
+      const rear=grade(-.59,0),front=grade(.59,0),pitch=Math.atan2(front-rear,1.18);
+      const axis=new T.Vector3(...point(0,0,1)),v=new T.Vector3();
+      for(let i=0;i<vertices.length;i+=3){
+        v.fromArray(vertices,i).applyAxisAngle(axis,pitch).toArray(vertices,i);
+        vertices[i+1]+=(rear+front)/2;
+      }
       break;
     }
     case 'straits-hammock':{
       const sling=(u,v)=>[(u-.5)*3.1,.38+4*(u-.5)**2+.19*v*v,.48*v*sin(pi*u)];
       G(22,8,(u,v)=>sling(u,2*v-1),pat);
       repeat(11,i=>C(P(16,(_,j)=>sling(j/15,i*.2-1)),.019,hi));
-      for(const s of S)L([s*1.49,0,0],[s*1.56,1.59,0],.045,br);
+      for(const s of S)L([s*1.49,grade(s*1.49,0)-.04,0],[s*1.56,1.59,0],.045,br);
       O(-.31,.67,0,.474,.194,.208,br,-.31);head(-.8,.94,.02,.146,br);
       O(-.91,.92,0,.161,.15,.151,deep);
       for(const s of S){
         limb([.02,.609,s*.109],[.46,.803+.147*s,s*.15],[.95,.86,s*.087],.119,br);
         limb([-.58,.78,s*.167],[-.75,.77,s*.27],[-.93,1.065,s*.068],.066,br);
       }
-      K(0,0,3.14,.94,1.33);
+      // Follow the taper of the sling into the two narrow posts.
+      K(0,0,1.7,1,1.21);
+      for(const s of S){
+        K(s*.95,0,.2,.67,1.12);
+        K(s*1.15,0,.2,.51,1.24);
+        K(s*1.43,0,.36,.33,1.59);
+      }
       break;
     }
     case 'straits-swing':{
@@ -869,7 +938,9 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
         C([[.78,.92,.07*s],[.97,1.01,.108*s],[1.18,1.17+s*.086,.14*s]],.093,c);
         O(-.59+s*.2,.095,.11*s,.218,.11,.209,c);
       }
-      K(-.55,0,.74,.64,1.84);K(.44,0,1.55,.51,1.42,0,.64);
+      K(-.55,0,.74,.64,1.84);
+      // The swinging child is below head height, above the walking probe.
+      K(.44,0,1.55,.51,1.42);
       break;
     }
     case 'straits-oculus':{
@@ -977,8 +1048,12 @@ export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},s
       break;
     }
     case 'straits-raffles':{
-      plinth(2.68,.33,2.54,stone);
-      B(0,.54,0,2.26,.32,2.18,ivory);
+      // Extend the level foundation below its lowest corner and seat the first course.
+      let foot=-.08;
+      for(const u of S)for(const v of S)foot=Math.min(foot,grade(u*1.34,v*1.27)-.02);
+      B(0,(.33+foot)/2,0,2.68,.33-foot,2.54,stone);
+      K(0,0,2.68,2.54,.33);
+      B(0,.51,0,2.26,.38,2.18,ivory);
       B(0,1.98,0,1.68,2.64,1.56,stone);
       B(0,2.19,.79,1.18,.81,.047,br);
       repeat(5,i=>B(0,2.45-i*.117,.818,.79+.14*cos(3*i),.021,.024,hi));

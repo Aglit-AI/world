@@ -1,7 +1,7 @@
 // map-ref: cal-evans-west. The roof well ends above F8, over enclosed
 // lower floors. Reuse the district's shell fit without mounting the rooms.
 import {coversJacobs,jacobsCutout} from '../../../districts/jacobsPlan.js';
-import {unionSite,unionYaw} from '../../../districts/sproulFootprints.js';
+import {unionSite,unionYaw,garageRamp} from '../../../districts/sproulFootprints.js';
 import {dining,unionDoor} from '../../../districts/mlkPlan.js';
 import {evansFaces} from '../../../districts/fittedHall.js';
 
@@ -37,6 +37,8 @@ const stanleyLength=Math.hypot(54,16.6);
 // are depth west from the Upper Sproul sill and lateral toward Bancroft.
 // Static paving and soil must respect the footprint before room streaming.
 const [mlkX,mlkZ]=unionSite(0,unionDoor),mc=Math.cos(unionYaw),ms=Math.sin(unionYaw);
+const [rampX,rampZ]=unionSite((garageRamp.west+garageRamp.east)/2,(garageRamp.north+garageRamp.south)/2);
+const rampW=(garageRamp.east-garageRamp.west)/2,rampD=(garageRamp.south-garageRamp.north)/2;
 const mlkMounted={value:0};
 export function trackMlkSlab(group){
   // Count mounted copies across handoff. Neither camera nor player floor
@@ -122,7 +124,20 @@ const clinic={x:0,z:0,nx:0,nz:0,half:0,depth:0};
 export function clinicSlab(x,z,nx,nz,half,depth){
   Object.assign(clinic,{x,z,nx,nz,half,depth});
 }
+// McCone's permanent structural deck (mcconeExterior.structure).
+// Project rim vertex 6 onto the 5–7 facade, then follow the taper
+// just inside both slab edges. Keep the plaza and ramp outside.
+const mcconeX=-155.190182,mcconeZ=-192.667110,mcconeLength=Math.hypot(26.8,8);
+function belowMccone(x,z){
+  const dx=x-mcconeX,dz=z-mcconeZ;
+  if(Math.abs(dx)>39||Math.abs(dz)>78)return false;
+  const west=(-26.8*dx+8*dz)/mcconeLength,north=(-8*dx-26.8*dz)/mcconeLength;
+  return north>=0&&north<=74.8&&west>=-16.84+.002*north&&west<=11.03;
+}
 export function belowFloor(x,z){
+  const ax=x-rampX,az=z-rampZ;
+  if(Math.abs(mc*ax-ms*az)<rampW&&Math.abs(ms*ax+mc*az)<rampD)return true;
+  if(belowMccone(x,z))return true;
   if(clinic.half&&Math.abs(x-clinic.x)<12&&Math.abs(z-clinic.z)<12){
     const a=x-clinic.x,b=z-clinic.z,d=-a*clinic.nx-b*clinic.nz;
     if(d>=0&&d<=clinic.depth&&Math.abs(a*clinic.nz-b*clinic.nx)<=clinic.half)return true;
@@ -162,6 +177,25 @@ export function belowFloor(x,z){
 
 // Cut both terrain meshes at the same boundaries as the planting mask.
 // Moving even a single survey corner would change the stair approach.
+// Birge survey edge 1. Only discard below a mounted slab, respecting
+// the northeast return and the open approach outside the north doors.
+const birgeMounted={value:0};
+export function trackBirgeSlab(group){
+  group.addEventListener('added',()=>{birgeMounted.value++});
+  group.addEventListener('removed',()=>{birgeMounted.value--});
+}
+function birgeCut(localXZ,shader){
+  if(!shader)return '';
+  shader.uniforms.uBirgeSlabs=birgeMounted;
+  shader.fragmentShader='uniform float uBirgeSlabs;\n'+shader.fragmentShader;
+  return `if(uBirgeSlabs>0.5){
+    vec2 deltaBirge=(${localXZ})-vec2(39.95,-29.5);
+    vec2 axisBirge=normalize(vec2(22.1,-6.2));
+    float xBirge=dot(deltaBirge,axisBirge);
+    float dBirge=dot(deltaBirge,vec2(-axisBirge.y,axisBirge.x));
+    if(xBirge>=-10.8 && xBirge<=24.6 && dBirge>=max(0.,(xBirge-11.48)*.047+.02) && dBirge<=29.8) discard;
+  }`;
+}
 export function floorCutout(localXZ,shader){
   if(shader){
     shader.uniforms.uMlkSlabs=mlkMounted;
@@ -185,7 +219,16 @@ export function floorCutout(localXZ,shader){
   // crosses both lower floors. Omit soil under the permanent plate only.
   // All door apertures are cut in district geometry, independent of this.
   return `{
+    vec2 coneDelta=(${localXZ})-vec2(${mcconeX},${mcconeZ});
+    vec2 coneAxis=normalize(vec2(-26.8,8.));
+    float coneWest=dot(coneDelta,coneAxis);
+    float coneNorth=dot(coneDelta,vec2(-coneAxis.y,coneAxis.x));
+    if(coneNorth>=0. && coneNorth<=74.8 && coneWest>=-16.84+.002*coneNorth && coneWest<=11.03) discard;
+    vec2 rampDelta=(${localXZ})-vec2(${rampX},${rampZ});
+    if(abs(dot(rampDelta,vec2(${mc},-${ms})))<${rampW.toFixed(4)} &&
+       abs(dot(rampDelta,vec2(${ms},${mc})))<${rampD.toFixed(4)}) discard;
     ${mlk}
+    ${birgeCut(localXZ,shader)}
     ${gymCut(localXZ,shader)}
     ${durantCut(localXZ,shader)}
     ${davisCut(localXZ,shader)}

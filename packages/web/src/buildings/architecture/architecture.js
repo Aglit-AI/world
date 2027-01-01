@@ -1,4 +1,4 @@
-import {stockForm,roofChoice} from '../../worlds/earth/regions/stockForms.js';
+import {stockForm,roofChoice,mappedFront} from '../../worlds/earth/regions/stockForms.js';
 import * as T from 'three';
 import {mixedRoof,campusAt,districtLook,finishFor,inferredFinish,roofTone,shadeTone} from './buildingRegions.js';
 import {preserved} from '../../worlds/earth/districts/handmade.js';
@@ -1261,7 +1261,7 @@ function blockFinish(b,look,seed,coords){
     look.coat=harmonize(local?tones.wall:base,c.wallTone);
     if(local){
       const reference=section?.finish;
-      const style=reference||localFit||frontagePattern(pattern,b,seed);
+      const style=reference||localFit||mappedFront(b,frontagePattern(pattern,b,seed),coords);
       if(localFit)look.coat=inferredFinish(localFit,seed,high,true).wall;
       look.districtStyle=style;
       look.frame=style.trim;

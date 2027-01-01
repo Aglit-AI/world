@@ -17,6 +17,13 @@ const bird=(names,size,...paint)=>register('Aves',names,'bird',size,paint);
 bird('Corvus brachyrhynchos|Corvus corone|Corvus macrorhynchos|Corvus caurinus|Corvus orru',1.8,'#1d2031','#25283a','#252835','#393952','#171722');
 bird('Spinus psaltria',.55,'#242d37','#787f48','#ffdc46','#222839','#947858');
 bird('Turdus migratorius',1.22,'#413f44','#776f68','#d36939','#645858','#ffbc55','#ece6d5');
+// Machu Picchu regional records (cell 27467). Local observations and
+// encounter habitat still decide which of these birds can actually appear.
+bird('Turdus chiguanco',1.19,'#474545','#504c49','#625c56','#423e3f','#f0ac40');
+bird('Turdus fuscater',1.34,'#292830','#383943','#484952','#302e37','#ff942a');
+bird('Turdus serranus',1.12,'#202332','#2d3042','#333745','#212434','#ffa930');
+bird('Thraupis episcopus',.76,'#9fbcc9','#6c9aac','#a6c9d4','#416f96','#393c44','#91b6ca','#96ddf1');
+bird('Thraupis palmarum',.78,'#999d74','#76846a','#a5aa85','#495052','#373739','#969b79','#abb089');
 bird('Turdus merula',1.15,'#2c2932','#343039','#332f32','#423944','#ffa939');
 bird('Erithacus rubecula',.86,'#a27852','#837454','#f48849','#695945','#322934','#ec813d');
 bird('Junco hyemalis',.93,'#3d4354','#6b605c','#f7eee2','#595969','#e6b091');

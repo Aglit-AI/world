@@ -871,18 +871,21 @@ function laneElevation(b,kit){
 
     }
     pane(id+'/upper',lo,hi,head,top-.06);
-    if(id==='retail-south'){
+    if(id!=='office'){
       const [x,,z]=p(a,0,0),normal=Math.atan2(dz,-dx);
-      const shop={x,z,normal,id:'sf-plentea',shopName:'Plentea',left:-a+.065,right:office.a-a-6.75,depth:19.6};
+      // Suite 100 is on Third north of the office entrance. Use the first
+      // existing bay beyond the setback (estimated from the mapped POIs).
+      // https://plenteaus.net/ · https://www.latlong.net/poi/plentea-339907
+      const tea=id==='retail-3';
+      const unit=id==='retail-south'?
+        {left:-a+.065,right:office.a-a-6.75,depth:19.6,corner:true,
+          tint:'#346259',display:0,street:'Third Street',shopName:'Third 1'}:
+        b.campusArt.units.get(id);
+      const shop={...unit,x,z,normal,half:width/2,unit:!tea,
+        id:tea?'sf-plentea':'sf-pierpoint-'+id,
+        shopName:tea?'Plentea':unit.shopName};
       b.doors.push(officePair(kit.parent,shop,sill,true));
-      kit.signs.push({name:shop.shopName,theme:{tint:'#31544c'},plaque:base+3.61,
-        front:{a:x,c:z,nx:dz,nz:-dx,l:3.6}});
-    }else if(id!=='office'){
-      const [x,,z]=p(a,0,0),normal=Math.atan2(dz,-dx);
-      const unit=b.campusArt.units.get(id);
-      const shop={...unit,x,z,normal,half:width/2,unit:true,id:'sf-pierpoint-'+id};
-      b.doors.push(officePair(kit.parent,shop,sill,true));
-      kit.signs.push({name:shop.shopName,theme:{tint:shop.tint},plaque:base+3.61,
+      kit.signs.push({name:shop.shopName,theme:{tint:tea?'#31544c':shop.tint},plaque:base+3.61,
         front:{a:x,c:z,nx:dz,nz:-dx,l:Math.min(3.2,shop.right-shop.left-.2)}});
     }
     if(id==='office'){
@@ -989,7 +992,10 @@ function thirdWall(b,kit){
       const y=lobby+k*step;
       // A return under each pane closes the space from the floor
       // edge to the outboard glass, including under the bronze blades.
-      if(kit.clearPanes)band(m,y-.085,.055,l,.16,.33,bronze);
+      if(kit.clearPanes){
+        band(m,y-.085,.055,l,.16,.33,bronze);
+        if(!front&&!west)band(m,y+.27,.19,l,.26,.18,dark);
+      }
       face(0,l,y,.14,bronze);
       for(let j=0;j<n;j++){
         const a=j*w,c=a+w;
@@ -1040,8 +1046,13 @@ function thirdWall(b,kit){
       }
     }
     // Projecting bronze blades, deep champagne corner posts and cornice.
-    if(west||front||south||lane)for(let j=1;j<n;j++){
-      if(south&&j*w<l-6)continue;
+    // The transparent curtain wall needs a frame even on the service
+    // elevations. Keep the deep projecting fins on the public faces.
+    for(let j=1;j<n;j++){
+      if((south&&j*w<l-6)||!(west||front||south||lane)){
+        if(kit.clearPanes)band(j*w,(top+lobby)/2,.19,.105,top-lobby,.21,dark);
+        continue;
+      }
       if(main&&(west||front)){
         const depth=j%3===0?.52:j%3===1?.35:.42;
         band(j*w,(top+lobby)/2,.13+depth/2,.115,top-lobby,depth,j%2?bronze:'#ce8450');
@@ -1765,6 +1776,8 @@ function towerWall(b,kit){
     const y=floor+k*step;
     band(m,y+.11,.16,l,.22,.5,iron);
     band(m,y+.235,.406,l,.055,.07,rim);
+    // Recessed spandrel on the two elevations without the Commons screens.
+    if(glazing&&!commons)band(m,y+.36,.075,l,.28,.16,iron);
     for(let j=0;j<n;j++){
       const a=j*w+.05,c=(j+1)*w-.05,f=1-(j+.5)/n;
       // Staggered projecting glass boxes on the two Commons elevations.

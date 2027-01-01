@@ -65,10 +65,11 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
   const y=ground(x,z);
   if(!existing&&!planted){
    if(near(trees,x,z,3.15)||!fits(x,z,radius+.1))return;
-   // Arbutus unedo candidate. Reuse the fitted Arbutus crown family
-   // without identifying a particular tree or cultivar in the Journal.
+   // Local strawberry tree records 407749621 and 400854934. Only
+   // label a fitted crown within the reported positional accuracy.
+   const strawberry=Math.hypot(x+96.48,z+92.31)<=4||Math.hypot(x+102.88,z+89.49)<=5;
    const [key]=inventoryTrees.get('Hybrid strawberry tree'),width=radius/crownRadius[key];
-   kit.put(key,x,y-.16,z,yaw,width,height/treeHeight[key],width,tint,undefined,false,true);
+   kit.put(key,x,y-.16,z,yaw,width,height/treeHeight[key],width,tint,strawberry?'Strawberry tree':undefined,false,true);
    trees.push([x,z,height]);
    shade.push({x,z,r:radius,s:.62});
   }
@@ -115,7 +116,10 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
  // Stagger low mounds beside the walk. Keep the soil visible below the
  // forks. Only accepted positions get a visible and climbable crown.
  // Visual estimates only. Juniperus horizontalis beside walk 238,
- // Camellia sasanqua along the taller return. Keep survey labels unset.
+ // The habit is a mesh choice only. Juniperus observation 100267613
+ // has a conflicting subfamily ID. Use the cypress family for this bed.
+ // Camellia sasanqua 329379587 and 194386873 overlap the long return.
+ // Positions below are in metres relative to the Campanile.
  const beds={juniper:[],sasanqua:[]};
  let serial=0;
  function bed(x,z,u,v,count,scale,habit='juniper'){
@@ -126,7 +130,10 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
    if(!clearBed(px,pz,r)||!open(px,pz,r+.09)||near(trees,px,pz,r+.32)||
      shrubs.some(([sx,sz,sr])=>(px-sx)**2+(pz-sz)**2<(.71*(sr+r))**2))continue;
    const low=habit==='juniper';
-   beds[habit].push({x:px,y:ground(px,pz),z:pz,rx:r,rz:r*.91,yaw:a,
+   const label=low?'Cypress-family groundcover':
+     Math.hypot(px+119.44,pz+77.37)<=4||Math.hypot(px+122.02,pz+75.86)<=5?
+     'Sasanqua camellia':'Clipped broadleaf shrub';
+   beds[habit].push({label,x:px,y:ground(px,pz),z:pz,rx:r,rz:r*.91,yaw:a,
     height:size*((low?.72:1.78)+.14*Math.sin(a)),
     color:low?['#62826f','#668268','#738e85','#52765f'][serial%4]:'#6c965f'});
    shrubs.push([px,pz,r]);
@@ -142,6 +149,7 @@ export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,
  bed(-119.4,-82.7,-117.05,-73.6,7,.84,'sasanqua');
  addClippedShrubs(city,beds.juniper,{kit,offset,habit:'juniper'});
  addClippedShrubs(city,beds.sasanqua,{kit,offset,habit:'sasanqua',bloom:month>=9||month===0});
+ doeFlowers(city,kit,ground,soil,shrubs,month);
  if(!limbs.length)return;
  const stems=new T.InstancedMesh(new T.CylinderGeometry(.63,1,1,8),
   new T.MeshStandardMaterial({color:0x894f36,roughness:.93}),limbs.length);
@@ -185,4 +193,111 @@ export function doeLeafLitter(data,soil,surface,colors,stride){
    surface[k]=first+Math.abs((x*14+z*6+x*z*4)%3);
   }
  }
+}
+
+// Doe and Memorial Glade. Centres are projected iNaturalist observations,
+// not exact stem positions. Fit small clusters only on accepted soil.
+// https://www.inaturalist.org/observations/{id} — see each row below.
+function doeFlowers(city,kit,ground,soil,shrubs,month){
+ const sites=[
+  [219597,-116,-91,'Lesser periwinkle',32,1.8],
+  [341786687,-137,-75,'Daffodil',11,1.2],
+  [318301816,-83,-85,'Rough cat’s-ear',7,.85],
+  [242775415,-99,-112,'Dandelion',5,.8]
+ ];
+ const rows=[],v=(...p)=>new T.Vector3(...p),up=v(0,1,0);
+ const at=(p,a,r,h)=>p.clone().add(v(Math.cos(a)*r,h,Math.sin(a)*r));
+ const matrix=new T.Matrix4(),q=new T.Quaternion();
+ // A folded blade, a tapering stalk and a fluted trumpet share one batch each.
+ const blades=[],stalks=[],cups=[];
+ function stem(p,end,w){
+  const dir=end.clone().sub(p),len=dir.length();
+  q.setFromUnitVectors(up,dir.normalize());
+  stalks.push([matrix.compose(p.clone().lerp(end,.5),q,v(w,len,w)).clone(),0x618343]);
+ }
+ function blade(p,end,w,color,roll=0){
+  const dir=end.clone().sub(p),len=dir.length();
+  q.setFromUnitVectors(up,dir.normalize()).multiply(new T.Quaternion().setFromAxisAngle(up,roll));
+  blades.push([matrix.compose(p,q,v(w,len,w)).clone(),color]);
+ }
+ function rays(p,count,r,w,color,tilt,phase=0){
+  for(let j=0;j<count;j++){
+   const a=phase+j*2*Math.PI/count;
+   blade(p,at(p,a,r,tilt+.002*Math.cos(3*a)),w,color,Math.PI/2-a);
+  }
+ }
+ for(const [id,x,z,label,count,radius] of sites){
+  let seed=id;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const used=[];
+  for(let i=0;i<count*6&&used.length<count;i++){
+   const a=rand()*6.283,r=Math.sqrt(rand())*radius,u=x+r*Math.cos(a),w=z+r*Math.sin(a);
+   if(!soil(u,w,.18)||shrubs.some(([sx,sz,sr])=>Math.hypot(sx-u,sz-w)<sr+.09)||
+      used.some(p=>Math.hypot(p.x-u,p.z-w)<.19))continue;
+   const p=v(u,ground(u,w),w),size=.8+.4*rand();
+   if(!Number.isFinite(p.y))continue;
+   used.push(p);
+   if(id===219597){
+    let b=p;
+    for(let k=1;k<=4;k++){
+     const tip=at(p,a,.045*k,.03+.014*k);
+     stem(b,tip,.002);
+     for(const side of [-1,1]){
+      const angle=a+side*1.19;
+      blade(tip,at(tip,angle,.05,.018),.019,k%2?0x447539:0x619849,Math.PI/2-angle);
+     }
+     b=tip;
+    }
+    if(month>=1&&month<=5&&rand()<.6){
+     const top=at(b,a,.006,.035);stem(b,top,.002);
+     rays(top,5,.023,.013,0x8973ee,.006,a);
+     rays(top,5,.006,.004,0xfff5d0,.008,a);
+    }
+   }else if(id===341786687){
+    if(month>4&&month<11){used.pop();break}
+    for(let k=0;k<6;k++)blade(p,at(p,a+k,.09,.23*size+rand()*.12),.011,0x659358,k);
+    if(month>=1&&month<=3){
+     const tip=at(p,a,.032,.42*size),face=at(tip,a,.05,.008);
+     stem(p,tip,.004);stem(tip,face,.004);
+     const normal=v(Math.cos(a),.28,Math.sin(a)).normalize(),across=v(-Math.sin(a),0,Math.cos(a));
+     const vertical=across.clone().cross(normal);
+     for(let k=0;k<6;k++){
+      const t=k*Math.PI/3;
+      const dir=across.clone().multiplyScalar(Math.cos(t)).addScaledVector(vertical,Math.sin(t));
+      const axis=dir.clone().cross(normal);
+      q.setFromRotationMatrix(new T.Matrix4().makeBasis(axis,dir,normal));
+      blades.push([matrix.compose(face,q,v(.019,.055,.018)).clone(),0xfff5bf]);
+     }
+     cups.push([matrix.compose(face.clone().addScaledVector(normal,.019),
+      q.setFromUnitVectors(up,normal),v(.021,.038,.021)).clone(),0xffc62d]);
+    }
+   }else{
+    const cat=id===318301816;
+    rays(at(p,a,0,.012),11,.13*size,.021,cat?0x668437:0x537d32,.036,a);
+    if(month<2||month>9)continue;
+    const fork=at(p,a,.017,(cat?.23:.08)*size);stem(p,fork,.0025);
+    for(let j=0;j<(cat?2:1);j++){
+     const head=at(fork,a+j*2.7,cat?.085:.012,.12*size+rand()*.07);stem(fork,head,.002);
+     rays(head,18,.024,.004,0xffd322,.009,a);
+     rays(head,13,.014,.004,0xffad13,.015,a+.2);
+    }
+   }
+  }
+  if(used.length)rows.push([id,label,used]);
+ }
+ if(!rows.length)return;
+ for(const [,label,points] of rows)for(const p of points)kit.lowPlant(p.x,p.y,p.z,label,'flower');
+ const bladeGeo=new T.BufferGeometry();
+ bladeGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-1,.52,0,0,.52,.26,1,.52,0,0,1,.12],3));
+ bladeGeo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);bladeGeo.computeVertexNormals();
+ function batch(name,geo,items){
+  const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide}),items.length);
+  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
+  mesh.name='Doe · '+name;mesh.receiveShadow=true;
+  mesh.userData={estimated:true,observations:rows.map(([id])=>id)};
+  city.add(mesh);
+ }
+ batch('folded leaves and petals',bladeGeo,blades);
+ if(stalks.length)batch('flower stems',new T.CylinderGeometry(.7,1,1,5,1,true),stalks);
+ if(cups.length)batch('daffodil trumpets',new T.CylinderGeometry(1,.52,1,12,1,true),cups);
 }
