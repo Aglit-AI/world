@@ -167,13 +167,26 @@ export function apply(data,frame,key,i,j){
     const d=.28+n*.5;
     B(W*.77,grade(W*.77,d),d,3.52,.06,.51,'#a5a196');
    }
+   // Low flowering border and deeper evergreen clumps by the raised stair.
+   // Species and the far end of each bed are inferred.
    for(let n=0;n<(raised?19:10);n++){
-    const s=raised?(n<6?.48+n*.21:W*.52+(n-6)*.33):W*.34+n*.2;
-    const d=1.7+(n*1.71)%3.6,g=grade(s,d),h=.36+.53*(1+Math.sin(n*4));
+    const s=raised?(n<6?.58+n*.19:W*.52+(n-6)*.31):W*.34+n*.2;
+    const d=1.7+(n*1.71)%3.6,g=grade(s,d);
+    const blossom=raised&&n>=6&&d>3.25;
+    const h=blossom?.43:raised&&n<6?1.12:.65+.22*Math.sin(n*4);
     B(s,g,d,.69,.09,.72,'#66503a');
-    for(let j=0;j<11;j++){
-     const a=j*2.4,x=s+.36*Math.cos(a),z=d+.33*Math.sin(a);
-     tri(p(x-.16,g,z),p(s+.21*Math.sin(a),g+h*(.8+j*.03),d),p(x+.17,g,z+.15),['#4c6234','#637b43','#81944b'][j%3]);
+    for(let j=0;j<3;j++){
+     const angle=n+j*2.094,x=s+.22*Math.cos(angle),z=d+.22*Math.sin(angle);
+     const top=g+h*(1-.13*j),radius=.36+.045*Math.sin(n+j);
+     const rim=(k,y,r)=>p(x+r*Math.cos(k*Math.PI/3),y,z+r*Math.sin(k*Math.PI/3));
+     for(let k=0;k<6;k++){
+      const a=rim(k,g+.41*h,radius),b=rim(k+1,g+.41*h,radius);
+      const c=rim(k,top-.07,radius*.61),e=rim(k+1,top-.07,radius*.61);
+      const leaf=['#58733c','#476535','#658449'][(k+j)%3];
+      tri(a,b,p(x,g,z),'#384e2b');
+      tri(a,c,b,leaf);tri(b,c,e,leaf);
+      tri(c,p(x,top,z),e,blossom&&k%3===j?'#cb76a0':'#80984f');
+     }
     }
    }
   }
