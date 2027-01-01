@@ -19,3 +19,6 @@ dist/
 .dev.vars.*
 .wrangler/
 !packages/web/tools/ship/ship.env.example
+
+# Keep the noncommercial Bell Mother demo out of game assets.
+bell-mother.m4a

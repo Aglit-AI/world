@@ -1,6 +1,6 @@
 # Music
 
-Dream World recordings (badlands, bell-mother, boss, fight, highlands, home, marsh and peak) and bell-mother.md live in ../worlds/dwamptopia/music/.
+Dream World recordings (badlands, boss, fight, highlands, home, marsh and peak) and bell-mother.md live in ../worlds/dwamptopia/music/.
 
 Only approved regional recordings and the paid fight and boss cues are routed.
 The title and unscored areas share Where the Ferns Open. The Bell Mother uses the game's own instruments.
@@ -16,7 +16,6 @@ The table records provenance. Archived files are kept intact and excluded from p
 | `peak.m4a` | World Halcyon Peak | Archived | Suno | 2026-12-22 |
 | `fight.m4a` | World Skirmish | Any fight outside a hunt or boss: fades in within about a second, stays about 3.5 s after the fight, then the place song continues where it stopped | Suno | 2026-12-22 |
 | `boss.m4a` | World Great Beast | Boss fights, and fights during a hunt | Suno | 2026-12-22 |
-| `bell-mother.m4a` | Die Glockenmutter | Archived | Suno, **free plan** | 2026-12-22 |
 
 Night uses the same recorded exploration music as daytime.
 
@@ -35,9 +34,10 @@ The next songs to make, what is weak in these ones, and the prompts are in `next
 
 ## What the terms allow
 
-**Exception: `bell-mother.m4a`** was made on the free plan, which allows non-commercial use only. Replace it with a take made on the
-paid plan before anything that earns money uses it.
+The free-plan Bell Mother recording is excluded from the repository and game
+packages. The fight uses the in-game instruments. Keep the original written
+brief in [bell-mother.md](../worlds/dwamptopia/music/bell-mother.md).
 
-The project owner made the other Suno songs on a paid Suno plan (confirmed by the owner on 2026-12-22), which allows commercial use of
+The project owner made the listed Suno songs on a paid Suno plan (confirmed by the owner on 2026-12-22), which allows commercial use of
 songs made while the plan is active. They may be part of the public repository, releases and store builds. Make new songs on the
 paid plan too, and note the date in the table above.
