@@ -88,12 +88,23 @@ export function apply(data,frame,key,i,j){
           }else for(let n=0;n<bays;n++){
             const s=-m+(n+.5)*L/bays,w=Math.min(L/bays*.54,north?2.35:1.56)
             if(entry&&!level&&Math.abs(s-door)<w/2+.78)continue
+            const stack=entry?m-1.1:m*.38
+            if(south&&face&&L>5&&Math.abs(s-stack)<w/2+.65){
+              const shifted=stack-1.37
+              if(shifted>-m+.65&&(!entry||Math.abs(shifted-door)>1.42))
+                windowAt(shifted,y,1.04,1.38)
+              continue
+            }
             windowAt(s,y,w,1.38)
           }
         }
         if(south&&face&&L>5){
           const s=entry?m-1.1:m*.38
           put(s,.29,low,1.05,top-low+1.35,.72,"#8e4936")
+          for(let row=0;row<(top-low+1.25)/.13;row++){
+            put(s,.656,low+row*.13,1.04,.014,.018,"#b57b60")
+            for(let col=0;col<3;col++)put(s-.43+col*.31+(row%2)*.15,.657,low+row*.13,.012,.13,.017,"#ac705a")
+          }
           for(let k=0;k<3;k++)put(s,.29,top+1.02+k*.12,1.21,.07,.82,"#673e32")
         }
         if(!entry)continue
@@ -131,7 +142,23 @@ export function apply(data,frame,key,i,j){
             put(door+side*.75,d,y+.84,.055,.055,path/10+.04,iron)
           }
         }
-        // Low mounded beds, distinct from the existing street trees.
+        // Overlapping rounded crowns, with the clipped taller pair at 1632.
+        function foliage(x,y,z,r,h,seed,tone){
+          const bands=[[.03,.42],[.32,.94],[.67,.89],[.91,.56],[1,.07]]
+          const vertex=(i,j)=>{
+            const [v,w]=bands[i],t=j*Math.PI/4+seed+i*.14
+            const radius=r*w*(1+.1*Math.sin(3*t+seed))
+            return [x+radius*Math.cos(t),y+h*v,z+radius*Math.sin(t)]
+          }
+          for(let i=0;i<4;i++)for(let j=0;j<8;j++){
+            const c=tone[Math.min(3,Math.floor((i+(j+seed)%3)*.67))]
+            const A=vertex(i,j),D=vertex(i+1,j+1)
+            tri(A,vertex(i,j+1),D,c,true)
+            tri(A,D,vertex(i+1,j),c,true)
+          }
+        }
+        const deep=["#304527","#415c30","#526d39","#718345"]
+        const lime=["#475c22","#617831","#7e9237","#9daa4a"]
         for(const f of street){
           const count=Math.floor(f.L/.83)
           for(let k=0;k<count;k++){
@@ -139,15 +166,55 @@ export function apply(data,frame,key,i,j){
             if(f===front&&Math.abs(s-door)<1.13)continue
             const [x,z]=f.at(s,1.04),g=ground(x,z),r=.38+.08*Math.sin(k*2),h=.5+.32*(k%3)
             box(x,g,z,.86,.09,1.56,Math.atan2(-f.b,f.a),"#735341")
-            for(let l=0;l<2;l++){
-              const ring=t=>[x+r*Math.cos(t)+l*.1,g+.09+l*h*.33,z+r*Math.sin(t)]
-              for(let q=0;q<8;q++)tri(ring(q*Math.PI/4),ring((q+1)*Math.PI/4),[x,g+h*(.74+l*.26),z],["#506534","#68783a","#3f5831"][(q+l+k)%3],true)
-            }
+            foliage(x,g,z,r*1.14,north?h*1.3:h*.68,k,deep)
+            const [u,v]=f.at(s+.17,1.58)
+            foliage(u,ground(u,v),v,.28,.32+.13*(k%2),k+2,k%3?deep:lime)
           }
         }
         if(flat)for(const side of [-1,1])for(let k=0;k<5;k++){
           const s=door+side*1.21,d=.55+k*.56
-          put(s,d,ground(...at(s,d)),.81,.86,.61,k%2?"#64772d":"#697e32")
+          const [x,z]=at(s,d),y=ground(x,z)
+          put(s,d,y,.76,.68,.6,"#536a2a")
+          foliage(x,y+.38,z,.46,.53,k,lime)
+        }
+        if(flat){
+          for(const s of [-m+.58,-.56,m-.46]){
+            const [x,z]=at(s,1.54)
+            foliage(x,ground(x,z),z,.66,2.02,2,s>1?deep:lime)
+          }
+          for(const side of [-1,1]){
+            put(door+side*.8,.17,sill,.14,2.62,.21,wall)
+            put(door+side*.8,.19,sill+2.44,.35,.14,.36,cream)
+            put(door+side*.8,.2,sill+2.6,.15,.39,.15,cream)
+          }
+          put(door,.17,sill+2.56,2.04,.1,.33,cream)
+          put(-1.06,.22,sill+3.2,3.6,.14,.44,cream)
+        }
+        if(north||south){
+          // Inferred branching under the evergreen at 1622 and pruned shrub at 1640.
+          const S=north?-m+.95:-m+1.5,D=north?2.28:1.62
+          const [x,z]=at(S,D),g=ground(x,z),scale=north?1:.43
+          function limb(a,b,r,t){
+            const ring=(p,w,k)=>[x+scale*(p[0]+w*Math.cos(k)),g+p[1]*scale,z+scale*(p[2]+w*Math.sin(k))]
+            for(let j=0;j<6;j++){
+              const u=j*Math.PI/3,v=u+Math.PI/3
+              const A=ring(a,r,u),B=ring(b,t,v)
+              tri(A,ring(a,r,v),B,"#624838",true)
+              tri(A,B,ring(b,t,u),"#503a31",true)
+            }
+          }
+          limb([0,-.18,0],[0,.46,0],.42,.24)
+          limb([0,.46,0],[0,3.9,.25],.24,.11)
+          for(let j=0;j<9;j++){
+            const t=j*2.4,r=1.32+.48*Math.cos(j*3),y=1.08+j*.31
+            const end=[r*.63*Math.cos(t),y+1.38,r*Math.sin(t)]
+            limb([0,y,(y-.46)*.07],end,.14,.047)
+            for(let k=-1;k<=1;k++){
+              const tip=[end[0]+k*.43,end[1]+.64,end[2]+.42*Math.cos(t+k)]
+              limb(end,tip,.052,.013)
+              foliage(x+tip[0]*scale,g+(tip[1]-.54)*scale,z+tip[2]*scale,scale*(1+.18*k),scale*(1.36+.25*k),j+k+1,deep)
+            }
+          }
         }
       }
     }
