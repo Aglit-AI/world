@@ -82,8 +82,8 @@ export function apply(data,frame,key,i,j){
           }
           put(gate,-1.2,floor-.24,width,.24,2.4,metal)
           for(const side of [-1,1])put(gate+side*(width+1.6)/4,-2.4,low,(width-1.6)/2,floor-low,.12,'#243039')
-          put(gate-.46,-2.31,base+.1,.045,2.45,.07,concrete)
-          put(gate+.46,-2.31,base+.1,.045,2.45,.07,concrete)
+          // Anchor the reveals to the back panels, clear of the walking gap.
+          for(const side of [-1,1])put(gate+side*.85,-2.32,low,.10,floor-low,.15,metal)
           if(long){
             const stair=-L/2+.95
             for(let k=0;k<10;k++){
