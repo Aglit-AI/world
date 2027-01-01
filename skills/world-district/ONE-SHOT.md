@@ -7,6 +7,8 @@ Group adjacent buildings. List footprint IDs, check claims once, skip conflicts.
 
 For tree or animal work, trace the visible model. Check bare branches, layered crowns and grounded roots at walking distance. Follow skills/world-animals/SKILL.md for faces, anatomy, motion and distance transitions.
 
+Follow skills/world-district/ROADS.md. Connect streets, freeway ramps and garage access across tiles. Preserve legal turns and separate overpasses. Drive changed links on Dev at race pace where appropriate. Show route proof or flag untested links.
+
 Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Complete visual todos immediately per reference screenshot (query and source URL), Dev baseline and matching changed view. Include proof.filePath AND inline Markdown image inside each todo completion. Separate chat images alone fail. Never invent proof.
 
 Browser failure? Read skills/world-browser-recovery/SKILL.md before retrying. Close owned tabs. If Chrome fails, computers are unreachable or claims incomplete, register saved work but never queue children.
@@ -29,9 +31,11 @@ Tier 0 — Build internal maps for each adjacent building from floor plans and p
 ```artist-hints
 research|Attach each sourced reference screenshot using proof.filePath.
 site|Avoid conflicts.
-shell|Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Show the first visible implementation change on Dev with image proof.
+shell|Follow skills/world-district/ROADS.md. Connect streets, freeway ramps and garage access across tiles. Preserve legal turns and separate overpasses. Drive changed links on Dev at race pace where appropriate. Show route proof or flag untested links.
+
+Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Show the first visible implementation change on Dev with image proof.
 rooms|Align openings and connect documented underground parking, basements and passages.
-finish|Connect streets.
+finish|Drive connected streets and freeway ramps across seams per skills/world-district/ROADS.md. Show route proof.
 map|Score maps.
 walk|Use ?dev=1. Verify street-to-garage routes both ways. Show lower-level proof.
 lore|Preserve characters.
