@@ -32,7 +32,7 @@ export function apply(data,frame,key,i,j){
 
   const west=W<10,H=west?6.65:8.98
   const wall=west?'#c9bea3':'#d8ac8f',trim=west?'#eee5ce':'#fff5e5'
-  const slate='#464650',iron='#423d39',glass='#536b76',wood='#86573e'
+  const slate='#464650',iron='#423d39',wood='#86573e'
   // Split perimeter at the real recesses. Door coordinates run along each wall.
   const walls=west?[
    [0,0,W,0],[W,0,W,-5.4,2.6],[W,-5.4,W+.8,-5.4],
@@ -57,7 +57,7 @@ export function apply(data,frame,key,i,j){
      (e.door==null||Math.abs(t-e.door)>.79)
    })
   }
-  function draw(build,{box,tri,ground}){
+  function draw(build,{box,tri,ground,glassSheet}){
    const Y=build.base
    const grade=(x,z)=>ground(...at(x,z))-Y
    function P(x,y,z){const [u,v]=at(x,z);return [u,Y+y,v]}
@@ -68,19 +68,21 @@ export function apply(data,frame,key,i,j){
     function panel(t,y,l,h,col,out=0,d=.18){
      if(l>.001)box(...P(x+a*t-b*out,y,z+b*t+a*out),l,h,d,yaw-Math.atan2(b,a),col)
     }
+    const cuts=[]
     function pane(t,y,l,h,count){
-     panel(t,y,l+.16,h+.18,trim,.11,.08)
-     panel(t,y,l,h,glass,.16,.042)
-     for(let k=1;k<count;k++)panel(t-l/2+k*l/count,y,.052,h,trim,.2,.045)
-     panel(t,y+.18*h,l,.055,trim,.2,.04)
-     panel(t,y-h/2-.1,l+.26,.09,trim,.18,.26)
+     const left=t-l/2,right=t+l/2,sill=y-h/2,head=y+h/2
+     cuts.push([left,right,sill,head])
+     const corner=u=>P(x+a*u+b*.025,sill,z+b*u-a*.025)
+     glassSheet(corner(left),corner(right),h)
+     for(const u of [left-.035,right+.035])panel(u,y,.07,h+.14,trim,.045,.16)
+     for(const v of [sill-.035,head+.035])panel(t,v,l,.07,trim,.045,.16)
+     for(let k=1;k<count;k++)panel(left+k*l/count,y,.045,h,trim,.012,.08)
+     panel(t,y+.18*h,l,.045,trim,.012,.08)
+     panel(t,sill-.1,l+.26,.09,trim,.105,.26)
     }
     if(west&&n===1)panel(4.68,4.17,1.17,2.2,wood,.13,.07)
-    if(door==null)panel(w/2,(H+low)/2,w,H-low,wall)
-    else{
-     panel((door-.81)/2,(H+low)/2,door-.81,H-low,wall)
-     panel((door+.81+w)/2,(H+low)/2,w-door-.81,H-low,wall)
-     panel(door,(H+2.38)/2,1.62,H-2.38,wall)
+    if(door!=null){
+     cuts.push([door-.81,door+.81,low,2.38])
      for(const k of [-1,1])panel(door+k*.82,1.17,.1,2.34,wood,.04,.36)
      panel(door,2.4,1.83,.16,wood,.1,.32)
     }
@@ -90,7 +92,11 @@ export function apply(data,frame,key,i,j){
     }else if(!west&&n<5){
      if(n===0){
       for(const y of [1.51,4.46,7.45]){
-       panel(1.52,y,2.95,2.91,trim,.11,.08)
+       // Pale vertical cladding stops at the reveal.
+       for(const side of [-1,1]){
+        panel(1.52+side*1.2975,y,.355,2.91,trim,.11,.06)
+        panel(1.52,y+side*1.065,2.24,.78,trim,.11,.06)
+       }
        pane(1.52,y,2.24,1.35,3)
       }
       pane(4.83,1.65,1.14,1.14,2)
@@ -115,11 +121,31 @@ export function apply(data,frame,key,i,j){
       if(door==null||Math.abs(t-door)>1.65)pane(t,1.7+f*(west?3.1:2.96),1.4,1.47,2)
      }
     }
+    // Each horizontal course fills only the spans outside the openings.
+    const levels=[...new Set([low,H,...cuts.flatMap(c=>c.slice(2))])].sort((u,v)=>u-v)
+    cuts.sort((u,v)=>u[0]-v[0])
+    for(let k=1;k<levels.length;k++){
+     const lo=levels[k-1],hi=levels[k],y=(lo+hi)/2
+     let start=0
+     for(const [l,r,bottom,top] of cuts){
+      if(y<=bottom||y>=top)continue
+      panel((start+l)/2,y,l-start,hi-lo,wall)
+      start=Math.max(start,r)
+     }
+     panel((start+w)/2,y,w-start,hi-lo,wall)
+    }
    }
+   // Thin slabs follow the stepped envelope. Keep the entry recess outdoors.
+   const plan=west?[[0,W,-5.4,0],[-.85,W+.8,-D,-5.4]]:
+    [[0,6.2,-D+1.25,0],[6.2,12.2,-D+1.25,-1.45],
+     [12.2,14,-D+1.25,-.88],[14,W,-D,-.88]]
+   for(const y of (west?[0,3.12,H]:[0,2.94,5.93,H]))
+    for(const [l,r,back,front] of plan)
+     B((l+r)/2,y-.075,(back+front)/2,r-l,.15,front-back,'#b9aa91')
    if(west){
     const m=W/2
     function gable(l,r,f,t,rise){
-     for(const z of [f,t])tri(P(l,H,z),P(r,H,z),P(m,H+rise,z),wall)
+     for(const z of (f===0?[t]:[f,t]))tri(P(l,H,z),P(r,H,z),P(m,H+rise,z),wall)
      for(const e of [l-.32,r+.32]){
       const A=P(e,H-.14,f+.39),C=P(m,H+rise,t-.34)
       face(A,P(m,H+rise,f+.39),C,P(e,H-.14,t-.34),slate)
@@ -128,8 +154,18 @@ export function apply(data,frame,key,i,j){
     }
     gable(0,W,0,-5.4,2.62)
     gable(-.85,W+.8,-5.4,-D,2.96)
-    B(m,7.57,.12,1.15,1.05,.1,glass)
-    for(const k of [-1,0,1])B(m+k*.53,7.57,.19,.06,1.08,.06,trim)
+    const left=m-.575,right=m+.575,sill=7.045,head=8.095
+    const shoulder=H+2.62*left/m
+    for(const x of [left,right]){
+     tri(P(x<m?0:W,H,0),P(x,H,0),P(x,shoulder,0),wall)
+     B(x,7.57,.035,.07,1.16,.16,trim)
+    }
+    tri(P(left,shoulder,0),P(right,shoulder,0),P(m,H+2.62,0),wall)
+    B(m,(H+sill)/2,0,1.15,sill-H,.18,wall)
+    B(m,(head+shoulder)/2,0,1.15,shoulder-head,.18,wall)
+    glassSheet(P(left,sill,-.025),P(right,sill,-.025),head-sill)
+    for(const y of [sill,head])B(m,y,.035,1.15,.07,.16,trim)
+    B(m,7.57,.01,.05,1.05,.08,trim)
     for(let k=0;k<17;k++){
      const z=.56-k*.29,y=.18*(k+1),x=W+1.91
      B(x,y-.08,z,1.06,.16,.3,wood)
