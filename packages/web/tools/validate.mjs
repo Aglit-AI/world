@@ -55,7 +55,7 @@ for (const person of fieldTeam) {
   const { id, field, name, east, south } = person;
   if (!id || !name || !Number.isFinite(east) || !Number.isFinite(south) ||
       D.NPCS[id] || visitors.has(id)) E('invalid field visitor ' + id);
-  const def = { id, routine: {}, talk: [{ when: null, dialogue: id }] };
+  const def = { ...person, routine: {}, talk: [{ when: null, dialogue: id }] };
   fieldTalk(def, field, offers);
   visitors.set(id, def);
 }
