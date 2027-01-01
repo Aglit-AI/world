@@ -35,8 +35,8 @@ export function apply(data,frame,key,i,j){
       return Math.abs(v)<.16&&u>-.1&&u<L+.1&&(n!==8||Math.abs(u-L/2)>.66)
     })
   }
-  function draw(B,{box,tri,ground}){
-    const plaster='#dedbd0',trim='#f4ead5',clay='#a25c46',glass='#465460',slate='#656467',wood='#896b54'
+  function draw(B,{box,tri,ground,glassSheet}){
+    const plaster='#dedbd0',trim='#f4ead5',clay='#a25c46',slate='#656467',wood='#896b54'
     const base=B.base,top=B.eave-1.45
     function part(w,s,d,y,l,h,t,c){
       if(h<=0||l<=0)return
@@ -47,40 +47,61 @@ export function apply(data,frame,key,i,j){
       const [x,z]=w.at(s,d)
       return [x,y,z]
     }
-    function pane(w,s,d,y,l,height){
-      part(w,s,d,y,l,height,.13,trim)
-      part(w,s,d+.06,y+.09,l-.15,height-.17,.065,glass)
-      part(w,s,d+.11,y-.02,l+.13,.09,.23,clay)
-      part(w,s,d+.1,y+.08,.046,height-.16,.05,trim)
-      part(w,s,d+.1,y+height*.76,l-.1,.045,.05,trim)
+    // Each storey is a sequence of solid piers and open spans. The same
+    // jamb coordinates define the cut, reveal, sash and clear sheet.
+    function span(w,left,right,d,bottom,ceiling,openings){
+      function solid(a,b,y,end){
+        part(w,(a+b)/2,d,y,b-a,end-y,.2,plaster)
+      }
+      let cursor=left
+      for(const [s,width,y,height,door] of openings){
+        const a=s-width/2,b=s+width/2,head=y+height
+        solid(cursor,a,bottom,ceiling)
+        solid(a,b,bottom,y)
+        solid(a,b,head,ceiling)
+        cursor=b
+        if(door)continue
+        for(const x of [a+.035,b-.035])part(w,x,d,y,.07,height,.19,trim)
+        for(const t of [y,head-.07])part(w,s,d,t,width,.07,.19,trim)
+        part(w,s,d+.07,y-.04,width+.08,.08,.23,clay)
+        part(w,s,d+.025,y+.07,.04,height-.14,.055,trim)
+        part(w,s,d+.025,y+height*.76,width-.14,.04,.055,trim)
+        glassSheet(point(w,a+.07,d-.025,y+.07),point(w,b-.07,d-.025,y+.07),height-.14)
+      }
+      solid(cursor,right,bottom,ceiling)
     }
-    const front=walls[8],m=front.L/2
+    const front=walls[8],m=front.L/2,upper=base+3.24
     walls.forEach((w,n)=>{
       const {L,at}=w,mid=L/2
       const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.3
       if(n===8){
-        for(const side of [-1,1]){
-          part(w,mid+side*(mid+.7)/2,0,low,mid-.7,top-low,.22,plaster)
-          part(w,mid+side*.7,-.13,base,.11,2.5,.48,trim)
-          pane(w,mid+side*1.16,.12,base+.62,.55,1.65)
-        }
-        part(w,mid,0,base+2.45,1.42,top-base-2.45,.22,plaster)
+        span(w,0,L,0,low,top,[
+          [mid-1.16,.55,base+.62,1.65],[mid,1.4,base,2.45,true],
+          [mid+1.16,.55,base+.62,1.65]
+        ])
+        for(const side of [-1,1])part(w,mid+side*.7,-.13,base,.11,2.5,.48,trim)
         part(w,mid,-.22,base+2.12,1.3,.3,.06,wood)
-      }else{
-        part(w,mid,0,low,L+.09,top-low,.2,plaster)
-        if(n===6){
-          for(let k=-1;k<=1;k++){
-            const s=mid+k*1.34,d=k?.32:.55
-            part(w,s,d/2,base,1.38,3.24,d,plaster)
-            pane(w,s,d+.04,base+.56,1.29,2.18)
-            part(w,s,d/2,base+3.18,1.42,.1,d+.31,clay)
-            pane(w,s,.12,base+3.88,k?.94:1.65,1.73)
-          }
-        }else if(L>2.6){
-          const count=Math.floor(L/2.55)
-          for(let k=0;k<count;k++)for(const y of [.77,3.97])
-            pane(w,(k+.5)*L/count,.12,base+y,1.28,1.57)
+      }else if(n===6){
+        // Project the whole lower bay envelope, including its floor and returns.
+        const left=mid-2.01,right=mid+2.01
+        span(w,0,left,0,low,upper,[])
+        span(w,right,L,0,low,upper,[])
+        for(const k of [-1,0,1]){
+          const s=mid+k*1.34,d=k?.32:.55
+          span(w,s-.67,s+.67,d,low,upper,[[s,1.22,base+.56,2.18]])
+          part(w,s,d/2,base-.11,1.34,.11,d,wood)
+          part(w,s,d/2,upper-.09,1.34,.1,d+.28,clay)
         }
+        for(const side of [-1,1]){
+          part(w,mid+side*2.01,.16,low,.1,upper-low,.34,plaster)
+          part(w,mid+side*.67,.435,low,.08,upper-low,.24,trim)
+        }
+        span(w,0,L,0,upper,top,[-1,0,1].map(k=>[mid+k*1.39,k?.91:1.65,base+3.88,1.73]))
+      }else{
+        const count=L>2.6?Math.floor(L/2.55):0
+        const row=y=>Array.from({length:count},(_,k)=>[(k+.5)*L/count,1.28,base+y,1.57])
+        span(w,-.045,L+.045,0,low,upper,row(.77))
+        span(w,-.045,L+.045,0,upper,top,row(3.97))
       }
       part(w,mid,0,top-.17,L+.36,.16,.51,trim)
       part(w,mid,.16,top-.08,L+.41,.1,.27,clay)
@@ -99,8 +120,11 @@ export function apply(data,frame,key,i,j){
           cross(a,b,q)>=0&&cross(b,c,q)>=0&&cross(c,a,q)>=0)
       })
       if(k<0)break
-      const roof=q=>[p[q][0],top,p[q][1]]
-      tri(roof(ix.at(k-1)),roof(ix[k]),roof(ix[(k+1)%ix.length]),'#e3e0d9',true)
+      const face=[ix.at(k-1),ix[k],ix[(k+1)%ix.length]]
+      for(const [y,color] of [[base,wood],[upper-.12,plaster],[upper,wood],[top-.11,plaster],[top,'#e3e0d9']]){
+        const [a,b,c]=face.map(q=>[p[q][0],y,p[q][1]])
+        tri(a,b,c,color,true)
+      }
       ix.splice(k,1)
     }
     function hip(w,l,depth,rise){
