@@ -20,6 +20,7 @@ import {waterContacts} from '../../ocean/life/contacts.js';
 import {swell} from '../../ocean/water/swell.js';
 import { slacklineSurface } from './slackline.js';
 import {developerMap,recordCost} from '../../../rendering/quality/index.js';
+import {inSurvey} from './surveyPlaces.js';
 import {reviewedSites} from './reviewed/sites.js';
 import {eastBearing as bridgeEastBearing} from './reviewed/bridgePlan.js';
 import {detailHistory} from './coverage.js';
@@ -987,8 +988,8 @@ async function build(coordinates){
       landing.mapTrip=true;
       landing.firstFollow=true;
       landing.chart??=Object.freeze({deadline:landing.until});
-      // A terrain correction may retire the foot placement early. Keep
-      // visual readiness tied to this trip until the neighborhood settles.
+      // Foot correction may retire early. Keep checking the landing cell
+      // independently until its support is stable across updates.
       mapScene={trip,deadline:landing.chart.deadline};
     }
     remember();
@@ -1720,14 +1721,35 @@ async function build(coordinates){
     // of block. The chart is released by main only after a successful draw.
     if(mapScene){
       const now=performance.now(),[u,v]=toLocal();
+      // Surveyed campus ground and colliders ship with the district.
+      // The surrounding terrain mesh can rebuild without moving this floor.
+      const surveyed=inSurvey(frame,u,v);
       if(mapScene.trip!==trip||now>=mapScene.deadline||!G.sys.mapTravelLocked)mapScene=null;
-      else if(landing?.waitUntil||u!==x||v!==z||!outer.landingReady(u,v)||
-              !reviewed.syncLanding()||!roads.sceneryReady(u,v,outer.revision)){
-        mapScene.readySince=null;
+      else if(u!==x||v!==z||!reviewed.syncLanding()){
+        mapScene.sample=null;
       }else{
-        // Give late geometry a chance to invalidate the first ready frame.
-        mapScene.readySince??=now;
-        if(now-mapScene.readySince>=250)mapScene=null;
+        const last=mapScene.sample,p=G.player,y=p.pos.y;
+        const floor=origin.y+ground(u,v,true);
+        // A published surface can support play while streets stream or
+        // another tile rebuilds. Never accept a guessed height or a wall.
+        const supported=p.grounded&&p.state==='ground'&&Math.abs(p.vel.y)<.1&&
+          Math.abs(y-floor)<.15&&!blocked(u,v)&&
+          (surveyed||Number.isFinite(outer.elevation(u,v)));
+        const ready=!landing?.waitUntil&&(surveyed?supported:
+          outer.landingReady(u,v)&&roads.landingReady(u,v,outer.revision));
+        const steady=last&&last.x===u&&last.z===v&&last.review===frame.reviewRevision&&
+          Math.abs(last.y-y)<.01&&Math.abs(last.floor-floor)<.01;
+        const since=steady&&supported&&last.supported?last.since:now;
+        if(steady&&ready&&last.ready&&(surveyed||last.rev===outer.revision)||
+           supported&&now-since>=450){
+          if(landing?.mapTrip){
+            landing.waitUntil=0;
+            landing.street=false;
+            nextSave=0;
+          }
+          mapScene=null;
+        }else mapScene.sample={x:u,z:v,y,floor,rev:outer.revision,review:frame.reviewRevision,
+          ready,supported,since};
       }
     }
     recordCost('campus',groundStart);
