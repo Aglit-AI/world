@@ -1,8 +1,104 @@
-# World
+<p align="center">
+  <a href="https://world.aglit.ai/"><img src="packages/web/assets/world-share.png" width="760" alt="A glowing blue Earth surrounded by golden constellations"></a>
+</p>
 
-Explore real cities, oceans and space, or enter Dwamptopia for the original island adventure. The browser client uses JavaScript modules and three.js directly.
+<h1 align="center">Aglit World</h1>
 
-## Where to work
+<p align="center">
+  Explore Earth, the ocean, space and the islands of Dwamptopia.<br>
+  Play solo or with friends in your browser.
+</p>
+
+<p align="center">
+  <strong><a href="https://world.aglit.ai/">Play now</a></strong> &nbsp; · &nbsp;
+  <a href="#first-trip">First trip</a> &nbsp; · &nbsp;
+  <a href="#controls">Controls</a> &nbsp; · &nbsp;
+  <a href="#run-locally">Run locally</a> &nbsp; · &nbsp;
+  <a href="#license">License</a>
+</p>
+
+
+## First trip
+
+Open the [game](https://world.aglit.ai/), press **M** for the map, and look for
+**UC Berkeley**. Head toward Sather Tower. Can you spot the bronze bust of
+Abraham Lincoln at the foot of the clock tower?
+
+World opens in public multiplayer. In **Settings**, choose **Play alone** for a
+solo trip or start a private party. Anyone with the party code can join.
+
+## Pick a destination
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Earth</h3>
+      <p>Follow a street through a real city. Look up at the rooflines, then turn down a side street to see how the neighborhood changes.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Ocean</h3>
+      <p>Leave the coast and dive. Watch the light change as you descend and look for green sea turtles over the seafloor.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Space</h3>
+      <p>Fly into orbit, pick a landing site, and step out to explore the terrain you saw from above.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Dream World</h3>
+      <p>Sail between the islands of Dwamptopia. Meet villagers, follow their quests, and hunt giant beasts with your party of heroes.</p>
+    </td>
+  </tr>
+</table>
+
+## Controls
+
+| Move and explore | Keyboard |
+| --- | --- |
+| Walk | `W` `A` `S` `D` |
+| Sprint or dash | `Shift` |
+| Jump, then glide | `Space`, then `Space` again in the air |
+| Open the map | `M` |
+
+<details>
+<summary><strong>Combat, quests and building</strong></summary>
+
+| Action | Input |
+| --- | --- |
+| Attack or charge | Click or hold the left mouse button |
+| Use a skill or ultimate | `E` or `Q` |
+| Lock on | `T` |
+| Switch heroes | `1` through `4` |
+| Character, bag or quests | `C`, `B` or `J` |
+| Quest travel or hunt book | `L` or `G` |
+| Build walls, floors, ramps or roofs | `U` |
+
+</details>
+
+## Run locally
+
+From the repository root, run either command below. Both start the same Python 3
+server. There is no install or build step.
+
+```sh
+npm start
+```
+
+Or run Python directly if you don’t have npm.
+
+```sh
+python3 packages/web/tools/serve.py 8080
+```
+
+Open [the local game](http://127.0.0.1:8080/). The browser loads three.js and
+three-vrm from `packages/web/assets/vendor/`.
+
+## Explore the code
+
+Start with the [web source map](packages/web/src/README.md) for the game loop,
+player controls and world systems. Run `npm run check` from the repository root
+to check game data, systems, hunts and modules.
 
 | Task | Start here |
 | --- | --- |
@@ -16,9 +112,10 @@ Explore real cities, oceans and space, or enter Dwamptopia for the original isla
 | Set versions, build, sign or upload apps | [Native release pipelines](packages/native) |
 | Find a design or workflow | [Guides](docs) and [agent instructions](AGENTS.md) |
 
-Run `npm start` at the repository root, then open http://127.0.0.1:8080/. Run `npm run check` for the game data, systems, hunts and module checks. Neither command requires an install step.
-
 World follows the browser’s preferred supported language. See [Localizing World](docs/LOCALIZATION.md) to add messages, translate game content and review coverage.
+
+<details>
+<summary><strong>Optional developer chat and local agent controls</strong></summary>
 
 ### Optional local developer chat
 
@@ -86,19 +183,19 @@ camera and location to Staging. Use it only for work the user requested. Do not
 chain requests automatically. Read the final answer with `get_chat_history`.
 No tool here sends to multiplayer chat.
 
-## Controls
+</details>
 
-| Action | Keys |
-| --- | --- |
-| Move, sprint or dash | `W` `A` `S` `D`, `Shift` |
-| Attack, charged attack | Left click, hold left click |
-| Skill, ultimate | `E`, `Q` |
-| Jump, glide | `Space`, `Space` again in the air |
-| Lock on, switch hero | `T`, `1` to `4` |
-| Map, character, bag, quests | `M`, `C`, `B`, `J` |
-| Quest travel, hunt book | `L`, `G` |
-| Quick building (walls, floors, ramps, roofs) | `U` |
+## License
+
+**Any use of Aglit-owned World data requires prior written permission**, including
+personal, research and commercial use. Email [support@aglit.ai](mailto:support@aglit.ai)
+with the data you need and how you plan to use it. Wait for written approval
+before proceeding. Third-party materials retain their own licenses.
+
+[Game terms](packages/web/src/legal/terms.html) · [Privacy policy](packages/web/src/legal/privacy.html)
 
 ## Credits
 
-The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See the [character guide](docs/CHARACTERS.md#asset-provenance) for model licensing and `packages/web/assets/anime/CREDITS.txt` for the CC0 motion clips, older avatars, scenery and textures.
+The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See [model licenses](docs/CHARACTERS.md#asset-provenance) and [credits for animation, scenery and textures](packages/web/assets/anime/CREDITS.txt).
+
+Berkeley map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [map data terms](packages/web/src/legal/terms.html#no-scraping) for licensing details.
