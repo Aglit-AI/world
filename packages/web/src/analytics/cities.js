@@ -13,7 +13,7 @@ function save(k,on){
   try{if(on)localStorage.setItem(k,'yes');else localStorage.removeItem(k)}catch{}
 }
 let opted=allowed(key), current='', status='';
-// Only page views and faults use the browser tag. The Virtual stream
+// Only page views and faults use the browser tag. The World property
 // receives a game city through a dedicated same-origin request.
 const physical={};
 export function reportingStatus(){
@@ -151,6 +151,7 @@ function countVisible(){
 }
 if(available)document.addEventListener('visibilitychange',countVisible);
 function clearVisits(){
+  generation++;
   current='';clearTimeout(flushTimer);flushTimer=null;waiting.clear();
   session?.pending?.abort();session=null;visibleSince=elapsed=0;
 }
@@ -183,14 +184,26 @@ async function flushCities(){
   arm(owner.failures*2000);
 }
 if(available)window.addEventListener('pagehide',flushCities);
-function schedule(parts){
-  if(!reviewed||!allowed(key)||!parts.gameLocation)return false;
+// Only explicit map requests call this. Resolve an unnamed pin from that
+// trip's own lookup, never the next unrelated location sample.
+let generation=0;
+export function chooseTeleport(parts){
+  if(!reviewed||!opted||!allowed(key)||document.hidden)return;
+  const epoch=generation;
+  function record(destination){
+    if(epoch!==generation||!opted||document.hidden)return;
+    return schedule(destination,'teleport');
+  }
+  if(!record(parts))return record;
+}
+function schedule(parts,kind='visit'){
+  if(!reviewed||!allowed(key)||sequence>=256||!parts?.gameLocation)return false;
   const {city,country,regionId}=parts.gameLocation;
   const now=Date.now();
   session??={id:crypto.getRandomValues(new Uint32Array(1))[0],start:Math.floor(now/1000),failures:0};
   countVisible();
   const engagement=Math.floor(elapsed);elapsed=0;
-  waiting.add({at:now,engagement,city,country,regionId,label:parts.cityLabel,visit:++sequence});
+  waiting.add({kind,at:now,engagement,city,country,regionId,label:parts.cityLabel,visit:++sequence});
   arm(0);
   return true;
 }
@@ -216,7 +229,7 @@ if(available)window.addEventListener('storage',e=>{
 // Count returning visitors at startup, before entering the game.
 if(needsPage())send();
 export function visit(parts){
-  if(!opted||document.hidden||sequence>=128)return;
+  if(!opted||document.hidden||sequence>=256)return;
   // Missing geocoder data is not a departure. Count A → B → A three
   // times, but repeated frames and brief lookup gaps in A only once.
   const city=parts?.cityLabel;

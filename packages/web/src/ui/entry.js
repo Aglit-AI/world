@@ -88,7 +88,7 @@ function promptPlayer(stats){
     policy('privacy',t('entry.policy','Privacy Policy'));
 
     const available=stats?.available&&window.top===window;
-    const analytics=check(t('entry.analytics','Allow Google Analytics cookies to measure site visits and in-game city visits, including your starting city, with no minimum stay (optional)'));
+    const analytics=check(t('entry.analytics','Allow Google Analytics cookies to measure site visits and in-game city visits and teleport choices, including your starting city, with no minimum stay (optional)'));
     analytics.disabled=!available&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
     if(available){
       const visits=stats.sharingVisits(), cities=stats.sharing();

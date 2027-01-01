@@ -861,6 +861,7 @@ async function build(coordinates){
     const text=travelWait();
     if(text)return emit('toast',{text,kind:'warn'});
     const request={name:args[2],region:args[5]};
+    if(fromMap)args[10]=cityStats.chooseTeleport?.(request.region);
     const finish=()=>request.finish?.();
     const arrive=()=>{
       try{
@@ -887,7 +888,7 @@ async function build(coordinates){
       traveled();
     }));
   }
-  function mapTravel(fromMap,lat,lon,name,exact,yaw,region,entry,view,mall,banner){
+  function mapTravel(fromMap,lat,lon,name,exact,yaw,region,entry,view,mall,banner,onCity){
     G.sys.space?.close();
     // A free pin keeps swimmers in their current layer. Named sites and
     // bottom walkers retain their authored or seabed arrival.
@@ -899,7 +900,7 @@ async function build(coordinates){
       yaw=G.cam.yaw;
       view={pitch:G.cam.pitch};
     }
-    go(lat,lon,name,exact,yaw,region,entry,view,mall,banner,fromMap);
+    go(lat,lon,name,exact,yaw,region,entry,view,mall,banner,fromMap,onCity);
     if(landing&&!landing.mall&&!landing.art){
       const activity=view?.excursion;
       landing.oceanArrival=activity==='reef'?{helmet:true}:activity?false:depth>0?{depth}:true;
@@ -919,7 +920,7 @@ async function build(coordinates){
     if(cancel||!here)overview=null;
     return !!overview;
   }
-  function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall,banner,fromMap=false){
+  function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall,banner,fromMap=false,onCity){
     overview=null;
     leaveSea();
     leaveMall();
@@ -996,7 +997,7 @@ async function build(coordinates){
       ? {kind:'district',name:region.musicDistrict,city:region[0],lat,lon} : null;
     // Prime the destination locality before the globe paints. Known regions
     // resolve synchronously, dropped pins use the existing reverse lookup.
-    visits.announce(landmark||name,a,b,region,true,landmark?undefined:banner);
+    visits.announce(landmark||name,a,b,region,true,landmark?undefined:banner,onCity);
     if(!view?.resume)emit('area:departed',{id:'Earth',lat,lon,name,fromMap,region});
     // Only explicit map travel changes position. Museum results are
     // pedestrian approaches. The physical door owns the rest of the visit.

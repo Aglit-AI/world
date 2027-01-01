@@ -2189,7 +2189,7 @@ const settingsRows = () => [
   ['voices', 'Character voices', 'bool'],
   ...(cityStats.available ? [
     ['shareVisits', 'Share visits to this site', 'bool'],
-    ['shareCities', 'Share cities visited in game', 'bool'],
+    ['shareCities', 'Share cities visited and teleport choices', 'bool'],
     ['shareErrors', 'Share crash and error reports', 'bool']
   ] : []),
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],

@@ -391,12 +391,28 @@ export function arrivals(frame,roads,list,points,show,feet){
     const area=subtitle(title,parts)||banner?.location;
     return [banner?.detail,area].filter(Boolean).join(' · ');
   }
-  function announce(name,x,z,known,travel=false,banner){
+  // A short lookup timeout can outlive the cover. Reuse existing samples,
+  // but only resolve a confirmed pin near its own landing on the same trip.
+  let unresolvedPin=null;
+  function reportArrival(parts,x,z){
+    if(G.mode!=='play')return;
+    const pin=unresolvedPin;
+    if(pin){
+      if(pin.ticket!==serial||Math.hypot(x-pin.x,z-pin.z)>25)unresolvedPin=null;
+      else if(parts?.gameLocation){
+        unresolvedPin=null;
+        pin.onCity(parts);
+      }
+    }
+    recordCityVisit(parts);
+  }
+  function announce(name,x,z,known,travel=false,banner,onCity){
     forgetExit();
     candidate=queued=null;
     travelling=travel;
     sampleUntil=0;
     const ticket=++serial;
+    unresolvedPin=onCity?{ticket,x,z,onCity}:null;
     request?.abort();request=null;refreshAfter=0;
     const now=performance.now();
     pending=current=active=last=ridgeActive=owned=null;
@@ -408,7 +424,7 @@ export function arrivals(frame,roads,list,points,show,feet){
       if(ticket!==serial)return;
       waiting=false;
       // Capture short arrivals even between regular position samples.
-      if(G.mode==='play')recordCityVisit(parts);
+      reportArrival(parts,x,z);
       const title=banner?.title||localTitle(name||parts[0],parts);
       if(!title){travelling=false;return}
       pending={name:title,subtitle:travelSubtitle(title,parts,banner),banner,awaitingArea:!banner?.siteId&&!parts.length,x,z,known,travel,until:performance.now()+2500};
@@ -522,7 +538,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     // independently without triggering another reverse lookup.
     if(!waiting&&now>=nextCitySample){
       nextCitySample=now+260;
-      recordCityVisit(regionAt(x,z));
+      reportArrival(regionAt(x,z),x,z);
     }
     const surveyed=inSurvey(frame,x,z);
     if(!overhead&&now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor&&
@@ -614,6 +630,7 @@ export function arrivals(frame,roads,list,points,show,feet){
       const ticket=serial;
       locality(x,z).then(parts=>{
         if(ticket!==serial||!parts.length)return;
+        reportArrival(parts,x,z);
         const place=pending||current;
         if(!place||(place.subtitle&&!place.awaitingArea)||Math.hypot(place.x-x,place.z-z)>250)return;
         place.awaitingArea=false;
@@ -719,6 +736,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     }
   }
   function reset(){
+    unresolvedPin=null;
     forgetExit();
     candidate=queued=null;travelling=false;
     serial++;request?.abort();request=null;waiting=false;

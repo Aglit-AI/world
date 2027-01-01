@@ -15,6 +15,8 @@ function start(target=id){
   // Only reachable after a valid report and a fresh, category-specific
   // cookie opt-in. No tag, page view or denied-storage ping before then.
   tag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'});
+  // Suppress automatic iframe views before initialization, including error-only sessions.
+  tag('set',{send_page_view:false,page_location:site+'/',page_title:'World',page_referrer:''});
   tag('js',new Date());
   configure(target);
   const script=document.createElement('script');
