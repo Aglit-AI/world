@@ -41,7 +41,7 @@ export function apply(data,frame,key,i,j){
     const fence=r+3.85
     function blockedAt(x,z){
       const [d,t]=local(x,z)
-      if(!north&&Math.abs(d-fence)<.14&&t>b&&t<e-.75&&Math.abs(t-gate)>.88)return true
+      if(!north&&Math.abs(d-fence)<.14&&t>b&&t<e-1.4&&Math.abs(t-gate)>.88)return true
       return edges.some(o=>{
         const u=(d-o.d)*o.p+(t-o.t)*o.q
         return u>-.09&&u<o.w+.09&&Math.abs((d-o.d)*o.q-(t-o.t)*o.p)<.15&&
@@ -84,7 +84,23 @@ export function apply(data,frame,key,i,j){
           const out=Math.sign(q)
           if(!north){
             windowBay(w/2,3.82,w*.60,1.62,5,out)
-            slab(w/2,5.63,w+.1,.22,wall,.52,out*.19)
+            // Corbelled belt, projecting balcony and divided upper lights.
+            slab(w/2,5.75,w+.1,.42,wall,.52,out*.19)
+            slab(w/2,5.99,w+.16,.08,trim,.57,out*.2)
+            slab(w/2,5.51,w+.2,.085,wood,.56,out*.2)
+            for(const u of [.28,w-.28]){
+              slab(u,5.36,.21,.28,trim,.36,out*.14)
+              slab(u,5.19,.135,.13,wood,.28,out*.12)
+              for(let k=0;k<3;k++)
+                slab(u,H-.25-k*.14,.16,.155,trim,.22,out*(.39-.09*k))
+            }
+            for(let m=0;m<10;m++)
+              slab(w*(.23+.06*m),4.44,.027,.37,trim,.045,out*.245)
+            for(const side of [-1,1]){
+              const u=w*(.5+side*.204)
+              for(const dx of [-.305,.305])slab(u+dx,H-1.54,.032,1.43,trim,.05,out*.25)
+              for(const y of [H-1.53,H-1.89])slab(u,y,1.22,.033,trim,.05,out*.25)
+            }
           }else windowBay(w/2-q*1.22,1.68,1.85,1.42,3,out)
           for(const side of [-1,1])windowBay(w*(.5+side*.204),H-1.54,1.22,1.45,2,out)
         }else if(w>2.5){
@@ -107,8 +123,20 @@ export function apply(data,frame,key,i,j){
         block(d,path,y-.024,.65,1.62,.094,'#b6afa1')
       }
       if(!north){
-        for(let t=b;t<e-.75;t+=.175)if(Math.abs(t-gate)>.88)
-          block(fence,t,grade(fence,t)+.78,.09,.17,1.6,wood)
+        const tones=['#664e41','#795d50','#705344','#856b5c','#6c5549']
+        for(let k=0;b+.09+k*.175<e-1.4;k++){
+          const t=b+.09+k*.175,y=grade(fence,t)
+          if(Math.abs(t-gate)<.94)continue
+          block(fence,t,y+.78,.095,.161,1.59+.025*Math.sin(k*2),tones[k%5])
+          if(k%9===0)block(fence+.06,t,y+.83,.13,.12,1.71,'#554337')
+          block(fence+.15,t,y+.085,.27,.173,.17,k%2?'#9e6249':'#ad7961')
+          if(k%3===0)block(fence+.14,t,y+.225,.27,.32,.17+.05*Math.cos(k),'#6e803d')
+        }
+        for(const [lo,hi] of [[b,gate-.9],[gate+.9,e-1.4]]){
+          if(hi<=lo)continue
+          const t=(lo+hi)/2
+          for(const y of [.25,1.45])block(fence-.065,t,grade(fence,t)+y,.075,hi-lo,.085,wood)
+        }
         for(let k=0;k<9;k++){
           const d=r+2.8-k*.31,t=e-.64,y=grade(d,t)
           block(d,t,y+.085*(k+1),.32,1.23,.17*(k+1),'#aaa59e')
