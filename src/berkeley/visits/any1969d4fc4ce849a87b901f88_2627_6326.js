@@ -43,8 +43,8 @@ export function apply(data,frame,key,i,j){
    if(!cottage&&Math.abs(s-drive)<.12)return true
    return d<.12&&Math.abs(s-door)>.82
   }
-  function draw(B,{box,tri,T,parent,ground}){
-   const wall=cottage?'#c6d6ae':'#4da9b5',cream='#f2eee0',glass='#405363',roof='#545462'
+  function draw(B,{box,tri,T,parent,ground,glassSheet}){
+   const wall=cottage?'#c6d6ae':'#4da9b5',cream='#f2eee0',roof='#545462'
    const H=cottage?7.8:height
    function slab(s,d,y,w,t,h,c){
     const [x,z]=world(s,d)
@@ -52,45 +52,71 @@ export function apply(data,frame,key,i,j){
    }
    const low=cottage?-r:drive
    for(const [l,u] of [[low,door-.9],[door+.9,r]])slab((l+u)/2,0,-.55,u-l,.18,3.15,wall)
-   slab(0,0,2.6,width,.2,H-2.6,wall)
    slab(0,L,2.6,width,.2,H-2.6,wall)
    slab((low+r)/2,L,-.55,r-low,.2,3.15,wall)
-   for(const s of cottage?[-r,r]:[-r,r,drive])
-    slab(s,L/2,-.55,.18,L,s===drive?3.15:H+.55,wall)
-   slab(0,L/2,2.55,width,L,.15,cream)
+   slab((low+r)/2,L/2,-.15,r-low,L,.15,cream)
+   if(!cottage)slab(drive,L/2,-.55,.18,L,3.15,wall)
+   function pane(s,d,u,v,y,h){
+    const [x,z]=world(s,d),[X,Z]=world(u,v)
+    glassSheet([x,B.base+y,z],[X,B.base+y,Z],h)
+   }
    for(const k of [-1,1]){
     slab(door+k*.9,.32,0,.12,.8,2.6,cream)
-    slab(door+k*.74,.64,0,.22,.08,2.5,glass)
+    const mid=door+k*.74
+    pane(mid-.11,.64,mid+.11,.64,.06,2.43)
+    for(const y of [0,2.49])slab(mid,.64,y,.22,.09,.06,cream)
+    slab(door+k*.625,.64,0,.035,.08,2.55,cream)
    }
-   function window(s,y,w,d=0){
-    slab(s,d-.14,y,w,.11,1.95,cream)
-    slab(s,d-.21,y+.09,w-.16,.06,1.77,glass)
-    slab(s,d-.26,y,.065,.06,1.9,cream)
-    slab(s,d-.23,y-.08,w+.18,.26,.1,cream)
+   // Run along the facade or along the side. Positive depth faces indoors.
+   function course(side,left,right,bottom,top,y,h,bays){
+    function block(l,u,b,t,color=wall,depth=0,thick=.2){
+     if(u<=l||t<=b)return
+     const mid=(l+u)/2
+     if(side)slab(side*(r-depth),mid,b,thick,u-l,t-b,color)
+     else slab(mid,depth,b,u-l,thick,t-b,color)
+     if(cottage&&!side&&color===wall){
+      for(let j=Math.ceil(b/.19);j*.19+.02<t;j++)
+       slab(mid,-.106,j*.19,u-l,.035,.02,'#97ae8c')
+     }
+    }
+    block(left,right,bottom,y)
+    block(left,right,y+h,top)
+    let last=left
+    for(const [s,w] of bays){
+     const l=s-w/2,u=s+w/2
+     block(last,l,y,y+h)
+     last=u
+     for(const a of [l,u-.07])block(a,a+.07,y,y+h,cream,0,.13)
+     for(const a of [y,y+h-.08])block(l+.07,u-.07,a,a+.08,cream,0,.13)
+     block(s-.026,s+.026,y+.08,y+h-.08,cream,-.035,.075)
+     block(l,u,y-.065,y,cream,-.14,.11)
+     if(side)pane(side*(r-.026),l+.07,side*(r-.026),u-.07,y+.08,h-.16)
+     else pane(l+.07,.026,u-.07,.026,y+.08,h-.16)
+    }
+    block(last,right,y,y+h)
    }
    function rail(s,d,y,w){
     slab(s,d,y+.95,w,.08,.08,cream)
     for(let n=0;n<=Math.ceil(w/.21);n++)slab(s-w/2+w*n/Math.ceil(w/.21),d,y,.035,.04,.98,cream)
    }
-   for(let n=0;n<(cottage?2:3);n++){
-    const y=3.05+n*3
-    for(const k of [-1,1])for(let d=2;d<L-1;d+=4.1){
-     slab(k*(r+.12),d,y,.1,1.55,1.7,cream)
-     slab(k*(r+.19),d,y+.1,.06,1.36,1.5,glass)
-    }
-    if(cottage){
-     for(const s of [-3.4,-2.1,-.8,3.65])window(s,y,1)
-     if(n)window(door,y,1.5)
-    }else{
-     for(const s of [2.1,3.75,-5.4,-3.8,-2.2,-.6])window(s,y,1.55)
-     for(const [s,w,t] of [[2.93,3.4,.53],[-3,6.5,1.25]]){
-      slab(s,-t/2,y-.35,w,t,.15,cream)
-      rail(s,-t,y-.2,w)
-     }
+   const sides=[]
+   for(let d=2;d<L-1;d+=4.1)sides.push([d,1.55])
+   for(const k of [-1,1])slab(k*r,L/2,-.55,.2,L,3.15,wall)
+   const floors=cottage?2:3
+   for(let n=0;n<floors;n++){
+    const y=3.05+n*3,bottom=2.6+n*3,top=n===floors-1?H:bottom+3
+    slab(0,L/2,bottom-.05,width,L,.15,cream)
+    for(const k of [-1,1])course(k,0,L,bottom,top,y,1.7,sides)
+    const bays=cottage?[[-3.4,1],[-2.1,1],[-.8,1],...(n?[[door,1.5]]:[]),[3.65,1]]:
+     [-5.4,-3.8,-2.2,-.6,2.1,3.75].map(s=>[s,1.55])
+    course(0,-r,r,bottom,top,y,1.95,bays)
+    if(!cottage)for(const [s,w,t] of [[2.93,3.4,.53],[-3,6.5,1.25]]){
+     slab(s,-t/2,y-.35,w,t,.15,cream)
+     rail(s,-t,y-.2,w)
     }
    }
    if(cottage){
-    for(let y=.2;y<H;y+=.19)slab(0,-.106,y,width,.035,.02,'#97ae8c')
+    slab(0,L/2,H-.12,width,L,.12,cream)
     slab(door,-.18,2.7,1.42,.15,2.2,'#628371')
     const end=door-1.2
     for(let n=0;n<5;n++){
