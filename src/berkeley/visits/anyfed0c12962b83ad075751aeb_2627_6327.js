@@ -24,22 +24,29 @@ export function apply(data,frame,key,i,j){
   if(installed(h)||h.doors?.length||[h.detailTier,h.coverageTier].some(t=>t!=null&&t!==4)||
    "part planOnly model profile draw edited reviewedShell surveyHeight colonnade mappedCanopy mappedPost entryId entry hidden lift tiered reconstruction plan owner claimed reserved protected campusArt".split(" ").some(k=>h[k]))continue
   const tall=id===43155322,small=id===43160730
-  // Rectangular runs follow the stepped court and the rear service wing.
-  const strips=tall?[[0,22,0],[22,24.5,9.1],[24.5,32,20.6],[32,36,17],[36,D,10]]:
-    small?[[0,D,0]]:[[0,14.6,0],[14.6,D,5.8]]
-  const faces=[[0,0,0,W],[W,0,1,D],[W,D,2,W-strips.at(-1)[2]]]
-  for(let k=0;k<strips.length;k++){
-   const [a,b,x]=strips[k],next=strips[k+1]?.[2]??x
-   faces.push([x,b,3,b-a])
-   if(next!==x)faces.push([x,b,next>x?0:2,Math.abs(next-x)])
+  // Clockwise metric runs. The north wing extends past the return of the court.
+  const rim=tall?[[0,0],[W,0],[W,D],[10.04,D],[10.04,36.08],[17,36.08],
+    [17,26.87],[20.64,26.87],[20.64,19.43],[9.13,19.43],[9.13,21.95],[0,21.95]]:
+    small?[[0,0],[W,0],[W,D],[0,D]]:[[0,0],[W,0],[W,D],[5.8,D],[5.8,14.6],[0,14.6]]
+  const faces=rim.map(([x,z],k)=>{
+   const [u,v]=rim[(k+1)%rim.length]
+   return [x,z,u>x?0:v>z?1:u<x?2:3,Math.hypot(u-x,v-z)]
+  })
+  // Use the same filled intervals for slab edges and walking collision.
+  const strips=[],rows=[...new Set(rim.map(p=>p[1]))].sort((a,b)=>a-b)
+  for(let k=1;k<rows.length;k++){
+   const lo=rows[k-1],hi=rows[k]
+   const cuts=faces.filter(([,z,q,d])=>q===1?z<=lo&&z+d>=hi-1e-6:q===3&&z>=hi&&z-d<=lo+1e-6)
+    .map(f=>f[0]).sort((a,b)=>a-b)
+   for(let n=0;n<cuts.length;n+=2)strips.push([lo,hi,cuts[n],cuts[n+1]])
   }
   const front=tall?1:0,N=tall?8:small?2:4,L=faces[front][3],pitch=L/N
   const entry=pitch*(tall?2.5:small?1.5:2.5),r=1.04
   function blockedAt(a,b){
    const [x,z]=local([a,b]),u=tall?z:x,v=tall?W-x:z
    if(v>=0&&v<1&&Math.abs(u-entry)<r)return false
-   if(!small&&!tall&&x<0&&x> -8.6&&z>=0&&z<.55)return x< -7.5
-   return x<=W&&strips.some(([lo,hi,left])=>z>=lo&&z<=hi&&x>=left)
+   if(!small&&!tall&&x<0&&x> -6.55&&z>=0&&z<.55)return x< -5.85
+   return strips.some(([lo,hi,left,right])=>z>=lo&&z<=hi&&x>=left&&x<=right)
   }
   replaceDefault(cell,h,{id:"bancroft-fulton/"+id,height:H,blockedAt,draw}).pitched=false
   if(tall&&Array.isArray(cell.trees))for(const z of [5,16,27,38,47]){
@@ -54,9 +61,9 @@ export function apply(data,frame,key,i,j){
     const [a,f]=world(x,z)
     box(a,Y+y,f,w,height,d,A,color)
    }
-   for(const [lo,hi,left] of strips){
-    block((W+left)/2,(lo+hi)/2,H-.16,W-left,hi-lo,.32,tall?"#68656a":"#d5d1c5")
-    block((W+left)/2,(lo+hi)/2,-.11,W-left,hi-lo,.19,stone)
+   for(const [lo,hi,left,right] of strips){
+    block((right+left)/2,(lo+hi)/2,H-.16,right-left,hi-lo,.32,tall?"#68656a":"#d5d1c5")
+    block((right+left)/2,(lo+hi)/2,-.11,right-left,hi-lo,.19,stone)
    }
    block(W*.68,7,H+.49,W*.26,4,.98,"#aeafb0")
    for(const [index,[x,z,q,len]] of faces.entries()){
@@ -118,9 +125,9 @@ export function apply(data,frame,key,i,j){
     }
    }
    if(!small&&!tall){
-    block(-4.3,.26,4.22,8.6,.52,1.13,"#aa3937")
-    block(-8.05,.26,1.76,1.1,.52,3.85,"#aa3937")
-    block(-3.75,7,-.1,7.5,14,.16,"#787675")
+    block(-3.275,.26,4.22,6.55,.52,1.13,"#aa3937")
+    block(-6.2,.26,1.76,.7,.52,3.85,"#aa3937")
+    block(-2.925,7,-.1,5.85,14,.16,"#787675")
    }
   }
  }
