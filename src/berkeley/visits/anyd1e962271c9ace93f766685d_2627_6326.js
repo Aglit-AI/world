@@ -42,8 +42,8 @@ export function apply(data,frame,key,i,j){
         (d>=D&&d<=L&&Math.abs(Math.abs(u)-rear)<.16)||
         (Math.abs(d-L)<.16&&Math.abs(u)<rear+.1)
     }
-    function draw(B,{box,tri,ground,T,parent}){
-      const base=B.base,wall=white?'#edeae2':'#818999',trim='#f2eddf',glass='#394a5c'
+    function draw(B,{box,tri,glassSheet,ground,T,parent}){
+      const base=B.base,wall=white?'#edeae2':'#818999',trim='#f2eddf'
       const roof=white?'#76514a':'#bba28c',e=height-2.28,stone='#bbb3a5'
       function block(d,u,y,l,t,b,k){
         const [x,z]=at(d,u)
@@ -55,64 +55,97 @@ export function apply(data,frame,key,i,j){
       function hip(x,X,r,y,H,k=roof){
         const a=[x,-r,y],b=[x,r,y],f=[X,r,y],g=[X,-r,y]
         const inset=Math.min((X-x)*.44,r),p=[x+inset,0,H],q=[X-inset,0,H]
-        face(a,b,p,k);face(b,f,q,k);face(b,q,p,k);face(f,g,q,k);face(g,a,p,k);face(g,p,q,k)
+        if(y===e){
+          // Cut the front hip back to the dormer cheeks, leaving clear attic depth.
+          const edge=(u,t)=>[x+inset*t,u,y+(H-y)*t]
+          const t=(.82-x)/inset
+          const l=edge(-1.44,t),r0=edge(1.44,t)
+          face(a,b,r0,k);face(a,r0,l,k)
+          for(const sign of [-1,1]){
+            const foot=sign<0?a:b,jamb=sign<0?l:r0
+            const end=edge(sign*1.44,1-1.44/r)
+            face(foot,jamb,end,k)
+            face(jamb,end,[.82,sign*1.44,e+1.47],wall)
+            face(end,[.82,sign*1.44,e+1.47],[end[0],sign*1.44,e+1.47],wall)
+            face(end,[end[0],sign*1.44,e+1.47],p,wall)
+          }
+        }else face(a,b,p,k)
+        face(b,f,q,k);face(b,q,p,k);face(f,g,q,k);face(g,a,p,k);face(g,p,q,k)
       }
-      // Foundation follows the downhill street edge. Keep the recessed opening clear.
       const low=Math.min(-.7,level(0,w)-.35,level(0,-w)-.35)
+      // Wall coordinates run along the facade. Each opening is shared by the
+      // wall strips, clear pane and frame, with the pane inside the reveal.
+      function facade(side,fixed,from,to,top,centres,span,front=false){
+        const pos=(a,y,out=0)=>side?[a,fixed+side*out,y]:[fixed+(front?-out:out),a,y]
+        function strip(a,b,y,Y,color=wall,out=0,depth=.22){
+          if(b-a<.0001||Y-y<.0001)return
+          const [d,u]=pos((a+b)/2,y,out)
+          block(d,u,y,side?b-a:depth,Y-y,side?depth:b-a,color)
+        }
+        const bays=centres.map(a=>[a-span/2,a+span/2])
+        for(const floor of [0,1]){
+          const bottom=floor?3.98:low,ceiling=floor?top:3.98
+          const sill=floor?Math.min(4.98,top-1.92):1.38,head=sill+1.62
+          let cursor=from
+          for(const [a,b] of bays){
+            const mid=(a+b)/2
+            if(front&&!floor&&mid*door>0){
+              strip(cursor,door-.82,bottom,ceiling)
+              strip(door-.82,door+.82,3,ceiling)
+              cursor=door+.82
+              continue
+            }
+            strip(cursor,a,bottom,ceiling)
+            strip(a,b,bottom,sill)
+            strip(a,b,head,ceiling)
+            cursor=b
+            glassSheet(point(pos(a,sill)),point(pos(b,sill)),head-sill)
+            for(const j of [a,b])strip(j-.046,j+.046,sill-.09,head+.09,trim,.075,.15)
+            strip(a-.14,b+.14,sill-.09,sill,trim,.13,.26)
+            strip(a-.09,b+.09,head,head+.09,trim,.085,.16)
+            const sash=front&&!white?'#354050':trim
+            strip(mid-.026,mid+.026,sill,head,sash,.042,.06)
+            strip(a,b,sill+.93,sill+.98,sash,.042,.06)
+            if(front&&white&&floor){
+              block(-.57,mid,head+.04,1.02,.13,span+.66,'#26242c')
+              block(-1.04,mid,head-.22,.09,.31,span+.66,'#292630')
+            }
+          }
+          strip(cursor,to,bottom,ceiling)
+        }
+      }
+      facade(0,0,-w,w,e,[-w*.54,w*.54],1.36,true)
+      facade(0,L,-rear,rear,e-.55,[-1.64,1.64],1.15)
       for(const sign of [-1,1]){
-        block(D/2,sign*w,low,D,e-low,.21,wall)
-        block((D+L)/2,sign*rear,low,L-D,e-.55-low,.2,wall)
+        facade(sign,sign*w,0,D,e,[D*.17,D*.49,D*.81],1.29)
+        facade(sign,sign*rear,D,L,e-.55,[(D+L)/2],1.02)
         block(D,sign*(rear+w)/2,low,.22,e-low,w-rear,wall)
-        const end=door+sign*.82
-        block(0,(end+sign*w)/2,low,.23,e-low,Math.abs(sign*w-end),wall)
-        block(.46,end,low,.95,3-low,.14,trim)
+        block(.46,door+sign*.82,low,.95,3-low,.14,trim)
         block(D/2,sign*(w+.12),e-.24,D+.66,.25,.34,trim)
       }
-      block(L,0,low,.21,e-.55-low,rear*2,wall)
       block(D,0,e-.55,.21,.55,rear*2,wall)
-      block(0,door,3,.24,e-3,1.66,wall)
       block(.49,door,2.86,1,.14,1.68,trim)
-      block(D/2,0,.38,D,.14,w*2,stone)
-      block((D+L)/2,0,.38,L-D,.14,rear*2,stone)
-      block(.98,door+.7,.52,.09,2.34,.21,'#594339')
-      block(.94,door+.69,1.42,.08,1,.15,glass)
+      for(const y of [.38,3.85,e-.14])block(D/2,0,y,D,.14,w*2,stone)
+      for(const y of [.38,3.85,e-.69])block((D+L)/2,0,y,L-D,.14,rear*2,stone)
+      // Fixed sidelight beside the existing clear passage.
+      for(const [y,h] of [[.52,.9],[2.42,.44]])block(.98,door+.7,y,.09,h,.21,'#594339')
+      for(const u of [.61,.79])block(.98,door+u,1.42,.09,1,.03,'#594339')
+      glassSheet(point([.98,door+.625,1.42]),point([.98,door+.775,1.42]),1)
       block(-.18,door,2.92,1,.16,2.18,trim)
       for(let n=0;n<2;n++)block(n?D:0,0,e-.24,.46,.26,2*w+.78,trim)
       hip(-.45,D+.45,w+.45,e,height)
       if(white)block((D+L)/2,0,e-.58,L-D+.35,.2,rear*2+.45,'#c2beb6')
       else hip(D-1,L+.3,rear+.28,e-.56,height-.64)
-      // Front dormer with a shallow pediment and divided lights.
-      block(2.24,0,e+.18,2.8,1.24,2.88,wall)
-      block(.77,0,e+.32,.14,.97,2.48,glass)
-      for(const u of [-1.22,-.48,.48,1.22])block(.68,u,e+.29,.08,1.06,.075,trim)
+      const foot=Math.min(.72,2.28*1.27/Math.min((D+.9)*.44,w+.45))
+      block(.82,0,e+foot-.04,.2,.76-foot,2.88,wall)
+      for(const sign of [-1,1])block(.82,sign*1.34,e+.72,.2,.75,.2,trim)
+      glassSheet(point([.82,-1.24,e+.72]),point([.82,1.24,e+.72]),.65)
+      for(const u of [-1.22,-.48,.48,1.22])block(.76,u,e+.72,.08,.65,.064,trim)
       block(.77,0,e+1.37,.48,.14,3.32,trim)
       face([.59,-1.64,e+1.5],[.59,1.64,e+1.5],[.59,0,e+1.92],trim)
       for(const a of [-1,1]){
         const p=[.56,1.68*a,e+1.48],q=[3.8,1.68*a,e+1.48],r=[3.8,0,e+1.94],t=[.56,0,e+1.94]
         face(p,q,r);face(p,r,t)
-      }
-      function windowAt(d,u,y,side,span){
-        const pane=(out,z,h,b,k,shift=0)=>side?
-          block(d+shift,u+side*out,z,b,h,.07,k):block(d+(d===0?-out:out),u+shift,z,.07,h,b,k)
-        pane(.14,y,1.82,span+.22,trim)
-        pane(.19,y+.1,1.62,span,glass)
-        pane(.235,y+.99,.065,span,trim)
-        pane(.235,y+.08,1.67,.06,trim)
-        pane(.25,y-.04,.11,span+.35,trim)
-        if(white&&d===0&&y>4){
-          block(-.57,u,y+1.76,1.02,.13,span+.66,'#26242c')
-          block(-1.04,u,y+1.5,.09,.31,span+.66,'#292630')
-        }
-      }
-      for(const y of [1.28,4.88])for(const sign of [-1,1]){
-        if(y>4||sign*door<0)windowAt(0,sign*w*.54,y,0,1.36)
-        windowAt(L,sign*1.64,y,0,1.15)
-        for(const k of [.17,.49,.81])windowAt(D*k,w*sign,y,sign,1.29)
-        windowAt((L+D)/2,rear*sign,y,sign,1.02)
-      }
-      for(let n=0;n<32;n++){
-        const y=.67+n*.208
-        if(y>3.12)block(-.12,0,y,.027,.023,w*2,white?'#cfcac1':'#717887')
       }
       const grade=level(-1.95,door)
       for(let n=0;n<5;n++){
