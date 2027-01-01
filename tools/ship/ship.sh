@@ -221,7 +221,7 @@ prepare_cdn() {
       packages+=("$scratch/previous/out")
     fi
   fi
-  node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "${packages[@]}"
+  WORLD_SHIP_SCRATCH_LINKS=1 node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "${packages[@]}"
   prefix=$(node -p "require(process.argv[1]).clientPrefix" "$scratch/client/out/server/hosted.json")
   [[ $prefix =~ ^/r/[0-9a-f]{24}$ ]] || fail "Bad client fingerprint."
   rm -rf -- "$scratch/client" "$scratch/previous"
