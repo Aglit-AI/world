@@ -1,9 +1,10 @@
-import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {premium,isPremium,petsFree,priceCents} from '#game/pets/catalog.js';
+import {price,balance,emptyLedger,observe,dayKey} from '#game/pet/agles.js';
+import {createHmac,timingSafeEqual} from 'node:crypto';
+import {premium,isPremium,priceCents} from '#game/pets/catalog.js';
 
 // The offline game host never needs a Stripe API key. A random purchase reference
 // connects a hosted Payment Link to a signed-in player without sending their name.
-export function petPurchases(db){
+export function petPurchases(db,tx){
   db.exec(`CREATE TABLE IF NOT EXISTS pet_orders(
     player TEXT NOT NULL REFERENCES player_names(player) ON DELETE CASCADE,
     pet TEXT NOT NULL, live INTEGER NOT NULL, reference TEXT UNIQUE NOT NULL,
@@ -17,19 +18,36 @@ export function petPurchases(db){
   CREATE TABLE IF NOT EXISTS pet_reversals(intent TEXT PRIMARY KEY) STRICT;`);
   const owned=db.prepare(`SELECT DISTINCT pet FROM pet_orders JOIN pet_receipts USING(reference)
     LEFT JOIN pet_reversals USING(intent) WHERE player=? AND live=? AND pet_reversals.intent IS NULL`);
-  const order=db.prepare('INSERT OR IGNORE INTO pet_orders VALUES (?,?,?,?)');
-  const lookup=db.prepare('SELECT reference FROM pet_orders WHERE player=? AND pet=? AND live=?');
   const paid=db.prepare(`INSERT OR IGNORE INTO pet_receipts SELECT ?,?,reference FROM pet_orders
     WHERE reference=? AND pet=? AND live=?`);
   // Dashboard links need not copy product metadata to the charge. Keep only
   // known pet refunds, or tagged ones delivered ahead of their checkout.
   const reverse=db.prepare(`INSERT OR IGNORE INTO pet_reversals SELECT ?
     WHERE ? OR EXISTS (SELECT 1 FROM pet_receipts WHERE intent=?)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS pet_agles(
+    player TEXT NOT NULL REFERENCES player_names(player) ON DELETE CASCADE,
+    live INTEGER NOT NULL, book TEXT NOT NULL, PRIMARY KEY(player,live)
+  ) STRICT`);
+  const read=db.prepare('SELECT book FROM pet_agles WHERE player=? AND live=?');
+  const save=db.prepare('INSERT OR REPLACE INTO pet_agles VALUES(?,?,?)');
+  const ledger=(player,live)=>JSON.parse(read.get(player,+live)?.book??'null')??emptyLedger();
+  const list=(player,live,book=ledger(player,live))=>
+    [...new Set([...owned.all(player,+live).map(row=>row.pet),...book.pets])];
   return {
-    list:(player,live)=>owned.all(player,+live).map(row=>row.pet),
-    order(player,id,live){
-      order.run(player,id,+live,randomBytes(24).toString('hex'));
-      return lookup.get(player,id,+live).reference;
+    list,
+    sync(player,live,events,pet){
+      return tx(()=>{
+        const book=ledger(player,live),today=dayKey();
+        let changed=false;
+        for(const event of events)if(observe(book,event,today))changed=true;
+        if(pet&&!list(player,live,book).includes(pet)&&balance(book,true)>=price){
+          book.spent+=price;
+          book.pets.push(pet);
+          changed=true;
+        }
+        if(changed)save.run(player,+live,JSON.stringify(book));
+        return {book,owned:list(player,live,book)};
+      });
     },
     pay:(session,id,live)=>paid.run(session.id,session.payment_intent,session.client_reference_id,id,+live),
     reverse:(intent,tagged)=>reverse.run(intent,+tagged,intent)
@@ -71,7 +89,7 @@ async function signed(req,secret){
 }
 export function petShop({store,accountOf,origin,live,env=process.env}){
   const config=settings(env,live),db=store.petPurchases;
-  const list=player=>petsFree?Object.keys(premium):player?db.list(player,live):[];
+  const list=player=>player?db.list(player,live):[];
   async function handle(req,res){
     const send=(code,obj={})=>{
       res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
@@ -99,19 +117,25 @@ export function petShop({store,accountOf,origin,live,env=process.env}){
     }
     const player=accountOf(req);
     if(!player)return send(401);
-    const owned=list(player);
+    if(!store.hasProfile(player))return send(403);
+    const owner=store.journeyOwner(player);
     if(req.method==='GET'&&req.url==='/pet-shop')
-      return send(200,{owned,available:!petsFree&&config?[...config.links.keys()]:[],owner:store.journeyOwner(player)});
+      return send(200,{owner,...db.sync(player,live,[])});
     if(req.method!=='POST'||req.headers.origin!==origin||
-      req.headers['x-journey-owner']!==store.journeyOwner(player))return send(403);
-    const pet=/^\/pet-shop\/checkout\/([a-z_]+)$/.exec(req.url)?.[1];
-    if(!isPremium(pet))return send(404);
-    if(owned.includes(pet))return send(409,{owned});
-    const link=config?.links.get(pet);
-    if(!link)return send(503);
-    const url=new URL(link.url);
-    url.searchParams.set('client_reference_id',db.order(player,pet,live));
-    return send(200,{url:url.href});
+       req.headers['x-journey-owner']!==owner)return send(403);
+    const pet=/^\/pet-shop\/agles\/([a-z_]+)$/.exec(req.url)?.[1];
+    if(req.url!=='/pet-shop/agles'&&!isPremium(pet))return send(404);
+    let size=0;
+    const chunks=[];
+    for await(const chunk of req){
+      if((size+=chunk.length)>16384)return send(413);
+      chunks.push(chunk);
+    }
+    let events;
+    try{events=JSON.parse(Buffer.concat(chunks).toString())}catch{return send(400)}
+    if(!Array.isArray(events)||events.length>400)return send(400);
+    if(!store.hasProfile(player)||store.journeyOwner(player)!==owner||accountOf(req)!==player)return send(403);
+    return send(200,{owner,...db.sync(player,live,events,pet)});
   }
   return {
     owns:(player,id)=>list(player).includes(id),

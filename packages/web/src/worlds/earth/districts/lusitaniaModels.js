@@ -22,8 +22,12 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
         frame(-3.5,-3.5,angle);
         grid(32,10,(u,v)=>[(.28+v*1.19)*cos(tau*u),1.5+(.28+v*1.19)*sin(tau*u),9*v],K);
         for(const v of [0,.33,.67,1])h(0,1.5,9*v,.28+1.19*v,.036,F);
-        for(const z of [1,7])b(0,.6,z,.18,1.2,.24,K);
-        contact(0,4.5,1.8,9,3);
+        for(const z of [1,7]){
+          const foot=grade(0,z)-.015;
+          b(0,(1.2+foot)/2,z,.18,1.2-foot,.24,K);
+        }
+        // Bound the taper at each metre's wide end, including the steel rim.
+        for(let i=0;i<9;i++)contact(0,i+.5,2*(.316+1.19*(i+1)/9),1,3);
       }
       break;
     }
@@ -242,7 +246,11 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       break;
     }
     case 'lusitania-wolf':{
-      d(0,0,0,.19,.81,S);post(0,0,.6,2.2);
+      // Keep the granite top level and bury the downhill rim.
+      let foot=0;
+      loop(40,t=>{foot=Math.min(foot,grade(.81*cos(t),.81*sin(t))-.01)});
+      d(0,0,foot,.19-foot,.81,S);
+      post(0,0,.81,.19);post(0,0,.6,2.2);
       l([0,.19,0],[0,1.76,0],.24,B,.32,9);
       for(const s of pair){
         l([s*.22,1.86,0],[s*.31,2.19,-.05],.133,D,.01,5);
@@ -290,7 +298,10 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
           b(0,y+.51+.4*s,0,1.02,.22,1.02,S);
           b(s*.4,y+.51,0,.22,.58,1.02,0x948e87);
         }
-        contact(0,0,1.02,1.02,y+1.02);
+        // Keep head contact under the rotated cube without extending its corners to ground.
+        if(!y)contact(0,0,1.02,1.02,1.02);
+        else if(store)store.add({x:x+offset.x,z:z+offset.z,hx:.51,hz:.51,c:cos(yaw+r),s:sin(yaw+r),
+          lo:offset.y+base+y,top:offset.y+base+y+1.02,kind:'thing',fixed:true,crossbar:true});
       }
       break;
     }
@@ -306,7 +317,8 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
         }
         l([s*.26,1.38,.07],[s*.038,1.68,.22],.094,B,.061);
       }
-      post(0,0,.58,2.23);
+      // Above the square plinth, the wrists span 1.30 m and the thumbs project forward.
+      contact(0,.065,1.304,.424,2.272,0,.86);
       break;
     }
     case 'lusitania-reminiscencia':{
@@ -325,7 +337,13 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       o(0,1.66,0,1.07,.29,.66,S);
       for(let i=-4;i<=4;i++)t([[i*.19,1.61,-.5],[i*.19,1.95-i*i*.009,0],[i*.19,1.56,.61]],.029,W);
       figure(1.86,W,[0,.81],[-.19,1.32],[[[-.36,.5],[-.46,.05]],[[.32,.41],[.39,.05]]],[[[-.52,1.08,.2],[-.44,.94,.43]],[[.32,1.04,.19],[.4,.9,.41]]],1.16);
-      l([-.74,3.01,.51],[.65,2.85,.47],.086,S);l([.64,2.85,.47],[.79,1.49,.41],.13,S);post(0,0,.88,3.7);
+      l([-.74,3.01,.51],[.65,2.85,.47],.086,S);l([.64,2.85,.47],[.79,1.49,.41],.13,S);
+      // Follow the oval net overhang while leaving the square plinth faces clear.
+      post(0,0,.66,3.795);
+      for(const side of pair){
+        post(side*.38,0,.58,1.95);
+        post(side*.65,0,.42,1.95);
+      }
       break;
     }
     case 'lusitania-grade':{
@@ -343,6 +361,10 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
         set(s*.54,0);slab(.61,2.4,.54,W);
         b(0,2.37,0,.65,.06,.57,S);
       }
+      // Seat both pillars on the sloping forecourt without tilting the band.
+      for(let i=0;i<vertices.length;i+=3){
+        if(vertices[i+1]<.01)vertices[i+1]=ground(x+vertices[i],z+vertices[i+2])-base-.01;
+      }
       set();b(0,1.3,0,1.79,.53,.63,F);
       for(let i=0;i<6;i++)for(const s of pair)b(s*.383,1.46-i*.066,.318,.68-.06*(i%3),.013,.012,S);
       contact(0,0,1.79,.63,1.57);
@@ -350,6 +372,10 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
     }
     case 'lusitania-memoria':{
       d(0,0,0,.2,1.29,S);
+      // Seat the lower rim on the sloped square while keeping the cap level.
+      for(let i=0;i<vertices.length;i+=3){
+        if(vertices[i+1]<.1)vertices[i+1]=Math.min(.19,ground(x+vertices[i],z+vertices[i+2])-base-.01);
+      }
       grid(40,14,(u,v)=>{
         const a=PI*v/2,q=1.14*cos(a),y=q*sin(tau*u),z=-1.14*sin(a);
         return [q*cos(tau*u),1+y*.82+z*.57,.39-y*.57+z*.82];
@@ -557,7 +583,7 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       break;
     }
     case 'lusitania-cauteleiro':{
-      figure(0,B,[0,.89],[0,1.41],[[[-.17,.43],[-.21,.055]],[[.16,.49,.19],[.21,.058,.2]]],[[[-.34,1.08,.14],[-.38,1.31,.39]],[[.31,1.12],[.15,.95,.31]]]);
+      figure(0,B,[0,.89],[0,1.41],[[[-.17,.43],[-.21,.055+grade(-.21,.061)]],[[.16,.49,.19],[.21,.055+grade(.21,.261),.2]]],[[[-.34,1.08,.14],[-.38,1.31,.39]],[[.31,1.12],[.15,.95,.31]]]);
       d(0,0,1.69,.086,.151,D,.094);o(0,1.7,.092,.158,.032,.13,B);
       b(0,1,.224,.48,.31,.071,D);
       for(let j=-3;j<=3;j++){
@@ -568,19 +594,35 @@ export function lusitania({id,x,z,work},ground,{box,quad,tri,parent},store,offse
       break;
     }
     case 'lusitania-calceteiro':{
-      slab(6,.045,5,W);
+      // Follow the sloping praça with the calçada and its inset boat.
+      grid(6,5,(u,v)=>[6*u-3,.045,2.5-5*v],W);
+      for(const sign of pair){
+        grid(6,1,(u,v)=>[6*u-3,.045-.08*v,sign*2.5],W);
+        grid(5,1,(u,v)=>[sign*3,.045-.08*v,5*u-2.5],W);
+      }
+      for(let i=-2.5;i<3;i++)for(let j=-2;j<=2;j++)
+        contact(i,j,1,1,.045+grade(i,j));
       for(let i=-12;i<=12;i++){
         const a=i*.18;
         for(let j=0;j<3;j++)b(a,.055,.78+j*.16-.005*i*i,.173,.015,.155,K);
         if(i%2===0)b(a,.056,1.64+.12*cos(i),.33,.016,.089,K,cos(i)*.4);
       }
       b(0,.06,-.18,.09,.02,2.14,K);face([[.11,.08,-1.27],[.11,.08,.42],[1.65,.08,.42]],K);
+      for(let i=0;i<vertices.length;i+=3)
+        vertices[i+1]+=ground(x+vertices[i],z+vertices[i+2])-base;
+      // Keep each bronze rigid, including its tools and contact.
+      let start=vertices.length;
       set(-1,-.24,.76);
+      const seated=grade(0,.17);
       figure(.05,B,[0,.36],[0,.77,.33],pair.map(s=>[[s*.23,.36,.41],[s*.22,.05,.17]]),[[[-.28,.51,.49],[-.12,.16,.68]],[[.36,.58,.51],[.27,.42,.68]]]);
-      l([.27,.47,.68],[.05,.29,.69],.026,D);b(.04,.29,.69,.18,.116,.118,D);post(0,.2,.51,1.16);
+      l([.27,.47,.68],[.05,.29,.69],.026,D);b(.04,.29,.69,.18,.116,.118,D);post(0,.2,.51,1.16+seated);
+      for(let i=start+1;i<vertices.length;i+=3)vertices[i]+=seated;
+      start=vertices.length;
       set(.72,-.54,-.66);
+      const standing=grade(0,0);
       figure(.05,D,[0,.89],[0,1.39,.2],pair.map(s=>[[s*.18,.44],[s*.28,.06]]),pair.map(s=>[[s*.31,1.06,.29],[0,1.05+s*.12,.5]]));
-      l([0,.21,.5],[0,1.4,.5],.037,B);d(0,.5,.09,.28,.15,B);d(0,.2,1.7,.078,.158,B);post(0,.18,.57,1.8);
+      l([0,.21,.5],[0,1.4,.5],.037,B);d(0,.5,.09,.28,.15,B);d(0,.2,1.7,.078,.158,B);post(0,.18,.57,1.8+standing);
+      for(let i=start+1;i<vertices.length;i+=3)vertices[i]+=standing;
       break;
     }
     case 'lusitania-onda':{

@@ -1,3 +1,4 @@
+import { validPlayerTag, bindTagInput, suggestTag, upperTag } from '../net/playerHandle.js';
 // Design the player's own appearance before entering the world.
 import { t, htmlText } from '../i18n.js';
 import { OrthographicCamera, Color } from 'three';
@@ -21,16 +22,18 @@ export const inspection = () => studio?.inspection;
 export const closeUp = () => studio?.closeUp;
 export const previewScale = () => (studio?.look?.stature || 100) / 100;
 const S = { id: null, fresh: true, last: null, checked: false, shown: false, pad: {}, cast: null };
-let box, identity, input, msg;
+let box, identity, input, tagInput, msg;
 export const previewHeight = () => HEROES[S.id]?.model.height;
 
 function build() {
   if (box || typeof document === 'undefined') return;
   const actions = document.querySelector('.title-actions'); if (!actions || !G.sys.ui) return;
   box = document.createElement('div'); box.className = 'tp';
-  box.innerHTML = '<div class="tp-name"><label for="tp-in">' + htmlText('title.name','Name') + '</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="' + htmlText('title.yourName','Your name') + '"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="' + htmlText('title.playerTag','Player tag') + '" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><div class="tp-msg" role="status"></div>';
+  box.innerHTML = '<div class="tp-name"><label for="tp-in">' + htmlText('title.name','Name') + '</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="' + htmlText('title.yourName','Your name') + '"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="' + htmlText('title.playerTag','Player tag') + '" value="TRAV" readonly autocomplete="off" spellcheck="false"></div><div class="tp-msg" role="status"></div>';
   actions.prepend(box);
   input = box.querySelector('#tp-in');
+  tagInput = box.querySelector('#tp-tag-input');
+  bindTagInput(tagInput);
   msg = box.querySelector('.tp-msg');
   identity = document.createElement('div');
   const nameField = box.querySelector('.tp-name');
@@ -47,13 +50,13 @@ function build() {
     return true;
   },tryOn);
   starter=createStarter(identity.closest('.L-title'));
-  input.addEventListener('input', () => { msg.textContent = ''; });
-  input.addEventListener('keydown', (e) => {
+  for (const field of [input, tagInput]) field.addEventListener('input', () => { msg.textContent = ''; });
+  for (const field of [input, tagInput]) field.addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
-    else if (e.code === 'Escape') { input.blur(); }
+    else if (e.code === 'Escape') { field.blur(); }
   });
   window.addEventListener('keydown', onKey, true);
-  // Only guest play uses the name field. Sign-in always uses the account profile.
+  // Guests and first-time players choose their name here.
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.title-btns [data-act]');
     if (!b || !visible() || !['enter','local'].includes(b.dataset.act)) return;
@@ -61,7 +64,7 @@ function build() {
     if (p) {
       e.preventDefault(); e.stopPropagation(); msg.textContent = p;
       const invalid = box.querySelector('.channel-pick input[aria-invalid="true"]');
-      (invalid || input).focus({ preventScroll: true });
+      (invalid || (account.registration && !validPlayerTag(tagInput.value) ? tagInput : input)).focus({ preventScroll: true });
     }
   }, true);
 }
@@ -81,8 +84,16 @@ function guestName() {
 function publicProblem() {
   if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return t('title.channel','Enter a valid secret code or choose a numbered channel.');
   if (account.state === 'in') return '';
-  const value = input.value.trim().normalize('NFKC');
-  return nameProblem(value) || (/^\p{L}[\p{L}\p{M}\p{N} _.'-]{0,15}$/u.test(value) ? '' : t('title.validName','Start with a letter and use up to 16 characters.'));
+  if (!/^[a-zA-Z0-9]{3,16}$/.test(input.value)) return t('title.validName','Use 3–16 letters (A–Z) or numbers.');
+  if (account.registration && !validPlayerTag(tagInput.value))
+    return t('title.validTag','Choose an allowed tag with 3–5 letters (A–Z) or numbers. TRAV is for guests.');
+  return nameProblem(input.value);
+}
+
+function profileFields() {
+  if (!input || !tagInput || tagInput.readOnly) return null;
+  msg.textContent = publicProblem();
+  return msg.textContent ? null : { main: input.value, tag: upperTag(tagInput.value) };
 }
 
 function prepareHero() {
@@ -193,6 +204,19 @@ export function update(dt, cast) {
     starter.draw(dt,G.three.scene,camera,{yaw},hero,show&&!studio.editing&&cast.length>0);
     if(meter?.timingArrivals)meter.castPet=performance.now()-started;
   }
+  const choosing = account.state === 'ready' && !!account.registration;
+  if (choosing === tagInput.readOnly) {
+    tagInput.readOnly = !choosing;
+    tagInput.value = choosing ? suggestTag() : 'TRAV';
+    if (choosing) {
+      try {
+        const pending = sessionStorage.getItem('world.pendingName');
+        if (pending && !nameProblem(pending)) input.value = pending;
+        sessionStorage.removeItem('world.pendingName');
+      } catch { /* Keep the local suggestion. */ }
+      tagInput.onfocus = () => tagInput.select();
+    }
+  }
   const hideName = account.state === 'in' || account.state === 'checking' || account.waiting;
   if (identity.hidden !== hideName) {
     identity.hidden = hideName;
@@ -223,19 +247,21 @@ export function chosen() {
 // Orthographic fitting mirror. Keep the selected world finish without drawing scenery.
 const sheet=new OrthographicCamera(-1,1,1,-1,.01,20), clear=new Color();
 function fittingView(renderer, renderPortrait){
-  if(!studio?.inspection || !S.shown || box?.style.display==='none')return false;
+  const boots=studio?.bootDetail;
+  if(!(boots||studio?.inspection) || !S.shown || box?.style.display==='none')return false;
   const h=S.cast?.find(m=>m.id===S.id)?.h;
-  if(!h?.skin?.humanMesh||!h.inspectPose||!h.root.visible)return false;
+  if(!h?.skin?.humanMesh||(!boots&&!h.inspectPose)||!h.root.visible)return false;
   const aspect=G.three.camera.aspect,wide=aspect>1.1&&(innerWidth>=850||innerHeight<=600);
   const hand=h.inspectPose==='hand',head=h.inspectPose==='head';
-  const tall=h.height*previewScale(),half=hand?Math.max(.218,.181/aspect):head?Math.max(wide?.307:.58,.265/aspect):Math.max(tall/(wide?Math.min(1.66,aspect*1.25):.63),tall*(studio.look?.build||100)/100*.59/aspect);
+  const tall=h.height*previewScale(),half=boots?Math.max((wide?.23:.48)*tall,.36/aspect):hand?Math.max(.218,.181/aspect):head?Math.max(wide?.307:.58,.265/aspect):Math.max(tall/(wide?Math.min(1.66,aspect*1.25):.63),tall*(studio.look?.build||100)/100*.59/aspect);
   const side=wide?Math.min(.48,Math.max(.33,440/innerWidth))*aspect*half:0,lift=wide?0:half*.54;
   sheet.left=side-aspect*half;sheet.right=side+aspect*half;
   sheet.bottom=-half-lift;sheet.top=half-lift;
   sheet.updateProjectionMatrix();
   sheet.position.copy(h.root.position);
   const yaw=h.root.rotation.y-studio.angle;
-  if(hand){
+  if(boots)sheet.position.y+=tall*.15;
+  else if(hand){
     h.root.updateWorldMatrix(true,true);
     const wrist=h.skin.bones.leftHand;
     wrist.localToWorld(sheet.position.set(.062,0,0));
@@ -248,7 +274,7 @@ function fittingView(renderer, renderPortrait){
   const alpha=renderer.getClearAlpha(), auto=renderer.autoClear;
   renderer.getClearColor(clear);
   try{
-    renderer.setClearColor(0x818181,1);
+    renderer.setClearColor(boots?0x93b3c1:0x818181,1);
     renderer.autoClear=true;
     h.root.updateWorldMatrix(true,true);
     if (!renderPortrait?.(h.root, sheet)) renderer.render(h.root, sheet);
@@ -260,4 +286,4 @@ function portraitGroup(){
   const h=S.cast.find(m=>m.id===S.id)?.h;
   return h?.titleSelected&&h.root.visible&&h.skin?.nativeHuman?h.skin.group:null;
 }
-G.sys.titlepick = { update, hide, chosen, fittingView, editing, portraitGroup, starterForGame };
+G.sys.titlepick = { profileFields, update, hide, chosen, fittingView, editing, portraitGroup, starterForGame };

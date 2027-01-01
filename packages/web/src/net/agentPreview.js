@@ -35,10 +35,16 @@ export function previewRequest(message, state) {
 }
 
 // One game frame only. Never hold up a request for a suspended renderer.
+const snapshots = new WeakMap();
 export async function requestSnapshot(state, signal) {
   if (!state || document.hidden || signal.aborted) return;
-  const valid = () => !document.hidden && !signal.aborted;
-  return takeView(state, valid, performance.now()+350, true);
+  // Sends waiting for the same render can share the next frame.
+  if (!snapshots.has(state)) {
+    const frame = takeView(state, () => !document.hidden, performance.now()+350, true);
+    snapshots.set(state, frame);
+    frame.finally(() => snapshots.delete(state));
+  }
+  return snapshots.get(state);
 }
 
 function takeView(state, valid, until, sending = false) {

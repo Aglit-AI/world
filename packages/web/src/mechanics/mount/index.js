@@ -1,3 +1,9 @@
+import {instruments} from '../../worlds/earth/districts/instruments.js';
+import {motor} from '../../worlds/earth/districts/motor.js';
+import {sfxOut} from '../../audio/audio.js';
+import {chassisMotion} from '../../worlds/earth/districts/impactFx.js';
+import {shortDistance} from '../../distance.js';
+import {transmission} from '../../worlds/earth/districts/driving.js';
 import {premium,isPremium} from '../../pets/catalog.js';
 import {ownsPet,refreshPets} from '../../pets/shop.js';
 import {outfit} from '../../pets/outfits.js';
@@ -238,6 +244,7 @@ function disposeVehicle(root){
   root.removeFromParent();
   root.traverse(part=>{
     if(!part.isMesh)return;
+    if(part.isInstancedMesh)part.dispose();
     part.geometry.dispose();
     if(Array.isArray(part.material))for(const mat of part.material)mat.dispose();
     else part.material.dispose();
@@ -257,9 +264,21 @@ function fadeVehicle(){
   const opacity=1-u*u*(3-2*u);
   for(const [mat,start] of retiring.userData.fade)mat.opacity=start*opacity;
 }
+let pendingCar=null;
+function carReady(){
+  const p=G.player;
+  return playing&&m&&G.mode==='play'&&!G.uiHold&&!G.sys.space&&!G.sys.real?.arrivalPending&&
+    canCycle()&&!inWater(G)&&!p.seat&&!p.action&&!p.climb?.on&&p.state!=='dead'&&
+    !G.combat.inCombat&&(!p.carryMul||p.carryMul===1)&&!G.sys.pet?.companion()?.s.held;
+}
 function rideVehicle(build,id='rocket') {
-  if(id==='car'&&!canCycle()){say(translate('mount.ground','Call your companion outside on dry land.'));return;}
-  if (!playing || !m || inWater(G) || noRideHere() || G.player.deck ||
+  if(id==='car'&&!carReady()){
+    pendingCar=build;
+    say(translate('drive.wait','Car requested. It will arrive when you’re free on dry ground. Tap Cancel in Equipment to stop.'));
+    return;
+  }
+  pendingCar=null;
+  if (!playing || !m || inWater(G) || (id!=='car'&&noRideHere()) || G.player.deck ||
       G.combat.inCombat || G.player.seat || G.player.action || (G.player.carryMul && G.player.carryMul!==1) ||
       G.sys.pet.companion()?.s.held) {
     say(translate('mount.ground','Call your companion outside on dry land.'));
@@ -285,16 +304,71 @@ function localBurn(dt){
   const thrust=ride.takingOff||G.intent.jumpHeld||Math.abs(G.intent.moveZ)>.05||Math.abs(G.intent.moveX)>.05;
   return thrust&&!p.grounded?enginePower(acceleration):0;
 }
+function dashboard(p){
+  const r=p.ride;
+  // The center overlay is reserved for races and lap timing.
+  if(!r.street&&!r.lap&&!(r.finish?.left>0)){
+    if(r.meter)r.meter.hidden=true;
+    return;
+  }
+  if(!r.meter){
+    instruments(r);
+    document.getElementById('ui-root')?.append(r.meter);
+  }
+  r.meter.hidden=G.mode!=='play';
+  const parts=[];
+  if(!r.street)r.raceDisplay?.(null);
+  if(r.street){
+    const l=r.street;
+    const check=translate('drive.check','Gate {index}/{total} · {distance}',{index:l.next+1,total:l.count,distance:shortDistance(l.distance)});
+    const go=translate('drive.go','Go!');
+    if(r.raceDisplay)r.raceDisplay(l,check,go);
+    else parts.push(l.time<0?Math.ceil(-l.time):l.time<.85?go:'P'+l.place+'/4 · '+l.time.toFixed(1)+' s',l.arrow+' '+check);
+  }else if(r.finish&&r.finish.left>0){
+    parts.push(translate('drive.finish','Finish · P{place}/4 · {time} s',r.finish));
+  }else if(r.lap){
+    const l=r.lap,goal=l.count&&l.gates[l.next]||l;
+    const distance=shortDistance(Math.hypot(goal.x-p.pos.x,goal.z-p.pos.z));
+    parts.push(translate('drive.lap','Lap {number} · {time} s',{number:l.count+1,time:l.elapsed.toFixed(1)}));
+    if(l.count)parts.push(translate('drive.best','Best {time} s',{time:l.best.toFixed(2)}));
+    parts.push(l.count&&l.next<l.gates.length?translate('drive.gate','Gate {number} · {distance}',{number:l.next+1,distance}):
+      translate('drive.line','Start · {distance}',{distance}));
+  }
+  const label=parts.join('   ·   ');
+  r.reading.style.display=label?'block':'none';
+  if(r.reading.textContent!==label)r.reading.textContent=label;
+}
 function positionVehicle(dt=0,yaw=G.cam.yaw+Math.PI,pitch=-G.cam.pitch,bank=0,velocity=G.player.vel,power=localBurn(dt)){
   ship.position.copy(G.player.pos);
-  if(ship.userData.car){ship.rotation.y=G.player.yaw;return;}
-  ship.position.y+=11;
+  if(ship.userData.car){
+    const p=G.player;
+    if(p.ride?.car){
+      const burst=p.ride.burst;
+      chassisMotion(scene,ship,p,dt,G.three?.camera);dashboard(p);
+      if(dt>0&&G.mode==='play'&&!G.uiHold){
+        const r=p.ride;
+        if(!r.motor){
+          const bus=sfxOut();
+          if(bus)r.motor=motor(bus,r.type);
+        }
+        r.motor?.tick(r,Math.hypot(p.vel.x,p.vel.z));
+      }
+      if(burst){
+        sfx.collision(burst.kind,burst.force);
+        if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+          G.cam.shake=Math.max(G.cam.shake||0,.105*burst.force);
+      }
+    }
+    return;
+  }
+  ship.position.y+=ship.userData.halfHeight;
   const p=G.player;
   const clearance=G.sys.space?25:p.pos.y-Math.max(0,support(p.pos.x,p.pos.z,p.pos.y));
   // Settle the fins onto the ground progressively before contact.
   const u=Math.min(1,Math.max(0,(clearance-1)/23)),flare=u*u*(3-2*u);
   ship.userData.aim(dt,yaw,pitch,bank,p.grounded?0:Math.min(flare,p.airTime*1.3),
     power,velocity);
+  if(p.model)p.ride?.seatPilot?.(p.model);
 
 }
 function mount() {
@@ -305,16 +379,27 @@ function mount() {
   if(!ship)m.rider?.(p.hum);
   s.riding = true; s.coming = false;
   p.ride = { h: m.seatY, flight: abilities(m.look.form).fly, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
-  if(ship?.userData.car){p.ride={h:0,car:true};p.rideMul=2.8;p.rideJump=1;}
+  if(ship?.userData.car){p.ride=transmission(...ship.userData.chassis);
+    p.ride.axle=ship.userData.axle;
+    p.ride.view=ship.userData.view||0;p.ride.eye=ship.userData.eye;p.rideMul=1;p.rideJump=1;
+    p.vel.x=p.vel.z=0;}
   else if(ship||m.look.form===bear){
-    p.ride={h:ship?14:m.seatY,flight:true,space:true,rocket:!!ship,descending:false};
+    p.ride={h:ship?.userData.halfHeight??m.seatY,flight:true,space:true,rocket:!!ship,descending:false};
     // Both space mounts launch on boarding. Summoning never starts a burn.
     p.ride.takingOff=G.sys.space ? !G.sys.space.airborne : p.grounded;
-    if(ship)p.ride.contact=ship.userData.contact;
+    if(ship){
+      p.ride.contact=ship.userData.contact;
+      // Both roots belong to the world scene. Keep the live rig out of
+      // the hull's disposal tree and apply the same attitude to its seat.
+      p.ride.seatPilot=actor=>{
+        actor.position.copy(ship.userData.seatOffset).applyQuaternion(ship.quaternion).add(ship.position);
+        actor.quaternion.copy(ship.quaternion);
+      };
+    }
   }
   else if (m.look.form === bike) { p.ride.bike = true; p.rideJump = 1; }
   s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
-  if (voices()) sfx.trill(s.x, s.z, { pitch: pitch() });
+  if (!p.ride.car&&voices()) sfx.trill(s.x, s.z, { pitch: pitch() });
   emit('mount:ride', { on: true }); post.enabled = false;
 }
 /** Down again. knocked: thrown off by a hit (the hero tumbles; the Duck Horse shies away). */
@@ -334,6 +419,11 @@ export function dismount(knocked = false, impact = false) {
     ship=null;
   }else m.rider?.(null);
   const p = G.player;
+  if(p.ride?.car){p.ride.fx?.dispose();p.ride.tracks?.dispose();p.ride.motor?.dispose();p.ride.street?.dispose();p.ride.meter?.remove();p.vel.x=p.vel.z=0}
+  if(p.ride?.rocket&&p.model){
+    p.model.position.copy(p.pos);
+    p.model.rotation.set(0,p.yaw,0);
+  }
   if(p.ride?.attitude&&p.model)p.model.rotation.set(0,p.yaw,0);
   s.riding = false; p.ride = null; p.rideMul = 1; p.rideJump = 1;
   // the Duck Horse steps forward and to the side so the hero is standing free
@@ -348,9 +438,9 @@ export function dismount(knocked = false, impact = false) {
 function rideFrame(dt) {
   const p = G.player, ps = p.state;
   // things you cannot do on a Duck Horse: you get down first
-  if (noRideHere() || ps === 'climb' || (ps === 'glide' && !p.ride.flight) || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
+  if ((!p.ride.car&&noRideHere()) || ps === 'climb' || (ps === 'glide' && !p.ride.flight) || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
   // Jumping or going over an edge leaves the bike on the ground.
-  if ((p.ride.bike||p.ride.car) && !canCycle()) { dismount(); return; }
+  if ((p.ride.bike||p.ride.car&&ps!=='air') && !canCycle()) { dismount(); return; }
   if(!ship)m.rider?.(p.hum);
   const was = s.air;
   s.vx = p.vel.x; s.vz = p.vel.z; s.vy = p.vel.y; s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
@@ -358,10 +448,11 @@ function rideFrame(dt) {
   s.speed = Math.hypot(s.vx, s.vz);
   if (s.swim) s.y = -1.05 * m.look.size + Math.sin(G.time.now * 2.1) * 0.03;
   else s.y = p.pos.y;
-  p.ride.h = ship ? (p.ride.car?0:14) : s.y + m.seatY - p.pos.y;
-  if (s.air && p.fallStart > p.pos.y + 5) p.fallStart = p.pos.y + 5;      // a cat always lands softly
-  if (was && !s.air && !s.swim) sfx.step(s.x, s.z, { hard: 1 });
+  if(!ship)p.ride.h=s.y+m.seatY-p.pos.y;
+  if (s.air && !p.ride.car && p.fallStart > p.pos.y + 5) p.fallStart = p.pos.y + 5;      // a cat always lands softly
+  if (was && !s.air && !s.swim && !p.ride?.car) sfx.step(s.x, s.z, { hard: 1 });
 }
+const rideRange = 4.5;
 function walkFrame(dt) {
   const p = G.player, dx = p.pos.x - s.x, dz = p.pos.z - s.z, d = Math.hypot(dx, dz);
   if (d > 160) { show(false); s.coming = false; return; }                       // left far behind: it waits at home
@@ -373,7 +464,8 @@ function walkFrame(dt) {
     const side = p.yaw - Math.PI / 2;
     tx = p.pos.x + Math.sin(side) * 2.6 - Math.sin(p.yaw) * 1.2; tz = p.pos.z + Math.cos(side) * 2.6 - Math.cos(p.yaw) * 1.2;
     const td = Math.hypot(tx - s.x, tz - s.z);
-    want = noRideHere() || d < 4.5 ? (td > 1.2 && d > 4.5 ? 2.5 : 0) : d > 18 ? 11 : d > 8 ? 7.5 : td > 1.5 ? 3 : 0;
+    // Follow until safely inside Ride range even when already near the side offset.
+    want = d < rideRange - 0.5 ? 0 : d > 18 ? 11 : d > 8 ? 7.5 : 3;
     if (noRideHere()) want = 0;                                                  // waits outside
   }
   const ax = tx - s.x, az = tz - s.z, al = Math.hypot(ax, az) || 1;
@@ -411,7 +503,7 @@ function offered() {
   if(activeSlime())return !noRideHere() && G.sys.pet.canUplift();
   return m.look.form!==fish && s.shown && !s.swim && !noRideHere() && !p.deck && !p.seat && !p.action &&
     !(p.carryMul && p.carryMul !== 1) && !G.sys.pet.companion()?.s.held &&
-    Math.abs(s.y - p.pos.y) <= 3.6 && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) <= 4.5;
+    Math.abs(s.y - p.pos.y) <= 3.6 && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) <= rideRange;
 }
 function use() {
   if (!offered()) return false;
@@ -442,6 +534,10 @@ export function update(dt) {
     s.coming = false;
     post.enabled = false;
     return;
+  }
+  if(pendingCar&&carReady()){
+    rideVehicle(pendingCar,'car');
+    if(G.player.ride?.car)G.sys.real?.activities?.clear();
   }
   pastureMounts(scene,G.world.stable.farm,dt);
   if (G.world.stable.shown && !s.riding && !noRideHere() && !G.player.deck &&
@@ -572,16 +668,17 @@ export function init(ctx) {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./mount.css', import.meta.url).href; document.head.append(css);
   addEventListener('keydown', onKey, true);
   on('game:start', start);
-  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { finishExit(); if (s.riding) dismount(); playing = false; show(false); m?.dispose(); m = null; sentModel = null; friends.clear(); } });
+  on('mode:changed', ({mode})=>{if(G.player.ride?.meter)G.player.ride.meter.hidden=mode!=='play'});
+  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { finishExit(); if (s.riding) dismount(); pendingCar=null; playing = false; show(false); m?.dispose(); m = null; sentModel = null; friends.clear(); } });
   on('player:teleport', () => {
     finishExit();
     // Moving the local world under a returning pilot keeps the same saddle.
     if(G.sys.space && s.riding && G.player.ride?.flight)return;
     if (s.riding) dismount(); show(false); s.coming = false; });     // doors, waypoints, temples: it waits to be called
-  on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
+  on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.kind !== 'crash' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
   on('hero:down', () => { if (s.riding) dismount(true); });
   on('mode:changed',({mode})=>{if(mode==='title'||mode==='boot')pastureMounts(scene,[],0)});
   on('pet:select', ({kind})=>{if(kind!=='mount')restMount()});
-  G.sys.mount = { flightRoots:()=>ship?[ship]:s.riding&&m?[m.root]:[], syncRocket(...args){if(ship)positionVehicle(...args);else if(args.length)bearAttitude(args[0],args[3],args[4],args[5]);}, rideVehicle, rideRocket:rideVehicle, ridePrompt:()=>post?.enabled ? post : null, visibleCompanion, dress, rename, call, dismount, isRiding, isOpen, getLook, riding, buildCatHorse, cleanLook, stableInfo, manage };
+  G.sys.mount = { flightRoots:()=>ship?[ship]:s.riding&&m?[m.root]:[], syncRocket(...args){if(ship)positionVehicle(...args);else if(args.length)bearAttitude(args[0],args[3],args[4],args[5]);}, carPending:()=>!!pendingCar, cancelCar(){pendingCar=null}, rideVehicle, rideRocket:rideVehicle, ridePrompt:()=>post?.enabled ? post : null, visibleCompanion, dress, rename, call, dismount, isRiding, isOpen, getLook, riding, buildCatHorse, cleanLook, stableInfo, manage };
   window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }), friends };
 }

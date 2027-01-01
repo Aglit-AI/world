@@ -24,7 +24,8 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,prepa
   const center=new T.Vector3(x,floor,z).add(origin);
   const out=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
   const side=new T.Vector3(-out.z,0,out.x);
-  const door=cut(center,out,side,-1.4,1.1,1.2,-.02,2.76);
+  // Moore has a pre-cut doorway. Keep the granite landing under the open leaves.
+  const door=cut(center,out,side,-1.4,1.1,1.2,venue.threshold?.stairSurface ? .008 : -.02,2.76);
   const depth=venue.depth??5,half=venue.half??2.5,ceiling=venue.ceiling??3;
   const profile=venue.haasNorthGround;
   const room=cut(center.clone().addScaledVector(side,profile?(profile.max+profile.min)/2:venue.opening||0),

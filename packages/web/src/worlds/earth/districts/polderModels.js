@@ -80,7 +80,7 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           O(.4*k,1.08,0,.083,.52,.14,bronze,k*.26);
           O(.15*k,.21,.15,.15,.07,.27,dark);
         }
-        P(0,0,.49,2);
+        P(0,0,.56,2.09);
       }
       break;
     }
@@ -141,7 +141,10 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'polder-marathonbeeld': {
-      slab(2.6,.77,1.65,slate);
+      // Seat the plinth on sloped pavement without moving the plaque rows.
+      const bottom=Math.min(0,grade(-1.3,-.825),grade(-1.3,.825),grade(1.3,-.825),grade(1.3,.825))-.01;
+      B(0,(.77+bottom)/2,0,2.6,.77-bottom,1.65,slate);
+      C(0,0,2.6,1.65,.77);
       for(let j=0;j<14;j++)B((j%7-3)*.34,.24+.32*Math.floor(j/7),.83,.29,.22,.025,gold);
       // Twenty colours for the nations of the marathon. Hues approximated.
       const flags=[...colors,0xa31644,0xe58f28,0x1392a6,0xf97a46,0x743e89,
@@ -210,13 +213,15 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     case 'polder-twee-harten': {
       B(0,2.32,0,.106,.53,.008,red);
+      let crown=0;
       for(const y of [.29,2.54]){
         const edge=path(60,u=>{const a=tau*u;return [1.175*sin(a)**3,y+.082*(17+13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))]});
         sheet(edge,red,.008);
+        for(const [,h] of edge)crown=Math.max(crown,h);
       }
       bar([0,0,.55],[0,.32,0],.025,red,.22);
       B(0,.022,.61,.58,.044,.41,red);
-      C(0,0,1.8,.14,4.8);C(0,.38,.57,.78,.32);
+      C(0,0,2.35,.14,crown);C(0,.38,.57,.78,.32);
       break;
     }
     case 'polder-de-dobber': {
@@ -432,9 +437,11 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       for(let j=0;j<6;j++){
         const h=[2.5,3.7,5,4.2,3.1,2.8][j],c=[blue,pink,green,0x80d8fa,yellow,red][j];
         local((j-2.5)*.94,.34*sin(j*2),.24*cos(j));
-        B(0,h/2,0,.4,h,.22,slate);
+        // Extend only the steel into the paving, keeping the neon and tops level.
+        const foot=Math.min(0,grade(-.2,-.11),grade(.2,-.11),grade(-.2,.2),grade(.2,.2))-.01;
+        B(0,(h+foot)/2,0,.4,h-foot,.22,slate);
         for(const s of pair){
-          B(.171*s,h/2,.13,.058,h,.14,steel);
+          B(.171*s,(h+foot)/2,.13,.058,h-foot,.14,steel);
           L([.063*s,.15,.156],[.063*s,h-.12,.156],.052,c);
           B(.063*s,h/2,.209,.016,h-.36,.01,white);
         }
@@ -444,18 +451,25 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     case 'polder-nieuwe-delftse-poort': {
       const orange=0xe14c22;
+      // Keep the lintels level and extend each footing to its lowest corner.
+      function footing(a,b,w,h,d,ink){
+        let bottom=0;
+        for(const i of pair)for(const j of pair)
+          bottom=Math.min(bottom,grade(a+i*w/2,b+j*d/2)-.015);
+        B(a,(h+bottom)/2,b,w,h-bottom,d,ink);
+      }
       for(const s of pair){
         local(0,8.8*s);
         for(const k of pair){
           for(const w of [3,4.15,7.52,8.8]){
             B(w*k,4.57,0,.19,9.14,.29,orange);
-            B(w*k,.35,0,.42,.7,.54,orange);
+            footing(w*k,0,.42,.7,.54,orange);
             C(w*k,0,.43,.54,9.12);
           }
           B(5.91*k,5.84,0,5.81,.18,.28,orange);
           bar([8.84*k,9.6,0],[0,12.89,0],.21,orange);
           bar([7*k,9.58,0],[0,12.16,0],.13,orange);
-          B(k*5.9,1.04,-s,1.42,2.08,1.3,rock);
+          footing(k*5.9,-s,1.42,2.08,1.3,rock);
           O(k*5.9,2.34,-s,.77,.42,.55,0x928b7e,.14);
           C(k*5.9,-s,1.45,1.36,2.69);
         }
@@ -464,7 +478,7 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         local(s*8.8,0);
         for(const h of [6,8.86,9.57])B(0,h,0,.23,.18,17.6,orange);
         for(const w of [-4,4]){
-          B(0,4.63,w,.21,9.26,.21,orange);C(0,w,.27,.27,9.28);
+          footing(0,w,.21,9.26,.21,orange);C(0,w,.27,.27,9.28);
         }
 
       }
@@ -480,7 +494,10 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           const a=j*.148,r=.93-.015*j,q=[s*(.93-r*cos(a)),3.12+r*sin(a),.01*j];
           bar(p,q,.2,red);p=q;
         }
-        B(0,.045,0,.42,.09,.4,rust);C(0,0,.32,.32,3.2);
+        // Keep the plate seated and restrict its wider contact to ankle height.
+        const bottom=Math.min(0,grade(-.21,-.2),grade(-.21,.2),grade(.21,-.2),grade(.21,.2))-.01;
+        B(0,(.09+bottom)/2,0,.42,.09-bottom,.4,rust);
+        C(0,0,.42,.4,.09);C(0,0,.19,.2,3.2);
       }
       break;
     }
@@ -580,7 +597,11 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'polder-parabola-blues': {
-      slab(1.75,2.45,1.3);
+      // Seat the concrete below the lowest corner without raising the stairs.
+      let drop=0;
+      for(const a of pair)for(const b of pair)drop=Math.max(drop,.01-grade(a*.875,b*.65));
+      B(0,(2.45-drop)/2,0,1.75,2.45+drop,1.3,rock);
+      C(0,0,1.75,1.3,2.45);
       for(let j=1;j<7;j++)B(0,j*.35,0,1.76,.018,1.31,slate);
       for(const s of pair){
         for(const b of pair)bar([0,2.38,.55*b],[3.74*s,6.28,.55*b],.15,blue);
@@ -598,7 +619,10 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       corners.forEach(([a,h,b],j)=>{
         const q=corners[(j+1)%4];
         F([[0,.89,0],[a,h,b],q],slate);
-        bar([a,h,b],q,.061,steel);bar([a,h,b],[a*.93,0,b*1.04],.048,slate);
+        bar([a,h,b],q,.061,steel);
+        // Continue each leg along its axis below the sloping pavement.
+        const drop=Math.max(0,.02-grade(a*.93,b*1.04));
+        bar([a,h,b],[a*(.93-.07*drop/h),-drop,b*(1.04+.04*drop/h)],.048,slate);
       });
       const pane=[corners[0],[-.64,2.12,-.46],[.08,1.94,-.35],[.74,2.2,-.29],corners[1]];
       for(let j=1;j<pane.length;j++)bar(pane[j-1],pane[j],.077,slate);
@@ -658,7 +682,9 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         O(-.1,.94,s*.381,.48,.267,.14,white,-.17);
         L([0,0,.21*s],[0,.54,.21*s],.064,yellow);
         for(let j=-1;j<=1;j++)L([0,.035,.21*s],[.23,.035,.21*s+j*.12],.033,yellow);
-        O(s*1.21,.33,.63,.36,.33,.52,0xf5e9ca);P(s*1.21,.63,.43,.65);
+        const eggX=s*1.21,eggBase=grade(eggX,.63);
+        O(eggX,eggBase+.33,.63,.36,.33,.52,0xf5e9ca);
+        P(eggX,.63,.43,eggBase+.66);
       }
       C(0,0,1.45,.88,1.32);
       break;
@@ -699,10 +725,12 @@ export function polder({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     }
     case 'polder-the-long-thin-yellow-legs-of-architecture': {
       for(const [a,b,u,v,h] of [[-3,-1,.9,1,11.9],[2.61,-1,-1,1.4,9.6],[.8,2.47,-.7,-1,10.8]]){
-        bar([a,0,b],[u,h,v],.19,yellow,.3);
+        // Extend along the leg axis so the entire slanted cut meets the pavement.
+        const foot=Math.min(0,grade(a,b)-.09);
+        bar([a+(u-a)*foot/h,foot,b+(v-b)*foot/h],[u,h,v],.19,yellow,.3);
         for(let j=0;j<4;j++){
           const f=(j+.5)*.7/h;
-          P(a+(u-a)*f,b+(v-b)*f,.32,(j+1)*.7,j*.7);
+          P(a+(u-a)*f,b+(v-b)*f,.32,(j+1)*.7,j?j*.7:foot);
         }
       }
       bar([-4.1,5.81,0],[3.93,9.41,.8],.39,white,.48);

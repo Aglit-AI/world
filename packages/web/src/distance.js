@@ -15,10 +15,16 @@ function browserMiles(){
   return /^(US|GB|LR|MM|AS|GU|MP|VI)$/i.test(region);
 }
 const autoMiles=browserMiles();
-function miles(){
+export function miles(){
   const choice=G.settings?.distanceUnits;
   return choice==='miles'||(choice!=='kilometers'&&autoMiles);
 }
+
+export function roadSpeed(mps){
+  const mi=miles();
+  return number(Math.round(mps*(mi?1/.44704:3.6)))+(mi?' mph':' km/h');
+}
+export const launchLabel=()=>miles()?'0–60 mph':'0–100 km/h';
 
 export function shortValue(meters,digits=0){
   const value=miles()?meters/.3048:meters,scale=10**digits;

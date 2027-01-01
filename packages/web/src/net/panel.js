@@ -1,4 +1,6 @@
+import {activities} from './spaceGames.js';
 import { locationForFeedback } from '../survey.js';
+import { flushQuestChat } from '../questAlerts.js';
 import { arrivalChat } from './arrivalChat.js';
 import { distanceKm } from '../distance.js';
 import { t as chatText } from '../i18n.js';
@@ -139,6 +141,8 @@ export function init(n) {
   sizeChat();
   document.body.append(root);
   on('net:open', () => open());
+  crew=activities(net,()=>members,i=>i===net.you?net.name:heroes.get(i)?.name||'#'+i);
+  net.spaceActions=crew.actions;
   on('wildlife:journal', ({open}) => { root.classList.toggle('pets-open', open); });
   on('mode:changed', () => { if (G.mode !== 'play') { close(); closeTalk(); toggleMoods(false); } syncComposer(); net.holdLift(false); invite(); });
   window.addEventListener('keydown', keyDown, true);
@@ -320,7 +324,8 @@ async function askNeighbor(input, direct) {
   const waiting = el('div', 'net-private', direct.name + ' …');
   try {
     const answer = await G.sys.talk.askNearby(direct.npc, direct.name, direct.body, request.signal, () => {
-      push(el('div', 'net-private', null, [speaker(myHandle()), document.createTextNode(cleanMessage(draft))]));
+      push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft))]));
+      showSpeech(net.you, cleanMessage(direct.body));
       push(waiting);
     });
     if (request.signal.aborted || !answer) return;
@@ -336,7 +341,8 @@ async function askNeighbor(input, direct) {
 }
 
 import { previewCard, previewRequest, requestSnapshot } from './agentPreview.js';
-let agentRequest = null, previewOwner;
+const agentRequests = new Set();
+let agentThread;
 const sharedAgent = location.origin === 'https://world.dev.aglit.ai' &&
   !!document.getElementById('dev-version');
 function localAgentEnabled() {
@@ -346,10 +352,12 @@ function localAgentEnabled() {
 }
 
 async function askAgent(input, message) {
-  if (!message || agentRequest) return;
-  const request = agentRequest = new AbortController();
+  if (!message) return;
+  const request = new AbortController();
+  agentRequests.add(request);
+  const threadKey = agentThread ??= crypto.randomUUID();
+  const report = line;
   let label, revision;
-  previewOwner = request;
   try {
     const preview = previewRequest(message, globalThis.worldPreview);
     const camera = G.sys.space?.camera ?? G.three.camera;
@@ -371,23 +379,24 @@ async function askAgent(input, message) {
     const draft = input.value;
     input.value = '';
     closeTalk();
+    push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft))]));
     const screenshot = await requestSnapshot(globalThis.worldPreview, request.signal).catch(() => undefined);
     const response = await fetch('/dev/aglit', {
       credentials: 'same-origin', referrerPolicy: 'no-referrer',
       method: 'POST', signal: request.signal, redirect: 'error',
       headers: { 'Content-Type': 'application/json', 'X-World-Agent': '1' },
-      body: JSON.stringify({ message: preview.message, view, screenshot })
+      body: JSON.stringify({ message: preview.message, view, screenshot, threadKey })
     });
+    if (request.signal.aborted) return;
     if ([401,403,409,502].includes(response.status)) {
-      if (!input.value) input.value = draft;
-      if (response.status === 401) return line('Sign in to World Dev to message Aglit.');
-      if (response.status === 403) return line('The World Dev host has disabled Aglit chat.');
-      if (response.status === 502) return line('The Staging connection failed. Check Aglit before retrying.');
-      return line('Both World requests are in progress. Your draft is saved. Try again shortly.');
+      if (!input.value && heldDraft === null && !composing) input.value = draft;
+      if (response.status === 401) return report('Sign in to World Dev to message Aglit.');
+      if (response.status === 403) return report('The World Dev host has disabled Aglit chat.');
+      if (response.status === 502) return report('The Staging connection failed. Check Aglit before retrying.');
+      return report('The World request queue is full. Try again shortly.');
     }
     if (request.signal.aborted) return;
     if (!response.ok || !response.body) throw Error();
-    push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft))]));
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
     for (;;) {
@@ -398,10 +407,11 @@ async function askAgent(input, message) {
       buffer = rows.pop();
       for (const row of rows) {
         const event = JSON.parse(row);
+        if (event.continued) return;
         if (event.final && label) {
           label.textContent = chatText('chat.agentFinal', 'Aglit · Final reply') + ': ';
           showHistory();
-          const current = () => previewOwner === request && label.isConnected && localAgentEnabled() &&
+          const current = () => label.isConnected && localAgentEnabled() &&
             !G.sys.space && G.three.camera === camera &&
             camera.getWorldPosition(camera.position.clone()).distanceTo(camera.position.clone().fromArray(view.position)) < 12 &&
             camera.getWorldDirection(camera.position.clone()).dot(camera.position.clone().fromArray(view.direction)) > .85;
@@ -430,11 +440,11 @@ async function askAgent(input, message) {
     }
   } catch {
     if (sharedAgent && !request.signal.aborted && !label) {
-      line('Couldn’t confirm delivery. Check your Staging chat before retrying.');
-    } else if (!request.signal.aborted) line(chatText('chat.agentError', 'Couldn’t confirm the reply. Check Aglit before resending.'));
+      report('Couldn’t confirm delivery. Check your Staging chat before retrying.');
+    } else if (!request.signal.aborted) report(chatText('chat.agentError', 'Couldn’t confirm the reply. Check Aglit before resending.'));
   } finally {
     request.abort();
-    if (agentRequest === request) agentRequest = null;
+    agentRequests.delete(request);
     syncSendButton();
   }
 }
@@ -477,7 +487,7 @@ function syncSendButton() {
   const send = talk.querySelector('.net-send');
   const text = talk.firstChild.value.trim();
   const to = draftRecipient(text);
-  send.disabled = !text || (to?.agent && (!to.body || !!agentRequest)) || ((to?.guide || to?.npc) && !to.body);
+  send.disabled = !text || (to?.agent && !to.body) || ((to?.guide || to?.npc) && !to.body);
   return send;
 }
 let agentHintSend = null, bearingDirection;
@@ -658,6 +668,7 @@ function toggleMoods(v) { if (v === undefined && G.sys.gestures) { G.sys.gesture
 export function open(code) {
   if (typeof code === 'string' && code) asked = code;
   if (G.mode === 'menu' || G.mode === 'title' || G.mode === 'boot') return;
+  if (net.live && !members.length) net.party('browse');
   shown = true; card.hidden = false; syncComposer(); free(); hold(); refresh();
 }
 function close() { if (!shown) return; shown = false; card.hidden = true; said = ''; syncComposer(); hold(); }
@@ -681,15 +692,20 @@ async function copy() {
   try { await navigator.clipboard.writeText(link()); ok = true; } catch { const t = el('input', '', null, null, { value: link() }); card.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); }
   copied = ok ? 3 : 0; said_(ok ? 'Link copied. Send it to a friend.' : link(), ok);
 }
+let crew;
 let conversation = '';
 export function refresh() {
   if (!root) return;
+
   hud.hidden = !net.retrying;
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
-    agentRequest?.abort();
-    agentRequest = null;
+    ownT = 0;
+    own.remove();
+    for (const request of agentRequests) request.abort();
+    agentRequests.clear();
+    agentThread = undefined;
     nearbyRequest?.abort();
     nearbyRequest = null;
     G.sys.talk?.resetNearby();
@@ -734,6 +750,7 @@ function doorCard(st) {
   return kids;
 }
 // These are other players in this room, independent of the local hero roster.
+let hosts=[];
 let members = [], offer = null, expiry, approved = null;
 const leader = () => members[0] === net.you;
 function dismissOffer() {
@@ -745,11 +762,20 @@ function dismissOffer() {
 export function resetParty() {
   resetAlerts();
   emit('world:party',{size:0});
+  crew?.reset(); hosts=[];
   members = [];
   approved = null;
   dismissOffer();
 }
 export function partyMessage(m) {
+  if (m.shortCrew) {
+    const text=chatText('crew.short','Not enough players ready. Try again.');
+    if (shown) said_(text,false); else emit('toast',{text});
+    return;
+  }
+  if (m.hosts) { hosts=m.hosts; refresh(); return; }
+  if (m.requested) { const msg=chatText('crew.sent','Join request sent.'); line(msg); if (shown) said_(msg,true); return; }
+  if ('game' in m) return crew.receive(m.game);
   if (m.members) {
     members = m.members;
     emit('world:party',{size:members.length});
@@ -772,6 +798,7 @@ export function partyMessage(m) {
   if (!f || net.muted(m.from) || net.hidden(m.from)) return;
   dismissOffer();
   let question = 'Join ' + f.name + '’s party?';
+  if (m.request) question=chatText('crew.ask','Let {name} join your party?',{name:f.name});
   if (m.trip) {
     const { x, z } = m.trip;
     const wp = WAYPOINTS.find(w => Math.hypot(w.x - x, w.z - z) < 10);
@@ -802,7 +829,10 @@ export function partyMessage(m) {
   if (m.trip === null && m.from !== net.you) incomingInvite(m.id);
 }
 function partyControls() {
-  if (!members.length) return el('p', '', 'Invite a player to start a travel party.');
+  if (!members.length) return el('div','net-row',null,[
+    button(chatText('crew.start','Start party'),'gold',()=>net.party('start')),
+    button(chatText('crew.search','Find parties'),'quiet',()=>net.party('browse'))
+  ]);
   const actions = [button('Leave party', 'quiet', () => net.party('leave'))];
   if (leader() && members.length > 1) actions.unshift(button('Rally here', 'gold', () => {
     if (net.inHouse() || G.mode !== 'play' || G.sys.travel?.whyNot()) return said_('Return to the island first.');
@@ -825,7 +855,9 @@ function roomCard(st) {
     const quiet = net.muted(f.slot), gone = net.hidden(f.slot), mate = net.isMate(f.slot);
     const acts = [b, button(quiet ? 'Unmute' : 'Mute', 'quiet', () => net.mute(f.slot), quiet ? 'Show their messages, gestures and pointers again' : 'Hide their messages, gestures and pointers, only for you'),
       button(gone ? 'Show' : 'Hide', 'quiet', () => { net.hide(f.slot); refresh(); }, gone ? 'See this player again' : 'Stop seeing this player, only for you')];
-    if (!members.includes(f.slot) && (!members.length || leader()) && members.length < 6 && !quiet && !gone && !f.idle)
+    if (!members.length && hosts.includes(f.slot) && !quiet && !gone && !f.idle)
+      acts.unshift(button(chatText('crew.request','Request to join'),'gold',()=>net.party('request',{p:f.slot})));
+    else if (!crew.active && !members.includes(f.slot) && (!members.length || leader()) && members.length < 6 && !quiet && !gone && !f.idle)
       acts.unshift(button('Invite to party', 'gold', () => net.party('invite', { p: f.slot })));
     if (net.live) acts.push(button(sure === f.slot ? 'Really?' : 'Report', 'quiet', () => { if (sure === f.slot) { sure = -1; net.report(f.slot); refresh(); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Report this player. You will no longer see or hear them'));
     if (G.sys.visit) acts.splice(1, 0, button('Invite home', '', () => { G.sys.visit.ask({ p: f.slot }); }, 'Ask ' + f.name + ' to come to your house'));
@@ -841,7 +873,7 @@ function roomCard(st) {
   return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + net.capacity + ' here' : net.room), el('span', '', (net.world ? (net.ears ? chatScope() + ' chat is on' : 'Chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    channelControls(net, heroes), partyControls(), alertControl(button), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
+    partyControls(), channelControls(net, heroes), alertControl(button), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
@@ -905,9 +937,12 @@ export function connectionNotice(kind) {
     private: () => chatText('chat.privateWorld','You’re in a private world.'),
     invite: () => chatText('chat.privateSolo','You’re playing alone. Create or join a private party in Settings.')
   };
+  systemLine(text[kind](), kind);
+}
+function systemLine(text, connection) {
   const row = el('div', 'net-line');
-  row.dataset.connection = kind;
-  row.append(el('b', 'net-guide', chatText('chat.system','System') + ': '), text[kind]());
+  if (connection) row.dataset.connection = connection;
+  row.append(el('b', 'net-guide', chatText('chat.system','System') + ': '), text);
   push(row);
 }
 export function line(text) {
@@ -938,10 +973,15 @@ export function remoteChat(author, name, text) {
 }
 export function direct(m, text) {
   const sent = m.p === net.you, input = talk.firstChild;
+  // Restore the addressed draft only when its body matches the moderated echo.
+  const draft = sent && pending?.addressed ? pending.text.trim() : '';
+  const recipient = draft && mention(draft.replace(/\s+/g, ' '));
+  const original = recipient?.name?.toLowerCase() === m.n?.toLowerCase() &&
+    recipient?.body === text ? draft : '';
   if (sent) clearPending();
   const row = el('div', 'net-private', null, [
-    speaker(sent ? myHandle() : m.n), document.createTextNode(text),
-    sent ? el('i', 'net-where', ' · Private to ', [el('span', 'net-mention', '@' + m.n)]) : el('i', 'net-where', ' · Private'),
+    speaker(sent ? myHandle() : m.n), original ? markedText(original) : document.createTextNode(text),
+    sent && !original ? el('i', 'net-where', ' · Private to ', [el('span', 'net-mention', '@' + m.n)]) : el('i', 'net-where', ' · Private'),
   ]);
   const acts = m.author ? moderation(m.author) : el('span', 'net-moderate');
   const add = (label, fn) => {
@@ -953,6 +993,8 @@ export function direct(m, text) {
     if (input.value.trim()) return line('Finish your current draft first.');
     input.value = '@' + m.n + ' '; aim();
   });
+  // Only the two participants receive this echo. Cross-room senders have no local avatar.
+  if (!m.author) showSpeech(m.p, text);
   row.append(acts);
   push(row);
 }
@@ -960,16 +1002,30 @@ export function chat(slot, text, where) {
   if (slot === net.you && where !== 'phrase') clearPending();
   const f = heroes.get(slot), who = slot === net.you ? myHandle() : f ? f.name : 'Somebody', b = speaker(who);
   push(el('div', '', null, [b, document.createTextNode(text), where === 'friends' ? el('i', 'net-where', ' · Invite group') : null].filter(Boolean)));
-  const bubbleTime = Math.min(9, 3 + text.length / 18);
-  if (slot === net.you) { own.replaceChildren(el('div', 'net-say', text)); ownT = bubbleTime; }
-  else if (f) bubble(slot, el('div', 'net-say', text), bubbleTime);
+  showSpeech(slot, text);
 }
-export function emoted(slot, id) { if (PIC[id]) { if (slot === net.you) { const d = pic(id); own.replaceChildren(d); ownT = 2.6; } else bubble(slot, pic(id), 2.6); } }
+function showSpeech(slot, text) {
+  bubble(slot, el('div', 'ntag-bark on', text), Math.min(9, 3 + text.length / 18));
+}
+export function emoted(slot, id) { if (PIC[id]) bubble(slot, pic(id), 2.6); }
 export function pinned(slot) { const f = heroes.get(slot); line((slot === net.you ? 'You point' : (f ? f.name : 'A friend') + ' points') + ' at a place.'); }
 /** Take down what a muted player last said. */
 export function hush(slot) { const t = tagOf.get(slot); if (t) { t.over.replaceChildren(); t.overT = 0; } }
-let ownT = 0; const own = el('div');
-function bubble(slot, node, t) { const f = heroes.get(slot); if (!f) return; const g = tagFor(f); g.over.replaceChildren(node); g.overT = t; }
+let ownT = 0;
+const own = el('div', 'net-tag');
+function bubble(slot, node, time) {
+  if (slot === net.you) {
+    // Keep centering on a wrapper so the speech animation can transform its child.
+    own.replaceChildren(el('div', '', null, [node]));
+    ownT = time;
+    return;
+  }
+  const f = heroes.get(slot);
+  if (!f) return;
+  const tag = tagFor(f);
+  tag.over.replaceChildren(node);
+  tag.overT = time;
+}
 function tagFor(f) {
   let t = tagOf.get(f.slot);
   const label = earnedLabels.get(f.rd?.k?.rank)?.name || '';
@@ -1001,6 +1057,7 @@ const updateArrival = arrivalChat(G, text => {
 });
 let welcomed = false;
 export function update(dt) {
+  crew?.update();
   if (composing && agentHintSend) updateAgentHint(agentHintSend);
   if (G.mode === 'title') welcomed = false;
   if (!welcomed && G.mode === 'play' && !G.sys.enteringWorld && !G.uiHold &&
@@ -1009,11 +1066,21 @@ export function update(dt) {
     line('Lucas · ' + chatText('chat.worldWelcome', 'Welcome to the world! If you find any inaccuracies, @lucas <with the issue>.'));
   }
   updateArrival();
+  if (G.mode === 'play' && !talk.hidden && !G.sys.enteringWorld && !G.uiHold &&
+      !document.hidden && !G.sys.real?.capturePreview) flushQuestChat(systemLine);
   const busy = G.mode === 'menu';
   log.style.display = busy ? 'none' : '';
   hud.style.display = busy || G.mode === 'dialogue' ? 'none' : '';
-  if (!net.live) return;
   tags.style.display = busy ? 'none' : '';
+  // Nearby NPC conversations also work in solo play.
+  if (ownT > 0) {
+    if (!own.parentNode) tags.append(own);
+    const p = G.player.pos;
+    v.x = p.x; v.y = p.y + (G.player.ride?.h || 0) + Math.max(2.25, G.player.shape?.h || 0); v.z = p.z;
+    put(own, v, 1);
+    if ((ownT -= dt) <= 0) own.remove();
+  }
+  if (!net.live) return;
   if (copied > 0 && (copied -= dt) <= 0) refresh();
   const talking = G.mode === 'dialogue';                                   // the log makes room for whoever is speaking
   if (talking !== wasTalk) { wasTalk = talking; root.classList.toggle('talking', talking); placeT = 0; }
@@ -1034,8 +1101,6 @@ export function update(dt) {
     put(t.el, heroes.headOf(f, v), f.dist < 14 ? 1 : f.dist < 50 ? 0.86 : 0.72);
   }
   for (const [slot, t] of tagOf) if (heroes.get(slot) !== t.f) { t.el.remove(); tagOf.delete(slot); }
-  // my own gesture, over my own head
-  if (ownT > 0) { if (!own.parentNode) { own.className = 'net-tag'; tags.append(own); } const p = G.player.pos; v.x = p.x; v.y = p.y + (G.player.ride?.h || 0) + Math.max(2.25,G.player.shape?.h||0); v.z = p.z; put(own, v, 1); if (own.firstChild) own.firstChild.style.marginLeft = own.firstChild.classList.contains('net-say') ? '0' : '-1.4em'; if ((ownT -= dt) <= 0) own.replaceChildren(); }
   // pointers in the world
   for (const p of net.pins) {
     let e = pinEls.get(p.slot);

@@ -26,7 +26,7 @@
 .net-tag i { display: block; width: 4.4em; height: .42em; border-radius: 1em; background: rgba(30, 26, 58, .75); box-shadow: 0 0 0 1.5px var(--ink); overflow: hidden; } .net-tag i u { display: block; height: 100%; width: 100%; background: var(--ok); transform-origin: left; }
 .net-tag em { font-style: normal; } .net-tag.down i u { background: var(--danger); }
 .net-pic { width: 2.9em; height: 2.9em; padding: .4em; border-radius: 50% 50% 50% .5em; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); animation: net-pop .22s ease-out; } .net-pic svg { width: 100%; height: 100%; display: block; }
-.net-say { max-width: 17em; white-space: normal; overflow-wrap: anywhere; background: var(--paper); color: var(--ink); text-shadow: none; padding: .35em .7em; border-radius: .9em .9em .9em .25em; box-shadow: 0 0 0 2px var(--ink); font-weight: 700; }
+.net-tag .ntag-bark { white-space: normal; overflow-wrap: anywhere; color: var(--ink); text-shadow: none; }
 @keyframes net-pop { from { transform: scale(.4); } to { transform: none; } }
 .net-hud { position: absolute; right: 1em; top: 17em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; }
 #net .net-pill { display: flex; align-items: center; gap: .45em; padding: .35em .75em; border-radius: 99px; font-size: .88em; box-shadow: 0 0 0 2px var(--ink); } .net-pill .net-dot { width: .7em; height: .7em; box-shadow: none; }

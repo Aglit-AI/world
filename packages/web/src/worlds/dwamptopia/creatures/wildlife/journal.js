@@ -1,10 +1,11 @@
 import {premium,isPremium} from '../../../../pets/catalog.js';
-import {checkout,ownsPet,refreshPets} from '../../../../pets/shop.js';
+import {checkout,wallet,signedIn,refreshPets} from '../../../../pets/shop.js';
 import {CHOICES,PRESETS} from '../../../../pets/look.js';
 import {outfit} from '../../../../pets/outfits.js';
 import {canSummon,inWater,travelLabel} from '../../../../pets/travel.js';
 import { portrait } from '../../../../journal/fieldPortrait.js';
-import { t, number } from '../../../../i18n.js';
+import {price} from '../../../../pet/agles.js';
+import { t, number, locale } from '../../../../i18n.js';
 import { speciesName } from '../../../../journal/fieldLabels.js';
 import { brandHeader, worldClose, worldBack, menuIcon } from '../../../../ui/worldMenu.js';
 import { examine, sightingFacts } from '../../../../journal/speciesExam.js';
@@ -16,7 +17,6 @@ import { navigate } from '../../../../mechanics/controls/menu-keys.js';
 // Pets stay on P. Recorded animals appear alongside catches in the main Journal.
 import { G, emit, on } from '../../../../core.js';
 import { KINDS, KIND } from './kinds.js';
-import { nearFarm, herd } from './pasture.js';
 import * as pets from '../../../../wildlife/pets.js';
 let root = null, grid = null, open = false, uiRoot = null;
 
@@ -52,22 +52,17 @@ export function meet(k,place,depth,{showDetails=true}={}) {
 export function init(ctx) {
   uiRoot = ctx.uiRoot || document.body;
   on('pet:fallen',()=>{ if (open) fill(); });
-  on('farm:changed', ({ farm }) => {
-    if (!open) return;
-    // Do not interrupt a player renaming a pet or editing another pen.
-    const controls = root.querySelectorAll('[data-pen]');
-    if (!controls.length) { fillExtras(); return; }
-    controls.forEach((select, i) => setPen(select, farm[i]));
-  });
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyP' || e.defaultPrevented || e.isComposing || G.sys.home?.tending || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(open || (G.mode === 'play' && !G.uiHold))) return;
+    if (!['KeyP','KeyB'].includes(e.code) || e.defaultPrevented || e.isComposing || G.sys.home?.tending || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(open || (G.mode === 'play' && !G.uiHold))) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if(e.code==='KeyB'&&!open)return;
     toggle();
   });
   on('mode:changed', ({mode}) => { if (open && mode !== 'play') toggle(false); });
 }
 
-let prev,next,position,back,goBack,extras,scroller;
+let selectBagTab,shelf;
+let prev,next,position,back,goBack,scroller;
 function callMount() {
   toggle(false);
   G.sys.mount?.call();
@@ -77,38 +72,80 @@ function make() {
   root = el('section', '', 'wl-journal');
   root.setAttribute('role','dialog');
   root.setAttribute('aria-modal','true');
-  const title = t('pets.title', 'Pets');
+  const title = locale.startsWith('es')?'Mochila':'Bag';
   root.setAttribute('aria-label',title);
   const header = el('header');
   brandHeader(header);
   back = iconButton(t('pets.back', 'Back to Menu'), worldBack, leave);
-  header.append(back, el('h2',title), iconButton(t('pets.close', 'Close pets'),worldClose,() => toggle(false)));
+  header.append(back, el('h2',title), iconButton(locale.startsWith('es')?'Cerrar':'Close',worldClose,() => toggle(false)));
   scroller = el('div','','wl-scroll scroll');
   grid = el('div','','wl-grid');
-  extras = el('div','','wl-extra');
+  shelf=grid;
   grid.tabIndex=0;
   grid.setAttribute('aria-label',title);
   grid.onscroll=layout;
-  new ResizeObserver(layout).observe(grid);
-  scroller.append(grid,extras);
+  const resize=new ResizeObserver(layout);
+  resize.observe(grid);
+  scroller.append(grid);
   const pager = el('footer');
   prev = iconButton(t('pets.prevPet', 'Previous pet'), menuIcon('Next'), () => turn(-1));
   next = iconButton(t('pets.nextPet', 'Next pet'), menuIcon('Next'), () => turn(1));
   position=el('input');
   position.type='range';position.min=0;position.step=1;
   position.setAttribute('aria-label',t('pets.scroll','Scroll through pets'));
-  position.oninput=()=>{grid.scrollLeft=Number(position.value)};
+  position.oninput=()=>{shelf.scrollLeft=Number(position.value)};
   pager.append(prev, position, next);
-  root.append(header, scroller, pager);
+  const tabs=el('nav'),vehicles=el('div','','wl-scroll scroll');
+  tabs.style.cssText='display:flex;gap:6px;padding:6px 12px;flex:none';
+  const labels=[t('pets.title','Pets'),locale.startsWith('es')?'Vehículos':'Vehicles'];
+  const buttons=labels.map((label,i)=>{
+    const button=el('button',label);
+    button.style.cssText='flex:1;min-height:44px;border:0;border-radius:12px;font:700 16px var(--f-body)';
+    button.onclick=()=>selectBagTab(i);
+    tabs.append(button);
+    return button;
+  });
+  selectBagTab=i=>{
+    buttons.forEach((b,j)=>{
+      b.setAttribute('aria-pressed',String(i===j));
+      b.style.background=i===j?'#196967':'#e4efeb';
+      b.style.color=i===j?'white':'#183e4e';
+    });
+    if(i&&scroller.hidden)return;
+    if(i)grid.querySelector('.wl-tailor [data-cancel]')?.click();
+    resize.disconnect();
+    scroller.hidden=!!i;
+    vehicles.hidden=!i;
+    vehicles.replaceChildren();
+    if(i){
+      vehicles.append(G.sys.ui.petEquipment(()=>toggle(false)));
+      vehicles.scrollTop=0;
+    }
+    shelf=i?vehicles.querySelector('.wl-grid'):grid;
+    shelf.onscroll=layout;
+    resize.observe(shelf);
+    const es=locale.startsWith('es');
+    prev.setAttribute('aria-label',i?(es?'Vehículo anterior':'Previous vehicle'):t('pets.prevPet','Previous pet'));
+    next.setAttribute('aria-label',i?(es?'Vehículo siguiente':'Next vehicle'):t('pets.nextPet','Next pet'));
+    position.setAttribute('aria-label',i?labels[1]:t('pets.scroll','Scroll through pets'));
+    requestAnimationFrame(layout);
+  };
+  root.append(header,tabs,scroller,vehicles,pager);
   uiRoot.appendChild(root);
   window.addEventListener('keydown', e => {
     if (!open || e.isComposing || e.defaultPrevented || !(e.target instanceof Element)) return;
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopImmediatePropagation();
-      const cancel = grid.querySelector('.wl-tailor [data-cancel]');
+      const cancel = !scroller.hidden && grid.querySelector('.wl-tailor [data-cancel]');
       if (cancel) cancel.click(); else leave();
-    } else if (grid.querySelector('.wl-tailor')||e.target===position) return;
-    else if (e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
+    } else if(tabs.contains(e.target)) {
+      if(tabs.contains(e.target)&&['ArrowLeft','ArrowRight'].includes(e.key)){
+        e.preventDefault();
+        const tab=buttons[1-buttons.indexOf(e.target)];
+        tab?.focus();tab?.click();
+      }else navigate(root,e);
+    } else if ((!scroller.hidden&&grid.querySelector('.wl-tailor'))||e.target===position) return;
+    else if (!scroller.hidden && e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
       e.preventDefault(); e.stopImmediatePropagation(); callMount();
     } else if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.target.isContentEditable &&
         !e.target.closest('input,select,textarea,[role=textbox]') &&
@@ -123,33 +160,33 @@ function leave() {
   parent?.();
 }
 function layout(){
-  if(!open||grid.querySelector('.wl-tailor'))return;
-  const max=grid.scrollWidth-grid.clientWidth;
-  prev.disabled=grid.scrollLeft<=1;
-  next.disabled=grid.scrollLeft>=max-1;
+  if(!open||shelf.querySelector('.wl-tailor'))return;
+  const max=shelf.scrollWidth-shelf.clientWidth;
+  prev.disabled=shelf.scrollLeft<=1;
+  next.disabled=shelf.scrollLeft>=max-1;
   position.max=Math.max(1,max);
-  position.value=grid.scrollLeft;
+  position.value=shelf.scrollLeft;
   position.parentNode.hidden=max<=1;
   position.setAttribute('aria-valuetext',String(1+nearestCard()));
 }
 // Locked offers and owned pets may have different widths. Use real card
 // positions so the final, partially visible page can also turn back cleanly.
 function nearestCard(){
-  const cards=grid.children;
+  const cards=shelf.children;
   let best=0;
   for(let i=1;i<cards.length;i++){
     const middle=(cards[i].offsetLeft+cards[i-1].offsetLeft)/2-cards[0].offsetLeft;
-    if(grid.scrollLeft<middle)break;
+    if(shelf.scrollLeft<middle)break;
     best=i;
   }
   return best;
 }
 function turn(delta){
-  const cards=grid.children;
-  if(cards.length<2||grid.querySelector('.wl-tailor'))return;
-  const max=grid.scrollWidth-grid.clientWidth;
+  const cards=shelf.children;
+  if(cards.length<2||shelf.querySelector('.wl-tailor'))return;
+  const max=shelf.scrollWidth-shelf.clientWidth;
   if(max<=1)return;
-  const x=grid.scrollLeft;
+  const x=shelf.scrollLeft;
   let left=delta>0?max:0;
   for(const card of cards){
     const start=card.offsetLeft-cards[0].offsetLeft;
@@ -157,62 +194,56 @@ function turn(delta){
     if(delta<0&&start<x-1)left=start;
   }
   // Do not leave focus on a summon or purchase action that just moved offscreen.
-  if(grid.contains(document.activeElement))grid.focus({preventScroll:true});
-  grid.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  if(shelf.contains(document.activeElement))shelf.focus({preventScroll:true});
+  shelf.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 
-let purchaseTimer,returnLeft=0;
+let returnLeft=0;
+const say=(en,es)=>locale.startsWith('es')?es:en;
 function showOffer(id,trigger){
   returnLeft=grid.scrollLeft;
   const name=speciesName(id,premium[id].name);
   const panel=el('section','','wl-tailor wl-offer'),scene=el('div','','wl-scene');
   const fields=el('div','','wl-fittings'),actions=el('div','','wl-actions');
-  const status=el('small',t('pets.checking','Checking availability…'));
+  const amount=wallet().balance,missing=price-amount;
+  const status=el('small',missing>0?t('agles.cost','Earn {n} more in Journal → Quests.',{n:missing}):
+    say('Balance after purchase','Saldo después de comprar')+' · '+(amount-price)+' Agles');
   status.setAttribute('role','status');
   const cancel=el('button',t('pets.discard','Cancel'));
   cancel.dataset.cancel='';
-  cancel.onclick=()=>{clearInterval(purchaseTimer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
-  fields.append(el('h3',name),el('small',travelLabel(id)),el('p',t('pets.support','Enjoy the game and want more developed? Help us out by purchasing a premium pet')),
-    el('strong',t('pets.once','$5 USD plus applicable tax · One-time purchase')),status,actions);
+  cancel.onclick=()=>{panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
+  fields.append(el('h3',name),el('small',travelLabel(id)),el('strong',amount+' Agles'),status,actions);
+  if(!signedIn())fields.append(el('small',say('Guest pets stay in this browser.','Las mascotas de invitados se guardan en este navegador.')));
   scene.append(portrait({id,kind:'pet'}));
   actions.append(cancel);
+  if(missing<=0){
+    const buy=el('button',say('Spend ','Gastar ')+price+' Agles','wl-main');
+    actions.append(buy);
+    buy.onclick=async()=>{
+      buy.disabled=cancel.disabled=true;
+      status.textContent=t('pets.checking','Checking availability…');
+      const result=await checkout(id);
+      if(!panel.isConnected)return;
+      cancel.disabled=false;
+      if(result.owned){
+        fill();grid.focus({preventScroll:true});
+        emit('toast',{kind:'good',text:name+' · '+say('Unlocked','Desbloqueado')});
+      }else{
+        status.textContent=result.short?say('Not enough Agles.','Faltan Agles.'):
+          say('Couldn’t confirm. Reopen Pets to sync.','Sin confirmar. Vuelve a abrir Mascotas para sincronizar.');
+        cancel.focus();
+      }
+    };
+  }
   panel.append(scene,fields);
   grid.append(panel);scroller.scrollTop=0;cancel.focus({preventScroll:true});
-  checkout(id).then(result=>{
-    if(!panel.isConnected)return;
-    if(result.owned){fill();return}
-    if(!result.url){
-      status.textContent=result.signIn?t('pets.login','Sign in to World to buy and keep this pet.'):
-        t('pets.unavailable','Checkout is unavailable right now. No payment was taken.');
-      return;
-    }
-    status.textContent=t('pets.returnAfter','After payment, return here to meet your pet.');
-    const pay=el('a',t('pets.stripe','Continue to Stripe'),'wl-main');
-    pay.href=result.url;pay.target='_blank';pay.rel='noopener noreferrer';
-    pay.onclick=()=>{
-      pay.remove();
-      status.textContent=t('pets.wait','Waiting for Stripe to confirm your payment…');
-      let tries=0;
-      clearInterval(purchaseTimer);
-      purchaseTimer=setInterval(async()=>{
-        if(!panel.isConnected||++tries>60){
-          clearInterval(purchaseTimer);
-          status.textContent=t('pets.reopen','Reopen Pets to check your purchase.');
-          return;
-        }
-        await refreshPets();
-        if(panel.isConnected&&ownsPet(id))fill();
-      },3000);
-    };
-    actions.append(pay);
-  });
 }
 function offer(id){
   const tile=el('article','','wl-pet wl-locked'),scene=el('div','','wl-scene');
   const name=speciesName(id,premium[id].name);
   scene.append(portrait({id,kind:'pet'}),el('span',t('pets.premium','Premium'),'wl-status'));
-  const buy=el('button',t('pets.buy','Buy · $5'),'wl-main');
-  buy.setAttribute('aria-label',t('pets.buyName','Buy {name} for $5',{name}));
+  const buy=el('button',price+' Agles','wl-main');
+  buy.setAttribute('aria-label',name+' · '+price+' Agles');
   buy.onclick=()=>showOffer(id,buy);
   const actions=el('div','','wl-actions');
   actions.append(buy);
@@ -237,33 +268,6 @@ function el(t,text,cls){
 function petType(id, source, baby) {
   const type = id==='pet_slime' ? t('pets.magicalSlime','Magical Slime') : speciesName(id, source);
   return baby ? t('pets.baby', 'Baby {type}', { type }) : type;
-}
-function setPen(select, q) {
-  const id = q.k + ':' + q.b;
-  if (![...select.options].some(o => o.value === id)) {
-    select.add(new Option(petType(q.k, KIND[q.k].name, q.b), id));
-  }
-  select.value = id;
-}
-function sharedPens(box, el, list) {
-  const build = G.sys.build, farm = build?.pasture?.(), near = nearFarm(G.player.pos);
-  if (!farm) { box.append(el('p', t('pets.wait', 'Waiting for the shared pasture…'))); return; }
-  box.append(el('p', t('pets.shared', 'Everyone here can choose the four animals on display. Your pets and their eggs stay with you.')));
-  if (!near) box.append(el('p', t('pets.change', 'Visit the farm to change the shared pens.')));
-  else if (!build.farmOpen()) box.append(el('p', t('pets.noBuild', 'Building is off in this world.')));
-  farm.forEach((q, i) => {
-    const label = el('label', t('pets.barn', 'Barn {index}', { index: i + 1 }), 'wl-pen'), select = el('select');
-    select.dataset.pen = i; select.disabled = !near || !build.farmOpen();
-    for (const candidate of [...herd(), ...list.filter(q => Object.hasOwn(KIND,q.k))]) setPen(select, candidate);
-    setPen(select, q);
-    select.onkeydown = e => e.stopPropagation();
-    select.onchange = () => {
-      const [k, b] = select.value.split(':');
-      G.sys.net?.bld({ pen: i, animal: { k, b: Number(b) } });
-      setPen(select, build.pasture()?.[i] || q);
-    };
-    label.append(select); box.append(label);
-  });
 }
 // Refresh only the egg buttons. Rebuilding the journal would interrupt renaming a pet.
 let eggTimer;
@@ -412,22 +416,8 @@ function card(p) {
   tile.append(row);
   return tile;
 }
-function fillExtras() {
-  extras.replaceChildren();
-  if(G.sys.real)return;
-  const barns = el('details'), visit = el('button',t('pets.visit', 'Visit farm'));
-  barns.append(el('summary',t('pets.barns', 'Barns · Lamp Lane')));
-  visit.onclick = () => {
-    if (!G.sys.travel || G.sys.net?.inHouse()) return emit('toast',{text:t('pets.return', 'Return to the island first.'),kind:'warn'});
-    toggle(false); G.sys.travel.pick('at:-12,350');
-  };
-  barns.append(visit);
-  if (G.sys.net?.live) sharedPens(barns, el, pets.list());
-  extras.append(barns);
-  const trapped = G.sys.trapping?.page();
-  if (trapped) extras.append(trapped);
-}
 function fill() {
+
   const all = stablePets().filter(p=>!isPremium(p.id)).map(p => ({ ...p, type: petType(p.id, p.type, false) }));
   pets.list().forEach((q,index) => {
     const species = pets.species(q.k);
@@ -435,7 +425,6 @@ function fill() {
   });
   const fish=all.find(p=>p.id==='dolphin_cat');
   if(fish&&inWater(G))fish.shown=fish.riding=!!G.sys.real?.underwater?.cat;
-  clearInterval(purchaseTimer);
   const unlocked=stablePets().filter(p=>isPremium(p.id));
   const cards=all.map(card);
   const specials=Object.keys(premium).map(id=>{
@@ -461,7 +450,7 @@ export function toggle(want, parent = null) {
   back.hidden = !goBack;
   if (open) {
     grid.scrollLeft=0;
-    fill(); fillExtras(); scroller.scrollTop = 0;
+    selectBagTab(0); fill(); scroller.scrollTop = 0;
     grid.focus({preventScroll:true});
     refreshPets().then(changed=>{
       if(changed&&open&&!grid.querySelector('.wl-tailor'))fill();
@@ -469,8 +458,7 @@ export function toggle(want, parent = null) {
     G.sys.input?.exitPointerLock();
   } else {
     clearInterval(eggTimer);
-    clearInterval(purchaseTimer);
-    grid.replaceChildren(); extras.replaceChildren();
+    grid.replaceChildren(); selectBagTab(0);
   }
   G.uiHold = open;
   emit('wildlife:journal',{ open });

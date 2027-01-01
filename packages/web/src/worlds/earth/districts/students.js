@@ -1,3 +1,4 @@
+import {pickup} from './gladeRelay.js';
 import {t as studentText} from '../../../i18n.js';
 import {campusSpirit} from '../regions/us/berkeley/campusSpirit.js';
 import {kashGuide} from './kashGuide.js';
@@ -101,7 +102,7 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
   const cast=[],searchable=[];
   // Hold just the group in conversation, resuming from the same step.
   // A shared clock keeps the band in formation when a musician pauses.
-  function clock(){
+  function clock(sport){
     const ids=new Set();
     let pausedAt=null,elapsed=0,resumeAt=0;
     return {ids,get stopped(){return pausedAt!==null||G.time.playSec<resumeAt},
@@ -111,6 +112,7 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
         elapsed+=end-Math.max(resumeAt,now);
         resumeAt=end;
       },read(){
+      if(sport&&pickup.role===sport)return pickup.time;
       const now=Math.max(G.time.playSec,resumeAt);
       if(G.dialogue.active&&ids.has(G.dialogue.npcId)){
         pausedAt??=now;
@@ -120,9 +122,9 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
       return now-elapsed;
     }};
   }
-  const bandClock=clock(),discClock=clock(),bikeClock=clock();
+  const bandClock=clock(),discClock=clock('disc'),bikeClock=clock();
   const games=new Map();
-  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock(),raining));
+  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock(role),raining));
   const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
   disc.name='Memorial Glade flying disc';disc.visible=false;root.add(disc);
   const throwTime=()=>discClock.read()/DISC_PASS;
@@ -158,6 +160,11 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
     for(const game of games.values())game.follow(x,z);
     disc.visible=(x+146)**2+(z+111)**2<85**2;
     if(!disc.visible)return;
+    if(pickup.board?.role==='disc'){
+      const [a,b,y]=pickup.board.ball;
+      disc.position.set(a,ground(a,b)+y,b);disc.rotation.z=.12;disc.rotation.y=pickup.time*10;
+      return;
+    }
     const t=throwTime(),turn=Math.floor(t),u=T.MathUtils.smoothstep(t-turn,.14,1);
     if(!u)thrower(turn%DISC_COURT.length,t,a);
     const bow=u*(1-u);
@@ -222,6 +229,7 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
     const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?(look.walkClock?1.32:1.21+.09*(k%4)):role==='run'?3.56+.13*(k%5):route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
     if(look.pavingLift!=null)pos.lift=look.pavingLift;
+    let bench=0;
     const game=games.get(role);
     const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:(look.walkClock??clock());
     timeline.ids.add(id);
@@ -250,6 +258,32 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
         if(route)route(pos,t*speed-delay);
         if(look.berth&&pos.browsing)pos.yaw=look.partnerYaw;
         if(role==='disc'){thrower(delay,t/DISC_PASS,pos);height=pos.y-1.28}
+        if(game||role==='disc'){
+          const board=pickup.board?.role===role?pickup.board:null;
+          const occupied=pickup.role===role&&(pickup.holders[delay]||board&&delay===4);
+          if(board&&delay<4&&!occupied){
+            const [a,b]=board.actors[delay],court=COURTS[role];
+            const nx=(court?.x??-146)+a,nz=(court?.z??-109)+b;
+            const dist=Math.hypot(nx+origin.x-n.x,nz+origin.z-n.z),step=Math.min(1,6*G.time.dt/Math.max(.001,dist));
+            pos.x=n.x-origin.x+(nx+origin.x-n.x)*step;pos.z=n.z-origin.z+(nz+origin.z-n.z)*step;
+            pos.yaw=Math.atan2(board.ball[0]-pos.x,board.ball[1]-pos.z);
+            pos.walking=dist>.18;pos.speed=pos.walking?4.6:0;
+            pos.jump=pos.lift=pos.crouch=pos.step=0;
+            pos.hit=board.hit===delay?board.pulse:0;pos.progress=pos.hit;
+            height=ground(pos.x,pos.z);
+          }
+          bench+=T.MathUtils.clamp((occupied?1:0)-bench,-3*G.time.dt,3*G.time.dt);
+          if(bench){
+            const court=COURTS[role],cx=court?.x??-146,cz=court?.z??-109;
+            const [dx,dz]=court?court.spots[delay]:[DISC_COURT[delay][0]-cx,DISC_COURT[delay][1]-cz];
+            const k=1+2.25/Math.hypot(dx,dz);
+            const bx=board?(court?cx+(delay<2?-5:5):cx-5+delay*2.5):cx+k*dx;
+            const bz=board?(court?cz+(delay%2?2:-2):cz+6.6):cz+k*dz;
+            pos.x+=(bx-pos.x)*bench;pos.z+=(bz-pos.z)*bench;
+            pos.yaw=Math.atan2(-dx,-dz);pos.lift=0;pos.hit=0;
+            if(!court)height=ground(pos.x,pos.z);
+          }
+        }
         if(role==='dance'){
           pos.x=x+Math.sin(t*2.7)*.46;
           pos.yaw=yaw+Math.sin(t*2.7)*.39+Math.PI*2*T.MathUtils.smoothstep(t%9,7.6,8.65);
@@ -495,6 +529,13 @@ export function students(ground,origin,slacklines,root,tower,autos,frame,distric
   student('Luz','Northside student','walk',-226,-425,0,'#40756c','bun',['satchel'],
     [studentText('cal.walk.luz.1','My study group meets outside The Campus Store. I usually sneak next door for a bánh mì and coffee first.')],-5,
     {...euclidWalk(.5),base:'F',search:'Luz · Euclid Avenue'});
+  // Waiting spots beside the photographed entrances, outside the door swings.
+  student('Inez','Berkeley student','meet',-213.65,173.8,-2.65,'#35746d','braid',['satchel'],
+    [studentText('cal.dwinelle.inez','I tell everyone to meet by the three doors under the balcony.')],0,
+    {base:'F',place:'Dwinelle Hall',ownDialogue:true});
+  student('Kiran','Berkeley student','meet',-267.95,-26.25,1.4,'#925139','curly',['backpack'],
+    [studentText('cal.moffitt.kiran','I can see my study group through the library doors.')],0,
+    {base:'M',place:'Moffitt Library',ownDialogue:true});
   return {
     follow,arrive,resetBerth,
     // Keep fixed destinations on the map without exposing student positions.

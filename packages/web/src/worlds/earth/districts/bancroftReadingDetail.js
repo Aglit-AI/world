@@ -12,7 +12,25 @@ export function bancroftReadingDetail(parts) {
   put('stair-ceiling',18.3,10.08,-5.35,14.2,.16,2.3,plaster);
   put('west',19.2,7.7,-24.08,12.72,4.6,.16,plaster);
   put('south',12.92,7.7,-15.25,.16,4.6,17.5,plaster);
-  put('north',25.48,7.7,-14.1,.16,4.6,19.8,plaster);
+  // Four aligned bays, continuous sill collision and divided clear lights.
+  put('sill-wall',25.48,5.9,-14.1,.16,1,19.8,plaster);
+  put('lintel',25.48,9.6,-14.1,.16,.8,19.8,plaster);
+  let edgeZ=-24;
+  for(const z of [-21,-17,-13,-9]){
+    const end=z-.86;
+    put('pier/'+z,25.48,7.8,(edgeZ+end)/2,.16,2.8,end-edgeZ,plaster);
+    parts.push(['heller/light/'+z,25.48,7.8,z,.04,2.8,1.72,0xb5dbed,'solid',true]);
+    put('mullion/'+z,25.44,7.8,z,.08,2.8,.05,0x45433f,'trim');
+    for(const y of [7.33,8.27])put('bar/'+z+'/'+y,25.44,y,z,.08,.045,1.72,0x45433f,'trim');
+    put('ledge/'+z,25.31,6.4,z,.35,.07,1.9,plaster,'trim');
+    edgeZ=z+.86;
+  }
+  put('end-pier',25.48,7.8,(edgeZ-4.2)/2,.16,2.8,-4.2-edgeZ,plaster);
+  // Open reference bay off the landing. Two clear spans to the reading tables.
+  put('reference-desk',17,5.84,-9.8,2.6,.88,.85,wood);
+  put('reference-top',17,6.31,-9.8,2.75,.06,.96,0x543623);
+  put('reference-screen',15.25,7.7,-13.5,4.5,4.6,.14,plaster);
+  put('reference-return',19.6,7.7,-12.25,.14,4.6,2.5,plaster);
   put('stair-east',18.3,5,-4.12,14.2,10,.16,plaster);
   put('stair-west',16.15,5,-6.58,9.9,10,.16,plaster);
   put('stair-head',11.28,7.05,-5.35,.16,5.9,2.3,plaster);

@@ -5,8 +5,8 @@ import {translatedRows} from './artText.js';
 
 const cache=new Map();
 let directory;
-async function readPage(url){
-  const response=await fetch(url,{signal:AbortSignal.timeout(4500)});
+async function readPage(url,timeout=6500){
+  const response=await fetch(url,{signal:AbortSignal.timeout(timeout)});
   if(!response.ok)throw Object.assign(Error('Art page unavailable '+response.status),{status:response.status});
   return response.json();
 }
@@ -20,9 +20,12 @@ function page(key,revision){
     // Retry once inside the same promise so adjacent tiles share the fetch.
     const transient=error?.name==='TimeoutError'||[502,503,504].includes(error?.status);
     if(!transient||cache.get(url.href)!==data)throw error;
-    return readPage(url);
+    // Give a cold, shared page time to finish after the launch burst.
+    // Keep the retry bounded and surface the final failing asset.
+    return readPage(url,15000);
   }).catch(error=>{
     if(cache.get(url.href)===data)cache.delete(url.href);
+    if(error?.name==='TimeoutError')throw Object.assign(Error('Art index timed out: '+key,{cause:error}),{name:'TimeoutError'});
     throw error;
   });
   cache.set(url.href,data);

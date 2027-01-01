@@ -5,17 +5,20 @@ import {entryMark} from './maps/submaps/entryMark.js';
 import {worldLabel,indoorTitle,visitLabel} from './maps/submaps/circulation.js';
 import {indoorMap} from './maps/indoorMap.js';
 import {indoorMini,miniDestination} from './maps/submaps/mini.js';
-import {distanceKm,shortDistance} from './distance.js';
+import {distanceKm,shortDistance,roadSpeed} from './distance.js';
 import {landReadings,showLocality,formatTemperature} from './rendering/weather/landReadings.js';
 import {inWater,flightElevation} from './pets/travel.js';
 import { businessChat, businessPage, closeBusinessView } from './worlds/earth/food/business.js';
 import { dialogueChoice, hudActions, menuFrame, styleButton, stylePicker, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './ui/worldMenu.js';
+import {questComplete} from './questAlerts.js';
+import {once as accountReward} from './pet/agles.js';
 import { portrait as fieldPortrait } from './journal/fieldPortrait.js';
 import { recentTeleports } from './maps/teleportHistory.js';
 import { t, htmlText as msg, number, locale } from './i18n.js';
 import { promptLabel, plantLabel, animalLabel } from './journal/fieldLabels.js';
 import { sampleCatalog } from './mechanics/materials/materials.js';
 import { fieldEntries } from './journal/fieldJournal.js';
+import { journalCredits } from './dataCredits.js';
 import { artworks } from './worlds/earth/districts/publicArt.js';
 import { artCollection, artMapButton } from './journal/artCollection.js';
 import { passport } from './passport.js';
@@ -52,9 +55,11 @@ import { trapIcon } from './worlds/dwamptopia/creatures/trapping/icons.js';
 import { TRAPS, HUSH } from './worlds/dwamptopia/creatures/trapping/rules.js';
 import { faceOf, onFace } from './characters/portraits.js';
 import * as login from './account.js';
+import {garage,equippedCar} from './worlds/earth/districts/garage.js';
 import { buildQuestList } from './ui/trybox.js';
 import { titles as earnedLabels } from './ui/title-data.js';
-import { titleOptions, equipTitle } from './ui/titles.js';
+import {cellBlock} from './worlds/earth/districts/jailMap.js';
+import { titleOptions, equipTitle, unlockTitle } from './ui/titles.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 
@@ -391,6 +396,11 @@ function updateToasts(dt) {
     const ic = q.record ? '' : q.kind === 'warn' ? '<span class="toast-bang">!</span>' : icon(q.icon || TOAST_ICON[q.kind] || 'lamp', null, q.icon);
     const n = el('div', 'toast k-' + q.kind, ic + '<span>' + esc(q.text) + '</span>');
     if (q.record) {
+      n.classList.add('activity-toast');
+      n.innerHTML=menuIcon('Journal');
+      n.append(el('span','activity-copy','<strong>'+esc(q.text)+'</strong>'));
+    } else if(q.kind==='quest') n.innerHTML=menuIcon('Quests')+'<span>'+esc(q.text)+'</span>';
+    if (q.record) {
       n.classList.add('record-toast');
       n.prepend(fieldPortrait(q.record));
     }
@@ -523,7 +533,7 @@ function updateBanners(dt) {
   if (fanT <= -0.3 && areaT <= 0 && fanfareQueue.length && fanBox) {
     const f = fanfareQueue.shift();
     fanBox.className = 'hud-fanfare k-' + f.kind;
-    fanBox.innerHTML = '<div class="fan-ic">' + icon(f.icon || 'star', f.color || null) + '</div><div class="fan-txt"><div class="fan-title">' + esc(f.title) +
+    fanBox.innerHTML = '<div class="fan-ic">' + (f.kind==='quest'?menuIcon('Quests'):icon(f.icon || 'star', f.color || null)) + '</div><div class="fan-txt"><div class="fan-title">' + esc(f.title) +
       '</div><div class="fan-sub">' + esc(f.sub || '') + '</div>' + (f.rewards ? '<div class="fan-rw">' + f.rewards + '</div>' : '') + '</div>';
     retrigger(fanBox, 'on');
     fanT = f.kind === 'quest' ? 5 : 3.4;
@@ -879,6 +889,18 @@ function refreshSlow(heroId) {
   const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
   const elevation=G.sys.space?.elevation??(land ? (G.player.ride?.space ? flightElevation(G) : land.playerElevation()) : undefined);
   landReadings(hud,land,elevation);
+  if(G.player.ride?.car){
+    if(!hud.carSpeed){
+      hud.carSpeed=document.createElement('span');
+      hud.carSpeed.style.cssText='grid-column:1/-1;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums';
+    }
+    const row=hud.land??hud.skyTime.parentElement;
+    if(hud.carSpeed.parentElement!==row)row.append(hud.carSpeed);
+    setTxt(hud.carSpeed,roadSpeed(Math.hypot(G.player.vel.x,G.player.vel.z)));
+  }else if(hud.carSpeed){
+    hud.carSpeed.remove();
+    hud.carSpeed=null;
+  }
   setCls(hud.skyTime.parentElement,'sky-water',wet&&!G.sys.space);
   if (G.sys.space && !G.sys.space.earthMap) {
     const {place,detail,bearing,region,temp,source}=G.sys.space.readout();
@@ -1065,6 +1087,7 @@ function refreshHints() {
   const sig = dev + st + interactKey + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
+  setCls(hud.hints, 'flight-keys', dev === 'kbm' && !!rocket);
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
   setTxt(hud.prKey, pad ? 'LB' : interactKey); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
   const set = HINTS[dev];
@@ -1162,17 +1185,7 @@ function updateMinimap() {
   if(G.sys.real&&!G.sys.space&&!G.sys.real.underwater&&indoorMini(ctx,S,G.sys.real.indoorMap,yaw,(x,y,north)=>{
     setTx(hud.miniN,'rotate('+north+'rad)');
     setTx(hud.miniN.firstElementChild,'rotate('+(-north)+'rad)');
-    // A tiny footpoint stays on the route. The open chevron shows
-    // facing without painting over the wall the player needs to clear.
-    ctx.save();ctx.translate(x,y);ctx.rotate(north-Math.PI-G.player.yaw);
-    ctx.lineCap=ctx.lineJoin='round';
-    ctx.beginPath();ctx.moveTo(-3.65,-3.1);ctx.lineTo(0,-6.9);ctx.lineTo(3.65,-3.1);
-    ctx.lineWidth=3.35;ctx.strokeStyle='#fff';ctx.stroke();
-    ctx.lineWidth=1.75;ctx.strokeStyle='#145ccc';ctx.stroke();
-    ctx.beginPath();ctx.arc(0,0,1.48,0,Math.PI*2);
-    ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
-    ctx.fillStyle='#145ccc';ctx.fill();
-    ctx.restore();
+    miniPlayer(ctx,x,y,yaw);
   })){
     return;
   }
@@ -1209,12 +1222,12 @@ function updateMinimap() {
     if (!mPlace(x - p.x, z - p.z, cy, sy, ppm, half, true)) return;
     if (star) mStar(ctx, _mx, _my, 6.5, color); else mDot(ctx, _mx, _my, 4.6, color, INK);
   });
-  miniPlayer(ctx,half,yaw);
+  miniPlayer(ctx,half,half,yaw);
 }
-function miniPlayer(ctx,half,yaw){
-  // hero arrow in the centre, turned by the hero's facing relative to the camera
+function miniPlayer(ctx,x,y,yaw){
+  // hero arrow at the mapped position, turned by the hero's facing relative to the camera
   ctx.save();
-  ctx.translate(half, half); ctx.rotate(yaw - G.player.yaw);
+  ctx.translate(x, y); ctx.rotate(yaw - G.player.yaw);
   ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6.5); ctx.lineTo(0, 3); ctx.lineTo(-6, 6.5); ctx.closePath();
   ctx.fillStyle = '#fff8ea'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
@@ -1674,17 +1687,39 @@ function buildTitle() {
       login.check().then(refreshTitle);
       return;
     }
-    if (act !== 'signin' || !await confirmEntry() || G.mode !== 'title') return;
-    login.signIn(b.dataset.provider).then((r) => {
-      if (G.mode !== 'title' || r === 'leaving') return;
-      if (r === 'in') enterWorld();
-      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. You can play as a guest.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
-    });
+    if (act !== 'signin' || title.signingIn || title.saving) return;
+    title.signingIn = true;
+    let result;
+    try {
+      if (!await confirmEntry({ review: true }) || G.mode !== 'title') return;
+      if (login.account.state !== 'ready' || login.account.registration) { refreshTitle(); return; }
+      const provider = await login.chooseProvider();
+      if (!provider || G.mode !== 'title') return;
+      result = await login.signIn(provider);
+    } finally { title.signingIn = false; }
+    if (G.mode !== 'title' || result === 'leaving') return;
+    if (result === 'in') { enterWorld(); return; }
+    login.check().then(refreshTitle);
+    emit('toast', { text: t('title.off','Sign-in is currently unavailable.'), kind: 'warn' });
   });
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
 async function enterWorld() {
-  if (title.saving || !await confirmEntry() || G.mode !== 'title') return;
+  if (title.signingIn || title.saving || !await confirmEntry() || G.mode !== 'title' || title.saving) return;
+  if (login.account.registration) {
+    const fields = G.sys.titlepick?.profileFields();
+    if (!fields) return;
+    title.saving = true;
+    let error;
+    try {
+      error = await login.saveHandle(fields);
+      if (!error && await login.check() !== 'in') error = t('title.again','Sign in again to use your account.');
+    } finally { title.saving = false; }
+    refreshTitle();
+    if (error) { ui.L.title.querySelector('.tp-msg').textContent = error; return; }
+    title.newAccount = login.account.who;
+    if (G.mode !== 'title' || !login.account.journey) return;
+  }
   const link = worldLink(location.href);
   const start = link?.loc ?? null;
   title.saving = true;
@@ -1774,6 +1809,8 @@ const menu = {
   sel: { inv: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
+  bag: [locale.startsWith('es')?'Mochila':'Bag','bag'],
+  countyBooking: ['County jail','map'],
   caltrain: ['Caltrain', 'map'],
   privateParty: ['Private party','heart'],
   storefront: ['', 'board'], business: ['', 'board'],
@@ -1782,13 +1819,14 @@ const MENU_META = {
   quests: ['Journal', 'quest'], speciesMap: ['Locations', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
-const QUICK_MENUS = ['character', 'quests', 'map'];
+const QUICK_MENUS = ['character', 'quests', 'map','bag'];
 const SCREENS = {};              // id -> { render() } or { custom:true, build(body), refresh() }
 const ACT = {};                  // action name -> fn(arg, element)
 
 /** Open a menu (ids as in G.menu). From play it pauses the world; from the title only 'settings' opens, as an overlay. */
 export function openMenu(id, arg) {
   if (G.sys.mapTravelLocked && G.mode === 'play') return;
+  if (id === 'bag' && G.mode!=='title') return ACT.launch('pets');
   if (id === 'npcs' && !G.sys.talk?.available()) return;
   if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
@@ -1921,7 +1959,7 @@ function bindMenu() {
         click(); ACT.launch(action); return;
       }
     }
-    if (!modal.open && menu.id === 'character') return;
+    if (!modal.open && (menu.id === 'character'||menu.id==='riverStars'&&L.querySelector('.rs-art[data-flying]'))) return;
     const panel = modal.open ? ui.L.modal : L;
     if (!modal.open && menu.id === 'storefront' && /^[1-9]$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
       const choice = panel.querySelector('.dlg-choice[data-i="' + (Number(e.key)-1) + '"]');
@@ -2032,7 +2070,7 @@ SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.rea
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G,menu.arg?.landmark); } };
 const menuShowsNPCs = () => !!G.sys.talk?.available();
-SCREENS.pause = { render: () => mainMenu(menuShowsNPCs()) };
+SCREENS.pause = { render: () => mainMenu(menuShowsNPCs(), !G.sys.space && G.sys.real?.activities ? MENU_META.bag[0] : null) };
 SCREENS.npcs = { custom:true, build(host) {
   G.sys.talk?.roster(host, target => {
     menu.hadLock = false;
@@ -2076,6 +2114,13 @@ export function registerPanel(id, label, extension) {
   } };
 }
 const fusions={ashpepper:'ember',frostmint:'rime',glowcap:'volt',purple_iris:'bloom',fen_lotus:'tide',skyiron_ore:'ward'};
+SCREENS.countyBooking={custom:true,build(host){
+  unlockTitle('pit_escape');
+  cellBlock(host,menu.arg,()=>{
+    resumeGame();
+    toast(t('jail.escaped','You slipped through the escape hole.'),'info');
+  },()=>openMenu('map'));
+}};
 SCREENS.caltrain={render:()=>menu.arg.render(esc)};
 ACT.ctPick=key=>{
   if(menu.arg.pick(key))closeMenu();
@@ -2218,7 +2263,7 @@ function settingRows() {
   const st = G.settings;
   let h = '';
   for (const s of settingsRows()) {
-    if (G.sys.real && ['dmgNumbers', 'autoTarget', 'friendlyFire', 'parryWindow'].includes(s[0])) continue;
+    if (G.sys.real && ['autoTarget', 'friendlyFire', 'parryWindow'].includes(s[0])) continue;
     const key = s[0], v = key === 'shareVisits' ? cityStats.sharingVisits() : key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : key === 'distanceUnits' ? st[key] || 'auto' : st[key];
     if (key === 'shareVisits') h += '<p class="fine"><strong>' + msg('settings.analytics','Optional Google Analytics') + '</strong><br>' + msg('settings.privacy','Each option allows analytics session cookies. Visit sharing counts this page now and each time you open it. Google receives your IP address. Ads stay off. City reports include the city where you start or resume play and each city you enter, with no minimum stay. Each completed teleport starts a new visit.') + '</p>';
     h += '<div class="set-row"><label>' + msg('settings.' + key, s[1]) + '</label><div class="set-ctl">';
@@ -2407,19 +2452,32 @@ function invEntries(tab) {
   return out;
 }
 function equipmentButtons() {
-  const bike = G.sys.mount?.stableInfo?.().find(item => item.id === 'bike');
-  const wet=inWater(G);
-  const ride = wet&&!bike?.riding?'':'<button class="bag-bike" data-act="bike">' + menuIcon('Bike') +
-    msg('bag.bike','Bike') + '<span>' + (bike?.riding ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
-  const car=wet||G.sys.space?'':'<button class="bag-bike" data-act="car">'+menuIcon('Car')+
-    msg('vehicle.car','Car')+'<span>'+(G.player.ride?.car?msg('bag.dismount','Dismount'):msg('dive.drive','Drive'))+'</span></button>';
-  const sub = G.sys.real ? '<button class="bag-bike" data-act="submarine">' +
-    '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#346e78" d="M2 20l10 5v5L2 36zM19 20V9h10v5h-5v6z"/><rect x="8" y="17" width="38" height="21" rx="11" fill="#f6bd48" stroke="#294855" stroke-width="2"/><circle cx="33" cy="27" r="7" fill="#31687c"/><circle cx="18" cy="27" r="3" fill="#31687c"/></svg>' +
-    msg('dive.sub','Submarine') + '<span>' + (G.sys.real.underwater ? (G.sys.real.underwater.sub ? msg('dive.swim','Swim') : msg('dive.drive','Drive')) : msg('dive.sites','Dive sites')) + '</span></button>' : '';
-  return ride+sub+car;
+  const bike=G.sys.mount?.stableInfo?.().find(item=>item.id==='bike');
+  const ride=G.player.ride,sea=G.sys.real?.underwater;
+  const say=(en,es)=>locale.startsWith('es')?es:en;
+  const off=t('bag.dismount','Dismount');
+  const vehicles=[];
+  if(!inWater(G)||bike?.riding)vehicles.push({
+    id:'bike',name:t('bag.bike','Bike'),description:say('Pedal power','A pedales'),
+    active:bike?.riding,action:bike?.riding?off:t('bag.ride','Ride')
+  });
+  vehicles.push({
+    id:'car',name:t('vehicle.car','Car'),active:ride?.car,
+    action:ride?.car?off:G.sys.mount?.carPending?.()?t('drive.cancel','Cancel'):t('drive.summon','Summon')
+  },{
+    id:'rocket',name:say('Rocket ship','Cohete'),description:say('Space flight','Vuelo espacial'),
+    active:ride?.rocket,action:ride?.rocket?say('In flight','En vuelo'):say('Launch','Despegar')
+  });
+  if(G.sys.real)vehicles.push({
+    id:'submarine',name:t('dive.sub','Submarine'),description:say('Underwater','Bajo el agua'),
+    active:sea?.sub,action:sea?(sea.sub?t('dive.swim','Swim'):t('dive.drive','Drive')):t('dive.sites','Dive sites')
+  });
+  return vehicles;
 }
 export function petEquipment(close) {
-  const bar=el('div','pet-equipment',equipmentButtons());
+  const bar=el('div');
+  garage(bar,equipmentButtons(),G.player.ride?.car?G.player.ride:null,
+    G.sys.real?.map?(name,lat,lon)=>{close();openMenu('map',{fieldRegion:{locationPreview:{loc:[lat,lon],name,point:true}}})}:null);
   bar.onclick=e=>{
     const b=e.target.closest('button[data-act]');
     if(!b||b.disabled)return;
@@ -2449,7 +2507,13 @@ async function launchRocket(origin,destination) {
     origin.setAttribute('aria-busy','true');
   }
   try {
-    const flight = await import('./worlds/space/index.js');
+    let timer,flight;
+    try {
+      flight=await Promise.race([
+        import('./worlds/space/index.js'),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Space module timed out')),15000);})
+      ]);
+    } finally { clearTimeout(timer); }
     if(typeof destination==='string')await flight.prepareDestination(destination);
     if (G.sys.space || inWater(G)) return;
     if (origin && (!origin.isConnected || menu.id !== 'map')) return;
@@ -2468,7 +2532,7 @@ async function launchRocket(origin,destination) {
     if (origin) resumeGame();
   } catch (error) {
     console.warn('[space]',error);
-    if(origin||!flightRetryDelay)toast(t('space.failed','Download failed. Please try again.'),'info');
+    if(origin||!flightRetryDelay)emit('world:loadError',t('space.failed','Download failed. Please try again.'));
     if(!origin){
       flightRetryDelay=Math.min(30000,flightRetryDelay*2||1500);
       flightRetryAt=performance.now()+flightRetryDelay;
@@ -2487,16 +2551,51 @@ function leaveEquipment(close){
   if(typeof close==='function')close();
   else resumeGame();
 }
+ACT.rocket=async (_,origin,close)=>{
+  if(!origin?.isConnected||origin.disabled)return;
+  const mount=G.sys.mount,world=G.sys.real,space=G.sys.space,player=G.player;
+  const note=(en,es)=>toast(locale.startsWith('es')?es:en,'info');
+  if(player.ride?.rocket){
+    leaveEquipment(close);
+    note('Steer to fly. Descend to land.','Dirige el vuelo. Desciende para aterrizar.');
+    return;
+  }
+  if(!mount?.rideRocket)return note('Rocket loading. Try again shortly.','Cohete en carga. Vuelve a intentarlo.');
+  const ready=()=>!inWater(G)&&!G.env.indoors&&!world?.arrivalPending&&
+    (space?!space.airborne:player.grounded)&&!player.deck&&!player.seat&&!player.action&&!player.climb?.on;
+  if(!ready())return note('Launch outside from dry ground.','Despega al aire libre desde tierra firme.');
+  const prior=player.ride;
+  origin.disabled=true;origin.setAttribute('aria-busy','true');
+  let hull;
+  try{
+    const {readyRocket}=await import('./worlds/space/flight/vehicle.js');
+    if(!origin.isConnected)return;
+    hull=await readyRocket(G.three);
+    if(!origin.isConnected||G.sys.mount!==mount||G.sys.real!==world||G.sys.space!==space||
+       G.player!==player||player.ride!==prior||!ready())return;
+    leaveEquipment(close);
+    mount.rideRocket(()=>{const built=hull;hull=null;return built});
+    if(player.ride?.rocket)world?.activities?.clear();
+  }catch(error){
+    console.warn('[rocket]',error);
+    if(origin.isConnected)toast(t('space.failed','Download failed. Please try again.'),'info');
+  }finally{
+    hull?.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material))m.dispose()}});
+    origin.disabled=false;origin.removeAttribute('aria-busy');
+  }
+};
 ACT.car=async (_,origin,close)=>{
-  if(!origin||origin.disabled||!G.sys.mount||G.sys.space)return;
+  if(!origin||origin.disabled||!G.sys.mount)return;
+  if(G.sys.mount.carPending?.()){G.sys.mount.cancelCar();leaveEquipment(close);return}
   if(G.player.ride?.car){leaveEquipment(close);G.sys.mount.dismount();return;}
-  if(inWater(G))return;
   origin.disabled=true;
   try{
     const {playerCar}=await import('./worlds/earth/districts/cars.js');
-    if(!origin.isConnected||G.sys.space||inWater(G))return;
+    if(!origin.isConnected)return;
     leaveEquipment(close);
-    G.sys.mount.rideVehicle(playerCar,'car');
+    const choice=origin.dataset.model===undefined?equippedCar():[Number(origin.dataset.model),Number(origin.dataset.paint),Number(origin.dataset.view)];
+    G.sys.mount.rideVehicle(()=>playerCar(...choice),'car');
+    if(G.player.ride?.car)G.sys.real?.activities?.clear();
   }catch(error){
     console.warn('[vehicle]',error);
     toast(t('space.failed','Download failed. Please try again.'),'info');
@@ -2518,7 +2617,7 @@ ACT.bike = (_,button,close) => {
   const bike = mount.stableInfo().find(item => item.id === 'bike');
   leaveEquipment(close);
   if (bike?.riding) mount.dismount();
-  else mount.manage('bike', 'ride');
+  else if(mount.manage('bike', 'ride'))G.sys.real?.activities?.clear();
 };
 function doSell(e, all) {
   if (!e) return;
@@ -2553,7 +2652,8 @@ function questDetail(id) {
     if (cur < q.steps.length - 1) h += '<div class="step later"><i></i><div><span>' + msg('story.later','The road goes on…') + '</span></div></div>';
     h += '</div>';
   }
-  h += '<h4>' + msg('story.rewards','Rewards') + '</h4><div class="q-rw">' + rewardChips(q.rewards) + '</div>';
+  const chips = rewardChips(q.rewards);
+  if (chips) h += '<h4>' + msg('story.rewards','Rewards') + '</h4><div class="q-rw">' + chips + '</div>';
   if (st === 'done') h += '<div class="q-note">' + icon('check', 'var(--ok)') + msg('story.done','Completed.') + '</div>';
   return h;
 }
@@ -2562,7 +2662,7 @@ function closeGuide() {
   releaseGuide?.();
   releaseGuide = null;
 }
-const journalTabs = { quests: 'Quests', teleports: 'Teleports', animals: 'Animals', plants: 'Plants', foods: 'Foods', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered' };
+const journalTabs = { quests: 'Quests', teleports: 'Teleports', animals: 'Animals', plants: 'Plants', foods: 'Foods', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered', credits: 'Credits & Licenses' };
 ACT.browseSamples = () => {
   menu.sel.browseSamples = !menu.sel.browseSamples;
   renderMenuBody(true);
@@ -2643,10 +2743,14 @@ SCREENS.quests = { custom: true, build(host) {
   host.innerHTML = '<nav class="journal-tabs" aria-label="' + msg('menu.quests','Journal') + '">' +
     Object.entries(journalTabs).map(([id, label]) =>
       '<button data-act="journalTab" data-arg="' + id + '" aria-pressed="' + (id === tab) + '">' +
-      msg('journal.' + id, label) + '</button>').join('') + '</nav>';
+      (id==='quests'?menuIcon('Quests'):'') + msg('journal.' + id, label) + '</button>').join('') + '</nav>';
   const tabs = host.querySelector('.journal-tabs');
   tabs.scrollLeft = scrollLeft;
   tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if (tab === 'credits') {
+    host.append(journalCredits(artworks));
+    return;
+  }
   if (tab === 'teleports') {
     const rows = recentTeleports();
     if (!rows.length) {
@@ -2925,7 +3029,7 @@ async function resumePreview() {
   title.saving = true;
   try {
     if (login.account.state === 'checking') await login.check();
-    if (login.account.waiting || login.account.closed || G.mode !== 'title' || menu.overlay) return;
+    if (login.account.registration || login.account.waiting || login.account.closed || G.mode !== 'title' || menu.overlay) return;
     const button = title.btns.querySelector('[data-act="local"],[data-act="enter"]');
     await fullWorld(button, [hot.lat,hot.lon], { hot }, () => !login.account.waiting);
   } finally {
@@ -2979,7 +3083,9 @@ async function fullWorld(button, start, destination, recover = false, link = nul
           new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('World entry timed out')),45000)})
         ]);
       } finally { clearTimeout(timeout); }
-      if (G.sys.loginView === real.loginView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // A hidden Solo guest has no animation clock to finish a title fade.
+      const hiddenGuest = document.hidden && window.credentialless && globalThis.worldPreview?.guestQA;
+      if (!hiddenGuest && G.sys.loginView === real.loginView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const layer = ui.L.title;
         layer.inert = true;
         fade = layer.animate([{opacity:1},{opacity:0}], {duration:225,easing:'ease-out',fill:'forwards'});
@@ -3529,7 +3635,6 @@ function onHit(e) {
     if (e.blocked) { floatAtHero('Dodged', 'lbl', '#fff8ea', 1, 0.8); return; }
     if (!(e.amount > 0)) return;
     if (e.shield) { if (G.settings.dmgNumbers) spawnFloat(fmtInt(Math.round(e.amount)), e.x, e.y + 0.4, e.z, 'dmg ward', '#bfefff', 0.9, 0.7); return; }
-    if (G.settings.dmgNumbers) spawnFloat('-' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.4, e.z, 'dmg hurt', '#ff6b6b', e.heavy ? 1.25 : 1, 0.9);
     return;
   }
   if (e.blocked) { if (floatBudget-- > 0) spawnFloat('Immune', e.x, e.y, e.z, 'lbl', '#d8cfb8', 0.9, 0.7); return; }
@@ -3551,6 +3656,10 @@ function bindEvents() {
   });
   on('mode:changed', (e) => applyMode(e && e.mode ? e.mode : G.mode));
   on('game:start', () => {
+    if (title.newAccount && title.newAccount === login.account.who) {
+      questComplete(t('questList.account','Make an account'), '+'+accountReward+' Agles');
+    }
+    title.newAccount = null;
     ui.hasSave = true;
     hideBoot();        // applyMode('title') has cleared old messages; toasts queued by this very start must survive
     ui.root.classList.remove('in-combat');
@@ -3563,9 +3672,6 @@ function bindEvents() {
     menu.sel.undiscovered = menu.sel.nature = menu.sel.animals = menu.sel.foods = menu.sel.materials = menu.sel.art = menu.sel.fossils = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
     menu.pending = null; menu.tab.journal = 'quests';
     dlg.full = null; dlg.force = true;
-  });
-  on('journal:recorded', ({record}) => {
-    if(record)toast(t('field.discovered','Discovered {name}!',{name:record.name}),'reward',null,record);
   });
   on('toast', (e) => { if (e) toast(e.text, e.kind, e.icon, e.record); });
   on('screen:flash', (e) => {
@@ -3583,8 +3689,10 @@ function bindEvents() {
   on('settings:changed', (e) => { if (e && e.key === 'touch') applyTouchMode(); if (e && e.key === 'showFps' && hud.fps) setShow(hud.fps, !!e.value); });
   on('quest:travel', () => {
     if (modal.open || G.uiHold) return;
-    if (G.mode === 'menu' && menu.id === 'quests') closeMenu();
-    else if (G.mode === 'play' || (G.mode === 'menu' && menu.id === 'pause')) openMenu('quests', 'quests');
+    if (G.mode === 'menu' && menu.id === 'quests') {
+      if (menu.tab.journal === 'quests') closeMenu();
+      else ACT.journalTab('quests');
+    } else if (G.mode === 'play' || (G.mode === 'menu' && menu.id === 'pause')) openMenu('quests', 'quests');
   });
   on('menu:open', (e) => { if (e && e.menu) openMenu(e.menu, e.arg); });
 
@@ -3608,8 +3716,6 @@ function bindEvents() {
   on('townlife:hurt', (e) => { if (G.mode === 'play') spawnFloat(fmtInt(e.d), e.x, e.y, e.z, 'dmg' + (e.crit ? ' crit' : ''), elemColor('none'), e.crit ? 1.4 : 1, 0.85); });      // my blow at a villager (src/townlife)
   on('duel:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'lbl', e.color, 1, 1); });      // how my blow on another player ended
   on('settings:changed', (e) => { if (e && e.key === 'friendlyFireShown') { core.saveSettings(); if (G.menu === 'settings') renderMenuBody(false); } });      // friendly fire: the server kept it on
-  on('heal:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });      // a friend was healed (src/potions/look.js)
-  on('hero:healed', (e) => { if (e && e.amount >= 1 && G.mode === 'play' && e.heroId === core.activeHeroId()) spawnFloat('+' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.3, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });
   on('hero:down', (e) => { hud.dirty = true; if (e && HEROES[e.heroId]) toast(HEROES[e.heroId].name + ' has fallen.', 'warn'); });
   on('hero:revived', (e) => { hud.dirty = true; if (e && HEROES[e.heroId] && G.mode !== 'dead' && G.mode !== 'title') toast(HEROES[e.heroId].name + ' is back on their feet.', 'info', 'heart'); });
   on('party:wiped', () => { if (ui.built) refreshDeath(); });
@@ -3634,14 +3740,14 @@ function bindEvents() {
   on('boss:reset', () => { hud.bossOn = false; if (hud.boss) setShow(hud.boss, false); });
 
   // --- quests, items, world
-  on('quest:started', () => { hud.dirty = true; menu.dirty = true; });
-  on('quest:step', () => { hud.dirty = true; menu.dirty = true; });
+  on('quest:started', () => { hud.dirty = menu.dirty = true; });
+  on('quest:step', () => { hud.dirty = menu.dirty = true; });
   on('quest:progress', () => { hud.dirty = true; });
   on('quest:tracked', () => { hud.dirty = true; menu.dirty = true; });
   on('quest:completed', (e) => {
     hud.dirty = true; menu.dirty = true;
     const q = e ? QUESTS[e.id] : null;
-    if (q) fanfare('quest', t('quest.' + e.id + '.name', q.name), q.type === 'main' ? t('story.mainDone','Main quest complete') : t('story.sideDone','Side quest complete'), 'quest', q.type === 'main' ? '#ffc83a' : '#3fd0c0', rewardChips(e.rewards || q.rewards));
+    if (q && login.dreamSelected && !G.sys.real && e.id!=='sq_tiputini') questComplete(t('quest.' + e.id + '.name', q.name));
   });
   on('dialogue:open', () => { dlg.full = null; dlg.force = true; });
   on('dialogue:line', () => { dlg.force = true; });
@@ -3688,7 +3794,11 @@ function bindEvents() {
   });
   on('shop:bought', (e) => { menu.dirty = true; if (e) { const info = core.refInfo(e.ref); toast('Bought ' + info.name + (e.count > 1 ? ' ×' + e.count : ''), 'reward', info.icon); } });
   on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
-  on('commission:done', () => { menu.dirty = true; });
+  on('commission:done', ({id}) => {
+    menu.dirty = true;
+    const def = COMMISSIONS.pool.find(p => p.id === id);
+    if (def) questComplete(t('commission.' + id + '.name', def.name));
+  });
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
   on('map:preparing', prepareMapTravel);
   on('area:departed', beginArrival);
@@ -3737,7 +3847,7 @@ export function init(ctx) {
     '<div class="L L-fx"><div class="fx-vig"></div><div class="fx-flash"></div></div>' +
     '<div class="L L-world"></div><div class="L L-hud"></div><div class="L L-dialogue"></div>' +
     '<div class="L L-title"></div><div class="L L-death"></div><div class="L L-menu"></div><div class="L L-modal"></div>' +
-    '<div class="L L-top"><div class="toasts"></div></div>';
+    '<div class="L L-top"><div class="toasts" role="status" aria-live="polite" aria-relevant="additions"></div></div>';
   const q = (s) => root.querySelector(s);
   const L = ui.L;
   L.fx = q('.L-fx'); L.flash = q('.fx-flash');
@@ -3867,6 +3977,13 @@ function prepareMapTravel(request) {
   lockMapTravel(state);
   request.finish = () => { if (arrival === state) endArrival(); };
 }
+function travelStatus(value,flag = '') {
+  const place = typeof value === 'string' ? worldLabel(value.trim()) : '';
+  if (!place || place === 'Dropped pin' || place === t('map.pin','Dropped pin')) {
+    return t('map.traveling','Traveling…');
+  }
+  return flag + t('map.travelingTo','Traveling to {place}…',{place});
+}
 function arrivalDestination(trip,real) {
   // During admission the player is still at the origin. Only use the
   // destination's own search result until the world has actually moved.
@@ -3874,7 +3991,7 @@ function arrivalDestination(trip,real) {
   const flag = /^[A-Z]{2}$/.test(code) ?
     String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
   const place = trip.name || real?.mapCity || trip.region?.display?.[0] || trip.region?.[0] || real?.fieldPlace;
-  return flag + (worldLabel(place) || (real ? t('map.pin','Dropped pin') : t('world.loadingScenery','Loading scenery…')));
+  return travelStatus(place,flag);
 }
 function beginArrival(trip) {
   endArrival();
@@ -3904,6 +4021,7 @@ function beginArrival(trip) {
       !Number.isFinite(trip.lat) || !Number.isFinite(trip.lon))) {
     const label = document.createElement('strong');
     label.textContent = trip.fromMap ? arrivalDestination(trip,real) : cover.getAttribute('aria-label');
+    cover.setAttribute('aria-label',label.textContent);
     cover.append(document.createElement('b'),label);
     watchLanding(arrival = {cover,real,trip,label,abort:new AbortController()});
     ui.L.world.after(cover);
@@ -3923,12 +4041,7 @@ function beginArrival(trip) {
     // Give the beacon its destination before the first globe frame.
     label.textContent = arrivalDestination(trip,real);
     if (label.textContent) cover.setAttribute('aria-label',label.textContent);
-    const credit = document.createElement('a');
-    credit.href = 'https://www.openstreetmap.org/copyright';
-    credit.target = '_blank';
-    credit.rel = 'noopener';
-    credit.textContent = '© OpenStreetMap contributors';
-    cover.append(arrivalCloud('west'),arrivalCloud('east'),credit);
+    cover.append(arrivalCloud('west'),arrivalCloud('east'));
   }
   if (real || space && id) cover.classList.add('arrival-surface');
   cover.append(document.createElement('b'),label);
@@ -4026,7 +4139,8 @@ function showArrivalScenery() {
   // Once the destination is ready, never wait on the globe alone past 1.2s.
   if ((!a.real || !pending) && now-a.start > 1200) cover.classList.remove('await-orbit');
   if (!a.real) {
-    const title = worldLabel(name) || '';
+    const title = travelStatus(name);
+    if (cover.getAttribute('aria-label') !== title) cover.setAttribute('aria-label',title);
     if (label.textContent !== title) label.textContent = title;
   }
   if (a.real) {

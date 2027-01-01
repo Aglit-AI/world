@@ -107,3 +107,24 @@ export function trill(x, z, { pitch = 1, vol = 0.4 } = {}) {
   o.connect(env); env.connect(g); o.start(t); vib.start(t); o.stop(t + len + 0.02); vib.stop(t + len + 0.02);
   o.onended = () => g.disconnect();
 }
+
+// A short body thump and a filtered crack on the shared effects bus.
+export function collision(kind,force){
+  const bus=out(undefined,undefined,.16+.43*force);
+  if(!bus)return;
+  const {ac,g,t}=bus;
+  const thump=ac.createOscillator(),crack=ac.createBufferSource();
+  const filter=ac.createBiquadFilter();
+  thump.frequency.setValueAtTime(145,t);
+  thump.frequency.exponentialRampToValueAtTime(36,t+.18);
+  thump.connect(g);
+  crack.buffer=noise(ac);
+  filter.type='lowpass';
+  filter.frequency.setValueAtTime(kind==='tree'?2700:kind==='person'?650:5300,t);
+  filter.frequency.exponentialRampToValueAtTime(240,t+.24);
+  crack.connect(filter);filter.connect(g);
+  g.gain.setValueAtTime(g.gain.value,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+.22+.19*force);
+  thump.start(t);thump.stop(t+.42);crack.start(t);crack.stop(t+.42);
+  crack.onended=()=>g.disconnect();
+}

@@ -771,9 +771,14 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
       const t=1.264,glass='#c9ddd0',rim='#a8c2b9',edge='#eef7e6',smoke='#76938b';
       frame(0,0,t);
       paving(8.661,6.68,.142,bluestone);
-      for(let j=0;j<4;j++)block(0,.218+j*.151,0,7.842-j*.833,.152,6.15-j*.633,j%2?slate:grey);
+      contact(0,0,8.661,6.68,.142);
+      for(let j=0;j<4;j++){
+        const y=.218+j*.151,w=7.842-j*.833,d=6.15-j*.633;
+        block(0,y,0,w,.152,d,j%2?slate:grey);
+        contact(0,0,w,d,y+.076);
+      }
       block(0,1.014,0,4.366,.54,3.866,slate);
-      contact(0,0,5.211,4.313,1.32);
+      contact(0,0,4.366,3.866,1.284);
       block(0,8.897,0,2.857,15.276,2.233,rim);
       contact(0,0,3.04,2.461,16.43);
       for(let j=0;j<4;j++){
@@ -965,7 +970,12 @@ export function baltica({id,x,z,work},ground,{parent},store,offset){
         chip([.041*k,1.984,.386],[.131*k,2.114,.338],.026,d,.005);
         facet([.076*k,1.953,.484],.013,.016,.013,d);
       }
-      contact(0,0,.716,1.403,2.12);
+      // Keep the stone rim below the bronze body and raised head.
+      contact(0,0,.702,1.421,.962);
+      contact(0,0,.645,1.269,1.0045);
+      contact(0,-.03,.312,.84,1.74);
+      contact(0,.366,.252,.204,2.14);
+      contact(.018,.567,.132,.2,1.94);
       break;
     }
     case 'baltica-3116991450':{

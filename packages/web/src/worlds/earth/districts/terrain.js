@@ -1,3 +1,4 @@
+import {erebus,iceRidge} from '../regions/antarctica/erebus.js';
 import {G} from '../../../core.js';
 import {finishGrades} from './finishGrades.js';
 import {popularTile,terrainLayer,prioritizeArrival} from './popularGeography.js';
@@ -629,6 +630,56 @@ const plazaMoat=(()=>{
   };
 })();
 
+// The ground is an immutable elevation reference. Open only actually mounted
+// carriageways in both visible ground layers. Store sector and edge distance per metre, one
+// subimage upload per changed 120 m pavement patch. A sector tag prevents
+// unrelated terrain from being cut when the rolling atlas wraps.
+function streetCuts(T,renderer){
+  if(!renderer?.capabilities.isWebGL2||!renderer.copyTextureToTexture)return;
+  const size=120,side=1920,bytes=new Uint8Array(side*side*2);
+  const atlas=new T.DataTexture(bytes,side,side,T.RGFormat);
+  atlas.wrapS=atlas.wrapT=T.RepeatWrapping;
+  atlas.minFilter=atlas.magFilter=T.LinearFilter;
+  atlas.needsUpdate=true;
+  const stamp=new T.DataTexture(new Uint8Array(size*size*2),size,size,T.RGFormat);
+  const enabled={value:true},owners=new Map();
+  const mod=(x,n)=>(x%n+n)%n;
+  function write(x,z,mask){
+    const a=mod(x,side),b=mod(z,side),slot=b*side+a;
+    if(!mask&&owners.get(slot)!==x+','+z)return;
+    if(mask)owners.set(slot,x+','+z);else owners.delete(slot);
+    const tag=1+mod(Math.floor(x/side),15)+15*mod(Math.floor(z/side),15);
+    const data=stamp.image.data;
+    for(let j=0;j<size;j++){
+      for(let i=0;i<size;i++){
+        const k=j*size+i;
+        data[2*k]=mask?tag:0;
+        data[2*k+1]=mask?.[k]===1?255:mask?.[k]||0;
+      }
+      bytes.set(data.subarray(2*j*size,2*(j*size+size)),2*(slot+j*side));
+    }
+    renderer.copyTextureToTexture(new T.Vector2(a,b),stamp,atlas);
+  }
+  // Terrain and the recessed road backing must agree even at oblique
+  // angles and sector boundaries. Sample the same atlas in district metres.
+  function inject(shader,point,backing=false){
+    shader.uniforms.streetCuts={value:atlas};
+    shader.uniforms.streetCutsOn=enabled;
+    const test=`
+      vec2 streetPoint=${point};
+      vec2 sector=mod(floor(streetPoint/1920.),15.);
+      float tag=1.+sector.x+15.*sector.y;
+      float stored=texelFetch(streetCuts,ivec2(mod(floor(streetPoint),1920.)),0).r;
+      bool excavated=abs(stored*255.-tag)<.5 && texture2D(streetCuts,streetPoint/1920.).g>.5;
+    `;
+    const hook=backing?'#include <alphatest_fragment>':'#include <clipping_planes_fragment>';
+    const guard=backing?'paintBand.y<.5 && diffuseColor.a<.80':'streetCutsOn';
+    shader.fragmentShader='uniform sampler2D streetCuts; uniform bool streetCutsOn;\n'+shader.fragmentShader.replace(hook,
+      hook+'\nif('+guard+'){'+test+(backing?'if(!excavated)discard;':'if(excavated)discard;')+'}');
+  }
+  return {inject,write,enabled,dispose(){atlas.dispose();stamp.dispose();owners.clear()}};
+}
+
 export function terrain(world,survey,invalidate,frame,lighting){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
   // Keep unwrapped columns distinct at the date line. Rows are in [0,N).
@@ -658,6 +709,15 @@ export function terrain(world,survey,invalidate,frame,lighting){
   if(survey)visitSurfaces.set(survey,visits);
   const surface=surfaceMaterial(lighting,world.position,forumFrame,forumSize,forumWing,reading,visits);
   // The vertex shader lowers the underlay by up to 3.18 m at the survey.
+  const cuts=streetCuts(T,G.three.renderer);
+  if(cuts){
+    const compile=surface.onBeforeCompile,program=surface.customProgramCacheKey();
+    surface.customProgramCacheKey=()=>program+'-street-cut';
+    surface.onBeforeCompile=(shader,r)=>{compile(shader,r);cuts.inject(shader,'detailUV*8.-surveyOrigin.xz')};
+    surface.addEventListener('dispose',cuts.dispose);
+    if(survey)survey.streetCuts=cuts;
+    height.streetCuts=cuts;
+  }
   const land=groundChunks(geo,surface,-2,3.2);
   const water=waterLife(frame);
   water.attach(surface);
@@ -709,6 +769,21 @@ export function terrain(world,survey,invalidate,frame,lighting){
       return -96+relief*Math.min(1,(packEnd-v)*span/35);
     }
     const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
+    // 9/11 Memorial. Terrarium 14/4823/6160 samples the bottoms of
+    // both falls. Use the surrounding stone walks (~4.4 m), including
+    // a grid cell beyond the coping. The handmade model owns the drop.
+    let memorialBlend=1;
+    if(i===4823&&(j===6160||(!tile&&j===6159))){
+      const [nx,nz]=frame.position(40.712145,-74.013185);
+      const [sx,sz]=frame.position(40.711045,-74.013090);
+      const rim=(e,d)=>Math.max(Math.abs(.872745*e+.488177*d),Math.abs(.872745*d-.488177*e));
+      const distance=Math.min(rim(x-nx,z-nz),rim(x-sx,z-sz));
+      // Ease into the provisional mesh over a wider distance while
+      // waiting for elevation data. No steep temporary lip at the walk.
+      memorialBlend=T.MathUtils.smoothstep(distance,54,tile?88:410);
+      if(!tile&&memorialBlend<1)return (4.4-96)*(1-memorialBlend);
+      if(!memorialBlend)return 4.4-96;
+    }
     // Qianqinggong. Keep the bare arrival mesh on the open court datum
     // under both side lanes and the raised walk, even with a neighbour tile.
     let innerCourt=Infinity;
@@ -752,6 +827,16 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(!tile)approach=1-streetBlend;
     }
     const a=(u-i)*256-.5,b=(v-j)*256-.5;
+    // Seoul's cold arrival must use the same courtyard datum as the
+    // loaded DEM below. Keep the blend inside this tile, off the north seam.
+    let seoulBlend=1;
+    if(!tile&&!frame.home&&i===13970&&j===6344){
+      const east=(a-220.663174)*7.57222,south=(b-12.260780)*7.57222;
+      const x=.999196*east+.04010*south,z=.999196*south-.04010*east;
+      const d=Math.hypot(Math.max(0,Math.abs(x)-59),Math.max(0,-43-z,z-101));
+      if(d<=14.2)return 39.22265625-96;
+      seoulBlend=T.MathUtils.smoothstep(d,14.2,46);
+    }
     const col=Math.floor(a),row=Math.floor(b),dx=a-col,dz=b-row;
     const localGrade=!tile&&i>=13912&&i<=13918&&j>=6256&&j<=6262?pyongyangApproach(u,v):undefined;
     let y;
@@ -768,7 +853,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       y=(read(col,row)*(1-dx)+read(col+1,row)*dx)*(1-dz)+(read(col,row+1)*(1-dx)+read(col+1,row+1)*dx)*dz;
     }else{
       // Continue the nearest loaded contour while its neighbour is arriving.
-      if(!tiles.size&&localGrade===undefined)return frame.home?survey(x,z):palaceY||-95*approach;
+      if(!tiles.size&&localGrade===undefined)return frame.home?survey(x,z):seoulBlend<1?T.MathUtils.lerp(39.22265625-96,0,seoulBlend):palaceY||-95*approach;
       const ca=clamp(col,0,254),cb=clamp(row,0,254);
       let weight=0,sum=0;
       for(let side=-1;side<=1;side+=2){
@@ -788,8 +873,9 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(localGrade!==undefined){
         const reach=weight?T.MathUtils.smoothstep(1/Math.sqrt(weight),0,10):1;
         y=weight?T.MathUtils.lerp(sum/weight,localGrade,reach):localGrade;
-      }else if(!weight)return frame.home?survey(x,z):palaceY||-95*approach;
+      }else if(!weight)return frame.home?survey(x,z):seoulBlend<1?T.MathUtils.lerp(39.22265625-96,0,seoulBlend):palaceY||-95*approach;
       else y=T.MathUtils.lerp(sum/weight,-95,approach);
+      if(seoulBlend<1)y=T.MathUtils.lerp(39.22265625-96,y,seoulBlend);
       if(innerCourt<64)y=T.MathUtils.lerp(53.70703125-96,y,T.MathUtils.smoothstep(innerCourt,0,64));
     }
     // Remove only returns above the court under the authored plinths
@@ -1763,6 +1849,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const level=709-96-shoulder*(1.31+.88*T.MathUtils.smoothstep(-across,5,34));
       y=T.MathUtils.lerp(Math.max(y,level),y,T.MathUtils.smoothstep(run,86,212));
     }
+    if(tile&&memorialBlend<1)y=T.MathUtils.lerp(4.4-96,y,memorialBlend);
     if(tile)y=iran.grade(x,z,y);
     if(gridX!==ox||gridZ!==oz||gridSpan!==span){
       gridX=ox;gridZ=oz;gridSpan=span;
@@ -2199,6 +2286,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
     land.updateBounds();
     // Keep one set of treads on the same published grid as the paths.
     // Neighbour refreshes and grid slides leave the site's tile intact.
+    frame.iceRidge?.dispose();
+    frame.iceRidge=null;
+    if(!frame.home&&Math.abs(frame.oz+cz/frame.span-13966.15)<4){
+      const [east,south]=frame.position(...erebus.loc);
+      if(Math.hypot(east-cx,south-cz)<reach-100)
+        frame.iceRidge=iceRidge(T,world,east,south,gridHeight);
+    }
     const ridge=tiles.get(tileKey(4890,8796));
     // The Gran Caverna paths cross the north seam. Bind their geometry
     // only when both DEMs are ready and rebuild when either tile changes.
@@ -2328,6 +2422,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   }
   function reset(){
     if(belowKumnung){land.root.visible=true;belowKumnung=false}
+    frame.iceRidge?.dispose();frame.iceRidge=null;
     fields?.dispose();fields=null;
     water.reset();patch=patchVersion=undefined;
     clearTimeout(settle);

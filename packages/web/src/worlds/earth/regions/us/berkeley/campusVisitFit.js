@@ -3,7 +3,10 @@
 // faces west into the short return behind the stair. Fitted, not surveyed.
 export const mooreLift={id:'moore-west',face:10.2,z:17.12,end:18.72,levels:['2','3','4','1']};
 export const mining={h:13.2,r:5.9,lead:.64,pitch:7,side:3.18,interval:4.877,
-  rear:3.1,inner:1.14,outer:7.24,limit:9.76};
+  rear:3.1,inner:1.14,outer:7.24,limit:9.76,
+  // One shared layout for the room mesh, map, and survey facade.
+  studyFront:2,classEnds:[21,29,38,48,57.9],wingWidth:[27.15,26.15],
+  headroom:[3.64,3.64,2.76]};
 // Exhibit inspection centres in room metres, plus interaction radius.
 export const fossilStations={osborn:[-2.35,3.91,3.35],wallace:[2.6,3.85,3.07]};
 export const atrium={h:10.8,r:8.75,lead:25.2,opening:-5.4,drop:3.64,lowerEnd:8,run:7.28,

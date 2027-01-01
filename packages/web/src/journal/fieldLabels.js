@@ -77,7 +77,8 @@ const animalNames = new Map([
   ['Fox squirrel', speciesName('native_sciurus_niger', 'Fox squirrel')],
   ['Peregrine falcon', speciesName('campus_peregrine_falcon', 'Peregrine falcon')],
 ]);
-export function observeSpecies(id, name) {
+export function observeSpecies(id, name, common) {
+  if (common) { animalNames.set(name, common); return; }
   if (name && !animalNames.has(name)) animalNames.set(name, speciesName(id, name));
 }
 for(const dog of ['Milly','Journey','Buddy','George']){

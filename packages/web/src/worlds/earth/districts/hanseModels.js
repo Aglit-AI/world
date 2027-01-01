@@ -21,9 +21,10 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     repeat(80,(i,a)=>{
       frame(6.8*sin(a),6.8*cos(a),a);
       const c=[R,0x9f553b,0x88432d][i%3];
-      if(i%20)B(0,1.43,0,.55,2.86,.4,c);
+      // Seat the brickwork 20 cm below datum across the sloping ground.
+      if(i%20)B(0,1.33,0,.55,3.06,.4,c);
       else{
-        B(0,.52,0,.55,1.04,.4,R);B(0,2.46,0,.55,.8,.4,R);
+        B(0,.42,0,.55,1.24,.4,R);B(0,2.46,0,.55,.8,.4,R);
         grid(32,1,(u,v)=>[.27*cos(t*u),1.55+.51*sin(t*u),v*.42-.21],W);
         for(const z of [-.22,.22])C(path(24,u=>[.32*cos(t*u),1.55+.53*sin(t*u),z]),.09,W,true,5,20);
       }
@@ -191,7 +192,9 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'hanse-lager':{
-    for(const y of [.17,1.68])B(0,y,0,4.7,.34,4,A);
+    // Seat the lower slab across the slope at the tile boundary.
+    B(0,.12,0,4.7,.44,4,A);
+    B(0,1.68,0,4.7,.34,4,A);
     repeat(5,i=>B(i*1.08-2.16,.92,0,.34,1.2,3.98,i%2?0x88847c:A));
     contact(0,0,4.7,4,1.85);
     break;
@@ -207,7 +210,8 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'hanse-marlsku':{
     const c=0xe6e4d9;
     for(const s of [-1,1]){
-      B(s*.82,1.44,0,.68,2.86,1.35,c,0,s*.18);
+      // Extend the sloping feet into the bank without moving the upper joints.
+      B(s*(.82+.1*sin(.18)),1.44-.1*cos(.18),0,.68,3.06,1.35,c,0,s*.18);
       B(s*.55,3.45,0,.68,2,1.61,c,0,-s*.12);
       B(0,2.61,s*.78,2.42,.54,.76,c);
       contact(s*.82,0,1,1.5,4.45);
@@ -250,7 +254,7 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'hanse-scale':{
-    B(0,.1,0,1.1,.2,1.8,K);B(0,.22,.17,1,.05,1.32,G);
+    B(0,.085,0,1.1,.23,1.8,K);B(0,.22,.17,1,.05,1.32,G);
     B(0,.9,-.59,.38,1.53,.34,S);
     L([0,1.45,-.77],[0,1.45,-.36],.45,S,.45,36);
     L([0,1.45,-.36],[0,1.45,-.34],.4,0xefe9d9,.4,40);
@@ -423,11 +427,12 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'hanse-split':{
     B(0,-.35,0,1.06,.86,1.08,G);
+    const course=(2.74-.08)/3;
     repeat(3,i=>{
-      B(0,.52+.886*i,0,1.06,.879,1.08,i===1?0x666971:0x707379);
+      B(0,.08+course*(i+.5),0,1.06,course,1.08,i===1?0x666971:0x707379);
       repeat(3,(j)=>{
         frame(0,0,j*p/2);
-        repeat(8,k=>O(k*.13-.46,.085+i*.886,.54,.019,.043,.009,0x38393b,0,0,6));
+        repeat(8,k=>O(k*.13-.46,.085+i*course,.54,.019,.043,.009,0x38393b,0,0,6));
       });
       frame();
     });
@@ -482,7 +487,8 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'hanse-melon':{
-    D(0,0,0,.22,.76,A);D(0,0,.22,.42,.64,A,.35);
+    // Seat the downhill rim on the sloping square while keeping the top level.
+    D(0,0,-.05,.27,.76,A);D(0,0,.22,.42,.64,A,.35);
     D(0,0,.64,2.28,.35,A,.32);D(0,0,2.92,.54,.32,A,.61);
     repeat(3,(i,a)=>{
       frame(0,0,a);
@@ -505,7 +511,7 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'hanse-greco':{
-    B(0,.05,0,.66,.1,.54,K);
+    B(0,.035,0,.66,.13,.54,K);
     B(-.09,1.25,0,.108,2.51,.23,0x46342c,0,.135);
     L([.03,0,.09],[.13,3.25,-.13],.056,G,.018,6);
     C([[-.06,.6,0],[-.15,1.7,0],[.35,2.03,.13],[.43,2.58,.1],[.16,2.81,0]],.068,0x52372b);
@@ -548,7 +554,8 @@ export function hanse({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     repeat(11,(i,a)=>{
       grid(3,1,(u,v)=>[.251*sin(a+.18*u),v*7.498,.251*cos(a+.18*u)],i%3?0xb0babc:0xcbd3d2);
     });
-    D(0,0,0,.055,.27,G);post(0,0,.27,7.5);
+    // Seat the collar below the downhill edge without raising its top.
+    D(0,0,-.02,.075,.27,G);post(0,0,.27,7.5);
     break;
   }
   default:return;

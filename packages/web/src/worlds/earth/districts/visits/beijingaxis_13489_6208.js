@@ -42,6 +42,7 @@ function mount({id,name,south,north,corners,offsets},houses,cx,cz,scale){
     if(h===podium||h.lift)continue
     const lift=h.height===21?13:h.height===27?21:h.height===35?27:0
     if(!lift)continue
+    if(id==='tiananmen'&&lift===27)h.height=27.05
     Object.assign(h,handmade,{lift,anchor:art.door,colour:dark,shape:'flat',pitched:false,
       tile:gold,campusArt:{wall(){}}})
   }
@@ -189,6 +190,31 @@ function passages(world,local,ring,id,name,angle,depth,lanes){
         quad(point(x,z,-1),point(u,v,-1),point(u,v,13),point(x,z,13),red)
       }
       if(i!==first)return true
+      if(id==='tiananmen'){
+        // Nested eaves. Each ring shares its lifted corners with the end slopes.
+        for(const [y,w,d,inset,rise] of [[21,35,19,7,3],[27,31,15,14.8,7]]){
+          const point=(edge,u,t,dy=0)=>{
+            const a=w-inset*t,h=d-inset*t
+            const [x,z]=world(axis+[a*u,a,-a*u,-a][edge],
+              -depth/2+[h,-h*u,-h,h*u][edge])
+            return [x,b.base+y+.22+rise*t*(.36+.64*t)+1.45*u**8*(1-t)**2+dy,z]
+          }
+          for(let edge=0;edge<4;edge++){
+            const n=edge%2?16:32
+            for(let k=0;k<n;k++){
+              const p=(j,t,dy)=>point(edge,2*(k+j)/n-1,t,dy)
+              quad(p(0,0,-.36),p(1,0,-.36),p(1,0),p(0,0),'#bf7625')
+              for(let l=0;l<6;l++){
+                const t=l/6,v=(l+1)/6
+                quad(p(0,t),p(1,t),p(1,v),p(0,v),k%2?gold:'#e6af48')
+                quad(p(0,v,-.36),p(1,v,-.36),p(1,t,-.36),p(0,t,-.36),dark)
+              }
+            }
+          }
+        }
+        const [x,z]=world(axis,-depth/2)
+        box(x,b.base+34.4,z,34,.58,.85,angle,gold)
+      }
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,b.base+(p.lo+p.hi)/2,z,p.w,p.hi-p.lo,p.d,angle,p.color)

@@ -94,6 +94,8 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       O(a,y,0,r,r,r*.78,'#bf9078',.1,0,12);
       for(let k=-1;k<=1;k++)O(a+k*r*.4,y,r*.48,r*.37,r*.71,r*.36,'#c99a80',-.3,0,9);
       post(a,0,r*.9,y+r);
+      // Cover the two exposed ends without widening the front and back.
+      if(a===-.82||a===.44)post(a+Math.sign(a)*r*.4,0,r*.6,y+r*.8);
     }
     break;
   }
@@ -287,8 +289,9 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'nordic-wave':{ // Vooki / The Wave
-    D(0,0,-.18,3.14,.33,steel);
-    post(0,0,.37,3.2);
+    const shaftRadius=.33;
+    D(0,0,-.18,3.14,shaftRadius,steel);
+    post(0,0,shaftRadius,3.2);
     for(let i=-18;i<=18;i++){
       const u=i/18;
       grid(2,21,(a,t)=>{
@@ -379,7 +382,10 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'nordic-stoa':{ // Stoa
-    slab(6.8,.15,6.8,'#8a92aa');
+    // Keep the deck level and sink its downhill edge into the square.
+    const foot=Math.min(0,grade(-3.4,-3.4),grade(-3.4,3.4),grade(3.4,-3.4),grade(3.4,3.4))-.06;
+    B(0,(.15+foot)/2,0,6.8,.15-foot,6.8,'#8a92aa');
+    contact(0,0,6.8,6.8,.15);
     for(const a of sides)for(const b of sides){
       D(a*1.81,b*1.81,.15,6,.53,'#174397',.53,24);
       for(let i=0;i<13;i++){
@@ -540,22 +546,26 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'nordic-engagement':{ // Engagement
     for(const s of sides){
-      const a=s*2.63;
-      H(a,2.57,0,2.66,.127,'#a3945c',0,.21*s);
+      // Seat each rigid band and its house on the sloping square.
+      const a=s*2.63,dy=grade(a,0);
+      H(a,dy+2.57,0,2.66,.127,'#a3945c',0,.21*s);
       for(const k of sides){
-        L([a+k*.94,5,0],[a+s*.46+k*1.19,5.69,0],.082,steel);
-        B(a+s*.46+k*.7,6.91,0,1.61,.119,2.19,light,0,-k*.48);
-        for(let j=-1;j<=1;j++)B(a+s*.46+j*1.36,6.09,k*1.05,.073,1.18,.068,steel);
-        post(a+k*2.3,0,.36,2.8,.96);
+        L([a+k*.94,dy+5,0],[a+s*.46+k*1.19,dy+5.69,0],.082,steel);
+        B(a+s*.46+k*.7,dy+6.91,0,1.61,.119,2.19,light,0,-k*.48);
+        for(let j=-1;j<=1;j++)B(a+s*.46+j*1.36,dy+6.09,k*1.05,.073,1.18,.068,steel);
+        post(a+k*2.3,0,.36,dy+2.8,dy+.96);
       }
-      B(a+s*.46,6.06,0,2.74,1.14,2.06,'#dbf1ed');
-      B(a+s*.46,5.52,0,2.88,.11,2.2,steel);
-      contact(a,0,3.96,.6,.83);
+      B(a+s*.46,dy+6.06,0,2.74,1.14,2.06,'#dbf1ed');
+      B(a+s*.46,dy+5.52,0,2.88,.11,2.2,steel);
+      contact(a,0,3.96,.6,dy+.83);
     }
     break;
   }
   case 'nordic-weightlessness':{ // Painottomuus / Weightlessness
-    slab(3.94,.39,1.91);
+    // Embed the downhill plinth edge while retaining the level bronze supports.
+    const foot=Math.min(0,grade(-1.97,-.955),grade(-1.97,.955),grade(1.97,-.955),grade(1.97,.955))-.06;
+    B(0,(.39+foot)/2,0,3.94,.39-foot,1.91,rock);
+    contact(0,0,3.94,1.91,.39);
     for(const s of sides){
       const p=(a,y,b=0)=>[a*s,y+.15*s,s*(.35+b)];
       O(...p(-.11,1.03),.68,.222,.28,bronze,s*.34);
@@ -606,18 +616,20 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   }
   case 'nordic-flock-of-geese':{ // Hanhiparvi / Flock of geese
     for(const [a,b,s,h] of [[-1.74,0,-1,.78],[-.96,-.55,-1,.9],[-.31,.47,1,.67],[.48,-.18,1,.92],[1.47,.13,1,.69]]){
-      O(a,.36,b,.36,.203,.19,bronze,-.1*s);
+      const y=grade(a,b);
+      O(a,y+.36,b,.36,.203,.19,bronze,-.1*s);
       for(const k of sides){
-        L([a+k*.076,.29,b],[a+k*.083,.03,b],.024,dark);
-        O(a+k*.08,.032,b+.04,.068,.034,.11,bronze);
-        O(a-.076*s,.414,b+.13*k,.284,.133,.078,'#53746b',-.22*s);
+        const foot=grade(a+k*.08,b+.04);
+        L([a+k*.076,y+.29,b],[a+k*.083,foot+.03,b],.024,dark);
+        O(a+k*.08,foot+.032,b+.04,.068,.034,.11,bronze);
+        O(a-.076*s,y+.414,b+.13*k,.284,.133,.078,'#53746b',-.22*s);
       }
-      C([[a+.19*s,.38,b],[a+.31*s,.59,b],[a+.26*s,h,b]],.064,bronze);
-      O(a+.28*s,h,b,.11,.09,.084,bronze);
-      L([a+.35*s,h,b],[a+.51*s,h-.048,b],.05,dark,.018);
-      post(a,b,.38,h+.09);
+      C([[a+.19*s,y+.38,b],[a+.31*s,y+.59,b],[a+.26*s,y+h,b]],.064,bronze);
+      O(a+.28*s,y+h,b,.11,.09,.084,bronze);
+      L([a+.35*s,y+h,b],[a+.51*s,y+h-.048,b],.05,dark,.018);
+      if(a===1.47)for(const side of sides)for(let i=0;i<9;i++)L([1.39,y+.41,.12],[1.39+side*(.88-i*.031),y+1.21-i*.055,.26-i*.069],.081,bronze,.016);
+      post(a,b,.38,y+h+.09);
     }
-    for(const s of sides)for(let i=0;i<9;i++)L([1.39,.41,.12],[1.39+s*(.88-i*.031),1.21-i*.055,.26-i*.069],.081,bronze,.016);
     break;
   }
   case 'nordic-fazer-rooster':{ // The Fazer Rooster
@@ -648,16 +660,20 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     B(0,.78,1.046,1.76,.41,.042,bronze);
     for(let i=0;i<24;i++){
       const a=(i-11.5)*.23,h=2.84+.32*sin(i*.37)+.14*sin(i*1.8);
-      B(a,1.16+h/2,.23*sin(i),.38,h,1.42,'#443b36',.26*cos(i),.035*sin(i));
+      const depth=.23*sin(i),turn=.26*cos(i),lean=.035*sin(i);
+      B(a,1.16+h/2,depth,.38,h,1.42,'#443b36',turn,lean);
+      // The two turned end folds extend beyond the common bronze body.
+      if(i===0||i===23)contact(a,depth,.38+h*Math.abs(sin(lean)),1.42,1.17+h,turn,1.15);
       if(i%3===1){
-        const y=2.45+.66*sin(i*3.4),b=.23*sin(i)+.77;
+        const y=2.45+.66*sin(i*3.4),b=depth+.77;
+        if(b+.292>1.07)post(a,b+.05,.242,y+.32,y-.32);
         O(a,y,b,.214,.32,.24,'#605045',.29*sin(i));
         O(a,y,b+.212,.072,.11,.08,bronze);
         O(a,y-.149,b+.199,.078,.072,.028,'#261f1c');
         for(const s of sides)O(a+.089*s,y+.091,b+.21,.067,.032,.038,dark,-s*.32);
       }
     }
-    contact(0,0,5.76,2.14,4.5,0,1.13);
+    contact(0,.05,5.76,2.04,4.5,0,1.13);
     break;
   }
   case 'nordic-open-arms':{ // Open Arms
@@ -665,6 +681,7 @@ export function nordic({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     for(const s of sides){
       B(s*1.03,.24,0,.31,.55,.76,c);
       B(s*1.23,.64,0,.26,.34,.85,c);
+      contact(s*1.23,0,.26,.85,.81,0,.47);
     }
     slab(2.83,.21,.92,c,.39);
     B(0,.93,-.36,2.76,.76,.24,c);

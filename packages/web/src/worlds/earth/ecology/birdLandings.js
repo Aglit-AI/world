@@ -132,6 +132,11 @@ export function landingPlanner(frame,roads,ground,origin,blocked){
   function supported(q,p){
     const {x,y,z,roof}=p;
     const {type,site}=q.bird;
+    if(p.tree){
+      let live=false;
+      each(p.tx,p.tz,.1,s=>{if(s===p.tree)live=true});
+      return live&&!roads.indoorHabitat(x,z,y,.3)&&clear(x,y+.02,z,.32,.88);
+    }
     if(type.burst&&roof)return false;
     if(!roof&&(type.bankOnly||type.burst||site==='bank'||site==='coast')&&
       !terrain(roads,x,z).includes(type.bankOnly?'bank':site))return false;
@@ -180,6 +185,28 @@ export function landingPlanner(frame,roads,ground,origin,blocked){
     p.face=Math.atan2(p.x-a.x,p.z-a.z);
     p.leave=Math.atan2(b.x-p.x,b.z-p.z);
     return p;
+  }
+  // Use the trunk facing the flight path. The rendered limb ends just beyond the feet.
+  function branch(q,bird,time){
+    const spots=[],seen=new Set();
+    each(q.x,q.z,26,s=>{
+      if(!s.tree||s.low||seen.has(s)||!(s.r>0&&s.r<1.6))return;
+      seen.add(s);
+      const tx=s.x-origin.x,tz=s.z-origin.z,dx=q.x-tx,dz=q.z-tz;
+      const gap=nearby(dx,dz),base=ground(tx,tz);
+      if(!(gap>2&&gap<26&&base>-95))return;
+      const y=Math.min(base+3.1,s.top-origin.y-.65);
+      if(!(y>base+1.65))return;
+      const reach=s.r+1.12,x=tx+dx*reach/gap,z=tz+dz*reach/gap;
+      if(!inArea(q.bird.coverage,...frame.coords(x,z)))return;
+      const theta=Math.atan2((dx*q.dx+dz*q.dz)/q.a,(dx*q.dz-dz*q.dx)/q.b);
+      spots.push({tree:s,tx,tz,x,y,z,theta,gap});
+    });
+    spots.sort((a,b)=>a.gap-b.gap);
+    for(const spot of spots.slice(0,8)){
+      const p=stop(q,bird,spot,time);
+      if(p){p.wait+=14;p.end+=14;return p}
+    }
   }
   function lawn(q,bird,time){
     // Pick a point ahead of this bird on the already supported orbit.
@@ -261,7 +288,8 @@ export function landingPlanner(frame,roads,ground,origin,blocked){
       const bird=q.members[(next+j)%q.members.length];
       if(bird.stop||bird.ready>time)continue;
       const wantRoof=!roof&&(floor||q.perchTurn%2===0);
-      let p=wantRoof?rooftop(q,bird,time):null;
+      let p=q.bird.type.owl&&!floor?branch(q,bird,time):null;
+      if(!p&&wantRoof)p=rooftop(q,bird,time);
       if(!p&&!floor)p=lawn(q,bird,time);
       if(!p&&!wantRoof&&!roof)p=rooftop(q,bird,time);
       if(!p)break;

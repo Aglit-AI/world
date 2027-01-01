@@ -45,6 +45,21 @@ let total=0,skipped=0;
 // A district outside the atlas can have a separately sampled inventory.
 // Keep its checked pack available on hosts without the private inputs.
 const areas=load('areas.json');
+// Adjacent Berkeley blocks are surveyed separately from atlas anchors.
+for(const x of [2626,2627,2628])for(const y of [6326,6327]){
+  const key=x+'-'+y;
+  if(areas.some(a=>a.key===key))continue;
+  try{readFileSync(new URL(key+'.json',root))}
+  catch(error){
+    if(error.code!=='ENOENT')throw error;
+    const data=readFileSync(new URL(key+'.bin',dest));
+    const rows=readPaint(new Uint8Array(data).buffer,x,y);
+    tiles.push(x*16384+y);
+    counts.USGS=(counts.USGS||0)+rows.size;total+=rows.size;
+    continue;
+  }
+  areas.push({key,x,y});
+}
 const faret='14536-6450';
 if(!areas.some(a=>a.key===faret)){
   const file='../tachikawa-14536-6450-v1/'+faret+'.json';

@@ -1,3 +1,4 @@
+import {erebus} from '../regions/antarctica/erebus.js';
 import {machuPicchu} from './machuPicchu.js';
 import {summits} from './summitSites.js';
 import {mountainViews} from './mountainViews.js';
@@ -25,7 +26,7 @@ const routes=[
   ['Airbnb · San Francisco','888 Brannan Street',37.7717006,-122.4050787,37.7717261,-122.4051109,'airbnb air bnb 888 brannan street soma san francisco sf',-.13],
   ['999 Brannan · San Francisco','999 Brannan Street',37.770331,-122.4065244,37.7703055,-122.4064922,'airbnb 999 brannan street soma san francisco sf',-.13],
   ['OpenAI · San Francisco','1455 Third Street',37.769812,-122.389185,37.7698763,-122.3891055,'openai open ai oai blue statue mission bay san francisco 1455 third 3rd street pierpoint lane ichiren bozu',.00873],
-  ['Plentea · Mission Bay','1515 Third Street · Suite 100',37.768957,-122.389094,37.768959,-122.389057,'plentea milk tea boba bubble tea 1515 third 3rd street 100 mission bay san francisco',-.08],
+  ['Plentea · Mission Bay','1515 Third Street · Suite 100',37.769296,-122.389145,37.769299,-122.389108,'plentea milk tea boba bubble tea 1515 third 3rd street 100 mission bay san francisco',-.08],
   ['Third Street · Cafeteria','1515 Third Street',37.769031916,-122.389101241,37.76903406,-122.38906443,'mission bay san francisco 1515 third 3rd street pizza oven cafe cafeteria horno de pizza',-.14],
   ['Seattle · Amazon Day 1','2121 7th Avenue',47.615791,-122.339896,47.615838,-122.339966,'amazon day one day1 day 1 2121 seventh avenue seattle denny triangle',-.08,undefined,'amazon-day1'],
   ['Seattle · Amazon Doppler','2021 7th Avenue',47.615159,-122.338649,47.615117,-122.338583,'amazon doppler 2021 seventh avenue seattle denny triangle',-.08,undefined,'amazon-doppler'],
@@ -180,6 +181,7 @@ const routes=[
   [t('atlas.pompeiForum','Pompeii Forum'),'Foro di Pompei',40.749063,14.485,40.7498244,14.4845743,'pompei pompeii pompeya foro forum scavi parco archeologico italia italy temple of jupiter tempio di giove',.05,null,'q3748443'],
 ].map(([name,title,a,b,c,d,tags,pitch,artId,siteId])=>({name,title,siteId,loc:[a,b],look:[c,d],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
+routes.push({...erebus,key:fold('antarctica antartica antarctic mount erebus ross island ice tower ridge fumaroles')});
 routes.push({...machuPicchu,key:fold(machuPicchu.name+' machupicchu machu pichu peru cusco cuzco inca guardian house casa del guardian')});
 export {routes as authored};
 export const bund=routes.find(p=>p.siteId==='shanghai-bund');

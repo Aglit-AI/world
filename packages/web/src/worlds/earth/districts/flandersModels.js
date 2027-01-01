@@ -666,6 +666,7 @@ export function flanders({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,.112);
       slab(0,0,2.166,1.604,.343,grey);
       stone(.343,2.164,1.601,.177,lightStone,.042);
+      contact(0,0,2.08,1.517,.52);
       block(0,.554,0,1.982,.067,1.376,oxide);
       glyphs('LANGE WAPPER',0,.236,.813,.113,soot);
       const c='#514d40',d='#332e28';

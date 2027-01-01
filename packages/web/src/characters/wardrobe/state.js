@@ -16,8 +16,8 @@ const trying = {};                                          // hero -> a look sh
 export const lookOf = (h) => { const r = rec(h); return r && r.look ? cleanLook(h, r.look) : {}; };
 export const looksOf = (h) => { const r = rec(h); return (r && Array.isArray(r.looks) ? r.looks : []).map((l) => cleanLook(h, l)).filter((l) => lookKey(l)); };
 export const owns = (h, look) => { const k = lookKey(look); return !k || looksOf(h).some((l) => lookKey(l) === k); };
-export function keepLook(h, look) {
-  const r = rec(h); if (!r) return false; look = cleanLook(h, { ...features(r.look), ...look });
+export function keepLook(h, look, { full = false } = {}) {
+  const r = rec(h); if (!r) return false; look = cleanLook(h, full ? look : { ...features(r.look), ...look });
   if (!owns(h, look)) r.looks = [look, ...looksOf(h)].slice(0, MOST);
   if (lookKey(look)) r.look = look; else delete r.look;
   delete trying[h]; tick(); emit('wardrobe:kept', { hero: h, look: { ...look } }); emit('save:request', {}); return true;

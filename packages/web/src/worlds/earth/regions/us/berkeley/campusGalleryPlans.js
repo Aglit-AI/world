@@ -32,9 +32,64 @@ function moore(i){
     liftAxis:'x',liftDir:1,shaftClear:true,source});
   function sheet(){
     return {...floor('moore',level,interval*i,rooms,doors,features,furniture),
-      revision:3,source,floorLabel:'Level '+level+' · '+(i<0?'West lift lobby':i?'Moore galleries':'Moore Lobby')};
+      revision:6,source,floorLabel:'Level '+level+' · '+(i<0?'West lift lobby':i?'Moore galleries':'Moore Lobby')};
   }
   if(i<0)return sheet();
+  // BEP HMMB 2017, pp.17–19. Fit public circulation to the lobby and
+  // the surveyed outer walls. Keep the two courts and the upper void clear.
+  const turn=back+rear;
+  function wing(x,z,w,d,name,key){
+    rooms.push({...area(x,z,w,d,'hall',name,'museum.moore.'+key),wing:true});
+  }
+  rooms.push(area(-h,back,h-face,rear,'hall','East landing','museum.moore.eastLanding'));
+  doors.push([-(face+h)/2,back,h-face,0]);
+  for(const s of sides){
+    const name=s>0?'West passage':'East passage',key=s>0?'west':'east';
+    // The two gallery doorways lead through rooms to the rear passages.
+    // Room boundaries and furniture are fitted estimates, not surveyed.
+    const axis=lead+r;
+    const outerWall=mining.wingWidth[+(s>0)];
+    const study={...area(s>0?h:-outerWall,mining.studyFront,outerWall-h,back-mining.studyFront,'room',
+      s>0?'West study room':'East study room','museum.moore.'+key+'Study'),wing:true,study:true};
+    rooms.push(study);
+    doors.push([s*h,axis,0,2.04],[s*20.2,back,2.8,0]);
+    furniture.push([s*16.48,10.16,3.16,1.38]);
+    wing(s>0?h:-21.6,back,21.6-h,rear,name,key);
+    wing(s>0?18.8:-21.6,turn,2.8,38-turn,name,key);
+    doors.push([s*h,back+rear/2,0,rear],[s*20.2,turn,2.8,0]);
+    // Classroom bays share their inner wall with the passage. Keep
+    // the access aisle on the same axis all the way to the rear rooms.
+    wing(s>0?18.8:-21.6,40.7,2.8,17.2,name,key);
+    doors.push([s*20.2,40.7,2.8,0]);
+    for(const [j,end] of mining.classEnds.entries()){
+      const start=mining.classEnds[j-1]??back;
+      const room={...area(s>0?21.6:-outerWall,start,outerWall-21.6,end-start,
+        'room',s>0?'West classroom':'East classroom'),wing:true,classroom:true};
+      rooms.push(room);
+      doors.push([s*21.6,start+2,0,2]);
+      furniture.push([s*23.85,end-2,2.5,.85]);
+    }
+    // The uppermost level stops at the central void.
+    wing(s>0?(i===2?7:0):-21.6,38,i===2?14.6:21.6,2.7,'North passage','north');
+    doors.push([s*20.2,38,2.8,0]);
+    if(i===2)continue;
+    wing(s>0?4.8:-7.4,19.4,2.6,18.6,'Court gallery','court');
+    doors.push([s*6.1,38,2.6,0],[s*6.1,19.4,2.6,0]);
+    if(!i){
+      wing(s>0?4.8:-7.4,40.7,2.6,14.5,'North hall','rear');
+      doors.push([s*6.1,40.7,2.6,0],[s*6.1,55.2,2.6,0]);
+    }
+  }
+  if(i<2){
+    wing(-7.4,16.9,14.8,2.5,'South passage','south');
+    doors.push([0,39.35,0,2.7]);
+  }
+  if(!i){
+    wing(-inner,back,2*inner,16.9-back,'Under the stairs','underStairs');
+    doors.push([0,back,2*inner,0],[0,16.9,2*inner,0]);
+  }
+  if(!i)wing(-7.4,55.2,14.8,2.7,'North landing','landing');
+
   doors.push([(face+h)/2,back,h-face,0]);
   if(!i){
     rooms.push(area(-1.2,0,2.4,lead),area(-h,lead,h*2,2*r,'room','Moore Lobby','museum.mooreRoom'));

@@ -94,8 +94,7 @@ export function collectArt(id, work, takePhoto) {
     }
     if (!fresh) return;
     const record = {id,name,kind:'art',image:image || artThumbnail(id,work)};
-    emit('journal:recorded',{tab:'art',...record});
-    emit('toast',{text:t('art.recorded','{name} recorded in Art.',{name}),kind:'good',record});
+    emit('journal:recorded',{tab:'art',...record,record,message:t('art.recorded','{name} recorded in Art.',{name})});
   });
 }
 

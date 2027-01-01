@@ -5,5 +5,10 @@
   "midrisePitch": 15,
   "frontage": "shades",
   "wideFrom": 14,
-  "wideFrontage": "eaves"
+  "wideFrontage": "eaves",
+  "fronts": [
+    ["5546069,-193495", 91, 4, "eaves", "#925942"],
+    ["5547037,-193983", 86, 4, "bands", "#bf8851"],
+    ["5546499,-191215", 108, 4, "pilasters", "#527c78"]
+  ]
 }

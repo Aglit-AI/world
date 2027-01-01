@@ -18,7 +18,7 @@ const TOUCH_MOUSE_GUARD = 700;    // ms: ignore the mouse events browsers synthe
 
 // ---- logical buttons ----------------------------------------------------------
 // Each has a level per source (keyboard/mouse, virtual, gamepad) and a queued press.
-const BUTTONS = ['attack', 'skill', 'ult', 'jump', 'sprint', 'interact', 'drop', 'lockOn', 'confirm', 'cancel'];
+const BUTTONS = ['gas','brake','attack', 'skill', 'ult', 'jump', 'sprint', 'interact', 'drop', 'lockOn', 'confirm', 'cancel'];
 const kbm = {}, virt = {}, pad = {}, padPrev = {}, pressed = {};
 for (const b of BUTTONS) { kbm[b] = false; virt[b] = false; pad[b] = false; padPrev[b] = false; pressed[b] = false; }
 
@@ -28,7 +28,7 @@ const KEY_BUTTON = {
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
-const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyJ: 'quests', KeyI: 'pause' };
+const KEY_MENU = { KeyB: 'bag', KeyM: 'map', KeyC: 'character', KeyJ: 'quests', KeyI: 'pause' };
 const KEY_SWITCH = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4 };
 // Keys whose browser default (scrolling, focus change, quick find) would fight the game.
 const PREVENT = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1, Slash: 1, Quote: 1 };
@@ -110,10 +110,19 @@ function onKeyDown(e) {
   lastDevice = 'kbm';
   if (e.repeat) return;
   if (code === 'KeyF' && G.focus?.kind === 'mount') return;
-  if (G.sys.real && G.mode === 'play' && G.focus && G.numberedChoices.length &&
+  const digit = /^(Digit|Numpad)[1-9]$/.test(code) ? Number(code.at(-1)) :
+    (!code || code === 'Unidentified') && /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
+  // Dialogue consumes switchTo in both worlds, independently of the play quick bar.
+  if (digit && G.mode === 'dialogue' && G.dialogue.active && G.dialogue.choices?.[digit - 1] &&
+      !e.shiftKey && !e.defaultPrevented && !e.isComposing) {
+    e.preventDefault();
+    pendSwitch = digit;
+    return;
+  }
+  if (digit && G.sys.real && G.mode === 'play' && G.focus && G.numberedChoices.length &&
       !G.uiHold && !e.shiftKey && !e.defaultPrevented && !e.isComposing &&
-      !G.sys.home?.tending && !G.sys.build?.isOpen?.() && /^(Digit|Numpad)[1-9]$/.test(code)) {
-    const item = G.numberedChoices[Number(code.at(-1)) - 1];
+      !G.sys.home?.tending && !G.sys.build?.isOpen?.()) {
+    const item = G.numberedChoices[digit - 1];
     if (item) {
       e.preventDefault();
       G.pendingChoice = { item, prompt: item.prompt, label: item.label };
@@ -391,6 +400,10 @@ export function update(dt) {
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   it.moveX = mx; it.moveZ = mz;
+  if(G.player.ride?.car){
+    if(virt.brake||pressed.brake)it.moveZ=-1;
+    else if(virt.gas||pressed.gas)it.moveZ=1;
+  }
 
   // --- look: mouse + right stick + touch drag (all get sensitivity and invert-Y)
   const sens = G.settings.sens > 0 ? G.settings.sens : 1;
@@ -473,6 +486,15 @@ export function update(dt) {
 
   it.device = lastDevice;
   it.pointerLocked = locked;
+  const match=G.sys.matchAction;
+  if(match&&G.mode==='play'&&!G.sys.mapTravelLocked&&!G.uiHold){
+    const strike=it.jump||it.interact||it.attack||it.confirm;
+    const leave=it.cancel;
+    const {lookX,lookY,zoom}=it;clearIntentEdges(it);it.lookX=lookX;it.lookY=lookY;it.zoom=zoom;
+    it.jumpHeld=it.dropHeld=it.attackHeld=it.boost=false;
+    it.attackHeldT=0;it.menu=null;it.switchTo=0;
+    if(leave)match.leave();else if(strike)match.hit();
+  }
   // Consume every device normally, then discard commands during map travel.
   // This drains taps and deltas without pausing the world streaming loop.
   if (G.sys.mapTravelLocked) {

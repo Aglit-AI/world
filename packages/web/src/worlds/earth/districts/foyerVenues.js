@@ -20,7 +20,7 @@ export function campusArrival(b,style,ground,gymEast=false){
   else if(style?.anthony){i=2;j=3}
   else if(style?.giannini){i=8;j=10;vertex=9}
   else if(style?.west==='wellman'){i=7;j=9}
-  else if(![4,19,35,36,38,47,94,120].includes(slot))return;
+  else if(![4,17,19,35,36,38,47,94,120].includes(slot))return;
   const ring=b.rim[0];
   if(b.outlets?.length||b.mountedFloor||b.campusArt&&!edge||b.model||!ring[i])return;
   const [a,c]=ring[i],[u,v]=ring[j%ring.length],length=Math.hypot(u-a,v-c);
@@ -39,6 +39,14 @@ export function campusArrival(b,style,ground,gymEast=false){
   if(!Number.isFinite(y)||y+3.3>b.eave&&!style?.lab)return;
   const door={x,z,normal,y,length:2.4,primary:true,glazedEntry:true,doorType:'hinged'};
   let room=chemistryEntry(b,door,site,fit.depth,fit.best);
+  if(slot===17&&b.name==='Birge Hall'){
+    const rise=Math.min(3.45,(b.eave-y-.26)/7);
+    if(!Number.isFinite(rise)||rise<3)return;
+    room={name:b.name,depth:29.8,half:24.6,ceiling:rise-.14,async create(origin,floor,at,yaw){
+      const {birgeHall}=await import('./birgeHall.js');
+      return birgeHall(origin,floor,at,yaw,rise);
+    }};
+  }
   if(style?.lab&&!room)return;
   if(!room){
     const name=b.name;
@@ -78,10 +86,15 @@ export function campusArrival(b,style,ground,gymEast=false){
 
 // Named survey wings with custom exterior builders use the same hinges.
 export function scienceDoor(name,id,x,z,normal,y){
-  const depth=9,half=3.6,ceiling=3.65;
+  const north=id==='campus-slot-16-north';
+  const depth=north?24:9,half=north?26:3.6,ceiling=north?5.26:3.65;
   return {id,x,z,normal,y,primary:true,length:2.4,doorType:'hinged',glazedEntry:true,
     arrivalContacts:[],cut:{x,z,nx:Math.sin(normal),nz:Math.cos(normal),lo:y,hi:y+2.76,w:2.4},
-    campusRoom:{name,permanentArrival:true,half,depth,ceiling,async create(origin,floor,site,yaw){
+    campusRoom:{name:north?'Physics North':name,permanentArrival:true,half,depth,ceiling,async create(origin,floor,site,yaw){
+      if(north){
+        const {physicsNorthRooms}=await import('./physicsNorthRooms.js');
+        return physicsNorthRooms(origin,floor,site,yaw);
+      }
       const {eastArrival}=await import('./eastArrival.js');
       return eastArrival(origin,floor,site,yaw,name,depth,half*2,ceiling,true);
     }}};
@@ -96,19 +109,51 @@ export function mountArrival(door,parent,offset,store){
   frame.name=door.id;frame.position.set(x,y,z);frame.rotation.y=normal;
   parent.add(frame);
   const geometry=new T.BoxGeometry();
-  const bronze=new T.MeshStandardMaterial({color:0x674936,roughness:.45});
+  // North entrance photo, UC Berkeley Disability Access.
+  // https://odac.berkeley.edu/wayfinding/campus-buildings/birge-hall
+  const birge=door.id==='campus-slot-17/arrival';
+  const bronze=new T.MeshStandardMaterial({color:birge?0x211f1f:0x674936,roughness:.45});
   const brass=new T.MeshStandardMaterial({color:0xc49956,metalness:.55});
   const glass=new T.MeshStandardMaterial({color:0x95bdc7,transparent:true,opacity:.35,depthWrite:false});
   function part(root,mat,x,y,z,w,h,d){
     const m=new T.Mesh(geometry,mat);
     m.position.set(x,y,z);m.scale.set(w,h,d);root.add(m);
   }
+  if(birge){
+    // Fixed sidelights and transom stay in the permanent frame.
+    const stone=new T.MeshStandardMaterial({color:0xbeb9af,roughness:.9});
+    const aluminum=new T.MeshStandardMaterial({color:0x99968e,metalness:.34});
+    for(const s of [-1,1]){
+      part(frame,stone,1.39*s,1.5,.17,.2,3,.46);
+      part(frame,bronze,.793*s,1.38,.04,.055,2.76,.1);
+      part(frame,glass,s*.997,1.12,.04,.35,2.15,.026);
+      part(frame,bronze,s*.997,.087,.04,.35,.174,.1);
+      part(frame,glass,s*.997,2.49,.04,.35,.48,.026);
+      door.arrivalContacts.push(box(x+offset.x+s*.985*nz,z+offset.z-s*.985*nx,.215,.065,normal,y+offset.y,y+offset.y+2.76,'smooth',{noGrip:true}));
+    }
+    part(frame,glass,0,2.49,.04,1.54,.48,.026);
+    part(frame,bronze,0,2.22,.04,2.4,.1,.12);
+    part(frame,aluminum,0,2.22,.108,1.92,.045,.02);
+    part(frame,bronze,1.39,1.06,.42,.075,.15,.045);
+  }
   part(frame,bronze,0,2.82,.04,2.62,.12,.22);
   const leaves=[];
   for(const s of [-1,1]){
     part(frame,bronze,s*1.255,1.38,.04,.11,2.76,.22);
     const pivot=new T.Group();
-    frame.add(pivot);pivot.position.x=s*1.2;
+    frame.add(pivot);
+    if(birge){
+      pivot.position.x=s*.76;
+      for(const dx of [.043,.717])part(pivot,bronze,-s*dx,1.085,0,.086,2.17,.095);
+      for(const [h,t] of [[.115,.23],[.94,.21],[2.1,.14]])
+        part(pivot,bronze,-s*.38,h,0,.59,t,.095);
+      for(const [h,t] of [[.5325,.605],[1.5375,.985]])
+        part(pivot,glass,-s*.38,h,0,.59,t,.027);
+      for(const face of [-1,1])part(pivot,brass,-s*.646,.95,face*.088,.15,.03,.04);
+      const q=box(x+offset.x,z+offset.z,.38,.065,normal,y+offset.y,y+offset.y+2.17,'smooth',{noGrip:true,sweepRadius:1.7});
+      door.arrivalContacts.push(q);leaves.push({s,pivot,q});continue;
+    }
+    pivot.position.x=s*1.2;
     for(const dx of [.05,1.15])part(pivot,bronze,-s*dx,1.38,0,.10,2.76,.10);
     part(pivot,bronze,-s*.6,.32,0,1,.64,.1);
     part(pivot,bronze,-s*.6,2.69,0,1,.14,.1);
@@ -122,8 +167,9 @@ export function mountArrival(door,parent,offset,store){
     for(const {s,pivot,q} of leaves){
       pivot.rotation.y=-s*t*Math.PI/2;
       q.c=Math.cos(normal+pivot.rotation.y);q.s=Math.sin(normal+pivot.rotation.y);
-      q.x=x+offset.x+s*(1.2*nz-.6*q.c);
-      q.z=z+offset.z-s*(1.2*nx-.6*q.s);
+      const span=birge?.76:1.2;
+      q.x=x+offset.x+s*span*(nz-.5*q.c);
+      q.z=z+offset.z-s*span*(nx-.5*q.s);
     }
   };
   door.setEntranceProgress(0);

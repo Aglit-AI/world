@@ -347,8 +347,27 @@ function library(world,local,angle,edge,rings){
       for(const n of [-1,1])add(x+n*(w/2-.12),d+k*.4,.35,.09,.7,.09,dark,true)
       for(const n of [-1,1])chair(x+n*w*.24,d+k*.93,k,color)
     }
-    add(x,d,.81,.38,.042,.27,blue)
-    add(x,d,.836,.35,.014,.25,cream)
+    // Reading copies sit on the .79 m tabletop, clear of the chair approaches.
+    // Keep these loose objects within the existing table contact and map outline.
+    const end=x< -35?1:-1
+    const bx=x+end*w*.24,bd=d+(d>0?.21:-.21)
+    add(bx,bd,.794,.436,.008,.284,blue)
+    for(const k of [-1,1]){
+      const leaf=bx+k*.105
+      add(leaf,bd,.807,.198,.018,.264,cream)
+      add(leaf-k*.089,bd,.818,.014,.004,.257,'#cfbea1')
+      for(let j=0;j<5;j++)
+        add(leaf,bd-.085+j*.035,.817,j===4?.094:.148,.002,.008,'#948879')
+    }
+    add(bx,bd,.805,.009,.014,.332,'#993e32')
+    // Offset cloth bindings, exposed page edges and a continuous spine.
+    for(let j=0;j<(w>2.2?3:2);j++){
+      const xx=x-end*(.29+j*.019),zz=d+(j%2?.019:-.012),y=.79+j*.052
+      const cloth=[dark,'#466b62','#913f34'][j]
+      for(const dy of [.004,.048])add(xx,zz,y+dy,.32,.008,.235,cloth)
+      add(xx,zz,y+.026,.302,.036,.217,cream)
+      add(xx,zz-.112,y+.026,.32,.036,.011,cloth)
+    }
   }
   // Table seats face away from their backs toward the table.
   for(const x of [-50.7,-46.4,-42.1,-38.43])table(x,7.51,2.3,oak)

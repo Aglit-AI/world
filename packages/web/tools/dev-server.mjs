@@ -45,6 +45,7 @@ const files = staticHandler(root), funnel = (req) => req.headers['tailscale-funn
 const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
 
 // The small label on the title and loading screen, Dev only: which version this page has, how old it is, and whether a newer one waits.
+let activeAgentStreams = 0;
 const agent = own ? localAgent(origin, port, root) : null;
 const controls = agent && port === 8801 ? worldControl(origin) : null;
 const badge = `<div id="dev-version"${agent ? ' data-local-agent data-revision="__ID__"' : ''} hidden title="Dev version of this page. Click to load the newest good version." style="position:fixed;left:8px;bottom:6px;z-index:2147483000;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:1px 8px;border-radius:9px;cursor:pointer;user-select:none"></div>
@@ -279,7 +280,8 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
         reply.on('error',()=>res.destroy()).pipe(res);
       });
       upstream.on('error',()=>{if(!res.destroyed)res.headersSent?res.destroy():deny(502)});
-      res.once('close',()=>upstream.destroy());
+      activeAgentStreams++;
+      res.once('close',()=>{activeAgentStreams--;upstream.destroy()});
       req.on('error',()=>upstream.destroy()).pipe(upstream);
       return;
     }
@@ -360,6 +362,8 @@ if (data) {
   const store = openStore(data, { log: t => console.log(t) });
   shop=petShop({store,accountOf:req=>accountOf?.(req),origin,live:false});
   coop.hub.opts.ownsPet=shop.owns;
+  coop.hub.opts.profileOf = id => store.readProfile(id);
+  coop.hub.opts.guestName = (...args) => store.guestName(...args);
   const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
     accountOf: req => accountOf?.(req) });
   if (!own) {
@@ -396,7 +400,7 @@ setInterval(() => {
     return;
   }
   // A server fix requested from chat must not cut off its own final reply.
-  if (s === first || now - quietSince < 5000 || agent?.busy()) return;
+  if (s === first || now - quietSince < 5000 || activeAgentStreams || agent?.busy()) return;
   if (s !== checkedSig) {
     const next = closure(root, starts), fresh = checkFiles(next, { scope: () => true }).filter((p) => !before.has(p.key));
     for (const [rel, text] of next) if (text === undefined && watched.get(rel) !== undefined) fresh.push({ file: rel, line: 0, msg: 'is missing', key: rel + ' | missing' });

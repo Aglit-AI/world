@@ -251,6 +251,14 @@ function rangeArt(world,local,saved){
           roof.push([patch,k%3?slate:'#44484c'])
           add(t,q*.96,bay,.24,y+3.36,y+3.68,pine)
           add(t,q*.89,bay,.21,y+3.14,y+3.36,red)
+          // Painted rafter ends and narrow ochre fillet above the lintel.
+          add(t,q*.96,bay,.27,y+3.38,y+3.425,'#d0a35e')
+          const ends=Math.max(4,Math.round(bay/.39))
+          for(let i=0;i<ends;i++){
+            const u=l+(i+.5)*bay/ends
+            add(u,side*(r-.16),.16,.36,y+3.46,y+3.61,i%2?'#527a61':'#426953')
+            add(u,side*(r+.025),.094,.026,y+3.49,y+3.58,'#c17a49')
+          }
         }
         add(t,0,bay,.31,(left+right)/2+5.14,(left+right)/2+5.45,'#55585b')
         add(t,0,bay,r*2-.22,y+3.06,y+3.35,'#553b32',true)
@@ -352,6 +360,8 @@ function rangeArt(world,local,saved){
         }
         add(t,-wall,bay,.17,y+.21,y+3.06,plaster,true)
         add(t,-wall-.1,bay,.09,y+.43,y+.58,'#814935')
+        add(t,-wall-.10,bay,.095,y+2.67,y+2.81,red)
+        add(t,-wall-.09,bay,.11,y+2.88,y+3.06,pine)
         if(!entry)add(t,wall,bay,.16,y+.21,y+.65,red,true)
         add(t,wall,bay,.16,y+2.64,y+3.06,red,true)
         if(entry){

@@ -26,6 +26,46 @@ export function registerCampusArt(group,id,points,owner=null){
 import {summitWorks} from './summitSites.js';
 import {andersonWorks} from './andersonWorks.js';
 export const artworks={
+  'berkeley-macchi-bears':{
+    name:'Macchi Bears',place:'McLaughlin Hall, UC Berkeley',type:'sculpture',
+    material:'Bronze',year:1987,yearEvent:'installation',anchor:[-80,-218.4],yaw:Math.PI+.30,
+    pose:[[-1.21,1.69,-3.88],[0,.85,0],59],
+    credits:[credit('schulte-beckum','sculptor','https://stories.lib.berkeley.edu/wp-content/uploads/2018/06/Bear_Walking_Tour.pdf#page=2')],
+    tags:['Bechtel Hall','McLaughlin Hall','Engineering','John Macchi','bears'],
+    hint:'Find the two low stone pedestals beside the clipped hedge.',
+    fact:'Edmund Schulte Beckum sculpted these bears in 1915. Berkeley installed the pair in 1987 as a gift from John Macchi and had them recast in 2001.',
+    source:'https://stories.lib.berkeley.edu/wp-content/uploads/2018/06/Bear_Walking_Tour.pdf#page=2',status:'draft',trainingEligible:false
+  },
+  'berkeley-anthony-pelican':{
+    name:'The Pelican',place:'Anthony Hall, UC Berkeley',artist:'Frances Rich',type:'sculpture',
+    material:'Bronze',year:1958,yearEvent:'dedication',anchor:[-25.8,162.6],yaw:.35,
+    pose:[[1.65,1.4,3.8],[0,.93,0],47],
+    credits:[credit('frances-rich','sculptor','https://www.si.edu/object/siris_ari_334253')],
+    tags:['California Pelican','bronze','bird','Anthony Hall','Eshleman Road'],
+    hint:'Look beside the south entrance to Anthony Hall.',
+    fact:'Follow the tips of the outstretched wings back toward the long bill. Frances Rich’s bronze bird was dedicated in May 1958. Look up at the columns to find other pelicans cast in concrete.',
+    source:'https://www.si.edu/object/siris_ari_334253',status:'draft',trainingEligible:false
+  },
+  'berkeley-creek-grizzly':{
+    name:'Grizzly Bear',place:'Strawberry Creek, UC Berkeley',type:'sculpture',material:'Granite',
+    anchor:[-242.3,234],yaw:-.35,pose:[[2.45,1.43,2.4],[0,.72,0],42],
+    artist:'Raymond Puccinelli',year:1955,yearEvent:'installation',
+    credits:[credit('raymond-puccinelli','sculptor','https://www.si.edu/object/siris_ari_336801')],
+    tags:['Cal','Alumni House','Strawberry Creek','bear','O.J. Woodward II'],
+    hint:'Follow the creek path opposite the Cal Band headquarters.',
+    fact:'Look under the paws. Raymond Puccinelli carved the bear and its narrow footplate from the same granite. The much larger rock underneath is a separate base. O. J. Woodward II gave the bear to Berkeley in 1955.',
+    source:'https://stories.lib.berkeley.edu/wp-content/uploads/2018/06/Bear_Walking_Tour.pdf#page=2',
+    status:'draft',trainingEligible:false
+  },
+  'berkeley-football-players':{
+    name:'The Football Players',place:'Grinnell Pathway, UC Berkeley',type:'sculpture',material:'Bronze and stone',
+    anchor:[-429.8,144.1],yaw:.27,pose:[[-1.2,1.61,5.6],[0,2.42,0],52],
+    artist:'Douglas Tilden',credits:[credit('douglas-tilden','sculptor','https://www.si.edu/object/siris_ari_22347')],
+    tags:['Cal','football','athletes','rugby','Valley Life Sciences Building','Grinnell Pathway'],
+    hint:'Look across the path from the creek south of Valley Life Sciences.',
+    fact:'The standing player still has the ball tucked under his right arm. Follow his left hand down to the shoulder of the teammate bandaging his leg. Douglas Tilden chose a pause in play to show how the two players support each other.',
+    source:'https://www.si.edu/object/siris_ari_22347',status:'draft',trainingEligible:false
+  },
   ...andersonWorks,
   ...summitWorks,
   'everest-ochre':{

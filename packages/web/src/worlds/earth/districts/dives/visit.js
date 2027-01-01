@@ -1,3 +1,4 @@
+import {expeditionGuide} from '../../../../anime/expeditionGuide.js';
 import {plush} from '../../../../pets/plush.js';
 import * as T from 'three';
 import {chart} from '../../../ocean/navigation/chart.js';
@@ -154,6 +155,9 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
       world.setDepth(Math.min(high,low+3));
     }else world.descend();
   }
+  const guide=dive&&!fresh?expeditionGuide(dive):null;
+  let anchor;
+  if(guide)world.scene.add(guide.body);
   const lens=waterline(T);
   let stroke=previous||arrival?0:1.35,upstroke=0;
   return {
@@ -214,6 +218,28 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
       const top=world.depth<=.01&&stroke===0;
       surfaced=floor<world.minDepth||top&&down<=0;
       if(surfaced){renderSurface(dt);return}
+      if(guide){
+        // Anchor once, after arrival depth and the player's bearing are known.
+        if(!anchor){
+          const a=follow.yaw-Math.PI,s=Math.sin(a),c=Math.cos(a);
+          for(const side of [1.6,-1.6,0]){
+            const x=ox-3.2*s+side*c,z=oz-3.2*c-side*s;
+            const floor=world.support(x,z);
+            if(floor>2.3){
+              anchor=new T.Vector3(x,-Math.min(floor-.3,Math.max(2.05,world.depth+.88)),z);
+              break;
+            }
+          }
+          anchor??=new T.Vector3(ox,-Math.max(2,world.depth+.8),oz);
+        }
+        const dx=follow.x-anchor.x,dz=follow.z-anchor.z;
+        const distance=Math.hypot(dx,dz,world.depth+anchor.y+.9);
+        guide.body.visible=distance<45;
+        if(guide.body.visible){
+          guide.body.position.copy(anchor).y+=guide.update(dt,distance<7);
+          guide.body.rotation.y=Math.atan2(dx,dz);
+        }
+      }
       lens.prepare(renderer,after=>renderSurface(dt,after),world.depth);
       // At zero depth preserve the exact world camera, including collision
       // shortening, pitch, and zoom. Reverse the same curve when rising.
@@ -244,7 +270,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false,fresh=fal
       try{renderer.render(world.scene,camera);lens.overlay(renderer,camera)}
       finally{if(!this.sub){root.removeFromParent();parent?.add(root);root.position.copy(saved)}}
     },
-    dispose(){roaming.abort();lens.release();world.dispose()}
+    dispose(){guide?.dispose();roaming.abort();lens.release();world.dispose()}
   };
 }
 

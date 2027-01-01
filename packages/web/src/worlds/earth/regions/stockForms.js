@@ -34,3 +34,22 @@ export function roofChoice(form,seed,mid){
   if(!total||pick>=(mid?form.midrisePitch:total))return mid?undefined:'flat';
   return (Math.imul(seed^0x592fc3,0x85ebca6b)>>>0)%total<form.hip?'hip':'gable';
 }
+
+// OpenFreeMap / OpenMapTiles / © OpenStreetMap contributors, ODbL.
+// Individual Tier 3 details. Match the mean of the decoded outer ring in
+// microdegrees and its shape. A changed outline falls back to local rules.
+const fronts=new Map();
+for(const form of cityForms.values())for(const [id,area,edges,frontage,trim] of form.fronts??[]){
+  fronts.set(id,{area,edges,frontage,trim});
+}
+export function mappedFront(b,style,coords){
+  if(!coords||!style||b.rim?.length!==1||
+     b.shared?.size&&((b.front?.i??b.entryEdge)==null||b.shared.has?.(b.front?.i??b.entryEdge)!==false)||b.owner||b.reserved||
+     b.handmade||b.tagged||b.campusGround||b.inferred||b.listing||b.tenants?.length||
+     b.mappedCanopy||b.mappedPost||b.metadata?.historic||b.metadata?.architecture||
+     !stockForm(b,style))return style;
+  const [lat,lon]=coords(b.x,b.z);
+  const detail=fronts.get(Math.round(lat*1e6)+','+Math.round(lon*1e6));
+  if(!detail||detail.edges!==b.rim[0].length||Math.abs(detail.area-b.size)>1)return style;
+  return {...style,trim:detail.trim,frontTreatment:detail.frontage};
+}

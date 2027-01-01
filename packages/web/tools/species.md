@@ -90,3 +90,5 @@ The map reads `fauna-lookup.json` by stable ID. Each link stores the area key, t
 ## Attribution and limits
 
 The source table and the guide credits identify the upstream data. The regional expansion uses Govaerts (ed.), World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, June 2026, [dataset](https://doi.org/10.34885/egs6-cp24), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). It filters accepted names, excludes catalogue matches and known linked synonyms, and aggregates selected native regions, growth forms and biomes. The observation-backed catalogue also uses iNaturalist, USDA PLANTS, AVONET, EltonTraits, NPSpecies and Stanford HCP. See the plants and creatures references in the World menu skill. Do not infer exact positions, population density, current flowering state or complete native ranges from the guide.
+
+For animal geometry, animation and visual acceptance, follow [World animal development](../skills/world-animals/SKILL.md).

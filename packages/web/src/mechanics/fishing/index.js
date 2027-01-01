@@ -205,7 +205,7 @@ function hoop(){
 }
 function start(trap=false) {
   const sp = castSpot(); if (!sp || S.on) return false;
-  if (!trap && G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/worlds/dwamptopia/equipment/craft/)
+  if (!trap && G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/craft/)
   const P = G.player;
   S.on = true; S.phase = 'cast'; S.t = 0; S.x = sp.x; S.y = sp.y; S.z = sp.z; S.water = sp.kind;
   S.fish = null; S.atkWas = true; S.trap=trap;
@@ -252,14 +252,15 @@ function caught() {
   e.n++; const best = S.size > e.best; if (best) e.best = S.size;
   grant('item:' + f.id, 1, 'fishing');
   puff('splash', P.pos.x + Math.sin(P.yaw) * 1.2, S.y, P.pos.z + Math.cos(P.yaw) * 1.2, 14, 1.1);
-  if (first) emit('journal:recorded', { tab: 'animals', name: f.name });
-  else sound('item', P.pos.x, P.pos.z, 0.6);
+  if (!first) sound('item', P.pos.x, P.pos.z, 0.6);
   stop(null); holdUp(f.id, S.size);
   const values = { name: display.name, size: S.size };
   const message = first ? t('fish.first', '{name}, {size} cm · Recorded in Animals', values)
     : best ? t('fish.best', '{name}, {size} cm. Your biggest yet.', values)
     : t('fish.caught', '{name}, {size} cm.', values);
-  emit('toast', { text: message, kind: 'good', record: { id:f.id, kind:'fish', name:f.name } });
+  const record={id:f.id,kind:'fish',name:f.name};
+  if(first)emit('journal:recorded',{tab:'animals',id:f.id,name:f.name,record,message});
+  else emit('toast',{text:message,kind:'good',record});
   emit('fish:caught', { id: f.id, size: S.size, first, method:S.trap?'net':'rod' });
   emit('save:request', {});
 }

@@ -1,3 +1,4 @@
+import { validPlayerName } from '../../net/playerHandle.js';
 // =============================================================================
 // World — wardrobe/name.js (team Start / Wardrobe)
 // The name the player gave their first hero. Kept on that hero in the party (G.party.heroes[id].name), so it is saved with
@@ -30,7 +31,7 @@ export function cleanName(v) {
 /** Why a name was not taken, in one plain sentence; '' when it is fine. */
 export function nameProblem(v) {
   if (!cleanText(v, NAME_MAX)) return t('title.letter','A name needs at least one letter.');
-  return cleanName(v) ? '' : t('title.chooseName','Please choose a different name.');
+  return validPlayerName(v) && cleanName(v) ? '' : t('title.chooseName','Please choose a different name.');
 }
 /** What a hero is called in this journey. */
 export function nameOf(id) {
@@ -45,7 +46,7 @@ export function playerName() {
 export function setName(id, v) {
   if (account.state === 'in') return false;
   const h = G.party && G.party.heroes && G.party.heroes[id]; if (!h) return false;
-  const n = cleanName(v); if (!n) return false;
+  const n = cleanName(v); if (!validPlayerName(v) || !n) return false;
   if (HEROES[id] && n === HEROES[id].name) delete h.name; else h.name = n;
   emit('hero:named', { heroId: id, name: nameOf(id) }); emit('save:request', {});
   shareName();
@@ -53,7 +54,7 @@ export function setName(id, v) {
 }
 export function nameParts(name) {
   const s = String(name || ''), i = s.lastIndexOf('#');
-  return i > 0 && /^[\p{L}\p{N}]{3,6}$/u.test(s.slice(i + 1)) ? [s.slice(0, i), s.slice(i + 1)] : [s, ''];
+  return i > 0 && /^[\p{L}\p{N}]{1,12}$/u.test(s.slice(i + 1)) ? [s.slice(0, i), s.slice(i + 1)] : [s, ''];
 }
 /** A name as a DOM node: the main name as it is, the tag smaller and dimmer after it. Text only, never markup. */
 export function nameNode(name, doc = document) {

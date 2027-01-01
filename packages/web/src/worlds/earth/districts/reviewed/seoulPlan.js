@@ -207,10 +207,56 @@ function ridge(x,z,len,depth,alongZ,h=3.98,rise=1.54){
     y:[h,h+rise],s:'gabled',h:rise,r:'#494e54',w:'#503b33'});
   beam(x,z,alongZ ? .29 : len,alongZ ? len : .29,h+rise+.11,.31,'#626264');
 }
+const outerPanels=[];
 function rear(x,z,w,d,top=3.98){
   flankBox(x,z,w,d,0,top,'#90473a');
   wallPlan.push([x,z,w,d]);
   beam(x,z,w+.038,d+.038,.37,.46,'#978675');
+}
+// Only decorate closed lengths between the surveyed crossings. Outward
+// normals point into the lanes, opposite the open, columned walk.
+function backBays(vertical,sign,axis,a,b){
+  const n=Math.max(1,Math.round((b-a)/3.35)),pitch=(b-a)/n;
+  const put=(u,o,l,d,y,h,t)=>vertical?beam(axis+sign*o,u,d,l,y,h,t):beam(u,axis+sign*o,l,d,y,h,t);
+  for(let i=0;i<n;i++){
+    const u=a+(i+.5)*pitch;
+    outerPanels.push([vertical?axis+sign*.012:u,vertical?u:axis+sign*.012,
+      vertical?sign*Math.PI/2:sign>0?0:Math.PI,pitch]);
+    put(u-pitch/2+.085,.035,.17,.13,2.14,3.08,'#79342a');
+    put(u,.05,pitch,.14,3.54,.23,'#345c4e');
+    put(u,.081,pitch,.12,3.39,.052,'#c99154');
+    put(u,.075,pitch,.16,.66,.12,'#6b3828');
+    if(i===n-1)put(b-.085,.035,.17,.13,2.14,3.08,'#79342a');
+  }
+}
+// Deterministic mineral wash, grain and painted beam ends. One shared
+// texture for the whole court, with no change to the passage contacts.
+function paintedBays(T,frame){
+  const cv=document.createElement('canvas');
+  cv.width=cv.height=512;
+  const ctx=cv.getContext('2d');
+  let seed=170199470;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const rect=(x,y,w,h,t)=>{ctx.fillStyle=t;ctx.fillRect(x,y,w,h)};
+  rect(0,0,512,512,'#a34c39');
+  for(let i=0;i<8000;i++)rect(rand()*512,rand()*512,1+rand()*4,rand()*17,i%2?'#edba8312':'#421a1615');
+  const wash=ctx.createLinearGradient(0,0,0,512);
+  wash.addColorStop(0,'#281b19aa');wash.addColorStop(.38,'#281b1900');wash.addColorStop(1,'#46241539');
+  rect(0,0,512,512,wash);
+  rect(0,0,512,58,'#294538');
+  for(let i=0;i<10;i++){
+    for(const [r,t] of [[19,'#203932'],[16,'#62846a'],[12,'#99372a'],[7,'#daa86b'],[3,'#494a32']]){
+      ctx.fillStyle=t;ctx.beginPath();ctx.arc(25.6+i*51.2,26,r,0,Math.PI*2);ctx.fill();
+    }
+  }
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshStandardMaterial({map,roughness:.97}),outerPanels.length);
+  const m=new T.Matrix4();
+  outerPanels.forEach(([x,z,angle,w],i)=>{
+    m.makeRotationY(angle).scale(new T.Vector3(w,3.36,1)).setPosition(x,2.29,z);
+    mesh.setMatrixAt(i,m);
+  });
+  frame.add(mesh);
 }
 function run(vertical,inner,sign,a,b,n,holes=[]){
   const pitch=(b-a)/n,mid=(a+b)/2,L=b-a;
@@ -218,7 +264,10 @@ function run(vertical,inner,sign,a,b,n,holes=[]){
   const size=(l,r)=>vertical?[r,l]:[l,r];
   const make=(t,q,l,r,y,h,col)=>beam(...pos(t,q),...size(l,r),y,h,col);
   const backing=vertical?(sign===1?1.86:3.02):.66;
-  const wall=(u,v)=>{if(v>u)rear(...pos((u+v)/2,7.46+backing/2),...size(v-u,backing))};
+  const wall=(u,v)=>{if(v>u){
+    rear(...pos((u+v)/2,7.46+backing/2),...size(v-u,backing));
+    backBays(vertical,sign,inner+sign*(7.46+backing),u,v);
+  }};
   flankBox(...pos(mid,3.9),...size(L,7.8),0,floorY,'#bda886',true);
   ridge(...pos(mid,3.73+backing/2),L,8.8+backing,vertical);
   flankBox(...pos(mid,3.9),...size(L,8.24),3.78,3.98,'#365749');
@@ -287,6 +336,7 @@ for(const [x,z,w,d] of [[59.53,43.24,10.16,8.75],[-60.23,40.29,9.16,10.22]]){
 for(const [a,b] of [[-59.5,-6.3],[5.1,56.6]]){
   const x=(a+b)/2;
   rear(x,-36.93,b-a,9.26);
+  backBays(false,-1,-41.56,a,b);
   ridge(x,-36.93,b-a,9.59,false);
   for(let i=0;i<Math.floor((b-a)/3.4);i++)
     beam(a+1.66+i*3.4,-32.28,.2,.17,2.03,3.52,'#773529');
@@ -513,6 +563,7 @@ function mountHaenggak(T,node){
   const frame=new T.Group();
   frame.rotation.y=-yaw;
   node.add(frame);
+  paintedBays(T,frame);
   const mat=new T.MeshStandardMaterial({roughness:.91});
   const m=new T.Matrix4(),col=new T.Color();
   const trim=new T.InstancedMesh(new T.BoxGeometry(),mat,bands.length);

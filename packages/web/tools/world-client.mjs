@@ -16,9 +16,11 @@ history.replaceState(null,'',url);
 await import('/src/guestQA.js');
 
 const messages = [];
-let pending = false;
-function append(role,text) {
-  const row = {role,text:text.slice(0,8000)};
+let pending = 0, sequence = 0;
+const threadKey = crypto.randomUUID();
+const display = m => m.role + (m.request ? ' #' + m.request : '') + ' · ' + m.text;
+function append(role,text,request) {
+  const row = {role,request,text:text.slice(0,8000)};
   messages.push(row);
   if (messages.length > 40) messages.shift();
   let log = document.getElementById('world-agent-log');
@@ -28,7 +30,7 @@ function append(role,text) {
     log.style.cssText = 'position:fixed;bottom:10px;left:10px;max-width:42ch;max-height:20vh;overflow:auto;background:#101927ee;color:white;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere';
     document.body.append(log);
   }
-  log.textContent = messages.slice(-3).map(m => m.role + ' · ' + m.text).join('\n');
+  log.textContent = messages.slice(-3).map(display).join('\n');
   log.scrollTop = log.scrollHeight;
   return row;
 }
@@ -55,7 +57,7 @@ function state(win,G) {
   const camera = G.three.camera, forward = camera.getWorldDirection(camera.position.clone());
   const {x,y,z} = G.player.pos;
   return {
-    mode:G.mode, hidden:document.hidden, frame:G.time.frame,
+    mode:G.mode, entering:!!G.sys.enteringWorld, hidden:document.hidden, frame:G.time.frame,
     version:win.document.getElementById('dev-version').dataset.revision,
     place:{...G.sys.real?.surveyPoint?.(),x,y,z}, position:camera.position.toArray(),
     direction:forward.toArray(), heading:(Math.atan2(forward.x,-forward.z)/radians+360)%360,
@@ -81,11 +83,11 @@ function visible(G,radius) {
   return result.sort((a,b)=>a.distance-b.distance).slice(0,50);
 }
 
-async function dispatch(message,view) {
-  pending = true;
+async function dispatch(message,view,screenshot,request) {
+  pending++;
   try {
     const response = await fetch('/dev/aglit',{method:'POST',redirect:'error',credentials:'omit',
-      headers:{'Content-Type':'application/json','X-World-Agent':'1'},body:JSON.stringify({message,view})});
+      headers:{'Content-Type':'application/json','X-World-Agent':'1'},body:JSON.stringify({message,view,screenshot,threadKey})});
     if (!response.ok) throw Error();
     let buffer = '', last;
     for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
@@ -94,25 +96,26 @@ async function dispatch(message,view) {
       buffer = lines.pop();
       for (const line of lines) {
         const event = JSON.parse(line);
+        if (event.continued) return;
         if (event.final && last) {
           last.role = 'final';
           const log = document.getElementById('world-agent-log');
-          if (log) log.textContent = messages.slice(-3).map(m=>m.role+' · '+m.text).join('\n');
+          if (log) log.textContent = messages.slice(-3).map(display).join('\n');
           return;
         }
         if (typeof event.text !== 'string') throw Error();
-        last = append('Aglit',event.text);
+        last = append('Aglit',event.text,request);
       }
     }
     throw Error();
-  } catch { append('error','Check the Staging chat before retrying.'); }
-  finally { pending = false; }
+  } catch { append('error','Check the Staging chat before retrying.',request); }
+  finally { pending--; }
 }
 
-function capture(win,G) {
-  if (document.hidden) throw Error('Bring the guest preview into view first');
+function capture(win,G,sending=false) {
+  // Manual steps render the isolated guest when Chrome pauses animation frames.
   const canvas = G.three.canvas, image = document.createElement('canvas');
-  const scale = Math.min(1,960/canvas.width,720/canvas.height);
+  const scale = Math.min(1,(sending?640:960)/canvas.width,(sending?384:720)/canvas.height);
   image.width = canvas.width*scale;
   image.height = canvas.height*scale;
   const ctx = image.getContext('2d');
@@ -121,14 +124,14 @@ function capture(win,G) {
     win.__dbg.step(1,1/30);
     ctx.drawImage(canvas,0,0,image.width,image.height);
     const data = ctx.getImageData(0,0,image.width,image.height).data;
-    if (data.some((v,j)=>j%4 !== 3 && v > 8)) return image.toDataURL('image/jpeg',.86).split(',')[1];
+    if (data.some((v,j)=>j%4 !== 3 && v > 8)) return image.toDataURL('image/jpeg',sending ? .72 : .86).split(',')[1];
   }
   throw Error('No rendered frame yet');
 }
 
 function control(name,args,allowChat) {
   validate(name,args);
-  if (name === 'get_chat_history') return {messages,pending};
+  if (name === 'get_chat_history') return {messages,pending:pending>0};
   const {win,G} = guest();
   if (name === 'get_player_state') return state(win,G);
   if (name === 'start_play') {
@@ -136,26 +139,32 @@ function control(name,args,allowChat) {
       throw Error('Wait for the Play screen without a modal');
     const button = win.document.querySelector('button[data-act="local"]:not(:disabled)');
     if (!button || !button.getClientRects().length) throw Error('Solo Play is not ready');
-    if (document.hidden) throw Error('Bring the guest preview into view before Play');
     button.click();
     return {requested:true};
   }
   if (name === 'send_message') {
     const message = args.message.trim();
     const direct = /^@aglit(?:[,:]|\s|$)/i.test(message);
+    let request;
     if (direct) {
       const body = message.slice(6).replace(/^[,:]?\s*/,'');
-      if (!allowChat || !body || pending || G.mode !== 'play')
-        throw Error('Use a nonempty request in an idle, chat-enabled local CLI preview during play');
+      if (!allowChat || !body || G.mode !== 'play')
+        throw Error('Use a nonempty request in a chat-enabled local CLI preview during play');
+      // Render before sampling the camera so the pose matches the attached frame.
+      let screenshot;
+      try {
+        const jpeg = capture(win,G,true);
+        if (jpeg.length <= 341336) screenshot = jpeg;
+      } catch { /* location alone still works */ }
       const view = state(win,G);
+      request = ++sequence;
       dispatch(body,{place:view.place,position:view.position,direction:view.direction,
-        fov:view.fov,aspect:view.aspect,version:view.version});
+        fov:view.fov,aspect:view.aspect,version:view.version},screenshot,request);
     }
-    append('QA',message);
-    return {destination:direct?'Aglit':'preview',pending};
+    append('QA',message,request);
+    return {destination:direct?'Aglit':'preview',request,pending:pending>0};
   }
   if (name === 'get_visible_objects') return visible(G,args.radius ?? 80);
-  if (document.hidden) throw Error('Bring the guest preview into view before interacting');
   if (G.mode !== 'play' || G.uiHold || G.sys.enteringWorld || win.document.querySelector('dialog[open]'))
     throw Error('Return to active Solo play first');
   if (name === 'interact') {
@@ -220,3 +229,4 @@ async function poll() {
   }
 }
 void poll();
+

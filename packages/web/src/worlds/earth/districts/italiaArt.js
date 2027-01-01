@@ -376,7 +376,7 @@ export const italiaArt={
     source:"https://www.wga.hu/html/v/verocchi/sculptur/colleonm.html",reference:"https://catalogo.fondazionezeri.unibo.it/scheda.v2.jsp?apply=true&decorator=layout_resp&id=131952&locale=it&tipo_scheda=F",
     mapPoint:"https://www.openstreetmap.org/way/555645445",approachSource:"https://www.openstreetmap.org/way/175821347",
     survey:"Published 3.95 m for horse and rider. Plinth and total estimated, axis from the mapped rectangle. Arrival on a mapped path.",surveySource:"https://www.wga.hu/html/v/verocchi/sculptur/colleonm.html",
-    center:[45.439204325,12.341362574999998],view:[45.43930242,12.34115826],pitch:-0.182,
+    buildingFootprint:[8.585,9.941,-1.885],center:[45.439204325,12.341362574999998],view:[45.43930242,12.34115826],pitch:-0.182,
     model:'italia',estimatedHeight:10.2,radius:6.654,clearance:0,pose:[[-15.6449,5.0955,-18.8564],[0.0,5.3103,0.0],44]
   },
 

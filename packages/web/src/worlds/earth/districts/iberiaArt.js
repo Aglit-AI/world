@@ -566,7 +566,8 @@ export const iberiaArt={
     hint:"See daylight through the golden fish.",
     fact:"Frank Gehry left the fish without scales or eyes. Sunlight moving over an open metal lattice gives it a flashing skin.",
     source:"https://bid.barcelonaturisme.com/wv3/en/page/1232/peix-fish-frank-gehry.html",
-    center:[41.3860788,2.1969418],view:[41.3856657,2.1969873],yaw:0.083,pitch:-0.0892347,radius:29,clearance:0,
+    // Match only the central duplicate 35 m fish shell. Keep the surrounding low buildings.
+    buildingFootprint:[6,6,0],center:[41.3860788,2.1969418],view:[41.3856657,2.1969873],yaw:0.083,pitch:-0.0892347,radius:29,clearance:0,
     height:35,pose:[[5.63,21.673,67.6758],[0.0,17.1997,0.0],48]
   },
   // Footbridge promenade. Museum 9.27 × 8.91 × 10.23 (© OpenStreetMap contributors, https://www.openstreetmap.org/node/558723293, path 503705470). Interpolated path point, camera estimated.

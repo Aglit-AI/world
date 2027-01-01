@@ -1611,6 +1611,7 @@ function onHit(p) {
     pAdd(GLOW, 1, x, y, z, 0, 0, 0, 0.18, 0.9, 0.2, WHITE, WHITE, 0, 0, 0, 0);
     return;
   }
+  if (p.target === 'hero' && !p.shield) return;
   if (p.kind === 'dot') { flavour(el, x, y, z, 0.4, 1); return; }
   if (p.kind === 'fall') { dustFx(x, ground(x, z), z, 6, col(SURF[surfaceAt(x, z)] || K.cream), 1.2); return; }
   if (p.target === 'hero') {
@@ -1849,11 +1850,6 @@ function listen() {
     if (!p || !p.broken) return;
     const pp = G.player.pos;
     pBurst(CEL, 2, 10, pp.x, pp.y + 0.9, pp.z, 2, 6, 2, 0.4, 0.8, 0.2, 0.05, WHITE, col(K.ice), 1.4, 12, 0, 8);
-  });
-  on('hero:healed', (p) => {
-    if (!p || (p.heroId && p.heroId !== G.player.heroId)) return;                        // a hero waiting off the field shows nothing
-    const active = p.heroId === G.player.heroId, pp = G.player.pos;
-    if (active || !okPos(p)) healFx(pp.x, pp.y, pp.z, G.player, 1); else healFx(p.x, yOf(p), p.z, null, 1);
   });
   on('hero:levelup', (p) => {
     if (!p || p.heroId !== G.player.heroId) return;

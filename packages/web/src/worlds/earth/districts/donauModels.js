@@ -360,6 +360,8 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
     for(let i=1;i<levels.length;i++)grid(n,1,(u,v)=>{const [h,a]=levels[i-1+v];return at(u,a,h)},i===3?wash:c);
     grid(n,1,(u,v)=>v?at(u,r-.031,y-.121):[0,y-.121,0],pool);
     for(let i=0;i<2;i++)grid(n,1,(u,v)=>at(u,r+.092+.183*i+v*.034,y-.114),'#84bcac');
+    // Keep the pavement clear all the way around the circular Bayer rim.
+    if(w===d&&!scallop)return post(0,0,w,y+.08);
     // A few overlapping elliptical chords, to leave the surrounding
     // pavement passable and fit the long sides of oval basins.
     for(let j=-3;j<=3;j++){
@@ -600,7 +602,10 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
         }
         const a=at(0,.99995);
         chip(a,add(a,[.021,.017,.019]),.029,'#6c813b',.021);
-        disk(0,0,-.138,.154,w*.945,c,w,14);post(0,0,w+.017,H);
+        disk(0,0,-.138,.154,w*.945,c,w,14);
+        // Local enclosing circles fitted to each leaning bronze, including its raised dots.
+        const [u,v,r]=[[-.036,-.004,.294],[.022,-.001,.286],[-.015,-.005,.315],[.019,-.007,.288],[.055,-.004,.316]][i];
+        post(u,v,r,H);
       }
       break;
     }
@@ -634,6 +639,9 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
       }
       face(path(32,u=>at(u,1)),'#796444');
       post(0,0,1.61,4.661);
+      // Follow the narrowing bronze crown above the broad body.
+      post(-.324,-.152,.55,4.955,4.661);
+      post(-.375,-.156,.08,4.999,4.955);
       break;
     }
     case 'donau-1849526053':{
@@ -670,8 +678,11 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
     case 'donau-13050464408':{
       const t=-1.988;
       frame(0,0,t);
-      for(let j=0;j<12;j++)disk(0,0,j*.076-.018,.093,2.448-.084*j,j%2?'#7e8182':'#999e9c',2.442-.084*j,36);
-      post(0,0,2.447,.938);
+      for(let j=0;j<12;j++){
+        const y=j*.076-.018,r=2.442-.084*j;
+        disk(0,0,y,.093,2.448-.084*j,j%2?'#7e8182':'#999e9c',r,36);
+        post(0,0,r,y+.093);
+      }
       ribbon([[-1.11,.941,.421,.246,0],[-1.337,2.296,.216,.257,.455],[-.695,3.479,-.424,.321,.935],[.541,5.212,-.136,.226,1.493],[1.133,5.149,.28,.221,1.894],[1.164,4.154,.432,.188,2.478],[-.213,2.721,.695,.315,2.946],[-.654,1.393,.526,.288,3.104]],aluminium,cool);
       ribbon([[.824,.911,.54,.247,.286],[.114,1.873,.088,.353,.646],[-1.052,3.552,.183,.257,1.253],[-1.519,4.765,-.365,.194,1.527],[-.873,4.959,-.628,.201,1.941],[.123,3.659,-.909,.219,2.063],[.994,1.817,-.017,.293,2.697]],steel,cool);
       ribbon([[-.519,.936,-.782,.183,.563],[.046,1.885,-1.325,.193,.852],[.74,3.659,-1.391,.291,1.231],[1.542,4.135,-.036,.251,1.451],[.917,3.579,1.175,.316,1.949],[-.617,2.473,1.36,.25,2.491],[-1.007,1.452,.272,.261,3.09]],aluminium,grey);
@@ -786,6 +797,7 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
       slab(0,-.41,6.793,2.752,.222,shade);
       slab(0,1.103,3.28,1.364,.164,marble);
       block(0,.427,-.406,6.496,.41,2.237,cream);
+      contact(0,-.406,6.496,2.237,.632);
       for(let k of sides){
         block(2.581*k,1.655,-.844,1.131,2.213,1.411,marble);
         contact(2.58*k,-.844,1.13,1.424,4.4);
@@ -834,6 +846,7 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
       frame(0,0,.923);
       slab(0,0,6.168,3.514,.198,ash);
       pedestal([[.198,5.871,3.121,.205,aged],[.403,5.39,2.84,.263,slate],[.666,5.079,2.48,.917,grey],[1.583,5.298,2.621,.175,slate],[1.758,2.773,2.244,.224,ash],[1.982,2.566,2.139,2.146,grey],[4.128,2.826,2.286,.195,slate],[4.323,2.914,2.424,.181,ash]]);
+      contact(0,0,5.871,3.121,.403);
       contact(0,0,5.418,2.84,2.003);contact(0,.166,2.816,2.482,7.48);
       glyphs('BEETHOVEN',0,3.521,1.083,.185,brass);
       const c=patina,d=iron;
@@ -944,7 +957,8 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
         return [sin(a)*r+.042*sin(u*21),.035+3.271*u+.049*sin(a*1.083)*u,r*cos(a)+.068*sin(12.72*u)];
       };
       tube(path(420,u=>line(420*u/419)),.038,cool,false,6,444);
-      for(let j=0;j<3;j++)post(0,0,.612+.33*j,1.115*(j+1),j?1.115*j:-Infinity);
+      // Walking checks the lowest post. Include the wire flare at torso height.
+      for(let j=0;j<3;j++)post(0,0,[.90,.942,1.272][j],1.115*(j+1),j?1.115*j:-Infinity);
       break;
     }
     case 'donau-142974788':{
@@ -1408,8 +1422,20 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
     case 'donau-566224106':{
       const t=-.271,c=patina,d=iron;
       mappedPool(t,[[0,6.381],[.681,6.26],[1.573,5.919],[2.157,5.164],[2.514,4.179],[2.842,3.624],[3.368,3.141],[4.148,2.683],[4.155,0]],.887);
-      contact(0,0,8.118,5.471,.918);contact(0,0,5.506,8.178,.921);
-      for(let k of sides)post(0,k*4.104,2.184,.971);
+      // The outer stair stays low around the narrower raised basin.
+      contact(0,0,8.118,5.471,.918);
+      contact(0,0,5.506,7.36,.238);
+      contact(0,0,5.216,7.06,.898);
+      contact(0,0,5.028,8.36,.209);
+      contact(0,0,4.66,8.42,.898);
+      for(let k of sides){
+        post(0,k*4.104,2.24,.232);
+        post(0,k*4.068,2.05,.898);
+        for(let l of sides){
+          contact(l*1.645,k*5.064,.52,1.092,.898,-k*l*.658);
+          contact(l*1.99,k*4.594,.4,1.018,.898,-k*l*.348);
+        }
+      }
       profiles([[.717,1.508,1.517],[1.053,1.314,1.314],[1.324,.958,.958],[1.478,.856,.856],[1.809,.754,.754],[2.317,.613,.613],[2.877,.838,.838],[3.056,.904,.904]],c,17,.044);
       post(0,0,1.236,4.71);
       for(let j=0;j<4;j++){
@@ -1542,11 +1568,18 @@ export function donau({id,x,z,work},ground,{parent},store,offset){
     case 'donau-93891798':{
       const t=2.303,c=patina,d=iron;
       frame(0,0,t);
+      // Bury the lowest course below the sloping plaza without moving its tread.
+      let footing=-.168;
+      for(const [x,,z] of oct(0,12.427,12.427,4.335))footing=Math.min(footing,grade(x,z)-.25);
       for(let j=0;j<5;j++){
-        const r=12.427-.386*j;
-        trim(-.168+.199*j,r,r,4.335-.139*j,.214,j===0?slate:j%2?grey:shade);
+        const r=12.427-.386*j,cut=4.335-.139*j,top=.046+.199*j,h=j?top-.214:footing;
+        trim(h,r,r,cut,top-h,j===0?slate:j%2?grey:shade);
+        // Match each octagonal step, including its four chamfers.
+        contact(0,0,2*r,2*(r-cut),top);
+        contact(0,0,2*(r-cut),2*r,top);
+        const edge=cut*Math.SQRT2;
+        for(const a of sides)for(const b of sides)contact(a*(r-cut),b*(r-cut),edge,edge,top,PI/4);
       }
-      contact(0,0,24.68,16.414,.88);contact(0,0,16.403,24.629,.88);
       trim(.835,7.961,7.959,2.849,.473,grey);
       trim(1.308,7.593,7.593,2.977,.494,aged);
       trim(1.802,7.737,7.737,3.144,.313,shade);

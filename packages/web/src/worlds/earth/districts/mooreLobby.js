@@ -1,3 +1,4 @@
+import {strips} from '../../../buildings/architecture/glassOpenings.js';
 // Hearst Memorial Mining Building, UC Berkeley. The walkable entrance hall.
 // See Davis and Robertson, WCEE paper 1636, fig. 1 for the proportions of the three bays.
 // Gallery spacing follows the reported 16 ft typical floor interval. The clear
@@ -18,11 +19,11 @@ import {mining,mooreLift} from '../regions/us/berkeley/campusVisitFit.js';
 const {h:H,r:R,pitch,side,interval}=mining;
 const globeHeight=7.92,bulbDrop=.866,bulbPitch=.62;
 const lampOutput=()=>.09+.49*Math.min(1,Math.max(0,G.env.night||0));
-const iron=0x33413e,steel=0x637870,light=0x9aaba0,shade=0x495b54;
+const iron=0x33413e,steel=0x647761,light=0x9ba58c,shade=0x495b54;
 const gold=0xa77540,wood=0x5c361f,umber=0x41291d,glass=0xc6dbe0;
 const bricks=[0xb07849,0xb98252,0xab734b,0xc08b58,0xad7548];
 const tile=[0xdcc499,0xe2cfa7,0xd1b58b,0xe9d6ac,0xd7bc94];
-const floor=[0xb18b6e,0xb99171,0xc19979,0xbf946b,0xcaa381,0xab8569];
+const floor=[0xa78a69,0xad916e,0xb59878,0xb29771,0xbda07c,0xa28667];
 // Local occlusion at edges modulates the shared scene lighting.
 function tint(c,amount){
   return Math.round((c>>16)*amount)*65536+Math.round(((c>>8)&255)*amount)*256+Math.round((c&255)*amount);
@@ -210,7 +211,16 @@ function vault(k,x,windows,lights){
   k.rod(iron,[x,rim+1.49,0],[x,rim+1.61,0],.185);
   // Three suspended, leaded green-glass globes, one under each skylight.
   const y=globeHeight;
-  k.rod(iron,[x,y+.62,0],[x,rim+1.5,0],.029);
+  // Alternating chain links visible in the Moore Lobby photo.
+  const start=y+.68,end=rim+1.5,count=Math.ceil((end-start)/.145);
+  for(let j=0;j<count;j++){
+    const cy=start+(end-start)*(j+.5)/count;
+    k.surface(12,4,(u,v)=>{
+      const a=u*2*PI,b=v*2*PI,d=(.042+.01*cos(b))*cos(a);
+      return [x+(j%2?d:.01*sin(b)),cy+(.093+.01*cos(b))*sin(a),
+        j%2 ? .01*sin(b):d,iron];
+    });
+  }
   for(const [dy,r,h,c] of [[.44,.28,.085,iron],[.53,.23,.08,gold],[.6,.14,.1,iron],
     [.68,.075,.1,shade],[-.52,.095,.13,iron],[-.61,.04,.08,gold]]){
     k.rod(c,[x,y+dy-h/2,0],[x,y+dy+h/2,0],r);
@@ -347,20 +357,24 @@ function circulation(k,barrier,solid){
   const z=-R-rear*.5,depth=rear-.42;
   // Keep the west lift return open beyond the stair cheek.
   const west=mooreLift.face;
-  box(0x735036,(H-west)/2,7.42,-R-rear-.07,H+west,15.12,.16);
+  // Pass under the landing on Level 2. Higher landings retain their back wall.
+  for(const [l,r,bottom] of [[-west,-inner,-.14],[inner,H,-.14],[-inner,inner,2.85]]){
+    box(0x735036,(l+r)/2,(bottom+14.98)/2,-R-rear-.07,r-l,14.98-bottom,.16);
+    barrier((l+r)/2,-R-rear,r-l,.13,0,bottom,14.98);
+  }
   box(0x8b704f,0,13.76,z,2*H,.14,rear+.08);
   for(const s of [-1,1]){
     for(const b of [-1,1])box(0xa9997f,s*11.85,12.18,b*4.54,2.72,.11,2.75);
-    box(0x805533,s*(H+.091),7.58,z,.18,15.3,rear);
+
     box(0x805533,s*(limit+.08),6.83,z,.18,13.85,rear);
     barrier(s*limit,z,.14,rear);
     // Passage at the foot of the stair and across the landing only.
-    const jamb=s<0?west:H;
+    const jamb=west;
     barrier(s*(jamb+8.97)/2,-R,jamb-8.97,.21);
     barrier(s*(outer+inner)/2,-R,run,.21);
     barrier(s*(outer+8.97)/2,-R,8.97-outer,.21,0,2*interval-.3);
   }
-  barrier(0,-R,inner*2,.21,0,-.15,interval-.3);
+
   function landing(x,y,w){
     // https://odac.berkeley.edu/wayfinding/campus-buildings/hearst-memorial-mining-building
     // Undated, consulted 2026. Hall-end stairs: confidence 2. Bearing
@@ -427,10 +441,23 @@ function circulation(k,barrier,solid){
 }
 
 // North wall openings reveal the marble stairs.
+// The exterior owns the hinged pair. Fit one lining to the masonry cut.
+const entrance={
+  half:1.2,height:2.76,
+  draw(box,x,r,lead){
+    const {half,height}=this,inset=.02,mid=r+(lead+inset)/2;
+    for(const sign of [-1,1])
+      box(wood,x+sign*(half+.07),height/2,mid,.14,height,lead-inset);
+    box(wood,x,height+.06,mid,2*half,.12,lead-inset);
+    box(0x704730,x,-.088,r+lead/2,2*half,.176,lead);
+  }
+};
+
 function walls(k,barrier,walkIn,windows){
   const {box,rod}=k;
+  const {half,height}=entrance;
   const dark=0x392921,oak=0x724629;
-  const landing=2*interval;
+  const landing=2*interval,clear=1.02,head=2.42;
   // Faces on a long wall. Positive side faces the atrium from the north.
   function onWall(x,y,z,s,w,h,d,c){
     box(c,x,y,z+s*d/2,w,h,d);
@@ -465,15 +492,25 @@ function walls(k,barrier,walkIn,windows){
     const opening=walkIn&&s===1;
     // The exterior supplies the door. Cut the backing and every masonry
     // course back to the clear jambs so the approach remains visible.
+    const wallTop=13.7;
     if(opening){
-      const width=H+.2-1.2;
+      const width=H+.2-half;
       // Survey vertex 6 recedes ~.18 m behind the 5–7 chord. The
       // lining must stay behind z=5.99 even there. Keep the inward
       // brick courses at 5.897 and their window cut in the same frame.
-      for(const hand of [-1,1])box(0x855837,hand*(1.2+width/2),7.57,z+.032,width,15.3,.056);
-      box(0x855837,0,(2.76+15.22)/2,z+.032,2.4,15.22-2.76,.056);
+      for(const hand of [-1,1])box(0x855837,hand*(half+width/2),(wallTop-.08)/2,z+.032,width,wallTop+.08,.056);
+      box(0x855837,0,(height+wallTop)/2,z+.032,2*half,wallTop-height,.056);
     }else if(!walkIn)box(0x855837,0,7.57,z+s*(s<0?2.21:.10),2*H+.4,15.3,.17);
-    box(0x805533,s*(H+.091),7.58,0,.18,15.3,2*R+.3);
+    // Split both the backing and its collision at the same three openings.
+    function endWall(lo,hi,bottom,top){
+      box(0x805533,s*(H+.091),(bottom+top)/2,(lo+hi)/2,.18,top-bottom,hi-lo);
+      if(walkIn)barrier(s*H,(lo+hi)/2,.18,hi-lo,0,bottom,top);
+    }
+    if(walkIn){
+      endWall(-R-.15,-clear,-.16,wallTop);
+      endWall(clear,R+.15,-.16,wallTop);
+      for(const y of [0,interval,landing])endWall(-clear,clear,y+head,y===landing?wallTop:y+interval);
+    }else endWall(-R-.15,R+.15,-.07,15.23);
     const pt=(x,y)=>[x,y,z-s*.003];
     const end=(a,y)=>[s*(H-.005),y,a];
     function row(a,y,u,c,point,flip){
@@ -487,11 +524,22 @@ function walls(k,barrier,walkIn,windows){
     }
     for(let j=0;j<90;j++){
       const y=j*course;
+      const doorway=walkIn&&[0,interval,landing].some(f=>y+course>f&&y<f+head);
       for(let i=-36;i<=36;i++){
         const x=(i-.5*(j%2))*unit;
         const color=bricks[abs(i*13+j*7+i*i+j*i+Math.floor(i*j*.073))%5];
         const col=tint(color,.89-.17*max(0,(y%interval)-3.66)+.07*(s+1)*.5);
-        if(i>=-16&&i<=16)row(x,y,unit-.012,col,end,s<0);
+        if(i>=-16&&i<=16){
+          const right=x+unit-.012;
+          if(doorway){
+            if(x< -clear)row(x,y,Math.min(-clear,right)-x,col,end,s<0);
+            if(right>clear)row(Math.max(clear,x),y,right-Math.max(clear,x),col,end,s<0);
+          }else row(x,y,unit-.012,col,end,s<0);
+        }
+        if(walkIn&&s<0&&x+unit-.012>mooreLift.face){
+          if(x<mooreLift.face)row(x,y,mooreLift.face-x,col,pt,false);
+          continue;
+        }
         if(walkIn&&s<0&&x< -mooreLift.face){
           const right=x+unit-.012;
           if(right> -mooreLift.face)row(-mooreLift.face,y,right+mooreLift.face,col,pt,false);
@@ -503,22 +551,35 @@ function walls(k,barrier,walkIn,windows){
           const a=y<landing?y%interval:y-landing,r=y>=landing?1.46:u===0?2:2.23;
           if(abs(u)<=1&&Math.hypot(dx,max(0,a-1.98))<r)continue;
         }
-        if(opening&&y<2.76){
+        if(opening&&y<height){
           const right=x+unit-.012;
-          if(x< -1.2)row(x,y,Math.min(-1.2,right)-x,col,pt,true);
-          if(right>1.2)row(Math.max(1.2,x),y,right-Math.max(1.2,x),col,pt,true);
+          if(x< -half)row(x,y,Math.min(-half,right)-x,col,pt,true);
+          if(right>half)row(Math.max(half,x),y,right-Math.max(half,x),col,pt,true);
         }else row(x,y,unit-.012,col,pt,s>0);
       }
     }
     if(!opening)box(umber,0,11.79,z+s*.14,H*2,.21,.24);
-    box(umber,s*(H-.02),.144,0,.14,.288,R*2);
+    if(walkIn){
+      for(const m of [-1,1])box(umber,s*(H-.02),.144,m*(R+clear)/2,.14,.288,R-clear);
+    }else box(umber,s*(H-.02),.144,0,.14,.288,R*2);
     // Segmental-arched double doors in the end walls.
     for(const y of [0,interval,landing]){
-      box(umber,s*(H-.044),y+1.28,0,.096,2.56,2.21);
-      for(const m of [-1,1]){
-        box(oak,s*(H-.116),y+1.235,.495*m,.091,2.47,.957);
-        for(const dy of [.575,1.72])box(wood,s*(H-.171),y+dy,.495*m,.051,.93,.743);
-        box(gold,s*(H-.214),y+1.05,.122*m,.049,.245,.049);
+      if(walkIn){
+        // Hold the leaves open into the study, clear of the gallery rail.
+        box(umber,s*(H+.065),y+head+.074,0,.33,.148,2.28);
+        for(const m of [-1,1]){
+          box(umber,s*(H+.065),y+head/2,m*(clear+.05),.33,head,.10);
+          box(oak,s*(H+.7),y+1.19,m*clear,.96,2.38,.082);
+          for(const dy of [.575,1.72])box(wood,s*(H+.7),y+dy,m*(clear-.05),.74,.91,.036);
+          box(gold,s*(H+1.06),y+1.05,m*(clear-.095),.065,.23,.058);
+        }
+      }else{
+        box(umber,s*(H-.044),y+1.28,0,.096,2.56,2.21);
+        for(const m of [-1,1]){
+          box(oak,s*(H-.116),y+1.235,.495*m,.091,2.47,.957);
+          for(const dy of [.575,1.72])box(wood,s*(H-.171),y+dy,.495*m,.051,.93,.743);
+          box(gold,s*(H-.214),y+1.05,.122*m,.049,.245,.049);
+        }
       }
       for(let j=-7;j<=7;j++){
         const a=.073*j;
@@ -526,10 +587,10 @@ function walls(k,barrier,walkIn,windows){
       }
     }
   }
-  barrier(H-.12,0,.27,2.6);
-  barrier(-H+.12,0,.27,2.6);
+
   if(!walkIn)barrier(0,-R+.077,2*H,.23);
-  box(0x59402f,0,15.74,walkIn?-.075:0,2*H+.6,.19,2*R+(walkIn?.2:.35));
+  // The walk-in hall is already closed by its vaults and the survey roof.
+  if(!walkIn)box(0x59402f,0,15.74,0,2*H+.6,.19,2*R+.35);
   for(const m of [-1,0,1]){
     const x=m*7;
     for(const y of walkIn&&!m?[0,interval,landing]:[0,interval]){
@@ -544,7 +605,15 @@ function walls(k,barrier,walkIn,windows){
       k.surface(24,1,(u,v)=>[x+(rad-.11)*cos(PI*u),y+1.98+
         (rad-.11)*sin(PI*u),-R+.01+(v-1)*reveal,0x68402c],false);
       if(walkIn){
-        if(!m&&y===0)doors(0,0,-R-.27,1,3.48,2.85);
+        if(!m&&y===0){
+          // Open twin leaves beneath the stairs, leading to the south passage.
+          for(const t of [-1,1]){
+            box(wood,t*1.48,1.415,-R-.10,.74,2.83,.22);
+            box(umber,t*1.10,1.32,-R-.69,.078,2.64,1.02);
+            box(gold,t*1.04,1.09,-R-1.04,.07,.29,.054);
+          }
+          box(umber,0,2.86,-R-.1,3.65,.14,.24);
+        }
       }else if(m){
         const stair=y===0?-m:m;
         for(let n=0;n<26;n++){
@@ -599,20 +668,27 @@ export function windows(group,door){
   const {step,r,spring}=door?.glazing??{step:9.263,r:3.025,spring:8.81};
   const sill=3.33,low=sill-1.48;
   const w=glazing(group,`
-    if(p.z>5.835&&p.z<6.54&&abs(p.x)<13.0){
+    if(dims.w>0.5&&p.z>5.81&&p.z<5.99&&abs(p.x)<13.0){
+      bool outer=abs(p.x)>0.5*dims.x;
+      float dx=abs(p.x)-(outer?dims.x:0.);
+      vec2 q=vec2(dx,max(0.,p.y-dims.y));
+      float bottom=outer?0.51:(abs(dx)>1.39?0.18:2.76);
+      if(p.y>bottom&&dot(q,q)<dims.z*dims.z)discard;
+    }
+    if(dims.w<0.5&&p.z>5.835&&p.z<6.54&&abs(p.x)<13.0){
       float dx=abs(p.x)-step(0.5*dims.x,abs(p.x))*dims.x;
       vec2 q=vec2(dx,max(0.,p.y-dims.y));
       if(p.y>3.345&&dot(q,q)<dims.z*dims.z)discard;
     }
-    if(p.z>5.81&&p.z<6.86&&abs(abs(p.x)-1.5)<.158&&abs(p.y-1.97)<.696)discard;
-    if(p.z>5.81&&p.z<6.665&&abs(p.x)>5.0&&abs(p.y-1.85)<.753){
+    if(dims.w<0.5&&p.z>5.81&&p.z<6.86&&abs(abs(p.x)-1.5)<.158&&abs(p.y-1.97)<.696)discard;
+    if(dims.w<0.5&&p.z>5.81&&p.z<6.665&&abs(p.x)>5.0&&abs(p.y-1.85)<.753){
       float dx=abs(abs(p.x)-dims.x);
       if(min(dx,abs(dx-.57*dims.z))<.198*dims.z)discard;
     }
-    if(p.y>15.61&&p.y<21.6&&abs(p.z)<2.66){
+    if(p.y>15.61&&p.y<18.6&&abs(p.z)<2.66){
       vec2 q=vec2(abs(p.x)-7.0*step(3.5,abs(p.x)),p.z);
       if(dot(q,q)<7.0756)discard;
-    }`,new Vector4(step,spring,r,0));
+    }`,new Vector4(step,spring,r,door?.glazing?.sharedArches?1:0));
   const install=w.install;
   w.install=room=>{
     if(room)galleryLight(room);
@@ -620,11 +696,11 @@ export function windows(group,door){
     install(room);
   };
   w.limit([-13,1,5.8],[13,13.6,6.88]);
-  w.limit([-9.72,15.54,-2.75],[9.72,21.62,2.75]);
+  w.limit([-9.72,15.54,-2.75],[9.72,18.62,2.75]);
   const {frame:k,surface,pane}=w,{box,rod}=k;
   // The original pair spans 3.66 m. The moving leaves occupy only the
   // middle 2.4 m. Keep the remaining glass beside each jamb as a sidelight.
-  for(const sign of [-1,1]){
+  if(!door?.glazing?.sharedArches)for(const sign of [-1,1]){
     const x=sign*1.5;
     pane('south/sidelight/'+sign,x,1.27,2.67,6.73,.32);
     for(const t of [-1,1]){
@@ -634,45 +710,202 @@ export function windows(group,door){
   }
   for(const m of [-1,0,1]){
     const x=m*step,z=R-.068;
-    pane("south/"+m+"/upper",x,sill,spring,6.28,r*2);
-    surface("south/"+m+"/fanlight",32,1,(u,v)=>[x+r*v*cos(u*PI),spring+r*v*sin(u*PI),6.28,0xb8d6e0],false);
-    const arc=(a,q,d)=>[x+q*cos(a),spring+q*sin(a),d];
-    // Line the depth of the reveal. Keep the outer bronze grille.
-    for(const sign of [-1,1]){
-      box(wood,x+sign*r,(spring+sill)/2,6.19,.119,spring-sill,.72);
-      box(gold,x+sign*(r-.062),(spring+sill)/2,z,.032,spring-sill,.053);
-    }
-    box(wood,x,sill,6.18,r*2,.11,.75);
-    k.surface(32,1,(u,v)=>[...arc(PI*u,r,5.84+.7*v),umber],false);
-    for(const q of [r,r*.68])for(let j=0;j<32;j++)
-      rod(wood,arc(j*PI/32,q,z),arc((j+1)*PI/32,q,z),.073);
-    for(let j=0;j<=10;j++)rod(wood,arc(j*PI/10,r*.68,z),arc(j*PI/10,r,z),.042);
-    for(let j=-3;j<=3;j++)
-      box(wood,x+j*r/4,(spring+sill)/2,z,.072,spring-sill,.086);
-    for(let j=0;j<=3;j++)box(wood,x,sill+(spring-sill)*j/3,z,2*r,.097,.11);
-    if(m)for(const j of [-1,0,1]){
-      const a=x+.57*r*j,b=.20*r;
-      pane("south/"+m+"/sash/"+j,a,low-.76,low+.76,6.32,b*2);
-      for(const t of [-1,1]){
-        box(wood,a+t*b,low,6.2,.092,1.63,.79);
-        box(wood,a,low+.76*t,6.2,2*b,.094,.79);
+    if(door?.glazing?.sharedArches){
+      // Only line the gap between the brick and the shared exterior glass.
+      const foot=m ? .51:.18;
+      for(const sign of [-1,1])
+        box(umber,x+sign*(r+.034),(foot+spring)/2,5.96,.07,spring-foot,.18);
+      if(m)box(umber,x,foot-.035,5.96,2*r,.07,.18);
+      else for(const sign of [-1,1])
+        box(umber,sign*(r+1.39)/2,foot-.035,5.96,r-1.39,.07,.18);
+      k.surface(32,1,(u,v)=>[x+r*cos(PI*u),spring+r*sin(PI*u),5.87+.17*v,umber],false);
+    }else{
+      pane("south/"+m+"/upper",x,sill,spring,6.28,r*2);
+      surface("south/"+m+"/fanlight",32,1,(u,v)=>[x+r*v*cos(u*PI),spring+r*v*sin(u*PI),6.28,0xb8d6e0],false);
+      const arc=(a,q,d)=>[x+q*cos(a),spring+q*sin(a),d];
+      // Line the depth of the reveal. Keep the outer bronze grille.
+      for(const sign of [-1,1]){
+        box(wood,x+sign*r,(spring+sill)/2,6.19,.119,spring-sill,.72);
+        box(gold,x+sign*(r-.062),(spring+sill)/2,z,.032,spring-sill,.053);
       }
-      box(wood,a,low,z,.047,1.51,.047);
-      box(wood,a,low+.24,z,2*b,.057,.07);
-      box(gold,a,low-.79,z,2*b+.19,.04,.22);
+      box(wood,x,sill,6.18,r*2,.11,.75);
+      k.surface(32,1,(u,v)=>[...arc(PI*u,r,5.84+.7*v),umber],false);
+      // The surveyed facade already draws the grille and fan on the outer face.
+      // Only standalone rooms need their own bars across the glass.
+      if(!door?.glazing){
+        for(const q of [r,r*.68])for(let j=0;j<32;j++)
+          rod(wood,arc(j*PI/32,q,z),arc((j+1)*PI/32,q,z),.073);
+        for(let j=0;j<=10;j++)rod(wood,arc(j*PI/10,r*.68,z),arc(j*PI/10,r,z),.042);
+        for(let j=-3;j<=3;j++)
+          box(wood,x+j*r/4,(spring+sill)/2,z,.072,spring-sill,.086);
+        for(let j=0;j<=3;j++)box(wood,x,sill+(spring-sill)*j/3,z,2*r,.097,.11);
+      }
+      if(m)for(const j of [-1,0,1]){
+        const a=x+.57*r*j,b=.20*r;
+        pane("south/"+m+"/sash/"+j,a,low-.76,low+.76,door?.glazing?.lowerSash?6.61:6.32,b*2);
+        for(const t of [-1,1]){
+          box(wood,a+t*b,low,6.2,.092,1.63,.79);
+          box(wood,a,low+.76*t,6.2,2*b,.094,.79);
+        }
+        if(!door?.glazing?.lowerSash){
+          box(wood,a,low,z,.047,1.51,.047);
+          box(wood,a,low+.24,z,2*b,.057,.07);
+        }
+        box(gold,a,low-.79,z,2*b+.19,.04,.22);
+      }
     }
-    // The room ceiling and roof have different heights. Line the well
-    // above each glazed dome so low sightlines cannot see into the attic.
-    k.surface(48,1,(u,v)=>[m*pitch+2.663*cos(-2*PI*u),15.43+5.7*v,
-      2.663*sin(-2*PI*u),0x877562]);
+    // Finish each skylight at the actual roof, including the change of
+    // slope across the circle. Never extend a cylinder above the tiles.
+    const roofAt=door?.glazing?.roofAt;
+    if(roofAt)k.surface(96,1,(u,v)=>{
+      const X=m*pitch+2.663*cos(-2*PI*u),Z=2.663*sin(-2*PI*u);
+      return [X,v?roofAt(X,Z)-.018:14.33,Z,0x877562];
+    });
   }
   return w;
+}
+
+// The same rectangles drive Map, floor height and the indoor collision store.
+// Map axes are west/north. The lobby kit uses east/south.
+function publicWings(kit,barrier,plans,windows){
+  const origin=mining.lead+R,back=origin+R;
+  const floors=plans.filter(p=>p.id!=='1').map(p=>({y:p.y,areas:p.rooms.filter(a=>a.wing)}));
+  const has=(a,x,z,pad=0)=>x>=a.x-pad&&x<=a.x+a.w+pad&&z>=a.z-pad&&z<=a.z+a.d+pad;
+  for(const {y,areas} of floors){
+    const height=mining.headroom[Math.round(y/interval)];
+    function slab(x,z,w,d,lo,h,color,solid=false){
+      kit.box(color,-x,y+lo+h/2,origin-z,w,h,d);
+      if(solid)barrier(-x,origin-z,w,d,0,y+lo,y+lo+h);
+    }
+    // The east approach mirrors the existing west lift landing.
+    slab(-(H+mooreLift.face)/2,back+mining.rear/2,H-mooreLift.face,mining.rear,-.19,.19,0xc9bca7,true);
+    for(const a of areas){
+      const x=a.x+a.w/2,z=a.z+a.d/2,long=a.w>a.d,len=Math.max(a.w,a.d);
+      slab(x,z,a.w,a.d,-.19,.19,0xc9bca7,true);
+      slab(x,z,a.w,a.d,height,.12,0xe5dcc6,true);
+      if(a.study){
+        const sign=Math.sign(x),desk=sign*16.48;
+        slab(desk,10.16,3.16,1.38,.77,.10,wood);
+        barrier(-desk,origin-10.16,3.16,1.38,0,y,y+.87);
+        for(const t of [-1,1]){
+          slab(desk+t*1.36,10.16,.14,1.15,0,.77,umber);
+          slab(desk+t*.83,10.16,.54,.41,.87,.035,0xead9af);
+          slab(desk+t*.83,10.16,.018,.41,.905,.009,0xad966e);
+        }
+        slab(desk,10.16,.3,.3,.87,.048,gold);
+        slab(desk,10.16,.045,.045,.91,.44,gold);
+        slab(desk,10.16,.57,.24,1.32,.15,0x376354);
+        // The rear partition stops at the open connection to the passage.
+        const width=18.8-H;
+        // Complete the return beside the opening to the passage.
+        slab(sign*(21.6+abs(x)+a.w/2)/2,back,abs(x)+a.w/2-21.6,.14,0,height,0xd3bea0,true);
+        slab(sign*(H+width/2),back,width,.14,0,height,0xd3bea0,true);
+        slab(sign*20.2,back,2.8,.14,2.45,height-2.45,wood,true);
+      }
+      if(a.classroom){
+        const sign=Math.sign(x),end=a.z+a.d,edge=sign*21.6;
+        // One shared partition, split around a two-metre opening.
+        slab(edge,a.z+.5,.13,1,0,height,0xd3bea0,true);
+        slab(edge,a.z+(a.d+3)/2,.13,a.d-3,0,height,0xd3bea0,true);
+        slab(edge,a.z+2,.13,2,2.42,height-2.42,wood,true);
+        for(const dz of [1,3])slab(edge,a.z+dz,.19,.08,0,2.42,wood);
+        if(end<57.89)slab(x,end,a.w,.13,0,height,0xd3bea0,true);
+        slab(x,end-.10,3.4,.055,1.12,1.19,wood);
+        slab(x,end-.14,3.27,.035,1.18,1.07,0x354f4b);
+        const desk=sign*23.85;
+        slab(desk,end-2,2.5,.85,.74,.09,wood);
+        barrier(-desk,origin-end+2,2.5,.85,0,y,y+.83);
+        for(const t of [-1,1])slab(desk+t*1.09,end-2,.095,.74,0,.74,umber);
+        slab(desk,end-2,.48,.31,.83,.024,0xead9af);
+      }
+      const count=Math.ceil(len/4.2);
+      for(let i=0;i<count;i++){
+        const off=((i+.5)/count-.5)*len,u=long?x+off:x,v=long?z:z+off;
+        slab(u,v,long?1.42:.37,long ? .37:1.42,height-.095,.095,steel);
+        slab(u,v,long?1.32:.31,long ? .31:1.32,height-.13,.035,0xffedba);
+        slab(u,v,long ? .018:a.w,long?a.d:.018,0,.003,0xa39680);
+      }
+      // Split the perimeter at every abutting room. Omit shared edges
+      // completely, including the two wide openings behind the lobby.
+      for(const vertical of [true,false])for(const sign of [-1,1]){
+        const edge=vertical?x+sign*a.w/2:z+sign*a.d/2;
+        const start=vertical?a.z:a.x,end=start+(vertical?a.d:a.w);
+        const cuts=new Set([start,end]);
+        for(const b of areas){
+          const lo=vertical?b.z:b.x,hi=lo+(vertical?b.d:b.w);
+          for(const t of [lo,hi])if(t>start+.001&&t<end-.001)cuts.add(t);
+        }
+        const spans=[...cuts].sort((a,b)=>a-b);
+        for(let n=1;n<spans.length;n++){
+          const mid=(spans[n]+spans[n-1])/2,length=spans[n]-spans[n-1];
+          if(!vertical&&abs(edge-back)<.001&&abs(mid)<mining.inner)continue;
+          if(vertical&&abs(abs(edge)-H)<.001&&mid<back+mining.rear)continue;
+          const probe=edge+sign*.01;
+          if(areas.some(b=>has(b,vertical?probe:mid,vertical?mid:probe)))continue;
+          const panel=(depth,t,lo,h,color,solid=false)=>{
+            const line=edge+sign*depth;
+            slab(vertical?line:mid,vertical?mid:line,vertical?t:length,vertical?length:t,lo,h,color,solid);
+          };
+          // The surveyed facade already supplies masonry and cut glass.
+          // Retain a safety boundary without boarding over the windows.
+          if((vertical&&abs(edge)>26)||(!vertical&&a.study&&sign<0)){
+            if(windows?.length){
+              const holes=windows.filter(p=>p.front!==vertical&&
+                abs((vertical?p.x:p.z)-edge)<1.6&&p.lo<y+height&&p.hi>y);
+              const lining=(lo,hi,offset,thick,c)=>{
+                strips(spans[n-1],spans[n],y+lo,y+hi,holes,(l,r,b,t)=>{
+                  const line=edge+sign*offset,at=(l+r)/2;
+                  slab(vertical?line:at,vertical?at:line,vertical?thick:r-l,vertical?r-l:thick,b-y,t-b,c);
+                });
+              };
+              lining(0,height,.043,.086,0xd3bea0);
+              lining(0,.13,-.014,.028,umber);
+              lining(.13,.70,-.009,.018,0x92623e);
+              lining(.70,.76,-.024,.048,wood);
+            }
+            barrier(-(vertical?edge:mid),origin-(vertical?mid:edge),vertical?.13:length,vertical?length:.13,0,y,y+height);
+            continue;
+          }
+          panel(.065,.13,0,height,0xd3bea0,true);
+          panel(-.015,.03,0,.87,0x92623e);
+          panel(-.035,.068,.86,.075,wood);
+          panel(-.024,.05,0,.13,umber);
+          if(length>3.9){
+            const parts=Math.ceil(length/5);
+            for(let j=0;j<parts;j++){
+              const at=spans[n-1]+length*(j+.5)/parts;
+              const detail=(u,d,w,t,lo,h,c)=>{
+                const line=edge-sign*d;
+                slab(vertical?line:at+u,vertical?at+u:line,vertical?t:w,vertical?w:t,lo,h,c);
+              };
+              // Framed geology specimens and brass identification plates.
+              detail(0,.06,1.54,.12,1.16,1.14,umber);
+              detail(0,.129,1.4,.028,1.23,1,0x294442);
+              for(let q=-2;q<=2;q++){
+                const c=[0xbc9572,0x80a69d,0xe6cf86,0xb08f9e,0x95aab6][q+2];
+                const cx=vertical?edge-sign*.18:at+q*.216,cz=vertical?at+q*.216:edge-sign*.18;
+                kit.rod(c,[-cx,y+1.42,origin-cz],[-cx+(vertical?0:q*.044),y+2.04-abs(q)*.14,origin-cz+(vertical?q*.044:0)],.09);
+              }
+              detail(0,.15,.51,.044,1.27,.09,gold);
+            }
+          }
+        }
+      }
+    }
+  }
+  return (x,z,y)=>{
+    if(z<mining.studyFront-.1||z>58||abs(x)>27.25)return;
+    const f=floors.find(p=>abs(p.y-y)<interval/2);
+    if(!f)return;
+    if(z>=back-.09&&x<=-mooreLift.face+.08&&x>=-H-.08&&z<=back+mining.rear+.08)return f.y;
+    if(f.areas.some(a=>has(a,x,z,.09)))return f.y;
+  };
 }
 
 // Shared map convention is (west, north), kit convention (east, south).
 // Rotate the existing lift kit so its sliding leaves face the west corridor.
 // BEP_HMMB2017.pdf pp.16–19. Only the landing below the entrance is modeled.
-export function westLift(T,root,kit,barrier,base,plans){
+export function westLift(T,root,kit,barrier,base,plans,windows){
   const {face,z,end,levels,id}=mooreLift;
   const origin=mining.lead+R,back=mining.lead+2*R,turn=back+mining.rear;
   const housing=new T.Group();
@@ -689,6 +922,7 @@ export function westLift(T,root,kit,barrier,base,plans){
   const shell=(a,b,u,v)=>wall(-(u+v)/2,-interval,(a+b)/2,v-u,3*interval+3.85,b-a,0xb48055);
   shell(face,H,end,end+.14);
   shell(H,H+.14,turn,end);
+  const wingFloor=publicWings(kit,barrier,plans,windows);
   shell(face-.14,face,back,z-1.5);
   wall(-turn+.07,-interval,x,.14,interval-.19,span,0xb48055);
   for(const f of plans){
@@ -699,9 +933,12 @@ export function westLift(T,root,kit,barrier,base,plans){
   }
   box(-(end+back)/2,2*interval+3.7,x,end-back,.14,span,0xe6d9bc);
   return {
+    wingFloor,
     tick:(x,z,y,inRoom)=>car.tick(-z,x,y,inRoom),
     riding:(x,z)=>car.ridingFrom(-z,x),
     surface(x,z,y){
+      const wing=wingFloor(x,z,y);
+      if(wing!=null)return wing;
       const floor=car.surface(-z,x,undefined,y);
       // No landings across the central void. The two galleries share
       // their actual slab extents with circulation() above.
@@ -732,7 +969,7 @@ export function plan(){
       station:[4.8,.18,3.34],arrival:[5.57,.53,-2.26],
       shot:{eye:[-5.86,3.38,1.92],target:[2.6,7.66,-3.18],width:14.4,height:8.89}}
   ];
-  return {h:H,r:R,ceiling:15.56,works,pitch:-.092,dist:3.24,
+  return {h:H,r:R,fittedPassage:entrance,ceiling:15.56,works,pitch:-.092,dist:3.24,
     draw({kit,group,barrier,walkIn=false,solid,windows}){
       paving(kit,walkIn);
       walls(kit,barrier,walkIn,windows);

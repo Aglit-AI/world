@@ -59,10 +59,13 @@ export async function readyRocket({renderer,camera,scene}){
   return ship;
 }
 
-// Metres in both the chase camera and landing site. Feet y=0, tip y=22.
+// Metres. Extend the constant-diameter tank, keeping the crew deck,
+// windows, nozzles and landing feet at their original physical scale.
+const tank=8,halfHeight=(22+tank)/2,windowY=14+tank;
 export function rocket(){
   const root=new T.Group(), hull=new T.Group();
-  hull.position.y=-11; root.add(hull);
+  root.userData.halfHeight=halfHeight;
+  hull.position.y=-halfHeight; root.add(hull);
   // Sweep the tilted hull against the collision grid, not the render
   // mesh. Use one spatial query, with bounded work for a long frame.
   const axis=new T.Vector3();
@@ -72,18 +75,18 @@ export function rocket(){
     const dx=x-from.x,dz=z-from.z,span=Math.hypot(dx,dz);
     const steps=Math.min(48,Math.max(1,Math.ceil(span/1.6)));
     const flat=Math.hypot(axis.x,axis.z);
-    const sections=Math.max(1,Math.ceil(20*flat/2.5));
+    const sections=Math.max(1,Math.ceil(2*(halfHeight-1)*flat/2.5));
     const lo=Math.min(from.y,y),hi=Math.max(from.y,y);
     let hit=false;
-    solids.each(from.x+dx*.5,from.z+dz*.5,span*.5+11*flat+4.2,q=>{
-      if(hit||q.lo>hi+23||!q.sampleTop&&!q.tilt&&!q.dome&&!q.ridge&&q.top<=lo+.08)return;
+    solids.each(from.x+dx*.5,from.z+dz*.5,span*.5+halfHeight*flat+4.2,q=>{
+      if(hit||q.lo>hi+2*halfHeight+1||!q.sampleTop&&!q.tilt&&!q.dome&&!q.ridge&&q.top<=lo+.08)return;
       for(let j=0;j<=sections;j++){
-        const d=-10+20*j/sections;
+        const d=(halfHeight-1)*(2*j/sections-1);
         const cx=from.x+axis.x*d,cz=from.z+axis.z*d;
-        const middle=11+axis.y*d;
-        const half=Math.abs(axis.y)*10/sections+2*flat;
-        const bottom=lo+Math.max(.08,middle-half),top=hi+Math.min(22,middle+half);
-        const r=d< -6?3.3:d>7?1.25:2;
+        const middle=halfHeight+axis.y*d;
+        const half=Math.abs(axis.y)*(halfHeight-1)/sections+2*flat;
+        const bottom=lo+Math.max(.08,middle-half),top=hi+Math.min(2*halfHeight,middle+half);
+        const r=d<9-halfHeight?3.3:d>halfHeight-4?1.25:2;
         for(let i=1;i<=steps;i++){
           if(overlapsColumn(q,cx+dx*i/steps,cz+dz*i/steps,r,bottom,top)){hit=true;return;}
         }
@@ -112,11 +115,11 @@ export function rocket(){
       const a=Math.PI*j/20,b=Math.PI*(j+1)/20;
       const x=angle-.19*Math.cos(a),z=angle-.19*Math.cos(b);
       const u=.38*Math.sin(a),v=.38*Math.sin(b);
-      strip(x,z,4,4,14-u,14-v);strip(x,z,14+u,14+v,16,16);
+      strip(x,z,4,4,windowY-u,windowY-v);strip(x,z,windowY+u,windowY+v,16+tank,16+tank);
     }
     for(let j=0;j<4;j++){
       const gap=(step-.38)/4;
-      strip(angle+.19+j*gap,angle+.19+(j+1)*gap,4,4,16,16);
+      strip(angle+.19+j*gap,angle+.19+(j+1)*gap,4,4,16+tank,16+tank);
     }
   }
   const wall=new T.BufferGeometry();
@@ -125,12 +128,21 @@ export function rocket(){
   for(let i=0;i<shell.length;i+=3)normal.push(shell[i]/2,0,shell[i+2]/2);
   wall.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
   mesh(wall,white,0,0,0,{side:T.DoubleSide});
-  tube(1.55,2,2,17,white);
-  tube(1.2,1.55,1,18.5,navy);
-  tube(.72,1.2,1.7,19.85,orange);
-  tube(0,.72,1.3,21.35,gold);
-  tube(1.57,1.62,.2,17.96,gold);
-  tube(2.04,2.04,.16,12.23,gold);
+  tube(1.55,2,2,17+tank,white);
+  tube(1.2,1.55,1,18.5+tank,navy);
+  tube(.72,1.2,1.7,19.85+tank,orange);
+  tube(0,.72,1.3,21.35+tank,gold);
+  tube(1.57,1.62,.2,17.96+tank,gold);
+  tube(2.04,2.04,.16,12.23+tank,gold);
+  // A 46 cm seat on a sealed deck, facing the forward porthole.
+  const deck=windowY-1.23;
+  tube(1.99,1.99,.12,deck-.06,navy);
+  tube(1.99,1.99,.12,windowY+1.65,navy);
+  mesh(new T.BoxGeometry(.54,.38,.48),navy,0,deck+.19,.62);
+  mesh(new T.BoxGeometry(.61,.08,.53),orange,0,deck+.42,.62);
+  mesh(new T.BoxGeometry(.61,.91,.12),navy,0,deck+.86,.32);
+  mesh(new T.BoxGeometry(.8,.2,.32),navy,0,deck+.77,1.46).rotation.x=.24;
+  root.userData.seatOffset=new T.Vector3(0,deck-halfHeight,.62);
   // Copper engine nacelles, gilded seams and a compass insignia.
   for(const side of [-1,1]){
     const pod=mesh(new T.CylinderGeometry(.57,.84,6.4,24),white,side*2.42,5.22,0);
@@ -148,13 +160,13 @@ export function rocket(){
     }
     mesh(new T.ExtrudeGeometry(rose,{depth:.02,bevelEnabled:false}),orange,0,9,side*2.04);
   }
-  for(const [y,h,c] of [[4,.36,orange],[5,.12,navy],[5.3,.08,navy],[12,.085,navy],[15.7,.45,orange]])
+  for(const [y,h,c] of [[4,.36,orange],[5,.12,navy],[5.3,.08,navy],[11.8,.12,navy],[12+tank,.085,navy],[15.7+tank,.45,orange]])
     tube(2.015,2.015,h,y,c);
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4;
-    const rim=mesh(new T.TorusGeometry(.4,.065,8,32),gold,1.99*Math.sin(a),14,1.99*Math.cos(a));
+    const rim=mesh(new T.TorusGeometry(.4,.065,8,32),gold,1.99*Math.sin(a),windowY,1.99*Math.cos(a));
     rim.rotation.y=a;
-    const glass=mesh(new T.SphereGeometry(.4,24,16),0x204467,1.99*Math.sin(a),14,1.99*Math.cos(a),
+    const glass=mesh(new T.SphereGeometry(.4,24,16),0x204467,1.99*Math.sin(a),windowY,1.99*Math.cos(a),
       {emissive:0x106b94,roughness:.08,transparent:true,opacity:.29,depthWrite:false});
     glass.scale.z=.3; glass.rotation.y=a;
   }

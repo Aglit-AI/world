@@ -1,3 +1,4 @@
+import { bucket } from './previous-modules.mjs';
 // Fingerprint the public client, independent of timestamps and private settings.
 // The packer and the optional edge export must agree on the exact bytes.
 import { createHash } from 'node:crypto';
@@ -78,9 +79,25 @@ export function staticUpload(versions, current, count) {
       }
     }
   }
+  const bundles = new Map();
+  if (previous && count - omit.size > 20000) {
+    // Package the older modules only. Each one keeps its own bytes, including
+    // when the new release has a different file at the same relative path.
+    for (const file of versions.get(previous)) {
+      if (!file.name.startsWith('src/') || !file.name.endsWith('.js') ||
+          file.name.endsWith('/avatar-download.js') || file.name === 'src/main.js') continue;
+      const key = previous.slice(1) + '/' + bucket(file.name);
+      if (!bundles.has(key)) bundles.set(key, []);
+      bundles.get(key).push(file);
+      omit.add(previous.slice(1) + '/' + file.name);
+    }
+    const sample = [...bundles.values()][0]?.[0];
+    if (sample) probes.push({ url: previous + '/' + sample.name, digest: sample.digest });
+    count += bundles.size;
+  }
   if (rules.length > 100) throw Error('Client export would exceed the dynamic rewrite limit');
   if (count - omit.size > 20000) throw Error('Client export would exceed the free static file limit: ' + (count - omit.size));
-  return { omit, rules, probes };
+  return { omit, rules, probes, bundles };
 }
 
 // Rewrite entry points in the package before the host computes CSP hashes.

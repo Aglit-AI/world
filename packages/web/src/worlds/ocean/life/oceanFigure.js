@@ -431,6 +431,12 @@ export function oceanFigure(T,kind,id,spec){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));sculptNormals(g);
+  // One unit from fin to tentacle tip before applying the catalog length.
+  if(id===432480){
+    g.computeBoundingBox();
+    const unit=1/(g.boundingBox.max.x-g.boundingBox.min.x);
+    g.scale(unit,unit,unit);
+  }
   return g;
 }
 

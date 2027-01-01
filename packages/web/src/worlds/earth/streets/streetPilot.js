@@ -1733,7 +1733,11 @@ const downtownSites=(()=>{
   ];
   return fronts5;
 })();
-export function downtownStorefronts(data,frame){dress(data,frame,downtownSites)}
+import {perimeter} from '../districts/perimeterWest.js';
+export function downtownStorefronts(data,frame){
+  dress(data,frame,downtownSites);
+  perimeter(data,frame);
+}
 
 export function streetPilot(data,frame){
   akihabaraStorefronts(data,frame);

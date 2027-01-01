@@ -131,7 +131,7 @@ export function addClippedShrubs(city,rows,{offset,kit,habit,bloom=false}={}){
    new T.Vector3(width,length+.014,width));
   stems.setMatrixAt(branch++,matrix);
  }
- rows.forEach(({x,y,z,rx,rz=rx,height,yaw=0,color='#658343'},i)=>{
+ rows.forEach(({label='Shrub',x,y,z,rx,rz=rx,height,yaw=0,color='#658343'},i)=>{
   matrix.makeRotationY(yaw).scale(new T.Vector3(rx,height,rz)).setPosition(x,y,z);
   foliage.setMatrixAt(i,matrix);foliage.setColorAt(i,new T.Color(color));
   const at=(a,r,h)=>new T.Vector3(Math.cos(a)*r,h,Math.sin(a)*r).applyMatrix4(matrix);
@@ -143,13 +143,13 @@ export function addClippedShrubs(city,rows,{offset,kit,habit,bloom=false}={}){
    twig(split,at(a-.47,.44,.72),width*.51);
   }
   // One finite rounded plant contact also feeds Examine and the Journal.
-  // Use the localized generic entry, never a guessed taxon or catalog ID.
+  // The planting supplies its own identity independently of the mesh.
   if(offset){
    const base=offset.y+y,store=city.userData.climb??=createStore();
    store.add(round(offset.x+x,offset.z+z,.76*Math.min(rx,rz),base-.15,
     base+(habit==='juniper'?.19:.28)*height,'plant',
-    {dome:(habit==='juniper'?.60:.64)*height,base,low:true,tree:'Shrub',form:'shrub'}));
-  }else kit?.lowPlant(x,y,z,'Shrub','shrub');
+    {dome:(habit==='juniper'?.60:.64)*height,base,low:true,tree:label,form:'shrub'}));
+  }else kit?.lowPlant(x,y,z,label,'shrub');
  });
  for(const mesh of [stems,foliage]){
   mesh.name=mesh===stems?'Clipped broadleaf stems':'Clipped broadleaf sprays';

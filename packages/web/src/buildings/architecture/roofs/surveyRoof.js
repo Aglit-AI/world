@@ -9,7 +9,8 @@ function median(values){
 
 export function surveyRoof(b){
   if(cache.has(b))return cache.get(b);
-  const {points:q,faces,spacing=2}=b;
+  const {points:q,spacing=2}=b;
+  let faces=b.faces;
   const count=q.length/3,neighbors=Array.from({length:count},()=>[]);
   const reach2=(spacing*1.85)**2;
   function link(i,j){
@@ -66,6 +67,9 @@ export function surveyRoof(b){
       p[1]=adj.length&&votes+Number(high[i])>(adj.length+1)/2?hi:lo;
     });
   }
+  const pavilion=b.name==='Hearst Memorial Mining Building'&&b.x===49.9&&b.z===-265.8&&b.rim[0].length===16
+    ?hearstRoof(b,vertices):null;
+  if(pavilion)faces=pavilion.faces;
   // McLaughlin's steel-truss roof has a raised east attic behind the
   // roundel. The generic hip pins every perimeter sample to 19.70 m,
   // leaving the 23.87 m pediment hanging in space. Use the SAME indexed
@@ -158,8 +162,106 @@ export function surveyRoof(b){
     }
     return result;
   }
-  const roof={point:i=>vertices[i],height,wallTop:Math.max(...edges[0]),edge:(ringIndex,edgeIndex)=>edges[ringIndex][edgeIndex]};
+  const roof={pavilion,point:i=>vertices[i],height,wallTop:Math.max(...edges[0]),edge:(ringIndex,edgeIndex)=>edges[ringIndex][edgeIndex]};
   cache.set(b,roof);
   return roof;
 }
 const offsets=[0,-1,1,-1024,1024,-1025,-1023,1023,1025];
+
+// Mining Circle faces the three arches. The aerial view shows transverse
+// front and rear ridges, a longitudinal spine and two recessed courts.
+// Fit heights to the local scan, preserving its footprint and wall indices.
+function hearstRoof(b,vertices){
+  const ring=b.rim[0],[x,z]=ring[5],[u,v]=ring[7],span=Math.hypot(u-x,v-z);
+  const tx=(u-x)/span,tz=(v-z)/span;
+  const local=([X,,Z])=>[(X-(x+u)/2)*tx+(Z-(z+v)/2)*tz,
+    (X-(x+u)/2)*tz-(Z-(z+v)/2)*tx];
+  const eave=Math.min(ring[5][2],ring[6][2],ring[7][2]);
+  const mix=(a,b,w)=>a+(b-a)*Math.max(0,Math.min(1,w));
+  function elevation(s,d){
+    const a=Math.abs(s);
+    // The lower wings terminate in gables. A short vertical return
+    // separates each wing from the higher tiled roof over Moore Lobby.
+    const gable=23.2+Math.max(0,3.16-Math.abs(d-8.4)*.43);
+    const hall=eave+Math.max(0,Math.min(3.28,(d-.25)*.54,(17.4-d)*.43));
+    const front=mix(hall,gable,(a-13.89)/.16);
+    const wing=23.72+Math.max(0,2.55-Math.abs(a-21.6)*.43);
+    const spine=24.9+Math.max(0,2.68-a*.34);
+    const middle=mix(spine,wing,(a-8.3)/6.8);
+    const court=Math.min(a-8.3,15.1-a,d-21.3,37.2-d);
+    const courtRoof=mix(middle,19.15,court/.17);
+    const rear=23.44+Math.max(0,3.22-Math.abs(d-53.2)*.48);
+    const north=mix(rear,21.55,(d-59.8)/.32);
+    const ridge=mix(north,28.1+Math.max(0,2.7-Math.abs(d-64)*.42),(7.1-a)/.24);
+    return mix(mix(front,courtRoof,(d-15.75)/2.25),ridge,(d-45)/3);
+  }
+  const lines=[[0,...[3,6.86,7.1,8.3,8.47,13.89,14.05,14.93,15.1,21.6].flatMap(t=>[-t,t])],
+    [.25,1.05,6.325,8.4,9.77,15.75,18,21.3,21.47,37.03,37.2,45,48,53.2,59.8,60.12,64]];
+  // Restore straight perimeter runs before clipping. Centimetre rounding
+  // otherwise folds narrow triangles back over their neighbours.
+  let index=0;
+  ring.forEach(([x,z],i)=>{
+    const [u,v]=ring[(i+1)%ring.length],n=b.segments[i];
+    for(let j=0;j<n;j++){
+      const p=vertices[index++];
+      p[0]=x+(u-x)*j/n;
+      p[2]=z+(v-z)*j/n;
+    }
+  });
+  const coords=vertices.map(local);
+  function place(i){vertices[i][1]=elevation(...coords[i])}
+  vertices.forEach((_,i)=>place(i));
+  // Split triangles at changes of pitch. Share the resulting facets
+  // between the renderer and height queries, including steep returns.
+  const faces=[];
+  for(let k=0;k<b.faces.length;k+=3){
+    const [a,c,h]=b.faces.slice(k,k+3).map(i=>coords[i]);
+    if(Math.abs((c[0]-a[0])*(h[1]-a[1])-(h[0]-a[0])*(c[1]-a[1]))<1e-9)continue;
+    let parts=[[b.faces[k],b.faces[k+1],b.faces[k+2]]];
+    for(const axis of [0,1]){
+      const values=parts.flat().map(i=>coords[i][axis]);
+      const min=Math.min(...values),max=Math.max(...values);
+      for(const cut of lines[axis]){
+        if(cut<=min||cut>=max)continue;
+        const next=[];
+        for(const ids of parts){
+          const lo=[],hi=[];
+          for(let j=0;j<ids.length;j++){
+            const a=ids[j],c=ids[(j+1)%ids.length];
+            const m=coords[a][axis]-cut,n=coords[c][axis]-cut;
+            if(m<=0)lo.push(a);
+            if(m>=0)hi.push(a);
+            if(m*n>=0)continue;
+            const t=m/(m-n),id=vertices.length;
+            vertices.push(vertices[a].map((p,i)=>p+t*(vertices[c][i]-p)));
+            coords.push(local(vertices[id]));place(id);
+            lo.push(id);hi.push(id);
+          }
+          if(lo.length>=3)next.push(lo);
+          if(hi.length>=3)next.push(hi);
+        }
+        parts=next;
+      }
+    }
+    for(const ids of parts)for(let i=2;i<ids.length;i++)faces.push(ids[0],ids[i-1],ids[i]);
+  }
+  function wallPath(a,c){
+    const start=local(a),end=local(c),cuts=[];
+    for(const axis of [0,1])for(const q of lines[axis]){
+      const t=(q-start[axis])/(end[axis]-start[axis]);
+      if(t>1e-6&&t<1-1e-6)cuts.push(t);
+    }
+    return [a,...cuts.sort((a,b)=>a-b).map(t=>{
+      const p=a.map((n,i)=>n+(c[i]-n)*t);
+      p[1]=elevation(...local(p));
+      return p;
+    }),c];
+  }
+  function finish(p){
+    const [x,d]=local(p);
+    if(p[1]<20)return 0x857e73;
+    if(d>6.325&&d<9.77&&Math.abs(x)<13.89)return 0x779a90;
+    if(d>=18&&d<=45&&Math.abs(x)<3)return 0x769089;
+  }
+  return {faces,wallPath,finish};
+}

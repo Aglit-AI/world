@@ -47,8 +47,28 @@ export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offse
   contact(19.55,.09,2.4,.18,sill+2.76,33.66);
   contact(14.45,5.05,28.9,10.1,33.41,33.66,'roof');
   for(const x of [.09,28.81])contact(x,5.05,.18,10.1,-Infinity,33.66);
-  block(17.9,28.9,10.1,36.45,0,31.15,sand);
-  block(.82,17.9,10.1,36.45,0,27.76,sand);
+  // One lower volume avoids a hidden wall at the old wing seam (x=17.9).
+  facade.mass(.82,28.9,10.1,36.45,0,27.76,sand);
+  facade.mass(17.9,28.9,10.1,36.45,27.76,31.15,sand);
+  const link=15.74, southZ=36.45;
+  const [sx,,sz]=pos(16.6,0,southZ), grade=ground(sx,sz);
+  function envelope(l,r,a,f,lo,hi){
+    if(hi>lo)contact((l+r)/2,(a+f)/2,r-l,f-a,lo,hi);
+  }
+  envelope(.82,14,10.1,southZ,-Infinity,27.76);
+  envelope(19.2,28.9,10.1,southZ,-Infinity,31.15);
+  envelope(14,19.2,10.1,30.45,-Infinity,27.76);
+  envelope(17.9,19.2,10.1,southZ,27.76,31.15);
+  // Retain solid spandrels, floors and fixed sidelights on both levels.
+  let below=-Infinity;
+  for(const y of [grade,link]){
+    envelope(14,19.2,30.45,southZ,below,y);
+    envelope(14,15.4,36.27,southZ,y,y+2.76);
+    envelope(17.8,19.2,36.27,southZ,y,y+2.76);
+    facade.opening(15.4,17.8,y,y+2.76,southZ);
+    below=y+3.45;
+  }
+  envelope(14,19.2,30.45,southZ,below,27.76);
   block(-3.83,.82,10.1,30.62,0,28.72,deep);
   block(.82,17.9,10.1,28.6,27.76,30.88,ash);
 
@@ -113,7 +133,9 @@ export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offse
     const u=(start+end)/2,w=end-start;
     side(u,7.58,w,8.42,.03,.09,stone);
     for(const y of [11.85,15.79,19.75,23.71,27.66]){
-      side(u,y,w,.085,.056,.15,ash);
+      if(side===south&&y===15.79){
+        for(const [l,r] of [[start,15.4],[17.8,end]])side((l+r)/2,y,r-l,.085,.056,.15,ash);
+      }else side(u,y,w,.085,.056,.15,ash);
       if(y===11.85||y===27.66)side(u,y+.11,w,.16,.155,.39,cream);
     }
   }
@@ -168,13 +190,9 @@ export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offse
       for(const s of [-1,1])side(u+s*1.8,y,1.1,2.98,.23,.12,sky);
       side(u,sill+2.97,2.4,.39,.23,.12,sky);
     }else{
-    b.doors.push({x,z,primary,normal,length:2.4,glazedEntry:true,shellGlass:true});
-    side(u,y,4.67,3.3,.12,.21,deep);
-    for(const dx of [-1.8,-.59,.59,1.8])side(u+dx,y,1.115,2.98,.23,.12,sky);
-    side(u,base+2.57,4.66,.1,.3,.09,steel);
+      southDoor('south',grade);
     }
     for(const k of [-1,1]){
-      if(!primary)side(u+k*.11,base+1.19,.064,.84,.35,.09,cream);
       side(u+k*2.65,base+1.75,.45,3.65,.62,1.4,ash);
       contact(px+k*2.65,pz+(primary?-.62:.62),.45,1.4,-Infinity,base+3.55);
     }
@@ -185,13 +203,31 @@ export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offse
       theme:{tint:'#efe6d3'},front:{a:x,c:z,nx:-s,nz:-c,l:4.32},
       plaque:base+3.46,letterHeight:.47,projection:1.75});
   }
+  function southDoor(key,y){
+    const door=scienceDoor(b.name,'campus-slot-15-'+key,sx,sz,yaw,y);
+    door.primary=false;
+    door.side=key==='bridge'?'Physics South bridge':'South entrance';
+    // Inferred academic landings, distinct from the surveyed north arrival.
+    door.campusRoom={...door.campusRoom,half:2.6,depth:6,ceiling:3.45,
+      async create(origin,floor,site,angle){
+        const {inferredRoom}=await import('./inferredRoom.js');
+        return inferredRoom(origin,floor,site,angle,b.name,{
+          width:5.2,depth:6,ceiling:3.45,kind:'academic',shellGlass:true
+        });
+      }};
+    b.doors.push(door);
+    mountArrival(door,parent,offset,store);
+    if(key==='south')for(const x of [14.8,18.4])south(x,y+1.38,1.08,2.76,.12,.1,sky);
+    south(16.6,y+2.98,2.4,.4,.12,.1,sky);
+    south(16.6,y+.009,2.4,.018,0,.26,0xeac441);
+  }
   doors(north,19.55,19.55,0,yaw+Math.PI,true);
   doors(south,16.6,16.6,36.45,yaw,false);
   // Open-air third-floor connection to Physics South. The path underneath
   // stays unobstructed. The receiving building owns its own wall.
-  const link=15.74;
+  southDoor('bridge',link);
   block(15.38,17.82,36.45,45.04,link-.31,link,steel);
-  south(16.6,link+1.38,2.38,2.76,.04,.16,pane);
+
   for(const x of [15.43,17.77]){
     piece(x,link+1.1,40.74,.095,.12,8.63,cream);
     piece(x,link+.5,40.74,.06,.12,8.63,seam);

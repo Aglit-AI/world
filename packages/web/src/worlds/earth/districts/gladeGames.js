@@ -1,3 +1,4 @@
+import {pickup,roundShots,volleyShots} from './gladeRelay.js';
 import * as T from 'three';
 import {COURTS} from '../regions/us/berkeley/campusRoster.js';
 import {miniature} from './miniatures.js';
@@ -51,16 +52,6 @@ function ball(parent,volley){
 
 // Each entry gives the contact, the stroke and the flight time to the next
 // contact. Opposing pairs trade the set and the finish on the second pass.
-const volleyShots=[
-  [0,'pass',1.16],[1,'jump',1.25],[3,'pass',1.08],[2,'jump',1.21],
-  [1,'pass',1.14],[0,'jump',1.26],[2,'pass',1.13],[3,'jump',1.22]
-];
-const roundShots=[
-  [0,'pass',.86],[1,'smash',.25],[-1,'bounce',.68],
-  [3,'pass',.82],[2,'smash',.26],[-1,'bounce',.67],
-  [1,'pass',.88],[0,'smash',.23],[-1,'bounce',.71],
-  [2,'pass',.81],[3,'smash',.25],[-1,'bounce',.69]
-];
 const strokes={pass:[1.14,.56],jump:[1.94,.31],smash:[1.42,.56]};
 export function gladeGame(root,ground,role,clock,raining){
   const {name,x,z,spots}=COURTS[role],volley=role==='volleyball';
@@ -74,7 +65,7 @@ export function gladeGame(root,ground,role,clock,raining){
   const stride=volley ? .42 : .21;
   let cycle=0,lastTime=-1;
   const shots=(volley?volleyShots:roundShots).map(([index,kind,flight])=>{
-    const shot={kind,flight,time:cycle,x,y:ground(x,z)+.31,z};
+    const shot={index,kind,flight,time:cycle,x,y:ground(x,z)+.31,z};
     cycle+=flight;
     if(index>=0){
       const p=players[index],[height,reach]=strokes[kind];
@@ -89,6 +80,7 @@ export function gladeGame(root,ground,role,clock,raining){
   const lap=17,rate=2*Math.PI/lap;
   let wet=false,walk=0,previous=0,restart=0,leftAt=0;
   function walking(time){
+    if(pickup.role===role){wet=false;walk=restart=0;previous=time;return false}
     if(!volley)return false;
     const rain=raining();
     // The four players and ball sample this same instant in separate passes.
@@ -113,13 +105,27 @@ export function gladeGame(root,ground,role,clock,raining){
     const time=clock.read();
     orb.visible=!walking(time);
     if(!orb.visible)return;
+    if(pickup.board?.role===role){
+      const [a,b,h]=pickup.board.ball;
+      orb.position.set(a,ground(a,b)+h,b);orb.rotation.set(time*10,time*5,0);
+      orb.scale.setScalar(1.44+.3*pickup.board.pulse);return;
+    }
     const t=(time-restart)%cycle;
     if(t===lastTime)return;
     lastTime=t;
     let i=0;
     while(i+1<shots.length&&t>=shots[i+1].time)i++;
     const from=shots[i],to=shots[(i+1)%shots.length],dt=t-from.time,u=dt/from.flight;
-    orb.position.set(from.x+(to.x-from.x)*u,from.y+(to.y-from.y)*u+4.905*dt*(from.flight-dt),from.z+(to.z-from.z)*u);
+    // Both ends of a flight use the same occupied-seat targets as the HUD.
+    const contact=shot=>{
+      if(!volley||pickup.role!==role||!pickup.holders[shot.index])return shot;
+      const p=players[shot.index],side=Math.sign(p.x-x),jump=shot.kind==='jump';
+      const a=x+side*(jump?1.24:3.9);
+      return {x:a-side*.3,z:p.z,y:ground(a,p.z)+(jump?2.37:1.14)};
+    };
+    const a=contact(from),b=contact(to);
+    orb.position.set(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+4.905*dt*(from.flight-dt),a.z+(b.z-a.z)*u);
+    orb.scale.setScalar(1+(pickup.role===role?Math.max(0,.25-(time-pickup.flash))*1.6:0));
     orb.rotation.set(12*t,4*t,0);
   }
   function move(index,time,pos){

@@ -82,15 +82,27 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(let i=0;i<14;i++){const t=i/14;
       O(-1.22*t,.08+t*1.38,0,4.5-3.95*t,.14,3-2.42*t,i%2?0x596067:0x67747b,0,0,17)}ball(-1.22,1.9,0,.45,black);
       ring(16,a=>Tub([[-1.22+.48*C(a),1.52,.48*S(a)],[-.7+2.63*C(a),.9,1.84*S(a)],[4.44*C(a),.16,2.97*S(a)]],.024,water));
-      contact(0,0,8.4,5.6,1.48);
+      // Follow the 9 × 6 m oval without blocking the open corners.
+      for(let i=-7;i<=7;i++){
+        const edge=Math.max(0,Math.abs(i)-.5)/7.5;
+        contact(i*.6,0,.602,6*Math.sqrt(1-edge*edge),1.51);
+      }
       post(-1.22,0,.46,2.35);
       break;
     }
     case 'formosa-dragons': {
+      // Fit the 15 m run along the frontage. The registered point lies
+      // on the south lip, clear of the Taipei 101 wall behind it.
+      frame(0,-3.35,0);
       O(0,.07,0,7.5,.12,3.75,black,0,0,40);
+      grid(40,1,(u,v)=>{
+        const a=7.5*C(tau*u),b=3.75*S(tau*u);
+        return [a,v?.07:Math.min(-.05,grade(a,b)-.025),b];
+      },black);
       for(const k of pair)for(let i=0;i<100;i++){const t=i/99,a=k*(1.2+5.7*t),b=k*2.05*S(t*6);
       L([a,.13,b],[a,.42+(1-t)*(1.4+.7*C(t*16)),b],.052,i%4?water:white,.014,5)}ring(25,(a,i)=>L([C(a),.15,S(a)],[.5*C(a),3.25+.35*S(a*3),.5*S(a)],.096,i%3?0xabe5ef:gold,.041,7));
-      contact(0,0,14,6,.2);
+      // Narrow the walkable plinth toward each end of the ellipse.
+      for(let i=-7;i<=7;i++)contact(i,0,1,7.5*Math.sqrt(1-(i/7.5)**2),.19);
       break;
     }
     case 'formosa-heavens': {
@@ -113,7 +125,12 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       O(.17,4.04,0,.58,1.1,.4,bronze,-.59);
       for(const k of pair){leaf([-.36,3.37,0],[-1.25,3.3+k*.56,0],.24,bronze);
       ball(.68,4.51,.31*k,.082,gold);
-      leaf([.3,4,k*.3],[-.32,3.81,k*.88],.2,bronze)}post(0,0,1.2,5);
+      leaf([.3,4,k*.3],[-.32,3.81,k*.88],.2,bronze)}
+
+      // The tiled drum and high fish project beyond the narrow titanium support.
+      post(0,0,1.211,1.52);
+      post(0,0,.47,2.72,1.52);
+      post(0,0,1.255,5.01,2.72);
       break;
     }
     case 'formosa-genes': {
@@ -159,7 +176,9 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       for(const k of pair){Tub([[k*.74,0,.4*k],[k*.39,1.6,0],[k*.78,3.48,-.2*k],[0,3.84,0]],.128,steel,false,4,12);
       B(k*.55,1.1,-.1,.25,2.19,.24,black,0,-k*.24);
       L([k*.75,3.48,0],[k*.31,2.55,.57],.13,steel,.06,4)}H(0,4.29,0,.398,.11,steel,.25,.3);
-      contact(0,0,1.73,1.25,4.8);
+      // The legs stand at opposite depths. Keep the projecting arms above walkers.
+      for(const k of pair)contact(k*.55,k*.15,.78,.76,2.22);
+      contact(0,.14,1.88,.98,4.8,0,2.18);
       break;
     }
     case 'formosa-sublimation': {
@@ -184,7 +203,13 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       O(.09,.62,.74,.54,.68,.5,white,-.47);
       O(.86,1.81,-.03,.55,1.96,.71,0xbba88e,-.21);
       O(-.11,.29,-.31,1.34,.3,.84,stone);
-      contact(0,0,2.7,2.32,3.65);
+      // Keep the approach clear beside the seed and follow the high stone's bend.
+      post(.09,.74,.58,1.28);
+      contact(.86,-.03,1.38,1.44,3.73);
+      contact(-.11,-.31,2.68,1.68,.59);
+      contact(-.75,-.27,1.32,1.38,3.65);
+      contact(-.38,-.5,1.54,.96,4.85,3.65);
+      contact(.13,-.56,1.34,.96,5.81,4.85);
       break;
     }
     case 'formosa-earth': {
@@ -192,7 +217,7 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       return [r*C(tau*u),v*3.39+.11*S(v*P/2)*C(tau*u),r*.55*S(tau*u)]},stone);
       O(0,3.35,0,.563,.12,.31,stone,.19);
       for(let i=-3;i<=3;i++)Tub(path(16,t=>[i*(.036+t*.11),t*3.5,.12+.21*S(t*2)-.013*i*i]),.016,0x827f7b);
-      post(0,0,.51,3.5);
+      contact(0,0,1.2,.70,3.51);
       break;
     }
     case 'formosa-rising': {
@@ -369,10 +394,20 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'formosa-eddy': {
-      B(0,.07,0,.49,.14,.2,white);
-      Tub([[-.11,.11,0],[.14,.63,0],[-.14,1.13,0],[0,1.46,0],[.166,1.28,0],[.05,1.13,0]],.081,white,false,12,42);
-      Tub([[.14,.11,0],[-.14,.59,0],[.05,.97,0]],.069,0xdad8ca);
-      contact(0,0,.5,.22,1.55);
+      // Seat the level marble foot below the downhill corner.
+      const bottom=Math.min(0,...pair.flatMap(i=>pair.map(j=>grade(i*.25,j*.1))))-.003;
+      B(0,(.14+bottom)/2,0,.5,.14-bottom,.2,white);
+      // Close both end rings of each solid curl using the existing tube vertices.
+      function curl(points,r,ink,n,segments){
+        const first=vertices.length/3,last=first+segments*(n+1);
+        Tub(points,r,ink,false,n,segments);
+        for(let j=1;j<n-1;j++){
+          indices.push(first,first+j,first+j+1,last,last+j+1,last+j);
+        }
+      }
+      curl([[-.11,.11,0],[.14,.63,0],[-.14,1.13,0],[0,1.48,0],[.166,1.28,0],[.05,1.13,0]],.081,white,12,42);
+      curl([[.14,.11,0],[-.14,.59,0],[.05,.97,0]],.069,0xdad8ca,7,6);
+      contact(0,0,.502,.22,1.55);
       break;
     }
     case 'formosa-water-dance': {
@@ -404,13 +439,29 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'formosa-mist': {
-      D(0,0,0,4.95,.158,steel,.07);
-      ring(7,(a,i)=>{const h=4.86-i*.33,x=1.48*C(a),z=1.48*S(a);
-      Tub([[0,h-1.52,0],[x*.86,h-.64,z*.86],[x,h,z]],.06,steel);
-      L([x-.48,h,z],[x+.48,h,z],.041,steel);
-      for(const k of pair){L([x+k*.37,h,z],[x+k*.37,h+.29,z],.074,white);
-      for(let j=0;j<5;j++)O(x+.37*k+.14*S(j*4),h+.31+.18*S(j),z+.14*C(j),.017,.047,.016,water,0,0,6)}});
-      post(0,0,.32,5.4);
+      // Five poles in Taipower's south plaza. Spacing and nozzle layout estimated.
+      const poles=[[-1.54,-.42,4.03],[-.78,.84,4.52],[0,-.91,4.86],[.74,.72,3.91],[1.52,-.36,4.34]];
+      for(const [x,z,h] of poles){
+        const y=grade(x,z);
+        D(x,z,y-.06,h+.15,.115,steel,.073);
+        post(x,z,.116,y+h+.09);
+      }
+      poles.forEach(([x,z,h],i)=>{
+        const y=grade(x,z)+h;
+        for(const side of i===1||i===3?pair:[1]){
+          const b=z+side*.23,u=y-(side<0?.58:0);
+          Tub([[x,u-.64,z],[x,u-.24,z+side*.07],[x,u,b]],.045,steel);
+          L([x-.48,u,b],[x+.48,u,b],.041,steel);
+          contact(x,b,.97,.09,u+.045,0,u-.045);
+          post(x,z,.28,u+.045,u-.68);
+          for(const k of pair){
+            const a=x+k*.37;
+            L([a,u,b],[a,u+.29,b],.074,white);
+            post(a,b,.075,u+.29,u);
+            for(let j=0;j<5;j++)O(a+.14*S(j*4),u+.31+.18*S(j),b+.14*C(j),.017,.047,.016,water,0,0,6);
+          }
+        }
+      });
       break;
     }
     case 'formosa-mirror': {
@@ -521,7 +572,7 @@ export function formosa({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       contact(0,0,14,1.36,.68);
       for(let i=0;i<16;i++){const x=i*.86-6.55,c=[green,gold,0x95b844,0xe47a40][i%4];
       H(x,1.6,0,.98,.094,c,0,P/2,21);
-      for(const k of pair){Tub([[x,1.36,k*.91],[x+.21,.54,k*.97],[x+.31,.07,k*1.06]],.072,steel,false,5,6);
+      for(const k of pair){Tub([[x,1.36,k*.91],[x+.21,.54,k*.97],[x+.31,grade(x+.31,k*1.06)-.045,k*1.06]],.072,steel,false,5,6);
       post(x,.96*k,.14,2.14)}}O(6.56,1.59,0,.81,.98,.99,green);
       for(const k of pair){ball(7.21,1.91,k*.44,.18,white);
       ball(7.36,1.94,k*.44,.084,black);

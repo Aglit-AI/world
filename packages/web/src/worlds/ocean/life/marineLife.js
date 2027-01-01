@@ -59,7 +59,7 @@ const records=[
  [1135567,'Bathymodiolus thermophilus','Vent mussel','Mejillón hidrotermal','mussel','epr',2400,2700,2,.21],
  [460093,'Paragorgia','Bubblegum coral','Coral chicle','deepfan','davidson',1200,1800,6,2.2],
  [195391,'Atolla','Deep-sea crown jelly','Medusa corona','jelly','davidson',500,1400,11,.32,'water'],
- [432480,'Mesonychoteuthis hamiltoni','Colossal squid','Calamar colosal','squid','ross',1000,2000,160,8,'water'],
+ [432480,'Mesonychoteuthis hamiltoni','Colossal squid','Calamar colosal','squid','ross',1000,2000,160,9.6,'water'],
 ];
 const notes={
   kelp:'Large brown algae use holdfasts to anchor themselves to the seabed.',

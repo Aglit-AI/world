@@ -3,7 +3,7 @@ import {sculpture} from './artGeometry.js';
 
 // Local metres. Original faceted studies, with estimated profiles and patinas.
 export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
-  const {base,vertices,rgb,indices,contact,post,face,grid,block:B,oval,beam:L,disk:D,tube:C,hoop:H}=sculpture(x,z,ground,store,offset);
+  const {base,vertices,rgb,indices,frame,contact,post,face,grid,block:B,oval,beam:L,disk:D,tube:C,hoop:H}=sculpture(x,z,ground,store,offset);
   const {sin,cos,PI}=Math,tau=2*PI,S=[-1,1];
   const b='#51665a',k='#303f3b',e='#829588',g='#aaa89e',i='#353639',w='#eae8df',r='#a25637';
   const O=(x,y,z,a,h,d,col=b,t=0,p=0)=>oval(x,y,z,a,h,d,col,t,p,9);
@@ -92,7 +92,8 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       grid(72,3,(u,v)=>p(u,(v-.5)*.59,s*.073),'#c0c2bc');
       grid(72,1,(u,v)=>p(u,.295*s,(v-.5)*.146),'#858983');
     }
-    post(0,0,.93,2.25);
+    // Match the full width and shallow depth of the twisted band above the slab.
+    contact(0,0,2.27,.61,2.13);
     break;
   }
   case 'brussels-stone-book':{
@@ -141,7 +142,7 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       L(p(a-.217),p(a),d,b,d+.018);
       if(j%2===0)O(...p(a),d*1.13,d*1.12,d*1.16,k);
     }
-    post(0,0,.96,2);
+    contact(.125,0,1.95,.66,2.35);
     break;
   }
   case 'brussels-fenster':{
@@ -151,7 +152,11 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
       for(let j=0;j<5;j++)O(s*1.27,.42+.62*j,.242,.033,.033,.008,i);
     }
     B(0,.12,0,3,.29,.8,g);
-    contact(0,0,2.83,.58,3.4);
+    // Keep the open frame clear above its stepped sill.
+    for(const s of S)contact(1.27*s,0,.28,.48,3.4);
+    contact(0,0,3,.8,.265);
+    contact(0,0,2.38,.48,.415);
+    contact(0,0,2.38,.48,3.395,0,3.085);
     break;
   }
   case 'brussels-tennis-wall':{
@@ -186,15 +191,20 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     break;
   }
   case 'brussels-bridge':{
+    // Antwerp 8392/5471, way 311605501. Match the paved crossing
+    // between its two path joins without moving the museum pin.
+    const span=Math.hypot(10.482,4.492),step=span/42;
+    frame(-.826,.55,Math.atan2(4.492,10.482));
     for(let j=0;j<42;j++){
-      const x=(j-20.5)*.214,y=.08+.24*cos(x*.35);
-      B(x,y-.11,0,.211,.23,2.7,'#99775b');
+      const x=(j-20.5)*step,u=(j-20.5)*.214,y=.14+.18*cos(u*.35);
+      B(x,y-.11,0,step-.003,.23,2.7,'#99775b');
+      if(j%3===1)contact(x,0,step*3,1.85,y+.005,0,y-.225,'floor');
       for(const s of S){
-        const d=.19*sin(x*3+s)+.082*cos(8*x)+.11*sin(6*x+s);
-        B(x,y+.48,s*(1.11+d*.5),.21,.96,.37+d,j%2?'#72513d':'#89684b');
+        const d=.19*sin(u*3+s)+.082*cos(8*u)+.11*sin(6*u+s);
+        B(x,y+.48,s*(1.11+d*.5),step-.004,.96,.37+d,j%2?'#72513d':'#89684b');
       }
     }
-    for(const s of S)contact(0,s*1.16,9,.56,1.35);
+    for(const s of S)contact(0,s*1.16,span,.56,1.35);
     break;
   }
   case 'brussels-misconceivable':{
@@ -241,6 +251,9 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     }
     C([[-.84,.93,0],[-1.46,1.39,0],[-1.7,1.28,0]],.059,i);
     contact(0,0,2.7,1.1,1.5);
+    // Narrow extensions for the projecting tail and muzzle.
+    contact(-1.54,0,.38,.12,1.45);
+    contact(1.575,0,.45,.34,1.12);
     break;
   }
   case 'brussels-cardinal':{
@@ -319,7 +332,16 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
     break;
   }
   case 'brussels-miracolo':{
-    slab(3.35,.34,1.39);
+    // Keep the low stone step walkable around the horse and rider.
+    B(0,.13,0,3.35,.42,1.39,g);
+    B(0,.31,0,3.39,.06,1.43,g);
+    contact(0,0,3.39,1.43,.34);
+    contact(-1.36,0,.64,.22,1.52,0,.34);
+    contact(-.76,0,.72,.76,2.15,0,.34);
+    contact(-.06,0,.68,1.12,2.12,0,.34);
+    contact(.55,0,.64,.78,1.89,0,.34);
+    contact(.89,0,.46,.49,2.746,0,.34);
+    contact(1.30,0,.37,.45,2.59,0,.34);
     horse(-.1,1.57,0,.94,.07,b,[[-.88,-.65,-1,-1.11],[-.72,-.81,-.56,-1.15],[.64,-.61,.83,-1.25],[.55,-.72,.43,-1.23]]);
     limb([[-.19,1.94,0],[-.71,2.12,0],[-1.12,1.97,0]],.191,k);
     head(-1.23,1.93,0,.136,b,1.21);
@@ -331,6 +353,11 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
   }
   case 'brussels-bomb-victim':{
     slab(2.53,.45,1.24);
+    // The plinth is step-height. Keep the bronze solid above it.
+    contact(-.93,.03,.34,.42,.88,0,.35);
+    contact(-.265,.015,1.09,.68,1.01,0,.35);
+    contact(.535,0,.51,.5,.93,0,.35);
+    contact(.965,.07,.37,.63,.6,0,.35);
     figure([.02,.65,0],[-.54,.76,.02],[-.91,.71,.04],[[[.52,.83,-.15],[.99,.51,-.16]],[[.57,.65,.16],[1.11,.53,.26]]],[[[-.42,.57,-.31],[-.84,.52,-.45]],[[-.41,.58,.37],[.03,.53,.46]]],.144,k);
     O(-.19,.73,0,.51,.248,.294,b,-.19);
     for(let j=0;j<4;j++)C([[-.4,.92,.09*j],[-.17,.89,.1*j],[.13,.68,.097*j]],.034,k);
@@ -365,6 +392,10 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
   }
   case 'brussels-orpheus':{
     slab(1.22,.36,.88);
+    // Project the arms and lyre down to the walkable plinth for the step probe.
+    contact(0,0,.97,.37,1.32,0,.36);
+    contact(0,.115,1.49,.53,2.34,0,.36);
+    contact(-.11,.065,.37,.44,2.64,0,2.34);
     for(const s of S){
       limb([[s*.19,1.32,0],[s*.21,1,.07*s],[s*.34,.41,0]],.142,k);
       face([[s*.31,1.17,.08],[s*.53,2.11,0],[s*.21,2.34,.1],[s*.094,1.45,.18]],b);
@@ -440,6 +471,7 @@ export function brussels({id,x,z,work},ground,{box,quad,tri,parent},store,offset
   case 'brussels-pegasus':{
     slab(1.65,.28,1.53);
     D(0,0,.27,2.13,.39,g,.32);
+    post(0,0,.39,2.4,.27);
     L([0,2.35,0],[-.34,3.15,0],.083,k);
     horse(-.15,3.4,0,.9,.74,b,[[-.91,-.71,-1.61,-1.03],[-1.03,-.41,-1.53,-.73],[1.11,-.35,.88,-1.04],[1.08,-.24,1.38,-.88]]);
     for(const s of S)for(let j=0;j<9;j++){

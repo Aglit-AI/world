@@ -957,7 +957,14 @@ async function boot(hot) {
 
 // The host may offer the state of the page it just replaced; without a host this boots at once.
 const hot = window.claude && window.claude.hot;
-if (hot && typeof hot.ready === 'function') {
+if (!guestQA && window===window.top && location.search==='?studio=outfits' &&
+    ['https://world.dev.aglit.ai','http://localhost:8801'].includes(location.origin)) {
+  import('./characters/wardrobe/studio.js').catch(error=>{
+    console.error(error);
+    const label=document.getElementById('boot-label');
+    if(label)label.textContent='Could not open the wardrobe. Check WebGL and reload.';
+  });
+} else if (hot && typeof hot.ready === 'function') {
   let begun = false;
   const begin = (d) => { if (!begun) { begun = true; boot(d || hot.data); } };
   try { hot.ready(begin); } catch (err) { begin(null); }

@@ -1,3 +1,4 @@
+import {roomFinish} from './roomFinish.js';
 import {installKoshland} from './koshland.js';
 import {clear as libraryWidth} from './koshlandPlan.js';
 import {galleryFlight} from './galleryFlights.js';
@@ -72,7 +73,7 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     group.removeFromParent();
     group.traverse(obj=>{
       if(!obj.isMesh)return;
-      obj.material.map?.dispose();
+      if(obj.material.map&&!obj.material.userData.sharedRoomFinish)obj.material.map.dispose();
       obj.material.dispose();
       obj.geometry.dispose();
     });
@@ -83,7 +84,8 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
   const level=d=>drop*Math.min(1,Math.max(0,(d-lowerEnd)/run));
   function passage(){
     const {box:slab,rod}=kit;
-    const x=opening,w=sill?sill.w/2:1.2;
+    const x=opening,entrance=plan.fittedPassage;
+    const w=entrance?.half??(sill?sill.w/2:1.2);
     // Denon's court arch rises above the usual flat vestibule ceiling.
     const soffit=plan.revealHeight??3.76;
     for(const sign of [-1,1]){
@@ -94,11 +96,12 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
         barrier(h,0,.18,2*r+.1,0,-.22,y-.01);
         barrier(h,0,.18,2*r+.1,0,y+2.76,ceiling);
         for(const side of [-1,1])barrier(h,side*(span+libraryWidth)/2,.18,span,0,y-.01,y+2.76);
-      }else if(sign<0||site.gallery!=='deep-time')barrier(h*sign,(r-rear)/2,.18,r+rear+.1);
+      }else if(!inMoore&&(sign<0||site.gallery!=='deep-time'))barrier(h*sign,(r-rear)/2,.18,r+rear+.1);
       // Split the east wall, rails and backing at the same F2 return.
       for(const [a,b] of berkeley?(sign<0?[[vestibuleDepth,6.5],[9.5,lead]]:[[vestibuleDepth,lead]]):[[0,lead]]){
         const d=r+lead-(a+b)/2;
         barrier(x+sign*(w+.07),d,.14,b-a+.02,0,-.3,drop+soffit+.44);
+        if(entrance)continue; // The fitted room supplies all visible passage surfaces.
         if(sill){
           // https://www.openstreetmap.org/node/2995259838 (2024, high: double door)
           // https://naturalhistory.si.edu/sites/default/files/media/file/260505-natural-history-museum-map-digital.pdf#page=1
@@ -119,12 +122,11 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
         const a=sign*h,b=opening+sign*1.5;
         barrier((a+b)/2,-rear,Math.abs(a-b),.13);
       }
-    }else if(inMoore){
-      barrier((h-mooreLift.face)/2,-rear,h+mooreLift.face,.13);
-    }else if(!oceanRoom)barrier(0,-rear,2*h,.13);
+    }else if(!inMoore&&!oceanRoom)barrier(0,-rear,2*h,.13);
     // NMNH's split rear wall and contacts are built by fossilHall.
-    barrier(x,r+.08,w*2,.18,0,2.76,ceiling);
+    barrier(x,r+.08,w*2,.18,0,entrance?.height??2.76,ceiling);
     barrier(0,(r-rear)/2,2*h,r+rear,0,ceiling-.08,ceiling+.12);
+    if(entrance)return entrance.draw(slab,x,r,lead);
     slab(0xf3edda,x,drop+soffit,r+lead/2,2.4,.12,lead);
     if(!drop){
       if(sill){
@@ -212,11 +214,13 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       yield;
     }
     if(inMoore){
-      west=module.westLift(T,group,kit,barrier,Y,galleryPlans.filter(f=>f.building==='moore'));
+      west=module.westLift(T,group,kit,barrier,Y,galleryPlans.filter(f=>f.building==='moore'),entry?.glazing?.wings);
       yield;
     }
     const room=kit.mesh(group);
     // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
+    // Apply the interior finish first. Glazing chains this shader hook.
+    roomFinish(room.material,'gallery');
     windows?.install(room);
     room.receiveShadow=!!windows;
   }
@@ -329,7 +333,8 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
   const roomName=(u,v,y)=>(berkeley&&courtRoom(v,-u))||levelAt(u,y,v).rooms.find(p=>p.name&&v>=p.x&&v<=p.x+p.w&&-u>=p.z&&-u<=p.z+p.d)?.name||site.name;
   return {group,store,seats,update,artView,drop:inMoore?mining.interval:drop,windows,floor:threshold,
     get openAir(){return openAir},
-    ...(inMoore?{sweepEntry:true,solids:createSolids([store])}:{}),
+    ...(inMoore?{sweepEntry:true,solids:createSolids([store]),
+      extendsRoom:(u,v,y=G.player.pos.y)=>west?.wingFloor?.(v,-u,y-Y)!=null}:{}),
     ...(berkeley?{sweepEntry:true,exitLanding,solids:createSolids([store]),
       supportedWalk:(u,v,y)=>bio.contains(v,-u)&&bio.supported(v,-u,y-Y),
       extendsRoom:(u,v)=>courtContains(v,-u)||bio.contains(v,-u)}:{}),

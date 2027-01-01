@@ -51,17 +51,17 @@ const callers={
   athletics:['amenities'],displays:['amenities'],shops:['amenities']
 };
 const movedDrawings={
-  "architecture": "buildings/architecture/architecture.js",
-  "facades": "buildings/architecture/facades.js",
-  "wallDetail": "buildings/architecture/wallDetail.js",
-  "surveyRoof": "buildings/architecture/roofs/surveyRoof.js",
+  "architecture": "worlds/earth/architecture/architecture.js",
+  "facades": "worlds/earth/architecture/facades.js",
+  "wallDetail": "worlds/earth/architecture/wallDetail.js",
+  "surveyRoof": "worlds/earth/architecture/roofs/surveyRoof.js",
   "railway": "worlds/earth/streets/railway.js",
   "roadSigns": "worlds/earth/streets/roadSigns.js",
   "streetFurniture": "worlds/earth/streets/streetFurniture.js",
   "streetfront": "worlds/earth/streets/streetfront.js",
   "campusFronts": "worlds/earth/regions/us/berkeley/campusFronts.js"
 };
-const drawingPath=key=>movedDrawings[key]??('worlds/earth/districts/'+key+'.js');
+const drawingPath=key=>movedDrawings[key]??('berkeley/'+key+'.js');
 export function drawingEntries(files){
   const entries=new Set();
   function include(key){
@@ -136,7 +136,7 @@ export function affected(used,changed){
 }
 // Only walk buffers while staging a hot replacement. Invalid transforms
 // or vertex positions can pass JavaScript syntax checks and poison culling.
-export function validateDraw(group){
+export function validateDraw(group,previous){
   let visible=false;
   function finite(array,end){
     for(let i=0;i<end;i++)if(!Number.isFinite(array[i]))throw Error('Invalid scenery coordinates');
@@ -151,6 +151,16 @@ export function validateDraw(group){
     }else finite(position.array,position.array.length);
     visible=true;
   });
+  if(!visible&&previous){
+    // Street surfaces can belong to an external pavement patch. A nested
+    // Group by itself is not evidence that we would lose a rendered mesh.
+    let hadMesh=false;
+    previous.traverse(m=>{
+      if(m.isMesh&&m.geometry?.attributes.position?.count&&m.material&&
+        (!m.isInstancedMesh||m.count))hadMesh=true;
+    });
+    if(!hadMesh)return;
+  }
   if(!visible)throw Error('Empty scenery replacement');
 }
 export function swapped(preview,kind,at,before,after,id=preview.artId,roots){

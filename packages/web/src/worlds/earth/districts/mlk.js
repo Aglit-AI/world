@@ -21,6 +21,7 @@ export const lowerSproulStops=[
   [amazonName,...amazonSite(6),...amazonSite(0)],
   ['Cal Student Store',...storeSite(8),...storeSite(0)],
   ['Eshleman Hall',...unionSite(-86,35),...unionSite(-86,52)],
+  ['Lower Sproul Garage',...unionSite(-136.5,78),...unionSite(-136.5,56)],
   ['Lower Sproul Plaza',...unionSite(-66,14),...unionSite(-84,39)]
 ];
 const sand='#d3c7af',ivory='#ebe1c9',concrete='#aeaa9f',metal='#485863',navy='#193559',gold='#f2ba42';
@@ -188,7 +189,7 @@ export function lowerSproul(root,ground,origin,store){
     }
   }
   shell(unionRim,[0,up,up+4.5,up+9.8,up+15.6,up+19.3],false);
-  eshleman(root,origin,store,base);
+  eshleman(root,origin,store,base,ground);
 
   // Upper Sproul portico and Pauley Ballroom over the two-storey lobby.
   const canopy=up+4.65;

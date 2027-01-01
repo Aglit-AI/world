@@ -1,3 +1,6 @@
+import {towerFit} from '../regions/us/berkeley/campusVisitFit.js';
+import {playKit} from './playKit.js';
+import {gladeSports} from './gladeSports.js';
 import {tourActivities} from './tourActivities.js';
 import {tobihino,meadow} from './visits/tobihino_14374_6507.js';
 import {palmTour,palm} from './visits/palmdropzone_10701_7011.js';
@@ -119,6 +122,8 @@ async function build(coordinates){
   const ski=rubyHill(G,root,origin,district);
   const deerVisit=tobihino(root,frame,origin,ground);
   const dropzone=palmTour(root,frame,ground,origin);
+  const activities=playKit(root,origin,ground,frame,{roads,blocked});
+  const sports=gladeSports(root,origin,ground,frame);
   const tours=tourActivities(root,frame,origin,ground,blocked);
   function ground(x,z,treads=false){
     if(frame.home&&cafe&&Math.abs(x-cafe.x)<12&&Math.abs(z-cafe.z)<19){
@@ -413,6 +418,24 @@ async function build(coordinates){
   const edgeNames=new Set(edgeOutlines.map(b=>b.name));
   const mapped=list.concat(edgeOutlines).filter(b=>b.name&&!undergroundName(b.name)).map(b=>[b.name,...campusAnchor(b),b])
     .concat(points.filter(([name])=>!edgeNames.has(name)&&name!=='Mitchell Monument'&&name!=='Class of 1877 sundial'&&name!=='Washington Rallying the Troops at Monmouth'));
+  const instruments=mapped.filter(([name])=>/\b(church|chapel|cathedral|basilica|iglesia|catedral|église|kirche)\b/i.test(name)&&!/\b(street|road|avenue|lane|st\.|rd\.)$/i.test(name));
+  if(frame.home)instruments.push(['St. John’s Presbyterian Church',446,1213]);
+  function instrumentAt(x,z,altitude){
+    if(transport.riding||roads.inPassage)return 0;
+    const stairs=towerDoor()?.stairs;
+    if(stairs&&Math.abs(G.player.pos.y-origin.y-stairs.base-towerFit.deck)<.5){
+      // The lift faces opposite the tower's local axis. Measure from the glass cabin.
+      const yaw=stairs.yaw-Math.PI,c=Math.cos(yaw),s=Math.sin(yaw);
+      const dx=x-stairs.cx,dz=z-stairs.cz;
+      const [u,v,w,d]=towerFit.playingCabin;
+      const gapX=Math.max(0,Math.abs(dx*c-dz*s-u)-w/2);
+      const gapZ=Math.max(0,Math.abs(dx*s+dz*c-v)-d/2);
+      if(Math.hypot(gapX,gapZ)<=1.25)return 1;
+    }
+    if(interior.inTower)return 0;
+    if(altitude>12&&!interior.inside())return 0;
+    return instruments.some(([,u,v])=>(x-u)**2+(z-v)**2<24**2)?2:0;
+  }
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
   const visits=arrivals(frame,roads,list,points,(name,subtitle,update,cue,label)=>{
     const discovered=stamp(saveKey,name,subtitle,update);
@@ -756,7 +779,7 @@ async function build(coordinates){
     }
   }
   function reset(shift){
-    tours.clear();deerVisit.clear();dropzone.hide();
+    activities.clear();sports.clear();tours.clear();deerVisit.clear();dropzone.hide();
     warmProjection=null;
     visitCamera=null;api.inMonument=false;
     samples.reset();
@@ -1205,7 +1228,7 @@ async function build(coordinates){
     G.sys.real=api;
     root.userData.eshlemanNight=district.lighting.night;
     campusCast.activate();
-    offSeal=on('player:teleport',()=>{tours.clear();ski.stop();roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=wading=0;resetSeal()});
+    offSeal=on('player:teleport',()=>{activities.clear();sports.clear();tours.clear();ski.stop();roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=wading=0;resetSeal()});
     G.sys.climb.addSource(district.climb);
     TERRAIN.far={...far,
       heightAt(x,z){
@@ -1231,6 +1254,9 @@ async function build(coordinates){
             out.x+=origin.x;out.z+=origin.z;
             return out;
           }
+        }
+        if(from&&frame.iceRidge?.resolve(x-origin.x,z-origin.z,r,feet-origin.y,out)){
+          out.x+=origin.x;out.z+=origin.z;return out;
         }
         if(from&&interior.resolveWalk(from,x,z,r,feet,out,walking))return out;
         if(from&&G.player.grounded)for(const visit of monumentVisits()){
@@ -1277,7 +1303,7 @@ async function build(coordinates){
     if(lawn){lawnVisible=lawn.visible;lawn.visible=false}
   }
   function deactivate(){
-    tours.clear();deerVisit.clear();dropzone.hide();
+    activities.clear();sports.clear();tours.clear();deerVisit.clear();dropzone.hide();
     ski.clear();
     const skiIndex=G.interactables.indexOf(ski.post);
     if(skiIndex>=0)G.interactables.splice(skiIndex,1);
@@ -1449,8 +1475,15 @@ async function build(coordinates){
     api.altitude=altitude;
     worldMark?.('climate');
     detail("weather",()=>api.climate.follow(x,z));
+    worldMark?.('equipment');
+    detail("Equipment",()=>activities.update(x,z,insideRoom||transport.riding||inMonument,instrumentAt(x,z,altitude)));
+    worldMark?.('sports');
+    detail("Glade sports",()=>sports.update(x,z,activities.busy||insideRoom||transport.riding||inMonument));
+    worldMark?.('ski');
     detail("ski area",()=>slopes.follow(x,z,api.climate,insideRoom||transport.riding));
+    worldMark?.('aircraft');
     if(G.mode==='play')detail("aircraft",()=>api.aircraft.follow(x,z,G.three.camera,outer.revision));
+    worldMark?.('sky');
     api.sky=sky(x,z);
     // Keep terrain and station exits streamed, but suspend street life
     // while the rail cabin and camera are inside a tunnel.
@@ -1502,7 +1535,7 @@ async function build(coordinates){
     meter?.beginRoad?.(followStart);
     const deferBake=!!landing?.waitUntil&&performance.now()<landing.waitUntil&&!outer.landingReady(x,z);
     roads.follow(x,z,outer.revision,altitude,meter?.endRoad,
-      G.player.state==='glide'?G.player.vel:null,deferBake);
+      G.player.state==='glide'||G.player.ride?.car?G.player.vel:null,deferBake,!!G.player.ride?.car);
     if(meter){
       const end=performance.now();
       meter.endRoad?.(18,end);
@@ -2073,7 +2106,7 @@ async function build(coordinates){
     return terrain + (G.player.pos.y-origin.y-outer.height(x,z));
   }
   const api={
-    ski,tours,playerElevation,
+    activities,ski,tours,playerElevation,
     tripImage(lat,lon){
       if(locationKey()===saveKey)return snapshots.find(q=>distance(q.loc,[lat,lon])<.00001)?.image;
     },
@@ -2136,7 +2169,10 @@ async function build(coordinates){
       eye.position.copy(G.three.camera.position).sub(origin);
       showGround(eye,true,api.altitude,x,z);
     },
-    waterTemperature,waterLabel,water,waterColumn,waterContact,wadingDepth,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,needleOverview,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
+    waterTemperature,waterLabel,water,waterColumn,waterContact,wadingDepth,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,needleOverview,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,driveSurface(){
+      const [x,z]=toLocal();
+      return roads.driveSurface(x,z,G.player.pos.y-origin.y);
+    },get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
       return reviewed.indoorMap?.()??interior.indoorMap??monumentMap()??
         roads.campusFloor?.(...toLocal(),G.player.pos.y-origin.y)??interior.collisionMap(underground?.corridor);
     },get planPosition(){return frame.home?{site:toLocal()}:null},get fieldPlace(){

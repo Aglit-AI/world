@@ -253,7 +253,9 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         }
         contact(0,1.673,2.193,.681,1.62,0,.52);
       }
-      post(0,0,2.9,.512);post(0,0,1.816,3.281,.52);break;
+      // Follow the stepped granite plinth at walking height.
+      post(0,0,2.908,.414);post(0,0,2.76,.52,.414);
+      post(0,0,1.816,3.281,.52);break;
     }
     case 'gre-271':{
       frame(0,0,.124);
@@ -271,9 +273,11 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
           return curve.getPointAt(t/122).addScaledVector(frames.normals[t],.188*sin(a)).addScaledVector(frames.binormals[t],.185*cos(a)).toArray()};
         for(let k=0;k<4;k++)grid(122,1,(u,v)=>q(k+v,Math.round(122*u)),k===2?corten:ink);
         for(const k of [0,122])face(path(4,(_,i)=>q(i,k)),rust);
-        for(let k=0;k<44;k++){
-          const q=curve.getPointAt(k/43);
-          if(q.y<2.628)post(q.x,q.z,.267,q.y+.284,q.y-.274);
+        // Match the rolled bar's corner radius. Sample more closely to
+        // keep contact continuous around the tighter bends.
+        for(let k=0;k<=65;k++){
+          const q=curve.getPointAt(k/65);
+          if(q.y<2.628)post(q.x,q.z,.188,q.y+.188,q.y-.188);
         }
       }
       break;
@@ -304,7 +308,12 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         for(let j=1;j<8;j++)block(...mix(b,q,j/8),.213,.012,.147,shine,0,-e*.191);
         axles.push([start,vertices.length/3,e]);
       }
-      contact(0,0,1.56,1.52,.25);post(0,0,.286,4.611);break;
+      contact(0,0,1.564,1.52,.258);
+      // Separate the flared foot, tapered shaft and bearing cap.
+      post(0,0,.397,.644);
+      post(0,0,.169,2.485,.626);
+      post(0,0,.144,4.343,2.485);
+      post(0,0,.238,4.611,4.272);break;
     }
     case 'gre-326':{
       // The central void is kept open. Two sloping shoes take the load of
@@ -318,7 +327,12 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         plate([[e*1.639,1.369,-.403],[e*2.217,-.152,-.403],[e*2.031,.01,.825],[e*1.639,1.369,.416]],
           [e*.341,0,0],black,edge);
         block(a,top,-.43,1.253,.036,.042,black);
-        contact(a,.016,1.283,.933,5);
+        contact(e*2.262,0,1.268,.832,h);
+        // The diagonal braces project beyond the front face near the ground.
+        contact(e*2.20,.617,.35,.402,.26);
+        contact(e*2.10,.565,.40,.298,.53);
+        contact(e*2.00,.523,.47,.214,.87);
+        contact(e*1.88,.47,.45,.108,1.19);
       }
       block(0,(h+top)/2,0,3.263,h-top,.832,graphite);
       block(0,4.973,.002,5.792,.061,.863,edge);
@@ -373,24 +387,34 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         [2.071,.351,.328,.251],[2.372,.608,.411,.102],[2.651,.463,.374,.083],[2.713,.199,.215,.014],
         [3.063,.266,.262,.107],[3.211,.174,.149,.185]],blue,9,.167,.332);
       plate([[-.478,.234,.279],[-.494,1.643,.327],[-.196,2.326,.273],[-.066,1.46,.457]],[0,0,-.452],'#69747b',grey);
-      post(0,0,.611,3.22);
+      // Keep the broad shoulder contacts below the narrower, offset heads.
+      post(0,0,.611,2.73);
+      post(.135,0,.307,3.211,2.69);
       frame(.723,.14,.334);
       carve([[-.17,.503,.39],[.524,.528,.462,.023],[1.04,.382,.402,.062],[1.422,.561,.515,-.038],
         [1.964,.38,.369,-.114],[2.291,.496,.413,-.185],[2.559,.318,.274,-.09],[2.631,.197,.191,-.131],
         [2.97,.291,.221,-.246],[3.039,.133,.162,-.307]],'#747d83',8,.171,.447);
       plate([[.131,.316,.472],[.504,.842,.403],[.423,2.218,.236],[.134,1.773,.379]],[0,0,-.44],blue,'#566069');
-      post(-.046,0,.625,3.06);
+      post(-.046,0,.625,2.64);
+      post(-.242,0,.318,3.039,2.60);
       for(let j=0;j<10;j++)bar([.131+j*.019,.901+j*.044,.458],[.34+j*.016,1.207+j*.039,.398],.009,.013,'#9ca1a0');
       break;
     }
     case 'gre-364':{
-      frame(0,0,.347);
+      // Keep the north edge clear of the mapped garden footway.
+      frame();
       const corners=path(3,t=>radial(t*tau,3.587,.185));
       for(let i=0;i<3;i++){
         const a=corners[i],b=corners[(i+1)%3],turn=-Math.atan2(b[2]-a[2],b[0]-a[0]);
         for(const e of sides){
           const p=mix(a,b,e<0?.033:.514),q=mix(a,b,e<0?.482:.974),m=mix(p,q,.5);
-          block(...m,2.776,.446,.486,rust,turn);
+          // Seat each sleeper on the sloping ground without moving its top.
+          let bottom=-.038;
+          for(const u of sides)for(const v of sides){
+            const dx=u*1.388,dz=v*.243;
+            bottom=Math.min(bottom,grade(m[0]+dx*cos(turn)+dz*sin(turn),m[2]-dx*sin(turn)+dz*cos(turn))-.02);
+          }
+          block(m[0],(.408+bottom)/2,m[2],2.776,.408-bottom,.486,rust,turn);
           block(m[0],.421,m[2],2.781,.043,.483,corten,turn);
           for(let j=0;j<9;j++){
             const pos=mix(p,q,.049+.878*random());
@@ -487,7 +511,12 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
         const u=i/16-.94;
         tube(path(20,(_,k)=>crest(u+.02*cos(k*.567+i),.147+k*.026)),.021,i%3?'#696e6b':'#b4b5a9',false,4,22);
       }
-      contact(-.139,0,2.928,1.972,2.943);break;
+      // Keep the footing and follow the curling lip as the back recedes.
+      contact(-.139,0,2.928,1.972,1.76);
+      contact(.22,0,3.1,1.63,2.25,0,1.76);
+      contact(.335,0,2.61,1.55,2.62,0,2.25);
+      contact(.365,0,2.03,1.42,2.8,0,2.62);
+      contact(.36,0,1.48,1.02,2.943,0,2.8);break;
     }
     case 'gre-335':{
       // 9.2 × 6.8 × 8.9 m. The elbows define the small open spaces underneath.
@@ -596,7 +625,14 @@ export function trail({id,x,z,work},ground,{parent},store,offset){
           const a=(j-2)*w*.258;
           bar([a,y+.143,.99],[a+.041,y+h*.821,1.028],.021,.042,'#ac836c');
         }
-        contact(0,0,w*1.946,2.118,y+h);
+        // Fit the four carved faces at walking height in the stone's frame.
+        // Each row gives the extents along +X, -X, +Z and -Z.
+        const [right,left,front,back]=[
+          [1.110,1.060,1.033,1.027],[1.832,1.861,1.010,.962],[1.285,1.294,1.047,1.050],
+          [1.022,1.068,1.074,1.066],[1.687,1.634,1.036,1.016],[1.188,1.197,1.086,1.059],
+          [1.335,1.343,1.043,1.022]
+        ][i];
+        contact((right-left)/2,(front-back)/2,right+left,front+back,y+h);
         contact(off,0,b*1.899,1.695,y+h+k,0,y+h-.028);
       }
       break;

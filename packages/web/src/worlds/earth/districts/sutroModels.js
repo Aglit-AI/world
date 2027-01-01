@@ -69,7 +69,11 @@ export function sutro({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'sutro-frank-marini':{
-      plinth(.59,1.1,.37,0xaaa298);
+      // Seat the projecting granite trim on the downhill side of Marini Plaza.
+      const granite=0xaaa298;
+      block(0,.51,0,.59,1.18,.37,granite);
+      block(0,.035,0,.65,.14,.43,granite);
+      block(0,1.065,0,.615,.07,.395,granite);
       block(0,.65,.19,.434,.51,.019,bronze);
       for(let j=0;j<8;j++)block(0,.83-.045*j,.202,j%3===0?.26:.34,.006,.005,light);
       block(0,1.147,0,.32,.094,.25,dark);
@@ -117,6 +121,9 @@ export function sutro({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       break;
     }
     case 'sutro-ark':{
+      // Estimated bearing along the 1.5 m concrete walk (OSM way 387798237).
+      // Keep both the bronze and its contact clear of the path's near edge.
+      frame(0,0,.11);
       plinth(1.38,1.10,.72,0x87847b);
       // Deep courses interrupted by two apertures and an off-centre crown.
       const rows=[

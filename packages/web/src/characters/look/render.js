@@ -628,7 +628,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
       if (q === undefined) return tier; tier = QUALITY[q] ? q : autoTier(); Q = QUALITY[tier]; stats.tier = tier; stats.steps = rung = slow = 0; stats.grassRadius = GRASS.rings[2].to; stats.gpuMs = stats.postMs = null; sceneMs = 0;
       scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; free(); look.setSize(css.x, css.y); return tier;
     },
-    /** The game's own quality steps (src/rendering/quality/): scale of the 3D picture, most samples, share of the lawn's radius. Turn `adaptive` off first. Rebuilds the targets only on a change. */
+    /** The game's own quality steps (src/quality/): scale of the 3D picture, most samples, share of the lawn's radius. Turn `adaptive` off first. Rebuilds the targets only on a change. */
     tune({ scale: k = 1, msaa: most = 4, grass = 1 }) {
       const m = Math.min(Q.msaa, most, gl.getParameter(gl.MAX_SAMPLES)); stats.grassRadius = GRASS.rings[2].to * grass; if (k === scale && m === msaa && sceneRT) return;
       scale = k; msaa = m; fxaa = !msaa; sceneMs = 0; stats.gpuMs = stats.postMs = null; build();

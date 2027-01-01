@@ -205,7 +205,27 @@ function mercedBirder(){
     {key:'coot',text:es?'¿Qué otras aves hay?':'What else lives here?',answer:3},
     {text:es?'¡Gracias!':'Thanks!'}]};
 }
+// Fictional guides at the Guardian's House. Historical references:
+// Peru Ministry of Culture solar alignment study in waypoint.js and
+// https://whc.unesco.org/en/list/274/ (terraces and mountain forests).
+function ridgeGuides(es){
+  const lina=guide('llaqta_lina','Lina',es?'Guía de la llaqta':'Citadel guide',-3.8,1.22,'F',1.63,
+    '#a66443','short','#291e23','#af493d',['backpack'],
+    es?'¿Ves ese muro curvo entre los techos? Imagina el primer rayo de junio.':'See that curved wall among the roofs? Imagine the first light of June.',
+    es?'En el solsticio de junio, el sol sale frente a la ventana noreste del Templo del Sol. Aquí es invierno.':'At the June solstice the sun rises in line with the northeast window of the Temple of the Sun. That’s winter here.',
+    es?'Sigue con la vista un andén. Los incas convirtieron una ladera empinada en franjas de tierra para cultivar.':'Trace one terrace with your finger. Inca builders turned a steep slope into narrow strips of soil people could farm.');
+  const ivo=guide('llaqta_ivo','Ivo',es?'Observador de aves':'Birdwatcher',4.3,-1.37,'S',1.73,
+    '#985937','short','#27212a','#326659',['glasses','backpack'],
+    es?'Cierra los ojos. ¿Oyes un silbido que termina en un trino?':'Close your eyes. Hear a whistle that breaks into a trill?',
+    es?'Busca el gorrión de collar rufo. La franja canela en la nuca lo delata cuando gira la cabeza.':'Look for a rufous-collared sparrow. When it turns its head, watch for a rusty band across its neck.',
+    es?'El bosque de nubes también forma parte del santuario. La orquídea wakanki tiene flores de color naranja intenso.':'The cloud forest is part of the sanctuary too. Look for the brilliant orange flowers of the wakanki orchid.');
+  return [lina,ivo].map((person,i)=>({...person,replies:[
+    {key:'watch',text:i?(es?'¿Qué ave es?':'Which bird?'):(es?'¿Por qué junio?':'Why June?'),answer:1},
+    {key:'land',text:i?(es?'¿Y el bosque?':'What about the forest?'):(es?'¿Y los andenes?':'What about the terraces?'),answer:2},
+    {text:es?'¡Gracias!':'Thanks!'}]}));
+}
 export const visitorGroups=[
+  {place:'Machu Picchu',lat:-13.165647,lon:-72.544969,people:ridgeGuides(locale.startsWith('es'))},
   {place:'North Lake Merced',lat:37.726858,lon:-122.500159,people:[mercedBirder()]},
   {place:'Skyline & Sloat',lat:37.733583,lon:-122.497057,people:[skylinePassenger()]},
   // Fictional guide. https://www.sfzoo.org/animals-exhibits/a-to-z/chacoan-peccary/

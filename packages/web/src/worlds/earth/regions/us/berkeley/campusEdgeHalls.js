@@ -233,7 +233,13 @@ export function greekTheatre({survey,list,ground,group,box,quad,offset,store,sol
   piece(u,v-reveal/2,w+.76,.54+reveal,0,h+.42,edge);
   piece(u,v+.3,w,.19,0,h,0x3d352f);
   piece(u,v+.42,.09,.08,0,h,bronze);
-  piece(u,v+.32,w+1.2,.46,h+.42,.27,shadow);
+  // Bed the projecting cornice in the back wall, including the side wings.
+  const back=v===3.6?2.48:10.48,front=v+.55;
+  piece(u,(back+front)/2,w+1.2,front-back,h+.42,.27,shadow);
+  for(const side of [-1,1]){
+   piece(u+side*(w/2+.17),v+.31,.23,.18,0,h+.42,cream);
+   piece(u+side*(w/2+.17),v+.34,.37,.27,0,.44,shadow);
+  }
  }
  door(0,3.6,4.35,6.5);
  for(const dir of [-1,1]){

@@ -17,3 +17,5 @@ habits, voice, food, what it sheds and how it flees. `U`, then "Visit wild anima
 - **A new kind:** add an entry to `KINDS`. Feet at y 0, facing +Z. Look at it in the game from the front, the side and moving.
 - **Shore, rivers and sea:** `sea/`, one file per batch of four, its own fields explained in `sea/index.js`. `sea/places.js` reads beaches, lakes,
   bays and open water from the land itself, so new coasts fill by themselves. `sea/ways.js` moves the animals, `sea/leaves.js` holds what they leave.
+
+For new models and repairs, follow [World animal development](../../skills/world-animals/SKILL.md). Check anatomy, motion and detail transitions in the active renderer.

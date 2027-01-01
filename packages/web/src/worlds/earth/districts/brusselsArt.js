@@ -119,7 +119,7 @@ export const brusselsArt={
     hint:"Study the changing outline of the rails along the crossing.",
     fact:"Ai Weiwei splits a map of China between the two rails of his bridge. The country becomes something a visitor can walk through.",
     source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D36&outFields=*&outSR=4326&f=pjson",
-    center:[51.180155,4.412074],view:[51.180094,4.412097],pitch:0.128432,
+    center:[51.180155,4.412074],view:[51.180185,4.412189],pitch:0.128432,
     estimatedHeight:1.45,radius:5,clearance:0,pose:[[3.704635,1.4675,15.822079],[0,-1.1925,0],42]
   },
   // MID.B.536 · 2010
@@ -428,7 +428,8 @@ export const brusselsArt={
     fact:"Oscar Nemon makes Winston Churchill’s expression readable from across the pavement. The low brows cast a single shelf of shadow above the eyes.",
     source:"https://opendata.brussels.be/api/explore/v2.1/catalog/datasets/patrimoine-artistique-de-voiries-regionales-monuments/records?where=gid%3D91",
     center:[50.812063,4.354016],view:[50.812032,4.353991],pitch:0.045139,
-    estimatedHeight:2.97,radius:1.16,clearance:0,pose:[[-2.948691,2.3035,5.663906],[0,0.731511,0],42]
+    estimatedHeight:2.97,radius:1.16,clearance:0,pose:[[-2.948691,2.3035,5.663906],[0,0.731511,0],42],
+    buildingFootprint:[1.64,1.43,0]
   },
   // Brussels Mobility gid 22 · 1980
   'brussels-montgomery':{
