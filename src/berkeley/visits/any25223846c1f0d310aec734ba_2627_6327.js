@@ -47,20 +47,29 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,ground}=kit,y=b.base,t=b.eave;
+   const {tri,ground,glassSheet}=kit,y=b.base,t=b.eave;
    const ivory='#f0ede3',blue='#698799',metal='#394551';
    const roof=r.map(([x,z])=>[x,t,z]);
    for(const [a,c,d] of roofs[m])tri(roof[a],roof[c],roof[d],m?'#a6a49f':'#e3ded3');
+   // Use the concave roof triangulation for the interior, leaving the court clear.
+   const step=m?3.58:2.65;
+   for(const [a,c,d] of roofs[m]){
+    const at=(i,v)=>[r[i][0],v,r[i][1]];
+    tri(at(a,t-.09),at(d,t-.09),at(c,t-.09),ivory);
+    for(const v of [y,t-step,t-2*step]){
+     tri(at(a,v),at(c,v),at(d,v),'#bba58c');
+     tri(at(a,v-.11),at(d,v-.11),at(c,v-.11),ivory);
+    }
+   }
    edges.forEach(({x,z,L,dx,dz,door,gap},k)=>{
     const {band:B,p}=surface(x,z,dx,dz,kit);
     const front=m&&k===1,wall=m?(front||k===2?blue:'#eeeae3'):'#dbbfa6';
     const grade=(u,d)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
     const floor=Math.min(y,grade(0,0),grade(L,0))-.36;
-    const panel=(a,c,l)=>B((a+c)/2,(l+t)/2,-.1,c-a,t-l,.2,wall);
-    if(door<0)panel(0,L,floor);
-    else{
+    let entryHead=floor;
+    if(door>=0){
      const g=grade(door,0),s=g+(m?1.16:.26),head=s+2.28,n=m?7:2;
-     panel(0,door-gap,floor);panel(door+gap,L,floor);panel(door-gap,door+gap,head);
+     entryHead=head;
      for(let a=0;a<n;a++){
       const d=(n-a-.5)*.22,base=grade(door,d)-.15,top=g+(a+1)*(s-g)/n;
       B(door,(top+base)/2,d,2*gap,Math.max(.06,top-base),.23,'#bcb5a7');
@@ -96,26 +105,45 @@ export function apply(data,frame,key,i,j){
      const d=.65+a*.64;
      B(door,grade(door,d)+.017,d,1.48,.036,.63,'#c7bba8');
     }
-    if(L<2.5)return;
+    // Each opening cuts the entire wall, including the returns on projecting bays.
     const count=front?10:Math.max(1,Math.round(L/2.94)),pitch=L/count;
     for(let a=0;a<count;a++){
-     const u=(a+.5)*pitch,bay=front&&[0,3,6,9].includes(a),depth=bay?.49:.02;
-     if(front&&!bay&&a!==4&&a!==5)B(u,(y+t)/2,.014,pitch,t-y,.035,ivory);
+     const left=a*pitch,right=left+pitch,u=(left+right)/2;
+     const bay=front&&[0,3,6,9].includes(a),depth=bay?.49:0;
+     const paint=front&&!bay&&a!==4&&a!==5?ivory:wall;
+     const w=Math.min(pitch*.72,bay?1.94:1.45),lo=u-w/2,hi=u+w/2;
+     const holes=[];
+     if(door+gap>left&&door-gap<right)
+      holes.push([Math.max(left,door-gap),Math.min(right,door+gap),floor,entryHead]);
+     const levels=m||k===3?3:2;
+     if(L>=2.5)for(let f=0;f<levels;f++){
+      const v=t-1.85-f*step,sill=v-.77,head=v+.77;
+      if(sill<entryHead+.12&&left<door+gap+.12&&right>door-gap-.12)continue;
+      holes.push([lo,hi,sill,head]);
+      glassSheet(p(lo,sill,depth-.115),p(hi,sill,depth-.115),head-sill);
+      for(const edge of [lo,hi])B(edge,v,depth-.055,.075,1.62,.16,ivory);
+      B(u,head,depth-.055,w,.075,.16,ivory);
+      B(u,sill,depth-.015,w+.18,.09,.31,ivory);
+      B(u,v,depth-.084,.042,1.54,.055,ivory);
+      B(u,v+.21,depth-.084,w,.045,.055,ivory);
+     }
+     const strip=(x0,x1,v0,v1)=>{
+      if(x1-x0>.001&&v1-v0>.001)
+       B((x0+x1)/2,(v0+v1)/2,depth-.1,x1-x0,v1-v0,.2,paint);
+     };
+     let cursor=floor;
+     for(const [l,h,sill,head] of holes.sort((a,b)=>a[2]-b[2])){
+      strip(left,right,cursor,sill);
+      strip(left,l,sill,head);strip(h,right,sill,head);
+      cursor=head;
+     }
+     strip(left,right,cursor,t);
      if(bay){
-      B(u,(t+y)/2+.28,.24,pitch-.09,t-y+.56,.48,blue);
+      for(const edge of [left+.04,right-.04])B(edge,(floor+t)/2,.15,.08,t-floor,.7,blue);
+      for(const v of [y,t-step,t-2*step,t])B(u,v-.054,.24,pitch,.108,.5,ivory);
+      B(u,t+.26,.24,pitch,.52,.5,blue);
       B(u,t+.54,.25,pitch+.06,.14,.72,metal);
       B(u,t+.65,.25,pitch+.13,.07,.8,ivory);
-     }
-     const levels=m||k===3?3:2;
-     for(let f=0;f<levels;f++){
-      const v=t-1.85-f*(m?3.58:levels===3?2.65:3.6);
-      if(Math.abs(u-door)<gap+1.02&&v<grade(door,0)+4.2)continue;
-      const w=Math.min(pitch*.72,bay?1.94:1.45);
-      B(u,v,depth+.04,w+.17,1.71,.1,ivory);
-      B(u,v,depth+.11,w,1.54,.06,(a+f)%3?'#587080':'#83979d');
-      B(u,v,depth+.16,.054,1.55,.05,ivory);
-      B(u,v+.21,depth+.16,w,.05,.05,ivory);
-      B(u,v-.88,depth+.11,w+.27,.11,.28,ivory);
      }
      if((front||!m&&(k===3||k===1))&&Math.abs(u-door)>gap+1.2){
       const g=grade(u,.39);
