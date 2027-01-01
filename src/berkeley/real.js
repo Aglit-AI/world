@@ -986,8 +986,8 @@ async function build(coordinates){
       landing.mapTrip=true;
       landing.firstFollow=true;
       landing.chart??=Object.freeze({deadline:landing.until});
-      // A terrain correction may retire the foot placement early. Keep
-      // visual readiness tied to this trip until the neighborhood settles.
+      // Foot correction may retire early. Keep checking the landing cell
+      // independently until its support is stable across updates.
       mapScene={trip,deadline:landing.chart.deadline};
     }
     remember();
@@ -1721,12 +1721,14 @@ async function build(coordinates){
       const now=performance.now(),[u,v]=toLocal();
       if(mapScene.trip!==trip||now>=mapScene.deadline||!G.sys.mapTravelLocked)mapScene=null;
       else if(landing?.waitUntil||u!==x||v!==z||!outer.landingReady(u,v)||
-              !reviewed.syncLanding()||!roads.sceneryReady(u,v,outer.revision)){
-        mapScene.readySince=null;
+              !reviewed.syncLanding()||!roads.landingReady(u,v,outer.revision)){
+        mapScene.sample=null;
       }else{
-        // Give late geometry a chance to invalidate the first ready frame.
-        mapScene.readySince??=now;
-        if(now-mapScene.readySince>=250)mapScene=null;
+        // Neighboring cells, shops, art and planting keep streaming during play.
+        const last=mapScene.sample, y=G.player.pos.y;
+        if(last&&last.x===u&&last.z===v&&last.rev===outer.revision&&
+           last.review===frame.reviewRevision&&Math.abs(last.y-y)<.01)mapScene=null;
+        else mapScene.sample={x:u,z:v,y,rev:outer.revision,review:frame.reviewRevision};
       }
     }
     recordCost('campus',groundStart);
