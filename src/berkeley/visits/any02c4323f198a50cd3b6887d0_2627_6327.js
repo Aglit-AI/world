@@ -31,6 +31,7 @@ export function apply(data,frame,key,i,j){
   function blockedAt(x,z){
    const [u,d]=local([x,z]);
    if(!kind&&Math.abs(d+5)<.12&&u>0&&u<F)return true;
+   if(wood&&Math.abs(d+1.23)<.15&&Math.abs(Math.abs(u-entry)-1.17)<.15)return true;
    if(u<-.14||u>W+.14||d<-.14||d>D+.14)return false;
    if(apt&&d<front-.14)return posts.some(t=>Math.abs(u-t)<.18&&Math.abs(d-.38)<.2)||
      (u<.13||Math.abs(u-1.24)<.11);
@@ -38,13 +39,55 @@ export function apply(data,frame,key,i,j){
    return u<.14||u>W-.14||d>D-.14||(!kind&&d<cut&&Math.abs(u-F)<.15)||
     (!kind&&u<F&&Math.abs(d)<.14)||Math.abs(d-front)<.14&&Math.abs(u-entry)>.64;
   }
-  function draw(build,{box,quad,tri,ground}){
+  function draw(build,{box,quad,tri,ground,glassSheet}){
    const base=build.base,H=build.eave-base;
    const p=(x,y,d)=>[ox+x*cos+d*sin,base+y,oz+x*sin-d*cos];
    const B=(x,y,d,w,l,t,color)=>box(...p(x,y,d),w,l,t,yaw,color);
-   const wall=wood?"#514842":apt?"#e1bd98":"#d9ae79",cream="#f0e0bf",glass="#53686d",red="#914f42";
-   const panel=(l,r,d,lo,hi)=>B((l+r)/2,(lo+hi)/2,d,r-l,hi-lo,.16,wall);
-   const side=(x,start,end,lo=-.5)=>B(x,(H+lo)/2,(start+end)/2,.16,H-lo,end-start,wall);
+   const wall=wood?"#514842":apt?"#e1bd98":"#d9ae79",cream="#f0e0bf",red="#914f42";
+   // Each opening drives the wall cut, both reveals and the recessed sheet.
+   const walls=[],windows=[];
+   const panel=(l,r,d,lo,hi)=>walls.push([false,d,l,r,lo,hi]);
+   const side=(x,start,end,lo=-.5)=>walls.push([true,x,start,end,lo,H]);
+   function pane(x,y,d,w,h,along=false){
+    windows.push([along,d,x-w/2,x+w/2,y-h/2,y+h/2]);
+   }
+   function envelope(){
+    for(const [along,d,left,right,bottom,top] of walls){
+     const cuts=windows.filter(([a,z,l,r,b,t])=>a===along&&z===d&&l<right&&r>left&&b<top&&t>bottom);
+     const edges=[left,right,...cuts.flatMap(c=>c.slice(2,4)).filter(x=>x>left&&x<right)].sort((a,b)=>a-b);
+     for(let i=1;i<edges.length;i++){
+      const l=edges[i-1],r=edges[i];
+      if(r-l<.001)continue;
+      function strip(b,t){
+       if(t-b<.001)return;
+       if(along)B(d,(b+t)/2,(l+r)/2,.16,t-b,r-l,wall);
+       else B((l+r)/2,(b+t)/2,d,r-l,t-b,.16,wall);
+       if(wood&&!along&&d===0)for(let y=.25;y<H;y+=.24)
+        if(y>b+.02&&y<t-.02)B((l+r)/2,y,-.087,r-l,.028,.038,"#392f2c");
+      }
+      let low=bottom;
+      for(const [, ,a,z,b,t] of cuts.sort((u,v)=>u[4]-v[4])){
+       if(z<=l||a>=r)continue;
+       strip(low,b);
+       low=Math.max(low,t);
+      }
+      strip(low,top);
+     }
+    }
+    for(const [along,d,l,r,b,t] of windows){
+     const point=u=>along?p(d,b,u):p(u,b,d);
+     glassSheet(point(l),point(r),t-b);
+     const edge=d+(along&&d===W?.065:-.065);
+     const frame=(u,y,w,h)=>along?B(edge,y,u,.105,h,w,cream):B(u,y,edge,w,h,.105,cream);
+     for(const x of [l,r])frame(x,(b+t)/2,.068,t-b);
+     for(const y of [b,t])frame((l+r)/2,y,r-l+.07,.072);
+     if(r-l>.8)frame((l+r)/2,(b+t)/2,.036,t-b);
+     if(!along&&apt){
+      // Narrow blinds seen on Blake Street, open between the slats.
+      for(let y=b+.09;y<t-.04;y+=.095)B((l+r)/2,y,d+.16,r-l,.012,.042,"#bfb6a1");
+     }
+    }
+   }
    side(0,0,D);side(W,front,D);
    panel(0,W,D,-.5,H);
    const doorBase=wood?.66:0;
@@ -54,19 +97,14 @@ export function apply(data,frame,key,i,j){
    for(const s of [-1,1])B(entry+s*.65,doorBase+1.12,front+.23,.1,2.3,.62,cream);
    B(entry,doorBase+2.3,front+.23,1.42,.14,.67,cream);
    B(entry-.49,doorBase+1.08,front+.62,.09,2.16,1.04,"#743b2b");
-   function pane(x,y,d,w,l){
-    B(x,y,d-.105,w+.16,l+.16,.11,cream);
-    B(x,y,d-.18,w,l,.055,glass);
-    B(x,y,d-.22,.055,l,.05,cream);
-    B(x,y-.5*l,d-.21,w+.23,.09,.18,cream);
-   }
-   for(const s of [-1,1])for(let d=front+2;d<D-1;d+=3.7){
-    for(let y=1.65;y<H-.7;y+=3.08){
-     const x=s<0?0:W;
-     B(x+s*.1,y,d,.1,1.57,1.28,cream);
-     B(x+s*.17,y,d,.05,1.4,1.1,glass);
-     B(x+s*.21,y,d,.05,.055,1.1,cream);
-    }
+   for(const x of [0,W])for(let d=front+2;d<D-1;d+=3.7)
+    for(let y=1.65;y<H-.9;y+=3.08)pane(d,y,x,1.1,1.4,true);
+   const floor=wood?.66:0;
+   B(W/2,floor-.09,(D+front)/2,W,.18,D-front,"#ae9073");
+   if(!kind)B(F/2,-.09,cut/2,F,.18,cut,"#ae9073");
+   if(wood){
+    B(W/2,3.54,D/2,W,.17,D,"#ae9073");
+    B(W/2,H-.08,D/2,W,.16,D,"#ae9073");
    }
    if(!wood){
     B(W/2,H-.09,(D+cut)/2,W,.18,D-cut,"#e6e0d3");
@@ -100,17 +138,22 @@ export function apply(data,frame,key,i,j){
      B(1.16,.54+n*.17,.24+n*.3,.05,.98,.05,"#354743");
      B(1.16,1.04+n*.17,.24+n*.3,.08,.08,.36,"#354743");
     }
+    B(.63,2.63,5.14,1.26,.18,.54,wall);
     for(let d=6;d<D;d+=.29)B(-.25,3.2,d,.07,.93,.09,"#537979");
     B(-.25,3.7,(D+6)/2,.12,.1,D-6,cream);
     B(-.15,2.7,(D+6)/2,.45,.14,D-6,wall);
    }else{
-    for(let y=.25;y<H;y+=.24)B(W/2,y,-.087,W,.028,.038,"#392f2c");
     for(const x of [W*.26,W*.74])pane(x,5.26,0,2.47,1.68);
     pane(W*.74,2,0,2.26,1.62);pane(.85,2,0,.75,1.02);
     B(entry,3.34,-.68,3.2,.18,1.68,red);
     for(const s of [-1,1])B(entry+s*1.17,1.93,-1.23,.16,2.77,.16,cream);
     const ridge=H+2.84;
-    for(const d of [0,D])tri(p(0,H,d),p(W,H,d),p(W/2,ridge,d),wall);
+    tri(p(0,H,D),p(W,H,D),p(W/2,ridge,D),wall);
+    const shoulder=H+1.54,inset=W*.5*(shoulder-H)/(ridge-H);
+    panel(inset,W-inset,0,H,shoulder);
+    tri(p(0,H,0),p(inset,H,0),p(inset,shoulder,0),wall);
+    tri(p(W,H,0),p(W-inset,shoulder,0),p(W-inset,H,0),wall);
+    tri(p(inset,shoulder,0),p(W-inset,shoulder,0),p(W/2,ridge,0),wall);
     for(const x of [-.36,W+.36]){
      quad(p(x,H-.19,-.34),p(x,H-.19,D+.34),p(W/2,ridge,D+.34),p(W/2,ridge,-.34),"#864943");
      B(x,H-.22,D/2,.15,.2,D+.72,cream);
@@ -120,13 +163,20 @@ export function apply(data,frame,key,i,j){
     tri(p(-.31,H-1,1),p(-.31,H-1,6),p(-.31,H+1.22,3.5),wall);
     for(const d of [1,6])quad(p(-.49,H-1,d),p(2,H-1,d),p(2,H+1.22,3.5),p(-.49,H+1.22,3.5),red);
    }
+   envelope();
    const grade=(x,d)=>{const [u,,v]=p(x,0,d);return ground(u,v)-base};
    const path=apt?.63:entry;
-   for(let n=0;n<10;n++){
+   for(let n=0;n<(kind?10:19);n++){
     const d=(apt?0:cut)-(n+.5)*.48;
     B(path,grade(path,d)-.045,d,apt?1.22:1.49,.12,.48,"#b4a89a");
    }
-   if(wood)for(let n=0;n<5;n++)B(entry,.59-n*.144,-.18-n*.32,1.73,.16,.34,red);
+   if(wood){
+    const toe=grade(entry,-1.7),rise=(.66-toe)/5;
+    for(let n=0;n<5;n++){
+     const h=(5-n)*rise;
+     B(entry,toe+h/2-.04,-.17-n*.34,1.73,h+.08,.34,red);
+    }
+   }
    if(!kind)for(let x=.08;x<F;x+=.15)B(x,grade(x,-5)+.81,-5,.147,1.64,.09,x%1<.5?"#654736":"#594032");
    for(const x of (wood?[1.3,W-.95]:apt?[W-.38]:[.84,F-.74])){
     const d=apt?-1:-1.65,g=grade(x,d);
