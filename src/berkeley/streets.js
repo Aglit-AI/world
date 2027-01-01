@@ -39,6 +39,7 @@ import {channel,creekSection,sectionDepth} from './creeks.js';
 import {cemeteryAt,cemeteryPlots} from './cemetery.js';
 import {treeClearance} from './treeSpace.js';
 import {inventoryTrees} from './plantIdentity.js';
+import {archRoofs,archTrees} from './archFrontage.js';
 import {downtownPlants} from './downtownPlants.js';
 import {plantRadius} from './plants.js';
 import {sanctuaryPlants} from '../worlds/earth/ecology/plantIdentity.js';
@@ -981,6 +982,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     }
     data.sites.push({kind:'outcrop',x,z,red:surface.red,slopeOnly:kind!=='stone'&&kind!=='rust',seed});
   }
+  if(column===2627&&row===6326)archTrees(roadFrame,cells,at);
+
   if(midlandWalk)Object.assign(midlandWalk,{lift:3.4,mappedCanopy:true});
   return {cells,names,features,mask:surface,applyParcels,treeFits:treeClearance(footprints(cells),inside)};
 }
@@ -2593,6 +2596,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         t.data.applyParcels(fresh);
         context.push(...t.data.names);
       }
+      archRoofs(fresh);
       characterize(fresh,context,frame.coords);
       for(const [k,part] of fresh){
         const old=extra.get(k);
