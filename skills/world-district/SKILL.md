@@ -10,7 +10,7 @@ Tier 0: map interiors, documented basements, garages and connecting passages. Tr
 
 [Driving](ROADS.md) — Connect streets, arterials, freeway ramps and garages across tile seams. Preserve one-way turns and separate bridge/tunnel levels. Drive changed links at race pace on Dev. Attach route proof or mark unverified.
 
-Check claims once. Attach [reference and matched Dev screenshots](MAP-GUIDE.md) to todos, including wide views, counts and underground routes. Compare with Street View. Revise at least once and recapture. Save early. If blocked, try one alternative, record gaps and move on. Never poll or await children. Close owned resources.
+Check claims once. Attach [reference and matched Dev screenshots](MAP-GUIDE.md) to todos, including wide views, counts and underground routes. Compare with Street View. Revise at least once and recapture. Save early. If blocked, try one alternative, record gaps and move on. Never poll or await children. Verify [cleanup](CLEANUP.md) on every exit, including failure.
 
 Build hollow shells with [transparent glass](GLASS.md) in real openings. In visit modules import replaceDefault from ../outline.js. Match one unique stock house h in its cell. Call replaceDefault(cell,h,{id,height,draw,blockedAt}) once the entire shell is ready. draw(b,{box,tri,quad,glassSheet,ground,signs,parent,offset,T,visualOnly}) supplies all walls, openings and roofs using b.rim, b.base and b.eave. Use box(x,y,z,width,height,depth,yaw,color). blockedAt(x,z) owns walking collision including doorway gaps. Check entrances and courtyard access. Installed footprints hide overlapping defaults automatically. Never register decorations as buildings. Preserve existing authored work and Tier 0 access. Keep the fallback if evidence is insufficient.
 

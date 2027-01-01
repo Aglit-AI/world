@@ -11,7 +11,7 @@ Follow skills/world-district/ROADS.md. Connect streets, freeway ramps and garage
 
 Edit synced Dev directly. Self-register first working save per SKILL.md. Verify hosted visuals. Propagate. Complete visual todos immediately per reference screenshot (query and source URL), Dev baseline and matching changed view. Include proof.filePath AND inline Markdown image inside each todo completion. Separate chat images alone fail. Never invent proof.
 
-Browser failure? Read skills/world-browser-recovery/SKILL.md before retrying. Close owned tabs. If Chrome fails, computers are unreachable or claims incomplete, register saved work but never queue children.
+Browser failure? Read skills/world-browser-recovery/SKILL.md before retrying. In finally close and verify your tabs, QA windows and temporary processes even on failure. Preserve shared services and handoffs. If Chrome fails, computers are unreachable or claims incomplete, register saved work but never queue children.
 
 When reachable, dispatch per ANY.md. Each Tier 1 parent creates five distinct adjacent Tier 1 children per grouped Tier 0 child. Count existing siblings once, fill deficits and propagate this rule. Inherit both concurrency IDs, never limits. Use gpt-6.3-astra with complexity=low for every child. Set notifications=true require_review=false. Verify saved settings once. Avoid duplicates.
 ```
@@ -25,11 +25,11 @@ Tier 0 — Build internal maps for each adjacent building from floor plans and p
 ```
 
 ```text
-[canonical ID] — [claim and evidence path]. Ground characters (NPCs), dialogue and clothing in local history, lore and daily life. Research nearby close-up photos for plant and tree species. Use https://world.dev.aglit.ai/src/guestQA.html?dev=1. Show before-and-after proof. Close unused resources.
+[canonical ID] — [claim and evidence path]. Ground characters (NPCs), dialogue and clothing in local history, lore and daily life. Research nearby close-up photos for plant and tree species. Use https://world.dev.aglit.ai/src/guestQA.html?dev=1. Show before-and-after proof. Close and verify your own tabs, QA windows and temporary processes on every exit.
 ```
 
 ```artist-hints
-research|Attach each sourced reference screenshot using proof.filePath.
+research|Attach sourced screenshots using proof.filePath. Close each owned reference tab after capture.
 site|Avoid conflicts.
 shell|Build hollow shells. Cut wall openings. Use glassSheet for transparent glass without backing. Self-register first Dev save per SKILL.md. Show oblique proof through each facade. Propagate.
 rooms|Keep clear glass transparent from both sides. Align openings and connect documented underground parking, basements and passages.
@@ -37,7 +37,7 @@ finish|Match Street View or street photos. Revise the biggest facade mismatch on
 map|Score maps.
 walk|Use ?dev=1. Verify street-to-garage routes both ways. Show lower-level proof.
 lore|Preserve characters.
-handoff|Show reference and matched before/after in one JPEG.
+handoff|Attach reference and matched comparison. Close owned tabs, QA windows, terminals and temporary servers. Verify cleanup. Report leftovers. Preserve shared work.
 ```
 
 [Dispatch details](DISPATCH-GUIDE.md)
