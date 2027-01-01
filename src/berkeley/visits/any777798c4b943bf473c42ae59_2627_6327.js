@@ -39,39 +39,64 @@ export function apply(data,frame,key,i,j){
       })
     }
     function draw(b,kit){
-      const {ground,tri,quad}=kit,top=b.eave,cream='#efe5cc',dark='#51463f'
+      const {ground,tri,quad,glassSheet}=kit,top=b.eave,cream='#efe5cc',dark='#51463f'
       const siding=east?'#9caa91':'#d9d7ca',trim=east?'#414b42':'#667887'
       const {p,band}=surface(x,z,c,s,kit)
       const grade=(u,v)=>ground(x+c*u+s*v,z+s*u-c*v)
       const landing=grade(door,1)+.52
+      // Follow the surveyed perimeter, including its slight skew.
+      for(const y of [landing,b.base+3.1,top-.17]){
+        const face=corners.map(([X,Z])=>[X,y,Z])
+        quad(...face,'#92795e')
+        quad(...face.reverse(),'#e6ded0')
+      }
       walls.forEach(({x,z,l,c,s},k)=>{
-        const {band:B}=surface(x,z,c,s,kit)
+        const {band:B,p:point}=surface(x,z,c,s,kit)
         const low=Math.min(b.base,ground(x,z),ground(x+c*l,z+s*l))-.45
-        function wall(a,end,y){
+        const count=k%2?5:east?4:3
+        function wall(a,end,bottom,head){
+          if(end<=a||head<=bottom)return
           const u=(a+end)/2,width=end-a
-          B(u,(y+top)/2,0,width,top-y,.17,siding)
-          for(let t=Math.max(y,b.base+.25);t<top-.1;t+=.24)
-            B(u,t,.087,width,.022,.032,east?'#84957d':'#c2c2b9')
+          B(u,(bottom+head)/2,0,width,head-bottom,.17,siding)
+          for(let t=b.base+.25;t<head-.012;t+=.24)
+            if(t>bottom+.012)B(u,t,.087,width,.022,.032,east?'#84957d':'#c2c2b9')
         }
-        if(k)wall(0,l,low)
-        else{
-          wall(0,door-.78,low);wall(door+.78,l,low);wall(door-.78,door+.78,landing+2.38)
-          for(const side of [-1,1])B(door+side*.78,landing+1.19,-.4,.1,2.38,.85,trim)
-          B(door,landing-.08,-.36,1.56,.16,.92,dark)
+        for(let row=0;row<2;row++){
+          const bottom=row?b.base+3.1:low,head=row?top:b.base+3.1
+          const y=b.base+1.8+row*2.86,sill=y-.74,lintel=y+.74
+          const cuts=[]
+          if(!row&&!k)cuts.push({a:door-.78,end:door+.78,entry:true})
+          for(let q=0;q<count;q++){
+            const u=(q+.5)*l/count
+            if(!k&&!row&&Math.abs(u-door)<1.42)continue
+            cuts.push({a:u-.535,end:u+.535,u})
+          }
+          let cursor=0
+          for(const {a,end,u,entry} of cuts.sort((m,n)=>m.a-n.a)){
+            wall(cursor,a,bottom,head)
+            cursor=end
+            if(entry){
+              wall(a,end,landing+2.38,head)
+              for(const side of [-1,1])B(door+side*.78,landing+1.19,-.4,.1,2.38,.85,trim)
+              B(door,landing-.08,-.36,1.56,.16,.92,dark)
+              continue
+            }
+            wall(a,end,bottom,sill)
+            wall(a,end,lintel,head)
+            glassSheet(point(a,sill,-.026),point(end,sill,-.026),lintel-sill)
+            for(const side of [-1,1]){
+              B(u+side*.575,y,.07,.08,1.64,.18,trim)
+              B(u,y+side*.78,.07,1.07,.08,.18,trim)
+            }
+            B(u,y+.13,.005,1.07,.045,.045,cream)
+            B(u,y,.005,.035,1.48,.045,cream)
+            B(u,y-.82,.18,1.37,.095,.27,cream)
+          }
+          wall(cursor,l,bottom,head)
         }
         B(l/2,top-.1,.08,l+.18,.2,.22,cream)
         B(l/2,b.base+3.1,.1,l,.12,.08,trim)
         B(0,(top+low)/2,.08,.14,top-low,.14,cream)
-        const count=k%2?5:east?4:3
-        for(let row=0;row<2;row++)for(let q=0;q<count;q++){
-          const u=(q+.5)*l/count,y=b.base+1.8+row*2.86
-          if(!k&&!row&&Math.abs(u-door)<1.42)continue
-          B(u,y,.12,1.23,1.64,.09,trim)
-          B(u,y,.18,1.07,1.48,.05,row?'#536879':'#394b51')
-          B(u,y+.13,.22,1.1,.055,.055,cream)
-          B(u,y,.22,.045,1.5,.055,cream)
-          B(u,y-.82,.18,1.37,.095,.27,cream)
-        }
       })
       // Hipped roof with ventilated projecting eaves.
       const e=.32,hue=east?'#786e67':'#a6acb1'
