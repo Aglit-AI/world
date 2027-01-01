@@ -32,6 +32,11 @@ export function upperHearstMaps(b){
   const [slot,x,z,name,heights]=site, garage=slot===80;
   const outline=b.rim[0].map(([u,v])=>[u-x,v-z]);
   const building='campus-slot-'+slot;
+  // Both map renderers index regions by bounding box, then clip to visitRings.
+  // A plan-only envelope must never offer travel to an unmeasured room.
+  const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
+  const left=Math.min(...xs),top=Math.min(...zs);
+  const bounds={x:left,z:top,w:Math.max(...xs)-left,d:Math.max(...zs)-top};
   const plans=heights.map((height,i)=>{
     // The exit is east of the solid concrete screen. Edge hints are not doors.
     const edges=garage?(i===0?[2]:[2,3,4,5,6,7,8]):[2,3,5,6];
@@ -39,10 +44,13 @@ export function upperHearstMaps(b){
       edge,from:outline[edge],to:outline[edge+1],estimated:true,
       kind:garage?(i===0?'exit vicinity':'open deck band'):'wing glazing vicinity'
     }));
-    return {building,id:String(i+1),y:height-heights[0],revision:1,
+    const envelope={...bounds,visitRings:[outline],kind:'room',planOnly:true,
+      estimated:true,labelAt:garage?[0,0]:[-1,-8],
+      name:garage?'Upper Hearst · deck layout unverified':'Goldman East · interior unverified'};
+    return {building,id:String(i+1),y:height-heights[0],revision:2,
       estimated:true,excerpt:true,trainingEligible:false,outline,
       sections:sections(outline),observations,source:'campus.json + model.json · '+building,
-      rooms:[],doors:[],windows:[],features:[],obstacles:[],furniture:[],
+      rooms:[envelope],doors:[],windows:[],features:[],obstacles:[],furniture:[],
       unknown:['partitions','vertical access','facilities','opening stations']};
   });
   return {name,building,origin:[x,heights[0],z],plans};
