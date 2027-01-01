@@ -142,7 +142,14 @@ export function apply(data,frame,key,i,j){
     }
    }
    if(!small&&!tall){
+    // Bancroft photo: continuous fascia and four small downlights.
     block(-3.275,.26,4.22,6.55,.52,1.13,"#aa3937")
+    block((L/2-6.55)/2,-.095,4.22,L/2+6.55,.2,1.13,"#aa3937")
+    for(const x of [-6.2,.06,pitch,L/2-.22]){
+     block(x,-.15,3.48,.155,.22,.165,ink)
+     block(x,-.21,3.39,.125,.11,.025,"#f6ddaa")
+    }
+    block(L/4,-.14,4.89,L/2,.8,.15,ink)
     block(-6.2,.26,1.76,.7,.52,3.85,"#aa3937")
     block(-2.925,7,-.1,5.85,14,.16,"#787675")
    }
