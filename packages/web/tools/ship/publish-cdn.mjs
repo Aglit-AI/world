@@ -158,7 +158,8 @@ async function verify(root, plan) {
   check(/^[0-9a-f]{12}$/.test(version || ''), 'Expected a checked server revision');
   const local = await readFile(path.join(root, entry));
   for (let i = 0; i < 6; i++) {
-    const signal = AbortSignal.timeout(10000);
+    // One deadline covers all previous-client assets, both app links and health.
+    const signal = AbortSignal.timeout(120000);
     const get = url => fetch('https://world.aglit.ai' + url, { signal, redirect: 'error', cache: 'no-store' });
     try {
       const js = await get(entry);
