@@ -5,33 +5,52 @@
 <h1 align="center">Aglit World</h1>
 
 <p align="center">
-  Walk through Berkeley, dive with sea turtles, or leave Earth behind.<br>
-  Explore a 3D world in your browser, alone or with friends.
+  Explore Earth, the ocean, space and the islands of Dwamptopia.<br>
+  Play solo or with friends in your browser.
 </p>
 
 <p align="center">
-  <strong><a href="https://world.aglit.ai/">Play Aglit World</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://world.aglit.ai/">Play now</a></strong> &nbsp; · &nbsp;
+  <a href="#first-trip">First trip</a> &nbsp; · &nbsp;
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
   <a href="#run-locally">Run locally</a> &nbsp; · &nbsp;
   <a href="#license">License</a>
 </p>
 
-## Where to go first
 
-Try a short walk at UC Berkeley. Press **M** to open the map, find Berkeley,
-and head toward **Sather Tower**. Look up at the clock as you approach,
-then walk around the tower to find the bronze bust of Abraham Lincoln.
+## First trip
 
-| Destination | Try this |
-| --- | --- |
-| **Earth** | Follow a city street from a busy intersection to a quiet side road. Look for details in the storefronts and rooftops. |
-| **Ocean** | Dive below the surface and look for green sea turtles along the seafloor. |
-| **Space** | Fly into orbit, choose a landing site, and explore the terrain on foot. |
-| **Dream World** | Sail between the islands of Dwamptopia, meet villagers, and hunt giant beasts. |
+Open the [game](https://world.aglit.ai/), press **M** for the map, and look for
+**UC Berkeley**. Head toward Sather Tower. Can you spot the bronze bust of
+Abraham Lincoln at the foot of the clock tower?
 
-**Playing with friends?** World starts in public multiplayer. Open **Settings**
-to start a private party or choose **Play alone**. Share your party code only
-with the people you want to invite.
+World opens in public multiplayer. In **Settings**, choose **Play alone** for a
+solo trip or start a private party. Anyone with the party code can join.
+
+## Pick a destination
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Earth</h3>
+      <p>Follow a street through a real city. Look up at the rooflines, then turn down a side street to see how the neighborhood changes.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Ocean</h3>
+      <p>Leave the coast and dive. Watch the light change as you descend and look for green sea turtles over the seafloor.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Space</h3>
+      <p>Fly into orbit, pick a landing site, and step out to explore the terrain you saw from above.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Dream World</h3>
+      <p>Sail between the islands of Dwamptopia. Meet villagers, follow their quests, and hunt giant beasts with your party of heroes.</p>
+    </td>
+  </tr>
+</table>
 
 ## Controls
 
@@ -88,11 +107,12 @@ quest system.
 **Any use of Aglit-owned World data requires prior written permission**, including
 personal, research and commercial use. Email [support@aglit.ai](mailto:support@aglit.ai)
 with the data you need and how you plan to use it. Wait for written approval
-before proceeding. Third-party materials retain their own licenses. See the [license](LICENSE), [game terms](src/legal/terms.html)
-and [privacy policy](src/legal/privacy.html).
+before proceeding. Third-party materials retain their own licenses.
+
+[License](LICENSE) · [Game terms](src/legal/terms.html) · [Privacy policy](src/legal/privacy.html)
 
 ## Credits
 
-The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See the [character guide](CHARACTERS.md#asset-provenance) for model licensing and [asset credits](assets/anime/CREDITS.txt) for the CC0 motion clips, older avatars, scenery and textures.
+The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See [model licenses](CHARACTERS.md#asset-provenance) and [credits for animation, scenery and textures](assets/anime/CREDITS.txt).
 
 Berkeley map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [map data terms](src/legal/terms.html#no-scraping) for licensing details.
