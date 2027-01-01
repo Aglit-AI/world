@@ -13,9 +13,11 @@ function install(data,frame,i,j,hilgard){
   const hits=[]
   for(const cell of data.cells.values())for(const h of cell.houses){
     const ring=h.rim?.[0]
-    if(h.rim?.length!==1||ring.length!==corners.length)continue
-    const p=corners.map(([x,z])=>ring.filter(([u,v])=>Math.hypot(x-u,z-v)<.9).sort(([a,b],[c,d])=>Math.hypot(x-a,z-b)-Math.hypot(x-c,z-d))[0])
-    if(p.every(Boolean)&&new Set(p).size===corners.length)hits.push({cell,h,p})
+    // Dev omits the shallow jog on the north wall.
+    const target=hilgard&&ring?.length===4?corners.slice(0,4):corners
+    if(h.rim?.length!==1||ring.length!==target.length)continue
+    const p=target.map(([x,z])=>ring.filter(([u,v])=>Math.hypot(x-u,z-v)<.9).sort(([a,b],[c,d])=>Math.hypot(x-a,z-b)-Math.hypot(x-c,z-d))[0])
+    if(p.every(Boolean)&&new Set(p).size===target.length)hits.push({cell,h,p})
   }
   if(hits.length!==1)return
   const [{cell,h,p}]=hits
