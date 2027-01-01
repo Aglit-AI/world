@@ -2,15 +2,15 @@
 
 For fresh Berkeley work in ucb-pilot-20261231 / buildings, leave the worker open. Existing tasks retain their owners. Preserve manual holds and existing claims. Count pending submissions as well as tickets before filling gaps. Check tools/_local/any/requests for the parent ticket and footprint IDs on the synced project. Never submit a second copy of an active, paused, queued or uncertain assignment.
 
-From the registered project root, submit one distinct group at a time after saving. Use your own employee UUID, your current task UUID, the EFTO ticket, tier (1 or 0), zoom 14 tile X and Y, and two to five adjacent footprint IDs. Use numeric OSM way IDs or 24-character Overture ring keys in the same tile.
+Use [REGION.md](REGION.md). From the registered project root supply your identifiers and one surveyed region. Prefer named regions from the parent research file. Pass the region name instead of TIER X Y and IDs. Tier 1 targets 5–8 adjacent eligible buildings, minimum three. Tier 0 takes 2–8 rebuilt IDs. Supply up to 24 same-tile OSM way IDs or Overture ring keys, nearest first with alternates. Use preview for read-only selection, submit once to reserve through the source.
 
 ```
-node tools/any-artist.mjs offer EMPLOYEE_UUID TASK_UUID EFTO-N TIER X Y ID1 ID2
+node tools/region-offer.mjs submit EMPLOYEE_UUID TASK_UUID EFTO-N TIER X Y ID1 ID2 ID3 ID4 ID5
 ```
 
 The command returns a stable site key. Report the key as pending until a ticket appears. Creation is asynchronous. Skip conflicts and continue without polling. Never reissue a pending job directly. Submit five adjacent Tier 1 groups per grouped Tier 0. For unsupported geographies or identifier formats use the normal eligible roster and inherited concurrency groups.
 
-The source validates the original ticket, owner and groups. The Staging scheduler selects among verified computers with project access and open capacity. The source records the parent ticket in the brief and receipt. Native parent links are local to one computer. The source verifies Light, notifications and review settings after receiving a task UUID. Look up SITE_KEY.receipt beside requests. The same task can wait for a slot if capacity changed in transit.
+The source validates parent, owner and groups. Staging selects an eligible computer. The brief carries the parent ticket across devices. Check SITE_KEY.receipt beside requests. Never infer assignment from submission.
 
 Operators on the source can inspect a request with aglit-staging tasks queue --name SITE_KEY --json. Use the original queue controls for holds. No manual edits to the scheduler database.
 

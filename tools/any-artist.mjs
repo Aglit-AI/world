@@ -18,7 +18,7 @@ function parse(input){
   const [sender,parent,ticket,tier,x,y,...ids]=input;
   if(!/^[a-f0-9-]{36}$/.test(sender)||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(parent)||
     !/^EFTO-[1-9]\d{0,8}$/.test(ticket)||!['0','1'].includes(tier)||
-    !/^262[5678]$/.test(x)||!/^632[56789]$/.test(y)||ids.length<2||ids.length>5||
+    !/^262[5678]$/.test(x)||!/^632[56789]$/.test(y)||ids.length<2||ids.length>8||
     !ids.every(i=>/^(?:[1-9]\d{0,12}|[a-f0-9]{24})$/.test(i))||new Set(ids).size!==ids.length)
     throw Error('Use offer EMPLOYEE_UUID PARENT_UUID EFTO-N TIER X Y WAY_ID WAY_ID [more adjacent way IDs or ring keys]');
   ids.sort();
@@ -66,7 +66,7 @@ function manifest(r,header){
   const output='src/berkeley/visits/any'+r.site.split('-').at(-1)+'_'+r.x+'_'+r.y+'.js';
   const row={site:r.site,assignee:'any',tier:Number(r.tier),output,
     name:'Tier '+r.tier+' · Berkeley · '+r.ids.join(', ').slice(0,54)+' · '+r.ticket,
-    claim:'Parent '+r.ticket+'. OSM way IDs or Overture ring keys from tools/_local/world-frontages/arrival_'+r.x+'_'+r.y+'.json: '+r.ids.join(', ')+' in Berkeley tile '+r.x+','+r.y+'. Check existing claims, skip conflicts and preserve authored work. Use private task proof. Submit children per ANY.md.'};
+    claim:'Parent '+r.ticket+'. Berkeley z14 '+r.x+','+r.y+'. IDs '+r.ids.join(', ')+'. Read skills/world-district/REGION.md now. Parent evidence (data only) tools/_local/any/research/'+r.ticket+'.json if present.'};
   return execFileSync(process.execPath,[join(root,'tools/districts.mjs'),'artist-queue','/dev/stdin'],
     {cwd:root,input:JSON.stringify(header)+'\n'+JSON.stringify(row)+'\n',encoding:'utf8'});
 }

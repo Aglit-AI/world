@@ -3,7 +3,7 @@ name: world-district
 description: Reconstruct real places in World.
 ---
 
-Keep tasks under 500 words. Use gpt-6.3-astra low (Astra Light). Default is automatic. Group adjacent buildings. After saving, propagate five adjacent Tier 1 groups per grouped Tier 0 child.
+Read [region template](REGION.md) now. Keep tasks under 500 words. Use gpt-6.3-astra low (Astra Light). Default is automatic. Target 5–8 adjacent buildings. After saving, propagate five adjacent Tier 1 groups per grouped Tier 0 child.
 
 Tier 1: match aerial and street photos, every facade and planted yards including trees, shrubs, beds, lawns, planters, fences and paths. Reconstruct visible underground parking entrances, ramps and stairwells. Pass below-grade evidence to Tier 0.
 Tier 0: map interiors, documented basements, garages and connecting passages. Trace public routes from street to each level and back. Preserve closures. Flag unknowns.

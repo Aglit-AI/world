@@ -3,7 +3,7 @@
 ```shared
 [canonical ID] — [claim and evidence path]
 
-Group adjacent buildings. List footprint IDs, check claims once, skip conflicts. Report per-building gaps. Show group. Use browser.openQAWindow at https://world.dev.aglit.ai/src/guestQA.html?dev=1. Capture matched before-and-after views. Verify materials and rooflines. Match storefronts to neighbors. Photo-confirm signage. Leave uncertain bays unnamed. Fit grade, textures, railings and steps. Label inferences. Score changed minimaps /100 with reasons.
+Read current skills/world-district/SKILL.md and REGION.md now. Check claims and parent research. Show labeled wide before/after and verified counts per ID. Use browser.openQAWindow at https://world.dev.aglit.ai/src/guestQA.html?dev=1. Capture matched before-and-after views. Verify materials and rooflines. Match storefronts to neighbors. Photo-confirm signage. Leave uncertain bays unnamed. Fit grade, textures, railings and steps. Label inferences. Score changed minimaps /100 with reasons.
 
 For tree or animal work, trace the visible model. Check bare branches, layered crowns and grounded roots at walking distance. Follow skills/world-animals/SKILL.md for faces, anatomy, motion and distance transitions.
 
@@ -17,7 +17,7 @@ When reachable, dispatch per ANY.md. Each Tier 1 parent creates five distinct ad
 ```
 
 ```tier1
-Tier 1 — Match aerial view to street-level photos or Street View. Recreate visible trees, shrubs, hedges, lawns, beds, planters, fences and paths at reference scale and density. Reconstruct from scratch on bare footprints with replaceDefault per SKILL.md. Supply complete shells and walking collision. Match silhouette, floor count, setbacks, bay spacing, facade materials, glazing, recessed doors, signs and sidewalk grade. Model arches around real openings. Preserve protected work, interiors, collision and access. Trim alone fails. Compare each facade beside its reference at matching angle and scale. Correct major mismatches. Include yards in proof. Report unresolved buildings as partial. Show matched aerial and street comparisons. Check public parking maps and street photos for underground garages, basement entries and pedestrian underpasses. Rebuild visible portals, ramps, retaining walls, gates and signs. Pass locations and evidence into the grouped Tier 0 brief.
+Tier 1 — Target 5–8 adjacent new shells. Under three verified is partial. Match aerial view to street-level photos or Street View. Recreate visible trees, shrubs, hedges, lawns, beds, planters, fences and paths at reference scale and density. Reconstruct from scratch on bare footprints with replaceDefault per SKILL.md. Supply complete shells and walking collision. Match silhouette, floor count, setbacks, bay spacing, facade materials, glazing, recessed doors, signs and sidewalk grade. Model arches around real openings. Preserve protected work, interiors, collision and access. Trim alone fails. Compare each facade beside its reference at matching angle and scale. Correct major mismatches. Include yards in proof. Report unresolved buildings as partial. Show matched aerial and street comparisons. Check public parking maps and street photos for underground garages, basement entries and pedestrian underpasses. Rebuild visible portals, ramps, retaining walls, gates and signs. Pass locations and evidence into the grouped Tier 0 brief.
 ```
 
 ```tier0
