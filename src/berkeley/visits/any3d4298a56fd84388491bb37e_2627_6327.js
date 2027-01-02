@@ -123,11 +123,29 @@ export function apply(data,frame,key,i,j){
           const u=W-4.62+(m+.5)*.257,H=(m+1)*3.15/18;
           B(u,y+H/2-.20,.64,.26,H+.4,1.24,'#839989');
           B(u,y+H,.64,.27,.07,1.3,'#c0bda8');
-          if(m%3===0)B(u,y+H+.46,1.26,.06,.94,.06,trim);
-          B(u,y+H+.95,1.26,.28,.09,.08,trim);
         }
+        // Hearst panorama: closed stair cheek and continuous cap up to the gallery.
+        const slope=(a,b,c,d,color)=>{
+          tri(a,b,c,color);tri(a,c,d,color);
+          tri(c,b,a,color);tri(d,c,a,color);
+        };
+        const foot=W-4.62;
+        slope(p(foot,y-.38,1.32),p(W,y-.38,1.32),p(W,y+4.1,1.32),p(foot,y+.95,1.32),'#869e8c');
+        for(let m=0;m<=24;m++){
+          const u=foot+4.62*m/24,h=.95+3.15*m/24;
+          B(u,y+(h-.38)/2,1.335,.018,h+.38,.025,'#718c7c');
+        }
+        slope(p(foot,y+.91,1.36),p(W,y+4.06,1.36),p(W,y+4.16,1.36),p(foot,y+1.01,1.36),trim);
         B(W+.65,y+3.07,.64,1.3,.2,1.28,'#ada897');
-        for(let m=0;m<3;m++)B(W+.65,y+3.39+.31*m,1.26,1.32,.24,.1,'#dfd9bf');
+        B(W+.65,y+1.33,1.32,1.3,3.44,.09,'#869e8c');
+        for(let m=0;m<3;m++)B(W+.65,y+3.39+.31*m,1.32,1.32,.28,.1,'#dfd9bf');
+        B(W+.65,y+4.11,1.32,1.34,.10,.13,trim);
+        B(W/2,t-.06,.43,W+.64,.16,.94,trim);
+        for(const u of [.4,W*.51,W-.42]){
+          B(u,t-.58,.07,.10,.98,.14,trim);
+          for(const offset of [-.055,.055])
+            slope(p(u+offset,t-1,.06),p(u+offset,t-.86,.06),p(u+offset,t-.09,.8),p(u+offset,t-.09,.94),trim);
+        }
         for(let m=0;m<10;m++){
           const u=.55+m*1.08,g=grade(u,3.7);
           B(u,g-.026,3.7,1.07,.065,7.32,'#b9b3a6');
