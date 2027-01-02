@@ -44,12 +44,16 @@ function build(cell,h,p,id){
       return s>-.09&&s<L+.09&&Math.abs(d)<.16&&(n!==front||Math.abs(s-door)>.61)
     })
   }
-  function draw(B,{box,tri,ground}){
+  function draw(B,{box,tri,ground,glassSheet}){
     const top=B.eave,base=B.base,trim=garden?'#42342a':'#817c71'
     const wall=garden?'#805a42':'#b57855',cap=garden?'#625c56':'#e9e6dd'
-    const point=k=>[p[k][0],top,p[k][1]]
-    // Fan from the reflex corner of the archive's L-shaped roof.
-    for(let k=1;k<p.length-1;k++)tri(point(0),point(k+1),point(k),cap,true)
+    const point=(k,y)=>[p[k][0],y,p[k][1]]
+    // The reflex corner sees every edge of the L-shaped archive.
+    for(let k=1;k<p.length-1;k++){
+      tri(point(0,top),point(k+1,top),point(k,top),cap,true)
+      tri(point(0,top-.075),point(k,top-.075),point(k+1,top-.075),'#dfd8ca',true)
+      tri(point(0,base),point(k+1,base),point(k,base),garden?'#987658':'#afa99f',true)
+    }
     sides.forEach(({at,L,a,b},n)=>{
       const yaw=Math.atan2(-b,a),m=L/2
       function put(s,d,y,w,H,D,c){
@@ -58,16 +62,39 @@ function build(cell,h,p,id){
       }
       const foot=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.24
       const sill=ground(...at(door,0)),head=sill+2.23
-      function panel(left,right,y){
+      function panel(left,right,y,end=top){
         const w=right-left,s=(left+right)/2
-        put(s,0,y,w,top-y,.18,wall)
-        if(y===foot)put(s,.05,foot,w,base-foot+.16,.13,'#776b5e')
-        if(garden)for(let t=y+.18;t<top-.05;t+=.19)put(s,.096,t,w,.023,.025,'#634333')
+        put(s,0,y,w,end-y,.18,wall)
+        if(y===foot)put(s,.05,foot,w,Math.min(base+.16,end)-foot,.13,'#776b5e')
+        if(garden)for(let t=y+.18;t<end-.05;t+=.19)put(s,.096,t,w,.023,.025,'#634333')
       }
       if(n===front){
-        panel(0,door-.68,foot)
-        panel(door+.68,L,foot)
-        panel(door-.68,door+.68,head)
+        const w=garden?1.32:1.95,y=garden?sill+.83:base+3.15,H=garden?1.41:.89
+        const openings=[{left:door-.68,right:door+.68,entry:true}]
+        for(const s of garden?[3.45,5.22]:[3,6,9,12,15]){
+          if(s+w/2>L-.12||Math.abs(s-door)<w/2+.72)continue
+          openings.push({left:s-w/2,right:s+w/2})
+        }
+        let cursor=0
+        for(const {left,right,entry} of openings.sort((u,v)=>u.left-v.left)){
+          panel(cursor,left,foot)
+          cursor=right
+          if(entry){
+            panel(left,right,head)
+            continue
+          }
+          panel(left,right,foot,y)
+          panel(left,right,y+H)
+          const s=(left+right)/2
+          for(const jamb of [left+.035,right-.035])put(jamb,0,y,.07,H,.15,trim)
+          for(const rail of [y,y+H-.07])put(s,0,rail,w-.14,.07,.15,trim)
+          const pane=t=>{const [x,z]=at(t,-.025);return [x,y+.07,z]}
+          glassSheet(pane(left+.07),pane(right-.07),H-.14)
+          put(s,.01,y+.07,.041,H-.14,.06,'#cdc0a5')
+          put(s,.01,y+H*.7,w-.14,.04,.06,'#cdc0a5')
+          put(s,.12,y-.06,w+.17,.06,.31,'#cbb89b')
+        }
+        panel(cursor,L,foot)
         for(const side of [-1,1]){
           put(door+side*.655,-.055,sill,.08,2.26,.39,trim)
           put(door+side*.76,.18,head+.04,.07,.28,.35,trim)
@@ -75,16 +102,6 @@ function build(cell,h,p,id){
         put(door,-.09,head,1.42,.11,.48,trim)
         put(door,.33,head+.28,1.93,.11,.98,'#464643')
         put(door,.25,sill-.035,1.32,.04,.68,'#baab97')
-        const windows=garden?[3.45,5.22]:[3,6,9,12,15]
-        for(const s of windows){
-          if(s+1>door-.7&&s-1<door+.7)continue
-          const w=garden?1.32:1.95,y=garden?sill+.83:base+3.15,H=garden?1.41:.89
-          put(s,.12,y,w,H,.09,trim)
-          put(s,.17,y+.075,w-.14,H-.15,.035,'#45565a')
-          put(s,.2,y+.08,.045,H-.16,.04,'#cdc0a5')
-          put(s,.2,y+H*.7,w-.12,.04,.04,'#cdc0a5')
-          put(s,.18,y-.06,w+.17,.09,.31,'#cbb89b')
-        }
         if(garden){
           // Short strips follow grade. Keep a continuous walk by the door.
           for(let k=0;k<11;k++){

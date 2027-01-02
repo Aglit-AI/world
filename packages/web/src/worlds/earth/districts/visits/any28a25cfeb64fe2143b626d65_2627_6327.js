@@ -44,50 +44,39 @@ export function apply(data,frame,key,i,j){
    const {band:B,p}=face(sides[0]);
    const g=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
    sides.forEach((s,k)=>{
-    const {band:A}=face(s),L=s.l;
+    const {band:A,p:point}=face(s),L=s.l;
+    const openings=k?[]:[[E-.67,E+.67,y+H,y+H+2.18]];
     function panel(a,c,lo=y-1,hi=t){if(c>a)A((a+c)/2,(lo+hi)/2,-.09,c-a,hi-lo,.18,wall)}
-    if(k)panel(0,L);
-    else{
-     panel(0,E-.67);panel(E+.67,L);panel(E-.67,E+.67,y+H+2.18);
-     panel(E-.67,E+.67,y-1,y+H);
+    if(!k){
      for(const side of [-1,1])A(E+side*.67,y+H+1.09,-.48,.09,2.18,.96,trim);
      A(E,y+H+2.15,-.48,1.4,.09,.96,trim);
      A(E,y+H,-.48,1.4,.08,.96,'#635047');
      // Door held open along the inner jamb. The fanlight at 2607 is visible
      // from Regent. The door finish behind 2609's shrubs is inferred.
      const wood=white?'#f7f3e7':'#684330',hinge=E+.61;
-     A(hinge,y+H+1.05,-1.55,.066,2.10,1.21,wood);
-     for(const d of [-1.87,-1.3]){
+     A(hinge,y+H+.55,-1.55,.066,1.10,1.21,wood);
+     A(hinge,y+H+1.99,-1.55,.066,.22,1.21,wood);
+     for(const d of [-2.115,-1.55,-.985])A(hinge,y+H+1.49,d,.066,.78,.08,wood);
+     for(const d of [-1.8325,-1.2675]){
       A(hinge-.04,y+H+.58,d,.035,.76,.48,white?'#ded9ce':'#503322');
-      A(hinge-.04,y+H+1.49,d,.035,.76,.48,'#435354');
-      A(hinge-.065,y+H+1.49,d,.028,.04,.48,wood);
+      kit.glassSheet(p(hinge,y+H+1.1,d-.2425),p(hinge,y+H+1.1,d+.2425),.78);
+      A(hinge,y+H+1.49,d,.07,.04,.49,wood);
      }
      A(hinge-.08,y+H+1,-2.03,.11,.075,.075,'#ac8852');
-     if(white){
-      for(let n=0;n<6;n++){
-       const edge=k=>p(hinge-.081,y+H+1.55+.42*Math.sin(k),-1.55+.42*Math.cos(k));
-       tri(p(hinge-.081,y+H+1.55,-1.55),edge(n*Math.PI/6+.035),edge((n+1)*Math.PI/6-.035),'#243544');
-      }
-     }
     }
     A(L/2,t,.05,L+.26,.19,.35,trim);
-    if(!white){
-     for(let n=1;n*.21<t-y;n++){
-      const v=y+n*.21;
-      if(!k&&v<y+H+2.2){
-       for(const u of [-1,1])A(E+u*(E+.67)/2,v,.009,E-.67,.033,.034,n%3?'#673e2e':'#aa6946');
-      }else A(L/2,v,.009,L,.033,.034,n%3?'#673e2e':'#aa6946');
-     }
-    }
     function sash(u,v,w){
-     A(u,v,.05,w,1.68,.09,trim);
-     for(const a of [-1,1]){
-      A(u+a*w*.234,v,.11,w*.426,1.5,.054,'#516368');
-      A(u+a*w*.234,v+.42,.15,w*.426,.53,.025,'#879a9f');
-      A(u+a*w*.234,v+.42,.175,.034,.54,.035,trim);
+     const a=u-w/2+.08,b=u+w/2-.08;
+     openings.push([a,b,v-.75,v+.75]);
+     kit.glassSheet(point(a,v-.75,-.09),point(b,v-.75,-.09),1.5);
+     for(const sign of [-1,1]){
+      A(u+sign*(w/2-.04),v,-.035,.08,1.68,.17,trim);
+      A(u+sign*w*.24,v+.45,-.065,.032,.60,.06,trim);
      }
-     A(u,v+.14,.17,w,.06,.06,trim);
-     A(u,v-.86,.13,w+.14,.09,.26,trim);
+     A(u,v+.79,-.035,w,.09,.17,trim);
+     A(u,v,-.06,.06,1.5,.09,trim);
+     A(u,v+.14,-.05,w,.06,.09,trim);
+     A(u,v-.8,.035,w+.14,.105,.31,trim);
     }
     if(!k&&white){
      sash(W*.255,y+3.24,2.56);sash(W*.8,y+3.75,1.65);
@@ -98,7 +87,31 @@ export function apply(data,frame,key,i,j){
      sash(u,y+(white?3.35:4.85),k?1.45:2.2);
      if(!white)sash(u,y+1.76,k?1.45:2.2);
     }
+    // Split both the structural wall and each siding course at the same jambs.
+    openings.sort((a,b)=>a[0]-b[0]);
+    function spans(v,emit){
+     let start=0;
+     for(const [a,b,lo,hi] of openings){
+      if(v<lo||v>hi)continue;
+      if(a>start)emit(start,a);
+      start=Math.max(start,b);
+     }
+     if(start<L)emit(start,L);
+    }
+    const cuts=[...new Set([y-1,t,...openings.flatMap(o=>o.slice(2))])].sort((a,b)=>a-b);
+    for(let i=1;i<cuts.length;i++){
+     const lo=cuts[i-1],hi=cuts[i];
+     spans((lo+hi)/2,(a,b)=>panel(a,b,lo,hi));
+    }
+    if(!white)for(let n=1;n*.21<t-y;n++){
+     const v=y+n*.21;
+     spans(v,(a,b)=>A((a+b)/2,v,.009,b-a,.033,.034,n%3?'#673e2e':'#aa6946'));
+    }
    });
+   // Inferred floor slabs inside the perimeter, clear of the entrance.
+   for(const level of white?[H]:[H,3.39]){
+    B(W/2,y+level-.065,-D/2,W-.36,.13,D-.36,'#96765c');
+   }
    const P=(u,d,v=0)=>p(u,t+v,-d);
    if(!white){
     const a=P(W/2,W/2,1.5),c=P(W/2,D-W/2,1.5);

@@ -34,7 +34,7 @@ export function apply(data,frame,key,i,j){
 }
 function build(cell,h,p,number){
   const east=number===2355, plaster=east?'#e5d2be':'#e5e2d5', skirt=east?'#d79f83':'#b47e60'
-  const trim=east?'#685144':'#716d62', ivory='#f1e9d7',glass='#465664'
+  const trim=east?'#685144':'#716d62', ivory='#f1e9d7'
   const edges=p.map(([x,z],i)=>{
     const [u,v]=p[(i+1)%p.length],L=Math.hypot(u-x,v-z),a=(u-x)/L,b=(v-z)/L
     return {x,z,a,b,L,at:(s,d)=>[x+a*s-b*d,z+b*s+a*d]}
@@ -48,7 +48,7 @@ function build(cell,h,p,number){
       return s>-.1&&s<W+.1&&Math.abs(d)<.18
     })
   }
-  function draw(B,{box,tri,ground}){
+  function draw(B,{box,tri,ground,glassSheet}){
     const top=B.eave,base=B.base
     // Split the inset plan at every vertex so the roof follows both light wells.
     const zs=[...new Set(p.map(q=>q[1]))].sort((a,b)=>a-b)
@@ -58,8 +58,12 @@ function build(cell,h,p,number){
         .map(e=>t=>[e.x+(t-e.z)*e.a/e.b,top-.34,t]).sort((a,b)=>a(mid)[0]-b(mid)[0])
       for(let n=1;n<cuts.length;n+=2){
         const a=cuts[n-1],b=cuts[n],c=east?'#c5c6c8':'#dcd8c9'
-        tri(a(y),a(z),b(z),c,true)
-        tri(a(y),b(z),b(y),c,true)
+        for(const level of [base,base+2.87,base+5.87,base+8.87,top-.34]){
+          const row=[a(y),a(z),b(z),b(y)].map(([x,,v])=>[x,level,v])
+          const shade=level===top-.34?c:'#bba993'
+          tri(row[0],row[1],row[2],shade,true)
+          tri(row[0],row[2],row[3],shade,true)
+        }
       }
     })
     edges.forEach(({at,a,b,L},i)=>{
@@ -68,21 +72,45 @@ function build(cell,h,p,number){
         box(x,y+r/2,z,w,r,t,Math.atan2(-b,a)+turn,c)
       }
       const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.35
-      function pane(s,d,y,w=1.15,turn=0){
-        put(s,d,y,w+.14,1.66,.12,trim,turn)
-        put(s-Math.sin(turn)*-.07,d+Math.cos(turn)*.07,y+.08,w,1.49,.045,glass,turn)
-        put(s+.1*Math.sin(turn),d+.1*Math.cos(turn),y+.92,w,.054,.05,trim,turn)
-        put(s,d,y-.09,w+.24,.11,.24,ivory,turn)
+      // Use the same local tangent for jambs, wall cuts and glass endpoints.
+      function span(s,d,y,width,height,angle=0){
+        const dx=Math.cos(angle),dz=-Math.sin(angle)
+        const point=t=>at(s+t*dx,d+t*dz)
+        const [x,z]=point(-width/2),[u,v]=point(width/2)
+        glassSheet([x,y,z],[u,y,v],height)
+      }
+      function panel(s,d,len,width,angle=0){
+        const dx=Math.cos(angle),dz=-Math.sin(angle)
+        function strip(t,y,w,h,color,depth=.2){
+          if(w>.001&&h>.001)put(s+t*dx,d+t*dz,y,w,h,depth,color,angle)
+        }
+        let bottom=base+2.81
+        for(let f=0;f<3;f++){
+          const sill=base+3.52+3*f,side=(len-width)/2
+          strip(0,bottom,len,sill-bottom,plaster)
+          for(const k of [-1,1]){
+            strip(k*(width+side)/2,sill,side,1.66,plaster)
+            strip(k*(width-.065)/2,sill,.065,1.66,trim,.13)
+          }
+          for(const h of [0,.9,1.59])strip(0,sill+h,width,.07,trim,.115)
+          strip(0,sill-.1,width+.16,.1,ivory,.29)
+          if(east)strip(0,sill,.042,1.66,trim,.105)
+          span(s,d,sill+.07,width-.13,1.52,angle)
+          bottom=sill+1.66
+        }
+        strip(0,bottom,len,top-bottom,plaster)
       }
       put(L/2,0,top-.08,L+.1,.11,.3,ivory)
       if(i){
-        put(L/2,0,low,L+.05,top-low,.19,plaster)
         const count=Math.floor(L/3)
-        for(let n=0;n<count;n++)for(let f=0;f<3;f++)pane((n+.5)*L/count,.11,base+3.52+3*f)
+        if(!count)put(L/2,0,low,L+.04,top-low,.2,plaster)
+        else{
+          put(L/2,0,low,L+.04,base+2.81-low,.2,plaster)
+          for(let n=0;n<count;n++)panel((n+.5)*L/count,0,L/count,1.15)
+        }
         return
       }
       const m=W/2
-      put(m,0,base+2.81,W,top-base-2.81,.2,plaster)
       const gaps=[[door,1],[pass,1.42]].sort((a,b)=>a[0]-b[0])
       let start=0
       for(const [s,r] of [...gaps,[W,0]]){
@@ -93,8 +121,11 @@ function build(cell,h,p,number){
       for(const sign of [-1,1]){
         put(pass+sign*1.42,-2,low,.14,base+2.83-low,4,plaster)
         put(door+sign,-.52,low,.15,base+2.82-low,1.1,trim)
-        put(door+sign*.77,-1,base,.42,2.44,.11,'#503426')
-        put(door+sign*.77,-.93,base+.91,.33,1.17,.04,glass)
+        const jamb=door+sign*.77
+        put(jamb,-1,base,.42,.91,.11,'#503426')
+        put(jamb,-1,base+2.08,.42,.36,.11,'#503426')
+        for(const k of [-1,1])put(jamb+k*.185,-1,base+.91,.05,1.17,.11,trim)
+        span(jamb,-1,base+.91,.32,1.17)
       }
       put(pass,-2,base+2.75,2.85,.12,4,trim)
       put(door,-.5,base+2.47,2,.36,1.1,trim)
@@ -111,19 +142,26 @@ function build(cell,h,p,number){
         for(let n=0;n<45;n++)put(W*q,.21,base+2.85+n*.206,.39,.016,.015,'#d3ad8e')
       }
       put(m,.13,top-1,W,.18,.43,ivory)
-      for(const s of [W*.155,W*.845]){
-        put(s,.32,base+2.82,2.06,9.35,.73,plaster)
-        for(const k of [-1,1])put(s+k*1.36,.33,base+2.82,1.04,9.35,.16,plaster,k*.76)
-        put(s,.36,top-.6,3.28,.16,1.13,'#995740')
-        for(let f=0;f<3;f++){
-          const y=base+3.52+3*f
-          pane(s,.73,y,1.31)
-          for(const k of [-1,1])pane(s+k*1.36,.46,y,.69,k*.76)
+      // Three-sided bays flank three sash windows at 2339 and four at 2355.
+      const bay=W*.155,half=1.7,projection=.68
+      const corner=bay-half
+      for(const s of [corner/2,W-corner/2])put(s,0,base+2.81,corner,top-base-2.81,.2,plaster)
+      for(const s of [bay,W-bay]){
+        panel(s,projection,2,1.31)
+        for(const k of [-1,1])panel(s+k*1.35,projection/2,Math.hypot(.7,projection),.69,k*Math.atan2(projection,.7))
+        for(const y of [base+2.81,base+5.87,base+8.87,top-.34]){
+          put(s,.34,y,2,.09,.68,plaster)
+          for(const k of [-1,1]){
+            const pt=(u,d)=>{const [x,z]=at(u,d);return [x,y,z]}
+            tri(pt(s+k,0),pt(s+k,.68),pt(s+k*half,0),plaster,true)
+          }
         }
+        put(s,.36,top-.12,3.28,.16,1.13,'#995740')
       }
+      const count=east?4:3,pitch=(W-2*(bay+half))/count
+      for(let n=0;n<count;n++)panel(bay+half+(n+.5)*pitch,0,pitch,Math.min(1.15,pitch-.2))
       for(let f=0;f<3;f++){
         const y=base+3.52+3*f
-        for(const q of east?[-2.25,-.75,.75,2.25]:[-1.94,0,1.94])pane(m+q,.14,y)
         put(m,.85,y-.52,3.6,.09,1.39,ivory)
         put(m,1.51,y+.4,3.6,.056,.06,ivory)
         for(let n=-9;n<=9;n++)put(m+n*.195,1.51,y-.5,.028,.91,.03,ivory)

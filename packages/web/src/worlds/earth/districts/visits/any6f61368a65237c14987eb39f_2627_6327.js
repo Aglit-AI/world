@@ -41,7 +41,7 @@ export function apply(data,frame,key,i,j){
       if(v<0||v>d+.13)return false
       return u<.13||u>w-.13||v>d-.13||(v<1.1&&Math.abs(Math.abs(u-door)-.8)<.09)
     }
-    function draw(b,{box,quad,tri,ground}){
+    function draw(b,{box,quad,tri,ground,glassSheet}){
       const base=b.base,cream='#e3dbc2',wood=east?'#695954':'#514743',dark='#392f2b'
       function part(u,y,v,l,t,k,color,role){
         const [x,z]=at(u,v)
@@ -49,41 +49,74 @@ export function apply(data,frame,key,i,j){
       }
       function p(u,y,v){const [x,z]=at(u,v);return [x,base+y,z]}
       const grade=(u,v)=>ground(...at(u,v))-base
-      // Raised lower storey, central passage and open entry alcove.
-      for(const [lo,hi] of [[0,door-.8],[door+.8,w]])
-        part((lo+hi)/2,1.55,.11,hi-lo,4.7,.22,'#c1ab88')
-      for(const m of [-1,1])part(door+m*.8,1.88,.57,.22,4.05,1.14,wood)
-      part(door,3.26,.1,1.6,1.28,.2,'#c1ab88')
+      // A deep reveal and a single sheet per light. No wall, shingles or
+      // opaque trim crosses the clear portion of a window.
+      for(const y of [-.11,3.78,H-.11])
+        part(w/2,y,d/2,w-.44,.22,d-.44,'#b29978')
+      for(const m of [-1,1])part(door+m*.8,1.88,.57,.14,4.05,1.14,wood)
       part(door,2.66,.53,2.05,.21,1.65,cream)
-      for(const u of [.11,w-.11]){
-        part(u,1.55,d/2,.22,4.7,d,'#b6a080')
-        part(u,5.72,d/2,.22,3.66,d,wood)
-        for(let n=0;n<8;n++)for(const y of [2.35,5.8]){
-          const v=2.1+n*(d-4.2)/7,edge=u===.11?-.04:w+.04
-          part(edge,y,v,.12,1.68,1.46,cream,'windowFrame')
-          part(edge+(edge<0?-.07:.07),y,v,.05,1.48,1.25,'#445766','pane')
-          part(edge+(edge<0?-.11:.11),y+.16,v,.05,.065,1.28,cream)
+      for(const lateral of [false,true])for(const far of [false,true]){
+        const edge=far?(lateral?w:d):0,inward=far?-1:1
+        const point=(x,y,z)=>lateral?p(edge+inward*z,y,x):p(x,y,edge+inward*z)
+        function strip(left,right,bottom,top,z,depth,paint,role){
+          if(right-left<.001||top-bottom<.001)return
+          const mid=(left+right)/2,y=(bottom+top)/2,q=edge+inward*z
+          if(lateral)part(q,y,mid,depth,top-bottom,right-left,paint,role)
+          else part(mid,y,q,right-left,top-bottom,depth,paint,role)
         }
-      }
-      part(w/2,1.55,d-.11,w,4.7,.22,'#b6a080')
-      for(const v of [0,d]){
-        const out=v===0?-1:1
-        part(w/2,5.72,v,w,3.66,.22,wood)
-        for(let n=0;n<16;n++)part(w/2,4+n*.22,v+out*.125,w,.037,.05,n%2?'#483f39':'#5e5049')
-        part(w/2,3.93,v,w+.25,.18,.45,dark)
-        for(const u of [w*.25,w*.75]){
-          for(const y of [2.25,5.82]){
-            if(v===0&&y<3&&Math.abs(u-door)<2)continue
-            const count=y>3?3:2
-            for(let n=0;n<count;n++){
-              const x=u+(n-(count-1)/2)*.99
-              part(x,y,v+out*.2,1,1.99,.13,cream,'windowFrame')
-              part(x,y,v+out*.28,.84,1.8,.045,n%2?'#455260':'#354653','pane')
-              part(x,y+.33,v+out*.31,.87,.076,.055,cream)
+        for(const upper of [false,true]){
+          const bottom=upper?3.9:-.8,top=upper?H:3.9
+          const finish=upper?wood:lateral||far?'#b6a080':'#c1ab88'
+          const y=lateral?(upper?5.8:2.35):(upper?5.82:2.25)
+          const half=lateral ? .84:.995,lo=y-half,hi=y+half
+          const holes=[]
+          if(lateral){
+            for(let n=0;n<8;n++){
+              const x=2.1+n*(d-4.2)/7
+              holes.push([x-.73,x+.73,lo,hi,1])
             }
-            part(u,y-1.02,v+out*.24,count+.25,.11,.35,cream)
+          }else{
+            if(!far&&!upper)holes.push([door-.8,door+.8,bottom,2.62,0])
+            for(const x of [w*.25,w*.75]){
+              if(!far&&!upper&&Math.abs(x-door)<2)continue
+              const count=upper?3:2,r=count*.495
+              holes.push([x-r,x+r,lo,hi,count])
+              strip(x-r-.1,x+r+.1,lo-.11,lo,-.055,.34,cream)
+            }
           }
+          function wall(l,r,b,t){
+            strip(l,r,b,t,.11,.22,finish)
+            if(upper&&!lateral)for(let n=0;n<16;n++){
+              const h=4+n*.22
+              if(h>=b&&h+.037<=t)strip(l,r,h,h+.037,-.022,.05,n%2?'#483f39':'#5e5049')
+            }
+          }
+          let cursor=lateral ? .22:0
+          for(const [l,r,b,t,count] of holes.sort((a,b)=>a[0]-b[0])){
+            wall(cursor,l,bottom,top)
+            wall(l,r,bottom,b)
+            wall(l,r,t,top)
+            cursor=r
+            if(!count)continue
+            const frame=(a,c,e,f)=>strip(a,c,e,f,.05,.135,cream,'windowFrame')
+            frame(l,r,b,b+.09)
+            frame(l,r,t-.09,t)
+            const step=(r-l)/count
+            for(let n=0;n<=count;n++){
+              const x=l+n*step
+              frame(Math.max(l,x-.065),Math.min(r,x+.065),b+.09,t-.09)
+              if(n===count)break
+              const left=x+.065,right=x+step-.065
+              const sill=point(left,b+.09,.105),end=point(right,b+.09,.105)
+              if(lateral!==far)glassSheet(sill,end,t-b-.18)
+              else glassSheet(end,sill,t-b-.18)
+              const rail=y+(lateral ? .16:.33)
+              frame(left,right,rail-.032,rail+.032)
+            }
+          }
+          wall(cursor,lateral?d-.22:w,bottom,top)
         }
+        if(!lateral)strip(-.125,w+.125,3.84,4.02,0,.45,dark)
       }
       // Long ridge behind two short cross valleys on the eastern frontage.
       const roof='#666666',start=east?3.6:-.37

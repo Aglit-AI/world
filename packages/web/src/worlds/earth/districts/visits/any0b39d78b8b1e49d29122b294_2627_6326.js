@@ -40,7 +40,7 @@ export function apply(data,frame,key,i,j){
       if(a<3.05&&d>=0&&d<front)return true
       return d>=front+.9||d>=front-.1&&!doors.some(v=>Math.abs(u-v)<.54)
     }
-    function draw(B,{box,tri,ground,T,parent}){
+    function draw(B,{box,tri,glassSheet,ground,T,parent}){
       const wall=east?'#e4cbb4':'#f5e7c9',trim='#824538',roof=east?'#45474d':'#865f50'
       const base=B.base,grade=(x,z)=>ground(...at(x,z))-base
       const batches=new Map()
@@ -60,49 +60,90 @@ export function apply(data,frame,key,i,j){
       }
       function point(x,d,y){const [a,b]=at(x,d);return [a,base+y,b]}
       const face=(a,b,c,color)=>tri(a,b,c,color,true)
-      function pane(x,d,y,w,h,n,arch=false){
-        const rise=arch?.32:0
-        block(x,d,y,w,.12,h,trim)
-        block(x,d-.07,y+.09,w-.16,.05,h-.17,'#43535b')
-        for(let k=1;k<n;k++)block(x-w/2+k*w/n,d-.12,y,.064,.06,h,trim)
-        block(x,d-.09,y-.08,w+.18,.23,.09,trim)
-        if(!arch)return
-        for(let k=0;k<12;k++){
-          const arc=(i,r)=>point(x+w*(i/12-.5),d-.105,y+h+r+rise*Math.sin(i*Math.PI/12))
-          face(point(x,d-.105,y+h-.01),arc(k,0),arc(k+1,0),'#43535b')
-          face(arc(k,0),arc(k,.08),arc(k+1,.08),trim)
-          face(arc(k,0),arc(k+1,0),arc(k+1,.08),trim)
+      // Each span owns its jambs and clear opening. Side walls use depth
+      // as their horizontal axis. Keep the glass behind the outside reveal.
+      function elevation(side,line,a,b,bottom,windows){
+        const pt=(u,y,v=0)=>side?point(line+v,u,y):point(u,line+v,y)
+        function strip(lo,hi,y,top,color=wall,t=.2,v=0){
+          if(hi<=lo||top<=y)return
+          const u=(lo+hi)/2
+          if(side)block(line+v,u,y,t,hi-lo,top-y,color)
+          else block(u,line+v,y,hi-lo,t,top-y,color)
         }
-      }
-      // Return walls and rear elevation
-      for(const x of [left,right]){
-        block(x,(L+front)/2,-2,.18,L-front,H+2,wall)
-        for(const d of [4.6,7,11,14.2,18,20.5]){
-          block(x+Math.sign(x)*.11,d,3,.09,1.34,1.76,trim)
-          block(x+Math.sign(x)*.17,d,3.09,.05,1.19,1.58,'#506069')
+        let edge=a
+        for(const [x,w,y,h,count,rise=0] of windows){
+          const lo=x-w/2,hi=x+w/2,head=y+h,cap=head+rise
+          strip(edge,lo,bottom,H)
+          strip(lo,hi,bottom,y)
+          strip(lo,hi,cap,H)
+          strip(lo,lo+.066,y,head,trim,.145)
+          strip(hi-.066,hi,y,head,trim,.145)
+          strip(lo,hi,y,y+.07,trim,.165)
+          strip(lo-.045,hi+.045,y-.07,y,trim,.29)
+          const arch=u=>head+rise*Math.sin(Math.PI*(u-lo)/w)
+          if(rise){
+            // Curved stucco spandrel on both faces and a continuous soffit.
+            const quad=(p,q,r,s,color)=>{
+              face(p,q,r,color)
+              face(p,r,s,color)
+            }
+            for(let k=0;k<16;k++){
+              const p=lo+w*k/16,q=lo+w*(k+1)/16,P=arch(p),Q=arch(q)
+              for(const v of [-.1,.1]){
+                quad(pt(p,P,v),pt(q,Q,v),pt(q,cap,v),pt(p,cap,v),wall)
+                quad(pt(p,P-.075,v),pt(q,Q-.075,v),pt(q,Q,v),pt(p,P,v),trim)
+              }
+              quad(pt(p,P-.075,-.1),pt(q,Q-.075,-.1),pt(q,Q-.075,.1),pt(p,P-.075,.1),trim)
+            }
+          }else strip(lo,hi,head-.075,head,trim,.145)
+          glassSheet(pt(lo+.055,y+.06),pt(hi-.055,y+.06),cap-y-.12)
+          for(let k=1;k<count;k++){
+            const u=lo+w*k/count
+            strip(u-.028,u+.028,y+.07,arch(u)-.05,trim,.115)
+          }
+          if(east&&line===front&&!side)strip(lo,hi,y+.89,y+.93,'#e9ded0',.085)
+          edge=hi
         }
+        strip(edge,b,bottom,H)
       }
-      block(0,L,-2,right-left+.2,.2,H+2,wall)
-      for(const x of [-3.7,-1.3,1.3,3.7])block(x,L+.12,3,1.4,.09,1.65,'#535e62')
+      for(const x of [left,right])elevation(true,x,front,L,-2,
+        [4.6,7,11,14.2,18,20.5].map(d=>[d,1.34,3,1.76,2]))
+      elevation(false,L,left-.1,right+.1,-2,[-3.7,-1.3,1.3,3.7].map(x=>[x,1.4,3,1.65,2]))
       for(const x of [bay-2.9,bay+2.9])block(x,front/2,-2,.2,front+.2,H+2,wall)
-      block(bay,0,2.32,5.84,.23,H-2.32,wall)
-      pane(bay,-.15,3.07,east?3.48:3.64,1.72,3,true)
+      elevation(false,0,bay-2.9,bay+2.9,2.32,[[bay,east?3.48:3.64,3.07,1.72,3,east?.51:.24]])
+      // The living floor spans the garage, with no infill in the rooms.
+      for(const [x,d,w,t] of [[(left+right)/2,(front+L)/2,right-left,L-front],[bay,front/2,5.8,front]]){
+        block(x,d,2.18,w,t,.14,'#b59a7c')
+        block(x,d,H-.12,w,t,.12,'#efe6d6')
+      }
+      function wing(a,b){
+        if(b-a<.01)return
+        const win=east?[3.61,3.25,3.12,1.89,3]:[(a+b)/2,.94,3,1.76,2,.2]
+        elevation(false,front,a,b,-2,b-a>win[1]?[win]:[])
+      }
       if(east){
         block(bay,5.5,-2,5.8,.2,4.4,'#443b37')
-        block(bay,2.7,2.28,5.7,5.5,.12,'#776455')
+        block(bay,2.7,-.12,5.7,5.5,.12,'#938b81')
       }else{
         block(0,0,-1,.24,.3,3.4,wall)
         for(const x of [-1.44,1.44]){
-          block(x,.12,-1,2.64,.14,3.33,'#dbd3bd')
+          block(x,.12,-1,2.64,.14,2.82,'#dbd3bd')
+          block(x,.12,2.06,2.64,.14,.26,'#dbd3bd')
+          let edge=x-1.32
+          for(const u of [x-.65,x,x+.65]){
+            block((edge+u-.23)/2,.12,1.82,u-.23-edge,.14,.24,'#dbd3bd')
+            glassSheet(point(u-.23,.12,1.82),point(u+.23,.12,1.82),.24)
+            edge=u+.23
+          }
+          block((edge+x+1.32)/2,.12,1.82,x+1.32-edge,.14,.24,'#dbd3bd')
           for(let k=0;k<5;k++)block(x,.03,.36*k,2.57,.04,.025,'#bba98e')
-          for(const u of [-.65,0,.65])block(x+u,0,1.82,.46,.06,.24,'#514942')
         }
       }
       for(const [a,b] of [[left,bay-2.9],[bay+2.9,right]]){
         if(b-a<.15)continue
         let start=a
         for(const x of doors.filter(x=>x>a&&x<b)){
-          if(x-.55>start)block((start+x-.55)/2,front,-2,x-.55-start,.2,H+2,wall)
+          wing(start,x-.55)
           block(x,front,-2,1.1,.2,4.32,wall)
           block(x,front,4.58,1.1,.2,H-4.58,wall)
           for(const side of [-1,1])block(x+side*.55,front+.45,2.32,.09,1,2.3,wall)
@@ -123,10 +164,8 @@ export function apply(data,frame,key,i,j){
             }
           }
         }
-        if(b>start)block((start+b)/2,front,-2,b-start,.2,H+2,wall)
+        wing(start,b)
       }
-      if(east)pane(3.61,front-.15,3.12,3.25,1.89,4)
-      else for(const x of [-3.52,3.52])pane(x,front-.15,3,1.04,1.76,2,true)
       // Long hip and transverse projecting roof
       const A=point(left-.32,front-.3,H),C=point(right+.32,front-.3,H)
       const D=point(right+.32,L+.31,H),E=point(left-.32,L+.31,H)

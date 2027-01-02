@@ -28,8 +28,8 @@ export function apply(data,frame,key,i,j){
    return s>-.1&&s<L+.1&&Math.abs((x-u)*b-(z-v)*a)<.15&&(door===null||Math.abs(s-door)>.62)
   })
   const height=cedar?8.9:7.4
-  function draw(B,{box,tri,T}){
-   const base=B.base,wall=cedar?'#b8b9b5':'#e4d5bd',trim='#edece1',glass='#475861',roof=cedar?'#796c61':'#894e40'
+  function draw(B,{box,tri,T,glassSheet}){
+   const base=B.base,wall=cedar?'#b8b9b5':'#e4d5bd',trim='#edece1',roof=cedar?'#796c61':'#894e40'
    const cap=(ring,y,color)=>{
     const poly=ring.map(([x,z])=>new T.Vector2(x,z))
     for(const face of T.ShapeUtils.triangulateShape(poly,[]))tri(...face.reverse().map(k=>[ring[k][0],base+y,ring[k][1]]),color,true)
@@ -42,39 +42,72 @@ export function apply(data,frame,key,i,j){
     if(cedar&&n===11){const old=at;const cut=2.52;box(...old(cut/2,base+1,0),cut,4,.18,Math.atan2(-b,a),wall);at=(s,y,d)=>old(s+cut,y,d);L-=cut}
     const block=(s,y,d,w,h,t,c)=>box(...at(s,base+y+h/2,d),w,h,t,Math.atan2(-b,a),c)
     const shop=cedar&&n===10,low=cedar&&(n===9||shop),H=low?3.05:height
-    const segment=(l,r,y,h)=>{if(r-l>.01)block((l+r)/2,y,0,r-l,h,.18,wall)}
-    if(door===null)segment(0,L,-1,H+1)
-    else{
-     segment(0,door-.66,-1,H+1);segment(door+.66,L,-1,H+1);segment(door-.66,door+.66,cedar&&n===8?4.3:2.35,H-(cedar&&n===8?4.3:2.35))
-     for(const side of [-1,1])block(door+.68*side,cedar&&n===8?1.94:0,-.14,.1,2.4,.55,'#473931')
-     block(door,cedar&&n===8?4.3:2.35,-.14,1.46,.13,.55,trim)
+    // Partition each wall into vertical strips using the same jambs as the panes.
+    function facade(bottom,top,depth,lights,entry=null){
+     const panel=(l,r,y,h)=>{if(r-l>.001&&h>.001)block((l+r)/2,y,depth,r-l,h,.18,wall)}
+     const bays=lights.map(([s,w,rows])=>({l:s-w/2,r:s+w/2,rows}))
+     if(entry!==null)bays.push({l:entry-.66,r:entry+.66,rows:null})
+     let left=0
+     for(const {l,r,rows} of bays.sort((a,b)=>a.l-b.l)){
+      panel(left,l,bottom,top-bottom)
+      if(!rows){
+       const sill=cedar&&n===8?1.94:0
+       panel(l,r,bottom,sill-bottom)
+       if(!cedar){
+        panel(l,r,sill+2.35,4.22-sill-2.35)
+        glassSheet(at(l,base+4.22,-.035),at(r,base+4.22,-.035),1.38)
+        for(const x of [l,entry,r])block(x,4.22,0,.06,1.38,.2,trim)
+        for(const y of [4.22,5.6])block(entry,y-.04,0,1.42,.08,.2,trim)
+        panel(l,r,5.6,top-5.6)
+       }else panel(l,r,sill+2.35,top-sill-2.35)
+       for(const side of [-1,1])block(entry+.68*side,sill,-.14,.1,2.4,.55,'#473931')
+       block(entry,sill+2.35,-.14,1.46,.13,.55,trim)
+      }else{
+       let y=bottom
+       const store=shop&&depth===0,c=store?'#292727':trim
+       for(const [sill,h] of rows){
+        panel(l,r,y,sill-y)
+        const mid=(l+r)/2,w=r-l
+        glassSheet(at(l,base+sill,depth-.035),at(r,base+sill,depth-.035),h)
+        for(const x of [l,r])block(x,sill,depth,.075,h,.21,c)
+        for(const z of [sill,sill+h])block(mid,z-.035,depth,w+.08,.07,.22,c)
+        const parts=store?5:2
+        for(let k=1;k<parts;k++)block(l+w*k/parts,sill,depth+.012,.045,h,.12,c)
+        block(mid,sill-.085,depth+.07,w+.19,.08,.32,c)
+        y=sill+h
+       }
+       panel(l,r,y,top-y)
+      }
+      left=r
+     }
+     panel(left,L,bottom,top-bottom)
     }
+    const lights=[]
+    if(shop){
+     const right=door-.82
+     lights.push([(.14+right)/2,right-.14,[[.35,2.12]]])
+    }else if(!low&&L>=1.95){
+     const count=Math.max(1,Math.round(L/2.85))
+     for(let k=0;k<count;k++){
+      const s=L*(k+.5)/count,rows=[]
+      for(let f=0;f<(cedar?3:2);f++){
+       if(door!==null&&Math.abs(s-door)<1.4&&(!f||cedar))continue
+       rows.push([.86+f*(cedar?2.82:3.36),1.38])
+      }
+      if(rows.length&&!(door!==null&&Math.abs(s-door)<1.4))lights.push([s,1.22,rows])
+     }
+    }
+    facade(-1,H,0,lights,door)
     block(L/2,H-.14,0,L+.22,.19,.45,trim)
     if(!cedar)tri(at(L,base+H),at(0,base+H),peak,roof,true)
     if(shop){
-     const w=door-.83
-     block(w/2+.08,.35,.13,w,2.12,.08,'#283339')
-     for(let k=0;k<=5;k++)block(.08+w*k/5,.33,.2,.064,2.18,.09,'#292727')
      for(let k=0;k<8;k++)block(L/2,2.96-k*.055,k*.14,L+.2,.095,.17,'#647583')
      block(L/2,2.42,1.02,L+.2,.2,.12,'#506071')
      block(L/2,3,-1.19,L,.14,2.6,'#91897e')
-     block(L/2,3.06,-2.47,L,height-3.06,.18,wall)
-     for(const s of [L*.26,L*.74])for(const y of [3.48,6.35]){
-      block(s,y,-2.35,1.43,1.57,.12,trim)
-      block(s,y+.09,-2.27,1.25,1.39,.06,glass)
-      block(s,y+.09,-2.22,.052,1.39,.045,trim)
-      block(s,y,-2.17,1.54,.08,.32,trim)
-     }
+     facade(3.06,height,-2.47,[L*.26,L*.74].map(s=>[s,1.25,[[3.57,1.39],[6.44,1.39]]]))
      return
     }
     if(low||L<1.95)return
-    const count=Math.max(1,Math.round(L/2.85))
-    for(let f=0;f<(cedar?3:2);f++)for(let k=0;k<count;k++){
-     const s=L*(k+.5)/count,y=.78+f*(cedar?2.82:3.36)
-     if(door!==null&&Math.abs(s-door)<1.4&&(!f||cedar))continue
-     block(s,y,.1,1.4,1.56,.09,trim);block(s,y+.08,.16,1.22,1.38,.05,glass)
-     block(s,y+.08,.2,.055,1.38,.05,trim);block(s,y-.04,.18,1.52,.1,.25,trim)
-    }
     if(cedar&&n===8){
      const m=L/2
      for(let k=0;k<12;k++){

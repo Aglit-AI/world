@@ -58,7 +58,20 @@ export function apply(data,frame,key,i,j){
      if(b<=a)return;
      B((a+b)/2,(H+low)/2,-.11,b-a,H-low,.22,cedar[k%4]);
      for(let y=Y+.12;y<H;y+=.24)if(y>low)
-      B((a+b)/2,y,.008,b-a,.032,.032,cedar[(k+1)%4]);
+      {
+       B((a+b)/2,y,.008,b-a,.032,.032,cedar[(k+1)%4]);
+       if(court&&y<Y+5.9){
+        const row=Math.round((y-Y)/.24);
+        for(let j=0;j<(b-a)/.34;j++){
+         const left=a+j*.34+.16*(row%2),right=Math.min(b,left+.33);
+         if(right<=left||((j+row*3)%5)>1)continue;
+         const tint=['#a98460','#78553e','#bc956d'][(j+row)%3];
+         const A=p(left,y+.02,.025),C=p(right,y+.02,.025);
+         const D=p(right,y+.22,.013),E=p(left,y+.22,.013);
+         tri(A,D,C,tint);tri(A,E,D,tint);
+        }
+       }
+      }
     }
     if(s===front){
      const g=grade(mid,0);
@@ -95,7 +108,18 @@ export function apply(data,frame,key,i,j){
       B(u,grade(u,1.4)+.005,1.4,w-.04,.05,2.24,'#73844b');
       for(let q=0;q<4;q++){
        const a=u+(q-1.5)*.39,d=.65+.2*(q%2);
-       B(a,grade(a,d)+.24,d,.55,.48+.11*(q%3),.61,['#465b34','#617745'][q%2]);
+       const foot=grade(a,d),top=foot+.54+.11*((q+m)%3);
+       B(a,foot+.15,d,.065,.32,.065,'#604832');
+       for(let layer=0;layer<2;layer++){
+        const radius=layer?.26:.38,level=top-.34+layer*.19;
+        const tip=p(a+.08*layer,level+.26,d);
+        const edge=j=>p(a+radius*Math.cos(j*.785398),level+.046*(j%2),d+radius*Math.sin(j*.785398));
+        for(let j=0;j<8;j++){
+         const tint=['#567338','#6b873f','#82954c','#486533'][(q+layer+j)%4];
+         tri(edge(j+1),edge(j),tip,tint);
+         tri(edge(j),edge(j+1),p(a,foot+.05,d),'#394e2b');
+        }
+       }
       }
      }
     }

@@ -48,15 +48,18 @@ export function apply(data,frame,key,i,j){
         return t>=-.09&&t<=L+.09&&Math.abs(d)<.15
       })
     }
-    function draw(b,{box,ground,tri}){
+    function draw(b,{box,ground,tri,glassSheet}){
       const Y=ground(...front.at(door,0)),top=Y+H
       const plaster=main?'#dcbfb6':'#dcccb1',wood=main?'#633e40':'#60483a'
-      const sash=main?'#994c47':'#ece0c7',glass='#415965',stone='#988779'
-      const ridge='#725649',iron='#413c3b'
+      const sash=main?'#994c47':'#ece0c7',stone='#988779'
+      const ridge='#725649'
       const mesh=ring.map(([x,z])=>new T.Vector2(x,z))
       for(const [a,c,d] of T.ShapeUtils.triangulateShape(mesh,[])){
-        const p=k=>[...ring[k].slice(0,1),top,ring[k][1]]
-        tri(p(a),p(d),p(c),main?'#c4c1b6':ridge)
+        const p=(k,y)=>[ring[k][0],y,ring[k][1]]
+        for(const y of [Y+.01,Y+3.11,Y+6.22,top]){
+          tri(p(a,y),p(d,y),p(c,y),y===top?(main?'#c4c1b6':ridge):'#ab8766')
+          tri(p(a,y-.12),p(c,y-.12),p(d,y-.12),'#eee4d6')
+        }
       }
       if(!main){
         const [a,b,c,d]=ring.map(([x,z])=>[x,top,z])
@@ -72,14 +75,16 @@ export function apply(data,frame,key,i,j){
           box(x,Y+y,z,w,h,d,yaw,color)
         }
         const low=Math.min(ground(...at(0,0)),ground(...at(L,0)),Y)-Y-.42
-        function wall(a,b){
-          part((a+b)/2,0,(H+low)/2,b-a+.02,H-low,.21,plaster)
-          part((a+b)/2,.04,(low+.45)/2,b-a,.45-low,.2,stone)
+        function strip(a,b,lo,hi){
+          if(b>a&&hi>lo)part((a+b)/2,0,(lo+hi)/2,b-a,hi-lo,.21,plaster)
         }
-        if(k)wall(0,L)
+        function base(a,b){
+          strip(a,b,low,.45)
+          part((a+b)/2,.12,(low+.45)/2,b-a,.45-low,.04,stone)
+        }
+        if(k)base(0,L)
         else{
-          wall(0,door-.95);wall(door+.95,L)
-          part(door,0,(H+2.65)/2,1.9,H-2.65,.21,plaster)
+          base(0,door-.95);base(door+.95,L)
           for(const s of [-1,1]){
             part(door+s*.96,-.56,1.33,.12,2.66,1.3,wood)
             part(door+s*1.12,.38,1.33,.18,2.66,.18,wood)
@@ -94,52 +99,73 @@ export function apply(data,frame,key,i,j){
         part(L/2,.08,H-.22,L+.15,.23,.43,wood)
         part(L/2,.09,H,L+.25,.13,.57,main?'#73605a':ridge)
         if(main)part(L/2,0,H+.2,L,.35,.16,'#d8cfbe')
+        // Each face uses the same sill endpoints for the opening and the sheet.
+        function light(a,b,y,bow=false){
+          const width=distance(a,b),ux=(b[0]-a[0])/width,uz=(b[1]-a[1])/width
+          const point=(u,v,d=0)=>[a[0]+ux*u+uz*d,Y+y+v,a[1]+uz*u-ux*d]
+          const bar=(u,v,w,h,d,depth,color)=>{
+            const [x,cy,z]=point(u,v,d)
+            box(x,cy,z,w,h,depth,-Math.atan2(uz,ux),color)
+          }
+          const jamb=.065,half=.895,mid=width/2
+          glassSheet(point(jamb,-half,-.025),point(width-jamb,-half,-.025),2*half)
+          for(const u of [jamb/2,width-jamb/2])bar(u,0,jamb,1.79,0,.22,wood)
+          for(const v of [-1,1])bar(mid,v*(half+.045),width,.09,0,.22,wood)
+          bar(mid,-1.01,width+.055,.075,.08,.29,wood)
+          bar(mid,.36,width-2*jamb,.047,.008,.068,sash)
+          bar(mid,0,.038,1.79,.008,.068,sash)
+          if(main&&!bow)for(const u of [mid/2,mid*1.5]){
+            const pane=(du,dv)=>point(u+du,.63+dv,.036)
+            for(const dx of [-.30,.30])for(const dy of [-.25,.25]){
+              const a=pane(dx,0),b=pane(0,dy),c=pane(dx*.87,0),d=pane(0,dy*.87)
+              if(dx*dy<0){tri(a,b,c,sash);tri(c,b,d,sash)}
+              else{tri(b,a,c,sash);tri(b,c,d,sash)}
+            }
+          }
+        }
         const n=Math.floor(L/2.42)
-        for(let a=0;a<n;a++){
-          const t=L*(a+.5)/n
-          for(let level=0;level<3;level++){
+        for(let level=0;level<3;level++){
+          const y=1.66+level*3.11,lo=level?level*3.11:.45,hi=level===2?H:(level+1)*3.11
+          const cuts=[]
+          if(!k&&!level)cuts.push({left:door-.95,right:door+.95,sill:lo,head:2.65})
+          for(let a=0;a<n;a++){
+            const t=L*(a+.5)/n
             if(!k&&!level&&Math.abs(t-door)<1.82)continue
-            const bay=main&&!k&&a===n-2&&level===1
-            const y=1.66+level*3.11
-            if(bay){
-              // Fan the three sash lights around a continuous bowed apron.
-              for(let m=-4;m<=4;m++){
-                const angle=m*.24,cs=Math.cos(angle),sn=Math.sin(angle)
-                function arc(radius,h,w,height,depth,color){
-                  const [x,z]=at(t+sn*radius,-.55+cs*radius)
-                  box(x,Y+y+h,z,w,height,depth,yaw-angle,color)
-                }
-                arc(1.22,0,.355,3.06,.26,plaster)
-                arc(1.31,1.47,.395,.17,.44,wood)
-                arc(1.28,-1.45,.375,.14,.36,wood)
-                if(m%3===0){
-                  arc(1.37,0,.82,2,.1,wood)
-                  arc(1.44,0,.68,1.79,.05,glass)
-                  arc(1.48,.39,.69,.06,.05,sash)
-                  arc(1.48,0,.04,1.8,.05,sash)
-                  arc(1.45,-.98,.88,.09,.21,wood)
-                }
-              }
+            const bow=main&&!k&&a===n-2&&level===1
+            const span=bow?1.09:.725
+            cuts.push({left:t-span,right:t+span,sill:y-.985,head:y+.985})
+            if(!bow){
+              light(at(t-span,0),at(t+span,0),y)
               continue
             }
-            const o=.13,w=1.32
-            part(t,o,y,w+.19,1.99,.09,wood)
-            part(t,o+.055,y,w,1.79,.05,glass)
-            for(const m of [-.5,0,.5])part(t+m*w,o+.09,y,.055,1.86,.05,sash)
-            part(t,o+.09,y+.36,w,.069,.05,sash)
-            part(t,o+.07,y-.98,w+.27,.105,.26,wood)
-            if(main)for(const f of [-.25,.25]){
-              const pane=(u,v)=>{
-                const [x,z]=at(t+f*w+u,o+.12)
-                return [x,Y+y+.63+v,z]
+            // Three faceted lights, with open space back to the room.
+            const corners=[at(t-span,0),at(t-.44,.61),at(t+.44,.61),at(t+span,0)]
+            for(let f=0;f<3;f++){
+              const a=corners[f],b=corners[f+1]
+              light(a,b,y,true)
+              const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0])
+              for(const [bottom,upper] of [[lo,y-.985],[y+.985,hi]]){
+                box((a[0]+b[0])/2,Y+(bottom+upper)/2,(a[1]+b[1])/2,
+                  distance(a,b)+.07,upper-bottom,.21,yaw,plaster)
               }
-              for(const dx of [-.30,.30])for(const dy of [-.25,.25]){
-                const a=pane(dx,0),b=pane(0,dy),c=pane(dx*.83,0),d=pane(0,dy*.83)
-                if(dx*dy<0){tri(a,b,c,sash);tri(c,b,d,sash)}
-                else{tri(b,a,c,sash);tri(b,c,d,sash)}
+              box((a[0]+b[0])/2,Y+hi-.06,(a[1]+b[1])/2,distance(a,b)+.13,.14,.33,yaw,wood)
+            }
+            for(const h of [lo,hi]){
+              const v=i=>[corners[i][0],Y+h,corners[i][1]]
+              for(const i of [1,2]){
+                tri(v(0),v(i+1),v(i),wood)
+                tri(v(0),v(i),v(i+1),wood)
               }
             }
           }
+          let cursor=0
+          for(const {left,right,sill,head} of cuts.sort((a,b)=>a.left-b.left)){
+            strip(cursor,left,lo,hi)
+            strip(left,right,lo,sill)
+            strip(left,right,head,hi)
+            cursor=right
+          }
+          strip(cursor,L,lo,hi)
         }
         if(!k){
           // Leave the central approach clear. Low clipped planting below existing crowns.

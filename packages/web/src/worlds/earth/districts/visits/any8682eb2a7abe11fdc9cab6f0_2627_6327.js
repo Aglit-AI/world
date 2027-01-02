@@ -67,12 +67,28 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri}=kit,Y=b.base,E=b.eave-(shop?3.45:0);
+   const {ground,tri,glassSheet}=kit,Y=b.base,E=b.eave-(shop?3.45:0);
    const cream='#e9dfca',dark='#242329',red='#983635';
    const side=s=>surface(s.x,s.z,s.dx,s.dz,kit);
    const {p,band:B}=side(walls[0]);
    const grade=u=>{const [x,,z]=p(u,0,0);return ground(x,z)};
    const floor=grade(door),spring=floor+2.46;
+   // The floor meets the original threshold. Keep both faces of the roof.
+   for(const face of faces){
+    const at=y=>face.map(k=>[r[k][0],y,r[k][1]]);
+    tri(...at(floor-.008),'#958875');
+    if(!shop)tri(...at(E-.04).reverse(),cream);
+   }
+   const bays=[];
+   if(shop){
+    for(let k=0;k<10;k++){
+     const u=(k+.5)*W/10;
+     if(Math.abs(u-door)>=gap+W/20)bays.push([u,W/20-.07,grade(u)+.79,grade(u)+2.65]);
+    }
+   }else{
+    for(let u=1.4;u+.71<door-gap-.12;u+=1.6)
+     bays.push([u,.71,grade(u)+.58,grade(u)+2.55]);
+   }
    walls.forEach((s,k)=>{
     const {band}=side(s),l=s.l;
     function wall(a,c,low,top,color){
@@ -80,8 +96,23 @@ export function apply(data,frame,key,i,j){
     }
     if(k)wall(0,l,Y-1.3,E,shop?'#afa896':cream);
     else{
-     wall(0,door-gap,Y-1.3,E,shop?dark:cream);
-     wall(door+gap,l,Y-1.3,E,shop?dark:cream);
+     const paint=shop?dark:cream,frameColor=shop?red:'#674b36';
+     for(const [start,end] of [[0,door-gap],[door+gap,l]]){
+      let cursor=start;
+      for(const [u,half,sill,head] of bays){
+       const a=u-half,c=u+half;
+       if(a<start||c>end)continue;
+       wall(cursor,a,Y-1.3,E,paint);
+       wall(a,c,Y-1.3,sill,paint);
+       wall(a,c,head,E,paint);
+       const w=.048;
+       for(const x of [a+w/2,c-w/2])B(x,(head+sill)/2,-.08,w,head-sill,.12,frameColor);
+       for(const y of [sill+w/2,head-w/2])B(u,y,-.08,c-a-2*w,w,.12,frameColor);
+       glassSheet(p(a+w,sill+w,-.105),p(c-w,sill+w,-.105),head-sill-2*w);
+       cursor=c;
+      }
+      wall(cursor,end,Y-1.3,E,paint);
+     }
      if(shop)wall(door-gap,door+gap,spring,E,dark);
      else for(let n=0;n<32;n++){
       const u=(n+.5)/16-1;
@@ -108,6 +139,8 @@ export function apply(data,frame,key,i,j){
      const a=n*W/32,c=(n+1)*W/32;
      tri(arc(a,0),arc(a,L),arc(c,0),'#a69b88');
      tri(arc(c,0),arc(a,L),arc(c,L),'#a69b88');
+     tri(arc(a,0,-.06),arc(c,0,-.06),arc(a,L,-.06),cream);
+     tri(arc(c,0,-.06),arc(c,L,-.06),arc(a,L,-.06),cream);
      for(const v of [0,L]){
       const col=v?'#b3aa9b':'#405266';
       tri(roofPoint(a,v,E),roofPoint(c,v,E),arc(c,v),col);
@@ -125,7 +158,6 @@ export function apply(data,frame,key,i,j){
      const u=(k+.5)*W/10;
      if(Math.abs(u-door)<gap+W/20)continue;
      const g=grade(u);
-     B(u,g+1.69,.018,W/10-.14,1.92,.04,k%2?'#304446':'#3b5051');
      B(u,g+.74,.06,W/10,.085,.12,red);
      B(u-W/20,g+1.58,.05,.105,2.95,.11,red);
      for(let m=1;m<4;m++)B(u,g+.17*m,.012,W/10,.012,.03,'#5a5351');
@@ -142,8 +174,7 @@ export function apply(data,frame,key,i,j){
     for(let u=1;u<end;u+=.15)B(u,grade(u)+.95,.55,.032,1.9,.035,dark);
     for(const h of [.19,1.77])B((1+end)/2,floor+h,.55,end-1,.055,.06,dark);
     for(let u=1;u<end;u+=.24)B(u,floor+3.37,.44,.23,.17,1.1,'#b4825f');
-    for(let u=1.4;u<end;u+=1.6){
-     B(u,grade(u)+1.36,.02,1.42,2.38,.07,'#483d35');
+    for(const [u] of bays){
      B(u,grade(u)+.27,.24,1.55,.54,.43,'#a36047');
     }
    }

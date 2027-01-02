@@ -23,11 +23,7 @@ import { advance } from '../../../rendering/daylight/clock.js';
 export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
 import * as CLIMB from '../../../mechanics/climb/index.js';
 import { YARDS, HALF as YARD, inYard } from '../adventure/hours/yards.js';
-import { LIBRARY, LIBRARY_ROWS } from '../settlements/rachel/who.js';
-import { raise as raiseChapel } from '../settlements/chapel/raise.js';
-import { raise as raiseCafe } from '../settlements/cafe/raise.js';
-import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
-import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from '../settlements/vik/who.js';
+import { LIBRARY } from '../settlements/rachel/who.js';
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,
   part, mergeGeometries, canvasTexture, softDotTexture, inkLimit,
@@ -1816,143 +1812,6 @@ function vegMaterial(kind, def) {
 
 /** Tops of the scattered rocks, for size 1. */
 const ROCKY = { boulder: 1.12, basaltSpire: 3.6, iceSpike: 1.7, ruinPillar: 3.4 };
-function scatterVegetation() {
-  const rng = makeRng(WORLD.seed + 77);
-  const buckets = new Map();
-  for (const biome of BIOME_IDS) {
-    const B = BIOMES[biome];
-    for (const rule of B.veg) {
-      const def = VEG[rule.kind];
-      if (!def) continue;
-      const dens = rule.density * (def.decor ? DECOR_BOOST : 1);
-      const step = Math.sqrt(10000 / dens), n = Math.ceil(SIZE / step);
-      const minH = def.minH === undefined ? 0.35 : def.minH, maxH = def.maxH === undefined ? 400 : def.maxH;
-      const maxSlope = def.maxSlope === undefined ? 0.7 : def.maxSlope, pad = def.pad === undefined ? 0.5 : def.pad;
-      const solid = def.collide > 0 || def.float;
-      for (let gz = 0; gz < n; gz++) for (let gx = 0; gx < n; gx++) {
-        const x = -HALF + (gx + rng()) * step, z = -HALF + (gz + rng()) * step;
-        const sc = rng.range(rule.minScale, rule.maxScale), rot = rng() * TAU, tint = rng.range(0.9, 1.1);
-        if (x < -HALF + 2 || x > HALF - 2 || z < -HALF + 2 || z > HALF - 2) continue;
-        if (biomeAt(x, z) !== biome) continue;
-        const h = heightAt(x, z);
-        if (h < minH || h > maxH) continue;
-        if (slopeAt(x, z) > maxSlope) continue;
-        if (isReserved(x, z, pad)) continue;
-        if (solid && (!keepClear(x, z, def.collide * sc + 0.6) || roadDist(x, z) < 3.4 + def.collide * sc)) continue;
-        if (YARDS.some((Y) => Math.abs(x - Y.x) < 14 && Math.abs(z - Y.z) < 14 && inYard(Y, x, z))) continue;   // no flowers through the ringers' floors (hours/)
-        const rgx = Math.min(VEG_REGIONS - 1, ((x + HALF) / VEG_RSIZE) | 0), rgz = Math.min(VEG_REGIONS - 1, ((z + HALF) / VEG_RSIZE) | 0);
-        const key = (rgz * VEG_REGIONS + rgx) + '|' + biome + '|' + rule.kind;
-        let arr = buckets.get(key);
-        if (!arr) { arr = []; buckets.set(key, arr); }
-        const y = def.water ? 0 : def.float ? h + 6 + rng() * 9 : h - (def.collide > 0 ? 0.12 * sc : 0.02);
-        arr.push(x, y, z, sc, rot, tint);
-        if (def.collide > 0) addStaticCircle(x, z, def.collide * sc, ROCKY[rule.kind] ? { h: ROCKY[rule.kind] * sc } : null, ROCKY[rule.kind] ? 'rock' : 'plant');
-      }
-    }
-  }
-  villagePlants(buckets);
-  return buckets;
-}
-
-/** The trees, hedges and flower beds of Dwampville (lanternrest.js) join the wild ones, so they cost no extra draws. */
-function villagePlants(buckets) {
-  const rng = makeRng(5150);
-  const add = (kind, x, z, sc) => {
-    if (!VEG[kind] && !stage.kitReady()) return;
-    const key = (Math.min(VEG_REGIONS - 1, ((z + HALF) / VEG_RSIZE) | 0) * VEG_REGIONS + Math.min(VEG_REGIONS - 1, ((x + HALF) / VEG_RSIZE) | 0)) + '|meadow|' + kind;
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push(x, heightAt(x, z) - 0.04, z, sc, rng() * TAU, rng.range(0.94, 1.06));
-  };
-  for (const [kind, x, z, sc] of TREES) { add(kind, x, z, sc); addStaticCircle(x, z, 0.42 * sc, null, 'plant'); }
-  for (const [kind, x, z, n, r] of BEDS) for (let i = 0; i < n; i++) { const a = i * 2.4 + rng() * 0.8, d = r * Math.sqrt((i + 0.3) / n); add(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, rng.range(0.7, 1.05)); }
-  for (const run of HEDGES) for (let k = 0; k < run.length - 1; k++) {
-    const [ax, az] = run[k], [bx2, bz2] = run[k + 1], len = Math.hypot(bx2 - ax, bz2 - az), n = Math.max(2, Math.round(len / 0.85));
-    for (let i = 0; i <= n; i++) add('bush', lerp(ax, bx2, i / n) + rng.range(-0.08, 0.08), lerp(az, bz2, i / n) + rng.range(-0.08, 0.08), rng.range(0.76, 0.98));
-    addStaticBox((ax + bx2) / 2, (az + bz2) / 2, len + 0.8, 0.9, Math.atan2(az - bz2, bx2 - ax), 1.05);
-  }
-}
-
-// Keep the deterministic collision layout at boot, but do not allocate the
-// island's tree, grass and flower meshes until the player enters Dream Land.
-let islandPlants = null;
-export function prepareDream() {
-  if (!islandPlants) return;
-  const buckets = islandPlants;
-  islandPlants = null;
-  step('vegetation', () => buildVegetation(buckets));
-  applyVegQuality();
-  cullT = 0;
-}
-function buildVegetation(buckets) {
-  // The base ground pass has already run. Apply just the new tree shadows,
-  // including on WebGL restoration, without constructing another grass field.
-  const shade = [];
-  stage.plant(buckets, { biomeAt, heightAt, slopeAt, isReserved, roadDist, half: HALF, village: VILLAGE }, q => shade.push(q));
-  if (shade.length) stage.ground.splat(renderer, shade, []);
-  const geoSets = new Map();
-  const glowMats = new Map();
-  const group = new THREE.Group();
-  group.name = 'vegetation';
-  const rng = makeRng(991);
-  const pos = new THREE.Vector3(), scl = new THREE.Vector3(), nrm = { x: 0, y: 1, z: 0 };
-  for (const [key, arr] of buckets) {
-    const [, biome, kind] = key.split('|');
-    const def = VEG[kind], pal = BIOMES[biome].palette;
-    const gk = biome + '|' + kind;
-    let gs = geoSets.get(gk);
-    if (!gs) { gs = def.build(pal, biome); geoSets.set(gk, gs); }
-    const n = arr.length / 6;
-    // shuffle so a reduced instance count (quality) thins the field evenly
-    const order = new Int32Array(n);
-    for (let i = 0; i < n; i++) order[i] = i;
-    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
-    const mesh = new THREE.InstancedMesh(gs.geo, vegMaterial(kind, def), n);
-    for (let i = 0; i < n; i++) {
-      const o = order[i] * 6;
-      pos.set(arr[o], arr[o + 1], arr[o + 2]);
-      const sc = arr[o + 3];
-      _q1.setFromAxisAngle(_up, arr[o + 4]);
-      if (def.align) { // lie on the slope
-        const vi = vertIndex(arr[o], arr[o + 2]);
-        nrm.x = vnorm[vi * 3]; nrm.y = vnorm[vi * 3 + 1]; nrm.z = vnorm[vi * 3 + 2];
-        _q2.setFromUnitVectors(_up, _v1.set(nrm.x, nrm.y, nrm.z));
-        _q1.premultiply(_q2);
-      }
-      scl.set(sc, def.mat === 'tree' ? sc * (0.9 + 0.2 * ((i * 7) % 10) / 10) : sc, sc);
-      _m1.compose(pos, _q1, scl);
-      mesh.setMatrixAt(i, _m1);
-      const t = arr[o + 5];
-      mesh.setColorAt(i, _c1.setRGB(t, t * (0.98 + (t - 1) * 0.4), t));
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    mesh.castShadow = !!def.shadow;
-    mesh.receiveShadow = def.mat === 'flat';
-    mesh.matrixAutoUpdate = false;
-    mesh.userData.noOutline = true;
-    group.add(mesh);
-    const extras = [];
-    if (def.outline > 0) {
-      const ol = instancedOutline(mesh, def.outline);
-      if (def.sway) ol.material = swayOutlineMat(def.outline, def.sway[0], def.sway[1], def.sway[2], def.mat === 'bob');
-      ol.boundingSphere = mesh.boundingSphere; ol.matrixAutoUpdate = false;
-      group.add(ol); extras.push(ol);
-    }
-    if (gs.glow) {
-      let gm = glowMats.get(gk);
-      if (!gm) { gm = nightEmissive('#ffffff', pal.accent, 0.55, 1.1, { vertexColors: true, rim: 0 }); glowMats.set(gk, gm); }
-      const gl = new THREE.InstancedMesh(gs.glow, gm, n);
-      gl.instanceMatrix = mesh.instanceMatrix;
-      gl.boundingSphere = mesh.boundingSphere; gl.matrixAutoUpdate = false; gl.userData.noOutline = true;
-      group.add(gl); extras.push(gl);
-    }
-    const bs = mesh.boundingSphere;
-    vegMeshes.push({ mesh, extras, decor: !!def.decor, full: n, x: bs.center.x, y: bs.center.y, z: bs.center.z, r: bs.radius });
-  }
-  islandScenery.add(group);
-}
-
 function applyVegQuality() {
   const f = VEG_FACTOR[quality] || 1;
   for (const v of vegMeshes) {
@@ -2091,16 +1950,6 @@ function place(site, kit, x, y, z, yaw = 0) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (const l of kit.lights) addLamp(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c, l[3]);
   for (const f of kit.fires) addFlame(x + f[0] * c + f[2] * s, y + f[1], z - f[0] * s + f[2] * c, f[3], f[4]);
-}
-/** A village piece from the model kit when it is loaded, otherwise the simple one that make() builds. */
-function dress(site, type, x, y, z, yaw, data, make) {
-  const lights = stage.piece(type, x, y, z, yaw, data);
-  if (!lights) { const k = make && make(); if (k) place(site, k, x, y, z, yaw); return null; }
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  for (const l of lights) addLamp(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c, l[3], !!l[4]);
-  if (lights.step) { const [lx, lz, w, d] = lights.step; addStaticBox(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw, { y, h: 0.32 }); }
-  for (const t of lights.tops || []) { const [lx, lz, w, d, o] = t; addTop(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw, { y, ...o }); }   // roofs and platforms
-  return lights;
 }
 /** A thin square bar from point a to point b (ropes, wires). */
 function beam(c, th, ax, ay, az, bx2, by2, bz2) {
@@ -2289,20 +2138,6 @@ function signTexture(text, w, h) {
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
 const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
-function addSign(site, b, y) {
-  const at = SIGN_AT[b.kind]; if (!at) return;
-  const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
-  const p = toWorld(b.x, b.z, b.yaw, lx, front + out), x = p.x, z = p.z;
-  dress(site, arm ? 'sign' : 'board', x, y + ly, z, b.yaw, { w: wide, h: 0.62 }, () => { const k = newKit(); k.main.push(arm ? bx(WOOD_D, 0.07, 0.56, wide, 0, 0, wide / 2 + 0.16) : bx(WOOD_D, wide, 0.62, 0.08, 0, 0, 0)); return k; });
-  const mat = toonMat('#ffffff', { map: signTexture(b.sign, 512, Math.round(512 * h / (wide - 0.1))), ramp: 'terrain', rim: 0 }), geo = new THREE.PlaneGeometry(wide - 0.1, h);
-  for (const s of arm ? [1, -1] : [1]) {
-    const m = new THREE.Mesh(geo, mat), yaw = arm ? b.yaw + s * Math.PI / 2 : b.yaw, q = arm ? wide / 2 + 0.16 : 0;
-    m.position.set(x + Math.sin(b.yaw) * q + Math.sin(yaw) * 0.045, y + ly, z + Math.cos(b.yaw) * q + Math.cos(yaw) * 0.045); m.rotation.y = yaw;
-    m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); islandScenery.add(m);
-  }
-}
-
-/** Lantern post: leaning wooden pole with a curled arm and a hanging paper lantern. */
 function lampPostKit(tint = '#ffd27a', h = 3.3) {
   const k = newKit();
   k.main.push(cy(WOOD_D, 0.09, 0.13, h + 0.5, 6, 0, h / 2 - 0.25, 0, 0, 0, 0.04), cy(STONE_D, 0.24, 0.3, 0.4, 6, 0, 0.1, 0),
@@ -2317,111 +2152,6 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
 const SOLID = { bench: [2.0, 0.6], planter: 0.78, flowerbed: 1.36, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
 /** And how high it is where one can stand on it. */
 const TOPS = { bench: 0.5, planter: 0.5, flowerbed: 0.24, trough: 0.6, pots: 0.5, wood: 1.0, barrels: 0.95, garden: 0.25, wagon: 1.0, cart: 0.9, baskets: 0.5 };
-function buildLibrary(site) {
-  const { x, y, z, yaw, w, d, h, rise, eave } = LIBRARY;
-  const k = newKit(), front = d / 2, teal = '#23737a', cream = '#f4e4bc', gold = '#edbc59';
-  const bindings = [teal, '#bd5145', '#5967a4', '#d79b46', '#77904c', '#843f58'];
-  k.main.push(bx(cream, w, h + 0.5, d - 0.24, 0, h / 2 - 0.25, -0.12),
-    bx(STONE_D, w, 0.75, d, 0, -0.19), bx(WOOD_D, w, 0.18, d, 0, 3.18),
-    bx(WOOD_D, 1.48, 2.54, 0.22, 0, 1.21, front - 0.12));
-  roofPart(k, teal, cream, WOOD_D, w / 2, d / 2, h, rise, eave);
-  for (const side of [-1, 1]) {
-    k.main.push(bx(teal, 0.62, 2.28, 0.09, side * 0.32, 1.15, front),
-      sp(gold, 0.068, side * 0.12, 1.02, front + 0.09),
-      bx(WOOD_D, 0.16, h, d, side * 2.62, h / 2),
-      bx(WOOD_D, 1.56, 2.12, 0.12, side * 1.67, 1.43, front - 0.18));
-    // Open book above each display window, with a gold cover and cream pages.
-    for (const page of [-1, 1]) {
-      const px = side * 1.67 + page * 0.17;
-      k.main.push(bx(gold, 0.38, 0.27, 0.07, px, 2.78, front, 0, 0, page * 0.24),
-        bx(cream, 0.33, 0.23, 0.07, px, 2.82, front + 0.04, 0, 0, page * 0.24));
-    }
-    for (let row = 0; row <= 4; row++) {
-      const shelf = 0.42 + row * 0.51;
-      k.main.push(bx(WOOD, 1.62, 0.075, 0.32, side * 1.67, shelf, front - 0.06));
-      if (row === 4) break;
-      for (let i = 0; i < 9; i++) {
-        const n = i * 5 + row * 7 + side + 1, bh = 0.3 + (n % 4) * 0.04;
-        k.main.push(bx(bindings[n % bindings.length], 0.147, bh, 0.19,
-          side * 1.67 + (i - 4) * 0.16, shelf + 0.038 + bh / 2, front - 0.035));
-      }
-    }
-  }
-  place(site, k, x, y, z, yaw);
-  addSign(site, { ...LIBRARY, kind: 'library', sign: 'Library' }, y);
-  for (const [, , , hw, hd, , lo, top, kind, ridge, slope] of LIBRARY_ROWS) {
-    if (kind === 'wall') addStaticBox(x, z, hw * 2, hd * 2, yaw, { y, h: top - y });
-    else addTop(x, z, hw * 2, hd * 2, yaw, { y, lo: lo - y, h: top - y, ridge, rise: slope });
-  }
-  const plot = { x, z, hx: w / 2, hz: d / 2, ry: yaw };
-  stage.addClearing({ ...plot, r: 0.45 });
-  stage.addOccluder({ ...plot, r: 0.8, s: 0.6 });
-}
-
-function buildVillage() {
-  const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
-  for (const b of V.buildings) {
-    const y = heightAt(b.x, b.z); byId[b.id] = b;
-    if (b.kind === 'cafe') { raiseCafe({ put: (...a) => dress(site, ...a), wall: addStaticBox, round: addStaticCircle, top: addTop, sign: (c, h) => addSign(site, c, h), stage }); continue; }   // cafe/: open in front
-    let k = () => houseKit(b);   // builds the simple version
-    if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15, { h: 10.9, dome: 3.4 }); }
-    else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw, 3.47); }
-    else if (b.kind === 'stall') { k = () => stallKit(b.roof, b.wall, b.trim, b.w, b.d, b.h, false); addStaticBox(b.x, b.z, b.w, b.d * 0.8, b.yaw, 1.0, 'thing'); }
-    else if (b.kind === 'well') { k = () => wellKit(b); addStaticCircle(b.x, b.z, 1.45, 1.0, 'thing'); }
-    else if (b.kind === 'loomhouse') {       // open: only the posts and the low board wall at the back stand in the way
-      k = () => { const q = newKit(); for (const sx of [-1, 1]) for (const sz of [-1, 1]) q.main.push(bx(b.trim, 0.2, b.h, 0.2, sx * (b.w / 2 - 0.3), b.h / 2, sz * (b.d / 2 - 0.3))); roofPart(q, b.roof, b.trim, b.trim, b.w / 2 + 0.3, b.d / 2 + 0.3, b.h, 1.6, 0.3); return q; };
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = toWorld(b.x, b.z, b.yaw, sx * (b.w / 2 - 0.3), sz * (b.d / 2 - 0.3)); addStaticCircle(p.x, p.z, 0.24, b.h); }
-      const p = toWorld(b.x, b.z, b.yaw, 0, -b.d / 2 + 0.3); addStaticBox(p.x, p.z, b.w - 0.6, 0.3, b.yaw, 1.1);
-    } else addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw, stage.kitReady() ? 3 : b.h);
-    dress(site, b.kind, b.x, y, b.z, b.yaw, b, k);
-    if (b.sign) addSign(site, b, y);
-    stage.addOccluder(b.kind === 'tower' || b.kind === 'well' ? { x: b.x, z: b.z, r: b.w / 2 + 1.1, s: 0.6 } : { x: b.x, z: b.z, hx: b.w / 2 - 0.8, hz: b.d / 2 - 0.8, ry: b.yaw, r: 1.7, s: b.kind === 'loomhouse' ? 0.4 : 0.6 });
-  }
-  // walls and fences, corner to corner
-  const runs = (list, type, thick, make) => list.forEach((run, n) => { for (let i = 0; i < run.length - 1; i++) {
-    const [ax, az] = run[i], [bx2, bz2] = run[i + 1], len = Math.hypot(bx2 - ax, bz2 - az), x = (ax + bx2) / 2, z = (az + bz2) / 2, yaw = Math.atan2(az - bz2, bx2 - ax);
-    dress(site, type, x, heightAt(x, z), z, yaw, { len, i: n * 7 + i }, () => { const k = newKit(); k.main.push(make(len)); return k; });
-    addStaticBox(x, z, len + 0.1, thick, yaw, type === 'fence' ? 0.85 : 0.9); stage.addOccluder({ x, z, hx: len / 2, hz: 0.1, ry: yaw, r: 0.8, s: 0.5 });
-  } });
-  runs(WALLS, 'drywall', 0.56, (l) => bx(STONE, l, 0.9, 0.5, 0, 0.42, 0));
-  runs(FENCES, 'fence', 0.2, (l) => bx(WOOD, l, 0.12, 0.1, 0, 0.7, 0));
-  // lamp posts, strings of lanterns from house to house, gates
-  for (const [x, z, yaw] of POSTS) {
-    dress(site, 'post', x, heightAt(x, z), z, yaw, { h: 3.7 }, () => lampPostKit('#ffd27a', 3.3));
-    stage.addOccluder({ x, z, r: 0.9, s: 0.5 }); addStaticCircle(x, z, 0.22, 3.7, 'smooth');
-  }
-  STRINGS.forEach(([ax, az, ah, bx2, bz2, bh], i) => dress(site, 'garland', 0, gy + ah, 0, 0, { ax, az, bx: bx2, bz: bz2, i, dy: bh - ah }));
-  for (const g of GATES) {
-    dress(site, 'gate', g[0], heightAt(g[0], g[1]), g[1], g[2], {}, () => { const k = newKit(); for (const s of [-1, 1]) k.main.push(cy('#d9603f', 0.2, 0.26, 5.4, 7, s * 2.9, 2.2, 0)); k.main.push(bx('#d9603f', 7.4, 0.3, 0.4, 0, 4.9, 0)); return k; });
-    const c = Math.cos(g[2]), s = Math.sin(g[2]);
-    addStaticCircle(g[0] + 2.9 * c, g[1] - 2.9 * s, 0.38, 4.7); addStaticCircle(g[0] - 2.9 * c, g[1] + 2.9 * s, 0.38, 4.7);
-  }
-  // the things people left outside
-  THINGS.forEach(([type, spot, turn, data], i) => {
-    const b = typeof spot[0] === 'string' ? byId[spot[0]] : null, p = b ? toWorld(b.x, b.z, b.yaw, spot[1], spot[2]) : { x: spot[0], z: spot[1] }, x = p.x, z = p.z, yaw = turn + (b ? b.yaw : 0);
-    if (!dress(site, type, x, heightAt(x, z), z, yaw, { i, ...data })) return;
-    const q = SOLID[type];
-    if (type === 'wash') for (const s of [-1, 1]) addStaticCircle(x + s * data.len / 2 * Math.cos(yaw), z - s * data.len / 2 * Math.sin(yaw), 0.14, 2.2, 'smooth');
-    else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw, TOPS[type], 'thing'); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
-    else if (q) { addStaticCircle(x, z, q, TOPS[type], 'thing'); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
-  });
-  // The Open Secret, Vik's restaurant outside the west gate (vik/)
-  dress(site, 'vik', VIK.x, heightAt(VIK.x, VIK.z), VIK.z, VIK.yaw, {}); addSign(site, { ...VIK, kind: 'vik', sign: VIK.name }, heightAt(VIK.x, VIK.z));
-  for (const [lx, lz, w, d, h, kind] of VIK_SOLIDS) { const [x, z] = vikAt(lx, lz); if (d === null) addStaticCircle(x, z, w, h, kind); else addStaticBox(x, z, w, d, VIK.yaw, h, kind); }
-  stage.addClearing({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.3, hz: VIK.d / 2 - 0.3, ry: VIK.yaw, r: 0.8 }); stage.addOccluder({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.4, hz: VIK.d / 2 - 0.4, ry: VIK.yaw, r: 1.2, s: 0.35 });
-  buildLibrary(site);
-  raiseChapel({ put: (...a) => dress(site, ...a), wall: addStaticBox, top: addTop, stage });   // chapel/: the church outside the north gate
-  finishSite(site);
-  stage.finishVillage(V.x, V.z, V.radius);
-  // flagstones on the lanes and squares, and no lawn through them
-  const edge = (x, z) => laneInside(x, z) + (valueNoise2(x * 0.55, z * 0.55, 33) - 0.5) * 1.1;
-  stage.pave({ heightAt, inside: edge, box: [-54, 246, 30, 356] });
-  for (const g of V.greens) stage.addClearing({ x: g.x, z: g.z, r: g.r + 0.4 });
-  for (const l of V.lanes) for (let i = 0; i < l.pts.length - 1; i++) {
-    const a = l.pts[i], b = l.pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    stage.addClearing({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, hx: len / 2, hz: l.w - 0.9, ry: Math.atan2(a[1] - b[1], b[0] - a[0]), r: 1.2 });
-  }
-}
 /** A place to stand near (x, z): the spot itself when nothing is in the way, else the nearest free one. A save can be older than the house on it. */
 export function freeSpot(x, z, r = 0.5) {
   const o = { x, z, hit: false }; resolveCircle(x, z, r, o);
@@ -2723,7 +2453,6 @@ function buildPeddlerStall(s) {
   k.main.push(bx(WOOD, 1.0, 0.9, 1.0, -3.5, 0.45, 0.6, 0, 0.3, 0), cy(WOOD, 0.42, 0.38, 0.95, 8, -3.4, 0.47, -0.7), bx('#c18bff', 1.6, 0.06, 2.2, 3.9, 0.04, 0.8), sp('#ffd84a', 0.2, 3.6, 0.2, 0.5, 1, 0.8, 1, 0), sp('#7fd8ff', 0.16, 4.2, 0.17, 1.1, 1, 0.8, 1, 0));
   place(site, k, s.x, y, s.z, s.yaw);
   const p = toWorld(s.x, s.z, s.yaw, -4.6, 3.2);
-  if (keepClear(p.x, p.z, 1.2)) addSign(site, "Gen's Emporium", p.x, p.z, s.yaw + 0.3, 2.7);
   finishSite(site, 0.04);
   addStaticBox(s.x, s.z, 5.2, 2.9, s.yaw, 1.0, 'thing');
 }
@@ -3768,29 +3497,8 @@ export function init(ctx) {
   beadMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   glowVC = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 
-  step('roads', buildRoads);
-  step('terrain colours', buildTerrainColors);
-  step('terrain meshes', buildTerrainMeshes);
-  // getMapCanvas paints Dream Land the first time its map is shown.
-  step('keep list', buildKeepList);
   step('sky', buildSky);
-  step('water', () => stage.makeWater(C.SEA_LEVEL));
   step('weather particles', buildWeatherParticles);
-  step('village', buildVillage);
-  step('temple', buildTemple);
-  step('structures', buildStructures);
-  step('camps', buildCamps);
-  step('updrafts', buildUpdrafts);
-  step('glows', buildGlows);
-  step('vegetation layout', () => { islandPlants = scatterVegetation(); });
-  step('ground contact and lawn', () => {
-    for (const s of SHRINES) stage.addClearing({ x: s.x, z: s.z, r: 3.3 });
-    for (const y of YARDS) stage.addClearing({ x: y.x, z: y.z, hx: YARD[0], hz: YARD[1], ry: y.yaw, r: 0.8 });
-    for (const w of WAYPOINTS) { stage.addClearing({ x: w.x, z: w.z, r: 1.5 }); stage.addOccluder({ x: w.x, z: w.z, r: 1.6, s: 0.5 }); }
-    for (const c of CHESTS) stage.addOccluder({ x: c.x, z: c.z, r: 1.5, s: 0.5 });
-    for (const b of VILLAGE.buildings) stage.addClearing({ x: b.x, z: b.z, hx: b.w / 2 - 0.9, hz: b.d / 2 - 0.9, ry: b.yaw, r: b.kind === 'loomhouse' ? 2 : 0.9 });
-    stage.finishGround();
-  });
   step('colliders', finalizeColliders);
   setQuality(quality);
 

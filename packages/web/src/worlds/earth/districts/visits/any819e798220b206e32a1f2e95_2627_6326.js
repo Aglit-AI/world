@@ -44,11 +44,18 @@ export function apply(data,frame,key,i,j){
         return s>-.1&&s<e.L+.1&&Math.abs(d)<.16&&(e!==face||Math.abs(s-door)>.72)
       })
     }
-    function draw(B,{box,tri,ground,T}){
+    function draw(B,{box,tri,ground,T,glassSheet}){
       const base=B.base,roof=B.eave-.46,trim='#f8f1dd',iron='#474e50',brick='#a95039'
+      const rows=tall?4:2,step=(height-.68)/rows
       const contour=ring.map(([x,z])=>new T.Vector2(x,z))
       for(const f of T.ShapeUtils.triangulateShape(contour,[])){
         const [a,b,c]=f.map(k=>[ring[k][0],roof,ring[k][1]])
+        for(let level=0;level<=rows;level++){
+          const y=level===rows?roof-.12:base+step*level
+          const slab=h=>f.map(k=>[ring[k][0],h,ring[k][1]])
+          tri(...slab(y),level?'#b49b80':'#a89379',true)
+          tri(...slab(y-.13),'#e8dfcf',true)
+        }
         tri(a,b,c,tall?'#c8c7c2':garden?'#d3d5d1':'#d4ccb7',true)
       }
       for(const e of edges){
@@ -58,17 +65,18 @@ export function apply(data,frame,key,i,j){
           box(x,y+r/2,z,w,r,t,Math.atan2(-b,a),c)
         }
         const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.32
+        const cuts=[]
         if(front){
-          for(const [l,r] of [[0,door-.75],[door+.75,L]])put((l+r)/2,0,low,r-l,B.eave-low,.22,paint)
-          put(door,0,base+2.42,1.51,B.eave-base-2.42,.22,paint)
+          cuts.push([door-.75,door+.75,low,base+2.42])
           for(const k of [-1,1])put(door+k*.73,-.25,low,.09,base+2.42-low,.62,iron)
           put(door,-.31,base+2.34,1.5,.1,.8,trim)
           put(door-.65,-.66,base,.075,2.3,1.08,'#674535')
-        }else put(m,0,low,L+.03,B.eave-low,.22,paint)
+        }
         put(m,0,B.eave-.09,L+.08,.1,.34,trim)
-        put(m,.12,low,L,base+.32-low,.06,garden?brick:'#918e83')
-        if(L<1.95)continue
-        const rows=tall?4:2,count=front?(garden?2:tall?4:6):Math.max(1,Math.floor(L/3.3))
+        for(const [u,v] of front?[[0,door-.75],[door+.75,L]]:[[0,L]])
+          put((u+v)/2,.12,low,v-u,base+.32-low,.06,garden?brick:'#918e83')
+        if(L<1.95){put(m,0,low,L,B.eave-low,.22,paint);continue}
+        const count=front?(garden?2:tall?4:6):Math.max(1,Math.floor(L/3.3))
         for(let r=0;r<rows;r++){
           const y=base+.86+r*(height-.68)/rows
           if(tall&&!front&&L>8)continue
@@ -83,19 +91,43 @@ export function apply(data,frame,key,i,j){
               for(let q=0;q<6;q++)put(s,.2,base+q*.39,bay-.17,.36,.08,trim)
               continue
             }
-            put(s,.13,y-.09,w+.16,1.65,.08,trim)
-            put(s,.19,y,w,1.46,.055,(r+k)%2?'#53656a':'#758889')
-            put(s,.23,y+.77,w,.055,.04,trim)
-            for(const t of (garden&&k?[-.17,.17]:[0]))put(s+w*t,.24,y,.053,1.46,.04,trim)
-            put(s,.2,y-.12,w+.25,.11,.32,trim)
+            const left=s-w/2,right=s+w/2,head=y+1.46
+            cuts.push([left,right,y,head])
+            const sillPoint=u=>{const [x,z]=at(u,-.035);return [x,y,z]}
+            glassSheet(sillPoint(left),sillPoint(right),head-y)
+            for(const jamb of [left,right])put(jamb,.025,y-.04,.07,1.54,.19,trim)
+            put(s,.025,head-.03,w,.07,.19,trim)
+            put(s,.01,y+.77,w,.045,.09,trim)
+            for(const t of (front&&garden&&k?[-.17,.17]:[0]))put(s+w*t,.01,y,.045,1.46,.09,trim)
+            put(s,.085,y-.09,w+.16,.1,.32,trim)
           }
           if(tall&&front&&r){
             const deck=y-.8
             put(m,.62,deck,4.6,.12,1.22,'#baa688')
             for(let k=-10;k<=10;k++)put(m+k*.22,1.2,deck,.034,1,.035,trim)
             put(m,1.2,deck+1,4.65,.06,.06,trim)
-            if(r<3)for(let k=0;k<16;k++)put(m-1.65+k*.22,.7,deck+k*.203,.24,.055,.78,trim)
+            if(r<3)for(let k=0;k<16;k++){
+              const u=m-1.65+k*.22,h=deck+k*step/16
+              put(u,.7,h,.24,.055,.78,trim)
+              for(const d of [.33,1.07])put(u,d,h-.17,.23,.21,.045,'#aa967b')
+              put(u,1.07,h,.036,.88,.036,trim)
+              put(u,1.07,h+.85,.24,.055,.06,trim)
+            }
           }
+        }
+        // Split at every jamb. Each strip ends at the sill and resumes at the head.
+        const spans=[...new Set([0,L,...cuts.flatMap(c=>c.slice(0,2))])].sort((u,v)=>u-v)
+        for(let k=1;k<spans.length;k++){
+          const u=spans[k-1],v=spans[k],s=(u+v)/2
+          if(v-u<.00001)continue
+          let bottom=low
+          const fill=top=>{if(top>bottom+.00001)put(s,0,bottom,v-u,top-bottom,.22,paint)}
+          for(const [l,r,sill,head] of cuts){
+            if(s<=l||s>=r)continue
+            fill(sill)
+            bottom=head
+          }
+          fill(B.eave)
         }
         if(!front)continue
         if(garden){

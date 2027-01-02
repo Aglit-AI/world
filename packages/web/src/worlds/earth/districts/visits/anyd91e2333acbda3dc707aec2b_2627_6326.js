@@ -48,11 +48,14 @@ export function apply(data,frame,key,i,j){
         return s>-.1&&s<L+.1&&Math.abs((x-u)*b-(z-v)*a)<.14&&(gate===null||Math.abs(s-gate)>.94)
       })
     }
-    function draw(B,{box,tri,ground,T}){
+    function draw(B,{box,tri,ground,T,glassSheet}){
       const top=B.eave-1.18,wall=west?'#cfbda4':'#dca46e',trim='#354f43',tile='#914e38'
       const vertex=([x,z],y)=>[x,y,z]
       const faces=T.ShapeUtils.triangulateShape(corners.map(([x,z])=>new T.Vector2(x,z)),[])
       for(const face of faces)tri(...face.map(k=>vertex(corners[k],top)),tile,true)
+      // Inferred floor heights. Keep both rooms hollow.
+      for(const face of faces)for(const y of [B.base,top-3.12,top-3,top-.05])
+        tri(...face.map(k=>vertex(corners[k],y)),y===B.base||y===top-3?'#916e51':'#dbcdb9',true)
       // Long ridges and shorter intersecting wings, in survey coordinates.
       function ridge(x,z,X,Z,width,rise){
         const len=Math.hypot(X-x,Z-z),a=(X-x)/len,b=(Z-z)/len
@@ -68,9 +71,9 @@ export function apply(data,frame,key,i,j){
         }
       }
       if(west){
-        ridge(-7.6,3.8,-6.4,19.4,2.75,1.16)
-        ridge(-2.7,7.4,-1.9,18.6,2.12,.92)
-        ridge(-11.7,8.3,-4.8,7.9,4.35,1.02)
+        ridge(-7.6,3.8,-6.4,19.4,2.75,.74)
+        ridge(-2.7,7.4,-1.9,18.6,2.12,.65)
+        ridge(-11.7,8.3,-4.8,7.9,4.35,.72)
       }else{
         ridge(2.2,12,14.8,7.2,3.42,1.17)
         ridge(5.6,5.7,13.4,2.8,1.85,.72)
@@ -84,20 +87,56 @@ export function apply(data,frame,key,i,j){
         const low=Math.min(B.base,ground(...at(0,0)),ground(...at(L,0)))-.4
         put(L/2,0,top-.17,L+.16,.18,.52,'#58372b')
         for(let s=.23;s<L;s+=.58)put(s,.19,top-.29,.1,.13,.47,trim)
+        function light(s,y,w,h){
+          const r=w/2
+          glassSheet(vertex(at(s-r,-.025),y),vertex(at(s+r,-.025),y),h)
+          for(const sign of [-1,1]){
+            put(s+sign*(r-.032),0,y,.064,h,.14,trim)
+            put(s,0,y+(sign>0?h-.065:0),w,.065,.14,trim)
+          }
+          put(s,.09,y-.075,w+.16,.09,.29,'#e6d4b5')
+          if(w<.7)return
+          for(const f of (west?[-.25,0,.25]:[0]))put(s+w*f,.018,y,.04,h,.055,trim)
+          if(west)for(const f of [.46,.91])put(s,.018,y+f,w,.04,.055,trim)
+          else for(const sign of [-1,1])for(let j=0;j<4;j++)
+            put(s+sign*(r-.09-j*.045),-.21-.028*(j%2),y+.04,.05,h-.08,.045,'#c4bfae')
+        }
         function bay(start,end){
           const w=end-start
-          put((start+end)/2,0,low,w+.035,top-low,.19,wall)
-          if(w<1.92)return
-          const count=Math.max(1,Math.round(w/3.1))
+          if(w<1.92)return put((start+end)/2,0,low,w+.035,top-low,.19,wall)
+          const count=Math.max(1,Math.round(w/3.1)),span=w/count
+          const width=Math.min(span-.72,west?1.38:1.66),pier=(span-width)/2
           for(let k=0;k<count;k++){
-            const s=start+w*(k+.5)/count
-            for(const level of [1.98,4.84]){
-              const y=top-level,W=Math.min(w/count-.72,west?1.38:1.66)
-              put(s,.114,y,W,1.37,.06,trim)
-              put(s,.152,y+.07,W-.14,1.23,.035,'#46545a')
-              put(s,.17,y-.09,W+.2,.11,.26,'#e6d4b5')
-              for(const f of (west?[-.25,0,.25]:[0]))put(s+W*f,.19,y,.045,1.36,.05,trim)
-              if(west)for(const f of [.46,.91])put(s,.19,y+f,W,.04,.05,trim)
+            const s=start+span*(k+.5)
+            for(const sign of [-1,1])put(s+sign*(width+pier)/2,0,low,pier,top-low,.19,wall)
+            let bottom=low
+            for(const y of [top-4.84,top-1.98]){
+              put(s,0,bottom,width,y-bottom,.19,wall)
+              light(s,y,width,1.37)
+              bottom=y+1.37
+            }
+            put(s,0,bottom,width,top-bottom,.19,wall)
+          }
+        }
+        // Narrow beds follow the uphill footway. Rosettes and clustered low
+        // shrubs leave both porches clear. Plant species and spacing inferred.
+        if(gate!==null||(west&&[8,9,13].includes(n))){
+          for(let i=0;i<Math.floor(L/.48);i++){
+            const s=.24+i*.48
+            if(gate!==null&&Math.abs(s-gate)<1.59)continue
+            const d=.62+.13*Math.sin(i*3.8),[x,z]=at(s,d),y=ground(x,z)
+            put(s,.63,y-.19,.5,.25,1.02,'#634734')
+            put(s,1.12,ground(...at(s,1.12))-.11,.49,.19,.13,'#a08d72')
+            const size=.44+.27*Math.sin(i*4.3+n)**2
+            for(let j=0;j<21;j++){
+              const angle=j*2.4+i,c=Math.cos(angle),sn=Math.sin(angle)
+              const reach=size*(.3+.55*(j%5)/4),height=size*(1.35-.18*(j%5))
+              const tip=[x+c*reach,y+height,z+sn*reach]
+              const mid=[x+c*reach*.4,y+height*.78,z+sn*reach*.4]
+              const w=i%3===1?.052:.14
+              const left=[mid[0]-sn*w,mid[1],mid[2]+c*w],right=[mid[0]+sn*w,mid[1],mid[2]-c*w]
+              tri([x,y,z],left,right,'#36512b',true)
+              tri(left,tip,right,['#697c38','#44632e','#809251','#546c32'][j%4],true)
             }
           }
         }
@@ -114,25 +153,20 @@ export function apply(data,frame,key,i,j){
         }
         for(let k=0;k<20;k++){
           const t=(k+.5)/10-1,y=floor+2.05+.45*Math.sqrt(1-t*t)
-          put(gate+t,0,y,.102,top-y,.22,wall)
+          put(gate+t,0,y,.102,top-1.98-y,.22,wall)
+          put(gate+t,-.43,y,.103,.16,.83,'#674333')
         }
         for(const side of [-1,1]){
           put(gate+side,-.42,low,.15,floor+2.1-low,.86,wall)
           put(gate+side*.81,-.8,floor,.32,2.1,.11,'#593323')
+          put(gate+side*.81,-.734,floor+.22,.22,1.6,.035,'#78472c')
+          put(gate+side*.72,-.69,floor+1,.06,.14,.05,'#dfaf60')
           put(gate+side*1.18,1,grade-.2,.22,.68,2.12,wall)
         }
         for(let k=0;k<6;k++)put(gate,1.85-k*.34,grade-.38,2.08,.38+(floor-grade)*(k+1)/6,.35,'#b77556')
-        put(gate,.12,top-1.98,.52,1.26,.09,trim)
-        put(gate,.18,top-1.91,.42,1.12,.04,'#53575c')
-        for(let s=.44;s<L;s+=.54){
-          if(Math.abs(s-gate)<1.5)continue
-          const [x,z]=at(s,.61),y=ground(x,z)
-          put(s,.61,y-.09,.56,.12,.91,'#6c513e')
-          for(let k=0;k<12;k++){
-            const r=k*2.4,H=.29+.31*Math.sin(k+2)**2
-            tri([x-.07,y,z],[x+.07,y,z+.09],[x+.43*Math.cos(r),y+H,z+.42*Math.sin(r)],k%2?'#647941':'#405d36',true)
-          }
-        }
+        for(const sign of [-1,1])put(gate+sign*.63,0,top-1.98,.74,1.98,.22,wall)
+        put(gate,0,top-.72,.52,.72,.22,wall)
+        light(gate,top-1.98,.52,1.26)
       })
     }
     replaceDefault(cell,h,{id:west?'maybeck463281477':'buena827135763',height:west?8.5:7.9,draw,blockedAt})

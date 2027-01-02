@@ -132,13 +132,24 @@ export function apply(data,frame,key,i,j){
      tri([x,v+r*1.17,z],a,b,color,true);tri([x,v-.06,z],b,a,'#395030',true)
     }
    }
-   const path=k===2?W+1.22:door
+   const path=k===2?W+1.22:k===1?-.81:door
+   // Hill Court rises eastward. Keep the treads level across the slope,
+   // sink the cheek faces into grade and connect the timber rails at each post.
+   const stepTop=q=>pos(path,.22+.43*q)[1]+.055+(k===1?(8-q)*.095:0)
    for(let q=0;q<9;q++){
-    const d=.22+.43*q
-    box(...pos(path,d,-.055),1.24,.19,.45,yaw,k===1?'#b09682':'#bcb8aa')
-    if(k===1)for(const side of [-.71,.71]){
-     if(!(q%2))box(...pos(path+side,d,.45),.095,.97,.095,yaw,'#884c36')
-     box(...pos(path+side,d,.91),.115,.105,.47,yaw,'#713e2f')
+    const d=.22+.43*q,top=stepTop(q),[x,z]=F.at(path,d)
+    const low=Math.min(pos(path-.62,d)[1],pos(path+.62,d)[1],top)-.16
+    box(x,(top+low)/2,z,1.24,top-low,.43,yaw,k===1?'#95543f':'#bcb8aa')
+    if(k!==1)continue
+    box(x,top+.021,z,1.28,.052,.452,yaw,'#c4b9a5')
+    for(const side of [-.71,.71]){
+     const s=path+side,[u,v]=F.at(s,d),foot=ground(u,v)-.09
+     if(!(q%2))box(u,(foot+top+.93)/2,v,.098,top+.93-foot,.098,yaw,'#944937')
+     if(q===8)continue
+     const end=stepTop(q+1)
+     const corner=(a,b,c)=>point(s+a,d+b*.43,(b?end:top)+c-B)
+     for(const a of [-.056,.056])face(corner(a,0,.87),corner(a,1,.87),corner(a,1,.98),corner(a,0,.98),'#763d2d')
+     face(corner(-.056,0,.98),corner(.056,0,.98),corner(.056,1,.98),corner(-.056,1,.98),'#aa7150')
     }
    }
    const s=k===2?W+2.65:k===1?W*.27:-.56

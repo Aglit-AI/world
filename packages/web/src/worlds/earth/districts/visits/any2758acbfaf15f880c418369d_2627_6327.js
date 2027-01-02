@@ -43,17 +43,56 @@ export function apply(data,frame,key,i,j){
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {band,p}=face(sides[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
-   sides.forEach((side,k)=>{
-    const {band:B}=face(side),L=side.l;
-    function panel(a,c,top=t){
-     if(c<=a)return;
-     B((a+c)/2,(top+y-.8)/2,-.09,c-a,top-y+.8,.18,wall);
-     if(!apt)for(let v=y+.2;v<top;v+=.19)B((a+c)/2,v,.004,c-a,.018,.018,'#b4a999');
+   const {glassSheet}=kit;
+   // Use the surveyed footprint for both faces of the floor and ceiling.
+   for(const level of [y,y+3.12,t-.03]){
+    const corners=r.map(([x,z])=>[x,level,z]);
+    for(const [a,c,d] of [[0,1,2],[0,2,3]]){
+     tri(corners[a],corners[c],corners[d],'#aa9278');
+     tri(corners[d],corners[c],corners[a],'#d5cdbc');
     }
-    if(k)panel(0,L);
-    else{
-     panel(0,entry-gap);panel(entry+gap,L);
-     B(entry,(t+y+2.48)/2,-.09,2*gap,t-y-2.48,.18,wall);
+   }
+   sides.forEach((side,k)=>{
+    const {band:B,p:P}=face(side),L=side.l;
+    const count=k?Math.max(2,Math.round(L/4)):3,bay=L/count;
+    function panel(a,c,low,high){
+     if(c<=a||high<=low)return;
+     B((a+c)/2,(low+high)/2,-.09,c-a,high-low,.18,wall);
+     if(!apt)for(let v=y+.2;v<high-.01;v+=.19)
+      if(v>low+.01)B((a+c)/2,v,.004,c-a,.018,.018,'#b4a999');
+    }
+    for(let floor=0;floor<2;floor++){
+     const low=floor?y+3.12:y-.8,high=floor?t:y+3.12;
+     let cursor=0;
+     for(let n=0;n<count;n++){
+      const u=(n+.5)*bay;
+      if(!floor&&!k&&Math.abs(u-entry)<gap+1){
+       panel(cursor,entry-gap,low,high);
+       panel(entry-gap,entry+gap,y+2.48,high);
+       cursor=entry+gap;
+       continue;
+      }
+      const wide=apt&&!k,w=wide?bay-.44:1.16,H=wide?2.15:1.55;
+      const v=y+(floor?4.78:1.54),a=u-w/2,c=u+w/2,sill=v-H/2,head=v+H/2;
+      panel(cursor,a,low,high);
+      panel(a,c,low,sill);
+      panel(a,c,head,high);
+      cursor=c;
+      const frame=wide?edge:trim;
+      for(const x of [a,c])B(x,v,-.055,.075,H+.08,.16,frame);
+      for(const h of [sill,head])B(u,h,-.055,w,.08,.16,frame);
+      glassSheet(P(a,sill,-.09),P(c,sill,-.09),H);
+      B(u,sill,.04,w+.15,.075,.24,frame);
+      if(wide){
+       for(const dir of [-1,1])B(u+dir*w/6,v,-.04,.06,H,.08,'#584643');
+       // Spaced vertical blinds behind the upper glazing, visible from Telegraph.
+       if(floor)for(let m=1;m<24;m++)
+        B(a+m*w/24,v,-.32,.047,H-.08,.065,'#c1b69f');
+      }else B(u,v+.12,-.05,w,.05,.07,trim);
+     }
+     panel(cursor,L,low,high);
+    }
+    if(!k){
      for(const s of [-1,1]){
       B(entry+s*gap,y+1.15,-.56,.12,2.65,1.13,edge);
       B(entry+s*(gap-.2),y+1.12,-1.12,.31,2.24,.09,'#604937');
@@ -63,18 +102,6 @@ export function apply(data,frame,key,i,j){
     }
     B(L/2,t-.15,0,L+.16,.31,.25,edge);
     if(!apt)B(L/2,t-.34,.08,L+.14,.13,.23,trim);
-    const count=k?Math.max(2,Math.round(L/4)):3;
-    const bay=L/count;
-    for(let n=0;n<count;n++)for(let floor=0;floor<2;floor++){
-     const u=(n+.5)*bay;
-     if(!floor&&!k&&Math.abs(u-entry)<gap+1)continue;
-     const v=y+(floor?4.78:1.54),wide=apt&&!k,w=wide?bay-.38:1.16,H=wide?2.15:1.55;
-     B(u,v,.05,w+.17,H+.18,.12,wide?edge:trim);
-     B(u,v,.13,w,H,.06,wide?'#747371':'#41494b');
-     B(u,v-H/2,.19,w+.26,.105,.31,trim);
-     B(u,v+.12,.19,w,.055,.06,trim);
-     if(wide)for(let m=1;m<24;m++)B(u-w/2+m*w/24,v,.18,m%8?.025:.085,H,.055,m%8?'#a79f8c':'#584643');
-    }
     if(!k&&apt){
      for(let n=0;n<=3;n++)B(n*bay,y+3.38,.16,.22,6.8,.32,edge);
      for(const v of [3.18,6.33]){

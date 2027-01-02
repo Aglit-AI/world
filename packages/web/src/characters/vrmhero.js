@@ -18,7 +18,7 @@ import { compactGraphics } from '../rendering/quality/index.js';
 import { kitOf } from '../worlds/dwamptopia/equipment/arms.js';
 import { lentClips, ownType } from '../worlds/dwamptopia/equipment/armposes.js';
 import { lightFigure } from './look/herolight.js';
-import { humanRig, BONES, PARENT } from './human.js';
+import { humanRig, BONES, PARENT, prepareFabric } from './human.js';
 import { file } from './line/files.js';
 import { ask } from './line/line.js';
 import { giveStand, useMaker } from './line/stand.js';
@@ -62,6 +62,7 @@ const CLIP_ATTACKS = {
   focus: {},
 };
 const LOOPS = { talk: 'talk' };                                 // looping anims played straight from a clip
+const strideClip = name => name==='walk'||name==='run'||name==='sprint';
 const CALM = { idle: 1, talk: 1 };
 const PLANTED = { idle: 1, talk: 1, hit: 1, land: 1, wave: 1, walk: 1, run: 1, sprint: 1, death: 1, dash: 1 };
 
@@ -107,7 +108,7 @@ function moves() {
   return _moves;
 }
 /** Start downloading a hero's files early (no parsing). */
-export function preload(heroId) { const s = SETUP[heroId]; if (s) moves().catch(() => {}); }
+export function preload(heroId) { const s = SETUP[heroId]; if (s) { moves().catch(() => {}); prepareFabric(); } }
 export function getSkin(heroId) { return _skins.get(heroId) || null; }
 export function whenSkinned(heroId) { const s = _skins.get(heroId); if (s) return Promise.resolve(s); return new Promise((res) => { const l = _waiting.get(heroId) || []; l.push(res); _waiting.set(heroId, l); }); }
 export function registerCostume(fn, native=false) {
@@ -388,9 +389,9 @@ function updateSkin(sk, dt, move01) {
   if (sk.seq !== h.animSeq) {
     const was = sk.anim, atk = sk.wasAtk;
     sk.seq = h.animSeq; sk.anim = h.anim; sk.wasAtk = !!h.atk; sk.t = 0;
-    // Both clips already blend on the live stride clock. Preserve any
-    // entry blend in progress instead of freezing a step on Shift changes.
-    const changingPace = (was === 'run' && h.anim === 'sprint') || (was === 'sprint' && h.anim === 'run');
+    // The gait sampler already crossfades all three clips on one clock.
+    // A stick hovering near the walk/run threshold must not freeze a pose.
+    const changingPace = strideClip(was) && strideClip(h.anim);
     if (!changingPace) {
       copyPose(sk.from, CALM[was] && (CALM[h.anim] || h.turnSteps) ? sk.plain : sk.out); sk.bt = 0;                      // what is laid on top (glances, gestures) goes on by itself: blending from it would count it twice
       sk.bd = h.blendT === h.blendDur ? 0 : h.atk ? (atk ? 0.09 : 0.07) : h.anim === 'idle' ? (atk ? 0.34 : 0.24) : h.anim === 'fall' ? 0.28 : h.anim === 'hit' ? 0.05 : atk ? 0.2 : Math.max(0.1, h.blendDur);

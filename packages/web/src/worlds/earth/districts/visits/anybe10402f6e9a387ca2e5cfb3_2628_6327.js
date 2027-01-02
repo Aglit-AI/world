@@ -39,7 +39,7 @@ export function apply(data,frame,key,i,j){
    })
   }
   function draw(b,kit){
-   const {ground,tri,box}=kit,top=b.eave
+   const {ground,tri,box,glassSheet,T}=kit,top=b.eave
    const wall=south?'#c6c7c1':'#705444',trim=south?'#344b43':'#493226',roof=south?'#88715d':'#5e5750'
    const peak=top+(south?3.25:2.2),mid=z+w/2
    const ridge=X=>[X,peak,mid]
@@ -54,6 +54,16 @@ export function apply(data,frame,key,i,j){
      face(p,q,ridge(X),wall);face(q,p,ridge(X),wall)
     }
    }
+   // Clip floor and ceiling to the surveyed perimeter, including the bay.
+   const faces=T.ShapeUtils.triangulateShape(r.map(([X,Z])=>new T.Vector2(X,Z)),[])
+   const floor=ground(front.a+front.u*door,front.b+front.v*door)+(south?1.02:.34)
+   for(const y of [floor,...(south?[b.base+3.76,b.base+6.69]:[]),top]){
+    for(const indices of faces){
+     const [A,B,C]=indices.map(i=>[r[i][0],y,r[i][1]])
+     tri(A,C,B,'#94745a')
+     tri(B,C,A,'#e1d7c8')
+    }
+   }
    for(const e of edges){
     const {a,b:B,u,v,L}=e,{band,p}=surface(a,B,u,v,kit)
     const grade=t=>ground(a+u*t,B+v*t),low=Math.min(b.base,grade(0),grade(L))-.42
@@ -64,8 +74,6 @@ export function apply(data,frame,key,i,j){
      for(let Y=end-.23;Y>y;Y-=south?.31:.22)band((s+f)/2,Y,.008,f-s,.022,.022,south?'#aaaead':'#513c32')
     }
     if(entry){
-     panel(0,door-half,low,top);panel(door+half,L,low,top)
-     panel(door-half,door+half,low,sill);panel(door-half,door+half,sill+2.35,top)
      for(const k of [-1,1]){
       band(door+k*.81,sill+1.18,-.14,.13,2.4,.54,trim)
       band(door+k*1.12,sill+1.27,1.22,.16,2.54,.16,trim)
@@ -78,8 +86,11 @@ export function apply(data,frame,key,i,j){
      }
      // Recessed jambs and an inward-open leaf, clear of the passage.
      for(const k of [-1,1])band(door+k*.78,sill+1.16,-.56,.08,2.32,1.14,'#49392f')
-     band(door-.7,sill+1.13,-.76,.075,2.26,1.26,'#754832')
-     band(door-.65,sill+1.58,-.76,.035,.93,.89,'#455a62')
+     const leaf=(y,d,h,w)=>band(door-.7,sill+y,d,.075,h,w,'#754832')
+     leaf(.56,-.76,1.12,1.26)
+     leaf(2.15,-.76,.22,1.26)
+     for(const k of [-1,1])leaf(1.58,-.76+k*.535,.92,.19)
+     glassSheet(p(door-.7,sill+1.12,-1.2),p(door-.7,sill+1.12,-.32),.92)
      band(door,sill+2.47,.7,2.66,.18,1.5,trim)
      const stone='#a29c91',steps=south?6:2
      band(door,sill-.15,.48,2.4,.3,1.45,stone)
@@ -91,17 +102,37 @@ export function apply(data,frame,key,i,j){
       const d=1.36+steps*.29+n*.5,[X,,Z]=p(door,0,d)
       band(door,ground(X,Z)+.015,d,2.08,.06,.51,stone)
      }
-    }else panel(0,L,low,top)
+    }
+    const cuts=entry?[[door-half,door+half,sill,sill+2.35]]:[]
     band(L/2,top-.09,0,L+.07,.18,.34,trim)
     const count=entry?3:L<1.1?0:Math.max(1,Math.floor(L/3))
     for(let n=0;n<count;n++)for(let level=0;level<(south?3:1);level++){
      const t=entry&&south?[.19,.39,.82][n]*L:(n+.5)*L/count,Y=b.base+(south?2.25:1.85)+level*2.93
      if(entry&&((!level&&Math.abs(t-door)<1.65)||(south&&Math.abs(t-L*.55)<1.55)))continue
      const W=entry&&south?(n===1?1.42:1.8):Math.min(L/count*.66,entry?1.85:1.42)
-     band(t,Y,.045,W,1.42,.11,trim)
-     band(t,Y,.11,W-.14,1.26,.04,'#526373')
-     band(t,Y,.15,.055,1.28,.05,wall);band(t,Y+.15,.15,W,.05,.05,wall)
-     band(t,Y-.73,.14,W+.16,.1,.23,wall)
+     const left=t-W/2,right=t+W/2,bottom=Y-.71,head=Y+.71
+     if(left<.08||right>L-.08||bottom<low||head>top-.19||
+        cuts.some(([a,c,d,f])=>left<c+.08&&right>a-.08&&bottom<f&&head>d))continue
+     cuts.push([left,right,bottom,head])
+     for(const k of [-1,1]){
+      band(t+k*(W-.07)/2,Y,-.065,.07,1.42,.21,trim)
+      band(t,Y+k*.67,-.065,W-.14,.08,.21,trim)
+     }
+     glassSheet(p(left+.07,bottom+.08,-.095),p(right-.07,bottom+.08,-.095),1.26)
+     band(t,Y,-.065,.043,1.26,.055,wall)
+     band(t,Y+.15,-.065,W-.14,.046,.055,wall)
+     band(t,bottom-.03,.06,W+.12,.06,.22,wall)
+    }
+    // Split siding and both wall faces at every jamb. No backing behind glass.
+    const limits=[...new Set([0,L,...cuts.flatMap(([a,c])=>[a,c])])].sort((a,b)=>a-b)
+    for(let i=1;i<limits.length;i++){
+     const a=limits[i-1],c=limits[i]
+     let cursor=low
+     for(const [,,bottom,head] of cuts.filter(([s,f])=>s<c&&f>a).sort((a,b)=>a[2]-b[2])){
+      panel(a,c,cursor,bottom)
+      cursor=head
+     }
+     panel(a,c,cursor,top)
     }
     if(entry&&south){
      band(L*.55,b.base+6.62,.28,1.21,13.24,.72,'#884e3d')

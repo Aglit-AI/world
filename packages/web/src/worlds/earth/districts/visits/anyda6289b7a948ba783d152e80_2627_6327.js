@@ -48,69 +48,90 @@ export function apply(data,frame,key,i,j){
    if(!Array.from(data.cells.values()).some(o=>o.trees?.some(t=>Array.isArray(t)&&Math.hypot(t[0]-x,t[1]-z)<4)))
     cell.trees.push([x,z,'street',{kind:'tree_round_b',height:7.6}])
   }
-  function draw(b,{box,quad,tri,ground,signs}){
+  function draw(b,{box,quad,tri,ground,signs,glassSheet}){
    const Y=b.base??ground(...a),wall=radio?'#d19b80':north?'#dad8ce':'#d7c6a7'
-   const base=radio?'#20615b':'#999892',glass='#38505b',iron='#283233',trim=radio?'#a65947':'#aba99f'
+   const base=radio?'#20615b':'#999892',iron='#283233',trim=radio?'#a65947':'#aba99f'
    const P=(x,z,y)=>{const [u,v]=point(x,z);return [u,Y+y,v]}
    const B=(x,z,y,w,d,t,k)=>box(...P(x,z,y),w,t,d,A,k)
-   const roof=H-.35
+   const g=ground(...point(m,-.25))-Y,roof=H-.35
+   const strip=(x,w,lo,hi,color=wall,z=.17,d=.34)=>{
+    if(hi>lo)B(x,z,(lo+hi)/2,w,d,hi-lo,color)
+   }
+   const pane=(x,w,z,lo,hi)=>glassSheet(P(x-w/2,z,lo),P(x+w/2,z,lo),hi-lo)
+   // The front edge is part of every floor fan, including the notched north roof.
    for(let k=0;k<poly.length;k++){
     const p=poly[k],q=poly[(k+1)%poly.length]
-    if(p[1]<.1&&q[1]<.1)continue
-    quad(P(...p,-1),P(...q,-1),P(...q,H),P(...p,H),wall,true)
-
-    tri(P(m,3,roof),P(...p,roof),P(...q,roof),'#d3cfc3',true)
+    if(p[1]>.1||q[1]>.1)quad(P(...p,-1),P(...q,-1),P(...q,H),P(...p,H),wall,true)
+    for(const y of radio?[g,4.06,roof]:[g,roof])
+     tri(P(m,3,y),P(...p,y),P(...q,y),y===roof?'#d3cfc3':'#b8aa98',true)
    }
-   const grade=x=>ground(...point(x,-.25))-Y,g=grade(m)
-   B(m,.18,(H+3.13+g)/2,W,.32,H-3.13-g,wall)
-   if(!radio)B(m,-.065,H-.35,r*2,.18,.16,trim)
+   const center=radio?1.72:r
+   strip(m,2*center,g+3.1,radio?5.31:H)
    for(const side of [-1,1]){
-    const span=m-r,x=m+side*(r+span/2)
-    B(x,.17,1.1+g/2,span,.34,4.1+g,wall)
-    B(x,-.03,g-.08,span,.09,1.8,base)
-    B(m+side*r,recess/2,g+1.5,.13,recess,3.3,wall)
-    const w=span-.93
-    function windowRow(y,height){
-     B(x,-.066,y,w,.09,height,glass)
-     for(let k=0;k<=4;k++)B(x-w/2+k*w/4,-.13,y,.057,.07,height,iron)
-     for(const t of [-.5,.23,.5])B(x,-.13,y+t*height,w,.07,.065,iron)
-     B(x,-.125,y-height/2,w+.17,.2,.1,trim)
+    const span=m-center,x=m+side*(center+span/2),w=span-.93
+    for(const edge of [-1,1])strip(x+edge*(w/2+.2325),.465,-1,H)
+    strip(x,w,-1,g+.855)
+    strip(x,w,g+3.045,radio?4.78:H)
+    if(radio)strip(x,w,6.9,H)
+    strip(x,span,-1,g+.82,base,-.03,.09)
+    strip(m+side*r,.13,g,g+3.15,wall,recess/2,recess)
+    if(radio)strip(m+side*(r+center)/2,center-r,-1,g+3.1)
+    function windowRow(lo,hi){
+     pane(x,w,.15,lo,hi)
+     for(let k=0;k<=4;k++)strip(x-w/2+k*w/4,.057,lo,hi,iron,.11,.07)
+     for(const t of [0,.73,1])B(x,.11,lo+t*(hi-lo),w,.07,.065,iron)
+     B(x,.04,lo,w+.17,.28,.1,trim)
     }
-    windowRow(g+1.95,2.19)
-    if(radio)windowRow(5.84,2.12)
-    B(m+side*(m-.19),-.1,H/2,.37,.34,H+.14,wall)
+    windowRow(g+.855,g+3.045)
+    if(radio)windowRow(4.78,6.9)
+    strip(m+side*(m-.19),.37,-.07,H+.07,wall,-.1,.34)
     B(x,-.065,radio?3.87:H-.35,span,.18,radio?1.34:.16,trim)
     if(radio)for(let k=0;k<3;k++)B(x,-.085,g+.17+k*.25,span,.02,.018,'#49817a')
    }
-   B(m,recess,g+1.53,r*2,.12,3.12,base)
-   for(const sign of [-1,1]){
-    B(m+sign*.47,recess-.08,g+1.19,.89,.07,2.36,iron)
-    B(m+sign*.47,recess-.13,g+1.4,.76,.045,1.63,glass)
-    B(m+sign*.1,recess-.18,g+1,.035,.05,.38,'#c5ab76')
+   // Fixed, closed leaves at the existing collision plane. No solid panel behind glass.
+   const door=(x,w,lo,hi,color)=>strip(x,w,g+lo,g+hi,color,recess-.08,.085)
+   for(const side of [-1,1]){
+    const x=m+side*.47
+    door(m+side*(r+.965)/2,r-.965,0,3.12,base)
+    door(x,.94,0,.585,iron)
+    door(m+side*.9525,.025,0,2.45,iron)
+    door(x,.94,2.215,2.45,iron)
+    for(const edge of [-1,1])door(x+edge*.425,.09,.585,2.215,iron)
+    pane(x,.76,recess-.07,g+.585,g+2.215)
+    B(m+side*.1,recess-.18,g+1,.035,.05,.38,'#c5ab76')
    }
-   B(m,recess-.09,g+2.71,1.93,.06,.52,glass)
+   door(m,1.93,2.97,3.13,base)
+   pane(m,1.93,recess-.07,g+2.45,g+2.97)
    B(m,recess/2,g-.05,2*r,recess,.11,'#b1aca0')
    B(m,recess/2,g+3.1,r*2,recess,.13,trim)
    B(m,.07,H-.08,W,.35,.16,wall)
    if(!radio)return
-   // Raised gable, arched transom and curved projecting studio bay.
-   for(const z of [0,.32])tri(P(0,z,H),P(m,z,H+1.32),P(W,z,H),wall,true)
+   for(const z of [0,.34])tri(P(0,z,H),P(m,z,H+1.32),P(W,z,H),wall,true)
    for(const side of [-1,1]){
-    const end=m+side*1.95
-    B(end,-.24,4.2,.44,.52,8.42,wall)
-    quad(P(m,0,H+1.32),P(m,.32,H+1.32),P(m+side*m,.32,H),P(m+side*m,0,H),wall,true)
+    strip(m+side*1.95,.44,-.01,8.41,wall,-.24,.52)
+    quad(P(m,0,H+1.32),P(m,.34,H+1.32),P(m+side*m,.34,H),P(m+side*m,0,H),wall,true)
+    {
+     const x=m+side*center
+     quad(P(x,-.2,5.31),P(x,.34,5.31),P(x,.34,6.45),P(x,-.2,6.45),wall,true)
+    }
    }
-   const arc=t=>P(m+1.72*Math.cos(t),-.17,6.45+1.52*Math.sin(t))
+   // A single clear transom behind the curved masonry reveal.
+   pane(m,3.44,.14,6.45,7.97)
+   const arc=(t,z)=>P(m+1.72*Math.cos(t),z,6.45+1.52*Math.sin(t))
    for(let k=0;k<20;k++){
     const t=k*Math.PI/20,u=(k+1)*Math.PI/20
-    tri(P(m,-.17,6.45),arc(t),arc(u),glass,true)
+    const top=(v,z)=>P(m+1.72*Math.cos(v),z,H)
+    for(const z of [0,.34])quad(arc(t,z),arc(u,z),top(u,z),top(t,z),wall,true)
+    quad(arc(t,0),arc(u,0),arc(u,.34),arc(t,.34),trim,true)
     const lip=v=>P(m+1.92*Math.cos(v),-.39,6.45+1.74*Math.sin(v))
-    quad(arc(t),arc(u),lip(u),lip(t),trim,true)
+    quad(arc(t,0),arc(u,0),lip(u),lip(t),trim,true)
     const curve=(v,h)=>P(m+1.72*Math.cos(v),-.2-.83*Math.sin(v),h)
-    for(const [lo,hi,col] of [[3.08,3.52,wall],[3.52,5.31,trim],[5.31,6.43,glass]]){
+    glassSheet(curve(t,5.31),curve(u,5.31),1.14)
+    for(const [lo,hi,col] of [[3.08,3.52,wall],[3.52,5.31,trim]]){
      quad(curve(t,lo),curve(u,lo),curve(u,hi),curve(t,hi),col,true)
      tri(P(m,0,hi),curve(t,hi),curve(u,hi),trim,true)
     }
+    tri(P(m,0,6.45),curve(t,6.45),curve(u,6.45),trim,true)
     if(k%4===0)B(m+1.72*Math.cos(t),-.22-.83*Math.sin(t),5.87,.05,.05,1.13,iron)
    }
    const [x,z]=point(m-1.27,-1.05)

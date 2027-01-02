@@ -44,14 +44,44 @@ export function apply(data,frame,key,i,j){
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {band:B,p}=face(sides[0]);
    sides.forEach((side,k)=>{
-    const {band:F}=face(side),L=side.l;
-    function panel(a,c,lo,hi){
-     F((a+c)/2,(lo+hi)/2,-.09,c-a,hi-lo,.18,wall);
-     if(!flat)for(let v=lo+.17;v<hi;v+=.18)F((a+c)/2,v,.006,c-a,.018,.025,'#79523d');
+    const {band:F,p:point}=face(side),L=side.l;
+    const {glassSheet}=kit;
+    const projection=!k&&flat?.7:0;
+    for(let row=0;row<2;row++){
+     const bottom=row?y+3.2:y-.9,top=row?t:y+3.2;
+     const d=row?projection:0;
+     function panel(left,right,lo,hi){
+      if(right<=left||hi<=lo)return;
+      const u=(left+right)/2;
+      F(u,(lo+hi)/2,d-.09,right-left,hi-lo,.18,wall);
+      if(!flat)for(let v=y+Math.ceil((lo-y+.01)/.18)*.18;v<hi-.01;v+=.18)
+       F(u,v,.006,right-left,.018,.025,'#79523d');
+     }
+     const holes=[],n=k%2?4:3;
+     if(!k&&!row)holes.push([E-.92,E+.92,bottom,y+2.7,true]);
+     for(let m=0;m<n;m++){
+      const u=L*(m+.5)/n,w=k?1.16:flat&&m===1?1.91:1.39;
+      if(!k&&!row&&Math.abs(u-E)<.99+w/2)continue;
+      const mid=y+1.76+row*3.12;
+      holes.push([u-w/2,u+w/2,mid-.775,mid+.775,false]);
+     }
+     let edge=0;
+     for(const [l,r,lo,hi,door] of holes.sort((a,b)=>a[0]-b[0])){
+      panel(edge,l,bottom,top);
+      panel(l,r,bottom,lo);
+      panel(l,r,hi,top);
+      edge=r;
+      if(door)continue;
+      const u=(l+r)/2,v=(lo+hi)/2;
+      glassSheet(point(l,lo,d-.09),point(r,lo,d-.09),hi-lo);
+      for(const jamb of [l,r])F(jamb,v,d-.065,.076,hi-lo,.23,trim);
+      for(const rail of [lo,hi])F(u,rail,d-.04,r-l+.14,.078,.26,trim);
+      F(u,v+.21,d-.04,r-l,.045,.06,trim);
+      F(u,v,d-.04,.045,hi-lo,.06,trim);
+     }
+     panel(edge,L,bottom,top);
     }
-    if(k)panel(0,L,y-.9,t);
-    else{
-     panel(0,E-.92,y-.9,t);panel(E+.92,L,y-.9,t);panel(E-.92,E+.92,y+2.7,t);
+    if(!k){
      for(const s of [-1,1]){
       F(E+s*.92,y+1.35,-.61,.12,2.7,1.22,dark);
       F(E+s*.81,y+1.35,-1.2,.22,2.7,.1,trim);
@@ -62,22 +92,15 @@ export function apply(data,frame,key,i,j){
      }
      F(E,y+2.49,-1.2,1.42,.42,.1,dark);
      F(E,y+2.86,.58,2.6,.2,1.36,dark);
-     if(flat)F(L/2,t-1.57,.33,L,3.14,.7,wall);
-    }
-    const n=k%2?4:3;
-    for(let row=0;row<2;row++)for(let m=0;m<n;m++){
-     const a=L*(m+.5)/n;
-     if(!k&&!row&&Math.abs(a-E)<1.9)continue;
-     const v=y+1.76+row*3.12,d=flat&&!k&&row?.7:.02,w=k?1.16:flat&&m===1?1.91:1.39;
-     F(a,v,d,w+.17,1.73,.12,trim);
-     F(a,v,d+.073,w,1.55,.045,(m+row)%2?'#596671':'#394b56');
-     F(a,v+.21,d+.11,w,.057,.06,trim);
-     F(a,v,d+.11,.055,1.55,.06,trim);
-     F(a,v-.86,d+.07,w+.29,.09,.26,trim);
+     if(flat){
+      F(L/2,y+3.15,.35,L,.1,.7,wall);
+      for(const end of [.09,L-.09])F(end,(y+3.2+t)/2,.35,.18,t-y-3.2,.7,wall);
+     }
     }
     F(L/2,t,flat&&!k?.69:0,L+.16,.17,.28,flat?'#51575a':trim);
    });
    B(W/2,y-.09,-D/2,W,.16,D,'#8c7963');
+   B(W/2,y+3.14,-D/2,W,.12,D,trim);
    if(flat){
     B(W/2,t-.09,-D/2+.35,W+.13,.2,D+.8,'#ecebe3');
     for(const u of [W*.3,W*.69])B(u,t+.1,-D*.57,.48,.21,.56,'#aaa9a3');

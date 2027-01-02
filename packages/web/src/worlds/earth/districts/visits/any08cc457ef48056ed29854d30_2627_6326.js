@@ -43,47 +43,92 @@ export function apply(data,frame,key,i,j){
         return Math.hypot(u+t*ds-s,v+t*dd-d)<.13
       })
     }
-    function draw(B,{box,tri,T,parent,ground}){
-      const white='#f4f1e8',wall=house?'#c1baaa':'#e4e3df',glass='#526370',brick='#ae6952'
+    function draw(B,{box,tri,glassSheet,T,parent,ground}){
+      const white='#f4f1e8',wall=house?'#c1baaa':'#e4e3df',brick='#ae6952'
       function slab(s,d,y,w,t,h,c){
         const [x,z]=pos(s,d)
         box(x,B.base+y+h/2,z,t,h,w,yaw,c)
       }
       const grade=(s,d)=>ground(...pos(s,d))-B.base
       const pt=(s,d,y)=>{const [x,z]=pos(s,d);return [x,B.base+y,z]}
-      // Follow every edge of the surveyed perimeter, including the rear jog.
-      for(let n=0;n<p.length;n++){
-        const [u,v]=p[n],[m,k]=p[(n+1)%p.length],len=Math.hypot(m-u,k-v)
-        if(len<.01||Math.max(v,k)<1.3)continue
-        const [x,z]=pos((u+m)/2,(v+k)/2)
-        box(x,B.base+(H-1.2)/2,z,len,H+1.2,.2,yaw+Math.atan2(m-u,k-v),wall)
-        if(len<4)continue
-        for(let j=0,N=Math.floor(len/3.6);j<N;j++){
-          const f=(j+.5)/N,[wx,wz]=pos(u+(m-u)*f,v+(k-v)*f)
-          for(const y of house?[1,4.05]:[3.7,6.8]){
-            const pane=(dy,w,h,t,c)=>box(wx,B.base+y+dy,wz,w,h,t,yaw+Math.atan2(m-u,k-v),c)
-            pane(.65,1.7,1.5,.26,white);pane(.65,1.53,1.34,.28,glass);pane(.65,.06,1.4,.3,white)
+      // Each opening owns a rectangle in metres along its wall. Only the
+      // surrounding strips are masonry, with the sheet inside the reveal.
+      function elevation(start,end,lights,front=false){
+        const [u,v]=start,ds=end[0]-u,dd=end[1]-v,len=Math.hypot(ds,dd)
+        if(len<.001)return
+        const point=(t,y)=>pt(u+t*ds/len,v+t*dd/len,y)
+        const angle=yaw-Math.atan2(ds,dd)
+        function strip(l,r,lo,hi,depth,c){
+          if(r-l<.0001||hi-lo<.0001)return
+          const [x,y,z]=point((l+r)/2,(lo+hi)/2)
+          box(x,y,z,r-l,hi-lo,depth,angle,c)
+        }
+        const cuts=[0,len,...lights.flatMap(([l,r])=>[l,r])].sort((a,b)=>a-b)
+        for(let i=1;i<cuts.length;i++){
+          const l=cuts[i-1],r=cuts[i],mid=(l+r)/2
+          if(r-l<.0001)continue
+          const fill=(lo,hi)=>{
+            if(front&&!house){
+              strip(l,r,lo,Math.min(hi,2.52),.22,brick)
+              lo=Math.max(lo,2.52)
+            }
+            strip(l,r,lo,hi,.22,wall)
           }
+          let bottom=-1.2
+          for(const [a,b,low,high] of lights){
+            if(mid<a||mid>b)continue
+            fill(bottom,low)
+            bottom=high
+          }
+          fill(bottom,H)
+        }
+        for(const [l,r,lo,hi,count] of lights){
+          if(!count)continue // open entrance
+          const edge=.065
+          strip(l,r,lo,lo+edge,.29,white)
+          strip(l,r,hi-edge,hi,.17,white)
+          for(const a of [l,r-edge])strip(a,a+edge,lo+edge,hi-edge,.17,white)
+          for(let j=1;j<count;j++){
+            const t=l+(r-l)*j/count
+            strip(t-.026,t+.026,lo+edge,hi-edge,.095,white)
+          }
+          if(front)strip(l+edge,r-edge,lo+.8,lo+.85,.095,white)
+          glassSheet(point(l+edge,lo+edge),point(r-edge,lo+edge),hi-lo-2*edge)
         }
       }
-      for(const [l,u] of [[-r,door-.86],[door+.86,r]])slab((l+u)/2,0,-1.2,u-l,.22,3.72,house?wall:brick)
-      slab(0,0,2.52,width,.22,H-2.52,wall)
-      slab(0,L/2,2.56,width,L,.18,white)
+      for(let n=0;n<p.length;n++){
+        const start=p[n],end=p[(n+1)%p.length]
+        if(Math.max(start[1],end[1])<1.3)continue
+        const len=Math.hypot(end[0]-start[0],end[1]-start[1])
+        const lights=[],count=len<4?0:Math.floor(len/3.6)
+        for(const y of house?[.9,3.95]:[3.6,6.7])for(let j=0;j<count;j++){
+          const t=len*(j+.5)/count
+          lights.push([t-.85,t+.85,y,y+1.5,2])
+        }
+        elevation(start,end,lights)
+      }
+      const front=[[r+door-.86,r+door+.86,-1.2,2.52,0]]
+      for(const y of house?[.78,3.82]:[3.28,6.38]){
+        for(const s of house?[-3.25,0,3.25]:[-3.55,0,3.55]){
+          if(house&&y<3&&s<door+1)continue
+          const w=house||s===0?1.87:3.64
+          front.push([r+s-w/2,r+s+w/2,y,y+2.04,house?2:s===0?1:3])
+        }
+      }
+      elevation([-r,0],[r,0],front,true)
+      // Floor tops below the sills. Keep the setback at the rear of 1622.
+      for(const y of house?[-.16,2.98]:[-.16,2.56,5.68]){
+        if(house){
+          slab(0,5,y,width,10,.16,white)
+          slab(2.08,11.3,y,5.44,2.6,.16,white)
+        }else slab(0,L/2,y,width,L,.16,white)
+      }
       for(const side of [-1,1]){
         slab(door+side*.86,.38,-.65,.15,.92,3.2,house?white:brick)
         slab(door+side*.79,.81,-.6,.12,.1,3.12,white)
       }
-      slab(door,.8,2.18,1.62,.09,.34,glass)
-      const pane=(s,y,w,n)=>{
-        slab(s,-.16,y,w,.13,2.04,white)
-        slab(s,-.235,y+.09,w-.16,.045,1.85,glass)
-        for(let k=1;k<n;k++)slab(s-w/2+k*w/n,-.28,y,.075,.08,2,white)
-        slab(s,-.29,y+.81,w,.06,.078,white)
-        slab(s,-.28,y-.06,w+.08,.26,.1,white)
-      }
+      glassSheet(pt(door-.73,.81,2.18),pt(door+.73,.81,2.18),.34)
       if(house){
-        for(const y of [.78,3.82])for(const s of [-3.25,0,3.25])if(y>3||s>door+1)pane(s,y,1.87,2)
-        for(let y=.16;y<H;y+=.19)slab(1.2,-.115,y,width-2.4,.02,.018,'#a99f90')
         slab(door,-.52,2.68,2.3,1.36,.18,white)
         const A=pt(-5.14,-.4,H),C=pt(5.14,-.4,H),D=pt(5.14,13,H),E=pt(-5.14,13,H)
         const F=pt(0,4.6,height),G=pt(0,8,height)
@@ -98,10 +143,6 @@ export function apply(data,frame,key,i,j){
           if(n%9===0)slab(s,-10.8,g-.1,.14,.17,2,'#845337')
         }
       }else{
-        for(const y of [3.28,6.38]){
-          for(const s of [-3.55,3.55])pane(s,y,3.64,3)
-          pane(0,y,1.87,1)
-        }
         for(const s of [-r+.24,r-.24])slab(s,-.34,2.48,.5,.71,6.8,white)
         for(const s of [-1.22,1.28,4.03]){
           slab(s,-.14,-.5,2.37,.08,2.92,'#d2d1cd')

@@ -40,36 +40,69 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,quad,ground}=kit,top=b.eave;
+   const {tri,quad,ground,glassSheet}=kit,top=b.eave;
    const skin=shingle?'#69675d':'#d5d6cf',trim='#efe8d6',roof=shingle?'#62534c':'#555861';
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {band:B,p}=face(walls[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
    const floor=grade(door,1)+(shingle?1.16:.54);
-   function sash(F,u,y,w,h,d=.19){
-    F(u,y,d,w+.17,h+.18,.14,trim);
-    F(u,y,d+.086,w,h,.05,'#394c59');
-    F(u,y+h*.23,d+.12,w-.05,h*.42,.025,'#647683');
-    F(u,y,d+.14,w,.065,.045,trim);
-    F(u,y-h/2-.08,d+.03,w+.3,.11,.24,trim);
+   // A single opening schedule cuts both the wall and its weatherboards.
+   // Clear residential glazing, no invented blinds or interior fittings.
+   function envelope({band:F,p:P},L,lo,hi,lights,voids=[]){
+    const holes=[...voids];
+    for(const [u,y,w,h] of lights){
+     const a=u-w/2,c=u+w/2,sill=y-h/2,head=y+h/2;
+     holes.push([a,c,sill,head]);
+     glassSheet(P(a,sill,-.028),P(c,sill,-.028),h);
+     for(const sign of [-1,1]){
+      F(u+sign*(w+.072)/2,y,.034,.072,h+.14,.24,trim);
+      F(u,y+sign*(h+.07)/2,.034,w,.07,.24,trim);
+     }
+     F(u,y,.01,w,.052,.081,trim);
+     F(u,sill-.082,.113,w+.18,.064,.19,trim);
+    }
+    const levels=[...new Set([lo,hi,...holes.flatMap(q=>q.slice(2))])].sort((a,b)=>a-b);
+    function fill(a,c,bottom,head){
+     if(c-a<.001||head-bottom<.001)return;
+     const mid=(a+c)/2;
+     F(mid,(bottom+head)/2,0,c-a,head-bottom,.24,skin);
+     for(let y=hi-.22;y>bottom+.011;y-=shingle?.23:.16)
+      if(y<head-.011)F(mid,y,.124,c-a,.021,.03,shingle?'#524f46':'#b6bbb8');
+    }
+    holes.sort((a,b)=>a[0]-b[0]);
+    for(let j=1;j<levels.length;j++){
+     const bottom=levels[j-1],head=levels[j];
+     if(bottom<lo||head>hi)continue;
+     let start=0;
+     for(const [a,c,sill,lintel] of holes){
+      if(sill>=head||lintel<=bottom)continue;
+      fill(start,a,bottom,head);
+      start=Math.max(start,c);
+     }
+     fill(start,L,bottom,head);
+    }
    }
+   // Thin decks with undersides leave both storeys empty.
+   const split=floor+3.09;
+   for(const y of [floor,split,top-.04])
+    B(m,y-.069,-D/2,W-.14,.138,D-.14,'#b09a80');
    walls.forEach((wall,k)=>{
-    const {band:F,p:P}=face(wall),L=wall.l;
-    function panel(a,c,lo){
-     const u=(a+c)/2,[x,,z]=P(u,0,0);
-     lo??=Math.min(ground(x,z),b.base)-.42;
-     F(u,(lo+top)/2,0,c-a,top-lo,.24,skin);
-     for(let y=top-.22;y>lo;y-=shingle?.23:.16)
-      F(u,y,.124,c-a,.021,.03,shingle?'#524f46':'#b6bbb8');
-    }
+    const local=face(wall),{band:F,p:P}=local,L=wall.l;
+    const [x,,z]=P(L/2,0,0),lo=Math.min(ground(x,z),b.base)-.42;
+    const lights=[],voids=[];
     if(k){
-     panel(0,L);
-     for(let n=0;n<(k===2?3:4);n++)
-      for(const y of [floor+1.5,top-1.55])sash(F,(n+.5)*L/(k===2?3:4),y,1.04,1.48);
+     const count=k===2?3:4;
+     for(let n=0;n<count;n++)
+      for(const y of [floor+1.5,top-1.55])lights.push([(n+.5)*L/count,y,1.04,1.48]);
     }else{
-     panel(0,door-.83);panel(door+.83,W);panel(door-.83,door+.83,floor+2.36);
-     for(const u of [W*.32,W*.68])sash(F,u,top-1.53,shingle?1.05:1.48,1.62);
+     voids.push([door-.83,door+.83,lo,floor+2.36]);
+     for(const u of [W*.32,W*.68])lights.push([u,top-1.53,shingle?1.05:1.48,1.62]);
+     if(shingle){
+      voids.push([bay-1.73,bay+1.73,floor,floor+2.73]);
+      lights.push([1.23,floor+1.67,1.14,.78]);
+     }else lights.push([bay,floor+1.4,1.86,1.45]);
     }
+    envelope(local,L,lo,top,lights,voids);
     F(L/2,top-.13,.18,L+.48,.24,.32,trim);
     F(L/2,top,.3,L+.95,.13,.64,trim);
     for(let u=.2;u<L;u+=.65)F(u,top-.24,.32,.09,.12,.53,trim);
@@ -77,8 +110,10 @@ export function apply(data,frame,key,i,j){
    const ridge=top+1.63,A=p(m,ridge,-m),C=p(m,ridge,m-D);
    const a=p(-.52,top,.52),c=p(W+.52,top,.52),e=p(W+.52,top,-D-.52),f=p(-.52,top,-D-.52);
    tri(a,A,c,roof);quad(c,A,C,e,roof);tri(e,C,f,roof);quad(f,C,A,a,roof);
-   B(m,top+.58,-.86,2.2,1.05,1.92,skin);
-   for(const s of [-1,1])sash(B,m+s*.45,top+.63,.77,.48,.13);
+   const [dx,,dz]=p(m-1.1,0,.1);
+   envelope(surface(dx,dz,walls[0].dx,walls[0].dz,kit),2.2,top,top+1.1,
+    [[.65,top+.63,.73,.48],[1.55,top+.63,.73,.48]]);
+   for(const s of [-1,1])B(m+s*1.04,top+.55,-.86,.12,1.1,1.92,skin);
    B(m,top+1.12,-.86,2.65,.15,2.36,trim);
    const cap=p(m,top+1.55,-.9);
    const rim=[[-1.4,.4],[1.4,.4],[1.4,-2.2],[-1.4,-2.2]].map(([u,d])=>p(m+u,top+1.2,d));
@@ -89,15 +124,14 @@ export function apply(data,frame,key,i,j){
     for(let j=0;j<3;j++){
      const [u,d]=side[j],[v,t]=side[j+1],len=Math.hypot(v-u,t-d);
      const [x,,z]=p(bay+u,0,d),[xx,,zz]=p(bay+v,0,t);
-     const {band:F}=surface(x,z,(xx-x)/len,(zz-z)/len,kit);
-     const lo=Math.min(grade(bay+u,d),grade(bay+v,t))-.15,hi=floor+2.73;
-     F(len/2,(hi+lo)/2,0,len+.05,hi-lo,.14,skin);
-     for(let y=hi-.21;y>lo;y-=.23)F(len/2,y,.08,len,.022,.032,'#504c44');
-     sash(F,len/2,floor+1.26,j===1?1.54:.64,1.85,.12);
-     F(len/2,floor+.14,.09,len+.05,.11,.15,trim);
+     const local=surface(x,z,(xx-x)/len,(zz-z)/len,kit);
+     const lo=Math.min(grade(bay+u,d),grade(bay+v,t))-.15;
+     envelope(local,len,lo,floor+2.73,[[len/2,floor+1.26,j===1?1.54:.64,1.85]]);
+     local.band(len/2,floor+.14,.09,len+.05,.11,.15,trim);
     }
-    sash(B,1.23,floor+1.67,1.14,.78);
-   }else sash(B,bay,floor+1.4,1.86,1.45);
+    const deck=(u,d)=>p(bay+u,floor,d);
+    quad(deck(-1.73,0),deck(1.73,0),deck(.89,.78),deck(-.89,.78),'#b09a80');
+   }
    B(m,floor+2.83,.69,W+.36,.21,1.61,trim);
    B(m,floor+2.99,.69,W+.46,.13,1.76,roof);
    for(const s of [-1,1]){

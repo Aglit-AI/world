@@ -43,8 +43,8 @@ export function apply(data,frame,key,i,j){
       return s>=-.1&&s<=w+.1&&Math.abs(d)<.15
     })
   }
-  function draw(b,{box,tri,ground,T,signs}){
-    const B=b.base,oak='#392f2c',stone='#a6957e',plaster='#dfd1b3',glass='#364144',brick='#914e38'
+  function draw(b,{box,tri,ground,T,signs,glassSheet}){
+    const B=b.base,oak='#392f2c',stone='#a6957e',plaster='#dfd1b3',brick='#914e38'
     const roof='#46464a',shade='#38393e'
     const {u,v,yaw}=edges[3]
     const local=(x,z)=>[p[3][0]+u*x-v*z,p[3][1]+v*x+u*z]
@@ -54,9 +54,15 @@ export function apply(data,frame,key,i,j){
       const [a,c]=local(x,z)
       box(a,B+y,c,w,h,d,yaw,col)
     }
-    const point=k=>[p[k][0],B+3.33,p[k][1]]
-    for(const [a,c,d] of T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(...q)),[]))
-      tri(point(a),point(c),point(d),shade,true)
+    // Two-sided floor decks leave both storeys open for later room layouts.
+    const deck=(ring,y,color)=>{
+      const point=k=>[ring[k][0],B+y,ring[k][1]]
+      for(const [a,c,d] of T.ShapeUtils.triangulateShape(ring.map(q=>new T.Vector2(...q)),[]))
+        tri(point(a),point(c),point(d),color,true)
+    }
+    deck(p,0,'#a48c72')
+    deck(p,3.33,'#b69d82')
+    deck([...p.slice(0,5),local(5,-14),...p.slice(7)],H,'#c5b99e')
     edges.forEach(({pos,w,yaw},k)=>{
       const slab=(s,y,width,height,color,d=0,depth=.18)=>{
         const [x,z]=pos(s,d)
@@ -69,11 +75,12 @@ export function apply(data,frame,key,i,j){
       const bands=k===2?[[0,entry-.98],[entry+.98,w]]:[[0,w]]
       for(const [a,c] of bands){
         const m=(a+c)/2,L=c-a
-        slab(m,(low+3.35)/2,L,3.35-low,brick)
         slab(m,.12,L,.24,stone,.07,.14)
-        for(let r=1;r<22;r++)slab(m,r*.15,L,.013,'#b4775a',.094,.013)
         const count=k===3?1:Math.floor(L/3.25)
-        for(let t=0;t<count;t++)windowAt(a+L*(t+.5)/count,1.82,k===3?1.65:1.22,1.66)
+        const openings=Array.from({length:count},(_,t)=>({
+          s:k===3?w*.35:a+L*(t+.5)/count,W:k===3?1.65:1.22
+        }))
+        wall(a,c,low,3.35,brick,.99,2.65,openings)
       }
       if(k===2){
         slab(entry,2.95,1.96,.8,brick)
@@ -83,21 +90,42 @@ export function apply(data,frame,key,i,j){
         slab(entry,2.75,2.4,.12,shade,.54,1.2)
       }
       if(southern)return
-      slab(w/2,4.9,w,3.1,plaster)
       slab(w/2,3.4,w+.14,.21,oak,.12,.22)
-      const bays=Math.ceil(w/3.6)
+      const bays=Math.ceil(w/3.6),openings=[]
       for(let t=0;t<bays;t++){
         const s=w*(t+.5)/bays
-        if(w/bays>1.7&&(k!==3||t===1))windowAt(s,4.98,1.14,1.45)
-        for(const a of [-.5,.5])slab(s+a*w/bays,4.93,.15,3.03,oak,.124,.11)
-        if(w/bays>2)for(const a of [-.29,.29])slab(s+a*w/bays,4.93,.105,3,oak,.12,.09)
+        if(w/bays>1.7&&(k!==3||t===1))openings.push({s,W:1.14})
+        slab(t*w/bays,4.93,.15,3.03,oak,.124,.11)
+        if(w/bays>2.45)for(const a of [-.29,.29])slab(s+a*w/bays,4.93,.105,3,oak,.12,.09)
       }
-      function windowAt(s,y,W,L){
-        slab(s,y,W+.16,L+.17,oak,.13,.12)
-        slab(s,y,W,L,glass,.198,.032)
-        for(let a=1;a<4;a++)slab(s-W/2+a*W/4,y,.035,L,oak,.227,.035)
-        for(let a=1;a<6;a++)slab(s,y-L/2+a*L/6,W,.035,oak,.227,.035)
-        slab(s,y-L/2-.1,W+.26,.1,stone,.16,.29)
+      slab(w,4.93,.15,3.03,oak,.124,.11)
+      wall(0,w,3.35,H,plaster,4.255,5.705,openings)
+
+      function wall(left,right,bottom,top,color,sill,head,openings){
+        const strip=(l,r,y0,y1)=>{
+          if(r<=l||y1<=y0)return
+          slab((l+r)/2,(y0+y1)/2,r-l,y1-y0,color)
+          if(color===brick)for(let row=1;row<22;row++){
+            const y=row*.15
+            if(y>y0&&y<y1)slab((l+r)/2,y,r-l,.013,'#b4775a',.094,.013)
+          }
+        }
+        strip(left,right,bottom,sill)
+        strip(left,right,head,top)
+        let last=left
+        for(const {s,W} of openings){
+          const l=s-W/2,r=s+W/2,h=head-sill,y=(sill+head)/2
+          strip(last,l,sill,head)
+          last=r
+          const foot=t=>{const [x,z]=pos(t,-.025);return [x,B+sill,z]}
+          glassSheet(foot(l),foot(r),h)
+          for(const x of [l,r])slab(x,y,.085,h+.12,oak,.015,.19)
+          for(const level of [sill,head])slab(s,level,W,.075,oak,.015,.19)
+          for(let t=1;t<4;t++)slab(l+t*W/4,y,t===2?.048:.021,h,oak,0,.05)
+          for(let t=1;t<6;t++)slab(s,sill+t*h/6,W,.021,oak,0,.05)
+          slab(s,sill-.075,W+.18,.09,stone,.07,.26)
+        }
+        strip(last,right,sill,head)
       }
     })
     // South bar and cross wing. The narrow gable projects beyond the brick return.
@@ -106,22 +134,33 @@ export function apply(data,frame,key,i,j){
       for(const [x,col] of [[x1,roof],[x2,shade]])
         panel(pt(x,y,z1),pt(mid,y+rise,z1),pt(mid,y+rise,z2),pt(x,y,z2),col)
       for(const z of [z1,z2]){
-        tri(pt(x1,y,z),pt(mid,y+rise,z),pt(x2,y,z),plaster,true)
+        const glazed=front&&z===z2
+        if(glazed){
+          const l=mid-.425,r=mid+.425,sill=y+.515,head=y+1.485
+          const shoulder=y+rise*(1-.425/(mid-x1))
+          for(const [edge,jamb] of [[x1,l],[x2,r]])
+            tri(pt(edge,y,z),pt(jamb,y,z),pt(jamb,shoulder,z),plaster,true)
+          tri(pt(l,shoulder,z),pt(mid,y+rise,z),pt(r,shoulder,z),plaster,true)
+          for(const [a,b] of [[y,sill],[head,shoulder]])
+            panel(pt(l,a,z),pt(r,a,z),pt(r,b,z),pt(l,b,z),plaster)
+          glassSheet(pt(l,sill,z-.045),pt(r,sill,z-.045),head-sill)
+          for(const x of [l,r])block(x,y+1,z,.085,1.13,.17,oak)
+          for(const h of [sill,head])block(mid,h,z,1,.08,.17,oak)
+          for(const a of [-.21,0,.21])block(mid+a,y+1,z-.02,.025,.97,.045,oak)
+          block(mid,y+1,z-.02,.85,.035,.045,oak)
+        }else tri(pt(x1,y,z),pt(mid,y+rise,z),pt(x2,y,z),plaster,true)
         const step=(x2-x1)/10
         for(let t=-4;t<=4;t++){
           const h=rise*(1-Math.abs(t)/5)
-          block(mid+t*step,y+h/2,z,.095,h,.11,oak)
+          if(glazed&&t===0){
+            block(mid,y+.2575,z,.095,.515,.11,oak)
+            block(mid,y+(h+1.485)/2,z,.095,h-1.485,.11,oak)
+          }else block(mid+t*step,y+h/2,z,.095,h,.11,oak)
         }
         for(const x of [x1,x2]){
           const a=pt(x,y,z),c=pt(mid,y+rise,z)
           panel(a,c,[c[0],c[1]-.18,c[2]],[a[0],a[1]-.18,a[2]],oak)
         }
-      }
-      if(front){
-        block(mid,y+1,z2+.07,1.04,1.17,.12,oak)
-        block(mid,y+1,z2+.14,.85,.97,.04,glass)
-        for(const a of [-.21,0,.21])block(mid+a,y+1,z2+.18,.035,.97,.03,oak)
-        block(mid,y+1,z2+.18,.85,.045,.03,oak)
       }
     }
     gable(-.25,5.25,-21.95,.23,H,3.36,true)

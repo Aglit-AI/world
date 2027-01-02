@@ -37,6 +37,17 @@ export function apply(data,frame,key,i,j){
       const patch=(a,b,c,d,color)=>{tri(a,b,c,color,true);tri(c,d,a,color,true)}
       for(const face of T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(...q)),[]))
         tri(...face.map(k=>vertex(p[k],top)),roof,true)
+      // Pale polygon over the south bay, inferred parapet height from aerial.
+      if(white){
+        const [cx,cz]=p[9],deck=top+.055
+        const corner=k=>[cx+2.24*Math.cos(k*Math.PI/4),cz-2.28+2.19*Math.sin(k*Math.PI/4)]
+        for(let k=0;k<8;k++){
+          const a=corner(k),b=corner(k+1)
+          tri([cx,deck,cz-2.28],vertex(a,deck),vertex(b,deck),"#e9e3d9",true)
+          const dx=b[0]-a[0],dz=b[1]-a[1]
+          box((a[0]+b[0])/2,deck+.16,(a[1]+b[1])/2,Math.hypot(dx,dz)+.04,.33,.14,Math.atan2(-dz,dx),wall)
+        }
+      }
       // Long cross ridge behind the projecting street gables.
       const ridge=edges[0],width=white?4.5:7.9
       const roofPoint=(s,d,y)=>vertex(ridge.at(s,-d),y)
@@ -107,7 +118,7 @@ export function apply(data,frame,key,i,j){
         }
         if(garage)for(const side of [-1,1])put(m+side*.99,.15,top-1.92,.5,1.36,.11,wood)
         if(white&&n===12){
-          for(let j=0;j<10;j++)for(let r=0;r<4;r++){
+          for(let j=0;j<10;j++)for(let r=0;r<6;r++){
             const u=L*(j+.5)/10,d=.7+r*.64,g=ground(...at(u,d))
             put(u,d,g-.13,L/10+.02,.21,.65,"#664837")
             for(let t=0;t<9;t++){
@@ -117,7 +128,7 @@ export function apply(data,frame,key,i,j){
           }
         }
         if(!f&&!garage)return
-        const s=garage?m:entry,D=garage?3.6:white?2.68:3.85
+        const s=garage?m:entry,D=garage?4.2:white?3.08:4.5
         const landing=garage?Math.max(base,ground(...at(m,.25))):sill,street=ground(...at(s,D))+.04,steps=garage?12:Math.max(3,Math.ceil((sill-street)/.17))
         for(let k=0;k<steps;k++){
           const d=D*(k+.5)/steps,y=landing+(street-landing)*k/steps,g=ground(...at(s,d))
@@ -149,7 +160,7 @@ export function apply(data,frame,key,i,j){
         for(let k=0;k<Math.floor(L*2);k++){
           const u=.25+.5*k
           if(Math.abs(u-s)<1.18)continue
-          for(let r=0;r<3;r++){
+          for(let r=0;r<(white?4:5);r++){
             const d=.65+r*.58,g=ground(...at(u,d)),H=white?.32+.15*Math.sin(k):.7+.4*Math.sin(k)
             put(u,d,g-.13,.53,.17,.62,"#674e3b")
             for(let l=0;l<11;l++){

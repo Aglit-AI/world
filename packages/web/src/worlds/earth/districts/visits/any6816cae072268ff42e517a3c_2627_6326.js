@@ -41,13 +41,18 @@ export function apply(data,frame,key,i,j){
     return s>-.1&&s<L+.1&&Math.abs(d)<.16
    })
   }
-  function draw(B,{box,tri,ground,T}){
+  function draw(B,{box,tri,ground,T,glassSheet}){
    const base=B.base,top=B.eave-[.66,1.28,1.15,1.32][n],trim=n<2?'#e0d8cb':'#67483a'
    const axis=ring.map(p=>face.local(...p)[0]),lo=Math.min(...axis),hi=Math.max(...axis),mid=(lo+hi)/2
    const roofY=s=>top+(B.eave-top)*(1-Math.abs(s-mid)/(mid-lo))
    // Split each roof triangle at the ridge, retaining the actual reentrant corners.
    const lift=([x,z])=>[x,roofY(face.local(x,z)[0]),z]
    const mesh=T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[])
+   for(const ids of mesh){
+    const level=y=>ids.map(i=>[ring[i][0],y,ring[i][1]])
+    tri(...level(base),'#967f69',true)
+    tri(...level(top-.04),'#ded4c3',true)
+   }
    for(const ids of mesh)for(const side of [-1,1]){
     const poly=[]
     ids.forEach((id,k)=>{
@@ -73,19 +78,34 @@ export function apply(data,frame,key,i,j){
     const street=k===front
     const spans=street?[[0,door-.72],[door+.72,L]]:[[0,L]]
     for(const [l,r] of spans){
-     const center=(l+r)/2
-     put(center,-.1,floor,r-l,top-floor,.2,wall)
-     put(center,.01,floor,r-l,base-floor+.15,.12,'#908578')
-     if(n<2)for(let y=base+.23;y<top;y+=.21)put(center,.014,y,r-l,.024,.03,'#514e4b')
-     const count=Math.floor((r-l)/2.35)
-     for(let m=0;m<count;m++){
-      const s=l+(m+.5)*(r-l)/count,w=Math.min(1.83,(r-l)/count-.55),y=base+1
-      put(s,.055,y,w,1.49,.12,trim)
-      put(s,.125,y+.09,w-.17,1.29,.04,'#526675')
-      put(s,.16,y,.055,1.45,.05,trim)
-      put(s,.16,y+1.04,w,.05,.04,trim)
-      put(s,.13,y-.07,w+.17,.09,.3,trim)
+     const sill=base+1.09,head=Math.min(base+2.38,top-.28)
+     function panel(left,right,bottom,high){
+      const center=(left+right)/2
+      put(center,-.1,bottom,right-left,high-bottom,.2,wall)
+      if(n<2)for(let y=base+.23;y+.024<high;y+=.21)
+       if(y>=bottom)put(center,.014,y,right-left,.024,.03,'#514e4b')
      }
+     put((l+r)/2,.01,floor,r-l,base-floor+.15,.12,'#908578')
+     const count=head>sill+.5?Math.floor((r-l)/2.35):0
+     let cursor=l
+     for(let m=0;m<count;m++){
+      const s=l+(m+.5)*(r-l)/count,w=Math.min(1.66,(r-l)/count-.72)
+      const left=s-w/2,right=s+w/2
+      if(street&&((!n&&Math.abs(s-door-.95)<w/2+.45)||
+       (garage!==null&&Math.abs(s-garage)<w/2+1.86&&soil(garage,run)+2.53>sill)))continue
+      panel(cursor,left,floor,top)
+      panel(left,right,floor,sill)
+      panel(left,right,head,top)
+      cursor=right
+      const corner=u=>{const [x,z]=at(u,-.09);return [x,sill,z]}
+      glassSheet(corner(left),corner(right),head-sill)
+      for(const sign of [-1,1])put(s+sign*(w/2+.04),-.02,sill-.08,.08,head-sill+.16,.18,trim)
+      put(s,-.02,head,w,.08,.18,trim)
+      put(s,.02,sill-.09,w+.32,.09,.32,trim)
+      put(s,-.045,sill,.046,head-sill,.07,trim)
+      put(s,-.045,sill+(head-sill)*.73,w,.046,.07,trim)
+     }
+     panel(cursor,r,floor,top)
     }
     put(L/2,0,top-.1,L+.13,.16,.43,tile)
     if(!street)return
@@ -121,10 +141,19 @@ export function apply(data,frame,key,i,j){
     }
     if(garage!==null){
      const y=soil(garage,run)
-     put(garage,run-1.35,y-.2,3.72,2.73,2.7,n?'#d9cbb4':'#8d8378')
-     put(garage,run,y,3,2.15,.12,n?'#60443b':'#343138')
-     for(let m=1;m<6;m++)put(garage,run+.07,y+m*.35,3,.026,.04,'#342e2c')
-     if(!n)put(garage,run+.08,y+1.75,2.61,.27,.05,'#535d65')
+     const finish=n?'#d9cbb4':'#8d8378',paint=n?'#60443b':'#343138'
+     for(const sign of [-1,1])put(garage+sign*1.68,run-1.35,y-.2,.36,2.73,2.7,finish)
+     put(garage,run-1.35,y+2.15,3,.38,2.7,finish)
+     put(garage,run-1.35,y-.2,3,.2,2.7,finish)
+     put(garage,run-2.64,y,3,2.15,.12,finish)
+     put(garage,run,y,3,n?2.15:1.75,.12,paint)
+     for(let m=1;m<(n?6:5);m++)put(garage,run+.07,y+m*.35,3,.026,.04,'#342e2c')
+     if(!n){
+      put(garage,run,y+2.02,3,.13,.12,paint)
+      for(const sign of [-1,1])put(garage+sign*1.4025,run,y+1.75,.195,.27,.12,paint)
+      const point=s=>{const [x,z]=at(garage+s,run-.02);return [x,y+1.75,z]}
+      glassSheet(point(-1.305),point(1.305),.27)
+     }
     }
     if(!n)put(door+.95,-.32,base,.84,B.eave-base+.75,.89,'#8c5947')
     if(n===3)for(let m=0;m<15;m++)put(-.55,m*.25,soil(-.55,m*.25)-.12,.15,1.41,.21,'#665044')

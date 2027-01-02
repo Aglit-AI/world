@@ -11,10 +11,26 @@ export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6326)return
  footprints.forEach((ring,house)=>{
   const points=ring.map(([u,v])=>frame.position(Math.atan(Math.sinh(Math.PI*(1-2*(j+v/4096)/16384)))*180/Math.PI,(i+u/4096)*360/16384-180))
+  // The tile can simplify collinear points and one-grid-step bay returns.
+  // Require mutual boundary agreement and one unique single-ring stock shell.
   const matches=[]
+  function follows(path,outline){
+   return path.every(([x,z])=>outline.some(([u,v],k)=>{
+    const [X,Z]=outline[(k+1)%outline.length],dx=X-u,dz=Z-v
+    const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
+    return Math.hypot(x-u-t*dx,z-v-t*dz)<.79
+   }))
+  }
+  const area=r=>Math.abs(r.reduce((sum,[x,z],k)=>{
+   const [u,v]=r[(k+1)%r.length]
+   return sum+x*v-z*u
+  },0))/2
+  const expected=area(points)
   for(const cell of data.cells.values())for(const h of cell.houses){
    const r=h.rim?.[0]
-   if(h.rim?.length===1&&r.length===points.length&&points.every(([x,z])=>r.some(([X,Z])=>Math.hypot(x-X,z-Z)<.38)))matches.push({cell,h})
+   if(h.rim?.length!==1||!r||r.length<4)continue
+   if(Math.hypot(r[0][0]-points[0][0],r[0][1]-points[0][1])>40)continue
+   if(Math.abs(area(r)-expected)<expected*.065&&follows(points,r)&&follows(r,points))matches.push({cell,h})
   }
   if(matches.length!==1)return
   const [{cell,h}]=matches
@@ -42,7 +58,7 @@ export function apply(data,frame,key,i,j){
     return Math.abs(d)<.14||f&&house===1&&Math.abs(d-3.45)<.09&&Math.abs(s-gate)>.93
    })
   }
-  function draw(B,{box,tri,T,ground}){
+  function draw(B,{box,tri,T,ground,glassSheet}){
    const base=B.base,cap=B.eave,wall=['#ede4ce','#eee5dd','#c7bfb1'][house],trim=['#fff4dc','#8e4034','#edeae0'][house],roof=['#657064','#777871','#777578'][house]
    const plane=(e,s,d,y)=>{const [x,z]=e.at(s,d);return [x,y,z]}
    function slab(e,s,d,y,w,H,t,c){
@@ -55,21 +71,48 @@ export function apply(data,frame,key,i,j){
      tri(...ix.reverse().map(i=>[points[i][0],y,points[i][1]]),c,true)
    }
    flat(base+.03,'#908879');flat(cap,roof)
+   const levels=house?2:3,storey=(cap-base)/levels
+   for(let j=1;j<levels;j++){
+    const y=base+j*storey
+    flat(y-.105,'#e2d9cb')
+    flat(y,'#a18c76')
+   }
+   flat(cap-.09,'#e2d9cb')
    for(const e of edges){
     const len=e.L,put=(...args)=>slab(e,...args)
     const panel=(a,b)=>{
      const w=b-a,m=(a+b)/2
-     put(m,0,base-.55,w,height+.55,.18,wall)
+     // One measured bay per opening. The narrow return beside 1544's
+     // entrance has no space for the paired sash on the main elevation.
+     const count=w<1.13?0:e.front&&house===1?2:Math.max(1,Math.floor(w/2.65))
      put(m,.08,base-.32,w,.54,.19,'#8c8576')
-     const count=e.front&&house===1?2:Math.floor(w/2.65)||+(w>1.13)
-     for(let i=0;i<count;i++)for(let j=0;j<(house?2:3);j++){
-      const x=a+w*(i+.5)/count,y=base+.87+j*height/(house?2:3),W=Math.min(w/count*.69,house?1.52:1.08)
-      put(x,.107,y,W,1.79,.14,trim)
-      put(x,.185,y+.1,W-.16,1.57,.04,'#485354')
-      put(x,.22,y+1.12,W,.065,.06,trim)
-      put(x,.22,y+.04,.05,1.64,.06,trim)
-      put(x,.21,y-.04,W+.16,.1,.27,trim)
+     if(!count){
+      put(m,0,base-.55,w,cap-base+.55,.22,wall)
+      return
      }
+     const pitch=w/count,clear=Math.min(pitch*.69,house?1.52:1.08)-.16
+     let left=a
+     for(let i=0;i<count;i++){
+      const x=a+pitch*(i+.5),lo=x-clear/2,hi=x+clear/2
+      put((left+lo)/2,0,base-.55,lo-left,cap-base+.55,.22,wall)
+      left=hi
+      let bottom=base-.55
+      for(let j=0;j<levels;j++){
+       const sill=base+.97+j*storey,head=sill+1.57
+       put(x,0,bottom,clear,sill-bottom,.22,wall)
+       bottom=head
+       for(const side of [-1,1]){
+        put(x+side*(clear/2+.04),.064,sill-.09,.08,1.75,.208,trim)
+       }
+       put(x,.064,head,clear,.09,.208,trim)
+       put(x,.064,sill-.09,clear+.28,.09,.285,trim)
+       glassSheet(plane(e,lo,-.018,sill),plane(e,hi,-.018,sill),head-sill)
+       put(x,.021,sill+1.02,clear,.043,.066,trim)
+       put(x,.021,sill,.036,head-sill,.066,trim)
+      }
+      put(x,0,bottom,clear,cap-bottom,.22,wall)
+     }
+     put((left+b)/2,0,base-.55,b-left,cap-base+.55,.22,wall)
     }
     if(e.front){
      panel(0,gate-.67);panel(gate+.67,len)

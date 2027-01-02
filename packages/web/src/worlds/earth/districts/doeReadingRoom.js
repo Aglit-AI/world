@@ -5,7 +5,7 @@ import {gladeBays,doeScale} from './doePlan.js'
 import {glazing} from './glazing.js'
 import {illuminateStacks} from './stacksLighting.js'
 import {installLifts} from './libraryLifts.js'
-import {gardner} from './gardner.js'
+import {gardnerSteps} from './gardner.js'
 import {plans,washrooms,fountains,physicalLiftBanks,rise,shaft,stairRecess,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
 // Cross-version mounts require the host's running game, including its clock.
 export const roomAPI=3;
@@ -114,6 +114,8 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   if(name===entranceZone)entranceStart=blocks.length
   section=name;part=0
  }
+ // Cache a repeated tint once per build, including Three's color-space conversion.
+ const tints=new Map()
  const pose=new T.Object3D()
  function spine(x,y,z,w,h,d,color,alongZ=false){
   // Rotate the local spine axis with the shelf, keeping its world bounds.
@@ -130,7 +132,11 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    y-=.06;h-=.12
   }
   const m=pose
-  m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
+  if(!rx&&!ry&&!rz){
+   m.matrix.makeScale(w,h,d).setPosition(x,y,z+inset)
+  }else{
+   m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
+  }
   const kind=g!==cube||pane||glow?'':book?'volume':color===0xb99571?'boards':
     section.startsWith('desks/')&&(color===oak||color===walnut||color===honey)?'readingWood':
     color===velvet||color===claret||color===0x475746?'fabric':
@@ -252,7 +258,9 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  `,dims)
  windows.limit([-39,-17,-31],[79,18,66])
  windows.limit([-76,-13,-26],[-35,-7,-13])
+ yield;
  prepareWindows?.(windows)
+ yield;
  const [,innerZ,span]=innerDoor
  windows.pane('vestibule',0,2.92,4.36,innerZ+inset,span)
  windows.pane('glade-center',0,9,13.9,sash,8.55)
@@ -318,8 +326,10 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
  }
  // Recessed bronze nameplates face the approach and the corridor.
- const signs=[]
- function plaque(text,x,y,z,angle,w){
+ const signs=[],plaqueMaps=new Map()
+ // Identical lettering uses the same pixels at every physical sign size.
+ function plaqueMap(text){
+  if(plaqueMaps.has(text))return plaqueMaps.get(text)
   const canvas=document.createElement('canvas')
   canvas.width=768;canvas.height=120
   const ctx=canvas.getContext('2d')
@@ -329,12 +339,18 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   ctx.fillText(text,384,80,726)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  plaqueMaps.set(text,map)
+  return map
+ }
+ function plaque(text,x,y,z,angle,w){
+  const map=plaqueMap(text)
   const sign=new T.Mesh(new T.PlaneGeometry(w,w/6.4),new T.MeshBasicMaterial({map}))
   sign.position.set(x,y,z+inset);sign.rotation.y=angle
   Object.assign(sign.userData,{detailTier:1,estimated:true,glass:false,lightSource:false})
   root.add(sign);signs.push(sign)
  }
  for(const [x,z] of studyDoors){
+  yield;
   const side=Math.sign(x)
   plaque(side<0?'MORRISON LIBRARY':'190   STUDY SPACE',x-side*.185,3.86,z,-side*Math.PI/2,3.2)
   plaque(side<0?'← GLADE   •   BROWN GALLERY →':'← BROWN GALLERY   •   GLADE →',
@@ -419,6 +435,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  // Plaques use mounted coordinates. The North Room wall above 9 m
  // compresses vertically with the vault, while Canvas planes do not.
  for(const [x,z,w] of northDoors){
+  yield;
   plaque('NORTH READING ROOM',x,10.89,z+.238,0,w===4?3.7:2.5)
   if(x)plaque('REFERENCE HALL',x,10.89,z-.238,Math.PI,2.5)
  }
@@ -809,6 +826,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  slab(0,6,9,68,18,0xb99571)
  let west=-34
  for(const [x,z,w] of northDoors){
+  yield;
   const edge=x-w/2
   wall((west+edge)/2,6,z,edge-west,10,.45)
   west=x+w/2
@@ -1067,7 +1085,8 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    x>=-46&&x< -43.5&&z>=-23.89&&z<=-23.88+(x+46)*.992||
    x>=seamX-.62&&x<=-40.5&&Math.abs(z-seamZ)<=1.4)
  }
- const annex=gardner({westLink:linkFit?westLink:null,box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
+ yield;
+ const annex=yield* gardnerSteps({westLink:linkFit?westLink:null,box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
  // Fitted plumbing fixtures and pocket leaves. Static components use
  // the room batches. Moving leaves and water share their mount lifetime.
  const panels=[],taps=[]
@@ -1082,6 +1101,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   taps.push({x,y,z,dir,flow})
  }
  for(const {f,x,z} of fountains){
+  yield;
   const y=f.y
   zone(f.y?'Main Stacks '+f.id+' water':'Brown Gallery water')
   // A shallow service return under the study-room side of the aisle.
@@ -1097,6 +1117,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   tap(x,y+.982,z+.14,1,true)
  }
  for(const {f,room:r,door,slide} of washrooms){
+  yield;
   const y=f.y,l=r.x,right=l+r.w,n=r.z,b=n+r.d,h=y?3.08:3.34
   zone(y?'Main Stacks '+f.id+' washroom '+l:'West washroom')
   if(!y){
@@ -1149,6 +1170,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   tap(sink,y+1.087,b-.47,-1,false)
  }
 
+ yield;
  zone('Lift fittings')
  const lifts=installLifts({G,plans,liftBanks:physicalLiftBanks(),T,root,wall,box,zone,plaque,inset,brass,iron,oak,stone,base})
  const stackMeshes=[]
@@ -1159,16 +1181,21 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  for(const {g,mat,items,books,stacks,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
   yield;
   const baseCount=items.length,total=baseCount+books.length
-  const mesh=new T.InstancedMesh(g,mat,total)
+  // Every matrix below is overwritten before attachment. Avoid synchronous
+  // initialization of thousands of identity matrices on the entrance frame.
+  const mesh=new T.InstancedMesh(g,mat,0)
+  mesh.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(total*16),16)
+  mesh.count=total
   if(stacks){stackMeshes.push(mesh);mesh.visible=false}
   // Spread first-render instance bounds and color uploads across the same work slices.
-  const tint=new T.Color(),sphere=new T.Sphere(),ids=[]
+  const sphere=new T.Sphere(),ids=[]
   if(!g.boundingSphere)g.computeBoundingSphere()
   mesh.boundingSphere=new T.Sphere()
   for(let i=0;i<total;i++){
-   if(i&&i%256===0)yield;
+   if(i&&i%128===0)yield;
    const [m,c,id]=i<baseCount?items[i]:books[i-baseCount]
-   mesh.instanceMatrix.array.set(m,i*16);mesh.setColorAt(i,tint.set(c));ids.push(id)
+   if(!tints.has(c))tints.set(c,new T.Color().set(c))
+   mesh.instanceMatrix.array.set(m,i*16);mesh.setColorAt(i,tints.get(c));ids.push(id)
    mesh.getMatrixAt(i,pose.matrix)
    mesh.boundingSphere.union(sphere.copy(g.boundingSphere).applyMatrix4(pose.matrix))
   }
@@ -1190,6 +1217,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
  }
 
+ yield;
  windows.install()
  for(const child of root.children){
   const glazing=child.userData.glazing
@@ -1429,9 +1457,23 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    root.removeFromParent()
    const textures=new Set()
    for(const sign of signs){sign.removeFromParent();sign.geometry.dispose();textures.add(sign.material.map);sign.material.dispose()}
-   for(const texture of textures)texture.dispose()
-   for(const child of root.children){child.dispose?.();if(!child.isInstancedMesh)child.geometry.dispose();child.material.dispose()}
-   for(const geo of [cube,round,bell,ball])geo.dispose()
+   // These canvases belong to this room alone. Release their backing
+   // stores even when a previous render list still references the maps.
+   for(const texture of textures){
+    texture.dispose()
+    texture.image.width=0
+   }
+   plaqueMaps.clear()
+   posters.clear()
+   // InstancedMesh.dispose releases its instance attributes only. Include
+   // the elevator's private box as well as the shared room primitives.
+   const geometries=new Set([cube,round,bell,ball])
+   for(const child of root.children){
+    child.dispose?.()
+    if(child.geometry)geometries.add(child.geometry)
+    child.material.dispose()
+   }
+   for(const geo of geometries)geo.dispose()
    for(const map of maps.values())map.dispose()
    entranceStore.clear()
    store.clear()

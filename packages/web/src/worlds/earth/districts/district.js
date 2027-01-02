@@ -2657,7 +2657,7 @@ if(offset){
   // outstanding timer to cancel on teleport or entry into Dream Land.
   let sortedX=Infinity,sortedZ=Infinity,gap=0;
   function batch(all=false){
-    const reach=!all&&compactGraphics?360+Math.max(0,viewHeight)*2:Infinity;
+    const reach=!all&&compactGraphics?480+Math.max(0,viewHeight)*2:Infinity;
     // Distance can shrink by at most camera travel since the last scan.
     if(gap>reach+Math.hypot(viewX-sortedX,viewZ-sortedZ))return;
     let nearest=0,best=Infinity;
@@ -2668,6 +2668,9 @@ if(offset){
     sortedX=viewX;sortedZ=viewZ;gap=Math.sqrt(best);
     if(gap>reach)return;
     const zone=pending[nearest];
+    // Build the nearest facades first even if survey file order starts at the far edge.
+    if(compactGraphics&&zone.length>3)zone.sort((a,b)=>
+      (a.x-viewX)**2+(a.z-viewZ)**2-((b.x-viewX)**2+(b.z-viewZ)**2));
     const batchSize=busyFrames()?3:compactGraphics?6:9;
     const source=zone.length>batchSize?zone.splice(0,batchSize):pending.splice(nearest,1)[0];
     if(live){

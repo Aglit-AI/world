@@ -29,43 +29,66 @@ export function apply(data,frame,key,i,j){
     return s>-.12&&s<L+.12&&Math.abs(d)<.18&&(n!==1||Math.abs(s-L/2)>.65)
    })
   }
-  function draw(B,{box,tri,ground,T}){
+  function draw(B,{box,tri,ground,T,glassSheet}){
    const wall=east?'#eeeade':'#dcb996',trim='#fff7e5',iron='#494944',tile='#ac5539'
    const top=B.eave,door=top-6.1
-   const roof=k=>[p[k][0],top-.22,p[k][1]]
-   for(const [a,b,c] of T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[]))
-    tri(roof(a),roof(b),roof(c),east?'#848986':'#d6d4c9',true)
+   const level=(k,y)=>[p[k][0],y,p[k][1]]
+   for(const [a,b,c] of T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[])){
+    for(const [y,color] of [[B.base,'#948679'],[door,'#a79279'],[door+3.08,'#b19b80'],[top-.24,'#e0dacd'],[top-.22,east?'#848986':'#d6d4c9']])
+     tri(level(a,y),level(b,y),level(c,y),color,true)
+   }
    edges.forEach(({L,a,b,at},n)=>{
     const m=L/2,low=Math.min(B.base,ground(...at(0,0)),ground(...at(L,0)))-.35
     function put(s,d,y,w,r,t,c){
      const [x,z]=at(s,d)
      box(x,y+r/2,z,w,r,t,Math.atan2(-b,a),c)
     }
-    if(n!==1)put(m,0,low,L+.06,top-low,.2,wall)
-    else{
-     for(const k of [-1,1])put(m+k*(m+.65)/2,0,low,m-.65,top-low,.2,wall)
-     put(m,0,door+2.25,1.3,top-door-2.25,.2,wall)
-     put(m,0,low,1.3,door-low,.2,wall)
-     put(m,-.36,door+2.18,1.45,.1,.88,trim)
-     for(const k of [-1,1])put(m+k*.69,-.37,door,.12,2.2,.86,'#936e54')
+    // Wall and glazing use the same local jamb and sill coordinates.
+    const bays=n===1?(east?[.23,.77]:[.105,.32,.68,.895]).map(f=>[L*f,east?2.8:1.16]):
+     Array.from({length:Math.floor(L/3)},(_,i)=>[(i+.5)*L/Math.floor(L/3),1.09])
+    function pier(x0,x1,y0,y1){
+     if(x1>x0&&y1>y0)put((x0+x1)/2,0,y0,x1-x0,y1-y0,.2,wall)
     }
+    function pane(s,y,w){
+     const corner=x=>{const [u,v]=at(x,.015);return [u,y,v]}
+     glassSheet(corner(s-w/2),corner(s+w/2),1.46)
+     for(const k of [-1,1])put(s+k*w/2,.055,y,.065,1.46,.13,trim)
+     for(const r of [0,1.46])put(s,.055,y+r-.03,w+.06,.06,.13,trim)
+     // March 2025: narrow divided sidelights flank an uninterrupted picture pane.
+     if(w>2){
+      for(const k of [-1,1]){
+       put(s+k*w*.31,.04,y,.05,1.46,.085,trim)
+       for(const r of [.74,1.12])put(s+k*w*.405,.04,y+r,w*.19,.04,.08,trim)
+      }
+     }else put(s,.055,y+.74,w,.045,.09,trim)
+     put(s,.12,y-.07,w+.19,.08,.24,'#bbb7a7')
+    }
+    let left=-.03
+    const spans=[...bays]
+    if(n===1)spans.push([m,1.55])
+    for(const [s,w] of spans.sort(([a],[b])=>a-b)){
+     const x=s-w/2,r=s+w/2
+     pier(left,x,low,top)
+     if(n===1&&s===m){
+      pier(x,r,low,door)
+      pier(x,m-.65,door,door+2.25)
+      pier(m+.65,r,door,door+2.25)
+      pier(x,r,door+2.25,door+3.75)
+      put(m,-.36,door+2.25,1.45,.1,.88,trim)
+      for(const k of [-1,1])put(m+k*.71,-.37,door,.12,2.25,.86,'#936e54')
+     }else{
+      pier(x,r,low,door+.66)
+      pane(s,door+.66,w)
+      pier(x,r,door+2.12,door+3.75)
+     }
+     pane(s,door+3.75,w)
+     pier(x,r,door+5.21,top)
+     left=r
+    }
+    pier(left,L+.03,low,top)
     put(m,0,top-.07,L+.1,.1,.34,trim)
     if(!east)put(m,.12,top-.38,L,.12,.28,trim)
-    function windowBay(s,y,w){
-     put(s,.12,y,w,1.46,.09,'#53646a')
-     for(const k of [-1,1])put(s+k*w/2,.19,y,.07,1.48,.09,trim)
-     for(const r of [0,.91,1.46])put(s,.19,y+r,w+.14,.067,.11,trim)
-     if(w>2)for(const k of [-1,1])put(s+k*w*.28,.2,y,.06,1.46,.1,trim)
-     put(s,.2,y-.07,w+.23,.09,.28,'#bbb7a7')
-    }
-    if(n!==1){
-     const count=Math.floor(L/3)
-     for(let q=0;q<count;q++)for(const y of [door+.66,door+3.75])windowBay((q+.5)*L/count,y,1.09)
-     return
-    }
-    for(const y of [door+.66,door+3.75])
-     for(const f of east?[.23,.77]:[.105,.32,.68,.895])windowBay(f*L,y,east?2.8:1.16)
-    windowBay(m,door+3.75,1.55)
+    if(n!==1)return
     for(const s of east?[1.55,4.46]:[1.65]){
      const y=ground(...at(s,.3))
      put(s,.13,y,2.63,2.1,.12,trim)

@@ -96,10 +96,8 @@ export function apply(data,frame,key,i,j){
     if(u<0)quad(a,ridge(.36),ridge(-D-.36),c,roof);
     else quad(c,ridge(-D-.36),ridge(.36),a,roof);
     band(u,eave-.07,-D/2,.14,.19,D+.72,trim);
-    for(let k=0;k<22;k++){
-     const f=k/22;
-     band(u+(W/2-u)*f,eave+rise*f,.39,(W+.7)/42,.15,.12,trim);
-    }
+    quad(p(u,eave,.46),ridge(.46),p(W/2,eave+rise-.21,.46),p(u,eave-.21,.46),east?accent:roof);
+    band(u,eave-.2,.41,.26,.22,.23,trim);
    }
    for(let k=0;k<steps;k++){
     const d=.55+(k+.5)*.29,y=sill-.16*k,g=grade(door,d);
@@ -118,11 +116,14 @@ export function apply(data,frame,key,i,j){
     if(k%4===0)band(u,g+.62,yard,.14,1.26,.14,trim);
     const d=yard+.44,G=grade(u,d);
     band(u,G+.035,d,.42,.09,.76,'#745e46');
+    const crown=G+(east?1.47:.68)+.045*Math.sin(k*1.8);
+    band(u,(G+crown)/2,d,.43,crown-G-.12,.64,'#405233');
+    band(u,crown-.09,d,.42,.18,.55,'#687843');
     for(let m=0;m<14;m++){
-     const a=m*2.4+k,x=u+.23*Math.sin(a),z=d+.29*Math.cos(a);
-     const top=G+(east?1.23:.77)+.12*Math.sin(3*a);
-     tri(p(x-.2,G,z),p(x+.2,G,z),p(u,top,d+.24*Math.sin(a)),['#465c32','#687842','#394e32'][m%3]);
-     if(east&&m%5===0)band(x,top-.18,z,.064,.066,.064,'#e9e3d4');
+     const a=m*2.4+k,x=u+.23*Math.sin(a),z=d+.34+.04*Math.cos(a);
+     const top=crown-.04-(m%4)*(east?.28:.12)+.06*Math.sin(3*a);
+     tri(p(x-.13,top-.21,z),p(x+.13,top-.13,z),p(x,top+.1,z+.04),['#465c32','#76884b','#394e32'][m%3]);
+     if(east&&m%3===0)band(x,top,z+.04,.075,.066,.064,'#fff7ed');
     }
    }
   }

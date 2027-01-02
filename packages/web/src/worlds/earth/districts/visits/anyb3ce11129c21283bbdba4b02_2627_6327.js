@@ -25,31 +25,74 @@ export function apply(data,frame,key,i,j){
    if(x<0||x>W||z<0||z>D)return false
    return Math.abs(x-m)>.96||z<D-depth+.12
   }
-  function draw(b,{box,tri,quad,ground}){
+  function draw(b,{box,tri,glassSheet,ground}){
    const Y=b.base??ground(X,Z),H=(b.eave??Y+height)-Y
    const P=(x,z,y)=>[X+x*c+z*s,Y+y,Z+z*c-x*s]
    const B=(x,z,y,w,d,t,k)=>box(...P(x,z,y),w,t,d,yaw,k)
-   const wall='#e4dfd4',frame='#f4f0df',glass='#465965',tile='#984834',iron='#373636'
-   const strip=(x,z,w,d)=>B(x,z,H/2-.5,w,d,H+1,wall)
-   strip(m,0,W,.19)
-   strip(W,D/2,.18,D)
-   strip(0,D/2,.18,D)
-   B(m,D/2,H-.15,W,D,.24,'#888784')
-   for(const x of [0,W])B(x,D/2,H,.28,D,.25,wall)
-   for(const sign of [-1,1]){
-    const x=m+sign*(m+1)/2
-    B(x,D+.1,1.16,m-1,.24,.2,'#aaa698')
-    B(x,D+.1,.5,m-1,.12,1.12,'#898577')
-    for(const dx of [-2.6,2.6])B(x+dx,D+.2,.62,1.19,.08,.55,glass)
+   const wall='#e4dfd4',frame='#f4f0df',wood='#58392e',tile='#984834',iron='#373636'
+   // Each row uses the same clear widths for the wall cuts, reveals and glazing.
+   function facade(side,plane,length,coat,origin=0){
+    const point=(u,y)=>side?P(plane,u,y):P(u,plane,y)
+    const rect=(a,b,lo,hi,k=coat,d=.2)=>{
+     if(b-a<.001||hi-lo<.001)return
+     const u=(a+b)/2
+     B(side?plane:u,side?u:plane,(lo+hi)/2,side?d:b-a,side?b-a:d,hi-lo,k)
+    }
+    return (lo,hi,holes=[],trim=frame)=>{
+     let start=origin
+     for(const [u,w,sill,head,cols=1] of holes){
+      const a=u-w/2,b=u+w/2
+      rect(start,a,lo,hi)
+      rect(a,b,lo,sill)
+      rect(a,b,Math.max(lo,head),hi)
+      start=b
+      if(!cols)continue // open entry
+      const l=a+.065,r=b-.065,y=sill+.065,t=head-.065
+      rect(a,l,sill,head,trim,.14)
+      rect(r,b,sill,head,trim,.14)
+      rect(l,r,sill,y,trim,.24)
+      rect(l,r,t,head,trim,.14)
+      for(let n=1;n<cols;n++){
+       const x=l+(r-l)*n/cols
+       rect(x-.028,x+.028,y,t,trim,.1)
+      }
+      glassSheet(point(l,y),point(r,y),t-y)
+     }
+     rect(start,origin+length,lo,hi)
+    }
    }
+   const front=facade(false,D,W,wall),back=facade(false,0,W,wall)
+   const sides=[0,W].map(x=>facade(true,x,D,wall))
+   const gate=[m,2,-1,rise+2.48,0]
+   facade(false,D,W,'#898577')(-1,1.3,[
+    [2.75,1.19,.345,.895],[7.95,1.19,.345,.895],gate,
+    [15.45,1.19,.345,.895],[20.65,1.19,.345,.895]
+   ])
    for(const sign of [-1,1]){
-    strip(m+sign*(m+1)/2,D,m-1,.2)
+    B(m+sign*(m+1)/2,D+.1,1.16,m-1,.24,.2,'#aaa698')
     B(m+sign*1.04,D-depth/2,1.8,.14,depth,4.2,wall)
    }
-   const top=rise+2.48
-   B(m,D,(H+top)/2,2,.2,H-top,wall)
-   B(m,D-depth,2,2.1,.18,4.6,'#58392e')
-   for(const x of [m-.34,m+.34])B(x,D-depth+.11,rise+1.33,.55,.06,1.07,glass)
+   // Fixed glazed door at the back of the existing stair recess.
+   facade(false,D-depth,2.1,wood,m-1.05)(-.3,3.86,[
+    [m-.34,.55,rise+.795,rise+1.865],[m+.34,.55,rise+.795,rise+1.865]
+   ],wood)
+   B(m,D-depth/2,3.82,2,depth,.08,wall)
+   for(let f=0;f<3;f++){
+    const y=2.91+f*3.03,lo=f?y-1.53:1.3,hi=f===2?H:y+1.5
+    const bay=x=>[x,2.95,y-.85,y+.85,3]
+    front(lo,hi,[bay(2.05),[4.55,.73,y-.4,y+.4],bay(8.95),
+     f?[m,1.16,y-.675,y+.675]:gate,bay(14.45),bay(21.35)])
+    const bottom=f?lo:-1
+    back(bottom,hi,Array.from({length:7},(_,i)=>[1.55+i*3.22,1.32,y-.77,y+.77]))
+    for(const side of sides)side(bottom,hi,[1.6,5.25,7.95].map(z=>[z,1.38,y-.76,y+.76]))
+    const floor=lo-.08
+    B(m,(D-depth)/2,floor,W,D-depth,.16,'#baa994')
+    if(f)B(m,D-depth/2,floor,W,depth,.16,'#baa994')
+    else for(const sign of [-1,1])B(m+sign*(m+1)/2,D-depth/2,floor,m-1,depth,.16,'#baa994')
+   }
+   B(m,D/2,-.86,W,D,.16,'#95887a')
+   B(m,D/2,H-.15,W,D,.24,'#888784')
+   for(const x of [0,W])B(x,D/2,H,.28,D,.25,wall)
    const n=Math.ceil(rise/.17),run=.28
    for(let k=0;k<n;k++){
     const y=rise*(k+1)/n,z=D-depth+run*(n-k-.5)
@@ -59,24 +102,6 @@ export function apply(data,frame,key,i,j){
      B(m+side,z,y+.86,.055,run+.03,.07,iron)
     }
    }
-   function pane(x,z,y,w,t,side=0){
-    const slab=(off,v,u,l,k)=>side?B(x+side*off,z,v,.065,u,l,k):B(x,z+off,v,u,.065,l,k)
-    slab(.12,y,w,t,frame)
-    slab(.16,y,w-.14,t-.14,glass)
-    slab(.2,y,w,.055,frame)
-    slab(.21,y-t/2,w+.14,.09,frame)
-   }
-   for(let f=0;f<3;f++){
-    const y=2.91+f*3.03
-    for(const side of [-1,1]){
-     const x=m+side*6.2
-     for(const d of [-3.45,3.45])for(const l of [-1,0,1])pane(x+d+l*.99,D,y,.97,1.7)
-     for(let z=1.6;z<D-1;z+=3.65)pane(side<0?0:W,z,y,1.38,1.52,side)
-    }
-    for(let x=1.55;x<W-1;x+=3.22)pane(x,-.34,y,1.32,1.54)
-    if(y>top+.45)pane(m,D,y,1.16,1.35)
-   }
-   for(const x of [4,18.9])pane(x,D,2.99,.73,.8)
    for(const x of [m-1.28,m+1.28]){
     B(x,D+.2,2.53,.48,.54,2.8,wall)
     B(x,D+.2,3.7,.64,.69,.17,frame)

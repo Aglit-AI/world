@@ -660,7 +660,8 @@ export function clearIntentEdges(i) {
 }
 
 function defaultSettings() {
-  return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', rainEffects: 'auto', shake: 1.0,
+  // Invert the slider’s v^1.5 curve to reduce default music gain by 30%.
+  return { master: 0.8, music: 0.6 * 0.7 ** (2 / 3), sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', rainEffects: 'auto', shake: 1.0,
            friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: 'auto' };
 }
 function freshHero(id) {

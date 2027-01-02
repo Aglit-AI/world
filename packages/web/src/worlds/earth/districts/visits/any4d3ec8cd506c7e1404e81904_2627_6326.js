@@ -37,7 +37,7 @@ function fit(data,frame,id,coords){
       return s>-.1&&s<L+.1&&Math.abs(d)<.15&&(n!==door||Math.abs(s-L/2)>.58)
     })
   }
-  function draw(B,{box,tri,ground}){
+  function draw(B,{box,tri,ground,glassSheet}){
     const wall=arch?'#817871':'#c6b49f',trim=arch?'#ded4c3':'#ebdfcd'
     const tile=arch?'#933e31':'#745348',top=B.eave-rise
     const place=(edge,s,d,y,w,H,D,c)=>{
@@ -55,9 +55,30 @@ function fit(data,frame,id,coords){
       face(e,f,end,ridge,s===left?tile:arch?'#ad5140':'#866457')
       place(front,s,back/2,top-.16,.15,.2,.24-back,trim)
     }
+    // Arch's small attic light sits in the gable, above the main ceiling.
+    function pane(edge,s,d,y,w,h,depth){
+      const corner=t=>{const [x,z]=edge.at(t,d-.035);return [x,y,z]}
+      glassSheet(corner(s-w/2),corner(s+w/2),h)
+      for(const side of [-1,1]){
+        place(edge,s+side*(w/2+.032),d,y-.064,.064,h+.128,depth,trim)
+        place(edge,s,d,y+h/2+side*(h/2+.032)-.032,w,.064,depth,trim)
+      }
+      place(edge,s,d,y,.042,h,depth*.65,trim)
+    }
     for(const d of [.24,back]){
       const peak=d>0?ridge:end
-      tri(point(left,d,top),point(right,d,top),peak,d<0&&arch?tile:wall,true)
+      if(arch&&d>0){
+        const sill=top+.5,head=sill+.7,a=mid-.31,b=mid+.31
+        const v=(s,y)=>point(s,d,y)
+        const extent=y=>(right-mid)*(B.eave-y)/rise
+        const strip=(l,r,L,R,y,Y)=>face(v(l,y),v(r,y),v(R,Y),v(L,Y),wall)
+        const l=mid-extent(sill),r=mid+extent(sill),L=mid-extent(head),R=mid+extent(head)
+        strip(left,right,l,r,top,sill)
+        strip(l,a,L,a,sill,head)
+        strip(b,r,b,R,sill,head)
+        tri(v(L,head),v(R,head),peak,wall,true)
+        pane(front,mid,d,sill,.62,.7,.15)
+      }else tri(point(left,d,top),point(right,d,top),peak,arch?tile:wall,true)
       place(front,mid,d,top-.13,right-left,.15,.18,trim)
     }
     if(arch){
@@ -66,20 +87,46 @@ function fit(data,frame,id,coords){
         const d=-3-k*1.05
         face(panel(.25,d),panel(.25,d-1),panel(.72,d-1),panel(.72,d),'#374054')
       }
-      place(front,mid, .28,top+.42,.78,.86,.09,trim)
-      for(const s of [-.17,.17])place(front,mid+s,.34,top+.5,.27,.7,.06,'#424956')
       place(front,.5,-4,top-.4,.62,3.5,.78,'#794938')
+    }
+    const entry=edges[door]
+    const floor=Math.min(top-2.65,ground(...entry.at(entry.L/2,.2))+(arch?.84:.72))
+    // Follow both stepped outlines, keeping the setbacks clear.
+    const facets=arch?[[1,2,3],[1,3,4],[1,4,5],[1,5,0]]:
+      [[1,2,3],[1,3,4],[1,4,0],[0,4,7],[7,4,5],[7,5,6]]
+    for(const [y,color] of [[floor,'#9c8068'],[top,'#dfd6c6']]){
+      const vertex=i=>[p[i][0],y,p[i][1]]
+      for(const [a,b,c] of facets)tri(vertex(a),vertex(b),vertex(c),color,true)
     }
     edges.forEach((edge,n)=>{
       const {at,L}=edge,m=L/2,put=(...args)=>place(edge,...args)
-      const low=Math.min(B.base,ground(...at(0,0)),ground(...at(L,0)))-.24
-      const floor=Math.min(top-2.65,ground(...at(m,.2))+(arch?.84:.72))
-      const pier=(s,w)=>{
-        put(s,0,low,w,floor-low,.23,'#746962')
-        put(s,0,floor,w,top-floor,.18,wall)
+      const low=Math.min(floor,B.base,ground(...at(0,0)),ground(...at(L,0)))-.24
+      const count=Math.floor(L/2.45),sill=floor+.79,head=sill+1.21
+      function span(start,end){
+        let cursor=start
+        const solid=to=>{
+          if(to>cursor)put((cursor+to)/2,0,floor,to-cursor,top-floor,.22,wall)
+        }
+        for(let k=0;k<count;k++){
+          const s=(k+.5)*L/count
+          // The Cedar Street picture window is wider than the side bays.
+          const w=!arch&&n===2?Math.min(2.65,L-.65):1.4
+          const a=s-w/2,b=s+w/2
+          if(a<start+.14||b>end-.14)continue
+          solid(a)
+          put(s,0,floor,w,sill-floor,.22,wall)
+          put(s,0,head,w,top-head,.22,wall)
+          pane(edge,s,0,sill,w,head-sill,.24)
+          put(s,.01,sill+.83,w,.045,.11,trim)
+          put(s,.04,sill-.105,w+.22,.065,.34,trim)
+          cursor=b
+        }
+        solid(end)
       }
+      put(m,0,low,L+.035,floor-low,.23,'#746962')
       if(n===door){
-        pier((m-.62)/2,m-.62);pier(L-(m-.62)/2,m-.62)
+        span(0,m-.62)
+        span(m+.62,L)
         put(m,0,floor+2.2,1.25,top-floor-2.2,.2,wall)
         for(const sign of [-1,1]){
           put(m+sign*.62,-.27,floor,.11,2.24,.72,trim)
@@ -100,18 +147,8 @@ function fit(data,frame,id,coords){
           const d=2.18+k*.5
           put(m,d,ground(...at(m,d))-.045,1.49,.065,.51,'#b3a797')
         }
-      }else pier(m,L+.035)
+      }else span(0,L)
       put(m,.09,top-.21,L+.14,.17,.22,trim)
-      const count=Math.floor(L/2.45)
-      for(let k=0;k<count;k++){
-        const s=(k+.5)*L/count
-        if(n===door&&Math.abs(s-m)<1.5)continue
-        const y=Math.min(floor+.71,top-1.66)
-        put(s,.11,y,1.53,1.38,.1,trim)
-        for(const t of [-.35,.35])put(s+t,.17,y+.08,.64,1.21,.05,'#48585e')
-        put(s,.21,y+.91,1.4,.055,.045,trim)
-        put(s,.15,y-.07,1.68,.09,.3,trim)
-      }
       if(n!==2&&n!==door)return
       for(let k=0;k<L/.48;k++){
         const s=.22+k*.48

@@ -1,3 +1,4 @@
+import {sodaAxis} from '../sodaAxis.js';
 import {campusArrival} from '../foyerVenues.js';
 import {sodaRooms} from './sodaArrival.js';
 // Curated fits are a small, explicit layer. A failed fit must leave the
@@ -79,7 +80,7 @@ export function retire(root){
 // https://odac.berkeley.edu/wayfinding/campus-buildings/soda-hall
 // https://people.eecs.berkeley.edu/~sequin/soda/rules.html
 // Both EECS drawings place the double doors beside the central stairs,
-// about 3/8 of the length of the long walls from the north end.
+// about 3/8 of the length of the long walls from the south end.
 // https://inst.eecs.berkeley.edu/~inst/3xxSoda/3xx-Soda-Renovation-Proposal.pdf
 // https://people.eecs.berkeley.edu/~sequin/BUILDINGS/Soda%20Hall_4thFloor%20Renovation.pdf
 function sodaEntrances(plan,ground){
@@ -88,7 +89,7 @@ function sodaEntrances(plan,ground){
   const locate=(u,v)=>[(p.lon+122.257832)*87990+c*u+s*v,(37.87206-p.lat)*110995-s*u+c*v];
   const base=p.base-96;
   plan.entrances=[-1,1].map(dir=>{
-    const u=cx+dir*width/2,v=-7;
+    const u=cx+dir*width/2,v=sodaAxis(plan);
     const [x,z]=locate(u,v),grade=ground(...locate(u+dir*.5,v))-base;
     const level=dir<0?3:4;
     return {x,z,u,v,dir,grade,level,normal:Math.atan2(dir*c,-dir*s),length:2.25,

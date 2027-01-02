@@ -1,8 +1,7 @@
 import {dailyName,areaName,questComplete} from '../questAlerts.js';
 // Quick quest travel. Refresh local entries when the visitor changes regions.
-import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } from '../core.js';
-import { QUEST_ORDER, QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from '../worlds/dwamptopia/content/data.js';
-import { account, dreamSelected } from '../account.js';
+import { G, emit, on } from '../core.js';
+import { account } from '../account.js';
 import { t,locale } from '../i18n.js';
 import {equipTitle} from './titles.js';
 import {premium} from '../pets/catalog.js';
@@ -12,31 +11,12 @@ import { titles } from './title-data.js';
 import { startAgles,wallet,ownsPet } from '../pets/shop.js';
 import { groups,once,daily,price } from '../pet/agles.js';
 import { locationKey } from '../worlds/earth/districts/atlas.js';
-import { HUNT_SLATE } from '../worlds/dwamptopia/creatures/huntdata.js';
 
 function node(tag, text) {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
   if (tag === 'button') { e.type = 'button'; e.className = 'btn sm'; }
   return e;
-}
-function nearest(points, usable) {
-  const p = G.player.pos;
-  let best, distance = Infinity;
-  for (const q of points) {
-    if (!usable(q)) continue;
-    const d = Math.hypot(q.x - p.x, q.z - p.z);
-    if (d < distance) { distance = d; best = q; }
-  }
-  return best;
-}
-function target(o) {
-  if (o.type === 'collect') return nearest(G.interactables, i => i.kind === 'gather' && i.enabled && i.ref.item === o.item);
-  if (o.type === 'shards') return nearest(SHARDS, s => !G.world.shards[s.id]);
-  if (o.type === 'chests') return nearest(CHESTS, c => !G.world.chests[c.id]);
-  if (o.type === 'clearCamps') return nearest(CAMPS, c => !G.world.campsEver[c.id]);
-  const point = objectiveMarker(o);
-  return point && { ...point };
 }
 let partySize=0;
 const key=()=>locationKey()+'.questProgress';
@@ -105,19 +85,6 @@ export function buildQuestList(host, resume, questDetail, rounds) {
     parent.append(group);
     return group;
   }
-  function travelButton(name, point, id) {
-    const go = node('button', t('questList.teleport', 'Teleport'));
-    go.setAttribute('aria-label', t('questList.destination', '{action} · {name}', { action: go.textContent, name }));
-    go.onclick = () => {
-      if (!dreamSelected || G.sys.real) return;
-      if (!G.sys.travel) return emit('toast', { text: t('questList.travelLoading', 'Travel is still loading.'), kind: 'info' });
-      if (G.sys.net?.inHouse()) return emit('toast', { text: t('questList.return', 'Return to the island first.'), kind: 'warn' });
-      if (G.sys.travel.pick('at:' + point.x + ',' + point.z) !== 'go') return;
-      if (id) G.sys.quests.trackQuest(id);
-      if (box.isConnected) resume();
-    };
-    return go;
-  }
   function goal(name,hint,done,label,run){
     const row=node('article'),info=node('div');
     info.append(node('strong',name),node('p',hint));row.append(info);
@@ -159,7 +126,7 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   let previous, localRows=[], lucasCard;
   function refreshRegion(){
     const localQuests=G.sys.space?[]:nearby(G.sys.real);
-    const showLucas=!G.sys.space&&(G.sys.real?localQuests.some(q=>q.id==='tower_watch'):dreamSelected);
+    const showLucas=!G.sys.space&&(G.sys.real?localQuests.some(q=>q.id==='tower_watch'):false);
     const key=[showLucas,...localQuests.map(q=>q.id)].join('|');
     if(key===previous)return;
     previous=key;
@@ -239,65 +206,4 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   goal(t('questList.party', 'Form a party'),t('questList.partyHint', 'Invite another player or accept their invitation.'),done&1,t('questList.players', 'Players'),party);
   goal(t('questList.discover', 'Find a new place together'),t('questList.discoverHint', 'Add a new place to your World passport while in a party.'),done&2,partySize>=2?t('menu.map', 'Map'):t('questList.players', 'Players'),partySize>=2?()=>emit('menu:open',{menu:'map'}):party);
 
-  // Story quests, rounds and field trips use Dwamptopia coordinates.
-  if (!dreamSelected || G.sys.real) return;
-  for (const state of ['active', 'available', 'done']) {
-    const list = QUEST_ORDER.filter(id => id!=='sq_tiputini' && QUESTS[id] && questState(id) === state);
-    if (!list.length) continue;
-    const parent = state === 'done' ? fold(box, t('questList.completed', 'Completed · {count}', { count: list.length })) : box;
-    if (state !== 'done') {
-      const title = state === 'active' ? t('questList.active', 'In progress') : t('questList.available', 'New quests');
-      box.append(node('h4', title));
-    }
-    for (const id of list) {
-      const q = QUESTS[id], giver = NPCS[q.giver], step = questStep(id), progress = G.quests.active[id]?.prog;
-      const pending = step?.objectives.find((o, i) => (progress?.[i] || 0) < objectiveTarget(o));
-      const point = state !== 'done' && ((pending && target(pending)) || giver);
-      const name = t('quest.' + id + '.name', q.name);
-      const row = node('details'), summary = node('summary', name);
-      row.className = 'quest-entry';
-      const detail = node('div');
-      detail.innerHTML = questDetail(id);
-      row.append(summary, detail);
-      const actions = node('div');
-      actions.className = 'quest-buttons';
-      if (point) actions.append(travelButton(name, point, state === 'active' && id));
-      if (state === 'active') {
-        const track = node('button');
-        track.onclick = () => { G.sys.quests.trackQuest(id); markTracked(); };
-        trackers.push([id, track, summary]);
-        actions.append(track);
-      }
-      if (actions.childElementCount) row.append(actions);
-      parent.append(row);
-    }
-  }
-  markTracked();
-  if (rounds) {
-    const group = fold(box, t('questList.rounds', 'Today’s rounds'));
-    const list = node('div');
-    list.innerHTML = rounds;
-    group.append(list, node('p', t('questList.pay', 'Collect your pay at the Warden Board in World.')));
-  }
-  const trips = fold(box, t('questList.trips', 'Field trips'));
-  function entry(id, title, description, point) {
-    const name = t('trip.' + id + '.name', title);
-    const hint = t('trip.' + id + '.hint', description);
-    const row = node('article'), info = node('div');
-    info.append(node('strong', name), node('p', hint));
-    row.append(info, travelButton(name, point));
-    trips.append(row);
-  }
-  entry('doctor', 'Village doctor & brewing', 'Ask Dr. Jichen for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
-  entry('sahur', 'Tung Tung Tung Sahur', 'Count the knocks. Dodge the bat or jump the ring.', {x:-66,z:367});
-  entry('crane', 'Christ Crane', 'Northhem · Evade the chess king’s cross, then strike the belt.', {x:-886,z:-2860});
-  entry('piper', 'Nightfall Piper', 'Northhem · Dodge the giant bird’s falling stones.', {x:-794,z:-2860});
-  entry('ashhorn', 'Ashhorn', 'Southhem · Sidestep the giant ram.', {x:1474,z:1820});
-  entry('gloomlily', 'Gloomlily', 'Southhem · Strike the flower from behind.', {x:1566,z:1820});
-  entry('hour', 'The Thirteenth Hour', 'Face Don Din Dondolo west of World. Dodge on the fourth beat.', { x: -119, z: 300 });
-  entry('slate', 'The Beastwrit Slate', 'Choose a hunt after completing the first story quest.', HUNT_SLATE);
-  entry('ambush', 'East Road Ambush', 'Look for Zean and the knitting needles.', { x: 126, z: 290 });
-  entry('mikelex', 'Meet Mikelex', 'Find the lantern robot at the end of Lamp Lane.', { x: -3, z: 347 });
-  entry('chickens', 'Lamp Lane chickens', 'Collect speckled eggs in the grass beside Angus.', { x: -6, z: 346 });
-  entry('slime', 'Slime meadow', 'Find a companion south of the village.', { x: -28, z: 384 });
 }

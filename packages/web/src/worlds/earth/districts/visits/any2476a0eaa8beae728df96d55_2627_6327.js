@@ -49,18 +49,32 @@ export function apply(data,frame,key,i,j){
     const {band:B,p}=faces[k];
     const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
     const floor=door===null?base+(corner?1.4:.86):grade(door,1)+(corner&&k===0?1.61:.89);
+    const {glassSheet}=kit, holes=[];
+    // Split both faces and every siding course at the actual reveal.
     function panel(a,c,low=base-1.3){
-     B((a+c)/2,(low+t)/2,-.1,c-a,t-low,.2,wall);
-     if(!n)for(let v=Math.max(low,base);v<t;v+=.2)B((a+c)/2,v,.006,c-a,.014,.016,'#979998');
+     const cuts=[a,c];
+     for(const h of holes)for(const x of [h.left,h.right])if(x>a&&x<c)cuts.push(x);
+     cuts.sort((u,v)=>u-v);
+     for(let i=1;i<cuts.length;i++){
+      const left=cuts[i-1],right=cuts[i],mid=(left+right)/2;
+      if(right-left<.001)continue;
+      let y=low;
+      function fill(top){
+       if(top<=y)return;
+       B(mid,(y+top)/2,-.1,right-left,top-y,.2,wall);
+       if(!n)for(let v=base;v<top-.01;v+=.2)if(v>y+.01)B(mid,v,.006,right-left,.014,.016,'#979998');
+      }
+      for(const h of holes.filter(h=>mid>h.left&&mid<h.right).sort((a,b)=>a.sill-b.sill)){
+       fill(h.sill);
+       y=Math.max(y,h.head);
+      }
+      fill(t);
+     }
     }
-    if(door===null)panel(0,L);
-    else{
-     panel(0,door-.64);panel(door+.64,L);panel(door-.64,door+.64,floor+2.34);
+    if(door!==null){
      for(const s of [-1,1])B(door+s*.64,floor+1.17,-.28,.09,2.34,.56,trim);
      B(door,floor+2.32,-.26,1.3,.09,.56,trim);
-     B(door-.49,floor+1.16,-.56,.31,2.32,.06,'#332c26');
-     B(door-.49,floor+1.14,-.49,.29,2.28,.09,n===1?'#653732':'#ede5d5');
-     B(door-.49,floor+1.37,-.43,.25,1.1,.04,'#485457');
+     for(const side of [-1,1]){B(door-.49+side*.125,floor+1.14,-.49,.04,2.28,.09,trim);B(door-.49,floor+1.37+side*.58,-.49,.22,.06,.09,trim)} glassSheet(p(door-.595,floor+.82,-.49),p(door-.385,floor+.82,-.49),1.1); B(door-.49,floor+.41,-.49,.22,.82,.09,timber); B(door-.49,floor+2.10,-.49,.22,.36,.09,timber);
      const steps=corner&&!k?9:5;
      B(door,floor-.09,.57,2.43,.18,1.57,timber);
      for(let q=0;q<steps;q++){
@@ -87,28 +101,63 @@ export function apply(data,frame,key,i,j){
     B(L/2,t-.14,0,L+.24,.21,.52,wall);
     B(L/2,t,.03,L+.55,.13,.74,trim);
     function windowBay(u,y,w,d=0){
-     B(u,y,d+.04,w+.16,1.79,.12,trim);
-     B(u,y,d+.12,w,1.61,.05,'#455765');
-     B(u,y+.37,d+.154,w,.78,.025,'#82949c');
-     B(u,y,d+.19,w,.064,.055,trim);
-     if(corner||w>1.34)B(u,y,d+.19,.052,1.62,.055,trim);
-     B(u,y-.88,d+.13,w+.29,.09,.29,trim);
+     const left=u-w/2,right=u+w/2,sill=y-.805,head=y+.805;
+     holes.push({left,right,sill,head});
+     glassSheet(p(left,sill,d-.095),p(right,sill,d-.095),head-sill);
+     for(const s of [-1,1]){
+      B(u+s*(w/2+.04),y,d-.065,.08,1.77,.26,trim);
+      B(u,y+s*.85,d-.065,w,.09,.26,trim);
+     }
+     B(u,y,d-.036,w,.047,.055,trim);
+     if(corner||w>1.34)B(u,y,d-.036,.044,1.61,.055,trim);
+     B(u,y-.88,d+.06,w+.19,.09,.29,trim);
+     if(d>0){
+      for(const s of [-1,1]){
+       B(u+s*(w/2+.045),y,d/2-.1,.09,1.61,d+.2,wall);
+       B(u,y+s*.86,d/2-.1,w+.16,.11,d+.2,wall);
+      }
+     }
     }
     if(!k&&!corner){
      windowBay(L*.23,t-1.69,1.19);windowBay(L*.68,t-1.69,1.23);
      if(!n){
-      B(L*.69,floor+1.39,.25,3.86,3.01,.55,wall);
       for(const s of [-1,0,1])windowBay(L*.69+s*1.24,floor+1.45,s?.8:1.2,.55);
      }else windowBay(L*.72,floor+1.42,1.9);
     }else{
      const count=Math.floor(L/2.55);
      for(let l=0;l<count;l++){
       const u=L*(l+.5)/count;
+      const bay=corner&&k===0&&l===2;
+      if(bay){
+       // Inferred projection and spacing from the Haste Street photo.
+       for(const y of [t-1.56,t-4.63]){
+        for(const side of [-1,1])windowBay(u+side*.555,y,.94,.62);
+       }
+       B(u,t-3.095,.28,2.22,1.36,.68,wall);
+       B(u,t-.36,.28,2.22,.69,.68,wall);
+       B(u,t-.05,.34,2.42,.15,.88,trim);
+       B(u,t-5.64,.28,2.22,.28,.68,trim);
+       continue;
+      }
       windowBay(u,t-1.56,1.13);
       if(door===null||Math.abs(u-door)>1.93)windowBay(u,t-4.63,1.16);
      }
     }
+    if(door===null)panel(0,L);
+    else{
+     panel(0,door-.64);panel(door+.64,L);
+     panel(door-.64,door+.64,floor+2.34);
+    }
    });
+   // Follow the concave return instead of spanning the yard.
+   const tiles=corner?[[0,1,10],[0,10,11],[1,2,10],[2,9,10],[2,3,9],[3,4,9],[4,8,9],[4,5,8],[5,6,8],[6,7,8]]:[[0,1,2],[0,2,3]];
+   for(const [i,j,k] of tiles){
+    for(const y of [base+(corner?1.59:.87),t-3.17,t-.28]){
+     const pt=q=>[points[q][0],y,points[q][1]];
+     tri(pt(i),pt(k),pt(j),'#ad9377');
+     tri(pt(i),pt(j),pt(k),'#e4d9c6');
+    }
+   }
    const {p,band:B}=faces[0],W=edges[0].L,D=edges.at(-1).L;
    const a=p(-.32,t, .32),c=p(W+.32,t,.32),d=p(W+.32,t,-D-.32),e=p(-.32,t,-D-.32);
    const rise=corner?1.85:1.64,m=Math.min(W,D)*.46;
@@ -122,10 +171,16 @@ export function apply(data,frame,key,i,j){
     outline.forEach((v,k)=>tri(hub,outline[(k+1)%outline.length],v,roof));
    }
    const dormer=corner?faces[11].band:B,mid=(corner?D:W)/2;
-   dormer(mid,t+.76,-1.7,2.09,1.51,1.54,wall);
+   const dp=faces[corner?11:0].p;
+   for(const s of [-1,1]){
+    dormer(mid+s*.97,t+.76,-1.7,.15,1.51,1.54,wall);
+    dormer(mid+s*.84,t+1.04,-.95,.19,.59,.14,trim);
+   }
+   dormer(mid,t+.39,-.95,1.8,.78,.14,wall);
+   dormer(mid,t+1.37,-.95,1.8,.2,.14,trim);
    dormer(mid,t+1.51,-1.7,2.49,.15,1.91,roof);
-   dormer(mid,t+1.03,-.91,1.52,.58,.09,trim);
-   for(const q of [-1,0,1])dormer(mid+q*.47,t+1.04,-.85,.4,.46,.04,'#38434b');
+   kit.glassSheet(dp(mid-.75,t+.78,-.99),dp(mid+.75,t+.78,-.99),.49);
+   for(const q of [-1,1])dormer(mid+q*.24,t+1.025,-.91,.055,.49,.07,trim);
    if(!n){
     const g=u=>{const [x,,z]=p(u,0,2.46);return ground(x,z)};
     for(let q=0;q<=28;q++){

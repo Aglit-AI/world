@@ -862,6 +862,7 @@ async function build(coordinates){
     const text=travelWait();
     if(text)return emit('toast',{text,kind:'warn'});
     const request={name:args[2],region:args[5]};
+    // Count the confirmed choice before network admission. No previews or restores.
     if(fromMap)args[10]=cityStats.chooseTeleport?.(request.region);
     const finish=()=>request.finish?.();
     const arrive=()=>{

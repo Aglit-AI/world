@@ -39,12 +39,14 @@ function install(cell,h,p,scenic){
       return s>-.12&&s<L+.12&&Math.abs(d)<.19&&(door===null||Math.abs(s-door)>.56)
     })
   }
-  function draw(B,{box,tri,ground,T}){
+  function draw(B,{box,tri,ground,T,glassSheet}){
     const sand=scenic?'#d5b477':'#7899a9',wood='#493630',trim=scenic?'#795c41':'#ece6d5'
     const top=B.eave,base=B.base
-    const roof=p.map(([x,z])=>[x,top,z])
-    for(const [a,b,c] of T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[]))
-      tri(roof[a],roof[b],roof[c],'#cbc5b6',true)
+    const faces=T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[])
+    for(const y of [base,base+2.88,...(scenic?[base+5.83]:[]),top]){
+      const slab=p.map(([x,z])=>[x,y,z])
+      for(const [a,b,c] of faces)tri(slab[a],slab[b],slab[c],y===top?'#cbc5b6':'#aa9174',true)
+    }
     for(const {n,L,a,b,at,door} of edges){
       const mid=L/2,yaw=Math.atan2(-b,a)
       function put(s,d,y,w,r,t,color){
@@ -53,7 +55,22 @@ function install(cell,h,p,scenic){
         box(x,y+r/2,z,w,r,t,yaw,color)
       }
       const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.35
-      const wall=(l,r,y,end)=>put((l+r)/2,0,y,r-l,end-y,.2,sand)
+      // Clip each wall section, including the arch spandrels, to the reveals.
+      const sections=[],openings=[]
+      const wall=(...bounds)=>sections.push(bounds)
+      function fill(l,r,y,end){
+        const gap=openings.find(o=>o.l<r&&o.r>l&&o.y<end&&o.head>y)
+        if(!gap)return put((l+r)/2,0,y,r-l,end-y,.2,sand)
+        const left=Math.max(l,gap.l),right=Math.min(r,gap.r)
+        if(l<left)fill(l,left,y,end)
+        if(right<r)fill(right,r,y,end)
+        if(y<gap.y)fill(left,right,y,gap.y)
+        if(gap.head<end)fill(left,right,gap.head,end)
+      }
+      function glass(l,r,d,y,height){
+        const [x,z]=at(l,d),[u,v]=at(r,d)
+        glassSheet([x,y,z],[u,y,v],height)
+      }
       if(door===null)wall(-.06,L+.06,low,top)
       else{
         const y=ground(...at(door,0))
@@ -64,18 +81,27 @@ function install(cell,h,p,scenic){
           wall(door-.68+k*1.36/18,door-.68+(k+1)*1.36/18,y+1.96+.68*Math.sqrt(1-s*s),top)
         }
         for(const side of [-1,1])put(door+side*.64,-.23,y,.09,2,.58,trim)
-        put(door,-.56,y,1.24,2.02,.07,scenic?'#935730':'#453d39')
-        put(door,-.5,y+1.14,.35,.54,.05,'#688080')
+        const finish=scenic?'#935730':'#453d39'
+        put(door,-.56,y,1.24,1.14,.07,finish)
+        put(door,-.56,y+1.68,1.24,.34,.07,finish)
+        for(const side of [-1,1])put(door+side*.3975,-.56,y+1.14,.445,.54,.07,finish)
+        glass(door-.175,door+.175,-.56,y+1.14,.54)
         for(let k=0;k<7;k++)put(door,.22+k*.4,ground(...at(door,.22+k*.4))-.06,1.32,.08,.4,'#c4a893')
       }
       put(mid,0,top-.05,L+.09,.29,.26,sand)
       put(mid,0,top+.21,L+.14,.07,.34,trim)
       function pane(s,y,w,r){
-        put(s,.12,y,w+.14,r+.13,.09,trim)
-        put(s,.18,y+.06,w,r,.05,'#506168')
-        for(let k=1;k<Math.ceil(w/.76);k++)put(s-w/2+k*w/Math.ceil(w/.76),.22,y+.06,.04,r,.05,wood)
-        put(s,.22,y+r*.7,w,.05,.06,wood)
-        put(s,.18,y-.06,w+.28,.09,.27,trim)
+        const l=s-w/2,right=s+w/2,sill=y+.06
+        openings.push({l,r:right,y:sill,head:sill+r})
+        glass(l,right,-.035,sill,r)
+        for(const side of [-1,1])put(s+side*(w/2+.035),.045,y,.07,r+.13,.18,trim)
+        put(s,.045,sill+r,w,.07,.18,trim)
+        put(s,.075,y-.04,w+.28,.1,.3,trim)
+        // Hilgard has a wide picture light between narrow sidelights.
+        const divisions=!scenic&&n===0&&w>2?[.21,.79]:w>1.5?[1/3,2/3]:w>1.2?[.5]:[]
+        for(const f of divisions)put(l+w*f,.005,sill,.036,r,.065,wood)
+        const bars=scenic&&n===12&&w>1.5?[.25,.5,.75]:[.73]
+        for(const f of bars)put(s,.005,sill+r*f,w,.038,.065,wood)
       }
       function rail(s,d,y,w){
         put(s,d,y+.88,w,.07,.08,wood)
@@ -146,6 +172,7 @@ function install(cell,h,p,scenic){
           pane((k+.5)*L/count,base+1+j*2.78,1.04,1.25)
         if(scenic&&n===13)tiles(mid,L,top-.19,1.9)
       }
+      for(const section of sections)fill(...section)
     }
   }
   replaceDefault(cell,h,{id:scenic?'scenic1650':'hilgard826243165',height:scenic?8.56:6.23,draw,blockedAt})

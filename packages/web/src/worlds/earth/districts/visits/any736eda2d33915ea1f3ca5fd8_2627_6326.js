@@ -30,11 +30,17 @@ export function apply(data,frame,key,i,j){
     return s>-.1&&s<L+.1&&Math.abs((x-u)*b-(z-v)*a)<.17&&(door===null||Math.abs(s-door)>.62)
    })
   }
-  function draw(B,{box,tri,ground}){
-   const top=B.eave,white='#f7f0db',glass='#475964',dark='#393e3b'
+  function draw(B,{box,tri,ground,glassSheet}){
+   const top=B.eave,white='#f7f0db',dark='#393e3b'
    const roof=p.map(([x,z])=>[x,top-.1,z])
    tri(roof[0],roof[1],roof[2],'#dad8cd',true)
    tri(roof[2],roof[3],roof[0],'#dad8cd',true)
+   // Full-depth floor plates. No window backing or occupied core.
+   for(const y of [B.base-.01,top-3.65,...(k===1?[]:[top-6.55])]){
+    const floor=p.map(([x,z])=>[x,y,z])
+    tri(floor[0],floor[1],floor[2],'#bdb3a0',true)
+    tri(floor[2],floor[3],floor[0],'#bdb3a0',true)
+   }
    edges.forEach(({L,a,b,door,at},n)=>{
     function put(s,d,y,w,h,t,c){
      const [x,z]=at(s,d)
@@ -43,12 +49,10 @@ export function apply(data,frame,key,i,j){
     const g=s=>ground(...at(s,0)),low=Math.min(B.base,g(0),g(L))-.3,m=L/2
     put(m,0,top-.24,L+.55,.24,.64,white)
     put(m,0,top-.34,L+.38,.1,.42,'#918979')
-    if(door===null)put(m,0,low,L+.12,top-low,.22,wall)
-    else{
+    const holes=[]
+    if(door!==null){
      const y=g(door),r=k===1?1.22:.68
-     put((door-r)/2,0,low,door-r+.08,top-low,.22,wall)
-     put((L+door+r)/2,0,low,L-door-r+.08,top-low,.22,wall)
-     put(door,0,y+2.25+(k===1?r:0),2*r,top-y-2.25-(k===1?r:0),.22,wall)
+     holes.push([door-r,door+r,low,y+2.25+(k===1?r:0)])
      for(const sign of [-1,1])put(door+sign*(r+.04),-.22,y,.14,2.25,.66,white)
      if(k===1){
       const pt=(s,h)=>{const [x,z]=at(door+s,.12);return [x,y+2.25+h,z]}
@@ -61,10 +65,15 @@ export function apply(data,frame,key,i,j){
      for(let t=0;t<5;t++)put(door,.25+t*.5,ground(...at(door,.25+t*.5))-.05,1.44,.075,.51,'#bdb5a7')
     }
     function windowBay(s,y,w,h){
-     put(s,.13,y,w,h,.09,white)
-     put(s,.19,y+.09,w-.17,h-.18,.04,glass)
-     put(s,.22,y+h*.48,w-.16,.055,.05,white)
-     put(s,.17,y-.06,w+.12,.09,.23,white)
+     const l=s-w/2,r=s+w/2
+     if(holes.some(([a,b,c,d])=>l<b&&r>a&&y<d&&y+h>c))return
+     holes.push([l,r,y,y+h])
+     for(const side of [l+.04,r-.04])put(side,.01,y,.08,h,.2,white)
+     for(const rail of [y,y+h-.08])put(s,.01,rail,w-.16,.08,.2,white)
+     const sill=u=>{const [x,z]=at(u,-.035);return [x,y+.08,z]}
+     glassSheet(sill(l+.08),sill(r-.08),h-.16)
+     put(s,.015,y+h*.48,w-.16,.043,.09,white)
+     put(s,.11,y-.06,w+.12,.075,.23,white)
     }
     if(k===2&&n===3){
      put(m,.14,g(m),L*.65,2.42,.08,dark)
@@ -73,7 +82,13 @@ export function apply(data,frame,key,i,j){
      for(let t=0;t<26;t++)put((t%2?.19:.81)*L+Math.sin(t*7)*.89,.12,top-.7-t*.24,.39,.18,.04,t%3?'#b19879':'#95795d')
     }else{
      const count=k===1&&n===3?2:Math.max(2,Math.floor(L/3.3))
-     for(let t=0;t<count;t++){
+     // Delaware elevation of 1798 Walnut: small grouped lights above garages.
+     // Rightmost bay is cropped in the May 2022 view. Spacing estimated.
+     if(k===0&&n===3){
+      for(const s of [.46,.59,.72,.945])windowBay(s*L,top-1.92,.88,1.05)
+      for(const s of [.43,.56,.94])windowBay(s*L,top-4.86,.85,.98)
+      put(m,.18,top-3.16,L+.16,.23,.49,wall)
+     }else for(let t=0;t<count;t++){
       const s=(t+.5)*L/count
       for(let f=0;f<2;f++){
        if(k===1&&f&&door!==null&&Math.abs(s-door)<1.6)continue
@@ -88,6 +103,17 @@ export function apply(data,frame,key,i,j){
        for(let q=1;q<5;q++)put(s,.2,g(s)+q*.45,w-.14,.026,.03,'#999991')
       }
      }
+    }
+    // Slice the envelope at every jamb, then fill only the solid spans.
+    const cuts=[...new Set([-.06,L+.06,...holes.flatMap(([l,r])=>[l,r])])].sort((x,y)=>x-y)
+    for(let j=1;j<cuts.length;j++){
+     const l=cuts[j-1],r=cuts[j],s=(l+r)/2
+     let y=low
+     for(const [,,bottom,head] of holes.filter(([a,b])=>a<s&&s<b).sort((a,b)=>a[2]-b[2])){
+      put(s,0,y,r-l,bottom-y,.22,wall)
+      y=Math.max(y,head)
+     }
+     put(s,0,y,r-l,top-y,.22,wall)
     }
     if(k===1&&n===3){
      const y=top-3.65

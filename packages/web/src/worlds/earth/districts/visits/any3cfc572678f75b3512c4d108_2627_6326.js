@@ -34,9 +34,18 @@ export function apply(data,frame,key,i,j){
         return s>-.11&&s<L+.11&&Math.abs(d)<.16&&(door===null||Math.abs(s-door)>.66)
       })
     }
-    function draw(B,{box,tri,ground}){
+    function draw(B,{box,tri,ground,glassSheet,T}){
       const wall=['#d2bb9b','#eee9da','#d9cf9f'][k],trim=porch?'#593e30':'#49483e',brick='#985744'
       const top=B.eave,base=B.base,deck=base+[.88,1.45,2.65][k]
+      // Close the footprint at the occupied levels without filling the rooms.
+      const surfaces=T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[])
+      const slab=(y,color)=>{
+        for(const face of surfaces)tri(...face.map(i=>[ring[i][0],y,ring[i][1]]),color,true)
+      }
+      slab(deck,'#95806a')
+      if(corner)slab(base,'#998f81')
+      if(porch)slab(deck+2.93,'#96816b')
+      slab(top-.03,'#e2dbcc')
       edges.forEach(({L,a,b,at,door},n)=>{
         const put=(s,d,y,w,r,t,c)=>{
           if(w<=0||r<=0)return
@@ -46,32 +55,43 @@ export function apply(data,frame,key,i,j){
         const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.4
         const mid=L/2,face=door!==null,gap=corner?1.24:.69
         const sill=face&&corner?ground(...at(door,0)):deck
+        // Cut the wall by horizontal bands. The door and upper windows may overlap in plan.
+        const voids=[]
+        const glass=(s,d,y,w,h)=>{
+          const end=u=>{const [x,z]=at(u,d);return [x,y,z]}
+          glassSheet(end(s-w/2),end(s+w/2),h)
+        }
         if(face){
-          const l=door-gap,r=door+gap
-          put(l/2,0,low,l,top-low,.2,wall)
-          put((r+L)/2,0,low,L-r,top-low,.2,wall)
-          put(door,0,low,gap*2,sill-low,.2,porch?brick:wall)
-          put(door,0,sill+2.17,2*gap,top-sill-2.17,.2,wall)
+          voids.push([door-gap,door+gap,sill,sill+2.17])
           for(const sign of [-1,1])put(door+sign*gap,-.22,sill,.1,2.19,.62,trim)
           put(door,-.24,sill+2.13,2*gap,.09,.64,trim)
-          put(door,-.53,sill,2*gap,2.12,.07,corner?'#b6ad83':'#574133')
-          if(corner)for(let y=1;y<5;y++)put(door,-.48,sill+y*.42,2.4,.025,.035,trim)
-          else put(door,-.47,sill+1,.89,.87,.05,'#46565a')
-        }else put(mid,0,low,L,top-low,.2,wall)
+          if(corner){
+            put(door,-.53,sill,2*gap,2.12,.07,'#b6ad83')
+            for(let y=1;y<5;y++)put(door,-.48,sill+y*.42,2.4,.025,.035,trim)
+          }else{
+            const leaf='#574133'
+            put(door,-.53,sill,2*gap,1,.07,leaf)
+            put(door,-.53,sill+1.87,2*gap,.25,.07,leaf)
+            for(const sign of [-1,1])put(door+sign*(gap+.445)/2,-.53,sill+1,gap-.445,.87,.07,leaf)
+            glass(door,-.53,sill+1,.89,.87)
+          }
+        }
         put(mid,.06,top-.17,L+.15,.18,.32,trim)
         const party=(k===1&&n===3)||(corner&&n===ring.length-2)
-        if(party)return
         const pane=(s,y,w,r)=>{
-          put(s,.12,y,w,r,.09,trim)
-          put(s,.18,y+.07,w-.14,r-.14,.04,'#40545b')
-          put(s,.21,y,.05,r,.05,trim)
-          put(s,.22,y-.06,w+.19,.08,.23,'#dfd7bf')
-          if(porch)put(s,.22,y+r*.65,w,.055,.04,trim)
+          const l=s-w/2,u=s+w/2
+          voids.push([l,u,y,y+r])
+          for(const jamb of [l+.032,u-.032])put(jamb,.016,y,.064,r,.15,trim)
+          for(const rail of [y+.032,y+r-.032])put(s,.016,rail-.032,w-.128,.064,.15,trim)
+          glass(s,-.032,y+.064,w-.128,r-.128)
+          put(s,.024,y+.064,.041,r-.128,.055,trim)
+          put(s,.115,y-.06,w+.19,.08,.23,'#dfd7bf')
+          if(porch)put(s,.024,y+r*.65,w-.128,.04,.055,trim)
         }
         if(face&&corner){
           pane(L*.31,deck+.89,2.44,1.06)
           pane(door,deck+.08,1.58,1.96)
-        }else if(L>1.8){
+        }else if(!party&&L>1.8){
           const count=Math.max(1,Math.floor(L/2.35))
           for(let t=0;t<count;t++){
             const s=(t+.5)*L/count
@@ -79,6 +99,20 @@ export function apply(data,frame,key,i,j){
             if(porch)pane(s,deck+3.26,.99,1.19)
           }
         }
+        const levels=[...new Set([low,top,...voids.flatMap(v=>v.slice(2)).filter(y=>y>low&&y<top)])].sort((a,b)=>a-b)
+        voids.sort((a,b)=>a[0]-b[0])
+        for(let j=1;j<levels.length;j++){
+          const y=levels[j-1],head=levels[j]
+          let left=0
+          const strip=right=>put((left+right)/2,0,y,right-left,head-y,.2,wall)
+          for(const [l,r,bottom,cap] of voids){
+            if(bottom>=head||cap<=y)continue
+            strip(l)
+            left=Math.max(left,r)
+          }
+          strip(L)
+        }
+        if(face&&porch)put(door,.106,low,gap*2,sill-low,.025,brick)
         if(!face)return
         const depth=corner?1.66:porch?1.13:.49
         put(mid,depth/2,deck-.19,L+.2,.19,depth,trim)

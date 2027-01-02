@@ -94,6 +94,11 @@ export function apply(data,frame,key,i,j){
           put(s,3.88,.09,span,1.14,.22,wall)
           for(const d of [-.5,0,.5])put(s+d*span,(g+3.4)/2,0,d===0?.06:.16,3.4-g,.19,iron)
           put(s,2.77,-.01,span,.08,.18,trim)
+          for(const d of [-.25,.25])put(s+d*span,3.04,-.012,.045,.5,.13,iron)
+          const low=Math.min(g,grade(s-span/2),grade(s+span/2))-.15
+          put(s,(low+base)/2,.035,span,base-low,.18,modern?0x736e69:0x756958)
+          put(s,base,-.065,span,.09,.25,0xa89984)
+          if(!modern&&!nash)put(s,3.56,-.07,span,.14,.34,0x695e55)
           put(s,3.36,-.28,span,.14,.76,iron)
           if(nash)for(let p=0;p<12;p++){
             const t=(p+.5)/12
@@ -140,12 +145,27 @@ export function apply(data,frame,key,i,j){
           }
           if(!modern&&(nash?q===2:q===1||q===3)){
             rail(s,v-m/2,-.54,l+.68)
+            const deck=v-m/2
+            for(const side of [-1,1]){
+              const end=s+side*(l+.68)/2
+              put(end,deck+.85,-.53,.06,.06,.87,iron)
+              for(let p=0;p<5;p++)put(end,deck+.44,-.16-p*.19,.04,.84,.04,iron)
+              const bracket=end-side*.16
+              quad(pt(bracket,deck-.64,-.06),pt(bracket,deck-.58,-.06),
+                   pt(bracket,deck,-.84),pt(bracket,deck,-.93),iron)
+            }
             for(const d of [-.23,.23])put(s+d,v,-.94,.05,step,.05,iron)
             for(let p=0;p<10;p++)put(s,v-step/2+p*step/10,-.94,.5,.04,.05,iron)
           }
         }
       }
       put(0,H-.1,-.12,w+.16,.23,.48,trim)
+      if(!modern&&!nash)for(let q=0;q<5;q++){
+        const s=(q-2)*span
+        put(s,H-.58,-.04,span-.27,.38,.11,0x927f69)
+        put(s,H-.58,-.115,span-.44,.22,.06,0x635f58)
+        for(let a=-2;a<=2;a++)put(s+a*span/6,H-.58,-.155,.047,.23,.04,trim)
+      }
       if(nash)for(let s=-w/2+.2;s<w/2;s+=.47)put(s,H-.39,-.11,.21,.37,.34,trim)
       if(modern){
         rail(0,H+.06,.64,w-.55)

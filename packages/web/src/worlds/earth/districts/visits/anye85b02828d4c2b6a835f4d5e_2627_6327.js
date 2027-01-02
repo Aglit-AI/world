@@ -32,62 +32,105 @@ export function apply(data,frame,key,i,j){
    return z<d-2.25||(z<d-1.45&&Math.abs(x-door)>1.03)||
     (corner&&x<m&&z<d-.25)||z>d-.35&&[corner?m:.22,w-.22].some(u=>Math.abs(x-u)<.16)
   }
-  function draw(b,{box,quad,tri,ground}){
+  function draw(b,{box,quad,tri,ground,glassSheet}){
    const base=b.base??ground(X,Z)
    const P=(x,z,y)=>[X+x*c+z*s,base+y,Z+z*c-x*s]
    const B=(x,z,y,W,D,T,k)=>box(...P(x,z,y),W,T,D,yaw,k)
    const grade=(x,z)=>{const [a,,v]=P(x,z,0);return ground(a,v)-base}
-   const pane=(x,z,y,W,T,k)=>{
-    B(x,z,y,W+.19,.13,T+.2,k)
-    B(x,z+.08,y,W,.065,T,'#435667')
-    B(x,z+.13,y,.055,.04,T,k)
-    B(x,z+.13,y+T*.19,W,.04,.055,k)
-    B(x,z+.09,y-T/2-.09,W+.32,.24,.1,k)
+   // Each row describes clear lights [centre, sill, width, height, finish].
+   // Use identical intervals for wall cuts, reveals and glass on both axes.
+   function wall(side,plane,lo,hi,bottom,top,lights=[],coat=siding,thick=.18){
+    const point=(u,y)=>side?P(plane,u,y):P(u,plane,y)
+    function strip(l,r,a,b,color=coat,depth=thick){
+     if(r-l<.0001||b-a<.0001)return
+     const u=(l+r)/2
+     B(side?plane:u,side?u:plane,(a+b)/2,side?depth:r-l,side?r-l:depth,b-a,color)
+    }
+    let cursor=lo
+    for(const [u,y,width,height,color] of lights){
+     const l=u-width/2,r=u+width/2,t=y+height
+     strip(cursor,l,bottom,top)
+     strip(l,r,bottom,y)
+     strip(l,r,t,top)
+     cursor=r
+     if(!color)continue // separate closed door leaf
+     const edge=.064
+     for(const j of [l,r])strip(j-edge/2,j+edge/2,y,t,color,thick+.055)
+     for(const j of [y,t])strip(l,r,j-edge/2,j+edge/2,color,thick+.055)
+     if(width>1)strip(u-.021,u+.021,y,t,color,.075)
+     if(height>1)strip(l,r,y+height*.69-.023,y+height*.69+.023,color,.075)
+     glassSheet(point(l,y),point(r,y),height)
+    }
+    strip(cursor,hi,bottom,top)
    }
    const left=modern?3.35:0,back=modern?d-5:d-1.45
-   B((left+w)/2,back/2,(H-1)/2,w-left,back,H+1,siding)
-   for(let n=0;n<3;n++)for(const x of [left,w]){
-    for(const y of [2.3,5.6]){
-     B(x,1.4+n*(back-2.6)/2,y,.13,1.26,1.73,modern?'#463735':trim)
-     B(x+(x===w?.08:-.08),1.4+n*(back-2.6)/2,y,.06,1.06,1.53,'#455665')
-    }
-   }
+   const slab=(a,b,l,r,y,k)=>B((a+b)/2,(l+r)/2,y,b-a,r-l,.16,k)
+   const floor='#aa8c70',ceiling='#dfd6c6'
+   const sideLights=y=>[0,1,2].map(n=>[1.4+n*(back-2.6)/2,y,1.06,1.53,modern?'#463735':trim])
+   wall(false,.09,left,w,-1,H)
    if(modern){
-    B(m,d-2.5,3.35,w,5,1.4,siding)
+    slab(left,w,0,back,-.08,floor)
+    slab(left,w,0,d,3.02,ceiling)
+    for(const x of [left+.09,w-.09]){
+     wall(true,x,.18,back,-1,2.94,sideLights(1.12))
+     wall(true,x,.18,d,3.1,H,sideLights(5.02))
+    }
+    wall(false,back,left,w,-1,2.94,[[4.16,0,1.1,2.22]])
+    B(4.16,back,1.11,1.1,.08,2.22,'#623d32')
+    // The open parking bays sit under the terrace and the tall eastern light.
     for(const x of [.575,w-.575])B(x,d-2.5,.9,1.15,5,3.8,siding)
     B(m,d-.35,1.27,.25,.25,2.85,'#71858c')
-    B(w-2.52,d-2.5,6.1,5.04,5,4.4,siding)
-    pane(w-2.52,d,5.83,2.06,3.32,'#473d39')
-    B(w-2.52,d+.07,4.15,2.31,.21,.68,'#973f37')
-    B(w-2.52,d/2,H+.06,5.12,d,.13,'#d1c6b8')
-    B(1.7,d-5,4.0,3.4,.19,.88,siding)
-    B(4.16,back,1.1,1.1,.08,2.22,'#623d32')
+    B(m,d-2.5,2.79,w,5,.28,siding)
+    slab(0,left,back,d,3.01,'#c19a83')
+    for(const z of [back,d])B(left/2,z,3.56,left,.18,1.02,siding)
+    B(.09,d-2.5,3.56,.18,5,1.02,siding)
+    wall(false,d-.09,left,w,3.1,H,[[w-2.52,4.17,2.06,3.32,'#473d39']])
+    B(w-2.52,d+.02,3.825,2.31,.1,.58,'#973f37')
+    slab(left-.05,w+.05,0,d,H+.06,'#d1c6b8')
     for(let n=0;n<15;n++)B(w+.16,d+n*.31,.9,.11,.29,2.15,n%2?'#a66038':'#b86b3b')
    }else{
     const roof='#797d81',a=P(m,4,H+1.58),v=P(m,d-4,H+1.58)
     for(const x of [-.42,w+.42])quad(P(x,-.42,H),a,v,P(x,d+.42,H),roof,true)
     for(const [z,p] of [[-.42,a],[d+.42,v]])tri(P(-.42,z,H),P(w+.42,z,H),p,roof,true)
     B(m,d/2,H-.08,w+.8,d+.8,.22,trim)
-    B(m,d-.76,H-1.62,w,1.52,3.12,siding)
-    B(m,d-.76,.12,w,1.52,2.14,'#b69a7d')
+    B(m,d/2,.09,w,d,2.2,'#b69a7d')
+    slab(0,w,0,d,4.29,ceiling)
     const start=corner?m:0
+    for(const x of [.09,w-.09]){
+     wall(true,x,.18,corner&&x<m?d-.15:back,1.19,4.21,sideLights(1.76))
+     wall(true,x,.18,d,4.37,H,sideLights(5.02))
+    }
+    const lower=[]
     if(corner){
-     B(m/2,d-.8,2.68,m,1.28,3.1,siding)
-     pane(2.25,d-.15,2.68,2.45,1.63,trim)
-     B(m,d-1.6,H+.58,2.1,1.65,.92,siding)
-     pane(m,d-.76,H+.53,1.38,.42,accent)
+     wall(false,d-.24,0,m,1.19,4.21,[[2.25,1.865,2.45,1.63,trim]])
+     wall(true,m-.09,back,d-.15,1.19,4.21)
+     wall(false,d-.85,m-1.05,m+1.05,H+.1,H+1.02,[[m,H+.53,1.38,.39,accent]])
+     for(const x of [m-.96,m+.96])wall(true,x,d-2.42,d-.85,H+.1,H+1.02)
+     wall(false,d-2.33,m-1.05,m+1.05,H+.1,H+1.02)
      B(m,d-1.6,H+1.09,2.56,2.14,.15,trim)
-    }else pane(2.2,back,2.68,2.42,1.51,accent)
-    for(const x of [2.25,door])pane(x,d,5.97,corner?1.55:1.82,1.73,corner?trim:accent)
+    }else lower.push([2.2,1.925,2.42,1.51,accent])
+    for(const x of [door-.56,door+.56]){
+     lower.push([x,1.19,1.05,2.31])
+     wall(false,back,x-.525,x+.525,1.19,3.5,[[x,2.5,.55,.58,accent]],accent,.085)
+    }
+    wall(false,back,start,w,1.19,4.21,lower)
+    const upper=[2.25,door].map(x=>[x,5.105,corner?1.55:1.82,1.73,corner?trim:accent])
+    wall(false,d-.09,0,w,4.37,H,upper)
     for(const x of [start+.22,w-.22]){
      B(x,d-.18,2.72,.29,.29,3.15,trim)
      B(x,d-.18,1.69,.58,.58,1.07,siding)
     }
-    for(const x of [door-.56,door+.56]){
-     B(x,back+.07,2.34,1.05,.14,2.32,accent)
-     pane(x,back+.17,2.79,.55,.58,accent)
+    for(let n=0;n<19;n++){
+     const y=4.48+n*.154
+     let startX=0
+     for(const [x,sill,width,height] of upper){
+      if(y<sill-.04||y>sill+height+.04)continue
+      const stop=x-width/2-.04
+      B((startX+stop)/2,d+.012,y,stop-startX,.035,.024,'#827e70')
+      startX=x+width/2+.04
+     }
+     B((startX+w)/2,d+.012,y,w-startX,.035,.024,'#827e70')
     }
-    for(let n=0;n<19;n++)B(m,d+.012,4.48+n*.154,w,.035,.024,'#827e70')
     B((start+w)/2,d+.08,4.33,w-start,.88,.23,trim)
     for(const [lo,hi,y] of [[start,w,4.47],[start,door-1.1,1.22],[door+1.1,w,1.22]]){
      if(hi<=lo)continue

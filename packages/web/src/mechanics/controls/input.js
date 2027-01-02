@@ -456,7 +456,10 @@ export function update(dt) {
   if (onFoot && !it.sprint && len > 0 && (!keyboardMove || slowWalk)) {
     const walk = 1.2 / C.WALK_SPEED;
     const amount = Math.min(1, len);
-    const pace = slowWalk ? walk * amount : amount <= 0.5
+    // Preserve precision for small movements and reach a jog without
+    // requiring the thumb to sit at the very edge of the touch pad.
+    const touch=G.sys.real && !keyboardMove && (stickX!==0||stickY!==0);
+    const pace = touch ? amount*(.48+.52*amount) : slowWalk ? walk * amount : amount <= 0.5
       ? 2 * amount * walk : walk + (2 * amount - 1) * (1 - walk);
     it.moveX *= pace / amount;
     it.moveZ *= pace / amount;

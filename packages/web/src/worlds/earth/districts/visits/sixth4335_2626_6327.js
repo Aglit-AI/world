@@ -52,7 +52,7 @@ export function apply(data,frame,key,i,j) {
   const depth=studio?3.35:house?3.12:cottage?2.96:9.6
   const gate=.88, limit=w/2-.06
   const runs=[[-limit,entry-gate],[entry+gate,limit]].filter(([l,r])=>r-l>.15)
-  const trunks=studio?[[-3.6,2.69,4.8],[4.53,2.06,3.26]]:house?[[-3.69,2.12,5.72],[2.92,2.28,6.26]]:duplex?[[-2.26,8.73,8.9]]:[]
+  const trunks=studio?[[-3.6,2.69,4.8],[4.53,2.06,3.26]]:house?[[-3.69,2.12,5.72],[2.92,2.28,6.26]]:duplex?[[2.98,8.73,8.9]]:[]
   const yardHit=(px,pz)=>{
    const t=(px-x)*c-(pz-z)*s,v=(px-x)*s+(pz-z)*c
    return !studio&&Math.abs(v-depth)<(house?.44:.09)&&runs.some(([l,r])=>t>=l&&t<=r)||
@@ -85,6 +85,10 @@ export function apply(data,frame,key,i,j) {
      const col=cottage?'#f2eddf':'#353537',n=Math.ceil((r-l)/.18)
      for(let k=0;k<=n;k++) post(l+(r-l)*k/n,depth,cottage?.46:.85,cottage?.088:.042,cottage?.92:1.7,.064,col)
      for(const y of [.19,cottage?.73:1.55])post((l+r)/2,depth,y,r-l,.074,.072,col)
+    }
+    if(duplex){
+     post(l,depth,.89,.31,1.78,.31,'#904b37')
+     post(l,depth,1.81,.36,.08,.36,'#d4c5b4')
     }
     if(house)post((l+r)/2,depth-.26,.73,r-l,1.46,.72,'#364831')
    }
@@ -207,20 +211,51 @@ export function apply(data,frame,key,i,j) {
    for(const sign of [-1,1])part(entry+sign*(half+.065),gap/2,-.25,.13,gap,.69,trim)
    part(entry,gap+.09,-.14,half*2+.32,.18,1.06,trim)
    part(0,H-.09,0,w+.24,.18,.34,trim)
+   // Project the rake trim beyond the siding, preserving the open threshold.
+   function rake(center,y,width,h,v,color){
+    for(const sign of [-1,1]){
+     const a=pt([center,v],y-H+h),b=pt([center+sign*width/2,v],y-H)
+     const low=([x,y,z])=>[x,y-.154,z]
+     tri(a,b,low(b),color,true);tri(a,low(b),low(a),color,true)
+    }
+   }
+   rake(0,H+.04,w+.32,rise,.15,studio?'#302e32':'#eee6d7')
+   if(duplex){
+    rake(-.16*w,5.62,3.82,.69,.54,'#403935')
+    part(-.16*w,5.47,.33,3.66,.17,.52,'#ebe5d6')
+    for(const t of [-.416,-.16,.095])part(t*w,4.55,.39,.093,1.78,.17,'#343335')
+   }
    if(studio){
     part(.09,2.66,.63,4.75,.17,1.44,'#333339')
     for(let j=0;j<5;j++)part(-.242*w,1.19+j*.22,.13,3.61,.062,.11,'#544438')
    }
+   const casing=cottage?'#b3694d':studio?'#895736':'#445145'
+   for(const side of [-1,1]){
+    part(entry+side*(half+.012),gap/2,-.48,.055,gap,.12,casing)
+    part(entry+side*(half+.042),gap/2,.105,.098,gap,.078,casing)
+   }
+   part(entry,gap-.03,-.42,half*2,.095,.21,casing)
    if(house||cottage){
+    for(const sign of [-1,1])part(sign*(w/2-.095),H/2,.105,.145,H,.095,trim)
     if(house){
+     rake(0,5.96,1.92,.38,.59,'#686153')
+     for(const sign of [-1,1])part(.54*sign,4.49,.17,.09,2.19,.19,'#635a52')
      part(0,3.27,.32,2.13,.15,.81,trim)
      part(0,4.29,.72,2.12,.088,.09,'#484847')
      for(let j=-7;j<=7;j++)part(j*.146,3.8,.72,.037,1,.04,'#484847')
      part(0,5.86,.24,1.72,.13,.64,trim)
     }else{
-     for(const sign of [-1,1])for(let k=0;k<6;k++)
-      part(entry+sign*.79,.52-k*.04,.31+k*.33,.083,1.04-k*.08,.09,trim)
+     // The sloping handrails flank the continuous walkable path.
+     for(const sign of [-1,1]){
+      for(let k=0;k<8;k++){
+       const y=1.63-k*.112
+       part(entry+sign*.79,y/2,.26+k*.27,.079,y,.086,trim)
+       part(entry+sign*.79,y,.26+k*.27,.115,.145,.31,'#f3e7d4')
+      }
+     }
      part(entry,2.72,.09,1.44,.49,.1,'#ab5841')
+     for(let j=-1;j<=1;j++)part(entry+j*.377,2.74,.16,.324,.26,.03,glass)
+     part(entry,3.04,.14,1.69,.14,.29,trim)
     }
    }
   }

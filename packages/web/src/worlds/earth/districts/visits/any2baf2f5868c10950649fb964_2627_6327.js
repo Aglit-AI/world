@@ -49,10 +49,15 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,ground}=kit,top=b.eave,roof=cedar?'#704e40':shop?'#545359':'#595756';
+   const {tri,ground,glassSheet}=kit,top=b.eave,roof=cedar?'#704e40':shop?'#545359':'#595756';
    const corners=ring.map(([x,z])=>[x,top,z]);
    const ridge=(a,c,f)=>[0,1,2].map(n=>n===1?top+(dana?1.65:2.05):
     (corners[a][n]+corners[c][n])*.5*(1-f)+(corners[3-a][n]+corners[3-c][n])*.5*f);
+   // Inward facing floor and ceiling. No invented rooms or interior access.
+   for(const [y,up] of [[b.base,true],[top-.035,false]]){
+    const q=ring.map(([x,z])=>[x,y,z]);
+    for(const n of [1,2])tri(q[0],q[up?n+1:n],q[up?n:n+1],up?'#948475':'#e6dfd0');
+   }
    if(shop){
     tri(corners[0],corners[2],corners[1],roof);
     tri(corners[0],corners[3],corners[2],roof);
@@ -63,6 +68,22 @@ export function apply(data,frame,key,i,j){
       (corners[a===1?0:1][n]+corners[c===2?3:2][n])*.1):ridge(a,c,a===0?0:.14));
     for(let k=0;k<4;k++){
      const next=(k+1)%4,m=r[0].includes(k)?0:1,n=r[0].includes(next)?0:1;
+     if(id===418003455&&!k){
+      const {p}=surface(...ring[0],edges[0].dx,edges[0].dz,kit);
+      const half=edges[0].l/2;
+      for(const side of [-1,1]){
+       const point=(a,h)=>p(half+side*a,top+h,0);
+       const fill=(a,b,c)=>tri(a,side===1?b:c,side===1?c:b,wall);
+       const foot=point(half,0),apex=point(0,2.05);
+       const lo=point(.295,.295),hi=point(.295,1.165);
+       fill(foot,point(0,0),lo);
+       fill(lo,point(0,0),point(0,.295));
+       fill(foot,lo,hi);
+       fill(foot,hi,apex);
+       fill(hi,point(0,1.165),apex);
+      }
+      continue;
+     }
      tri(corners[k],peaks[m],corners[next],!dana&&!k?wall:roof);
      if(m!==n)tri(peaks[m],peaks[n],corners[next],roof);
     }
@@ -71,13 +92,20 @@ export function apply(data,frame,key,i,j){
     const {band,p}=surface(x,z,dx,dz,kit);
     const grade=(u,d=.1)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
     const low=Math.min(b.base,grade(0),grade(l))-1;
-    const panel=(a,c,y,t)=>{if(c>a&&t>y)band((a+c)/2,(t+y)/2,-.1,c-a,t-y,.2,wall)};
-    const raised=id===418003455;
+    const raised=id===418003455,cuts=[];
+    function pane(u,y,w,h,split=true){
+     const a=u-w/2,c=u+w/2,f=y-h/2,t=y+h/2;
+     cuts.push([a,c,f,t]);
+     glassSheet(p(a,f,-.085),p(c,f,-.085),h);
+     for(const side of [-1,1]){
+      band(u+side*(w/2+.03),y,-.04,.06,h+.12,.17,trim);
+      band(u,y+side*(h/2+.03),-.04,w,.06,.17,trim);
+     }
+     if(split)band(u,y,-.055,w,.045,.065,trim);
+    }
     if(k===face){
      const sill=grade(door)+(raised?1.92:0),head=sill+2.55;
-     panel(0,door-.77,low,top);panel(door+.77,l,low,top);
-     panel(door-.77,door+.77,head,top);
-     if(raised)panel(door-.77,door+.77,low,sill);
+     cuts.push([door-.77,door+.77,raised?sill:low,head]);
      for(const s of [-1,1])band(door+s*.78,sill+1.28,-.33,.09,2.56,.76,trim);
      band(door,head,-.33,1.6,.11,.76,trim);
      band(door,sill-.055,-.36,1.55,.11,.78,'#999189');
@@ -94,28 +122,79 @@ export function apply(data,frame,key,i,j){
        }
       }
      }
-    }else panel(0,l,low,top);
+    }
     band(l/2,top+.06,0,l+.25,shop?.72:.22,shop?.46:.48,shop?wall:trim);
-    if(shop&&k===1)band(l/2,top-.12,1,l,.27,2.12,wall);
-    if(shop&&k!==0&&k!==1)return;
-    const count=(raised||cedar)&&!k?0:shop?(k?8:1):Math.max(2,Math.round(l/3.5));
+    if(shop){
+     // Flat membrane and narrow longitudinal roof strip in the aerial.
+     // The strip's construction and joint spacing are inferred.
+     band(l/2,top+.44,0,l+.26,.06,.48,'#777776');
+     if(k===1){
+      band(l/2,top-.12,1,l,.27,2.12,wall);
+      const run=l*.76,centre=l*.57;
+      band(centre,top+.13,-5.3,run,.23,1.58,'#978d83');
+      band(centre,top+.27,-5.3,run-.14,.07,1.35,'#374755');
+      for(let n=0;n<=30;n++)band(centre-run/2+n*run/30,top+.32,-5.3,.056,.075,1.51,'#aca9a0');
+      for(let n=0;n<32;n++){
+       const u=(n+.5)*l/32;
+       band(u,grade(u,1.06)-.034,1.06,l/32-.014,.08,2.1,'#b2aa9e');
+      }
+     }
+     if(!k){
+      // The street photo shows dark framing and a continuous high transom.
+      const y=grade(door);
+      pane(door-1.42,y+2.94,1.22,.68,false);
+      for(const off of [-.37,.37])pane(door+off,y+2.94,.66,.68,false);
+     }
+    }
+    const count=(raised||cedar)&&!k?0:shop?(!k?1:k===1?8:0):Math.max(2,Math.round(l/3.5));
     for(let n=0;n<count;n++){
      const u=shop&&!k?door-1.42:(n+.5)*l/count;
      if(k===face&&Math.abs(u-door)<1.39)continue;
-     const y=shop?grade(u)+1.5:top-2.25;
-     const w=shop?1.22:dana?.76:1.04,H=shop?2.45:2.13;
+     // Keep the display head below the transom even on a sloping pavement.
+     const w=shop?1.22:dana?.76:1.04;
+     const H=shop?(!k?grade(door)+2.48-grade(u)-.275:2.45):2.13;
+     const y=shop?grade(u)+.275+H/2:top-2.25;
      for(const off of dana?[-.425,.425]:[0]){
-      band(u+off,y,.045,w+.17,H+.2,.14,trim);
-      band(u+off,y,.13,w,H,.05,'#364552');
-      band(u+off,y+.49,.165,w-.1,.87,.02,'#627081');
-      band(u+off,y,.18,w,.05,.04,trim);
-      band(u+off,y-H/2-.09,.13,w+.26,.1,.26,trim);
+      pane(u+off,y,w,H,!shop);
+      band(u+off,y-H/2-.09,.05,w+.17,.08,.24,trim);
      }
+    }
+    if(cedar&&!k){
+     for(const u of [l*.23,l*.54]){
+      const y=grade(u)+2.03;
+      for(const off of [-.55,0,.55])pane(u+off,y,.49,1.33,false);
+      band(u,y-.78,.08,1.98,.11,.28,trim);
+     }
+     for(const u of [l*.37,l*.59])pane(u,top-.86,.91,1.18);
+    }
+    if(raised&&!k){
+     cuts.push([l*.704-1.58,l*.704+1.58,top-3.92,top-.22]);
+     pane(l/2,top+.73,.59,.87,false);
+    }
+    // Clip both faces of the wall and the horizontal siding to the same jambs.
+    function spans(f,t,emit){
+     let left=0;
+     for(const [a,c,y,h] of cuts){
+      if(y>=t||h<=f)continue;
+      if(a>left+.0001)emit((a+left)/2,a-left);
+      left=Math.max(left,c);
+     }
+     if(l>left+.0001)emit((l+left)/2,l-left);
+    }
+    cuts.sort((a,b)=>a[0]-b[0]);
+    const levels=[low,top,...cuts.flatMap(c=>c.slice(2)).filter(y=>y>low&&y<top)].sort((a,b)=>a-b);
+    levels.slice(1).forEach((t,i)=>{
+     const f=levels[i];
+     if(t>f+.0001)spans(f,t,(u,w)=>band(u,(f+t)/2,-.1,w,t-f,.2,wall));
+    });
+    if(shop&&!k)for(let n=1;n<17;n++){
+     const y=top-n*.222;
+     spans(y-.006,y+.006,(u,w)=>band(u,y,.006,w,.012,.015,'#c7bfac'));
     }
     if(!shop){
      for(let y=top-.4;y>b.base+.1;y-=.23){
       if(k===face)continue;
-      band(l/2,y,.009,l,.023,.024,cedar?'#604836':dana?'#aca9a2':'#616974');
+      spans(y-.012,y+.012,(u,w)=>band(u,y,.009,w,.023,.024,cedar?'#604836':dana?'#aca9a2':'#616974'));
      }
      for(const u of [.1,l-.1])band(u,top-2.9,.06,.15,5.8,.15,trim);
     }
@@ -137,21 +216,8 @@ export function apply(data,frame,key,i,j){
       const d=.16+n*.32,[a,,c]=p(door,0,d);
       band(door,ground(a,c)-.028,d,1.31,.09,.323,'#93897e');
      }
-     for(const u of [l*.23,l*.54]){
-      const y=grade(u)+2.03;
-      band(u,y,.08,1.85,1.56,.17,trim);
-      for(const off of [-.55,0,.55])band(u+off,y,.18,.5,1.33,.05,'#283535');
-      band(u,y-.78,.16,1.98,.11,.28,trim);
-     }
-     for(let n=0;n<28;n++){
-      const y=top-.18*n,w=y<grade(door)+2.6?door-.8:l;
-      band(w/2,y,.012,w,.036,.035,'#604836');
-     }
-     for(const u of [l*.37,l*.59]){
-      band(u,top-.86,.06,1.08,1.33,.13,trim);
-      band(u,top-.86,.14,.91,1.18,.04,'#39484b');
-      band(u,top-.86,.18,.91,.05,.04,trim);
-     }
+     for(let y=top-.18;y>b.base;y-=.18)
+      spans(y-.018,y+.018,(u,w)=>band(u,y,.012,w,.036,.035,'#604836'));
     }
     if(dana&&!k){
      for(let u=.25;u<l-.2;u+=.22){
@@ -170,23 +236,24 @@ export function apply(data,frame,key,i,j){
      for(const s of [-1,1]){
       for(let n=0;n<24;n++)band(l/2+s*l*(n+.5)/48,top+2.05*(1-(n+.5)/24),.16,l/46,.19,.2,trim);
      }
-     band(l/2,top+.73,.04,.76,1.03,.09,trim);
-     band(l/2,top+.73,.1,.59,.87,.04,'#40475e');
      // Parker's angled bay sits above the garage, east of the stair.
      const bay=l*.704,sill=top-3.92;
-     for(const [a,d,c,e] of [[-1.58,.04,-.8,.66],[-.8,.66,.8,.66],[.8,.66,1.58,.04]]){
+     for(const [a,d,c,e] of [[-1.58,0,-.8,.66],[-.8,.66,.8,.66],[.8,.66,1.58,0]]){
       const [X,,Z]=p(bay+a,0,d),[A,,B]=p(bay+c,0,e);
       const w=Math.hypot(A-X,B-Z);
-      const {band:strip}=surface(X,Z,(A-X)/w,(B-Z)/w,kit);
-      strip(w/2,sill+1.85,-.07,w,3.7,.15,wall);
-      strip(w/2,sill+1.84,.02,w-.1,2.53,.1,trim);
-      strip(w/2,sill+1.84,.09,w-.25,2.33,.06,'#394454');
-      strip(w/2,sill+2.38,.13,w-.31,1.07,.02,'#657181');
+      const {band:strip,p:local}=surface(X,Z,(A-X)/w,(B-Z)/w,kit);
+      const foot=sill+.675,head=foot+2.33;
+      strip(w/2,sill+.3375,-.07,w,.675,.15,wall);
+      strip(w/2,head+.3475,-.07,w,.695,.15,wall);
+      for(const u of [.0625,w-.0625])strip(u,foot+1.165,-.07,.125,2.33,.15,trim);
+      glassSheet(local(.125,foot,-.065),local(w-.125,foot,-.065),2.33);
+      for(const y of [foot,head])strip(w/2,y,.015,w,.085,.09,trim);
+      if(d||e)tri(p(bay,sill,0),local(0,sill,0),local(w,sill,0),wall);
       for(const h of [.05,.42,1.84,3.22,3.63])
        strip(w/2,sill+h,.12,w+.05,.065,.16,h===1.84?'#34394c':trim);
       for(const u of [.065,w-.065])strip(u,sill+1.84,.08,.085,3.65,.15,'#b2b3ad');
       const at=(u,y,v)=>p(bay+u,y,v);
-      tri(at(0,sill+3.94,0),at(c,sill+3.7,e),at(a,sill+3.7,d),roof);
+      tri(at(0,sill+3.7,0),at(c,sill+3.7,e),at(a,sill+3.7,d),roof);
      }
      const street=grade(bay);
      band(bay,street+.92,.035,2.6,1.85,.09,'#b7b9bb');

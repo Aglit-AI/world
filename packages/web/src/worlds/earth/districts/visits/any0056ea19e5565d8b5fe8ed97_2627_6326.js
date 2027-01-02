@@ -13,9 +13,11 @@ function install(data,frame,i,j,hilgard){
   const hits=[]
   for(const cell of data.cells.values())for(const h of cell.houses){
     const ring=h.rim?.[0]
-    if(h.rim?.length!==1||ring.length!==corners.length)continue
-    const p=corners.map(([x,z])=>ring.filter(([u,v])=>Math.hypot(x-u,z-v)<.9).sort(([a,b],[c,d])=>Math.hypot(x-a,z-b)-Math.hypot(x-c,z-d))[0])
-    if(p.every(Boolean)&&new Set(p).size===corners.length)hits.push({cell,h,p})
+    // Dev omits the shallow jog on the north wall.
+    const target=hilgard&&ring?.length===4?corners.slice(0,4):corners
+    if(h.rim?.length!==1||ring.length!==target.length)continue
+    const p=target.map(([x,z])=>ring.filter(([u,v])=>Math.hypot(x-u,z-v)<.9).sort(([a,b],[c,d])=>Math.hypot(x-a,z-b)-Math.hypot(x-c,z-d))[0])
+    if(p.every(Boolean)&&new Set(p).size===target.length)hits.push({cell,h,p})
   }
   if(hits.length!==1)return
   const [{cell,h,p}]=hits
@@ -33,8 +35,42 @@ function install(data,frame,i,j,hilgard){
       return s>-.12&&s<L+.12&&Math.abs(d)<.18&&(n!==0||Math.abs(s-(hilgard?3:L/2))>.53)
     })
   }
-  function draw(B,{box,tri,ground}){
+  // Cut the full wall thickness, including its interior face.
+  function envelope(put,at,L,low,top,wall,holes,glassSheet){
+    const levels=[...new Set([low,top,...holes.flatMap(h=>[h.y,h.y+h.h])])].sort((a,b)=>a-b)
+    for(let k=1;k<levels.length;k++){
+      const bottom=levels[k-1],head=levels[k],mid=(bottom+head)/2
+      let left=-.02
+      const fill=right=>{
+        if(right-left>.001)put((left+right)/2,0,bottom,right-left,head-bottom,.22,wall)
+      }
+      for(const hole of holes.filter(h=>h.y<mid&&h.y+h.h>mid).sort((a,b)=>a.s-b.s)){
+        fill(hole.s-hole.w/2)
+        left=hole.s+hole.w/2
+      }
+      fill(L+.02)
+    }
+    for(const {s,y,w,h,trim,panes} of holes){
+      if(!trim)continue
+      const corner=t=>{const [x,z]=at(t,-.035);return [x,y+.035,z]}
+      glassSheet(corner(s-w/2+.026),corner(s+w/2-.026),h-.07)
+      for(let q=0;q<=panes;q++)put(s-w/2+w*q/panes,.01,y,.062,h,.12,trim)
+      for(const dy of [0,h-.06])put(s,.01,y+dy,w,.06,.12,trim)
+      put(s,.02,y+h*.51,w,.045,.115,trim)
+      put(s,.065,y-.06,w+.1,.075,.22,trim)
+    }
+  }
+  function slabs(T,tri,heights){
+    const faces=T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[])
+    for(const y of heights)for(const face of faces){
+      const pts=face.map(i=>[p[i][0],y,p[i][1]])
+      tri(...pts.reverse(),'#afa18c',true)
+      tri(...pts.reverse().map(([x,h,z])=>[x,h-.1,z]),'#e6dfce',true)
+    }
+  }
+  function draw(B,{box,tri,ground,glassSheet,T}){
     const wall='#a3a59e',cream='#e4e1d4',iron='#41484a',base=B.base,top=B.eave-1.7
+    slabs(T,tri,[base,base+2.6,base+5.56,top-.08])
     const peak=[p.reduce((t,q)=>t+q[0],0)/4,B.eave,p.reduce((t,q)=>t+q[1],0)/4]
     edges.forEach(({at,L,a,b},n)=>{
       function put(s,d,y,w,r,t,c){
@@ -45,15 +81,18 @@ function install(data,frame,i,j,hilgard){
       const vertex=s=>{const [x,z]=at(s,0);return [x,top,z]}
       tri(vertex(L),vertex(0),peak,['#535352','#656360','#565757','#73716c'][n],true)
       put(m,0,top-.14,L+.5,.16,.48,iron)
-      if(n)put(m,0,low,L+.06,top-low,.2,wall)
-      else{
-        for(const s of [(m-.63)/2,L-(m-.63)/2])put(s,0,low,m-.63,top-low,.2,wall)
-        // The entry is one flight above the garage level.
-        put(m,0,low,1.27,base+2.6-low,.2,wall)
+      const holes=[]
+      if(!n){
+        holes.push({s:m,y:base+2.6,w:1.26,h:2.35})
         for(const side of [-1,1])put(m+side*.62,-.12,base+2.6,.09,2.35,.34,cream)
-        put(m,0,base+4.95,1.27,top-base-4.95,.2,wall)
-        put(m,-.22,base+2.6,1.25,2.35,.08,'#303738')
-        for(const s of [-.32,0,.32])put(m+s,-.16,base+4.12,.25,.38,.05,'#819291')
+        // Keep the private door closed, with three small clear lights.
+        put(m,-.22,base+2.6,1.26,1.52,.08,'#303738')
+        put(m,-.22,base+4.5,1.26,.45,.08,'#303738')
+        for(const t of [-.5375,-.16,.16,.5375])put(m+t,-.22,base+4.12,Math.abs(t)>.4?.185:.07,.38,.08,'#303738')
+        for(const t of [-.32,0,.32]){
+          const [x,z]=at(m+t-.125,-.22),[u,v]=at(m+t+.125,-.22)
+          glassSheet([x,base+4.12,z],[u,base+4.12,v],.38)
+        }
         put(m,.77,base+2.42,3,.18,1.7,wall)
         put(m,1.55,base+2.6,3,.94,.15,wall)
         put(m,.83,base+5,3.6,.21,1.96,'#514f48')
@@ -70,8 +109,15 @@ function install(data,frame,i,j,hilgard){
           for(let f=0;f<2;f++){
             const s=f?m-3.68+k*.29:m-1.65-k*.29,y=foot+(8*f+k+1)*rise,d=f?.75:2.07
             put(s,d,y-rise-.03,.3,rise+.03,1.2,wall)
-            put(s,d+.56,y,.29,.79,.11,wall)
-            put(s,d+.56,y+.79,.3,.055,.13,iron)
+            const point=(i,j,h)=>{const [x,z]=at(s+(f?1:-1)*i*.145,d+.56+j*.06);return [x,y+i*rise/2+h,z]}
+            const panel=(a,b,c,e,color)=>{tri(a,b,c,color,true);tri(a,c,e,color,true)}
+            for(const j of [-1,1])for(const [lo,hi,color] of [[-.1,.79,wall],[.79,.85,cream]])
+              panel(point(-1,j,lo),point(1,j,lo),point(1,j,hi),point(-1,j,hi),color)
+            panel(point(-1,-1,.85),point(1,-1,.85),point(1,1,.85),point(-1,1,.85),cream)
+            if(k===0||k===7){
+              const i=k===0?-1:1
+              panel(point(i,-1,-.1),point(i,1,-.1),point(i,1,.85),point(i,-1,.85),wall)
+            }
           }
         }
         put(m-4.36,1.4,foot+8*rise-.18,1.12,.18,2.53,wall)
@@ -89,23 +135,23 @@ function install(data,frame,i,j,hilgard){
         const bays=n?[.18,.5,.82]:floor?[.14,.23,.5,.77,.86]:[.15,.26,.74,.85]
         for(const ratio of bays){
           const s=L*ratio
-          put(s,.12,y,w,1.43,.09,cream)
-          put(s,.18,y+.07,w-.13,1.29,.05,'#516268')
-          put(s,.21,y+.79,w-.1,.055,.04,iron)
-          put(s,.16,y-.04,w+.07,.08,.22,cream)
+          holes.push({s,y,w,h:1.43,trim:cream,panes:1})
         }
       }
+      envelope(put,at,L,low,top,wall,holes,glassSheet)
     })
   }
   if(hilgard){
     replaceDefault(cell,h,{id:'hilgard2380',height:9.3,blockedAt,draw:drawHilgard})
     return
   }
-  function drawHilgard(B,{box,tri,ground,T}){
+  function drawHilgard(B,{box,tri,ground,T,glassSheet}){
     const wall='#e3dcc1',wood='#554c42',base=B.base,top=B.eave
+    slabs(T,tri,[base,base+2.94,base+5.88])
     const plan=p.map(([x,z])=>new T.Vector2(x,z))
     for(const face of T.ShapeUtils.triangulateShape(plan,[])){
       tri(...face.reverse().map(k=>[p[k][0],top-.35,p[k][1]]),'#d4d2c7',true)
+      tri(...face.reverse().map(k=>[p[k][0],top-.45,p[k][1]]),'#e6dfce',true)
     }
     edges.forEach(({L,a,b,at},n)=>{
       function put(s,d,y,w,h,t,color){
@@ -113,10 +159,9 @@ function install(data,frame,i,j,hilgard){
         box(x,y+h/2,z,w,h,t,Math.atan2(-b,a),color)
       }
       const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.25
+      const holes=[]
       if(n===0){
-        put(1.18,0,low,2.36,top-low,.19,wall)
-        put((L+3.64)/2,0,low,L-3.64,top-low,.19,wall)
-        put(3,0,base+2.32,1.28,top-base-2.32,.19,wall)
+        holes.push({s:3,y:base,w:1.28,h:2.32})
         put(3,-.25,base,1.28,2.32,.1,wood)
         for(const s of [2.4,3.6])put(s,-.14,base,.08,2.32,.32,wood)
         put(3,.32,base+2.36,1.72,.13,.92,'#944d37')
@@ -124,20 +169,18 @@ function install(data,frame,i,j,hilgard){
           const s=3-k*.65,y=ground(...at(s,.76))
           put(s,.76,y-.035,.64,.07,1.22,'#bab19d')
         }
-      }else put(L/2,0,low,L+.04,top-low,.19,wall)
+      }
       put(L/2,0,top-.07,L+.05,.09,.24,'#f0ebd9')
-      if(L<1)return
+      if(L<1){put(L/2,0,low,L+.04,top-low,.22,wall);return}
       const broad=n===3
       const count=L>10?6:n===1?2:1
       for(let k=0;k<count;k++)for(let level=0;level<3;level++){
         const s=(k+.5)*L/count,y=base+.89+level*2.94
         if(n===0&&!level&&Math.abs(s-3)<1.6)continue
         const w=broad?L*.9:n===5?.73:1.18,panes=broad?5:2
-        put(s,.1,y,w,1.15,.07,'#485855')
-        for(let q=0;q<=panes;q++)put(s-w/2+w*q/panes,.16,y,.047,1.15,.05,wood)
-        put(s,.16,y+.54,w,.045,.05,wood)
-        put(s,.15,y-.06,w+.13,.07,.18,wood)
+        holes.push({s,y,w,h:1.15,trim:wood,panes})
       }
+      envelope(put,at,L,low,top,wall,holes,glassSheet)
       if(broad){
         for(let k=0;k<16;k++)for(let row=0;row<3;row++)
           put((k+.5)*L/16,.17+row*.16,top-.64-row*.09,L/16-.008,.12,.2,['#a45941','#bd7853','#935442'][k%3])

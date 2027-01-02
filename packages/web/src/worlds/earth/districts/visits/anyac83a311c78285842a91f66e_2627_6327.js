@@ -41,9 +41,21 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const top=b.eave,cream="#f5e7cb",red="#bc5943",tile="#34504b",glass="#39505a";
-   const roof=corners.map(([x,z])=>[x,top,z]);
-   for(let k=0;k<roof.length-2;k++)kit.tri(roof.at(-1),roof[k+1],roof[k],"#d1cec3");
+   const {glassSheet}=kit;
+   const top=b.eave,cream="#f5e7cb",red="#bc5943",tile="#34504b";
+   // The last corner sees both arms of the north wing.
+   function deck(level,paint,below=false){
+    const ring=corners.map(([x,z])=>[x,level,z]);
+    for(let k=0;k<ring.length-2;k++)
+     kit.tri(ring.at(-1),ring[k+(below?0:1)],ring[k+(below?1:0)],paint);
+   }
+   deck(top,"#d1cec3");
+   deck(top-.16,"#efe4cf",true);
+   deck(top-height+.015,"#a89782");
+   if(main){
+    deck(top-height+5.03,"#997859");
+    deck(top-height+4.84,"#eee4d4",true);
+   }
    walls.forEach(({x,z,dx,dz,l},k)=>{
     const {band,p}=surface(x,z,dx,dz,kit);
     band(l/2,top+.17,-.11,l,.35,.22,main?red:"#bebbb1");
@@ -54,7 +66,10 @@ export function apply(data,frame,key,i,j){
     }
     const y=top-height,m=L/2,head=main?4.65:3.35;
     const bar=(u,v,w,h,c,d=0,t=.14)=>band(u,y+v,d,w,h,t,c);
-    bar(m,(height+head)/2,L,height-head,main?red:"#c3bcab",-.12,.24);
+    const pane=(left,right,sill,lintel,d)=>glassSheet(p(left,y+sill,d),p(right,y+sill,d),lintel-sill);
+    const wall=(left,right,low,high)=>bar((left+right)/2,(low+high)/2,right-left,high-low,main?red:"#c3bcab",-.12,.24);
+    wall(0,L,head,main?5.695:height);
+    if(main)wall(0,L,7.685,height);
     let start=0;
     for(const end of [...doors.map(a=>a-1),L]){
      const mid=(start+end)/2,w=end-start;
@@ -72,9 +87,15 @@ export function apply(data,frame,key,i,j){
        if(low<.71)bar(u,(low+.71)/2,.009,.71-low,"#768379",.005,.01);
       }
      }
-     bar(mid,(head+.72)/2,w,head-.72,glass,-.09,.07);
+     pane(start,end,.72,head,-.065);
      const count=Math.ceil(w/1.18);
-     for(let n=0;n<=count;n++)bar(start+n*w/count,(head+.7)/2,.055,head-.7,cream);
+     // March 2025: narrow transom lights above broad shop windows.
+     for(let n=0;n<=count;n++){
+      const u=start+n*w/count;
+      if(main)bar(u,head-.415,.055,.83,cream,-.025,.12);
+      if(!main||n===0||n===count||n%3===0)
+       bar(u,(head+.72)/2,.06,head-.72,main?"#70534a":cream,-.015,.14);
+     }
      for(const v of [.73,head-.83])bar(mid,v,w,.09,cream);
      if(main)for(let n=0;n<count;n++)bar(start+(n+.5)*w/count,.38,.12,.12,red,.02);
      start=end+2;
@@ -85,7 +106,7 @@ export function apply(data,frame,key,i,j){
       bar(a+side*1.08,head/2-.45,.22,head+.9,cream,-.39,.85);
       bar(a+side*.89,1.33,.13,2.66,center?tile:red,-.76);
      }
-     bar(a,(head+2.66)/2,2,head-2.66,glass,-.77);
+     pane(a-1,a+1,2.66,head,-.77);
      bar(a,2.65,2,.12,cream,-.73);
      // Cut the arch soffit around a clear passage.
      if(center)for(let n=0;n<20;n++){
@@ -97,21 +118,49 @@ export function apply(data,frame,key,i,j){
     for(const v of [4.98,8.58,10.38])bar(m,v,L,.13,cream,.08,.28);
     bar(m,4.81,L,.32,"#96594b");
     for(const f of [0,.15,.325,.44,.56,.675,.85,1])bar(.14+f*(L-.28),2.26,.32,4.66,cream,.05);
+    let jamb=0;
     for(const f of [.085,.19,.295,.395,.475,.525,.605,.705,.81,.915]){
      const a=L*f;
-     bar(a,6.69,1.06,1.99,"#533933");
-     bar(a,6.69,.88,1.84,glass,.06);
-     bar(a,6.68,.92,.065,cream,.12);
+     wall(jamb,a-.53,5.695,7.685);
+     jamb=a+.53;
+     for(const side of [-1,1]){
+      bar(a+side*.485,6.69,.09,1.99,"#533933",-.105,.16);
+      bar(a,6.69+side*.9575,.88,.075,"#533933",-.105,.16);
+     }
+     pane(a-.44,a+.44,5.77,7.61,-.13);
+     bar(a,6.68,.88,.055,"#533933",-.09,.09);
      bar(a,5.65,1.78,.2,cream,.09);
      for(const s of [-1,1])for(let n=0;n<4;n++)bar(a+s*.73,5.98+n*.52,.38,.29,cream,.08);
      bar(a,7.92,.23,.44,cream,.09);
     }
+    wall(jamb,L,5.695,7.685);
     for(let n=0;n<100;n++)bar((n+.5)*L/100,10.16,.14,.19,cream,.08);
     for(let n=-18;n<=18;n++){
      const rise=.12+1.58*Math.exp(-n*n/75);
      bar(m+n*.1,10.4+rise/2,.102,rise,"#b7745c",.13,.34);
      bar(m+n*.1,10.4+rise,.105,.09,cream,.15,.4);
     }
+    // March 2025 street elevation: paired vent grilles and central relief.
+    for(const f of [.09,.29,.71,.91]){
+     const a=f*L;
+     bar(a,9.32,.55,.48,"#54372e",.035);
+     for(const s of [-1,1]){
+      bar(a,9.32+s*.28,.74,.09,cream,.09);
+      bar(a+s*.51,9.32,.38,.09,cream,.06);
+     }
+     for(let i=-2;i<=2;i++)bar(a+i*.09,9.32,.028,.45,"#a87755",.12);
+    }
+    for(let i=0;i<24;i++){
+     const t=i*Math.PI/12;
+     bar(m+.31*Math.cos(t),11.17+.39*Math.sin(t),.09,.11,cream,.34,.1);
+    }
+    for(const s of [-1,1]){
+     bar(m+s*.52,11.23,.36,.075,cream,.33,.1);
+     bar(m+s*.67,11.04,.055,.39,cream,.33,.1);
+     bar(m+s*1.39,8.9,.19,.81,cream,.12,.13);
+    }
+    bar(m,9.25,2.95,.18,cream,.12,.13);
+    bar(m,10.61,.11,.28,cream,.34,.1);
     for(const [a,name] of [[L*.235,"ARTIST & CRAFTSMAN"],[L*.765,"FUNKY DOOR YOGA"]]){
      const [u,,v]=p(a,0,0);
      kit.signs?.push({name,engraved:true,light:true,theme:{tint:"#653e39"},plaque:y+4.24,

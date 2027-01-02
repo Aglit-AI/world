@@ -215,6 +215,7 @@ export function apply(data,frame,key,i,j){
  }
 }
 
+import {box as collisionBox,createStore} from '../../../../mechanics/climb/solids.js'
 // https://www.2054university.com/ documents the 1923 Koerber block,
 // restaurant, single-suite office floors and third-floor gallery. All
 // dimensions, vertical routes, fixtures and other tenancies are inferred.
@@ -307,6 +308,11 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
    }
   }
   room(i?(office?'Office lounge':'Upper hall'):office?'Dining room':small?'Court lobby':floors===1?'Sales floor':'Shop hall',.2,.2,L-.4,2.8,'hall')
+  const aisle=small?3.15:8.05
+  room('Front passage',.2,3,aisle-.2,small?2:2.6,'hall')
+  room('Rear passage',.2,8.55,aisle-.2,.45,'hall')
+  if(floors>1)room('Stair hall',core,3,3.52,6,'hall')
+  room('Passage',aisle,3,(floors>1?core:L-.2)-aisle,6,'hall')
   room('Cross aisle',.2,9,L-.4,3.6,'hall')
   for(const k of [i-1,i]){
    if(k<0||k>=floors-1)continue
@@ -319,12 +325,12 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
     const h=rise*(j+1)/count
     add(u,v,1.68,run/count,h-.16,.16,'#98704e')
     for(const side of [-.8,.8]){
-     add(u+side,v,.065,run/count+.015,h+.91,.09,'#43484a')
-     if(j%4===0)add(u+side,v,.055,.055,h,.96,'#43484a')
+     if(j%4===0||j===count-1)add(u+side,v,.055,.055,h,.96,'#43484a')
     }
    }
   }
  }
+ const [dx,dz]=at(doors[0],0)
  let level=0,base,datum
  const flight=(u,v)=>v<A||v>B?-1:[level-1,level].find(k=>k>=0&&k<floors-1&&Math.abs(u-lane(k))<=.84)??-1
  function support(u,v){
@@ -335,7 +341,32 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
  host.reconstruction=(b,kit)=>{
   shell(b,kit)
   const floor=b.base??kit.ground(x,z)
-  if(!kit.visualOnly){base=floor;datum=kit.ground(...at(doors[0],0))}
+  if(!kit.visualOnly){base=floor;datum=kit.ground(dx,dz)}
+  const o=kit.offset
+  if(floors>1&&!kit.visualOnly&&o&&kit.parent){
+   const store=kit.parent.userData.climb??=createStore()
+   // Bound the stair opening at both floors, keeping both landings clear.
+   for(let k=0;k<floors-1;k++)for(const side of [-.8,.8]){
+    const [X,Z]=at(lane(k)+side,(A+B)/2)
+    store.add(collisionBox(X+o.x,Z+o.z,.04,run/2-.12,-Math.atan2(s,c),floor+o.y+levels[k],floor+o.y+levels[k+1]+1,'smooth',{}))
+   }
+   const rim=host.rim[0]
+   rim.forEach((p,i)=>{
+    const e=edge(p,rim[(i+1)%rim.length])
+    if(e.L>.01)store.add(collisionBox(e.x+e.c*e.L/2+o.x,e.z+e.s*e.L/2+o.z,e.L/2+.03,.135,-Math.atan2(e.s,e.c),floor+o.y+levels[1]-.15,floor+o.y+height,'smooth',{}))
+   })
+  }
+  for(let k=0;k<floors-1;k++)for(const side of [-.8,.8]){
+   const rail=[0,1].map(end=>[0,1,2,3].map(j=>{
+    const [X,Z]=at(lane(k)+side+(j<2?-.039:.039),end===k%2?A:B)
+    return [X,floor+levels[k+end]+(j===1||j===2?1.085:.99),Z]
+   }))
+   for(let j=0;j<4;j++){
+    const m=(j+1)%4,[a,b]=k%2?rail.slice().reverse():rail
+    kit.tri(a[j],b[j],b[m],'#43484a')
+    kit.tri(a[j],b[m],a[m],'#43484a')
+   }
+  }
   for(const [u,v,w,d,y,h,color] of parts){
    const [X,Z]=at(u,v)
    kit.box(X,floor+y+h/2,Z,w,h,d,-Math.atan2(s,c),color)
@@ -356,14 +387,15 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
      poly=next
     }
     const pts=poly.map(p=>{const [X,Z]=at(...p);return [X,Y,Z]})
+    const under=pts.map(([X,Y,Z])=>[X,Y-.12,Z])
     for(let k=2;k<pts.length;k++){
      kit.tri(pts[0],pts[k],pts[k-1],office?'#90725a':'#c1ac90')
-     kit.tri(pts[0],pts[k-1],pts[k],'#e0d7c4')
+     kit.tri(under[0],under[k-1],under[k],'#e0d7c4')
     }
    }
   }
  }
- host.campusArt={...art,
+ host.campusArt={...art,door:{x:dx,z:dz},
   tickEntry(X,Z){
    const [u,v]=local(X,Z),k=flight(u,v)
    if(!inside(u,v))level=0
@@ -376,7 +408,7 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
   blockedAt(X,Z){
    if(art.blockedAt(X,Z))return true
    const [u,v]=local(X,Z)
-   if(level&&Math.abs(v)<.28&&u>=0&&u<=L)return true
+   if(level&&Math.abs(v)<.55&&u>=0&&u<=L)return true
    if(!inside(u,v))return false
    for(const k of [level-1,level]){
     if(k<0||k>=floors-1)continue
@@ -385,6 +417,7 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
    }
    return contacts[level].some(([a,b,w,d])=>Math.abs(u-a)<w&&Math.abs(v-b)<d)
   },
+  // streets.campusFloor supplies height relative to this exact entrance.
   mapAt(X,Z,h){
    const [u,v]=local(X,Z)
    if(base==null||!inside(u,v)||Math.abs(h+datum-base-support(u,v))>1.9)return

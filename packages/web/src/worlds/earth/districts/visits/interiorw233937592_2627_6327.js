@@ -170,8 +170,19 @@ export function apply(data,frame,key,i,j){
     k.box(u,y,v,w,t,d,...rest)
    }})
    const o=k.offset,store=!k.visualOnly&&o&&k.parent&&(k.parent.userData.climb??=createStore())
+   // Hollowing the host removes its solid base. Support only ground decks
+   // and exterior approaches, leaving the upper stairwell and yard open.
    for(const p of parts){
     const [u,v]=world(p.x,p.z),y=base+p.y
+    if(p.y<0){
+     let foot=y
+     for(const sign of [-1,1]){
+      const nx=Math.ceil(p.w/2),nz=Math.ceil(p.d/2)
+      for(let i=0;i<=nx;i++)foot=Math.min(foot,k.ground(...world(p.x+p.w*(i/nx-.5),p.z+sign*p.d/2))-.15)
+      for(let i=1;i<nz;i++)foot=Math.min(foot,k.ground(...world(p.x+sign*p.w/2,p.z+p.d*(i/nz-.5)))-.15)
+     }
+     if(foot<y)k.box(u,(foot+y)/2,v,p.w,y-foot,p.d,yaw,'#bba58b')
+    }
     k.box(u,y+p.t/2,v,p.w,p.t,p.d,yaw,p.color)
     if(store)store.add(solid(u+o.x,v+o.z,p.w/2,p.d/2,yaw,y+o.y,y+o.y+p.t,'smooth',{}))
    }

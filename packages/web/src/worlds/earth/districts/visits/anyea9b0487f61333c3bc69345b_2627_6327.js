@@ -40,32 +40,79 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri,box}=kit,E=b.eave;
+   const {ground,tri,box,glassSheet}=kit,E=b.eave;
    const trim='#eee3cb',sand=old?'#d4b48c':'#cfaf94',slate='#35423f',iron='#382e2c',red='#963f39';
    const face=w=>surface(w.x,w.z,w.dx,w.dz,kit);
    const {p,band}=face(walls[0]),[cx,,cz]=p(m,0,0),g=ground(cx,cz);
    const bar=(u,y,d,w,h,t,c)=>band(m+u,g+y,d,w,h,t,c);
-   function pane(f,u,y,w,h){
-    f(u,y,.025,w+.14,h+.14,.1,trim);
-    f(u,y,.09,w,h,.05,'#47555b');
-    f(u,y+.12,.13,w,.055,.055,trim);
-    if(w>1.4)for(const a of [-1,1])f(u+a*w/6,y,.14,.055,h,.05,trim);
-    f(u,y-h/2-.06,.1,w+.24,.1,.21,trim);
-   }
+   // Each opening defines the wall void, inset glass and casing together.
    walls.forEach((w,k)=>{
-    const f=face(w).band,low=Math.min(b.base,ground(w.x,w.z),g)-.55;
-    const wall=(a,r,y)=>f((a+r)/2,(E+y)/2,-.1,r-a,E-y,.2,sand);
+    const {band:f,p:at}=face(w),low=Math.min(b.base,ground(w.x,w.z),g)-.55;
+    const holes=[];
+    function pane(u,y,width,height){
+     const a=u-width/2,r=u+width/2,sill=y-height/2,head=y+height/2;
+     holes.push({a,r,sill,head});
+     glassSheet(at(a,sill,-.115),at(r,sill,-.115),height);
+     for(const x of [a,r])f(x,y,-.05,.055,height+.09,.17,trim);
+     for(const v of [sill,head])f(u,v,-.05,width+.09,.055,.17,trim);
+     f(u,sill-.045,.05,width+.14,.075,.18,trim);
+     const broad=!k&&!old&&width>1.4;
+     f(u,y+(broad ? .30 : .04)*height,-.08,width,.043,.05,trim);
+     // May 2025: gathered pale curtains on the apartment frontage.
+     // The unobserved interiors stay empty and the central glass stays clear.
+     if(!k&&!old){
+      const folds=broad?5:3;
+      for(const sign of [-1,1])for(let j=0;j<folds;j++){
+       const x=u+sign*(width/2-.038-j*.071);
+       f(x,y,-.34-.035*(j%2),.074,height-.06,.035,j%2?'#c9beac':'#e5dacc');
+      }
+     }
+     if(width>1.4)for(const sign of [-1,1])f(u+sign*width/6,y,-.08,.042,height,.05,trim);
+    }
     if(k){
-     wall(0,w.l,low);
-     for(let u=2;u<w.l-1.3;u+=3.3)for(const y of [E-1.48,E-4.55])pane(f,u,y,1.08,1.52);
+     for(let u=2;u<w.l-1.3;u+=3.3)for(const y of [E-1.48,E-4.55])pane(u,y,1.08,1.52);
     }else{
-     wall(0,m-1,low);wall(m+1,w.l,low);wall(m-1,m+1,g+(old?4.55:3.38));
+     holes.push({a:m-1,r:m+1,sill:low,head:g+(old?4.55:3.38)});
+     if(old){
+      for(const u of [1.98,3.03,-m+1.2]){
+       pane(m+u,g+3.25,1,1.95);pane(m+u,g+6.35,.92,1.7);
+       pane(m+u,g+.68,.76,.75);
+      }
+      pane(m-.94,g+6.17,.68,1.02);
+     }else for(const sign of [-1,1]){
+      for(const y of [2.06,5.08])pane(m+sign*(m-1.31),g+y,1.91,1.6);
+      pane(m+sign*1.27,g+5.38,1.07,1);
+     }
+    }
+    const levels=[...new Set([low,E,...holes.flatMap(h=>[h.sill,h.head])])].sort((a,b)=>a-b);
+    for(let i=1;i<levels.length;i++){
+     const bottom=levels[i-1],top=levels[i],mid=(bottom+top)/2;
+     if(mid<low||mid>E)continue;
+     let start=0;
+     function fill(end){
+      if(end>start+.001)f((start+end)/2,mid,-.1,end-start,top-bottom,.2,sand);
+     }
+     for(const h of holes.filter(h=>h.sill<mid&&h.head>mid).sort((a,b)=>a.a-b.a)){
+      fill(h.a);start=Math.max(start,h.r);
+     }
+     fill(w.l);
     }
     f(w.l/2,E-.06,0,w.l+.16,.17,.39,old?trim:'#66564b');
    });
    // Cap the main rectangle and the narrower rear extension separately.
    const top=ring.map(([x,z])=>[x,E,z]);
-   function cap(a,c,d){tri(top[a],top[d],top[c],old?slate:'#877563');}
+   function cap(a,c,d){
+    tri(top[a],top[d],top[c],old?slate:'#877563');
+    const underside=i=>[ring[i][0],E-.055,ring[i][1]];
+    tri(underside(a),underside(c),underside(d),'#e6d9c7');
+    // Inferred floor levels, leaving the envelope clear for future rooms.
+    for(const y of old?[g,g+1.55,g+4.66]:[g+.86,g+3.54]){
+     const floor=i=>[ring[i][0],y,ring[i][1]];
+     tri(floor(a),floor(d),floor(c),'#a68a70');
+     const below=i=>[ring[i][0],y-.07,ring[i][1]];
+     tri(below(a),below(c),below(d),'#e9ddcb');
+    }
+   }
    cap(0,1,2);
    if(old){
     cap(0,2,7);cap(2,3,7);cap(3,4,5);cap(3,5,6);cap(3,6,7);
@@ -85,11 +132,6 @@ export function apply(data,frame,key,i,j){
     band(1.12,E+.48,-1.12,2.24,.96,2.24,sand);
     const corners=[[-.16,.16],[2.4,.16],[2.4,-2.4],[-.16,-2.4]].map(([u,d])=>p(u,E+.96,d));
     corners.forEach((v,k)=>tri(v,tip,corners[(k+1)%4],slate));
-    for(const u of [1.98,3.03,-m+1.2]){
-     pane(bar,u,3.25,1,1.95);pane(bar,u,6.35,.92,1.7);
-     pane(bar,u,.68,.76,.75);
-    }
-    pane(bar,-.94,6.17,.68,1.02);
     bar(0,4.74,.44,2*m-.18,.15,1.25,trim);
     for(let i=0;i<6;i++)bar(0,4.86+i*.085,.91-i*.16,2*m-.16-i*.19,.115,.22,i%2?slate:'#414d47');
     // Raised porch, square posts and a recessed transom.
@@ -98,7 +140,8 @@ export function apply(data,frame,key,i,j){
      bar(s*1.16,4.50,.53,.32,.23,.34,trim);
      bar(s*1.16,1.48,.53,.37,.36,.38,trim);
     }
-    bar(0,3.9,-.7,1.73,.34,.07,'#35484b');
+    glassSheet(p(m-.865,g+3.73,-.72),p(m+.865,g+3.73,-.72),.34);
+    bar(0,4.3,-.78,2,.46,.17,sand);
     bar(0,3.7,-.65,1.85,.075,.11,trim);
    }else{
     cap(0,2,3);
@@ -107,13 +150,10 @@ export function apply(data,frame,key,i,j){
      bar(u,3.24,.06,.095,6.45,.14,'#ad8e72');
      bar(s*(m-1.31),3.56,.035,2.48,.09,.12,'#b59177');
     }
-    for(const s of [-1,1]){
-     for(const y of [2.06,5.08])pane(bar,s*(m-1.31),y,1.91,1.6);
-     pane(bar,s*1.27,5.38,1.07,1);
-    }
    }
    const rise=old?1.55:.86,n=old?9:5;
-   bar(0,rise+1.25,-.88,2,2.55,.16,iron);
+   const doorTop=old?3.7:3.38;
+   bar(0,(rise+doorTop)/2,-.88,2,doorTop-rise,.16,iron);
    for(const s of [-1,1]){
     bar(s,rise+1.25,-.4,.12,2.6,.9,sand);
     bar(s*.91,rise+1.05,-.72,.14,2.1,.12,trim);

@@ -42,12 +42,19 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri,quad}=kit,base=b.base,top=b.eave;
-   const ivory='#efe6d5',stone='#ccb9a4',brick='#b08a62',ink='#242936',glass='#364c59';
+   const {ground,tri,quad,glassSheet}=kit,base=b.base,top=b.eave;
+   const ivory='#efe6d5',stone='#ccb9a4',brick='#b08a62',ink='#242936';
    // Fan from the southwest corner, splitting the stepped east return.
-   const roof=r.map(([x,z])=>[x,top,z]);
+   // Interior floor and soffit faces stop at the shell. No stock core.
+   for(const y of (hall?[base,base+5,base+10,base+14.6,top]:[base,top])){
+    const roof=r.map(([x,z])=>[x,y,z]);
+    const under=r.map(([x,z])=>[x,y-.14,z]);
    for(const [a,c,d] of hall?[[0,1,2],[0,2,3],[0,3,5],[3,4,5]]:[[0,1,2],[0,2,3]])
-    tri(roof[a],roof[d],roof[c],'#aaa8a1');
+    {
+     tri(roof[a],roof[d],roof[c],y===top?'#aaa8a1':'#998775');
+     tri(under[a],under[c],under[d],'#ded6c8');
+    }
+   }
    walls.forEach(({x,z,dx,dz,L,count,doors,south,west})=>{
     const {p,band:B}=surface(x,z,dx,dz,kit);
     const slab=(a,l,y,t,color,d=-.12,w=.24)=>B(a,(y+t)/2,d,l,t-y,w,color);
@@ -55,10 +62,11 @@ export function apply(data,frame,key,i,j){
     else for(let n=0;n<count;n++){
      const span=L/count,u=(n+.5)*span,entry=doors.includes(n);
      const [X,,Z]=p(u,0,0),g=ground(X,Z);
-     const row=(bottom,cap,sill,spring,w,arch,color,door=false)=>{
+     const row=(bottom,cap,sill,spring,w,arch,color,door=false,center=u,width=span)=>{
+      const u=center,span=width;
       const R=w/2,crown=spring+(arch?R:0),trim=hall?ivory:'#adaaa3';
       for(const s of [-1,1]){
-       slab(u+s*(span+w)/4,(span-w)/2,bottom,cap,color);
+       if(span>w)slab(u+s*(span+w)/4,(span-w)/2,bottom,cap,color);
        slab(u+s*R,.1,sill,spring,trim,.035,.14);
        if(door)slab(u+s*(R-.06),.12,sill,spring,color,-.48,.94);
       }
@@ -69,15 +77,22 @@ export function apply(data,frame,key,i,j){
        const a=arc(m,R,0),c=arc(m+1,R,0);
        quad(a,c,[c[0],crown,c[2]],[a[0],crown,a[2]],color);
        quad(arc(m,R,.08),arc(m+1,R,.08),arc(m+1,R+.12,.08),arc(m,R+.12,.08),trim);
-       tri(p(u,spring,-.09),arc(m,R,-.09),arc(m+1,R,-.09),glass);
+       // Close the intrados and inner spandrel around the curved cut.
+       const e=arc(m,R,-.24),f=arc(m+1,R,-.24);
+       quad(c,a,e,f,color);
+       quad(f,e,[e[0],crown,e[2]],[f[0],crown,f[2]],color);
       }
+      // The arched head masks the upper corners of a single clear sheet.
+      const foot=door?sill+2.55:sill;
+      if(crown>foot)glassSheet(p(u-R,foot,-.12),p(u+R,foot,-.12),crown-foot);
       if(door){
-       slab(u,w,sill+2.55,spring,glass,-.24,.06);
+       B(u,foot,-.12,w,.07,.16,trim);
        for(const s of [-1,1])slab(u+s*.86,.12,sill,sill+2.55,hall?'#235581':ink,-.9,.18);
       }else{
-       slab(u,w,sill,spring,glass,-.11,.06);
        slab(u,.055,sill,spring,trim,-.04,.06);
-       for(let k=1;k<4;k++)B(u,sill+(spring-sill)*k/4,-.04,w,.045,.06,trim);
+       // Bancroft photo shows fewer horizontal rails on upper sashes.
+       const divisions=sill>=base+5?2:4;
+       for(let k=1;k<divisions;k++)B(u,sill+(spring-sill)*k/divisions,-.04,w,.045,.06,trim);
        B(u,sill,.03,w+.16,.12,.26,trim);
       }
      };
@@ -85,16 +100,8 @@ export function apply(data,frame,key,i,j){
       row(base-1,base+5,entry?g:g+.48,base+(entry?3.32:4.28),entry?2:span*.69,entry,stone,entry);
       row(base+5,base+10,base+5.62,base+8.31,1.58,true,brick);
       row(base+10,base+14.6,base+10.7,base+13.55,1.46,false,brick);
-      for(const s of [-1,1])rowTop(s);
-      function rowTop(s){
-       const a=u+s*span/4;
-       slab(a,span/2,base+14.6,top,brick);
-       slab(a,.76,base+15.42,base+17.07,glass,.03,.08);
-       for(let k=0;k<10;k++){
-        const q=m=>p(a+.38*Math.cos(m*Math.PI/10),base+17.07+.38*Math.sin(m*Math.PI/10),.08);
-        tri(p(a,base+17.07,.08),q(k),q(k+1),glass);
-       }
-      }
+      for(const s of [-1,1])
+       row(base+14.6,top,base+15.42,base+17.07,.76,true,brick,false,u+s*span/4,span/2);
       slab(u-span/2+.14,.28,base+5,base+14.42,brick,.08,.22);
       if(entry&&south){
        for(const s of [-1,1])slab(u+s*1.37,.37,g,base+5,ivory,.17,.45);
@@ -103,8 +110,11 @@ export function apply(data,frame,key,i,j){
        for(let k=-7;k<=7;k++)slab(u+k*.24,.1,base+5,base+6,ivory,.84,.12);
       }
      }else{
-      row(base-1,top,g,base+3.15,2,false,ink,true);
-      for(const s of [-1,1])slab(u+s*1.46,.81,g+.28,base+3.1,glass,.02,.055);
+      // Partition each shop bay into a recessed portal and two clear sidelights.
+      const side=(span-2)/2;
+      row(base-1,top,g,base+3.15,2,false,ink,true,u,2);
+      for(const s of [-1,1])
+       row(base-1,top,g+.28,base+3.1,Math.min(.81,side-.10),false,ink,false,u+s*(1+side/2),side);
       // West facade runs south to north. Only lettering visible in the 2022 view.
       const [a,plaque,c]=p(u,base+3.91,0);
       B(u,plaque,.06,span-.17,.57,.1,n?ink:ivory);

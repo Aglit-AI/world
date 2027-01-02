@@ -36,18 +36,19 @@ export function apply(data,frame,key,i,j){
       if(Math.abs(x-door)<.72&&z>f-.94)return false
       return true
     }
-    function draw(shell,{box,tri,quad,ground}){
+    function draw(shell,{box,tri,quad,ground,glassSheet}){
       const pos=(x,y,z)=>[cx+c*x+s*z,shell.base+y,cz-s*x+c*z]
       const block=(x,y,z,u,v,t,color)=>box(...pos(x,y,z),u,v,t,yaw,color)
       const grade=(x,z)=>{const [X,,Z]=pos(x,0,z);return ground(X,Z)-shell.base}
       const wall=tan?0xc5a881:corner?0xf2eadd:0xddd2bd,trim=corner?0x725740:0xf1e4cf
-      const glass=0x425564,wood=tan?0x744839:0x604837,roof=corner?0xad5f3c:tan?0x746352:0x999690
+      const wood=tan?0x744839:0x604837,roof=corner?0xad5f3c:tan?0x746352:0x999690
       const floor=H-6.25, foot=Math.min(-.5,grade(l,f),grade(a,f),grade(l,b),grade(a,b))-.4
       function panel(x1,x2,y1,y2,z=f){
         if(x2>x1&&y2>y1)block((x1+x2)/2,(y1+y2)/2,z,x2-x1,y2-y1,.16,wall)
       }
-      panel(l,a,foot,H,b)
-      for(const x of [l,a])block(x,(H+foot)/2,n,.16,H-foot,d,wall)
+      // Each slab leaves a clear volume up to the next ceiling.
+      for(const y of [floor,floor+3.04])block(m,y-.085,n,w-.16,.17,d-.16,0xbda98d)
+      block(m,H-.22,n,w-.16,.07,d-.16,0xe4d9c8)
       // Fill above the spring line with individual curved spandrels.
       function arch(x,r,y,z){
         for(let k=0;k<16;k++){
@@ -71,37 +72,68 @@ export function apply(data,frame,key,i,j){
         }
         panel(start,a,foot,floor)
       }else panel(l,a,foot,floor)
-      panel(l,door-.75,floor,H);panel(door+.75,a,floor,H)
-      panel(door-.75,door+.75,floor+2.7,H)
+      // Wall coordinates run along the opening. Positive depth faces the street.
+      function elevation(axis,origin,sign,left,right,openings,base){
+        const point=(u,y,v)=>axis?pos(origin+sign*v,y,u):pos(u,y,origin+sign*v)
+        function piece(u0,u1,y0,y1,v,t,color){
+          if(u1<=u0||y1<=y0)return
+          const span=u1-u0
+          box(...point((u0+u1)/2,(y0+y1)/2,v),axis?t:span,y1-y0,axis?span:t,yaw,color)
+        }
+        for(const level of [0,1]){
+          const bottom=level?floor+3.04:base,top=level?H:floor+3.04
+          let cursor=left
+          for(const [center,width,bars,bay,entry] of openings(level)){
+            const lo=center-width/2,hi=center+width/2
+            const sill=entry?floor:floor+.775+level*3.04,head=sill+(entry?2.7:1.75)
+            piece(cursor,lo,bottom,top,0,.16,wall)
+            piece(lo,hi,bottom,sill,0,.16,wall)
+            piece(lo,hi,head,top,0,.16,wall)
+            cursor=hi
+            if(entry)continue
+            const face=bay?.78:0
+            if(bay){
+              for(const u of [lo,hi])piece(u-.065,u+.065,sill,head,.39,.78,wood)
+              for(const y of [sill,head])piece(lo-.1,hi+.1,y-.08,y+.08,.39,.8,wood)
+            }
+            glassSheet(point(lo,sill,face-.035),point(hi,sill,face-.035),head-sill)
+            for(const u of [lo,hi])piece(u-.052,u+.052,sill-.06,head+.06,face+.03,.17,trim)
+            for(let k=1;k<bars;k++){
+              const u=lo+width*k/bars
+              piece(u-.026,u+.026,sill,head,face,.08,trim)
+            }
+            piece(lo,hi,sill+1.17,sill+1.22,face,.08,trim)
+            piece(lo-.1,hi+.1,head,head+.1,face+.04,.17,trim)
+            piece(lo-.12,hi+.12,sill-.12,sill,face+.055,.24,trim)
+          }
+          piece(cursor,right,bottom,top,0,.16,wall)
+        }
+      }
+      elevation(false,f,1,l,a,level=>{
+        const windows=[]
+        if(!level)windows.push([door,1.5,0,false,true])
+        for(const t of (corner?[.14,.34,.51,.67,.87]:tan?[.45,.79]:[.17,.68])){
+          if(!level&&(tan||Math.abs(l+t*w-door)<1))continue
+          const bay=corner&&t===.87&&!level
+          windows.push([l+t*w,corner?(bay?3.2:2.18):t===.17?.93:2.65,bay?4:3,bay])
+        }
+        return windows.sort((u,v)=>u[0]-v[0])
+      },floor)
+      elevation(false,b,-1,l,a,()=>[1,2,3].map(k=>[l+w*k/4,1.34,2]),foot)
+      for(const side of [-1,1]){
+        const count=Math.floor(d/3.6)
+        elevation(true,side<0?l:a,side,b,f,()=>Array.from({length:count},
+          (_,k)=>[b+(k+.5)*d/count,1.37,2]),foot)
+      }
       arch(door,.75,floor+1.95,f+.08)
       for(const x of [door-.75,door+.75])block(x,floor+1.35,f-.5,.1,2.7,1,wall)
-      block(door,floor+1.35,f-1,1.5,2.7,.12,wood)
-      block(door,floor+1.55,f-.92,.85,1.4,.05,glass)
+      block(door,floor+2.7,f-.5,1.5,.08,1,wall)
+      // Fixed closed leaf, with an inset light and the original collision stop.
+      for(const sign of [-1,1])block(door+sign*.5875,floor+1.35,f-1,.325,2.7,.12,wood)
+      block(door,floor+.425,f-1,.85,.85,.12,wood)
+      block(door,floor+2.475,f-1,.85,.45,.12,wood)
+      glassSheet(pos(door-.425,floor+.85,f-1),pos(door+.425,floor+.85,f-1),1.4)
       block(door,floor-.08,f-.35,1.6,.16,1.5,trim)
-      function windowBay(x,y,z,u,count){
-        block(x,y,z,u+.2,1.95,.15,trim)
-        block(x,y,z+.09,u,1.75,.08,glass)
-        for(let k=1;k<count;k++)block(x-u/2+k*u/count,y,z+.15,.065,1.77,.06,trim)
-        block(x,y+.32,z+.15,u,.055,.06,trim)
-        block(x,y-.97,z+.08,u+.32,.11,.28,trim)
-      }
-      for(const level of [0,1]){
-        const y=floor+1.65+level*3.04
-        for(const t of (corner?[.14,.34,.51,.67,.87]:tan?[.45,.79]:[.17,.68])){
-          const x=l+t*w
-          if(!level&&Math.abs(x-door)<1)continue
-          const bay=corner&&t===.87&&!level
-          if(bay)block(x,y,f+.37,3.55,2.36,.8,wood)
-          windowBay(x,y,f+(bay?.81:.12),corner?(bay?3.2:2.18):t===.17?.93:2.65,3)
-        }
-        for(const side of [-1,1])for(let k=0;k<Math.floor(d/3.6);k++){
-          const z=b+(k+.5)*d/Math.floor(d/3.6),x=side<0?l:a
-          block(x+side*.1,y,z,.15,1.86,1.55,trim)
-          block(x+side*.19,y,z,.06,1.68,1.37,glass)
-          block(x+side*.23,y,z,.04,1.7,.065,trim)
-        }
-        for(let k=1;k<4;k++)block(l+w*k/4,y,b-.1,1.34,1.72,.12,glass)
-      }
       if(tan){
         const top=floor+2.67
         block(m,top,f+1,w,.18,2.3,trim)

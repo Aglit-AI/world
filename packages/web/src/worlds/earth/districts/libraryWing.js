@@ -59,7 +59,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  const {parts,w:windows}=starr?starrLevel(group):cafe?moffittCafe(wings[29]):koretLevel(group);
  let koret;
  if(slot===22){
-  group.userData.revision='koret-gallery-heller-6';
+  group.userData.revision='koret-gallery-heller-7';
   yield;
   bancroftGalleryShell(parts);
   yield;
@@ -186,6 +186,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
   }:{dimensions:{depth:24,half:14.5,opening:-10.9,ceiling:10},totalHeight:10,
    contains:(u,v)=>(u>=-9.2&&-v>=-3.55&&-v<=4.1)||inGallery(-v,u)||
      (-v>=11.2&&-v<=25.4&&u>=-6.5&&u<=-4.2)||
+     (-v>=2&&-v<13&&u>=-13.5&&u<=-6.7)||
      (-v>=13&&-v<=25.4&&u>=-24&&u<=-6.5)}),
   mapAt(u,v,y){
    const sheet=stack?stack.level(-v,u,y-datum):plans[koret&&y-datum>=5.3?1:0];

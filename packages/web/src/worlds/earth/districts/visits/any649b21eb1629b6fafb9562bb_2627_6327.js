@@ -6,7 +6,7 @@ import {installed,replaceDefault} from '../outline.js'
 const west=[37.8722128,-122.2690353], seam=[37.8722363,-122.2688493]
 const corner=[37.8722739,-122.2685838], north=[37.8725062,-122.2686109]
 const near=([x,z],[u,v])=>Math.hypot(u-x,v-z)<1
-const dark='#36363a',metal='#cccac1',brick='#ba8056',green='#2e433c',glass='#34474d'
+const dark='#36363a',metal='#cccac1',brick='#ba8056',green='#2e433c'
 export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6327)return
  for(const [way,start,end,H] of [[219170374,seam,corner,7.45],[43178536,west,seam,6.4]]){
@@ -23,7 +23,7 @@ export function apply(data,frame,key,i,j){
      h.edited||h.reviewedShell||h.surveyHeight||h.colonnade||h.mappedCanopy||h.mappedPost||
      h.entryId||h.entry||h.doors?.length||h.physicsDoors?.length||h.arrivalDoor||h.front?.entrance!=null||
      h.claimed||h.reserved||h.reconstruction||(h.detailTier??4)!==4||(h.coverageTier??4)!==4)continue
-  const mc=way===219170374,ring=h.rim[0],parts=[],walls=[]
+  const mc=way===219170374,ring=h.rim[0],parts=[],walls=[],panes=[]
   for(let k=0;k<ring.length;k++){
    let a=ring[k],b=ring[(k+1)%ring.length]
    if(near(b,A)||near(b,B)&&near(a,N))[a,b]=[b,a]
@@ -57,13 +57,22 @@ export function apply(data,frame,key,i,j){
      put(L*.30+shift+.37*Math.cos(ang),4.68+1.12*Math.sin(ang),.32,.125,.19,.09,'#efbb48')
     }
    }
+   // One recessed sheet per opening, measured along the rotated wall.
+   function pane(t,w,sill,head,d){
+    const point=u=>[x+c*u-s*d,z+s*u+c*d]
+    panes.push([point(t-w/2),point(t+w/2),sill,head-sill])
+   }
    const count=mc?10:7,W=L/count,door=mc?(east?2:1):3
    for(let m=0;m<count;m++){
     const t=(m+.5)*W
     put(m*W,band/2-.3,0,.15,band+.6,.24,trim,true)
     if(m===door){
      for(const dir of [-1,1])put(t+dir*(W/2-.1),1.38,-.49,.13,2.96,1,trim,true)
-     put(t,2.93,-.43,W,.84,1.02,glass)
+     // Keep the entry clear below the transom. Close the two reveal returns.
+     for(const dir of [-1,1])put(t+dir*(W/2-.1),(band+2.86)/2,-.49,.13,band-2.86,1,trim)
+     put(t,2.54,-.91,W-.33,.09,.13,trim)
+     put(t,band-.05,-.43,W-.33,.1,1.02,trim)
+     pane(t,W-.33,2.585,band-.1,-.91)
      put(t,2.62,.36,W+.36,.23,.91,mc?'#a92027':green)
      if(mc&&south)for(const dir of [-1,1]){
       for(let l=0;l<3;l++)put(t+dir*(W/2-.14),.44,.23+l*.33,.05,.92,.05,metal,true,true)
@@ -73,9 +82,15 @@ export function apply(data,frame,key,i,j){
     }else{
      const service=mc&&south&&m===0
      put(t,.12,0,W,1.45,.23,trim,true)
-     put(t,2.08,-.04,W-.13,2.57,.12,service?'#747578':glass,true)
-     put(t,2.72,.05,W,.09,.13,trim)
-     put(t,2.03,.05,.063,2.48,.15,trim)
+     const sill=.845
+     if(service)put(t,(band+sill)/2,-.04,W-.15,band-sill,.12,'#747578',true)
+     else{
+      // The continuous sill provides the walking barrier under each sheet.
+      pane(t,W-.15,sill,band,-.045)
+      put(t,2.72,.015,W-.15,.075,.14,trim)
+      put(t,(band+sill)/2,.015,.054,band-sill,.14,trim)
+      put(t,sill-.035,.025,W-.15,.07,.27,trim)
+     }
      if(service)for(let u=-.9;u<1;u+=.1)put(t+u,1.25,.14,.04,2.52,.06,dark)
     }
    }
@@ -92,7 +107,7 @@ export function apply(data,frame,key,i,j){
   function blockedAt(x,z){
    return walls.some(([a,b,c,s,w,d])=>Math.abs((x-a)*c+(z-b)*s)<w+.06&&Math.abs((z-b)*c-(x-a)*s)<d+.06)
   }
-  function draw(b,{box,ground,tri,T,signs}){
+  function draw(b,{box,ground,tri,T,signs,glassSheet}){
    // University Avenue wordmarks confirmed in March 2025 Street View.
    const dx=B[0]-A[0],dz=B[1]-A[1],len=Math.hypot(dx,dz),f=mc?.77:.52
    signs?.push({
@@ -102,7 +117,15 @@ export function apply(data,frame,key,i,j){
    })
    const roof=b.rim[0].map(([x,z])=>[x,b.eave-.32,z])
    for(const face of T.ShapeUtils.triangulateShape(roof.map(([x,,z])=>new T.Vector2(x,z)),[]))
-    tri(...face.reverse().map(k=>roof[k]),mc?'#e4e1d8':'#d5cfc0')
+   {
+    const up=[...face].reverse()
+    tri(...up.map(k=>roof[k]),mc?'#e4e1d8':'#d5cfc0')
+    // Inferred neutral finishes. No room partitions or simulated backdrops.
+    tri(...face.map(k=>[roof[k][0],b.eave-.46,roof[k][2]]),'#d2cfc5')
+    tri(...up.map(k=>[roof[k][0],b.base+.02,roof[k][2]]),'#a69a89')
+   }
+   for(const [[x,z],[u,v],sill,height] of panes)
+    glassSheet([x,b.base+sill,z],[u,b.base+sill,v],height)
    for(const [x,y,z,w,h,d,yaw,col,grade] of parts)box(x,(grade?ground(x,z):b.base)+y,z,w,h,d,yaw,col)
   }
   replaceDefault(cell,h,{id:'university-shattuck/'+way,height:H,draw,blockedAt})

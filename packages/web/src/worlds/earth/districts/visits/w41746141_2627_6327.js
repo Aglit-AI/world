@@ -4,6 +4,7 @@
 // estimated. Historic colors only; no claim that former tenants still trade.
 import {replaceDefault,installed} from '../outline.js'
 
+import {durantBuildings} from '../durantBuildings.js'
 const fronts=[
   [41746141,9780,4089,10023,5982,7.35],
   [41746134,11208,5737,11251,6118,4.85],
@@ -34,6 +35,27 @@ export function apply(data,frame,key,i,j){
       })
       if(edge>=0)hits.push({cell,h,edge})
     }
+    if(!hits.length){
+      // Supplemental OSM ways normally arrive after visits. Only claim vacant parcels.
+      const h=durantBuildings(frame).ways.find(s=>s.id===way)
+      if(!h)continue
+      const {x,z}=h,ring=h.rim[0]
+      const cell=data.cells.get(Math.floor(x/128)+','+Math.floor(z/128))
+      if(!cell)continue
+      const inside=([u,v],r)=>r.reduce((odd,[a,b],k)=>{
+        const [c,d]=r[(k+1)%r.length]
+        return (b>v)!==(d>v)&&u<a+(c-a)*(v-b)/(d-b)?!odd:odd
+      },false)
+      const intersects=(a,b)=>inside([a.x,a.z],b.rim[0])||
+        a.rim[0].some(([u,v])=>inside([u*.94+a.x*.06,v*.94+a.z*.06],b.rim[0]))
+      if([...data.cells.values()].some(c=>c.houses.some(q=>q.id===way||
+        q.rim?.[0]&&(intersects(h,q)||intersects(q,h)))))continue
+      const edge=ring.findIndex((p,k)=>{
+        const q=ring[(k+1)%ring.length]
+        return near(p,A)&&near(q,B)||near(p,B)&&near(q,A)
+      })
+      if(edge>=0)hits.push({cell,h,edge,late:true})
+    }
     if(hits.length!==1)continue
     const {cell,h,edge}=hits[0]
     if(!available(h))continue
@@ -41,6 +63,7 @@ export function apply(data,frame,key,i,j){
     const [from,to]=near(p,A)?[p,q]:[q,p]
     const art=shell(way,ring,edge,from,to,height)
     if(!art)continue
+    if(hits[0].late)cell.houses=[...cell.houses,h]
     const result=replaceDefault(cell,h,art)
     Object.assign(result,{levels:way===41746134?1:2,pitched:false,shape:'flat',roofHeight:0,unknown:false})
   }

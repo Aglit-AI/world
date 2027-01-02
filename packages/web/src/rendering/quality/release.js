@@ -118,7 +118,8 @@ export function sweep(atOnce = false) {
   }
   // Keep a shorter cache on phones. Use the existing sweep so a camera
   // transition never triggers an extra scene traversal.
-  const hold = opts.handheld ? 12000 : HOLD;
+  const recovery = opts.handheld && globalThis.worldPreview?.previousExit;
+  const hold = recovery ? 6000 : opts.handheld ? 12000 : HOLD;
   const wait = atOnce ? 0 : hold;
   for (const [x, r] of tex) {
     if (r.t === t) continue;                                          // wanted now
@@ -126,6 +127,9 @@ export function sweep(atOnce = false) {
     // its own texture. Neither goes through our r.freed path.
     if (!done.has(x) && t - r.t >= hold && !live(x)) { forget(x); continue; }
     if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } continue; }   // drawn by something this walk cannot see: leave it alone from now on
+    // Drop the tracking reference for off-scene assets with an external
+    // owner. The renderer may still be using them in a different pass.
+    if (r.keep && !done.has(x) && t - r.t >= hold) { forget(x); continue; }
     if (r.keep || t - r.t < wait || !live(x) || !safe(x)) continue;
     cool(x); r.freed = true; stats.freedTextures++;
   }

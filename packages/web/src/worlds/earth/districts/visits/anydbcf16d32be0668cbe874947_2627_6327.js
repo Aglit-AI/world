@@ -1,6 +1,6 @@
 // OSM ways (contributors, ODbL), Esri World Imagery, 37.86505 -122.2614.
-// Aerial roof breaks, parking edges, walk and lawn. Wall colors, fenestration,
-// entrance recesses, rear building height and planting species are inferred.
+// Dwight Way front: April 2025 Street View, 37.8647473,-122.261318.
+// Side and rear openings, recess depths, rear height and species inferred.
 import {installed,replaceDefault} from '../outline.js';
 import {surface} from '../../../../buildings/architecture/masonry.js';
 
@@ -36,48 +36,102 @@ export function apply(data,frame,key,i,j){
     if(u<-.1||u>l+.1)return false;
     if(k)return Math.abs(d)<.15;
     const dist=Math.abs(u-mid);
-    return Math.abs(d)<.15&&dist>.92||d<0&&d>-.96&&Math.abs(dist-.92)<.09;
+    return Math.abs(d)<.15&&dist>.92||d<0&&d>-.96&&Math.abs(dist-.92)<.09||
+     Math.abs(d+.91)<.08&&dist>=.49&&dist<.91||apt&&Math.abs(d-2.48)<.09&&dist>1.02;
    });
   }
   function draw(b,kit){
-   const {tri,quad,ground}=kit,y=b.base,t=b.eave;
+   const {tri,quad,ground,glassSheet}=kit,y=b.base,t=b.eave;
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {band,p}=face(edges[0]);
-   const wall=apt?'#d1c5ae':'#b4aaa0',trim='#f1ead9',metal='#45474a';
-   edges.forEach((edge,k)=>{
-    const {band:B}=face(edge),L=edge.l;
-    const low=Math.min(y,ground(edge.x,edge.z),ground(...r[(k+1)%r.length]))-.24;
-    function panel(a,c){
-     B((a+c)/2,(low+t)/2,-.09,c-a,t-low,.18,wall);
-     B((a+c)/2,y+.12,.018,c-a,.24,.05,'#948a7c');
+   const wall=apt?'#b6ad9c':'#b4aaa0',trim='#ede7da',red='#773232';
+   // Slabs follow the notch, with separate floor and soffit faces.
+   const facets=apt?[[0,1,4],[0,4,5],[1,2,4],[2,3,4]]:[[0,1,2],[0,2,3]];
+   for(const level of apt?[y,y+3.18,t]:[y,t]){
+    const at=(i,h)=>[r[i][0],h,r[i][1]];
+    for(const [i,j,l] of facets){
+     tri(at(i,level),at(l,level),at(j,level),'#a48c74');
+     tri(at(i,level-.12),at(j,level-.12),at(l,level-.12),'#ddd5c6');
     }
-    if(k)panel(0,L);
-    else{
-     panel(0,mid-.92);panel(mid+.92,L);
-     B(mid,(t+y+2.44)/2,-.09,1.84,t-y-2.44,.18,wall);
-     for(const s of [-1,1]){
-      B(mid+s*.92,y+1.22,-.5,.13,2.44,1,trim);
-      B(mid+s*.69,y+1.13,-.91,.38,2.26,.06,'#37464c');
-      B(mid+s*.49,y+1.13,-.88,.07,2.26,.08,metal);
+    for(let i=0;i<r.length;i++){
+     const j=(i+1)%r.length;
+     quad(at(i,level),at(j,level),at(j,level-.12),at(i,level-.12),wall);
+    }
+   }
+   edges.forEach((edge,k)=>{
+    const {band:B,p:P}=face(edge),L=edge.l;
+    const low=Math.min(y,ground(edge.x,edge.z),ground(...r[(k+1)%r.length]))-.24;
+    function strip(a,c,bottom,top){
+     if(c>a&&top>bottom)B((a+c)/2,(bottom+top)/2,-.09,c-a,top-bottom,.18,wall);
+    }
+    // April 2025 Dwight panorama. Other elevations and reveal depths inferred.
+    for(let f=0;f<(apt?2:1);f++){
+     const base=y+f*3.18,top=apt&&!f?y+3.18:t;
+     const bottom=f?base:low,holes=[];
+     if(!k&&!f)holes.push([mid,1.84,0,true]);
+     if(!k&&apt){
+      for(const sign of [-1,1]){
+       holes.push([mid+sign*L*.27,f?2.35:2.54,f?3:2]);
+       if(f)holes.push([mid+sign*.63,.87,1]);
+      }
+     }else{
+      const n=Math.max(1,Math.round(L/2.85));
+      for(let m=0;m<n;m++){
+       const u=L*(m+.5)/n;
+       if(k||Math.abs(u-mid)>1.83)holes.push([u,1.46,2]);
+      }
      }
-     B(mid,y+2.42,-.39,2.06,.13,1.35,trim);
-     B(mid,y+2.3,-.92,1.84,.24,.1,metal);
-     B(mid,y-.055,-.45,1.84,.11,1,'#a29585');
+     let last=0;
+     for(const [u,w,cols,door] of holes.sort((a,b)=>a[0]-b[0])){
+      const a=u-w/2,c=u+w/2;
+      strip(last,a,bottom,top);last=c;
+      const tall=apt&&!k&&!f,sill=base+(tall?.54:.85),head=base+(tall?2.63:2.39);
+      if(door){
+       strip(a,c,y+2.44,top);
+       for(const sign of [-1,1]){
+        B(mid+sign*.92,y+1.22,-.5,.13,2.44,1,trim);
+        glassSheet(P(mid+sign*.49,y+.04,-.91),P(mid+sign*.86,y+.04,-.91),2.22);
+        B(mid+sign*.49,y+1.13,-.88,.07,2.26,.08,red);
+       }
+       B(mid,y+2.42,-.48,1.84,.13,.98,trim);
+       B(mid,y+2.3,-.92,1.84,.24,.1,red);
+       continue;
+      }
+      strip(a,c,bottom,sill);strip(a,c,head,top);
+      glassSheet(P(a,sill,-.094),P(c,sill,-.094),head-sill);
+      for(let m=0;m<=cols;m++)B(a+w*m/cols,(sill+head)/2,-.04,.074,head-sill,.16,trim);
+      for(const v of [sill,head])B(u,v,-.02,w+.13,.078,.22,trim);
+      if(!k&&apt&&f)for(let m=1;m<4;m++)B(u,sill+(head-sill)*m/4,-.07,w,.026,.036,trim);
+     }
+     strip(last,L,bottom,top);
     }
     B(L/2,t-.11,0,L+.22,.22,.34,trim);
-    B(L/2,t+.025,.12,L+.27,.09,.14,metal);
-    if(apt)B(L/2,y+3.16,.02,L,.12,.085,'#b2a491');
-    const n=Math.max(1,Math.round(L/2.85));
-    for(let f=0;f<(apt?2:1);f++)for(let m=0;m<n;m++){
-     const u=L*(m+.5)/n,v=y+1.63+f*3.1;
-     if(!k&&!f&&Math.abs(u-mid)<1.83)continue;
-     B(u,v,.025,1.57,1.53,.09,trim);
-     B(u,v,.08,1.39,1.36,.04,(m+f)%3?'#46565e':'#607079');
-     B(u,v,.116,.055,1.39,.05,trim);
-     B(u,v+.28,.116,1.4,.05,.05,trim);
-     B(u,v-.78,.1,1.68,.1,.23,'#a29784');
-    }
+    B(L/2,t+.025,.12,L+.27,.12,.14,apt?red:'#45474a');
    });
+   if(apt){
+    // Curved projecting hood around the open entry and shallow stucco
+    // segmental heads above the ground-floor paired casements.
+    function hood(u,w,spring,rise,depth,color){
+     const point=(j,v,d)=>p(u+w*Math.cos(j*Math.PI/18),spring+rise*Math.sin(j*Math.PI/18)+v,d);
+     for(let j=0;j<18;j++){
+      const span=(a,d,b,z,tint)=>quad(point(j,a,d),point(j+1,a,d),point(j+1,b,z),point(j,b,z),tint);
+      span(0,depth,.13,depth,color);
+      span(.13,depth,.13,-.01,color);
+      span(0,-.01,0,depth,'#654944');
+      if(depth<.3)quad(point(j,0,.015),point(j+1,0,.015),
+       point(j+1,-rise*Math.sin((j+1)*Math.PI/18),.015),point(j,-rise*Math.sin(j*Math.PI/18),.015),'#928c80');
+     }
+    }
+    hood(mid,1.42,y+2.42,.59,1.05,red);
+    for(const sign of [-1,1]){
+     const u=mid+sign*width*.27;
+     hood(u,1.31,y+2.67,.43,.105,'#887e70');
+     band(mid+sign*1.4,y+2.42,.52,.34,.13,1.13,red);
+     // Curtains hang inside the outer edges, leaving the centre unobstructed.
+     for(const side of [-1,1])for(let j=0;j<6;j++)
+      band(u+side*(1.18-j*.055),y+1.565,-.36-.045*(j%2),.062,2,.025,'#e0dcd4');
+    }
+   }
    // Hip planes run into a lower rear wing at the apartment notch.
    const corners=r.map(([x,z])=>[x,t+.07,z]);
    const depth=edges[1].l,rise=apt?1.85:1.08;
@@ -103,13 +157,27 @@ export function apply(data,frame,key,i,j){
      band(u,grade(u,d)-.025,d,4.91,.075,.284,s>0?'#88804f':'#676b40');
     }
    }
-   for(const s of [-1,1])for(let n=0;n<12;n++){
-    const u=mid+s*(1.24+n*.38),d=s>0?3.4:1.18;
-    const base=grade(u,d);
-    for(let m=0;m<19;m++){
-     const angle=m*2.4,x=u+.29*Math.cos(angle),z=d+.33*Math.sin(angle);
-     tri(p(x-.14,base,z),p(u,base+.62+.16*Math.sin(m+n),d),p(x+.13,base,z+.14),
-      ['#46532c','#63733c','#78854b'][m%3]);
+   for(const s of [-1,1]){
+    const run=mid-1.22,iron='#736e5f';
+    for(let n=0;n<=32;n++){
+     const u=mid+s*(1.04+run*n/32),g=grade(u,2.48);
+     const post=n%8===0?.065:.028;
+     band(u,g+.72,2.48,post,1.44,post,iron);
+     if(n%8===0)band(u,g+1.46,2.48,.09,.07,.09,iron);
+     if(n<32)for(const v of [.22,1.28])
+      band(u+s*run/64,g+v,2.48,run/32+.01,.04,.046,iron);
+    }
+    // Clipped hedges along the pavement, broken at the footpath.
+    for(let n=0;n<24;n++){
+     const u=mid+s*(1.12+run*(n+.5)/24),g=grade(u,3.24),h=1.04+.036*Math.cos(n*2);
+     band(u,g+h*.46,3.24,run/24+.016,h*.94,.84,'#52632c');
+     for(let j=0;j<18;j++){
+      const a=j*2.4+n,d=3.24+.438*Math.sin(a),x=u+.12*Math.cos(a);
+      const v=g+h*(.6+.37*Math.cos(j*1.82+n));
+      tri(p(x-.105,v-.14,d),p(x+.095,v-.08,d+.04),p(x,v+.12,d+.065),
+       ['#596c2a','#637933','#465925'][j%3]);
+      if(j%3===0)band(x,g+h-.04,3.24+.31*Math.sin(a),.18,.14,.23,j%2?'#77853b':'#697c32');
+     }
     }
    }
   }

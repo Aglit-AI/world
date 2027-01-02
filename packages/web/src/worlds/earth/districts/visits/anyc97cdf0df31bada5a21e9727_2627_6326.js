@@ -45,52 +45,93 @@ export function apply(data,frame,key,i,j){
         return Math.hypot(u+t*ds-s,v+t*dd-d)<.13
       })
     }
-    function draw(B,{box,tri,T,parent,ground}){
-      const white="#f4f1e8",wall=house?"#ede6d7":"#b9bd93",glass="#526370",brick="#ae6952"
+    function draw(B,{box,tri,T,parent,ground,glassSheet}){
+      const white="#f4f1e8",wall=house?"#ede6d7":"#b9bd93",brick="#ae6952"
       function slab(s,d,y,w,t,h,c){
         const [x,z]=pos(s,d)
         box(x,B.base+y+h/2,z,t,h,w,yaw,c)
       }
       const grade=(s,d)=>ground(...pos(s,d))-B.base
       const pt=(s,d,y)=>{const [x,z]=pos(s,d);return [x,B.base+y,z]}
-      // Follow every edge of the surveyed perimeter, including the rear jog.
+      const oak="#534033",tile=house?"#865d48":"#494648"
+      const front=(s,y,w,t,c,d=-.16)=>slab(s,d,y,w,.1,t,c)
+      // Local coordinates along a wall. Cut the full thickness from sill to head.
+      function elevation(u,v,m,k,top,openings,street=false,bottom=-1.2){
+        const len=Math.hypot(m-u,k-v),angle=yaw+Math.atan2(m-u,k-v)
+        const at=(t,y)=>pt(u+(m-u)*t/len,v+(k-v)*t/len,y)
+        function part(l,r,lo,hi,depth=.2,color=wall){
+          if(r-l<.001||hi-lo<.001)return
+          const [x,y,z]=at((l+r)/2,(lo+hi)/2)
+          box(x,y,z,r-l,hi-lo,depth,angle,color)
+        }
+        const cuts=openings.map(([s,w,lo,hi,entry])=>[s-w/2,s+w/2,lo,hi,entry])
+        const levels=[...new Set([bottom,top,...cuts.flatMap(c=>c.slice(2,4))])].sort((a,b)=>a-b)
+        cuts.sort((a,b)=>a[0]-b[0])
+        for(let i=1;i<levels.length;i++){
+          const lo=levels[i-1],hi=levels[i]
+          let cursor=0
+          for(const [l,r,y,h] of cuts)if(lo>=y&&hi<=h){
+            part(cursor,l,lo,hi)
+            cursor=r
+          }
+          part(cursor,len,lo,hi)
+        }
+        for(const [l,r,lo,hi,entry] of cuts){
+          if(entry)continue
+          const c=street&&house?oak:white,b=.07,mid=(l+r)/2
+          part(l,l+b,lo,hi,.235,c)
+          part(r-b,r,lo,hi,.235,c)
+          part(l+b,r-b,lo,lo+b,.28,c)
+          part(l+b,r-b,hi-b,hi,.23,c)
+          glassSheet(at(l+b,lo+b),at(r-b,lo+b),hi-lo-2*b)
+          if(r-l>1.24)part(mid-.026,mid+.026,lo+b,hi-b,.09,white)
+          const rail=lo+(hi-lo)*(house?.63:.54)
+          if(r-l>.8)part(l+b,r-b,rail,rail+.045,.09,white)
+        }
+      }
       for(let n=0;n<p.length;n++){
         const [u,v]=p[n],[m,k]=p[(n+1)%p.length],len=Math.hypot(m-u,k-v)
         if(len<.01||Math.max(v,k)<1.3)continue
-        const [x,z]=pos((u+m)/2,(v+k)/2)
-        box(x,B.base+(H-1.2)/2,z,len,H+1.2,.2,yaw+Math.atan2(m-u,k-v),wall)
-        if(len<4)continue
-        for(let j=0,N=Math.floor(len/3.6);j<N;j++){
-          const f=(j+.5)/N,[wx,wz]=pos(u+(m-u)*f,v+(k-v)*f)
-          for(const y of house?[.65,3.15]:[1,4.1]){
-            const pane=(dy,w,h,t,c)=>box(wx,B.base+y+dy,wz,w,h,t,yaw+Math.atan2(m-u,k-v),c)
-            pane(.65,1.7,1.5,.26,white);pane(.65,1.53,1.34,.28,glass);pane(.65,.06,1.4,.3,white)
-          }
+        const cuts=[],count=Math.floor(len/3.6)
+        for(let j=0;j<count;j++)for(const sill of house?[.58,3.05]:[.85,3.97])
+          cuts.push([(j+.5)*len/count,1.65,sill,sill+1.48])
+        elevation(u,v,m,k,H,cuts)
+      }
+      const bays=[[door+r,1.72,-1.2,2.52,true]]
+      if(house){
+        for(const s of [.68,1.9,3.12,5.95])bays.push([s+r,s>4?1.95:1.14,3,s>4?4.72:5.1])
+      }else{
+        for(const s of [-4,-.8,1.7,4.35]){
+          if(s!==door)bays.push([s+r,1.54,.72,2.55])
+          bays.push([s+r,1.65,4.02,5.63])
         }
       }
+      if(house){
+        elevation(-r,0,-1.29,0,3.06,[],true)
+        elevation(-1.29,0,r,0,H,bays.map(([x,...rest])=>[x-r+1.29,...rest]),true)
+      }else elevation(-r,0,r,0,H,bays,true)
 
-      const oak="#534033",tile=house?"#865d48":"#494648"
-      const front=(s,y,w,t,c,d=-.16)=>slab(s,d,y,w,.1,t,c)
-      const windowBay=(s,y,w,t)=>{
-        front(s,y,w,t,house?oak:white)
-        front(s,y+.1,w-.18,t-.2,glass,-.24)
-        for(let n=1;n<4;n++)front(s+w*(n/4-.5),y,.045,t,white,-.31)
-        front(s,y+t*.63,w,.055,white,-.31)
-        slab(s,-.22,y-.08,w+.2,.35,.1,white)
-      }
-      for(const [l,u] of [[-r,door-.86],[door+.86,r]])slab((l+u)/2,0,-1.2,u-l,.22,3.72,wall)
-      if(house){slab(3.2,0,2.52,8.96,.22,H-2.52,wall);slab(-4.48,0,2.52,6.4,.22,.55,wall)}else slab(0,0,2.52,width,.22,H-2.52,wall)
       for(const side of [-1,1])slab(door+side*.85,.44,0,.13,1,2.53,oak)
       slab(door,.45,2.5,1.8,1,.14,oak)
       slab(door+.71,.85,.02,.12,1.36,2.34,"#46565a")
       // Follow the actual polygon for the ceiling over every setback.
       const ring=p.slice()
       if(Math.hypot(ring[0][0]-ring.at(-1)[0],ring[0][1]-ring.at(-1)[1])<.01)ring.pop()
-      for(const face of T.ShapeUtils.triangulateShape(ring.map(q=>new T.Vector2(...q)),[]))
-        tri(...face.map(n=>pt(...ring[n],H)),tile,true)
+      for(const face of T.ShapeUtils.triangulateShape(ring.map(q=>new T.Vector2(...q)),[])){
+        for(const y of [0,house?2.74:3.03,H])tri(...face.map(n=>pt(...ring[n],y)),y===H?tile:"#bfa88d",true)
+      }
       function gable(s,w,start,end,y,rise){
         const ridge=pt(s,start,y+rise),back=pt(s,end,y+rise)
-        tri(pt(s-w,start,y),ridge,pt(s+w,start,y),wall,true)
+        if(s===-4.5){
+          // The small garage gable has a single narrow light.
+          const half=.38,head=y+rise*(1-half/w)
+          const left=pt(s-half,start,head),right=pt(s+half,start,head)
+          tri(pt(s-w,start,y),pt(s-half,start,y),left,wall,true)
+          tri(pt(s+w,start,y),pt(s+half,start,y),right,wall,true)
+          tri(left,ridge,right,wall,true)
+          elevation(s-half,start,s+half,start,head,[[half,.68,3.87,5.08]],true,y)
+          slab(s,start/2,y-.12,w*2,-start,.12,wall)
+        }else tri(pt(s-w,start,y),ridge,pt(s+w,start,y),wall,true)
         tri(pt(s-w,end,y),back,pt(s+w,end,y),wall,true)
         for(const side of [-1,1]){
           const u=s+w*side,A=pt(u,start,y),C=pt(u,end,y)
@@ -99,7 +140,7 @@ export function apply(data,frame,key,i,j){
         }
       }
       if(house){
-        gable(3.2,4.65,-.32,32,H,2.5)
+        gable(3.2,4.65,-.12,32,H,1.6)
         gable(1.9,3.08,-.48,7,H,2.74)
         gable(-4.5,3.28,-.42,6.85,3.06,3.46)
         gable(.52,7.35,32,L,H,2.55)
@@ -108,10 +149,7 @@ export function apply(data,frame,key,i,j){
           front(u,-.35,w,2.8,white,-.53)
           for(let k=1;k<7;k++)front(u,k*.37,w,.025,"#cbbca5",-.6)
         }
-        for(const u of [.68,1.9,3.12,5.95])windowBay(u,3,u>4?1.95:1.14,u>4?1.72:2.1)
-        for(const u of [.55,1.9,3.25])front(u,5.16,.115,2.6-Math.abs(u-1.9)*.87,oak,-.56)
-        front(-4.5,3.87,.73,1.21,oak,-.54)
-        front(-4.5,3.95,.54,1.04,glass,-.61)
+        for(const u of [.55,1.9,3.25])front(u,5.16,.115,2.69-Math.abs(u-1.9)*.89,oak,-.56)
         // Recessed entry with a curved soffit.
         for(let k=-8;k<=8;k++){
           const y=1.68+Math.sqrt(.85**2-(k*.1)**2)
@@ -119,10 +157,6 @@ export function apply(data,frame,key,i,j){
           front(door+k*.1,y,.11,.13,oak,-.39)
         }
       }else{
-        for(const u of [-4,-.8,1.7,4.35]){
-          if(u!==door)windowBay(u,.72,1.54,1.83)
-          windowBay(u,4.02,1.65,1.61)
-        }
         for(const u of [-5.55,-2.35,.47,3,5.53])slab(u,-.57,-.42,.16,.22,6.77,white)
         slab(0,-.3,6.12,width+.7,1.4,.22,white)
         slab(0,-.25,6.34,width+.82,1.58,.1,tile)
@@ -166,15 +200,16 @@ export function apply(data,frame,key,i,j){
       for(const [s,d,h,rad] of trees){
         const g=grade(s,d)
         limb(pt(s,d,g-.23),pt(s,d,g+h*.91),rad*1.25)
-        for(let k=0;k<21;k++){
-          const u=Math.cos(k*2.4),v=Math.sin(k*2.4),f=k/21,R=h*(.195-.13*f)
+        const count=h>6?42:21
+        for(let k=0;k<count;k++){
+          const u=Math.cos(k*2.4),v=Math.sin(k*2.4),f=k/count,R=h*(h>6?.125+.113*Math.sin(Math.PI*f)-.06*f:.195-.13*f)
           const y=g+h*(.39+.55*f),fork=pt(s+u*R*.68,d+v*R*.68,y-.05*h)
           if(k<6)limb(pt(s,d,g+.33),pt(s+u*rad*2.6,d+v*rad*2.6,g-.05),rad*.81)
           limb(pt(s,d,y-.15*h),fork,rad*(.51-.2*f))
           for(const side of [-1,1]){
             const U=s+R*(u-side*v*.41),V=d+R*(v+side*u*.41),Y=y+side*.029*h
             limb(fork,pt(U,V,Y),rad*.14)
-            const size=h*(.092-.036*f+.016*Math.sin(k))
+            const size=h*((h>6?.119:.092)-.036*f+.016*Math.sin(k))
             spray(U,V,Y,size,k)
             spray(U+u*size*.55,V+v*size*.55,Y+size*.33,size*.67,k+4)
           }

@@ -34,11 +34,12 @@ export function apply(data,frame,key,i,j){
         return s>-.12&&s<l+.12&&Math.abs((x-u)*b-(z-v)*a)<.19&&(n!==door||Math.abs(s-l/2)>.72)
       })
     }
-    function draw(B,{box,tri,ground,T}){
-      const top=B.eave-(k?1.25:.35),white='#eee9dc',glass='#455966',tile='#99533c'
+    function draw(B,{box,tri,ground,T,glassSheet}){
+      const top=B.eave-(k?1.25:.35),white='#eee9dc',tile='#99533c'
       const verts=rim.map(([x,z])=>new T.Vector2(x,z))
       for(const face of T.ShapeUtils.triangulateShape(verts,[])){
         const pts=face.map(t=>[rim[t][0],top,rim[t][1]])
+        if(!h.interior&&!h.interiorMap)tri(...pts.map(([x,y,z])=>[x,B.base,z]),'#ac9176',true)
         tri(...pts,k?'#704435':'#c6c4bc',true)
       }
       edges.forEach(({at,l,a,b},n)=>{
@@ -50,34 +51,83 @@ export function apply(data,frame,key,i,j){
         const grade=(s,d=0)=>ground(...at(s,d))
         const low=Math.min(B.base,grade(0),grade(l))-.32
         const sill=Math.min(top-2.45,grade(mid))
-        if(n===door){
-          for(const side of [-1,1])put(mid+side*(mid+.78)/2,0,low,mid-.78,top-low,.2,white)
-          put(mid,0,sill+2.24,1.56,top-sill-2.24,.2,white)
-          for(const side of [-1,1])put(mid+side*.77,-.21,sill,.09,2.24,.57,'#72503b')
-          put(mid,-.18,sill+2.16,1.56,.09,.5,'#72503b')
-        }else if(n===front&&!k){
-          const spring=top-1.16,r=.58
-          put(mid,0,low,l,spring-low,.2,white)
-          for(let q=0;q<3;q++){
-            const c=mid+(q-1)*1.44
-            put(c,-.28,spring,1.18,1.16,.06,glass)
-            put(c,-.19,spring,.05,.59,.08,white)
-            for(let t=0;t<20;t++){
-              const dx=r*((t+.5)/10-1),rise=Math.sqrt(r*r-dx*dx)
-              put(c+dx,0,spring+rise,r/10+.002,top-spring-rise,.54,white)
+        const panel=(left,right,y0,y1,depth=.2)=>{
+          if(right>left&&y1>y0)put((left+right)/2,0,y0,right-left,y1-y0,depth,white)
+        }
+        function pane(left,right,y0,y1){
+          const point=s=>{const [x,z]=at(s,-.035);return [x,y0,z]}
+          glassSheet(point(left),point(right),y1-y0)
+        }
+        if(n===front){
+          const w=k?5.2:5.6,head=sill+2.23
+          panel(-.02,mid-w/2,low,head)
+          panel(mid+w/2,l+.02,low,head)
+          panel(mid-w/2,mid+w/2,low,sill)
+          // Closed sectional leaf. Only Hawthorne has a visible glazed row.
+          const light=sill+1.69
+          panel(mid-w/2,mid+w/2,sill,k?light:head,.11)
+          if(k)panel(mid-w/2,mid+w/2,light+.39,head,.11)
+          for(let q=0;q<4;q++){
+            const s=mid+(q-1.5)*w/4
+            for(let row=0;row<(k?3:4);row++)put(s,.064,sill+.1+row*.53,w/4-.12,.39,.025,'#eeeee7')
+            if(k){
+              const span=w/8-.06
+              pane(s-span,s+span,light,light+.39)
+              for(const side of [-1,1])put(s+side*(span+.03),0,light,.06,.39,.11,white)
             }
-            if(q<2)put(c+.72,0,spring,.28,1.16,.54,white)
           }
-          for(const side of [-1,1])put(mid+side*(mid+2.02)/2,0,spring,mid-2.02,1.16,.54,white)
-        }else put(mid,0,low,l+.04,top-low,.2,white)
+          if(k)panel(-.02,l+.02,head,top)
+          else{
+            // Three recessed arches above the tiled canopy on Scenic.
+            const bottom=top-2.03,spring=bottom+.82,r=.58
+            panel(-.02,l+.02,head,bottom)
+            let left=-.02
+            for(let q=0;q<3;q++){
+              const c=mid+(q-1)*1.44
+              panel(left,c-r,bottom,top,.36)
+              pane(c-r,c+r,bottom,spring+r)
+              put(c,.015,bottom,.045,.82,.065,white)
+              put(c,.015,spring-.03,2*r,.045,.065,white)
+              for(let t=0;t<24;t++){
+                const dx=r*((t+.5)/12-1)
+                panel(c-r+t*r/12,c-r+(t+1)*r/12,spring+Math.sqrt(r*r-dx*dx),top,.36)
+              }
+              left=c+r
+            }
+            panel(left,l+.02,bottom,top,.36)
+          }
+        }else{
+          const count=Math.floor(l/2.75),bays=[]
+          if(n===door)bays.push({s:mid,r:.78,entry:true})
+          for(let t=0;t<count;t++){
+            const s=l*(t+.5)/count
+            if(n!==door||Math.abs(s-mid)>1.6)bays.push({s,r:.64})
+          }
+          let left=-.02
+          for(const {s,r,entry} of bays.sort((u,v)=>u.s-v.s)){
+            panel(left,s-r,low,top)
+            left=s+r
+            if(entry){
+              panel(s-r,s+r,sill+2.24,top)
+              for(const side of [-1,1])put(s+side*.77,-.21,sill,.09,2.24,.57,'#72503b')
+              put(s,-.18,sill+2.16,1.56,.09,.5,'#72503b')
+              continue
+            }
+            const y=top-2.17
+            panel(s-r,s+r,low,y)
+            panel(s-r,s+r,y+1.5,top)
+            for(const side of [-1,1])put(s+side*.61,0,y,.06,1.5,.18,white)
+            for(const h of [0,1.43])put(s,0,y+h,1.16,.07,.18,white)
+            pane(s-.58,s+.58,y+.07,y+1.43)
+            put(s,.015,y+.07,.045,1.36,.07,white)
+            put(s,.015,y+.75,1.16,.045,.07,white)
+            put(s,.05,y-.075,1.45,.075,.35,'#c4b69b')
+          }
+          panel(left,l+.02,low,top)
+        }
         put(mid,0,top-.1,l+.15,k?.12:.43,.32,k?'#693c2e':white)
         if(n===front){
           const w=k?5.2:5.6
-          put(mid,.13,sill,w,2.23,.1,'#dadbd6')
-          for(let q=0;q<4;q++){
-            const s=mid+(q-1.5)*w/4
-            for(let row=0;row<4;row++)put(s,.2,sill+.1+row*.53,w/4-.12,.39,.05,row===3&&k?glass:'#eeeee7')
-          }
           for(let t=0;t<(k?5:38);t++){
             const d=t+.5,s=mid-(k?0:Math.min(6,Math.max(0,t-3)*.35))
             put(s,d,grade(s,d)+.018,t<4?w:3,.045,1.03,'#b8b4a8')
@@ -91,18 +141,6 @@ export function apply(data,frame,key,i,j){
             }
           }
           if(!k)for(let t=0;t<23;t++)put(mid+(t-11)*.27,.53,sill+2.42,.26,.18,1.25,t%2?tile:'#b97852')
-        }
-        const count=n===front?3:Math.floor(l/2.75)
-        if(l<2.6||n===front)return
-        for(let t=0;t<count;t++){
-          const s=l*(t+.5)/count
-          if(n===door&&Math.abs(s-mid)<1.6)continue
-          const y=top-2.17
-          put(s,.12,y,1.33,1.55,.08,'#fcf7eb')
-          put(s,.18,y+.09,1.16,1.35,.06,glass)
-          put(s,.225,y+.09,.05,1.35,.04,white)
-          put(s,.225,y+.78,1.17,.05,.04,white)
-          put(s,.2,y-.04,1.48,.1,.32,'#c4b69b')
         }
       })
       if(k){

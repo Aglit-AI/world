@@ -1,5 +1,6 @@
 // OSM contributors. Hawthorne Terrace, aerial and March 2025 street survey.
 // Garage association, rear glazing, grades, planting depths and ridge heights inferred.
+import {ShapeUtils,Vector2} from 'three'
 import {installed,replaceDefault} from '../outline.js'
 const plans=[
 [827135480,0,[[16672,7286],[15467,7168],[15435,7700],[15476,7704],[15462,7944],[16625,8057],[16637,7859]]],
@@ -33,32 +34,64 @@ export function apply(data,frame,key,i,j){
     return u>-.11&&u<e.l+.11&&Math.abs(v)<.16&&(n!==front||Math.abs(u-door)>(t?.61:1.22))
    })
   }
-  function draw(B,{box,ground,tri}){
-   const wall='#efe3cc',wood='#514336',glass='#475958',tile='#b46b4e',base=B.base,top=base+(t?5.95:4.95)
+  const faces=ShapeUtils.triangulateShape(p.map(([x,z])=>new Vector2(x,z)),[])
+  function draw(B,{box,ground,tri,glassSheet}){
+   const wall='#efe3cc',wood='#514336',tile='#b46b4e',base=B.base,top=base+(t?5.95:4.95)
    function put(e,s,d,y,w,H,r,c){
     const [x,z]=e.at(s,d)
     box(x,y+H/2,z,w,H,r,e.yaw,c)
    }
    const add=(...args)=>put(f,...args)
    const pt=(s,d,y)=>{const [x,z]=f.at(s,d);return [x,y,z]}
-   function panes(e,s,w,y){
-    put(e,s,.13,y,w,1.49,.09,wood)
-    put(e,s,.19,y+.08,w-.14,1.33,.04,glass)
-    for(let k=1;k<4;k++)put(e,s+w*(k/4-.5),.23,y,.045,1.46,.055,wood)
-    for(const k of [.52,.97])put(e,s,.23,y+k,w,.035,.05,wood)
-    put(e,s,.17,y-.08,w+.2,.09,.28,'#c8b59e')
+   // Double-sided floor and ceiling leave the room volume free for interior plans.
+   for(const y of [base+.012,top-.035])for(const face of faces){
+    const verts=face.map(i=>[p[i][0],y,p[i][1]])
+    tri(...verts,y<top-1?'#bda88e':'#e9ddc9',true)
    }
    edges.forEach((e,n)=>{
     const m=e.l/2,low=Math.min(base,ground(...e.at(0,0)),ground(...e.at(e.l,0)))-.24
     put(e,m,0,low,e.l+.02,base-low,.2,'#948775')
+    const holes=[]
+    function windowAt(s,w,y,height=1.49){
+     const a=s-w/2,b=s+w/2,head=y+height
+     holes.push({a,b,y,head})
+     const corner=u=>{const [x,z]=e.at(u,-.038);return [x,y+.065,z]}
+     glassSheet(corner(a+.06),corner(b-.06),height-.13)
+     for(const u of [a+.03,b-.03])put(e,u,0,y,.06,height,.14,wood)
+     for(const v of [y,head-.065])put(e,s,0,v,w,.065,.14,wood)
+     const lights=w>2?4:2
+     for(let k=1;k<lights;k++)put(e,a+w*k/lights,.007,y+.065,.035,height-.13,.075,wood)
+     for(const k of [1,2])put(e,s,.007,y+height*k/3,w-.12,.028,.07,wood)
+     put(e,s,.07,y-.075,w+.14,.075,.28,'#c8b59e')
+    }
     if(n===front){
      const gap=t?.64:1.25
-     for(const [a,b] of [[0,door-gap],[door+gap,L]])put(e,(a+b)/2,0,base,b-a,top-base,.2,wall)
-     put(e,door,0,base+2.4,gap*2,top-base-2.4,.2,wall)
+     holes.push({a:door-gap,b:door+gap,y:base,head:base+2.4})
      for(const k of [-1,1])put(e,door+k*(gap+.06),-.19,base,.12,2.4,.72,wood)
-    }else{
-     put(e,m,0,base,e.l+.03,top-base,.2,wall)
-     if(e.l>3.6)for(let k=0;k<Math.floor(e.l/3);k++)for(const y of [.88,3.57])panes(e,(k+.5)*e.l/Math.floor(e.l/3),1.24,base+y)
+     if(t===1)windowAt(L*.55,2.7,top-2.02)
+     else{
+      for(const s of [2.02,L-2.02])windowAt(s,t?2.15:1.64,top-1.72)
+      if(t===2)for(const s of [L*.42,L*.58])windowAt(s,.77,top-1.32,.93)
+     }
+    }else if(e.l>3.6&&!(t===0&&(n===1||n===6))&&!(t===1&&n===11)){
+     const bays=Math.floor(e.l/3)
+     for(let k=0;k<bays;k++){
+      const s=(k+.5)*e.l/bays
+      windowAt(s,1.24,base+.88)
+      windowAt(s,1.24,t?base+3.57:top-1.77)
+     }
+    }
+    // Split the full wall thickness at each jamb, including overlapping door and upper bays.
+    const cuts=[...new Set([-.01,e.l+.01,...holes.flatMap(h=>[h.a,h.b])])].sort((a,b)=>a-b)
+    for(let k=1;k<cuts.length;k++){
+     const a=cuts[k-1],b=cuts[k],s=(a+b)/2
+     let y=base
+     function strip(head){if(head-y>.001)put(e,s,0,y,b-a,head-y,.2,wall)}
+     for(const h of holes.filter(h=>s>h.a&&s<h.b).sort((u,v)=>u.y-v.y)){
+      strip(h.y)
+      y=h.head
+     }
+     strip(top)
     }
     put(e,m,0,top-.16,e.l+.1,.16,.39,wood)
    })
@@ -82,7 +115,6 @@ export function apply(data,frame,key,i,j){
     roof(-2.62,3.36,-10,-17.44,top,1.58,true)
     roof(-2.53,1.87,-16.8,-19.42,top,1.08,true)
     roof(-2.95,.4,-2.52,-4.4,top,.84)
-    panes(f,L*.55,2.7,top-2.02)
     for(let k=0;k<5;k++)add(L/2,.43,top+.96+k*.17,1.7-k*.29,.09,.08,wood)
     add(-.8,-5,top,.7,2.8,.72,wall)
    }else{
@@ -91,11 +123,9 @@ export function apply(data,frame,key,i,j){
      roof(L-.25,L+11.46,-3.02,-10.1,top,1.71)
      roof(-2.29,.16,-5.88,-9.23,top,1.04)
      add(L+5,-3.6,top-1,1.42,3.46,1.15,'#9d5943')
-     for(const s of [L*.42,L*.58])panes(f,s,.77,top-1.63)
     }
     for(const s of [2.02,L-2.02]){
      roof(s-1.92,s+1.92,.54,-4.1,top-.04,1.75,true)
-     panes(f,s,2.15,top-1.69)
     }
    }
    if(!t){

@@ -50,6 +50,9 @@ export function apply(data,frame,key,i,j){
     const plans=[],solids=[],levels=[0,shop?4.25:3.18]
     const put=(x,y,z,w,H,d,color,kind='wall')=>solids.push([x,y,z,w,H,d,color,0,kind])
     const sx=L-1.42,start=1.65,end=7.05,cut=back-3.1
+    // The exterior draws a floor but supplies no walkable contact surface.
+    // Keep the sill clear and carry the walking surface through the rear rooms.
+    put(L/2,-.12,(back+.12)/2,L-.36,.16,back-.12,shop?'#aa927c':'#b88f68','floor')
     for(const [n,y] of levels.entries()){
       const rooms=[],doors=[],features=[],windows=[]
       const room=(name,kind,x,z,w,d)=>rooms.push({id:id+'/'+n+'/'+rooms.length,name,kind,x,z,w,d})

@@ -58,6 +58,14 @@ export function apply(data,frame,key,i,j){
      panel(0,door-.68);panel(door+.68,L);
      A(door,(t+f+2.16)/2,-.1,1.36,t-f-2.16,.2,wall);
      for(const s of [-1,1])A(door+s*.68,f+1.08,-.32,.09,2.16,.64,trim);
+     // Glazed sidelights flank the clear entry.
+     for(const s of [-1,1]){
+      const u=door+s*.84;
+      A(u,f+1.08,.052,.32,2.16,.12,east?'#863e30':'#55342b');
+      for(let k=0;k<3;k++)A(u,f+.63+k*.54,.128,.17,.46,.04,'#9baca9');
+      A(door+s*1.04,f+1.09,.08,.1,2.18,.17,trim);
+     }
+     A(door,f+2.16,.09,2.22,.12,.22,trim);
      // Open leaf along the return.
      A(door+.58,f+1.04,-.57,.085,2.08,1.1,east?'#853f32':'#66392b');
      A(door,f-.06,-.32,1.4,.12,.66,trim);
@@ -72,6 +80,12 @@ export function apply(data,frame,key,i,j){
       A(q,f+1.88,.15,w/m-.06,.36,.04,'#92a3a0');
       A(q,f+1.68,.18,w/m,.052,.04,trim);
       A(q,f+1.88,.18,.042,.39,.04,trim);
+      if(!n){
+       for(const s of [-1,1])A(q+s*(w/m-.08)/2,f+1.37,.19,.072,1.54,.074,trim);
+       A(q,f+.94,.16,w/m-.13,.49,.042,c===1?'#758783':'#82918b');
+       A(q,f+1.21,.193,w/m,.045,.062,trim);
+       A(q,f+2.14,.16,w/m+.02,.11,.15,trim);
+      }
      }
      A(u,f+.54,.13,w+.34,.11,.28,trim);
     }
@@ -113,7 +127,8 @@ export function apply(data,frame,key,i,j){
    const g=grade(door,3.44);
    for(let k=0;k<7;k++){
     const d=1.73+k*.263,v=f+(g-f)*k/7;
-    B(door,v-.11,d,2.04,.22,.28,'#aaa9a0');
+    B(door,v+.012,d+.126,2.04,.035,.06,'#d0ccc0');
+    B(door,(v+g-.28)/2,d,2.04,v-g+.28,.28,'#aaa9a0');
     for(const s of [-1,1]){
      B(door+s*1.12,(v+g+.22)/2,d,.23,v-g+.78,.28,wall);
      B(door+s*1.12,v+.52,d,.3,.08,.29,trim);
@@ -124,11 +139,19 @@ export function apply(data,frame,key,i,j){
     const u=.55+(k%5)*.95,d=1.04+Math.floor(k/5)*1.57+.18*Math.sin(k*4),v=grade(u,d);
     const H=(k<5?1.46:.64)+.18*Math.cos(k);
     B(u,v,d,.96,.076,1.44,'#73563d');
-    for(let m=0;m<13;m++){
-     const a=m*2.4,r=.53*Math.sqrt(m/13),x=u+r*Math.cos(a),z=d+r*Math.sin(a);
-     const top=p(x,v+H*(1-r*r),z),color=['#405833','#587042','#758548','#526831'][m%4];
-     tri(p(x-.25,v,z),top,p(x+.25,v,z+.15),color);
-     tri(p(x,v,z-.29),top,p(x+.1,v,z+.26),color);
+    // Stagger low evergreen cushions around the taller foundation hedge.
+    const palette=k===11?['#623741','#824756','#a56167']:
+      k%3?['#334a2e','#496337','#678447']:['#4a5b32','#68783e','#899551'];
+    for(let j=0;j<3;j++){
+     const cx=u+.26*Math.cos(j*2.1+k),cz=d+.31*Math.sin(j*2.1+k);
+     const height=H*(1+.16*Math.cos(k*3+j*2)),r=.39+.072*Math.sin(j+k);
+     const at=(m,h,radius)=>p(cx+radius*Math.cos(m*Math.PI/3),v+h*height,cz+radius*Math.sin(m*Math.PI/3));
+     for(let m=0;m<6;m++){
+      const a=at(m,.12,r*.79),b=at(m+1,.12,r*.79);
+      const c=at(m,.69,r),e=at(m+1,.69,r);
+      tri(a,b,c,palette[0]);tri(c,b,e,palette[1]);
+      tri(c,e,at(0,1,0),palette[m%3?2:1]);
+     }
     }
    }
   }

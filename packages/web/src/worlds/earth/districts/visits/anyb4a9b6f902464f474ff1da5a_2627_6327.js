@@ -10,7 +10,7 @@ const sites=[
  [[3722,2253],[3696,2257],[3682,2174],[3708,2169]]
 ];
 const protectedKeys='part planOnly model profile draw edited reviewedShell surveyHeight colonnade mappedCanopy mappedPost entryId hidden lift tiered mappedEntry booked residence reconstruction anchor authored protected'.split(' ');
-const ink='#302d2b',glass='#425961',cream='#f3e6ce',brick='#994f39',steel='#666b68';
+const ink='#302d2b',cream='#f3e6ce',brick='#994f39',steel='#666b68';
 export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6327)return;
  sites.forEach((pins,n)=>{
@@ -54,34 +54,63 @@ export function apply(data,frame,key,i,j){
    const {band:B,p}=face(edges[0]);
    const floor=u=>{const [x,,z]=p(u,0,.12);return kit.ground(x,z)};
    const wall=cafe?'#be5744':apt?'#f4eee1':'#e7d5af';
-   const roof=r.map(([x,z])=>[x,t-.22,z]);
+   const {glassSheet}=kit;
    const triangles=cafe?[[0,1,2],[0,2,3],[0,3,5],[3,4,5]]:[[0,1,2],[0,2,3]];
-   for(const q of triangles)kit.tri(...q.map(k=>roof[k]),cafe?'#aba295':'#676965');
-   function sash(F,u,v,w,h,d){
-    F(u,v,d,w+.16,h+.16,.12,cream);
-    F(u,v,d+.08,w,h,.06,glass,'pane');
-    F(u,v,d+.13,.06,h,.05,cream);
-    F(u,v-h/2-.05,d+.1,w+.24,.09,.27,cream);
+   function deck(level,color,down=false){
+    const corners=r.map(([x,z])=>[x,level,z]);
+    for(const [a,b,c] of triangles)kit.tri(corners[a],corners[down?c:b],corners[down?b:c],color);
+   }
+   deck(t-.22,cafe?'#aba295':'#676965');
+   deck(t-.26,cream,true);
+   deck(y+.01,'#ac9983');
+   if(n){
+    deck(t-3.2,'#ad957b');
+    deck(t-3.31,cream,true);
+   }
+   // All dimensions are in the wall's local frame. No sheet spans a door.
+   function strip(F,a,b,sill,head,color=wall){
+    if(b>a&&head>sill)F((a+b)/2,(sill+head)/2,-.11,b-a,head-sill,.22,color);
+   }
+   function pane({band:F,p:at},a,b,sill,head,count,color){
+    const h=head-sill,w=b-a;
+    glassSheet(at(a,sill,-.105),at(b,sill,-.105),h);
+    for(let j=0;j<=count;j++)F(a+w*j/count,(head+sill)/2,-.045,.052,h,.14,color);
+    for(const v of [sill,head])F((a+b)/2,v,-.04,w,.06,.16,color);
+   }
+   function sash(side,left,right,low,high,u,v,w,h,color){
+    const F=side.band,a=u-w/2,b=u+w/2,s=v-h/2,c=v+h/2;
+    strip(F,left,a,low,high,color);
+    strip(F,b,right,low,high,color);
+    strip(F,a,b,low,s,color);
+    strip(F,a,b,c,high,color);
+    pane(side,a,b,s,c,2,cream);
+    F(u,s-.05,.04,w+.18,.09,.27,cream);
    }
    edges.forEach((e,k)=>{
-    const {band:F}=face(e),l=e.l;
+    const side=face(e),F=side.band,l=e.l;
     F(l/2,t,-.04,l+.07,.12,.29,apt?steel:cream);
     if(!k)return;
-    F(l/2,(t+y-2)/2,-.105,l,t-y+2,.21,wall);
     if(apt&&l>15){
      F(l/2,t-.3,.14,l,.15,.6,steel);
-     for(let a=2;a<l-1;a+=3.65){
-      sash(F,a,t-1.85,1.49,1.32,.04);
-      sash(F,a,y+1.8,1.3,1.19,.04);
+     const bays=Math.max(1,Math.round(l/3.65));
+     for(let j=0;j<bays;j++){
+      const left=j*l/bays,right=(j+1)*l/bays,u=(left+right)/2;
+      sash(side,left,right,t-3.2,t,u,t-1.85,1.49,1.32,wall);
+      sash(side,left,right,y-2,t-3.2,u,y+1.8,1.3,1.19,wall);
      }
-    }
+    }else if(n||k!==3)strip(F,0,l,y-2,t);
     if(!n&&k===3){
+     let end=l;
      for(let a=0;a<2;a++){
-      const u=l-1.48-a*2.68;
-      F(u,y+2.19,.03,2.35,3.46,.08,glass,'pane');
+      const u=l-1.48-a*2.68,left=u-1.175,right=u+1.175;
+      strip(F,right,end,y-2,t);
+      strip(F,left,right,y-2,y+.46,ink);
+      strip(F,left,right,y+3.92,t);
+      pane(side,left,right,y+.46,y+3.92,2,ink);
       F(u,y+3.11,.35,2.65,.14,.8,steel);
-      F(u,y+1.83,.1,.07,2.55,.08,ink);
+      end=left;
      }
+     strip(F,0,end,y-2,t);
      // Abstract color bands at the mural end of Dwight.
      F(2.14,y+2.35,.05,3.78,3.2,.07,cream);
      ['#d36332','#e5ac3e','#438961','#326985','#644e78'].forEach((c,a)=>{
@@ -92,32 +121,41 @@ export function apply(data,frame,key,i,j){
    });
    for(let k=0;k<N;k++){
     const u=(k+.5)*bay,f=floor(u),top=f+2.68,w=bay-.44;
-    B(u,(top+t)/2,-.11,bay,t-top,.22,wall);
+    const left=k*bay,right=(k+1)*bay,a=u-w/2,c=u+w/2;
     for(const s of [-1,1]){
-     const a=u+s*(bay-.22)/2;
-     B(a,f+.64,-.07,.22,4.08,.3,cafe?brick:wall);
-     if(cafe)for(let m=0;m<24;m++)B(a,f+.12*m,.086,.22,.013,.02,'#d19b80');
+     const v=u+s*(bay-.22)/2;
+     B(v,(y-2+top)/2,-.07,.22,top-y+2,.3,cafe?brick:wall);
+     if(cafe)for(let m=0;m<23;m++)B(v,f+.12*m,.086,.22,.013,.02,'#d19b80');
     }
-    const open=doors.includes(u);
-    if(open){
+    if(doors.includes(u)){
      for(const s of [-1,1]){
       B(u+s*.81,f+1.33,-.36,.095,2.7,.8,cafe?brick:ink);
-      B(u+s*(w/4+.405),f+1.25,-.08,w/2-.81,2.86,.13,apt?cream:glass);
+      const lo=s<0?a:u+.81,hi=s<0?u-.81:c;
+      if(apt)strip(B,lo,hi,y-2,top,cream);
+      else{
+       strip(B,lo,hi,y-2,f+.18,ink);
+       pane(face(edges[0]),lo,hi,f+.18,top,1,ink);
+      }
      }
      B(u,f+2.54,-.38,1.62,.28,.79,ink);
-     for(let a=0;a<3;a++)B(u,f+.035*a-.055,-.14-a*.25,1.54,.11,.25,steel);
+     for(let j=0;j<3;j++)B(u,f+.035*j-.055,-.14-j*.25,1.54,.11,.25,steel);
+    }else if(apt){
+     // Closed garage panels below the apartment windows.
+     strip(B,a,c,y-2,top,'#aaa295');
+     for(let j=1;j<6;j++)B(u,f+j*.44,.01,w,.023,.03,steel);
     }else{
-     B(u,f-.22,-.09,w,1.32,.2,apt?cream:ink);
-     B(u,f+1.56,-.075,w,2.24,.12,apt?'#aaa295':glass,'pane');
-     for(let a=-1;a<=1;a++)B(u+a*w/4,f+1.56,.015,.06,2.24,.09,ink);
+     strip(B,a,c,y-2,f+.44,ink);
+     pane(face(edges[0]),a,c,f+.44,top,4,ink);
     }
     if(!n){
-     B(u,top+.55,.015,w,1.05,.1,glass,'pane');
-     for(let a=-2;a<=2;a++)B(u+a*w/5,top+.55,.09,.05,1.08,.06,ink);
+     strip(B,left,a,top,t);
+     strip(B,c,right,top,t);
+     strip(B,a,c,top+1.05,t);
+     pane(face(edges[0]),a,c,top,top+1.05,6,ink);
      B(u,top,.45,w+.2,.15,1.12,'#979999');
     }else{
-     if(apt)B(u,t-1.8,.05,bay,2.25,.16,'#704b38');
-     sash(B,u,t-1.99,apt?2.14:1.44,1.45,.15);
+     strip(B,left,right,top,t-3.2);
+     sash(face(edges[0]),left,right,t-3.2,t,u,t-1.99,apt?2.14:1.44,1.45,apt?'#704b38':wall);
     }
    }
    const front=edges[0];

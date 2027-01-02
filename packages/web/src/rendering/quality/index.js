@@ -7,6 +7,7 @@
 // Called from anime/env/stage.js: before(dt) once a frame. G.sys.quality has the state and the tests' handles.
 // =============================================================================
 import { G, on } from '../../core.js';
+import { detailBudget } from './mobileDetail.js';
 import * as release from './release.js';
 import { report, cost } from './report.js';
 
@@ -35,13 +36,29 @@ export const compactGraphics = handheld || (typeof navigator !== 'undefined' && 
 export const smoothPhone = handheld && globalThis.location?.hostname === 'world.dev.aglit.ai'
   && new URLSearchParams(location.search).get('mobileSmooth') === '1';
 
-const KEY = smoothPhone ? 'lumenreach.gfx.smooth' : 'lumenreach.gfx';
 const Q = { step: 0, held: false, late: 0, good: 0, quietTo: 0, raisedAt: -1e9, upWait: 20000, retry: 300000, ceiling: 0, was: [], fps: 0 };
 let stage = null, renderer = null, scene = null, drawnN = 0, lastAt = 0, lastDraw = 0, awayAt = 0, owed = 0, gaps = [], span = 0;
 
 // Keep the picker light without teaching the gameplay controller a lower setting.
 function currentStep() {
   return STEPS[G.mode === 'title' && !Q.held ? Math.max(2, Q.step) : Q.step];
+}
+const detail=detailBudget();
+let titleLimited=false, titleBad=0, titleSamples=0, titleMisses=0;
+function watchTitle(shown,t){
+  if(titleLimited || !canBoost() || G.mode!=='title' || !document.hasFocus() ||
+      t-lastInteraction>20000 || document.body?.classList.contains('preparing-world') ||
+      G.sys.opening?.active?.() || shown<=0 || t<Q.quietTo) return;
+  if(shown>48)titleMisses++;
+  if(++titleSamples<45)return;
+  const gpu=stage.gpuMs();
+  titleBad=titleMisses>5 || (gpu!=null && gpu>17) ? titleBad+1 : 0;
+  titleSamples=titleMisses=0;
+  if(titleBad>=2){titleLimited=true;tune();}
+}
+function canBoost(){
+  return handheld && !smoothPhone && !Q.held && Q.step<=3 && G.settings.quality!=='low' &&
+    G.settings.fps==='auto' && !device?.connection?.saveData;
 }
 function tune() {
   const s = currentStep();
@@ -54,15 +71,28 @@ function tune() {
   // A steady frame rate can still keep a phone GPU saturated. Bound the
   // canvas and post-processing passes even when frames arrive on time.
   const phoneAuto = handheld && G.settings.fps === 'auto' && !Q.held;
-  const maxRatio = phoneAuto ? (Q.step === LAST ? 0.95 : smoothPhone && Q.step <= 2 ? 1.15 : 1.05) : 1.5;
-  stage.tune(compactGraphics ? { ...s, ratio: Math.min(maxRatio, s.ratio), msaa: 0 } : nativeTitle ? { ...s, scale: 1 } : s);
-  renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
+  // Preserve the canvas resolution for the first portrait. Retain the existing
+  // device pixel cap, texture budget, fallback levels and gameplay policy.
+  const sharpTitle = G.mode === 'title' && !Q.held && Q.step <= 3 && G.settings.quality !== 'low';
+  if(!canBoost())detail.reset();
+  const clearer=canBoost() && !detail.limited && G.mode!=='title';
+  // Increase detail on narrow displays within the existing 750k limit.
+  // A sustained miss reverts this session without changing saved quality.
+  // High uses the full canvas budget. Drop resolution only under measured
+  // pressure, preserving both the player's mesh and the UI resolution.
+  let maxRatio=1.5;
+  if(phoneAuto){
+    if(sharpTitle)maxRatio=titleLimited?1.2:1.5;
+    else if(clearer)maxRatio=detail.boosted?1.5:[1.5,1.4,1.3,1.2][Q.step];
+    else maxRatio=Q.step===LAST ? .95 : smoothPhone&&Q.step<=2?1.15:1.05;
+  }
+  stage.tune(compactGraphics ? { ...s, ratio: Math.min(maxRatio, s.ratio), scale: sharpTitle || clearer ? 1 : s.scale, msaa: 0 } : nativeTitle ? { ...s, scale: 1 } : s);
+  renderer.shadowMap.autoUpdate = s.shadow === 1 && !(handheld && G.settings.fps==='auto' && !Q.held); renderer.shadowMap.needsUpdate = true;
 }
 function apply(step, why) {
   Q.step = Math.max(0, Math.min(LAST, step));
   tune();
   Q.late = Q.good = 0; Q.quietTo = now() + (G.sys.real && why==='late frames' ? 1500 : SETTLE); clearWindow(); Q.why = why;
-  try { localStorage.setItem(KEY, String(Q.step)); } catch { /* private window */ }
 }
 
 // A median misses repeated hitches. Use the existing foreground frame
@@ -83,12 +113,10 @@ export function recordCost(section, started) {
 }
 export function busyFrames() { return now() < pressureUntil; }
 
-// Local capability hints only. Missing or rounded browser values never
-// imply a fast GPU. Use actual foreground play to correct the starting rate.
+// Start active play at display cadence. The first sustained misses lower
+// the target before lowering detail, even without GPU timer support.
 const device=globalThis.navigator;
-const modest=handheld || (device?.hardwareConcurrency || Infinity)<=4 ||
-  (device?.deviceMemory || Infinity)<=4;
-const defaultAutoRate=modest?30:60;
+const defaultAutoRate=device?.connection?.saveData?30:60;
 let autoRate=defaultAutoRate, slowWindows=0, stableFrom=0, retryAt=0, retryDelay=30000;
 let requestedCap=60;
 // Preview active gameplay without inheriting a manual cap or menu pacing.
@@ -101,15 +129,15 @@ function rateLimit(){
   return G.settings.fps==='max'?Infinity:Number(G.settings.fps)||60;
 }
 function adaptRate(mid,p95,at,gpu){
-  if(G.settings.fps!=='auto'||(modest && !smoothPhone)||requestedCap<60||currentStep().skip>1||
+  if(G.settings.fps!=='auto'||device?.connection?.saveData||requestedCap<60||currentStep().skip>1||
      globalThis.worldPreview?.economyQA){
     slowWindows=stableFrom=0;
     return false;
   }
   if(autoRate===60){
     // One district load, shader compile or GC spike cannot trigger this.
-    slowWindows=mid>22 || (smoothPhone && (p95>38 || gpu>14)) ? slowWindows+1 : 0;
-    if(slowWindows<3)return false;
+    slowWindows=mid>22 || (handheld && (p95>30 || gpu>15)) ? slowWindows+1 : 0;
+    if(slowWindows<(handheld?2:3))return false;
     autoRate=30;
     retryAt=at+retryDelay;
     retryDelay=Math.min(300000,retryDelay*2);
@@ -142,9 +170,16 @@ function judge() {
   // Intentional idle gaps in the artist viewer aren't evidence of GPU overload.
   if (globalThis.worldPreview?.economyQA && mid <= 1000/6+18 && (stage.gpuMs()??0)<15) return;
   if (mid > 39 || p95 > 55 || stalls >= 2) pressureUntil = at + 3500;
-  if (Q.held || at < Q.quietTo) return;
+  if (Q.held || (at < Q.quietTo && !(handheld && autoRate===60 && at>=Q.quietTo-3000))) return;
   const gpu=stage.gpuMs();
-  if(adaptRate(mid,p95,at,gpu))return;
+  if(adaptRate(mid,p95,at,gpu)||at<Q.quietTo)return;
+  // Do not let an intentional still frame or a loading spike grant extra work.
+  if(canBoost() && (Q.step>0||detail.limited||detail.boosted) && detail.sample(at,gpu,p95)){
+    tune();
+    Q.late=Q.good=0;
+    Q.quietTo=at+2000;
+    return;
+  }
   const skip = STEPS[Q.step].skip, cap = Math.min(rateLimit(),requestedCap,60 / skip), want = 1000 / cap;
   const late = mid > want * 1.28 || (gpu != null && gpu > 15 * skip), easy = mid < want * 1.1 && (gpu == null || gpu < 7);
   if (late) {
@@ -175,7 +210,12 @@ function pace(t) {
   // During a conversation we still need input and the multiplayer clock,
   // but the close-up needs no more than 30 pictures a second.
   if (G.mode === 'dialogue') return [30, 0];
-  if (G.mode === 'title') return op && op.active && op.active() ? [0, 0] : [30, 0];
+  if (G.mode === 'title') {
+    if (op?.active?.()) return [0, 0];
+    const idle = !Q.held && G.settings.fps === 'auto' && t - lastInteraction > 20000 &&
+      !G.sys.titlepick?.editing?.() && !document.body?.classList.contains('preparing-world');
+    return [idle ? 15 : 30, 0];
+  }
   return [0, 0];
 }
 /** Frames a second the game loop should aim for (main.js), at most `cap`. */
@@ -194,7 +234,9 @@ export function redraw() { lastDraw = -1e9; }
 // Only space out GPU submissions. Moving the camera wakes the same frame.
 let stillSince=0, resting=false;
 const view={};
+let lastInteraction = now();
 function wakeView(){ stillSince=0; }
+function interacted(){ lastInteraction=now(); wakeView(); }
 function stationary(t){
   if(!G.sys.real || G.mode!=='play' || G.settings.fps!=='auto' || Q.held){
     wakeView();
@@ -218,14 +260,16 @@ export function before(dt) {
   const idle = stationary(t);
   if(idle!==resting){ resting=idle; slowWindows=stableFrom=0; clearWindow(); redraw(); }
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
-    const wait = Math.max(pace(t)[1], idle ? (smoothPhone ? 2000 : handheld ? 3000 : 2000)/autoRate : 0); if (wait && t - lastDraw < wait - 4) return -1;
+    const wait = Math.max(pace(t)[1], idle ? (handheld ? 100 : 2000/autoRate) : 0); if (wait && t - lastDraw < wait - 4) return -1;
   }
   const shown = lastDraw < 0 ? 0 : t - lastDraw; lastDraw = t; drawnN++;
+  if(handheld && G.mode==='title')watchTitle(shown,t);
   // Explicit invalidations (including a moved sun or camera target) still
   // draw immediately. Only space out the periodic refresh during play.
-  const shadowEvery = handheld && !Q.held && G.settings.fps === 'auto' && G.mode === 'play' && (!idle || smoothPhone)
+  const quietPicker=handheld && G.mode==='title' && pace(t)[0]===15;
+  const shadowEvery = handheld && idle ? 3 : quietPicker ? Math.max(8,s.shadow) : handheld && !Q.held && G.settings.fps === 'auto' && G.mode === 'play' && (!idle || smoothPhone)
     ? Math.max(smoothPhone ? (idle ? 8 : autoRate / 5) : 5, s.shadow) : s.shadow;
-  if (shadowEvery > 1 && drawnN % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+  if (!renderer.shadowMap.autoUpdate && drawnN % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   if (G.mode === 'play' && !away && !idle && shown > 4 && document.hasFocus()) {
     if (shown >= 80) pressureUntil = t + 3500;
     gaps.push(shown); span += shown; if (gaps.length >= WINDOW || (gaps.length >= 8 && span > 2500)) judge();      // the slowest computers must not wait longest
@@ -239,14 +283,16 @@ export function before(dt) {
 /** s: { renderer, scene, tune(step), gpuMs(), rebuild(), look }. Once, right after the look exists. */
 export function attach(s) {
   stage = s; renderer = s.renderer; scene = s.scene; lastAt = awayAt = now();
-  let from = compactGraphics ? 3 : 0; try { const k = Number(localStorage.getItem(KEY)); if (k > 0 && k <= LAST) from = compactGraphics ? Math.max(2, k) : k; } catch { /* private window */ }
-  Q.ceiling = compactGraphics ? 2 : 0;
+  // Never carry an old automatic downgrade into a fresh session.
+  const from=G.settings.quality==='low'?3:G.settings.quality==='medium'?2:0;
+  Q.ceiling=from;
   release.init({ renderer, scene, handheld, onSweep: started => recordCost('cleanup', started), small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
-  if (from) apply(from, 'last time');
-  on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); clearWindow(); });
+  apply(from, 'setting');
+  on('portrait:shown', () => { interacted(); titleSamples=titleMisses=titleBad=0; Q.quietTo=now()+SETTLE; });
+  on('mode:changed', ({mode, prev}) => { if (mode === 'title') { detail.reset(); interacted(); } if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); clearWindow(); });
   for(const name of ['pointerdown','pointermove','keydown','wheel'])
-    window.addEventListener(name,wakeView,{passive:true,capture:true});
-  const resetSample = () => { wakeView(); clearWindow(); lastWindow = null; redraw(); };
+    window.addEventListener(name,interacted,{passive:true,capture:true});
+  const resetSample = () => { interacted(); clearWindow(); lastWindow = null; redraw(); };
   window.addEventListener('hashchange', () => {
     developerMap = location.hash === '#dev';
     resetSample();
@@ -265,10 +311,11 @@ export function attach(s) {
   });
   document.addEventListener('visibilitychange', resetSample);
   window.addEventListener('focus', resetSample);
-  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; if (!Q.held) apply(Q.ceiling, 'setting'); release.small(compactGraphics || e.value === 'low'); } });
+  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = e.value==='low'?3:e.value==='medium'?2:0; Q.upWait = 20000; Q.was = []; if (!Q.held) apply(Q.ceiling, 'setting'); release.small(compactGraphics || e.value === 'low'); } });
   G.sys.quality = {
     handheld,
-    get resting() { return resting && autoRate===30 && !!stillSince && G.mode === 'play'; },
+    profileFrame: () => stage.look.profileFrame(),
+    get resting() { return resting && !!stillSince && G.mode === 'play'; },
     get pace() { return pace(now()); }, frames,
     get rainBudget() {
       const ceiling = compactGraphics ? .72 : 1;
@@ -279,7 +326,7 @@ export function attach(s) {
       const {at,real,...sample} = lastWindow;
       return sample;
     },
-    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, targetFps: Math.min(rateLimit(),requestedCap,currentStep().skip>1?30:Infinity), gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
+    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, enhanced: detail.boosted, targetFps: Math.min(rateLimit(),requestedCap,currentStep().skip>1?30:Infinity), gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
     /** Hold one step (0 = full picture), or let it choose again with hold(). */
     hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); else if (handheld) tune(); },
     small: (v) => release.small(v), releaseHidden: () => release.sweep(true), releaseAll: release.asleep, wake: release.awake,
@@ -287,4 +334,4 @@ export function attach(s) {
   };
 }
 /** The player chose another Graphics quality: stage.js has just reset the look to it. */
-export function refresh() { if (stage) apply(compactGraphics ? Math.max(2, Q.step) : Q.step, 'setting'); }
+export function refresh() { if (stage) apply(Q.step, 'setting'); }

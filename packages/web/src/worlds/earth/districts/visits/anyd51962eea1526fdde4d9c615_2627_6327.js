@@ -65,19 +65,52 @@ export function apply(data,frame,key,i,j){
       })||Math.abs(a)<half+.1&&d<=0&&d>=-depth-.08;
     }
     function draw(b,kit){
-      const {ground,tri}=kit,y=b.base,t=b.eave,iron='#41454a',ivory='#f6efdb';
-      for(const f of roof)tri(...f.map(([x,z])=>[x,t,z]),peach?'#e4e0d9':'#bcbec0');
+      const {ground,tri,glassSheet}=kit,y=b.base,t=b.eave,iron='#41454a',ivory='#f6efdb';
+      for(const f of roof){
+        tri(...f.map(([x,z])=>[x,t,z]),peach?'#e4e0d9':'#bcbec0');
+        for(const level of [y,y+3.46,y+6.72,t-.09]){
+          const [a,c,d]=f.map(([x,z])=>[x,level,z]);
+          if(level<t-.1)tri(a,c,d,'#a79582');
+          if(level>y)tri(a,d,c,'#e1d8c9');
+        }
+      }
+      // Every skin, including a recessed garage leaf, uses the same
+      // opening intervals as the glass. Merge cuts row by row.
+      const skins=[];
+      function skin(band,left,right,low,high,face,thickness,color){
+        const holes=[];
+        skins.push(()=>{
+          const levels=[...new Set([low,high,...holes.flatMap(h=>[h.lo,h.hi])])].sort((a,b)=>a-b);
+          for(let k=1;k<levels.length;k++){
+            const a=levels[k-1],c=levels[k];
+            let cursor=left;
+            function fill(stop){
+              if(stop-cursor>.001)band((cursor+stop)/2,(a+c)/2,face-thickness/2,stop-cursor,c-a,thickness,color);
+            }
+            for(const h of holes.filter(h=>h.lo<c&&h.hi>a).sort((m,n)=>m.left-n.left)){
+              fill(h.left);cursor=Math.max(cursor,h.right);
+            }
+            fill(right);
+          }
+        });
+        return (a,b,lo,hi)=>{
+          if(b>left&&a<right&&hi>low&&lo<high)
+            holes.push({left:Math.max(left,a),right:Math.min(right,b),lo:Math.max(low,lo),hi:Math.min(high,hi)});
+        };
+      }
       for(const e of edges){
         const {x,z,w,dx,dz}=e,{p,band}=surface(x,z,dx,dz,kit);
         const grade=(u,d=0)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
         const base=Math.min(y,grade(0),grade(w))-.24;
-        const slab=(u,l,lo,hi)=>band(u,(lo+hi)/2,-.09,l,hi-lo,.18,wall);
+        e.cut=skin(band,0,w,base,t,0,.18,wall);
+      }
+      for(const e of edges){
+        const {x,z,w,dx,dz}=e,{p,band}=surface(x,z,dx,dz,kit);
+        const grade=(u,d=0)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
         const main=e===front;
         if(main){
           const spring=y+(blue?2.07:2.82);
-          slab((mid-half)/2,mid-half,base,t);
-          slab(w-(mid-half)/2,mid-half,base,t);
-          slab(mid,half*2,spring+(blue?half:0),t);
+          e.cut(mid-half,mid+half,y-4,spring+(blue?half:0));
           if(blue)for(let k=0;k<20;k++){
             const angle=k*Math.PI/20,A=angle+Math.PI/20;
             const arc=(a,r,d)=>p(mid+r*Math.cos(a),spring+r*Math.sin(a),d);
@@ -98,16 +131,36 @@ export function apply(data,frame,key,i,j){
             band(mid+s*(half+.06),y+1.6,-depth/2,.12,3.35,depth,wall);
             for(let k=0;k<4;k++)band(mid+s*(half-.08),foot+rise*k/4+.45,-k*.34,.04,.9,.04,iron);
           }
-        }else slab(w/2,w,base,t);
+        }
         band(w/2,t+.13,-.06,w,.29,.2,wall);
         band(w/2,t+.31,-.06,w+.04,.09,.29,trim);
-        const pane=(u,c,d,l)=>{
-          band(u,c,d,l+.15,1.67,.12,ivory);
-          band(u,c,d+.075,l,1.5,.05,'#526373');
-          band(u,c+.31,d+.11,l,.055,.055,trim);
-          band(u,c,d+.11,.055,1.5,.055,ivory);
-          band(u,c-.84,d+.04,l+.25,.1,.24,trim);
-        };
+        function pane(u,c,l,face=0,cut=e.cut,h=1.5){
+          const a=u-l/2,b=u+l/2,lo=c-h/2,hi=c+h/2;
+          cut(a,b,lo,hi);
+          glassSheet(p(a,lo,face-.085),p(b,lo,face-.085),h);
+          for(const s of [-1,1]){
+            band(u+s*(l/2+.028),c,face-.025,.056,h+.12,.12,ivory);
+            band(u,c+s*(h/2+.03),face-.025,l,.06,.12,ivory);
+          }
+          if(h>1){
+            band(u,c+.31,face-.052,l,.04,.052,trim);
+            // June 2025 Walnut view: three lights under the blue bays.
+            if(blue&&main&&c<y+3){
+              for(const side of [-1,1])band(u+side*l/6,c,face-.052,.066,h,.052,ivory);
+            }else if(l>.8)band(u,c,face-.052,.045,h,.052,ivory);
+            band(u,lo-.085,face+.015,l+.15,.085,.23,trim);
+          }
+        }
+        function garageDoor(a,l,n,color){
+          const cut=skin(band,a-l/2,a+l/2,y,y+2.54,.1,.14,color);
+          for(let k=0;k<n;k++){
+            const u=a+(k-(n-1)/2)*l/n;
+            pane(u,y+2.05,l/n-.14,.1,(v,w,lo,hi)=>{
+              cut(v,w,lo,hi);e.cut(v,w,lo,hi);
+            },.46);
+            band(u,y+.89,.12,l/n-.08,1.51,.05,color);
+          }
+        }
         if(!main){
           // Keep the faceted ends of the Delaware bays free for the
           // continuous front treatment below.
@@ -115,39 +168,49 @@ export function apply(data,frame,key,i,j){
           const garage=peach&&dx>.94&&z<Z+16*scale&&w>18;
           if(garage){
             for(const a of [w-6.5,w-3.25]){
-              band(a,y+1.27,.025,2.87,2.54,.16,'#743d35');
-              for(let k=-2;k<=2;k++){
-                band(a+k*.53,y+2.05,.12,.45,.46,.05,iron);
-                band(a+k*.53,y+.89,.12,.46,1.51,.05,'#905247');
-              }
+              garageDoor(a,2.87,5,'#743d35');
               band(a,y+2.63,.12,3.02,.17,.29,wall);
             }
           }
           const count=Math.floor(w/3.35);
           for(let k=0;k<count;k++)for(let f=garage&&k>=count-3?1:0;f<3;f++)
-            pane((k+.5)*w/count,y+1.83+f*3.32,.03,1.27);
+            pane((k+.5)*w/count,y+1.83+f*3.32,1.27);
           continue;
         }
         for(const s of [-1,1]){
           const frontage=style?w:Math.max(w,25*scale);
           const u=mid+s*frontage*.318,l=Math.min(2.72,frontage*.27);
-          if(peach){
-            band(u,y+1.32,.04,l,2.64,.13,door);
-            for(let k=-1;k<=1;k++)band(u+k*l/3,y+2.17,.13,l*.28,.47,.05,iron);
-          }else if(blue)pane(u,y+1.72,.06,l*.84);
-          if(style)band(u,y+6.65,.28,l,6.2,.58,wall);
-            if(!style){
-            band(u,y+6.65,.56,l,6.2,.65,wall);
-            band(u,y+1.65,.46,l,3.3,1.01,wall);
-            pane(u,y+1.68,1.02,1.94);
-            for(const c of [y+5.05,y+8.33]){
-              pane(u,c,.93,l*.5);
-              for(const side of [-1,1])pane(u+side*l*.39,c,.93,l*.2);
-              band(u,c-1.28,.93,l,.78,.11,trim);
-              for(let k=-2;k<=2;k++)band(u+k*.49,c-1.28,1,.16,.21,.05,ivory);
-              pane(mid+s*.69,c,.06,.89);
+          const face=style?.61:1.06;
+          const bottom=style?y+3.52:y;
+          const cut=skin(band,u-l/2,u+l/2,bottom,t,face,.16,wall);
+          // Delaware's mapped outline already jogs around each bay.
+          // Project its reveal across all underlying short wall segments.
+          function bayCut(a,b,lo,hi){
+            cut(a,b,lo,hi);
+            if(style){e.cut(a,b,lo,hi);return}
+            for(const part of edges){
+              const depth=(part.x-x)*dz-(part.z-z)*dx;
+              const start=(part.x-x)*dx+(part.z-z)*dz;
+              const slope=part.dx*dx+part.dz*dz;
+              if(Math.abs(depth)>1.6||slope<.12)continue;
+              part.cut((a-start)/slope,(b-start)/slope,lo,hi);
             }
-            band(u,t+.19,.55,l+.23,.23,1.12,ivory);
+          }
+          for(const k of [-1,1])band(u+k*(l/2-.045),(bottom+t)/2,face/2,.09,t-bottom,face,wall);
+          band(u,bottom+.06,face/2,l,.12,face,wall);
+          band(u,t-.06,face/2,l,.12,face,wall);
+          if(peach)garageDoor(u,l,3,door);
+          else if(blue)pane(u,y+1.72,l*.84);
+          else pane(u,y+1.68,1.94,face,bayCut);
+          for(const c of [y+5.05,y+8.33]){
+            pane(u,c,l*.48,face,bayCut);
+            for(const k of [-1,1])pane(u+k*l*.37,c,l*.17,face,bayCut);
+            pane(mid+s*.69,c,.89);
+            band(u,c-1.28,face+.02,l,style?.28:.78,.09,trim);
+            if(!style)for(let k=-2;k<=2;k++)band(u+k*.49,c-1.28,face+.08,.16,.21,.05,ivory);
+          }
+          band(u,t+.19,face/2,l+.23,.23,face+.13,style?trim:ivory);
+          if(!style){
             const peak=p(u,t+1.38,1.09),a=p(u-l*.55,t+.29,1.09),b=p(u+l*.55,t+.29,1.09);
             tri(a,peak,b,wall);tri(b,peak,a,wall);
             for(let k=-3;k<=3;k++){
@@ -156,14 +219,6 @@ export function apply(data,frame,key,i,j){
             }
             continue;
           }
-          for(const f of [0,1]){
-            const c=y+5.05+f*3.28;
-            pane(u,c,.61,l*.51);
-            for(const k of [-1,1])pane(u+k*l*.39,c,.6,l*.2);
-            band(u,c-1.14,.62,l,.28,.09,trim);
-            pane(mid+s*.69,c,.06,.89);
-          }
-          band(u,t+.24,.31,l+.2,.19,.92,trim);
           if(!peach&&w>8)for(let k=-3;k<=3;k++){
             const a=u+k*l/7,g=grade(a,.46);
             band(a,g+.18,.46,l/7,.35,.68,'#5e6d2f');
@@ -179,6 +234,7 @@ export function apply(data,frame,key,i,j){
         }
         band(mid,t+.29,-5,1.67,.58,1.21,'#99999a');
       }
+      for(const drawSkin of skins)drawSkin();
     }
     replaceDefault(cell,h,{id:'delaware-walnut-'+way,height,draw,blockedAt});
   });

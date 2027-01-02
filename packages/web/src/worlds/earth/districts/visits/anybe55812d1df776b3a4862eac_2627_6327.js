@@ -38,32 +38,66 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,ground}=kit,y=b.base,t=b.eave;
+   const {tri,ground,glassSheet}=kit,y=b.base,t=b.eave;
    const wall=upper?'#e2dab8':'#534f42',trim=upper?'#52644c':'#eee5cf',roof='#514e46';
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {p,band:B}=face(edges[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
+   // Thin floor plates retain the L-shaped rear wing and leave the rooms empty.
+   const faces=upper?[[0,1,3],[1,2,3],[0,3,5],[3,4,5]]:[[0,1,2],[0,2,3]];
+   for(const level of [y+.5,...(upper?[y+3.5]:[]),t-.06]){
+    const pts=ring.map(([x,z])=>[x,level,z]);
+    for(const [a,c,d] of faces){
+     if(level<t-.06)tri(pts[a],pts[d],pts[c],'#a68b69');
+     if(level>y+.5)tri(pts[a],pts[c],pts[d],'#ded6c3');
+    }
+   }
    edges.forEach((e,k)=>{
-    const {band:A}=face(e),L=e.l;
-    function panel(a,c,lo=y-.85){
-     A((a+c)/2,(lo+t)/2,-.1,c-a,t-lo,.2,wall);
-     if(!upper)for(let v=lo+.18;v<t;v+=.17)A((a+c)/2,v,.006,c-a,.015,.016,'#39382f');
-    }
-    if(k)panel(0,L);
-    else {panel(0,door-.78);panel(door+.78,L);panel(door-.78,door+.78,y+2.95)}
+    const {band:A,p:point}=face(e),L=e.l;
     A(L/2,t,.11,L+.36,.18,.52,upper?'#81846a':trim);
-    function pane(u,v,w,h){
-     A(u,v,.036,w+.15,h+.16,.1,trim);
-     A(u,v,.096,w,h,.036,'#445355');
-     A(u,v+h*.15,.124,w,.056,.045,trim);
-     A(u,v-h*.52,.113,w+.24,.085,.2,trim);
-     for(let a=1;a<Math.round(w/.85);a++)A(u-w/2+w*a/Math.round(w/.85),v,.13,.066,h,.06,trim);
+    for(let floor=0;floor<=upper;floor++){
+     const bottom=floor?y+3.5:y-.85,top=upper&&!floor?y+3.5:t;
+     const holes=[];
+     function light(u,v,w,h){
+      const a=u-w/2,c=u+w/2,lo=v-h/2,hi=v+h/2;
+      holes.push({a,c,lo,hi});
+      glassSheet(point(a,lo,-.105),point(c,lo,-.105),h);
+      for(const x of [a-.036,c+.036])A(x,v,-.035,.072,h+.14,.18,trim);
+      A(u,hi+.035,-.035,w,.07,.18,trim);
+      A(u,lo-.045,.004,w+.22,.09,.245,trim);
+      A(u,v+h*.15,-.071,w,.048,.054,trim);
+      // The cream house has a broad central light flanked by narrow sashes.
+      if(!k&&!floor&&upper){
+       for(const s of [-1,1])A(u+s*w*.245,v,-.07,.075,h,.07,trim);
+      }else{
+       const n=Math.round(w/.85);
+       for(let m=1;m<n;m++)A(a+w*m/n,v,-.07,.047,h,.06,trim);
+      }
+     }
+     if(k){
+      const count=Math.floor(L/3);
+      for(let m=1;m<=count;m++)light(L*m/(count+1),y+1.91+3.12*floor,1.12,1.32);
+     }else if(floor){
+      for(let m=0;m<4;m++)light(W*(.11+.166*m),y+5.05,.94,1.47);
+     }else{
+      holes.push({a:door-.78,c:door+.78,lo:bottom,hi:y+2.95});
+      light(W*(upper?.36:.7),y+1.95,W*.39,1.36);
+     }
+     function strip(a,c,lo,hi){
+      if(c<=a||hi<=lo)return;
+      A((a+c)/2,(lo+hi)/2,-.1,c-a,hi-lo,.2,wall);
+      if(!upper)for(let v=bottom+.18;v<hi-.008;v+=.17)
+       if(v>lo+.008)A((a+c)/2,v,.006,c-a,.015,.016,'#39382f');
+     }
+     let edge=0;
+     for(const {a,c,lo,hi} of holes.sort((a,b)=>a.a-b.a)){
+      strip(edge,a,bottom,top);
+      strip(a,c,bottom,lo);
+      strip(a,c,hi,top);
+      edge=c;
+     }
+     strip(edge,L,bottom,top);
     }
-    if(!k){
-     pane(W*(upper?.36:.7),y+1.95,W*.39,1.36);
-     if(upper)for(let m=0;m<4;m++)pane(W*(.11+.166*m),y+5.05,.94,1.47);
-    }else for(let m=1;m<=Math.floor(L/3);m++)for(let f=0;f<=upper;f++)
-     pane(L*m/(Math.floor(L/3)+1),y+1.91+3.12*f,1.12,1.32);
    });
    for(const s of [-1,1])B(door+s*.78,y+1.42,-.4,.1,3.04,.82,wall);
    B(door,y+2.94,-.4,1.56,.12,.82,wall);

@@ -39,7 +39,7 @@ export function apply(data,frame,key,i,j) {
       const s=(x-A[0])*a+(z-A[1])*b,t=(x-A[0])*b-(z-A[1])*a
       return s>=-.06 && s<=W+.06 && t>=-.06 && t<=depth+.06
     }
-    function draw(build,{box,tri,ground}){
+    function draw(build,{box,tri,ground,glassSheet}){
       const base=build.base, H=build.eave-base, yaw=Math.atan2(-b,a)
       function part(s,t,y,w,d,h,c){
         const [x,z]=pos(s,t)
@@ -50,52 +50,89 @@ export function apply(data,frame,key,i,j) {
       const edge=['#392d24','#b5a989','#474d51'][kind]
       const low=Math.min(-.24,grade(0,0)-.21,grade(W,0)-.21)
       const mid=W/2
-      part(mid,depth/2+.1,(H+low)/2,W,depth-.2,H-low,siding)
+      // Closed garages, with a continuous floor, perimeter walls and roof soffit.
+      const wall=.18,room='#afa699'
+      part(mid,depth/2,low-.07,W,depth,.14,'#8a8379')
+      part(mid,depth/2,-.085,W,depth,.17,'#a69c8c')
+      if(upper)part(mid,depth/2,2.76,W,depth,.17,'#9f8b75')
+      for(const s of [wall/2,W-wall/2])
+        part(s,(depth+.2)/2,(H+low)/2,wall,depth-.2,H-low,siding)
+      part(mid,depth-wall/2,(H+low)/2,W-2*wall,wall,H-low,room)
       const count=north?2:upper?5:1, span=W/count, opening=span-(pale?2.1:upper?.46:.34)
       const lintel=north?2.34:upper?2.38:2.48
       const frame=upper?'#ddd8cc':siding
-      part(mid,.09,(lintel+H)/2,W,.24,H-lintel,siding)
+      function pane(s,w,y0,y1,t){
+        const at=u=>{const [x,z]=pos(u,t);return [x,base+y0,z]}
+        glassSheet(at(s-w/2),at(s+w/2),y1-y0)
+      }
+      function strip(s,w,y0,y1){
+        if(y1<=y0)return
+        part(s,.09,(y0+y1)/2,w,.24,y1-y0,siding)
+        if(!north)for(let y=lintel+.1;y<H-.08;y+=.21)
+          if(y>y0+.013&&y<y1-.013)part(s,-.04,y,w,.026,.025,pale?'#bcb9ad':'#252d39')
+      }
       for(let n=0;n<=count;n++){
         const w=(span-opening)*(n===0||n===count?.5:1)
         part(n===0?w/2:n===count?W-w/2:n*span,.09,(lintel+low)/2,w,.22,lintel-low,frame)
       }
       for(let n=0;n<count;n++){
-        const s=span*(n+.5), floor=Math.min(.1,grade(s,0)-.03)
-        part(s,.174,(lintel+floor)/2,opening,.07,lintel-floor,'#241f21')
-        const panels=pale?4:north?13:5
-        for(let k=0;k<panels;k++){
-          const w=(opening-.1)/panels,u=s+(k+.5-panels/2)*w
-          part(u,.117,(lintel+floor)/2,w-.016,.05,lintel-floor-.09,
-            north?(k%3?'#503429':'#604334'):pale?'#414d54':'#343344')
-          if(pale){
-            for(let p=-1;p<=1;p++)part(u+p*w*.28,.082,.93,w*.24,.04,1.36,'#35414a')
-            for(let p=0;p<4;p++)for(let q=0;q<2;q++)
-              part(u+(p-1.5)*w*.208,.078,1.91+q*.246,w*.168,.04,.202,'#a3b8ba')
-          }
+        const s=span*(n+.5),floor=Math.min(0,grade(s,0)-.03)
+        const wood=north?'#503429':pale?'#414d54':'#343344'
+        function leaf(u,w,bottom,top){
+          part(u,.142,(bottom+top)/2,w,.072,top-bottom,wood)
         }
-        if(north){
-          const v=(ds,dy)=>{const [x,z]=pos(s+ds,.064);return [x,base+1.83+dy,z]}
-          for(const [r,c] of [[.223,'#bdc4ac'],[.168,'#355952']]){
-            const p=(u,y)=>v(u,y).map((m,i)=>m+(r<.2?[-.012*b,0,.012*a][i]:0))
-            tri(p(-r,0),p(0,r),p(r,0),c,true)
-            tri(p(-r,0),p(0,-r),p(r,0),c,true)
+        if(upper){
+          leaf(s,opening,floor,lintel)
+          for(let j=1;j<5;j++)part(s,.099,floor+(lintel-floor)*j/5,opening,.018,.026,'#262736')
+          const high=n===2,w=high?1.78:1.37,h=high?.34:1.33,y=high?5.15:4.65
+          const sill=y-h/2,head=y+h/2
+          strip(s,span,lintel,sill)
+          strip(s,span,head,H)
+          for(const side of [-1,1]){
+            strip(s+side*(span+w)/4,(span-w)/2,sill,head)
+            part(s+side*(w+.055)/2,.02,y,.055,.14,h,'#878577')
+            part(s,.02,y+side*(h+.055)/2,w+.11,.14,.055,'#878577')
           }
+          pane(s,w,sill,head,.09)
+          const cols=high?8:3
+          for(let j=1;j<cols;j++)part(s-w/2+j*w/cols,.067,y,.032,.04,h,'#a6a798')
+          if(!high)for(const k of [-1,1])part(s,.067,y+k*h/6,w,.04,.035,'#a6a798')
+        }else if(pale){
+          const w=opening/4,g=w*.82
+          for(let k=0;k<4;k++){
+            const u=s+(k-1.5)*w
+            leaf(u,w,floor,1.79)
+            leaf(u,w,2.28,lintel)
+            for(const side of [-1,1])leaf(u+side*(w+g)/4,(w-g)/2,1.79,2.28)
+            pane(u,g,1.79,2.28,.158)
+            for(let p=-1;p<=1;p++){
+              part(u+p*w*.28,.082,.93,w*.24,.04,1.36,'#35414a')
+              part(u+p*g/4,.131,2.035,.036,.045,.49,wood)
+            }
+            part(u,.131,2.035,g,.045,.04,wood)
+          }
+        }else{
+          // Timber corners shape the rectangular sheet into a diamond light.
+          const r=.21,y=1.83
+          leaf(s,opening,floor,y-r)
+          leaf(s,opening,y+r,lintel)
+          pane(s,2*r,y-r,y+r,.158)
+          for(const side of [-1,1]){
+            leaf(s+side*(opening+2*r)/4,opening/2-r,y-r,y+r)
+            for(const up of [-1,1]){
+              const v=(x,h)=>{const [X,Z]=pos(s+side*x,.105);return [X,base+y+up*h,Z]}
+              tri(v(r,r),v(0,r),v(r,0),wood,true)
+              tri(v(0,r),v(r,0),v(0,r-.034),'#bdc4ac',true)
+              tri(v(r,0),v(r-.034,0),v(0,r-.034),'#bdc4ac',true)
+            }
+          }
+          for(let k=-6;k<=6;k++)if(Math.abs(k*opening/13)>r+.02)
+            part(s+k*opening/13,.098,(lintel+floor)/2,.018,.018,lintel-floor,'#392d24')
         }
       }
-      if(!north){
-        for(let y=lintel+.1;y<H-.08;y+=.21)
-          part(mid,-.04,y,W,.026,.025,pale?'#bcb9ad':'#252d39')
-      }else for(let s=.08;s<W;s+=.155)part(s,-.04,2.62,.028,.03,.51,'#493526')
-      if(upper){
-        part(mid,-.063,2.56,W+.12,.2,.34,'#343946')
-        for(let n=0;n<5;n++){
-          const s=(n+.5)*span, high=n===2,w=high?1.78:1.37,h=high?.34:1.33,y=high?5.15:4.65
-          part(s,-.083,y,w+.13,.12,h+.13,'#878577')
-          part(s,-.158,y,w,.05,h,n===1?'#bc9c76':'#597287')
-          for(let j=1;j<(high?8:3);j++)part(s-w/2+j*w/(high?8:3),-.2,y,.032,.04,h,'#a6a798')
-          if(!high)for(const k of [-1,1])part(s,-.2,y+k*h/6,w,.042,.035,'#a6a798')
-        }
-      }
+      if(!upper)strip(mid,W,lintel,H)
+      if(north)for(let s=.08;s<W;s+=.155)part(s,-.04,2.62,.028,.03,.51,'#493526')
+      if(upper)part(mid,-.063,2.56,W+.12,.2,.34,'#343946')
       const lip=north?.09:upper?.5:.18
       part(mid,depth/2,H,W+lip*2,depth+lip*2,.14,edge)
       const point=(s,t,y)=>{const [x,z]=pos(s,t);return [x,base+y,z]}

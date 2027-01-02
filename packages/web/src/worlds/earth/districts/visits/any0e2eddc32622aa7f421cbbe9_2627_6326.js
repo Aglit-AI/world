@@ -39,7 +39,7 @@ export function apply(data,frame,key,i,j){
         return s>-.12&&s<L+.12&&Math.abs(d)<.19&&(k!==door||Math.abs(s-L/2)>.59)
       })
     }
-    function draw(B,{box,tri,ground}){
+    function draw(B,{box,tri,ground,glassSheet}){
       const wall=timber?'#865c43':'#c8c6ae',trim=timber?'#984c39':'#904f38'
       const roof=timber?'#494f59':'#a76048',dark=timber?'#363b45':'#874a36'
       const base=B.base,top=B.eave-1.45,iron='#343739',stone='#706c66'
@@ -54,7 +54,7 @@ export function apply(data,frame,key,i,j){
             cross(a,b,q)<=0&&cross(b,c,q)<=0&&cross(c,a,q)<=0)
         })
         if(k<0)break
-        for(const y of [top,base])tri(...[(k+n-1)%n,k,(k+1)%n].map(i=>up(polygon[i],y)),y===top?roof:stone,true)
+        for(const y of [top,base+3.08,base])tri(...[(k+n-1)%n,k,(k+1)%n].map(i=>up(polygon[i],y)),y===top?roof:stone,true)
         polygon.splice(k,1)
       }
       // Each wing is defined by two eave pairs in tile space.
@@ -87,36 +87,58 @@ export function apply(data,frame,key,i,j){
         }
         const m=L/2,low=Math.min(base-.25,ground(...at(0,0))-.3,ground(...at(L,0))-.3)
         put(m,0,low,L+.04,base-low,.29,stone)
-        const pier=(s,w)=>{
-          put(s,0,base,w,top-base,.24,wall)
-          if(timber)for(let y=base+.2;y<top;y+=.24)put(s,.13,y,w,.025,.026,'#624734')
+        // Wall, siding and interior faces all stop at the same rough openings.
+        function strip(left,right,bottom,head){
+          if(right<=left||head<=bottom)return
+          const s=(left+right)/2,w=right-left
+          put(s,0,bottom,w,head-bottom,.24,wall)
+          if(timber)for(let y=base+.2;y<top;y+=.24){
+            const lo=Math.max(y,bottom),hi=Math.min(y+.025,head)
+            if(hi>lo)put(s,.13,lo,w,hi-lo,.026,'#624734')
+          }
+        }
+        const count=k===0?1:Math.floor(L/2.85)
+        for(let f=0;f<2;f++){
+          const bottom=f?base+3.08:base,ceiling=f?top:base+3.08
+          const cuts=[]
+          if(k===door&&!f)cuts.push({left:m-.68,right:m+.68,sill:base,head:base+2.36,entry:true})
+          for(let i=0;i<count;i++){
+            const s=L*(i+.5)/count
+            if(k===door&&!f&&Math.abs(s-m)<1.6)continue
+            const w=k===0?2.36:1.32,sill=base+(f?3.57:.82)
+            const head=sill+(k===0&&f?2.53:1.54)
+            cuts.push({left:s-w/2,right:s+w/2,sill,head})
+          }
+          let cursor=0
+          for(const {left,right,sill,head,entry} of cuts.sort((a,b)=>a.left-b.left)){
+            strip(cursor,left,bottom,ceiling)
+            strip(left,right,bottom,sill)
+            strip(left,right,head,ceiling)
+            cursor=right
+            if(entry)continue
+            const s=(left+right)/2,w=right-left,h=head-sill,rail=.085
+            for(const x of [left+rail/2,right-rail/2])put(x,.014,sill,rail,h,.23,trim)
+            for(const y of [sill,head-rail])put(s,.014,y,w-2*rail,rail,.23,trim)
+            glassSheet(up(at(left+rail,-.042),sill+rail),up(at(right-rail,-.042),sill+rail),h-2*rail)
+            put(s,.105,sill-.09,w+.27,.1,.32,timber?'#543c2c':'#ad9981')
+            if(k||!timber){
+              for(const shift of k?[0]:[-.38,.38])put(s+shift,.006,sill+rail,.056,h-2*rail,.09,trim)
+              put(s,.006,sill+h*.72,w-2*rail,.065,.09,trim)
+            }
+            if(!timber&&!k&&f){
+              // The 1541 street photo shows a shallow peaked wood surround.
+              const pt=(x,y)=>up(at(s+x,.15),head+y)
+              for(const side of [-1,1])face(pt(side*w/2,0),pt(0,.35),pt(0,.44),pt(side*w/2,.09),trim)
+            }
+          }
+          strip(cursor,L,bottom,ceiling)
         }
         if(k===door){
-          pier((m-.68)/2,m-.68);pier(L-(m-.68)/2,m-.68)
-          put(m,0,base+2.36,1.36,top-base-2.36,.24,wall)
           for(const side of [-1,1])put(m+side*.68,-.1,base,.12,2.4,.52,trim)
           put(m,.26,base+2.35,1.85,.13,.95,dark)
           put(m,0,base-.1,1.4,.1,1.12,stone)
-        }else pier(m,L+.015)
-        put(m,.08,top-.17,L+.18,.21,.46,dark)
-        const count=k===0?1:Math.floor(L/2.85)
-        for(let f=0;f<2;f++)for(let i=0;i<count;i++){
-          const s=L*(i+.5)/count
-          if(k===door&&!f&&Math.abs(s-m)<1.6)continue
-          const w=k===0?2.36:1.32,y=base+(f?3.57:.82),height=k===0&&f?2.53:1.54
-          put(s,.155,y,w,height,.095,trim)
-          put(s,.21,y+.095,w-.19,height-.19,.035,f?'#586576':'#435460')
-          put(s,.23,y-.09,w+.27,.1,.3,timber?'#543c2c':'#ad9981')
-          if(k||!timber){
-            for(const shift of k?[0]:[-.38,.38])put(s+shift,.24,y,.056,height,.045,trim)
-            put(s,.24,y+height*.72,w,.065,.05,trim)
-          }
-          if(!timber&&!k&&f){
-            const pt=(u,v)=>up(at(m+u,.225),y+height+v)
-            tri(pt(-w/2,0),pt(w/2,0),pt(0,.38),trim,true)
-            tri(up(at(m-1,.24),y+height),up(at(m+1,.24),y+height),up(at(m,.24),y+height+.29),'#536374',true)
-          }
         }
+        put(m,.08,top-.17,L+.18,.21,.46,dark)
         if(k)return
         const entry=edges[door].at(edges[door].L/2,0)
         const u=(entry[0]-p[0][0])*a+(entry[1]-p[0][1])*b

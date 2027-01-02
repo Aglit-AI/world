@@ -39,7 +39,7 @@ export function apply(data,frame,key,i,j){
     sides.some(([v,f,t])=>Math.abs(s-v)<.11&&d>=f-.1&&d<=t+.1)||
     ends.some(([l,u,v])=>Math.abs(d-v)<.11&&s>=l-.1&&s<=u+.1)
   }
-  function draw(B,{box,tri,ground,T,parent}){
+  function draw(B,{box,tri,glassSheet,ground,T,parent}){
    // Short segments follow the slope. Keep the sidewalk clear.
    const grade=(s,d)=>ground(...world(s,d))-B.base
    for(let n=0;n<10;n++){
@@ -78,31 +78,67 @@ export function apply(data,frame,key,i,j){
     for(const s of [5.15,6.4,7.7])bush(s,-2.65,1)
     for(let n=0;n<15;n++)slab(8.53,-3.2+n*.28,grade(8.53,-3.2+n*.28),.1,.265,1.16,'#ad9677')
    }
-   const wall=house?'#eeeade':'#c97e65',trim=house?'#39383b':'#f4e6ce',glass='#50616b'
+   const wall=house?'#eeeade':'#c97e65',trim=house?'#39383b':'#f4e6ce'
    function slab(s,d,y,w,t,h,c){
     const [x,z]=world(s,d)
     box(x,B.base+y+h/2,z,t,h,w,yaw,c)
    }
-   function windowBay(s,d,y,side=0){
-    const pane=(q,v,w,h,c,k)=>side?slab(s+side*k,d+q,y+v,.06,w,h,c):slab(s+q,d-k,y+v,w,.06,h,c)
-    pane(0,0,1.37,1.62,'#f7eedc',.12)
-    pane(0,.09,1.19,1.43,glass,.16)
-    pane(0,.8,1.25,.06,'#eee6d8',.2)
-    pane(0,0,.045,1.51,'#eee6d8',.2)
-    if(house&&!side)for(const k of [-1,1])pane(k*.87,0,.36,1.62,trim,.13)
+   // Cut the full wall depth at each opening. Along-wall coordinates
+   // increase northward on the front and westward on the returns.
+   function elevation(start,end,side,at,openings,low=-.55,high=H){
+    function strip(lo,hi,bottom,top){
+     if(hi<=lo||top<=bottom)return
+     const m=(lo+hi)/2
+     if(side)slab(at,m,bottom,.17,hi-lo,top-bottom,wall)
+     else slab(m,at,bottom,hi-lo,.18,top-bottom,wall)
+    }
+    let cursor=start
+    for(const [center,bottom,top,isDoor] of openings.sort((a,b)=>a[0]-b[0])){
+     const half=isDoor?.62:.68,left=center-half,right=center+half
+     strip(cursor,left,low,high)
+     strip(left,right,low,bottom)
+     strip(left,right,top,high)
+     cursor=right
+     if(isDoor)continue
+     const frame=(q,y,w,h,color='#f7eedc')=>side?
+      slab(at+side*.035,center+q,y,.115,w,h,color):
+      slab(center+q,at-.035,y,w,.115,h,color)
+     const edge=q=>{
+      const [x,z]=side?world(at-side*.025,center+q):world(center+q,at+.025)
+      return [x,B.base+bottom+.085,z]
+     }
+     glassSheet(edge(-.6),edge(.6),top-bottom-.17)
+     for(const k of [-1,1]){
+      frame(k*.64,bottom,.08,top-bottom)
+      if(house&&!side)slab(center+k*.87,at-.13,bottom,.36,.065,top-bottom,trim)
+     }
+     frame(0,bottom,1.2,.085)
+     frame(0,top-.085,1.2,.085)
+     frame(0,(bottom+top)/2-.025,1.2,.05)
+     frame(0,bottom+.085,.04,top-bottom-.17)
+    }
+    strip(cursor,end,low,high)
    }
    for(const [s,f,t,k] of sides){
-    slab(s,(f+t)/2,-.55,.17,t-f,H+.55,wall)
-    for(let d=f+2;d<t-1;d+=3.5)for(const y of [1,4])windowBay(s,d,y,k)
+    for(const [sill,low,high] of [[1,-.55,3.3],[4,3.3,H]]){
+     const bays=[]
+     for(let d=f+2;d<t-1;d+=3.5)bays.push([d,sill,sill+1.62])
+     elevation(f,t,k,s,bays,low,high)
+    }
    }
    for(const [l,u,d] of ends)slab((l+u)/2,d,-.55,u-l,.17,H+.55,wall)
    for(const [l,u,f,t] of spans){
     const m=(l+u)/2,w=u-l
+    slab(m,(f+t)/2,-.14,w,t-f,.14,'#9f876c')
     if(!f){
-     for(const [v,e] of [[l,door-.62],[door+.62,u]])slab((v+e)/2,0,-.55,e-v,.18,H+.55,wall)
-     const landing=house?.5:2.62,lintel=landing+2.18
-     slab(door,0,lintel,1.25,.18,H-lintel,wall)
-     if(!house)slab(door,0,-.55,1.25,.18,landing+.55,wall)
+     const landing=house?.5:2.62
+     // Stack separate horizontal bands where the upper pair crosses the entry.
+     const bays=house?[[-1.65,1.15,2.77],[door,landing,landing+2.18,true]]:
+      [[-3.42,3.55,5.17],[-.77,3.55,5.17],[1.88,3.55,5.17],[door,landing,landing+2.18,true]]
+     if(house){
+      elevation(l,u,0,0,bays,-.55,3.6)
+      elevation(l,u,0,0,[[-1.55,4.25,5.87],[1.55,4.25,5.87]],3.6,H)
+     }else elevation(l,u,0,0,bays)
      slab(door,.37,landing-.13,1.24,.85,.13,'#a49a87')
      for(const k of [-1,1])slab(door+k*.64,.35,landing,.09,.72,2.18,trim)
      slab(door+.41,.68,landing,.4,.09,2.14,'#784833')
@@ -114,8 +150,6 @@ export function apply(data,frame,key,i,j){
     for(const face of [[A,C,F],[C,D,F],[D,G,F],[D,E,G],[E,A,G],[A,F,G]])tri(...face,house?'#635e57':'#966e59',true)
    }
    if(house){
-    for(const s of [-1.55,1.55])windowBay(s,0,4.25)
-    windowBay(-1.65,0,1.15)
     slab(0,-1,3.23,7.5,2.58,.24,trim)
     slab(0,-1,.28,6.9,2,.22,'#aaa495')
     for(const s of [-3.22,-.28,1.58,3.22])slab(s,-1.95,.5,.19,.2,2.75,trim)
@@ -128,7 +162,6 @@ export function apply(data,frame,key,i,j){
     for(const s of [-3.42,-.77,1.88]){
      slab(s,-.13,0,2.46,.09,2.52,'#e6e1d7')
      for(let n=1;n<5;n++)slab(s,-.19,n*.5,2.4,.03,.025,'#aaa699')
-     windowBay(s,0,3.55)
     }
     for(let n=0;n<14;n++)slab(3.94,-.24*n,0,1.17,.25,2.62-.18*n,'#825441')
    }

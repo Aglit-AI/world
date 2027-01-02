@@ -5,23 +5,16 @@ const sites=[
   [[2467,3294],[2446,3296],[2443,3273],[2465,3272]],
   [[2468,3300],[2468,3304],[2474,3303],[2474,3309],[2470,3310],[2470,3316],[2460,3316],[2460,3320],[2429,3322],[2428,3313],[2431,3313],[2431,3307],[2445,3306],[2445,3302]]
 ]
-export function apply(data,frame,i,j){
+export function apply(data,frame,key,i,j){
   if(i!==2627||j!==6326)return
   sites.forEach((site,k)=>{
     const points=site.map(([x,y])=>frame.position(Math.atan(Math.sinh(Math.PI*(1-2*(j+y/4096)/16384)))*180/Math.PI,(i+x/4096)*360/16384-180))
     const hits=[]
     for(const cell of data.cells.values())for(const h of cell.houses){
       const ring=h.rim?.[0]
-      if(!ring||h.rim.length!==1)continue
-      // Tile simplification can merge bay corners or retain a closing vertex.
-      const bounds=r=>[0,1].flatMap(axis=>{
-        const v=r.map(q=>q[axis])
-        return [Math.min(...v),Math.max(...v)]
-      })
-      const target=bounds(points)
-      if(bounds(ring).some((v,n)=>Math.abs(v-target[n])>1.65))continue
-      const p=points.map(([x,z])=>ring.find(([u,v])=>Math.hypot(x-u,z-v)<.86))
-      hits.push({cell,h,p:p.every(Boolean)&&new Set(p).size===points.length?p:points})
+      if(!ring||h.rim.length!==1||ring.length!==points.length)continue
+      const p=points.map(([x,z])=>ring.find(([u,v])=>Math.hypot(x-u,z-v)<.92))
+      if(p.every(Boolean)&&new Set(p).size===p.length)hits.push({cell,h,p})
     }
     if(hits.length!==1)return
     const [{cell,h,p}]=hits
@@ -191,11 +184,37 @@ function build(cell,h,p,cottage){
         crown(s,d,grade(s,d)+.53,.57+.16*Math.sin(n),n%2?"#546b32":"#657c39")
       }
       const s=cottage?.3:8,d=cottage?4:6,y=grade(s,d)
-      put(s,d,y-.19,.33,3.36,.31,"#72604b")
-      for(let n=0;n<11;n++){
-        const u=s+Math.cos(n*2.4)*1.23,v=d+Math.sin(n*2.4)*1.22,t=y+3+n*.26
-        tri(pt(s-.13,d,y+1.6),pt(s+.13,d,y+1.6),pt(u,v,t),"#705b45")
-        crown(u,v,t,1.17,n%2?"#526c38":"#66844a")
+      // Tapered limbs, sparse winter branches at 1646 and evergreen sprays at 1642.
+      function limb(a,b,r,t){
+        const point=(q,n,w)=>pt(q[0]+w*Math.cos(n),q[1]+w*Math.sin(n),q[2])
+        for(let i=0;i<5;i++){
+          const u=i*1.257,v=u+1.257,c=i<2?"#806955":"#574839"
+          tri(point(a,u,r),point(a,v,r),point(b,u,t),c)
+          tri(point(a,v,r),point(b,v,t),point(b,u,t),c)
+        }
+      }
+      const fork=[s+.06,d,y+1.85]
+      limb([s,d,y-.23],[s,d,y+.32],.32,.163)
+      limb([s,d,y+.3],fork,.165,.13)
+      for(let n=0;n<7;n++){
+        const a=n*2.4,u=Math.cos(a),v=Math.sin(a)
+        const tip=[s+u*1.13,d+v*1.13,y+3+n*.39]
+        limb(fork,tip,.082,.039)
+        for(let j=0;j<4;j++){
+          const angle=a+j*1.11-1.5
+          const q=[tip[0]+.87*Math.cos(angle),tip[1]+.87*Math.sin(angle),tip[2]+.5+j*.24]
+          limb(tip,q,.036,.011)
+          for(let z=0;z<4;z++){
+            const l=angle+z*1.9,x=q[0]+.44*Math.cos(l),w=q[1]+.44*Math.sin(l),h=q[2]+.23+z*.12
+            limb(q,[x,w,h],.014,.003)
+            if(!cottage)for(let m=0;m<9;m++){
+              const g=m*2.4+z,k=.28+.1*Math.sin(g)
+              tri(pt(x,w,h),pt(x+k*Math.cos(g),w+k*Math.sin(g),h+.16),
+                pt(x+.48*Math.cos(g+.8),w+.48*Math.sin(g+.8),h+.18*Math.sin(m)),
+                ["#54743d","#738d42","#476934","#385332"][m%4])
+            }
+          }
+        }
       }
     }
   }

@@ -4,7 +4,7 @@ import {installed,replaceDefault} from '../outline.js'
 export function apply(data,frame,key,i,j){
   if(i!==2627||j!==6326)return
   install(data,frame,440425820,[[2289,506],[2391,2476],[1477,2568],[1444,1951],[1325,1966],[1187,1711],[1071,1671],[1050,973],[1160,852],[1152,688],[1378,669],[1373,580]])
-  install(data,frame,440425829,[[4084,973],[4189,2595],[3376,2679],[3339,2106],[3056,2136],[2988,1087],[4024,867],[3532,918],[3539,1030],[4031,979]])
+  install(data,frame,440425829,[[4084,973],[4189,2595],[3376,2679],[3339,2106],[3056,2136],[2988,1087],[3539,1030],[3532,918],[4024,867],[4031,979]])
 }
 function install(data,frame,way,points){
   const north=way===440425829
@@ -44,7 +44,7 @@ function install(data,frame,way,points){
       return Math.abs(d)<.14
     })
   }
-  function draw(B,{box,tri,ground}){
+  function draw(B,{box,tri,ground,glassSheet,T}){
     const wall=north?'#eadbc0':'#ece9da',trim=north?'#643f2b':'#395e50'
     const roof=north?'#945f42':'#626875',base=B.base,top=B.eave-2.05
     // The front range runs along the north wall. The deeper west wing
@@ -69,6 +69,14 @@ function install(data,frame,way,points){
     const width=([x,z])=>(x-side.x)*side.a+(z-side.z)*side.b
     hip(-.48,side.L+.48,-.48,depth(p[2])+.49,2.05)
     hip(north?-1.28:1.32,width(p[north?4:6])+.46,north?1.2:-.42,Math.max(...p.map(depth))+.45,1.91)
+    // Fit the concave outline. Both sides of the upper deck remain visible.
+    const faces=T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[])
+    for(const y of [base+.04,base+3.32,top-.04]){
+      for(const face of faces){
+        const [a,b,c]=face.map(i=>[ring[i][0],y,ring[i][1]])
+        tri(a,c,b,y>top-.1?'#e5dece':'#aa8969',true)
+      }
+    }
     for(const e of edges){
       const {a,b,L,at}=e,m=L/2
       function put(s,d,y,w,h,t,c){
@@ -77,15 +85,21 @@ function install(data,frame,way,points){
       }
       const low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.35
       const door=e===entry,step=base+(north?.27:.86)
+      function pane(s,d,y,w,h){
+        const point=u=>{const [x,z]=at(u,d);return [x,y,z]}
+        glassSheet(point(s-w/2),point(s+w/2),h)
+      }
       if(door){
         for(const k of [-1,1]){
-          put(m+k*(m+.8)/2,0,low,m-.8,top-low,.22,wall)
+          put(m+k*(m+.8)/2,0,low,m-.8,step+2.4-low,.22,wall)
           put(m+k*.8,-.34,step,.13,2.45,.72,wall)
           put(m+k*.68,-.57,step,.1,2.35,.13,trim)
         }
-        put(m,0,step+2.4,1.61,top-step-2.4,.22,wall)
-        put(m,-.68,step,1.6,2.4,.09,trim)
-        put(m,-.62,step+1.05,1.09,1.05,.05,'#516269')
+        // Closed recessed door, with a clear light between solid rails.
+        put(m,-.68,step,1.6,1.05,.09,trim)
+        put(m,-.68,step+2.1,1.6,.3,.09,trim)
+        for(const k of [-1,1])put(m+k*.6725,-.68,step+1.05,.255,1.05,.09,trim)
+        pane(m,-.68,step+1.05,1.09,1.05)
         put(m,-.33,low,1.7,step-low,.85,'#afa898')
         const n=north?2:6
         for(let k=0;k<n;k++){
@@ -93,20 +107,33 @@ function install(data,frame,way,points){
           put(m,d,y,1.85,(step-y)*(1-k/n),.33,'#b9b0a1')
           for(const j of [-1,1])put(m+j*.95,d,y,.16,(step-y)*(1-k/n)+.67,.33,wall)
         }
-      }else put(m,0,low,L+.06,top-low,.23,wall)
+      }
       put(m,.23,top-.18,L+.6,.2,.67,trim)
       put(m,.27,top+.02,L+.65,.09,.68,roof)
       const bays=L<2.1?0:Math.max(1,Math.round(L/(e===front?4.6:3.6)))
-      for(let j=0;j<bays;j++)for(let floor=door?1:0;floor<2;floor++){
-        const s=(j+.5)*L/bays,w=Math.min(L/bays-.72,e===front?2.75:1.68)
+      // Continuous lower and upper spandrels, interrupted only at real openings.
+      let bottom=door?step+2.4:low
+      for(let floor=door?1:0;floor<2&&bays;floor++){
         const y=base+1.17+floor*3.16
-        put(s,.127,y,w,1.59,.09,trim)
-        put(s,.18,y+.09,w-.18,1.41,.035,floor?'#748689':'#46575a')
-        put(s,.22,y-.045,w+.19,.1,.21,trim)
-        put(s,.21,y+.79,w,.06,.05,trim)
-        for(const f of (w>2?[-.27,.27]:[0]))put(s+w*f,.21,y,.065,1.58,.05,trim)
-        for(let t=1;t<6;t++)put(s+w*(t/6-.5),.205,y+.8,.022,.72,.04,trim)
+        put(m,0,bottom,L+.025,y-bottom,.23,wall)
+        let start=0
+        for(let j=0;j<bays;j++){
+          const s=(j+.5)*L/bays,w=Math.min(L/bays-.72,e===front?2.75:1.68)
+          const left=s-w/2
+          put((start+left)/2,0,y,left-start,1.59,.23,wall)
+          start=s+w/2
+          for(const k of [-1,1])put(s+k*(w/2-.045),.035,y,.09,1.59,.16,trim)
+          for(const h of [0,1.5])put(s,.035,y+h,w-.18,.09,.16,trim)
+          pane(s,-.025,y+.09,w-.18,1.41)
+          put(s,.12,y-.045,w+.19,.09,.21,trim)
+          put(s,.018,y+.79,w-.18,.055,.075,trim)
+          for(const f of (w>2?[-.27,.27]:[0]))put(s+w*f,.018,y+.09,.057,1.41,.075,trim)
+          for(let t=1;t<6;t++)put(s+w*(t/6-.5),.012,y+.83,.022,.67,.048,trim)
+        }
+        put((start+L)/2,0,y,L-start,1.59,.23,wall)
+        bottom=y+1.59
       }
+      put(m,0,bottom,L+.025,top-bottom,.23,wall)
       if(e===front||(!north&&e===side)){
         const fence=north||e===side,d=north?1.4:1.45
         for(let k=0;k<L;k+=1.55){

@@ -49,39 +49,70 @@ export function apply(data,frame,key,i,j){
    });
   };
   function draw(building,kit){
-   const {ground,tri,quad}=kit,y=building.base,t=building.eave;
+   const {ground,tri,quad,glassSheet}=kit,y=building.base,t=building.eave;
    const trim=house?'#eedebd':'#e9decb',wall=house?'#596e82':'#994e40',roof=house?'#565453':'#504d4a';
    const {band:B,p}=surface(...a,dx,dz,kit);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
-   for(const w of walls){
-    const {band:F}=surface(...w.p,w.x,w.z,kit),L=w.length;
-    function panel(l,r){
-     const c=(l+r)/2;
-     F(c,(t+y-1)/2,-.1,r-l,t-y+1,.2,wall);
-     F(c,y+.12,.01,r-l,.38,.09,house?trim:'#764335');
-     if(house)for(let v=y+.37;v<t;v+=.21)F(c,v,.012,r-l,.019,.026,'#455970');
-     else for(let v=y+.55;v<t;v+=.32)F(c,v,.005,r-l,.014,.012,'#b7755b');
+   // Sweep the actual outline so floor and ceiling follow the house setbacks.
+   const cuts=[...new Set(uv.map(q=>q[1]))].sort((a,b)=>a-b);
+   for(let i=1;i<cuts.length;i++){
+    const lo=cuts[i-1],hi=cuts[i],mid=(lo+hi)/2;
+    if(hi-lo<1e-6)continue;
+    const edges=[];
+    uv.forEach(([u,d],k)=>{
+     const [x,z]=uv[(k+1)%uv.length];
+     if((d>mid)!==(z>mid))edges.push(v=>u+(v-d)*(x-u)/(z-d));
+    });
+    edges.sort((a,b)=>a(mid)-b(mid));
+    for(let k=0;k<edges.length;k+=2){
+     const l=edges[k],r=edges[k+1];
+     quad(p(l(lo),y,lo),p(r(lo),y,lo),p(r(hi),y,hi),p(l(hi),y,hi),'#95765b');
+     quad(p(l(lo),t,lo),p(l(hi),t,hi),p(r(hi),t,hi),p(r(lo),t,lo),'#e6dfcd');
     }
-    if(w===front){panel(0,entry-gap);panel(entry+gap,L)}
-    else panel(0,L);
-    F(L/2,t-.1,.015,L+.07,.22,.24,trim);
-    F(.055,(y+t)/2,.03,.12,t-y,.11,house?trim:'#8d4737');
-    if(house)F(L/2,y+3.28,.04,L,.16,.13,trim);
+   }
+   for(const w of walls){
+    const {band:F,p:point}=surface(...w.p,w.x,w.z,kit),L=w.length;
     const count=w===front?(house?1:3):Math.floor(L/(house?2.75:4.3));
+    const holes=[];
+    if(w===front)holes.push([entry-gap,entry+gap,y-1,y+(house?2.48:2.7+gap)]);
     for(let n=0;n<count;n++)for(let level=0;level<2;level++){
      const u=(n+.5)*L/count,v=y+(house?1.8:2.05)+level*(house?3:3.85);
      if(w===front&&!level&&Math.abs(u-entry)<gap+.8)continue;
-     const width=house?1.12:1.39;
-     F(u,v,.047,width+.23,1.94,.12,trim);
-     F(u,v,.12,width,1.71,.04,level?'#536276':'#374652');
-     F(u,v,.15,.054,1.74,.045,trim);
-     F(u,v+.08,.15,width,.066,.05,trim);
-     F(u,v-.94,.105,width+.34,.11,.25,trim);
-     if(!house)for(const s of [-1,1])F(u+s*.45,v,.15,.032,1.71,.035,trim);
+     const width=house?1.12:1.39,l=u-width/2,r=u+width/2,sill=v-.855;
+     holes.push([l,r,sill,v+.855]);
+     glassSheet(point(l,sill,-.09),point(r,sill,-.09),1.71);
+     for(const jamb of [l-.05,r+.05])F(jamb,v,-.04,.1,1.92,.29,trim);
+     F(u,v+.91,-.04,width,.11,.29,trim);
+     F(u,sill-.066,-.015,width+.34,.132,.35,trim);
+     F(u,v,-.06,.046,1.71,.06,trim);
+     F(u,v+.08,-.06,width,.055,.06,trim);
+     if(!house)for(const s of [-1,1])F(u+s*.45,v,-.06,.032,1.71,.06,trim);
     }
+    // Clip both the wall thickness and every siding or brick course.
+    const rows=[...new Set([y-1,t,...holes.flatMap(h=>h.slice(2))])].sort((a,b)=>a-b);
+    for(let k=1;k<rows.length;k++){
+     const bottom=rows[k-1],top=rows[k];
+     function strip(l,r){
+      if(r-l<1e-6)return;
+      const c=(l+r)/2;
+      F(c,(top+bottom)/2,-.1,r-l,top-bottom,.2,wall);
+      if(bottom<=y+.12&&top>y+.12)F(c,y+.12,.01,r-l,.38,.09,house?trim:'#764335');
+      for(let v=y+(house?.37:.55);v<t;v+=house?.21:.32){
+       if(v<bottom+.01||v>top-.01)continue;
+       F(c,v,.008,r-l,.016,.02,house?'#455970':'#b7755b');
+      }
+     }
+     let left=0;
+     for(const [l,r] of holes.filter(h=>h[2]<top&&h[3]>bottom).sort((a,b)=>a[0]-b[0])){
+      strip(left,l);left=r;
+     }
+     strip(left,L);
+    }
+    F(L/2,t-.1,.015,L+.07,.22,.24,trim);
+    F(.055,(y+t)/2,.03,.12,t-y,.11,house?trim:'#8d4737');
+    if(house)F(L/2,y+3.28,.04,L,.16,.13,trim);
    }
    const spring=y+(house?2.48:2.7),top=spring+(house?0:gap);
-   B(entry,(top+t)/2,-.1,2*gap,t-top,.2,wall);
    for(const s of [-1,1]){
     B(entry+s*gap,(spring+y-.5)/2,-.5,.16,spring-y+.5,1.05,trim);
     B(entry+s*(gap-.16),y+1.18,-1,.31,2.36,.09,'#554338');
@@ -121,9 +152,13 @@ export function apply(data,frame,key,i,j){
     for(let n=0;n<4;n++)B(entry,t+.65+n*.11,.22,.52,.04,.05,'#544d40');
    }else{
     ridge(-.26,W+.26,.28,-D+.02,3.36);
-    B(entry,t+3.84,-13,2.2,1.65,2.25,wall);
+    for(const side of [-1,1])B(entry+side*1.04,t+3.84,-13,.12,1.65,2.25,wall);
+    B(entry,t+3.84,-14.065,1.96,1.65,.12,wall);
+    B(entry,t+3.28,-11.935,1.96,.53,.12,wall);
+    B(entry,t+4.55,-11.935,1.96,.23,.12,wall);
+    for(const offset of [-.935,0,.935])B(entry+offset,t+3.99,-11.935,offset===0?.38:.09,.89,.12,wall);
     B(entry,t+4.71,-13,2.6,.18,2.65,trim);
-    for(const u of [entry-.54,entry+.54])B(u,t+3.99,-11.85,.7,.89,.09,'#48515c');
+    for(const u of [entry-.54,entry+.54])glassSheet(p(u-.35,t+3.545,-11.94),p(u+.35,t+3.545,-11.94),.89);
    }
    const run=house?3.45:2.3,width=house?1.88:3.54;
    for(let k=0;k<10;k++){

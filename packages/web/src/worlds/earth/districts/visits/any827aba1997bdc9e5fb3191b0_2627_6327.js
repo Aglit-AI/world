@@ -37,28 +37,39 @@ export function apply(data,frame,key,i,j){
   });
  }
  function draw(b,kit){
-  const {box,ground,tri,signs}=kit,{band,p}=surface(x,z,dx,dz,kit);
-  const blue='#234777',red='#a03440',gold='#deb96d',cream='#e9e1cd',glass='#294453';
+  const {box,glassSheet,ground,tri,signs}=kit,{band,p}=surface(x,z,dx,dz,kit);
+  const blue='#234777',red='#a03440',gold='#deb96d',cream='#e9e1cd';
   const roof=ring.map(([a,c])=>[a,b.eave,c]);
-  for(let k=1;k<roof.length-1;k++)tri(roof[0],roof[k+1],roof[k],'#49484a');
+  const [a,,c]=p(m,0,0),g=ground(a,c);
+  const floor=ring.map(([x,z])=>[x,g+.025,z]);
+  const ceiling=ring.map(([x,z])=>[x,b.eave-.12,z]);
+  for(let k=1;k<roof.length-1;k++){
+   tri(roof[0],roof[k+1],roof[k],'#49484a');
+   tri(ceiling[0],ceiling[k],ceiling[k+1],'#d6cfc0');
+   tri(floor[0],floor[k+1],floor[k],'#93877b');
+  }
   for(const w of walls.slice(1)){
    const side=surface(w.x,w.z,w.dx,w.dz,kit).band;
    const low=Math.min(b.base,ground(w.x,w.z))-.4;
    side(w.l/2,(low+b.eave)/2,-.1,w.l,b.eave-low,.2,'#a49784');
    side(w.l/2,b.eave+.11,-.09,w.l,.23,.19,'#78726b');
   }
-  const [a,,c]=p(m,0,0),g=ground(a,c);
   const bar=(u,y,d,w,h,t,color)=>band(m+u,g+y,d,w,h,t,color);
   bar(0,(2.8+b.eave-g)/2,-.1,l,b.eave-g-2.8,.21,blue);
   bar(0,2.79,.09,l,.12,.32,cream);
   bar(0,2.72,-.5,2,.1,1,cream);
-  bar(0,2.52,-.94,1.75,.34,.08,glass);
+  glassSheet(p(m-.8,g+2.355,-.94),p(m+.8,g+2.355,-.94),.315);
   bar(0,2.33,-.94,1.75,.055,.1,cream);
   bar(0,.015,-.48,2,.03,1,'#827d75');
   for(const s of [-1,1]){
    const width=m-1,u=s*(1+width/2);
    bar(u,.24,-.09,width,.98,.18,red);
-   bar(u,1.76,-.12,width,2.06,.07,glass);
+   const jamb=m-.61;
+   bar(s*(m-.305),1.75,-.095,.61,2.06,.19,blue);
+   bar(s*1.075,1.75,-.095,.15,2.06,.19,cream);
+   bar(u,.745,-.09,width,.06,.22,cream);
+   bar(u,2.715,-.09,width,.07,.22,cream);
+   glassSheet(p(m+s*1.15,g+.775,-.095),p(m+s*jamb,g+.775,-.095),1.905);
    for(const y of [.13,.65,.78,2.46,2.7])bar(u,y,.03,width,.06,.12,gold);
    for(const t of [1.03,m-.49,m-.18]){
     bar(s*t,1.37,.05,.24,2.89,.32,cream);
@@ -67,7 +78,7 @@ export function apply(data,frame,key,i,j){
    bar(s*1.02,1.4,-.48,.14,2.8,1,blue);
    bar(s*.86,1.38,-.94,.13,2.76,.09,cream);
    // Leaves inferred open against the reveals to retain walk-through clearance.
-   bar(s*.84,1.18,-.53,.045,2.26,.78,glass);
+   glassSheet(p(m+s*.84,g+.19,-.91),p(m+s*.84,g+.19,-.17),1.98);
    for(const y of [.12,2.24])bar(s*.84,y,-.53,.075,.14,.81,cream);
    bar(s*.84,1.18,-.14,.08,2.26,.06,cream);
    bar(s*.78,1.08,-.26,.05,.4,.045,gold);
@@ -83,12 +94,12 @@ export function apply(data,frame,key,i,j){
    const line=(y,h,d,color)=>box((ax+bx)/2,g+y,(az+bz)/2,len,h,d,Math.atan2(az-bz,bx-ax),color);
    line(4.27,1.68,.16,blue);line(3.94,.62,.18,cream);line(4.81,.6,.18,red);
    for(const y of [3.44,4.47,5.12])line(y,.065,.24,gold);
-   signs.push({name:'Copy Central',engraved:true,light:true,theme:{tint:cream},plaque:g+4.81,
-    projection:.105,letterHeight:.31,front:{a:(ax+bx)/2,c:(az+bz)/2,nx,nz,l:len-.12}});
+   signs.push({name:'Copy Central',engraved:true,light:true,theme:{tint:red},plaque:g+4.81,
+    projection:.105,letterHeight:.555,front:{a:(ax+bx)/2,c:(az+bz)/2,nx,nz,l:len-.12}});
    const copy=v===t?['PRINT YOUR','POSTERS']:['COURSE','READERS'];
-   copy.forEach((name,k)=>signs.push({name,engraved:true,theme:{tint:red},
-    plaque:g+4.08-k*.27,projection:.106,letterHeight:.19,
-    front:{a:(ax+bx)/2,c:(az+bz)/2,nx,nz,l:len-.26}}));
+   copy.forEach((name,k)=>signs.push({name,engraved:true,theme:{tint:cream},
+    plaque:g+4.08-k*.27,projection:.106,letterHeight:.275,
+    front:{a:(ax+bx)/2,c:(az+bz)/2,nx,nz,l:len-.45}}));
    for(const y of [3.43,5.1]){
     const A=p(m+u,g+y,v),B=p(m+r,g+y,t),C=p(m+r,g+y,0),D=p(m+u,g+y,0);
     if(y<4){tri(A,B,C,blue);tri(A,C,D,blue);}

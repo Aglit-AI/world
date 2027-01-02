@@ -34,13 +34,28 @@ export function apply(data,frame,key,i,j){
         (d>-.72&&d<.42&&Math.abs(s-entry)>1.14))
     })
   }
-  function draw(B,{box,tri,ground}){
-    const top=B.eave-1.8,iron='#302e2b',brick='#74493d',glass='#586776'
+  function draw(B,{box,tri,ground,glassSheet}){
+    const top=B.eave-1.8,iron='#302e2b',brick='#74493d'
     const point=(k,s,d,y)=>{const [x,z]=sides[k].at(s,d);return [x,y,z]}
     const depth=sides[1].L/2
     const west=point(0,depth,-depth,B.eave),east=point(0,sides[0].L-depth,-depth,B.eave)
     sides.forEach(({L,a,b,at},k)=>{
       const m=L/2,yaw=Math.atan2(-b,a)
+      const split=top-3.42
+      const panes=[]
+      if(k){
+        const count=k===2?4:2
+        for(let q=1;q<=count;q++){
+          const s=L*q/(count+1)
+          panes.push([s,split+.78,1.34,1.42,3],[s,split-1.77,1.25,1.25,3])
+        }
+      }else{
+        // March 2025: paired upper sash and a narrower projecting center light.
+        panes.push([L*.72,split+1.08,1.34,1.38,4],[L*.87,split-1.53,1.14,1.05,5],
+          [entry,split+.12,1.72,1.56,3,true])
+        for(const y of [B.base,split-.15,top-.31])
+          put(m,-depth,y,L-.2,.15,depth*2-.2,'#987963')
+      }
       function put(s,d,y,w,r,t,c){
         const [x,z]=at(s,d)
         box(x,y+r/2,z,w,r,t,yaw,c)
@@ -52,10 +67,23 @@ export function apply(data,frame,key,i,j){
       if(k%2===0)tri(D,k?west:east,peak,shade,true)
       put(m,0,top-.16,L+.5,.18,.52,iron)
       const low=Math.min(B.base,ground(...at(0,0)),ground(...at(L,0)))-.32
-      const split=top-3.42
+      // Clip each layer, including individual courses and shingle seams.
+      function skin(s,d,y,w,r,t,c){
+        let strips=[[s-w/2,s+w/2,y,y+r]]
+        for(const [x,v,width,h] of panes){
+          const l=x-width/2,u=x+width/2
+          strips=strips.flatMap(([a,b,p,q])=>{
+            if(b<=l||a>=u||q<=v||p>=v+h)return [[a,b,p,q]]
+            const i=Math.max(a,l),j=Math.min(b,u)
+            return [[a,i,p,q],[j,b,p,q],[i,j,p,v],[i,j,v+h,q]]
+              .filter(([a,b,p,q])=>b-a>.0001&&q-p>.0001)
+          })
+        }
+        for(const [l,u,v,h] of strips)put((l+u)/2,d,v,u-l,h-v,t,c)
+      }
       function wall(l,r,d,y){
-        put((l+r)/2,d,low,r-l,y-low,.2,brick)
-        for(let f=0;f<9;f++)put((l+r)/2,d+.105,y-.19-f*.19,r-l,.018,.02,'#987263')
+        skin((l+r)/2,d,low,r-l,y-low,.2,brick)
+        for(let f=0;f<9;f++)skin((l+r)/2,d+.105,y-.19-f*.19,r-l,.018,.02,'#987263')
       }
       if(k)wall(0,L,0,split)
       else{
@@ -81,39 +109,47 @@ export function apply(data,frame,key,i,j){
           put(entry,d,y,2.15,.035,.325,'#a2755e')
         }
       }
-      put(m,0,split,L,top-split,.25,'#925a40')
+      skin(m,0,split,L,top-split,.25,'#925a40')
       function shakes(l,r,d,start){
         const colors=['#985e42','#a46c50','#89513c','#ad7556','#90583f']
         for(let row=0;row<18;row++){
           const y=start+row*(top-.16-start)/18
-          put((l+r)/2,d,y,r-l,(top-.16-start)/18-.012,.055,colors[(row*3+k)%5])
+          skin((l+r)/2,d,y,r-l,(top-.16-start)/18-.012,.055,colors[(row*3+k)%5])
           for(let q=l+.32+(row%3)*.29;q<r-.18;q+=1.36)
-            put(q,d+.03,y,.018,.15,.016,'#714936')
+            skin(q,d+.03,y,.018,.15,.016,'#714936')
         }
       }
       shakes(0,L,.15,split)
-      function sash(s,d,y,w,r,cols){
-        put(s,d,y,w+.16,r+.16,.12,iron)
-        put(s,d+.074,y+.08,w,r,.05,glass)
-        for(let n=1;n<cols;n++)put(s-w/2+w*n/cols,d+.11,y+.08,.035,r,.035,iron)
-        for(const f of [.54,.77])put(s,d+.11,y+.08+r*f,w,.04,.04,iron)
-        put(s,d+.04,y-.04,w+.26,.085,.29,iron)
+      if(!k){
+        skin(entry,.34,split-.77,4.25,top-split+.62,.62,'#925837')
+        shakes(entry-2.12,entry+2.12,.67,split-.77)
       }
-      if(k){
-        for(let q=1;q<= (k===2?4:2);q++){
-          const s=q*L/(k===2?5:3)
-          sash(s,.24,split+.7,1.34,1.42,3)
-          sash(s,.16,split-1.85,1.25,1.25,3)
+      for(const [s,y,w,h,cols,bay] of panes){
+        const d=bay?1.02:.025
+        const l=s-w/2,u=s+w/2
+        function light(x,z,end,far,n){
+          glassSheet(point(k,x,z,y),point(k,end,far,y),h)
+          const span=Math.hypot(end-x,far-z)
+          const [px,pz]=at((x+end)/2,(z+far)/2)
+          const angle=yaw+Math.atan2(far-z,end-x)
+          for(const f of [0,.72,1])
+            box(px,y+h*f,pz,span,.045,.062,angle,iron)
+          for(let i=0;i<=n;i++)
+            put(x+(end-x)*i/n,z+(far-z)*i/n,y,.04,h,.052,iron)
         }
-        return
+        if(bay){
+          light(l,.67,s-.55,d,1)
+          light(s-.55,d,s+.55,d,2)
+          light(s+.55,d,u,.67,1)
+          for(const v of [y-.08,y+h])put(s,.84,v,w+.08,.08,.45,iron)
+          for(let q=0;q<4;q++)put(s,.84,y-.16-q*.08,w-q*.25,.08,.51-q*.08,iron)
+        }else{
+          light(l,d,u,d,cols)
+          for(const x of [l,u])put(x,.06,y,.065,h,.26,iron)
+          for(const v of [y-.064,y+h])put(s,.065,v,w+.14,.064,.31,iron)
+        }
       }
-      put(entry,.34,split-.77,4.25,top-split+.62,.62,'#925837')
-      shakes(entry-2.12,entry+2.12,.67,split-.77)
-      sash(entry,1.04,split-.04,1.17,1.58,2)
-      for(const t of [-1,1])sash(entry+t*.73,.86,split,.32,1.48,2)
-      for(let q=0;q<4;q++)put(entry,.88,split-.13-q*.08,1.83-q*.25,.08,.55-q*.08,iron)
-      sash(L*.72,.25,split+1,1.34,1.38,4)
-      sash(L*.87,.16,split-1.61,1.14,1.05,5)
+      if(k)return
       for(const s of [.85,L*.62]){
         put(s,-1.65,top,.72,1.9,.73,brick)
         put(s,-1.65,top+1.88,.87,.14,.89,iron)

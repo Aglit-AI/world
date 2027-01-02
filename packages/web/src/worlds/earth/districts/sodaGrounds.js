@@ -1,3 +1,4 @@
+import {sodaAxis} from './sodaAxis.js';
 import plans from './reviewed/campusPlans.js';
 import {crownRadius} from './crown.js';
 
@@ -28,7 +29,7 @@ export function sodaAccess(data,lanes,W){
   const {placement:p,cx,width}=plans['Soda Hall'];
   const [[c,s]]=p.rotation;
   for(const dir of [-1,1]){
-    const u=cx+dir*width/2,v=-7;
+    const u=cx+dir*width/2,v=sodaAxis(plans['Soda Hall']);
     const x=(p.lon+122.257832)*87990+c*u+s*v;
     const z=(37.87206-p.lat)*110995-s*u+c*v;
     // OSM west walk centre 7.0 m out, east road centre 10 m out

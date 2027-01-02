@@ -54,8 +54,8 @@ export function apply(data,frame,key,i,j){
    if(![...data.cells.values()].some(o=>o.trees?.some(t=>Math.hypot(t[0]-x,t[1]-y)<5)))
     cell.trees.push([x,y,"street",{kind:"tree_round_b",height:z===27?7:8.6}])
   }
-  function draw(b,{box,ground,signs}){
-   const Y=b.base??ground(X,Z),ink="#222a33",glass="#51646a",blue="#404856",stone="#b5a693"
+  function draw(b,{box,ground,signs,glassSheet}){
+   const Y=b.base??ground(X,Z),ink="#222a33",blue="#404856",stone="#b5a693"
    const wall=tall?"#e1ded4":small?"#dbc9ae":"#a99b89"
    function block(x,z,y,w,d,height,color){
     const [a,f]=world(x,z)
@@ -63,6 +63,8 @@ export function apply(data,frame,key,i,j){
    }
    for(const [lo,hi,left,right] of strips){
     block((right+left)/2,(lo+hi)/2,H-.16,right-left,hi-lo,.32,tall?"#68656a":"#d5d1c5")
+    if(tall)for(const y of [3.5,6.73,9.96])
+     block((right+left)/2,(lo+hi)/2,y,right-left,hi-lo,.15,"#c5bcae")
     block((right+left)/2,(lo+hi)/2,-.11,right-left,hi-lo,.19,stone)
    }
    block(W*.68,7,H+.49,W*.26,4,.98,"#aeafb0")
@@ -81,36 +83,51 @@ export function apply(data,frame,key,i,j){
      const top=tall?3.5:3.7
      const [gx,gz]=pos(u,0),floor=ground(gx,gz)-Y
      const base=Math.min(-.5,floor-.28)
-     if(door){
+     // All wall and frame dimensions use the same clear opening.
+     function band(lo,hi,width=p,color=skin(u),v=.11,d=.22){
+      if(hi>lo)B(u,v,(hi+lo)/2,width,d,hi-lo,color)
+     }
+     function opening(lo,hi,sill,head,width,parts,depth=0,color=skin(u)){
+      const mid=(sill+head)/2,h=head-sill,v=door&&lo===base?1:.105-depth
+      const inset=depth+.22
+      if(h<.35){band(lo,hi);return}
+      band(lo,sill,p,color,.11-depth/2,inset)
+      band(head,hi,p,color,.11-depth/2,inset)
       for(const side of [-1,1]){
-       B(u+side*(p/4+r/2),.09,(top+base)/2,p/2-r,.18,top-base,skin(u))
-       B(u+side*r,.55,top/2,.09,1,top,ink)
+       B(u+side*(p+width)/4,.11-depth/2,mid,(p-width)/2,inset,h,color)
+       B(u+side*(width/2-.035),v,mid,.07,.11,h,ink)
+       if(v===1)B(u+side*width/2,.61,mid,.08,.82,h,ink)
       }
-      B(u,.55,top-.06,2*r,1,.12,ink)
-      B(u,.55,floor-.04,2*r,1,.08,stone)
-     }else B(u,.1,(top+base)/2,p,.2,top-base,skin(u))
-     B(u,.11,(H+top)/2,p,.22,H-top,skin(u))
+      if(v===1){
+       band(head,hi,width,ink,.61,.82)
+       band(sill-.08,sill,width,stone,.61,.82)
+      }
+      for(const y of [sill+.035,head-.035,head-h*.23])
+       B(u,v,y,width,.115,.07,ink)
+      for(let j=1;j<parts;j++)B(u-width/2+j*width/parts,v,mid,.052,.105,h,ink)
+      const corner=t=>{
+       const [a,c]=pos(t,v)
+       return [a,Y+sill+.035,c]
+      }
+      glassSheet(corner(u-width/2+.035),corner(u+width/2-.035),h-.07)
+     }
+     const street=main||index===1||tall&&index===2
+     if(street&&!(red&&k===0)){
+      opening(base,top,floor+(door?0:.16),top-.16,door?2*r:w,door?2:4)
+      if(door)B(u+.12,.91,floor+1.12,.04,.08,.63,stone)
+     }else{
+      band(base,top)
+      if(red&&k===0)B(u,-.04,1.8,w,.12,3.55,"#45434a")
+     }
+     if(!tall&&skin(u)===wall&&!small&&street)for(let m=0;m<8;m++)
+      B(u,-.03,3.85+m*.2,p,.085,.182,m%2?stone:"#9f9281")
      B(u,.11,H+.16,p,.28,.32,skin(u))
      B(u,.11,H+.35,p,.34,.07,blue)
-     function pane(y,height,width,v,parts){
-      B(u,v,y,width,.12,height,ink)
-      const step=(width-.12)/parts
-      for(let m=0;m<parts;m++)B(u+(m-(parts-1)/2)*step,v-.073,y,step-.056,.04,height-.15,glass)
-      B(u,v-.106,y+height*.26,width,.05,.065,ink)
-      B(u,v-.06,y-height/2,width+.09,.21,.095,ink)
-     }
-     if(main||index===1||tall&&index===2){
-      if(red&&k===0)B(u,-.04,1.8,w,.12,3.55,"#45434a")
-      else pane((top+floor)/2,top-floor-.12,door?2*r:w,door?1.05:-.06,door?2:4)
-      if(door)B(u+.12,.89,1.12,.04,.08,.63,stone)
-      if(!tall&&skin(u)===wall&&!small)for(let m=0;m<8;m++)
-       B(u,-.03,3.85+m*.2,p,.085,.182,m%2?stone:"#9f9281")
-     }
+     if(!tall||p<=2)band(top,H)
      if(tall&&p>2){
       for(let m=0;m<3;m++){
        const y=5.15+3.23*m,depth=m&&index<=2?.65:0
-       if(depth)B(u,-depth/2,y,p*.82,depth,3.23,k%2?wall:blue)
-       pane(y,1.57,p*.72,-depth-.08,4)
+       opening(top+m*3.23,m===2?H:top+(m+1)*3.23,y-.785,y+.785,p*.72,4,depth,depth&&!(k%2)?blue:wall)
       }
       if(main&&k===6){
        B(u,-.18,3.32,w,.33,.47,wall)
@@ -125,7 +142,14 @@ export function apply(data,frame,key,i,j){
     }
    }
    if(!small&&!tall){
+    // Bancroft photo: continuous fascia and four small downlights.
     block(-3.275,.26,4.22,6.55,.52,1.13,"#aa3937")
+    block((L/2-6.55)/2,-.095,4.22,L/2+6.55,.2,1.13,"#aa3937")
+    for(const x of [-6.2,.06,pitch,L/2-.22]){
+     block(x,-.15,3.48,.155,.22,.165,ink)
+     block(x,-.21,3.39,.125,.11,.025,"#f6ddaa")
+    }
+    block(L/4,-.14,4.89,L/2,.8,.15,ink)
     block(-6.2,.26,1.76,.7,.52,3.85,"#aa3937")
     block(-2.925,7,-.1,5.85,14,.16,"#787675")
    }

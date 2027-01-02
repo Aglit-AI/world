@@ -235,6 +235,53 @@ export function observeBuild(){
   nextAt=performance.now()+1500;schedule();
 }
 
+// Dev-only, tab-local interruption evidence. No coordinates, account data,
+// network reports or save changes. Missing pagehide is not proof of OOM.
+function watchTouchExit(state,G){
+  const key='world.dev.touchExit.v1';
+  let lost=false,closing=false;
+  function record(){
+    try{
+      if(closing||document.hidden||(!lost&&G.mode!=='play')){
+        sessionStorage.removeItem(key);
+        return;
+      }
+      const memory=G.three?.renderer?.info?.memory;
+      sessionStorage.setItem(key,JSON.stringify({at:Date.now(),lost,
+        textures:memory?.textures, shapes:memory?.geometries}));
+    }catch{}
+  }
+  try{
+    const previous=JSON.parse(sessionStorage.getItem(key));
+    sessionStorage.removeItem(key);
+    const age=Date.now()-previous?.at;
+    if(age>=0&&age<60000&&!window.opener){
+      state.previousExit=previous.lost?'Graphics context lost':
+        document.wasDiscarded?'Tab discarded':'Play interrupted without page exit';
+      const badge=document.getElementById('dev-version');
+      if(badge){
+        const note=document.createElement('span');
+        const numbers=Number.isSafeInteger(previous.textures)&&Number.isSafeInteger(previous.shapes)
+          ? ' · '+previous.textures+' textures, '+previous.shapes+' shapes':'';
+        note.textContent=state.previousExit+' · Lighter cache'+numbers;
+        note.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;background:#122d35;color:white;border-radius:8px;font:12px system-ui;max-width:90vw;width:max-content;text-align:center;pointer-events:none';
+        // Append separately because the version badge replaces its own text.
+        note.style.zIndex='2147483000';
+        document.body.append(note);
+        setTimeout(()=>note.remove(),30000);
+      }
+    }
+  }catch{}
+  const canvas=document.getElementById('game-canvas');
+  canvas?.addEventListener('webglcontextlost',()=>{lost=true;record()});
+  canvas?.addEventListener('webglcontextrestored',()=>{lost=false;record()});
+  window.addEventListener('pagehide',()=>{closing=true;record()});
+  window.addEventListener('pageshow',()=>{closing=false;record()});
+  document.addEventListener('visibilitychange',record);
+  setInterval(record,5000);
+  record();
+}
+
 export function watch(state,G){
   const initial=new URL(import.meta.url).pathname.split('/')[2];
   if(!/^[a-f0-9]{10}$/.test(initial))return;
@@ -252,6 +299,7 @@ export function watch(state,G){
   // Keep ordinary touch notices passive. Explicit Dev controls still allow applying.
   const touch=globalThis.matchMedia?.('(any-pointer: coarse)').matches===true;
   if(touch){
+    if(state.sharedPreview&&window===window.top)watchTouchExit(state,G);
     Object.assign(bar.style,{bottom:'auto',top:'calc(env(safe-area-inset-top, 0px) + 26px)',left:'50%',transform:'translateX(-50%)',width:'max-content'});
     // The server's version label also becomes clickable on missing scenery.
     const version=document.getElementById('dev-version');
@@ -271,7 +319,11 @@ export function watch(state,G){
   badge.setAttribute('role','status');
   for(const type of ['pointerdown','mousedown','touchstart','click','keydown'])bar.addEventListener(type,e=>e.stopPropagation());
   document.body.append(bar);
-  const explicit=new URLSearchParams(location.search).get('hmr')==='1';
+  const hmr=new URLSearchParams(location.search).get('hmr');
+  const explicit=hmr==='1';
+  // Avoid keeping both versions of a streamed scene alive on a phone.
+  // The current build remains playable. A manual refresh gets the next one.
+  const pinned=hmr==='0'||(touch&&!explicit);
   const controls=()=>explicit||location.hash==='#dev';
   let last=initial,retried=false,pending=false,paused=false,applying=false,hideNotice;
   let shown,status='Live preview · '+initial;
@@ -358,6 +410,12 @@ export function watch(state,G){
         return;
       }
       if(last===v.id){if(controls()&&shown!==status)display();return}
+      if(pinned){
+        last=v.id;
+        queueUpdate('New build available');
+        info?.(last,'refresh when ready');
+        return;
+      }
       let files;
       try{files=await changes(last,v.id)}
       catch{

@@ -51,9 +51,9 @@ export function apply(data,frame,key,i,j){
     return Math.abs(b)<.16&&a>-.1&&a<e.w+.1&&(e.entry==null||Math.abs(a-e.entry)>.78)
    })
   }
-  function draw(b,{box,tri,ground}){
+  function draw(b,{box,tri,ground,glassSheet}){
    const Y=b.base, paint=east?"#eee4d2":"#e1e3df",roof=east?"#ab5940":"#424751"
-   const trim=east?"#f6edda":"#637979",glass="#364952"
+   const trim=east?"#f6edda":"#637979"
    function block(u,y,v,w,t,d,color,a=0){
     const [x,z]=at(u,v)
     if(w>0&&t>0)box(x,Y+y,z,w,t,d,yaw+a,color)
@@ -63,60 +63,78 @@ export function apply(data,frame,key,i,j){
     tri(pt(...a),pt(...b),pt(...c),color,true)
     if(d)tri(pt(...a),pt(...c),pt(...d),color,true)
    }
-   for(const e of walls){
-    const side=e.angle!==0
-    const slab=(a,y,w,t,d,col)=>block(e.x+(side?0:a),y,e.z-(side?a:0),w,t,d,col,e.angle)
-    if(e.entry==null){
-     slab(e.w/2,H/2-1,e.w,H+2,.17,paint)
-     for(let a=1.5;a<e.w-1;a+=3.35)for(const y of [H-1.48,H-4.42]){
-      slab(a,y,1.26,1.58,.21,trim)
-      slab(a,y,1.09,1.39,.23,glass)
-      slab(a,y,.05,1.4,.25,trim)
+   const grade=ground(...at(door,1))-Y
+   const base=grade+(east?1.04:.52),a=W*.2,bay=W*(east?.87:.82)
+   const garage=ground(...at(a,.3))-Y
+   // Floor levels and rear windows inferred. Leave both wings hollow.
+   const upper=east?5.1:3.56
+   for(const [l,r,depth] of [[0,M,east?L:16*unit],[M,W,east?L-2.4:L]]){
+    for(const level of [base,upper,H])
+     block((l+r)/2,level-.065,-depth/2,r-l,.13,depth,"#b9aa94")
+   }
+   // Jambs, masonry and glass all use the same opening limits.
+   function courses(x,z,width,angle,bottom,top,holes,siding=false){
+    const along=(u,y,d=0)=>[x+u*Math.cos(angle)+d*Math.sin(angle),y,z-u*Math.sin(angle)+d*Math.cos(angle)]
+    function slab(u,y,w,h,d,color,out=0){
+     const [X,,Z]=along(u,y,out)
+     block(X,y,Z,w,h,d,color,angle)
+    }
+    function fill(l,r,lo,hi){
+     if(r<=l||hi<=lo)return
+     slab((l+r)/2,(lo+hi)/2,r-l,hi-lo,.18,paint)
+     if(siding)for(let y=.25;y<hi-.012;y+=.25)if(y>lo+.012)
+      slab((l+r)/2,y,r-l,.022,.04,"#b6bcb9",.1)
+    }
+    let edge=0
+    for(const [u,w,lo,hi,arch=0,type="pane",lights=2] of holes){
+     const l=u-w/2,r=u+w/2,h=hi-lo
+     fill(edge,l,bottom,top)
+     fill(l,r,bottom,lo)
+     fill(l,r,hi,top)
+     edge=r
+     if(type==="passage")continue
+     if(arch)for(let k=0;k<24;k++){
+      const y=hi-arch+arch*Math.sqrt(1-((k-11.5)/12)**2)
+      fill(l+k*w/24,l+(k+1)*w/24,y,hi)
      }
+     if(type==="door"){
+      for(const pos of [l,r])slab(pos,(lo+hi-arch)/2,.09,h-arch,.58,trim,-.17)
+      slab(u,lo+h/2,w,h,.08,east?"#493d34":"#91432f",-.48)
+      slab(u+.54,lo+1,.1,.1,.1,"#cea768",-.41)
+      continue
+     }
+     glassSheet(pt(...along(l,lo,-.035)),pt(...along(r,lo,-.035)),h)
+     for(const pos of [l,r])slab(pos,(lo+hi-arch)/2,.075,h-arch,.215,trim)
+     slab(u,lo,w+.12,.09,.29,trim)
+     if(!arch)slab(u,hi,w+.08,.07,.21,trim)
+     for(let k=1;k<lights;k++){
+      const rise=h-arch+arch*Math.sqrt(1-(2*k/lights-1)**2)
+      slab(l+w*k/lights,lo+rise/2,.038,rise,.055,trim)
+     }
+     const rails=lights===6?[.25,.5,.75]:lights===3?[.36,.7]:[.44]
+     for(const fraction of rails)slab(u,lo+h*fraction,w,.035,.056,trim)
+    }
+    fill(edge,width,bottom,top)
+   }
+   for(const e of walls)if(e.entry==null){
+    for(const [lo,hi] of [[-2,upper],[upper,H]]){
+     const holes=[]
+     for(let u=1.5;u<e.w-1;u+=3.35)holes.push([u,1.12,hi-2.23,hi-.79])
+     courses(e.x,e.z,e.w,e.angle,lo,hi,holes)
     }
    }
-   // Build the street wall in strips around the actual openings.
-   function panel(l,r,low,high,z=0){
-    block((l+r)/2,(high+low)/2,z,r-l,high-low,.18,paint)
-    if(!east)for(let y=.25;y<high;y+=.25)if(y>low)block((l+r)/2,y,z+.1,r-l,.022,.04,"#b6bcb9")
+   // The western house has a three-light lower sash in the March 2025 view.
+   const lower=[[a,east?2:2.5,east?garage+2.32:base+.76,
+    Math.min(upper-.16,east?garage+4.52:base+2.42),east?.85:0,"pane",east?2:3],
+    [door,1.6,base,base+2.47,east?.74:0,"door"],
+    [bay,W*.22,base+.71,Math.min(upper-.16,base+2.36),0,"pane",east?6:4]]
+   const high=[W*.26,W*.73].map(x=>[x,1.42,H-1.96,H-.4,east?0:.22,"pane",4])
+   if(east){
+    lower.splice(1,0,[M,2.28,base,upper,0,"passage"])
+    high.splice(1,0,[M,2.28,upper,H,0,"passage"])
    }
-   function opening(x,w,bottom,top,arch,entry=false){
-    const l=x-w/2,r=x+w/2, spring=top-arch
-    panel(l,r,-2,bottom)
-    panel(l,r,top,H)
-    if(arch)for(let k=0;k<20;k++){
-     const height=spring+arch*Math.sqrt(1-((k-9.5)/10)**2)
-     panel(l+k*w/20,l+(k+1)*w/20,height,top)
-    }
-    for(const a of [l,r])block(a,(bottom+spring)/2,-.17,.09,spring-bottom,.58,trim)
-    if(entry){
-     block(x,(bottom+top)/2,-.48,w,top-bottom,.08,east?"#493d34":"#91432f")
-     block(x+.54,bottom+1,-.41,.1,.1,.1,"#cea768")
-    }else{
-     block(x,(bottom+top)/2,-.12,w,top-bottom,.05,glass)
-     for(let n=1;n<4;n++)block(l+w*n/4,(bottom+top)/2,-.06,.04,top-bottom,.05,trim)
-     block(x,bottom+.67,-.05,w,.045,.05,trim)
-     block(x,bottom,.04,w+.18,.1,.32,trim)
-    }
-   }
-   const base=ground(...at(door,1))-Y+(east?1.04:.52)
-   const a=W*.2,bay=W*(east?.87:.82)
-   const slots=[[a,east?2:2.5,east?ground(...at(a,.3))-Y+2.32:base+.76,east?ground(...at(a,.3))-Y+4.52:base+2.42,east?.85:0],
-    [door,1.6,base,base+2.47,east?.74:0,true],[bay,W*.22,base+.71,base+2.36,0]]
-   let edge=0
-   for(const args of slots){
-    const [x,w]=args
-    panel(edge,x-w/2,-2,H)
-    opening(...args)
-    edge=x+w/2
-   }
-   panel(edge,W,-2,H)
-   for(const x of [W*.26,W*.73]){
-    block(x,H-1.18,.13,1.58,1.72,.18,trim)
-    block(x,H-1.18,.24,1.39,1.55,.06,glass)
-    for(const k of [-.34,0,.34])block(x+k,H-1.18,.29,.045,1.55,.05,trim)
-    block(x,H-1.18,.29,1.42,.06,.05,trim)
-   }
+   courses(0,0,W,0,-2,upper,lower,!east)
+   courses(0,0,W,0,upper,H,high,!east)
    function gable(l,r,front,back,rise){
     const m=(l+r)/2
     for(const z of [front,back])face([l,H,z],[r,H,z],[m,H+rise,z],null,paint)
@@ -132,11 +150,14 @@ export function apply(data,frame,key,i,j){
     for(let k=0;k<16;k++){
      const t=(k+.5)*Math.PI/16
      const x=M+1.25*Math.cos(t),z=1.25*Math.sin(t)
-     block(x,H/2-.6,z,.27,H+1.2,.16,paint,t-Math.PI/2)
+     if(k!==7&&k!==8)block(x,H/2-.6,z,.27,H+1.2,.16,paint,t-Math.PI/2)
      block(x,H,z,.3,.21,.55,roof,t-Math.PI/2)
      face([M,H+.55,0],...[k,k+1].map(n=>[M+1.46*Math.cos(n*Math.PI/16),H,1.46*Math.sin(n*Math.PI/16)]),null,roof)
     }
-    for(const y of [H-1.24,H-4.45])block(M,y,1.36,.42,1.08,.1,glass)
+    const half=1.25*Math.sin(Math.PI/16)
+    for(const [lo,hi,y] of [[-1.2,upper,H-4.45],[upper,H,H-1.24]])
+     courses(M-half,1.225,2*half,0,lo,hi,[[half,.38,y-.54,y+.54,0,"pane",1]])
+    for(const y of [base,upper,H])block(M,y-.065,.56,2.28,.13,1.12,"#b9aa94")
    }else{
     gable(M,W,0,-L,2.1)
     gable(0,M,0,-16*unit,1.17)

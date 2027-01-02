@@ -44,19 +44,27 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,T,ground}=kit,top=b.eave,base=b.base;
-   const cap=ring.map(([x,z])=>[x,top,z]);
-   for(const [a,c,d] of T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[]))
-    tri(cap[a],cap[d],cap[c],east?'#bdbbb8':'#eee9da');
+   const {tri,T,ground,glassSheet}=kit,top=b.eave,base=b.base;
+   const pitch=(top-base)/floors;
+   const faces=T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[]);
+   const at=(i,y)=>[ring[i][0],y,ring[i][1]];
+   for(const [a,c,d] of faces){
+    tri(at(a,top),at(d,top),at(c,top),east?'#bdbbb8':'#eee9da');
+    for(let f=0;f<floors;f++){
+     const y=base+pitch*f,ceiling=y+pitch-.1;
+     tri(at(a,y),at(d,y),at(c,y),'#aa947c');
+     tri(at(a,ceiling),at(c,ceiling),at(d,ceiling),'#e4ddcf');
+    }
+   }
    walls.forEach(({x,z,l,dx,dz},k)=>{
     const {p,band:B}=surface(x,z,dx,dz,kit);
     const level=(u,d=0)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
     const foot=Math.min(base,level(0),level(l))-.55;
-    const panel=(a,c,y)=>B((a+c)/2,(top+y)/2,-.13,c-a,top-y,.26,wall);
-    const g=level(door),head=g+2.65;
-    if(k)panel(0,l,foot);
-    else{
-     panel(0,door-1.15,foot);panel(door+1.15,l,foot);panel(door-1.15,door+1.15,head);
+    const panel=(a,c,y,t)=>{
+     if(c>a&&t>y)B((a+c)/2,(t+y)/2,-.13,c-a,t-y,.26,wall);
+    };
+    if(!k){
+     const g=level(door),head=g+2.65;
      for(const sign of [-1,1]){
       B(door+sign*1.12,g+1.32,-.48,.13,2.7,1,trim);
       B(door+sign*1.02,g+1.3,-.95,.09,2.6,.1,iron);
@@ -68,18 +76,33 @@ export function apply(data,frame,key,i,j){
     B(l/2,top+.32,-.08,l+.08,.09,.39,trim);
     B(l/2,top-.54,.06,l,.24,.36,trim);
     const bays=k?Math.floor(l/3.15):3;
-    for(let i=0;i<bays;i++){
-     const u=l*(i+.5)/bays;
-     for(let f=0;f<floors;f++){
-      if(!k&&!f&&Math.abs(u-door)<2.15)continue;
-      const y=base+(f+.51)*height/floors,w=Math.min(1.68,l/bays*.56),h=east?1.7:2.7;
-      const bay=!k&&east&&i===1&&f>0?.43:0;
-      B(u,y,bay/2+.04,w+.25,h+.27,bay+.13,trim);
-      B(u,y,bay+.12,w,h,.055,f%2?'#45575a':'#35444a');
-      B(u,y,bay+.17,.07,h,.07,trim);
-      B(u,y+h*.22,bay+.17,w,.08,.07,trim);
-      B(u,y-h/2-.11,bay+.12,w+.37,.13,.32,trim);
+    for(let f=0;f<floors;f++){
+     const floor=base+pitch*f,low=f?floor:foot,high=floor+pitch;
+     const cuts=[];
+     if(!k&&!f)cuts.push({a:door-1.15,c:door+1.15,sill:low,lintel:level(door)+2.65,entry:true});
+     for(let i=0;i<bays;i++){
+      const u=l*(i+.5)/bays,w=Math.min(1.68,l/bays*.56),h=east?1.7:2.7;
+      if(!k&&!f&&Math.abs(u-door)<Math.max(2.15,1.35+w/2))continue;
+      const sill=floor+.51*pitch-h/2;
+      cuts.push({a:u-w/2,c:u+w/2,sill,lintel:sill+h,bay:!k&&east&&i===1&&f>0});
      }
+     let start=0;
+     for(const {a,c,sill,lintel,entry,bay} of cuts.sort((m,n)=>m.a-n.a)){
+      panel(start,a,low,high);
+      panel(a,c,low,sill);
+      panel(a,c,lintel,high);
+      start=c;
+      if(entry)continue;
+      const u=(a+c)/2,y=(sill+lintel)/2,w=c-a,h=lintel-sill;
+      const depth=bay?.56:.25,center=depth/2-.18;
+      for(const jamb of [a,c])B(jamb,y,center,.09,h,depth,trim);
+      for(const rail of [sill,lintel])B(u,rail,center,w+.14,.09,depth,trim);
+      B(u,sill-.09,center+.04,w+.28,.1,depth+.1,trim);
+      glassSheet(p(a,sill,-.105),p(c,sill,-.105),h);
+      B(u,y,-.065,.055,h,.065,trim);
+      B(u,y+h*.22,-.065,w,.065,.065,trim);
+     }
+     panel(start,l,low,high);
     }
     if(k)return;
     for(let u=.12;u<L;u+=.24){
@@ -95,20 +118,46 @@ export function apply(data,frame,key,i,j){
      const d=(n+.5)*fence/12,y=level(door,d);
      B(door,y-.035,d,2.2,.11,fence/12,'#b7aa96');
     }
+    // March 2025: capped masonry at the west gate and a bare street tree.
+    if(!east){
+     for(const side of [-1,1]){
+      const u=door+side*1.35,g=level(u,fence);
+      B(u,g+.91,fence,.41,1.91,.44,wall);
+      B(u,g+1.89,fence,.53,.12,.56,trim);
+      B(u,g+1.77,fence,.46,.08,.49,'#b69979');
+      const end=side<0?0:L;
+      B((end+u)/2,g+1.12,fence,Math.abs(end-u),.09,.36,trim);
+     }
+    }
     for(const t of trees){
-     const u=t*L,d=fence-.8,y=level(u,d);
-     B(u,y+1.72,d,.28,3.65,.29,'#685039');
-     for(let n=0;n<14;n++){
-      const a=n*2.4,r=1.42*(1-n/20),v=u+r*Math.cos(a),z=d+r*Math.sin(a),h=y+2.6+n*.29;
-      const tip=p(v,h,z),root=p(u,y+1.8+n*.1,d);
-      tri(root,tip,p(u+.15,y+1.6+n*.1,d),'#624c33');
-      tri(tip,root,p(u-.13,y+1.7+n*.1,d),'#654c35');
-      const size=!east&&t<.2?.38:1.16;
-      const edge=q=>p(v+size*Math.cos(q),h,z+size*Math.sin(q));
-      for(let j=0;j<8;j++){
-       const a=edge(j*Math.PI/4),b=edge((j+1)*Math.PI/4);
-       tri(a,b,p(v,h+size,z),n%2?'#65743d':'#778046');
-       tri(b,a,p(v,h-size*.82,z),'#455633');
+     const u=t*L,d=fence-.8,y=level(u,d),bare=!east&&t<.2;
+     const wood='#77604a';
+     function branch(a,b,r){
+      for(let i=0;i<5;i++){
+       const point=(v,k,w)=>p(v[0]+w*Math.cos(k*1.256637),v[1],v[2]+w*Math.sin(k*1.256637));
+       const A=point(a,i,r),C=point(a,i+1,r),D=point(b,i+1,r*.48),E=point(b,i,r*.48);
+       tri(A,E,C,wood);tri(C,E,D,wood);
+      }
+     }
+     branch([u,y-.18,d],[u+.08,y+3.95,d],bare?.23:.17);
+     for(let n=0;n<16;n++){
+      const a=n*2.4,r=(bare?2.18:1.48)*(1-n/23);
+      const v=u+r*Math.cos(a),z=d+r*Math.sin(a),h=y+(bare?4.35:3.2)+n*(bare?.32:.21);
+      const fork=[u+(v-u)*.55,h-1.2,d+(z-d)*.55],tip=[v,h,z];
+      branch([u+.04,y+1.85+n*.115,d],fork,.092);
+      branch(fork,tip,.053);
+      if(bare){
+       for(const j of [-1,1])branch(tip,[v+.73*Math.cos(a+j),h+1.12,z+.73*Math.sin(a+j)],.026);
+       continue;
+      }
+      const size=1.26+.15*Math.sin(n*3.9);
+      const edge=(q,k)=>p(v+k*size*Math.cos(q),h+(1-k)*size,z+k*size*Math.sin(q));
+      for(let j=0;j<9;j++){
+       const q=j*2*Math.PI/9,b=q+2*Math.PI/9;
+       const A=edge(q,1),C=edge(b,1),D=edge(q,.65),E=edge(b,.65);
+       tri(A,D,C,n%2?'#68773b':'#546938');tri(C,D,E,'#637438');
+       tri(D,p(v,h+size*.84,z),E,n%3?'#798449':'#8d904c');
+       tri(A,C,p(v,h-size*.81,z),'#435431');
       }
      }
     }

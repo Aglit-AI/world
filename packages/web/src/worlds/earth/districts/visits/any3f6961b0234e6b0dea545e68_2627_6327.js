@@ -94,6 +94,9 @@ export function apply(data,frame,key,i,j){
       for(let x=end;x<end+1.95;x+=.5)
         quad(walk(x,door-1),walk(x,door+1),walk(x+.5,door+1),walk(x+.5,door-1),'#c5bdb0',true)
       if(apt){
+        // Recess beyond the return landing, clear of the ground-floor passage.
+        B(E-3.91,N+3,7.07,.14,2.86,9.2,'#414954')
+        for(const side of [-1,1])B(E-2,N+3+side*1.29,7.07,3.8,.12,9.2,'#59616a')
         // Two return flights between galleries, with a half landing behind the stair screen.
         for(const level of [2.36,5.42]){
           B(E-3.25,N+3,level+1.53,1.06,2.14,.13,iron)
@@ -138,8 +141,18 @@ export function apply(data,frame,key,i,j){
         B(x,z,g+.015,2.8,len,.045,'#849553')
         for(let t=-len/2+.35;t<len/2;t+=.69){
           const y=surface(x,z+t)
-          B(x-.55,z+t,y+.29,.99,.73,.58,'#506933')
-          B(x-.55,z+t,y+.62,.8,.65,.17,'#738842')
+          const u=x-.55+.09*Math.sin(7*t),v=z+t,h=.76+.15*Math.cos(5*t)
+          const leaf=(i,r,a)=>P(u+r*Math.cos(i),v+.86*r*Math.sin(i),y+a)
+          for(let k=0;k<7;k++){
+            const a=k*2*Math.PI/7,b=(k+1)*2*Math.PI/7
+            const l=leaf(a,.59,h*.53),r=leaf(b,.59,h*.53)
+            quad(leaf(a,.34,-.07),leaf(b,.34,-.07),r,l,'#415b34',true)
+            tri(l,r,P(u+.09,v,y+h),['#648041','#758e48','#536f38'][k%3],true)
+          }
+          if(!apt&&Math.cos(4*t)>.1){
+            B(u+.35,v,y+h*.8,.11,.13,.1,'#c87972')
+            B(u+.27,v+.15,y+h*.85,.09,.09,.08,'#e3a585')
+          }
         }
       }
     }

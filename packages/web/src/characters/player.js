@@ -2581,8 +2581,12 @@ function stepGround(dt, act) {
   if (S.landLockT > 0) maxSp *= 0.2;
   if (S.rollT > 0) maxSp = Math.max(maxSp, Math.hypot(v.x, v.z));                // a roll carries its speed through
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/mechanics/move/feel.js
-  if (!skiing) steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
-  if (!skiing && wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
+  // Reduce the delay at stick onset and release on foot. Keep the same
+  // speed, sprint, rolling, mount, collision and landing rules.
+  const responsive=G.intent.device==='touch'&&G.sys.real&&!P.ride&&!P.deck&&!P.shape&&!sprint&&S.rollT<=0&&S.landLockT<=0;
+  const response=responsive ? (wishMag<=.01?1.35:dot0<.5?1.28:1.18) : 1;
+  if (!skiing) steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt * response);
+  if (!skiing && wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (responsive ? 1.25 : 1) * (P.shape ? P.shape.turn : 1), dt);
   let gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));
   const line=G.sys.real?.balance;
   if(line?.riding)gh=Math.max(gh,line.touch(P,p.x,p.z,p.y,G.time.playSec,true));   // carry/: crate tops (TEAMS.md)
@@ -3856,9 +3860,14 @@ export function updateCamera(dt) {
   const root = S.active?.root.position;
   const nearBody = root && Math.hypot(cx-root.x, cz-root.z,
     cy-clamp(cy,root.y,root.y+(P.ride?.h||0)+S.active.height));
-  const margin = CAM.insideActor ? 0.19 : 0;
+  // A wall can stop the boom at 0.6 m even when the lens is clear.
+  // Hide only on actual body proximity during ordinary on-foot play.
+  const onFoot = G.sys.real && mode==='play' && !P.ride && !P.seat && !P.deck &&
+    !P.shape && !shot && !artFrame && !P.lockOn && !G.combat.inCombat &&
+    !G.sys.travelCamera && !court && !f && (S.base==='ground'||S.base==='air');
+  const margin = CAM.insideActor ? (onFoot ? .07 : .19) : 0;
   CAM.insideActor = !!(root && !shot && !artFrame && !P.ride?.space &&
-    (nearBody < 0.5 + margin || CAM.dist < 0.68 + margin ||
+    (nearBody < (onFoot ? .36 : .5) + margin || (!onFoot && CAM.dist < 0.68 + margin) ||
       (rider && nearBody < 1.18 + margin)));
   if (S.active) S.active.root.visible = !P.ride?.car && !CAM.insideActor;
   if (rider && CAM.insideActor) {
@@ -3873,6 +3882,13 @@ export function updateCamera(dt) {
       !S.launched && !exiting && !S.tumble && !S.stunned && !S.dead && CAM.dlg < .003 &&
       Number.isFinite(S.active.height) && S.active.height >= .5 && S.active.height <= 3 &&
       Number.isFinite(camera.aspect) && camera.aspect > 0 && cp > .38 && (S.base === 'ground' || S.base === 'air')) {
+    // Recenter the aim on the rendered body when lateral follow lag
+    // would push it off a narrow screen. Never move the resolved lens.
+    if(onFoot && root){
+      const follow=smoothstep(0,.52,squeeze);
+      lx=lerp(lx,root.x,follow);
+      lz=lerp(lz,root.z,follow);
+    }
     const range = Math.hypot(lx - cx, lz - cz);
     // Use projected depth and the rendered feet, including step smoothing
     // and vertical lag while climbing stairs. Preserve steep orbits.

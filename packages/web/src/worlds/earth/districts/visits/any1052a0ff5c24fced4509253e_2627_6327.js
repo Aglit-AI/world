@@ -44,20 +44,26 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,T,ground}=kit,top=b.eave,base=b.base;
-   const cap=ring.map(([x,z])=>[x,top,z]);
-   for(const [a,c,d] of T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[]))
-    tri(cap[a],cap[d],cap[c],east?'#c4c6c5':'#ddd9cf');
+   const {tri,T,ground,glassSheet}=kit,top=b.eave,base=b.base;
+   // Horizontal slabs only. Keep every storey open for future interiors.
+   const faces=T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[]);
+   for(let f=0;f<=floors;f++){
+    const y=f===floors?top:base+f*height/floors;
+    const upper=ring.map(([x,z])=>[x,y,z]),lower=ring.map(([x,z])=>[x,y-.14,z]);
+    for(const [a,c,d] of faces){
+     tri(upper[a],upper[d],upper[c],f===floors?(east?'#c4c6c5':'#ddd9cf'):'#a58d75');
+     tri(lower[a],lower[c],lower[d],'#e5dfd3');
+    }
+   }
    walls.forEach(({x,z,l,dx,dz},k)=>{
     const {p,band:B}=surface(x,z,dx,dz,kit);
     const level=(u,d=0)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
     const panel=(a,c,y,t)=>B((a+c)/2,(y+t)/2,-.135,c-a,t-y,.27,wall);
     const foot=Math.min(base,level(0),level(l))-.5;
     const head=k?base+2.48:level(door)+2.48;
-    if(k)panel(0,l,foot,top);
-    else{
-     panel(0,door-1.18,foot,top);panel(door+1.18,l,foot,top);
-     panel(door-1.18,door+1.18,head,top);
+    const cuts=[];
+    if(!k){
+     cuts.push([door-1.18,door+1.18,foot,head]);
      for(const s of [-1,1]){
       B(door+s*1.16,head-1.28,-.58,.13,2.65,1.16,trim);
       B(door+s*1.04,head-1.22,-1.11,.09,2.44,.1,metal);
@@ -68,23 +74,37 @@ export function apply(data,frame,key,i,j){
     B(l/2,top+.14,0,l+.07,.31,.26,wall);
     B(l/2,top+.34,0,l+.16,.12,.44,trim);
     if(!mid)B(l/2,top-.09,.08,l,.18,.39,'#793f36');
-    function pane(u,y,w,h,d=0){
-     B(u,y,d,w,h,.13,trim);
-     B(u,y,d+.076,w-.13,h-.14,.04,'#43505a');
-     B(u,y,d+.108,.055,h,.055,trim);
-     B(u,y-h*.5,d+.055,w+.13,.085,.25,trim);
+    function pane(u,y,w,h){
+     const a=u-w/2,c=u+w/2,s=y-h/2,t=y+h/2;
+     cuts.push([a,c,s,t]);
+     for(const edge of [a+.035,c-.035])B(edge,y,-.09,.07,h,.13,trim);
+     B(u,t-.035,-.09,w,.07,.13,trim);
+     B(u,s+.035,-.075,w,.07,.22,trim);
+     B(u,y,-.095,.043,h-.14,.07,trim);
+     glassSheet(p(a+.07,s+.07,-.115),p(c-.07,s+.07,-.115),h-.14);
     }
     if(!k&&mid){
      for(let f=1;f<4;f++){
       const y=base+(f+.5)*height/4;
-      B(l*.3,y,.04,l*.59,1.48,.14,trim);
-      for(let n=0;n<3;n++)B(l*(.109+.192*n),y,.125,l*.184,1.31,.055,n===2?'#4a5050':wall);
-      B(l*.49,y,.17,.065,1.32,.06,trim);
+      // Two opaque stucco panels and one clear slider in the street photograph.
+      for(const side of [-1,1])B(l*.3,y+side*.705,.04,l*.59,.07,.11,trim);
+      for(const v of [.008,.202,.396])B(l*v,y,.04,.065,1.41,.11,trim);
+      pane(l*.496,y,l*.192,1.48);
      }
      const g=level(l*.23);
      B(l*.23,g+1.16,.04,l*.37,2.32,.18,'#332526');
      for(let n=0;n<=22;n++)B(l*(.05+n*.0164),g+1.14,.16,.044,2.25,.055,'#914f43');
      for(const y of [.14,2.14])B(l*.23,g+y,.16,l*.37,.08,.08,'#a45a49');
+     // Channing Way, May 2025: rising garage brace and scored concrete apron.
+     const brace=(a,b,c,d,color)=>{tri(a,b,c,color);tri(a,c,d,color)};
+     brace(p(l*.41,g+.16,.21),p(l*.05,g+2.04,.21),
+           p(l*.05,g+2.16,.21),p(l*.41,g+.28,.21),'#bd7760');
+     const paving=(u,d)=>p(u,level(u,d)+.052,d);
+     for(let i=0;i<6;i++)for(let j=0;j<3;j++){
+      const a=i*l/6+.008,c=(i+1)*l/6-.008,d=j*1.35,e=d+1.336;
+      brace(paving(a,d),paving(c,d),paving(c,e),paving(a,e),
+            (i+j)%2?'#b3ada4':'#b8b2aa');
+     }
      const u=l*.887;
      B(u,top+.79,-1.3,2.34,1.58,2.6,wall);
      for(const s of [-1,1])B(u+s*1.08,base+height/2,.19,.28,height,.54,wall);
@@ -97,7 +117,7 @@ export function apply(data,frame,key,i,j){
       B(u,y+1.08,.78,1.94,.05,.05,metal);
      }
     }else if(l>3){
-     const bays=Math.max(1,Math.floor(l/3.3));
+     const bays=east&&!k?3:Math.max(1,Math.floor(l/3.3));
      for(let f=mid?1:0;f<floors;f++)for(let n=0;n<bays;n++){
       const u=(n+.5)*l/bays,y=base+(f+.54)*height/floors;
       if(!k&&!f&&Math.abs(u-door)<2.12)continue;
@@ -108,6 +128,17 @@ export function apply(data,frame,key,i,j){
        for(const s of [-1,1])B(u+s*1.03,y-.4,.43,.12,.83,.86,wall);
       }
      }
+    }
+    // Sweep across the wall, omitting both faces at windows and the entry.
+    const edges=[...new Set([0,l,...cuts.flatMap(([a,c])=>[a,c])])].sort((a,b)=>a-b);
+    for(let j=1;j<edges.length;j++){
+     const a=edges[j-1],c=edges[j];
+     let low=foot;
+     for(const [,,s,t] of cuts.filter(([x,z])=>x<c&&z>a).sort((m,n)=>m[2]-n[2])){
+      if(s>low)panel(a,c,low,s);
+      low=Math.max(low,t);
+     }
+     if(low<top)panel(a,c,low,top);
     }
     if(k)return;
     if(east)for(const u of [.35,l*.36,l*.64,l-.35])B(u,base+height/2,.16,.48,height,.43,trim);

@@ -61,8 +61,8 @@ export function apply(data,frame,key,i,j){
         return Math.abs(d)<.19
       })
     }
-    function draw(b,{box,tri,ground,parent}){
-      const y=ground(...entry.at(door)),metal='#253c46',glass='#466b7c'
+    function draw(b,{box,tri,glassSheet,ground,parent}){
+      const y=ground(...entry.at(door)),metal='#253c46'
       const wall=clinic?'#cf9472':'#e1d4bf'
       function block(e,t,d,a,h,w,depth,col){
         const [x,z]=e.at(t,d)
@@ -71,44 +71,61 @@ export function apply(data,frame,key,i,j){
       for(const [k,e] of edges.entries()){
         const {L,at}=e
         const part=(...args)=>block(e,...args)
+        // Each clear sheet sits behind the outer edge of the jamb.
+        function light(t,width,sill,head){
+          const rail=.055,depth=-.045
+          const end=side=>{
+            const [x,z]=at(t+side*(width/2-rail),depth)
+            return [x,y+sill+rail,z]
+          }
+          glassSheet(end(-1),end(1),head-sill-2*rail)
+          for(const sign of [-1,1])
+            part(t+sign*(width-rail)/2,0,sill,head-sill,rail,.15,metal)
+          for(const h of [sill,head-rail])
+            part(t,0,h,rail,width,.15,metal)
+          const panes=Math.max(2,Math.round(width/1.16))
+          for(let p=1;p<panes;p++)
+            part(t+width*(p/panes-.5),0,sill,head-sill,.043,.12,metal)
+          part(t,0,sill+(head-sill)*.68,.042,width,.12,metal)
+          part(t,.085,sill-.055,.055,width+.04,.27,metal)
+        }
+        function bay(t,w,base,overDoor){
+          let bottom=base
+          for(let f=0;f<(clinic?3:1);f++){
+            const sill=f?4.03*f+.12:overDoor?2.91:clinic?1.12:.82
+            const head=f?sill+3.61:overDoor?3.86:sill+1.83
+            const width=w*(f||overDoor?.969:clinic?.66:.80)
+            const jamb=(w-width)/2
+            const deep=clinic&&!f&&!overDoor
+            const d=deep?.09:0,thick=deep?.46:.28
+            part(t,d,bottom,sill-bottom,w,thick,wall)
+            for(const side of [-1,1])
+              part(t+side*(width+jamb)/2,d,sill,head-sill,jamb,thick,f?metal:wall)
+            light(t,width,sill,head)
+            bottom=head
+          }
+          part(t,0,bottom,H-bottom,w,.28,wall)
+        }
         const segments=e===entry?[[0,door-gap],[door+gap,L]]:[[0,L]]
         for(const [a,b] of segments){
           const count=Math.max(1,Math.round((b-a)/(clinic?3.4:1.65))),w=(b-a)/count
           for(let m=0;m<count;m++){
             const t=a+(m+.5)*w
             const base=Math.min(0,ground(...at(t-w/2))-y,ground(...at(t+w/2))-y)-.38
-            part(t,0,base,H-base,w+.012,.26,wall)
-            if(w<1.2)continue
-            // Full-height stucco returns at the Bancroft and Durant corners.
-            if(clinic&&((k===2&&m===0)||(k===4&&m===count-1)||
-              (k===5&&m===0)||(k===1&&m===count-1)))continue
-            for(let f=0;f<(clinic?3:1);f++){
-              const upper=f>0,r=upper?4.03*f+.12:clinic?1.12:.82
-              const width=w*(upper?.99:clinic?.66:.8),height=upper?3.61:1.83
-              if(clinic&&!upper){
-                // Project the jambs and lintel past the inset glazing.
-                const jamb=(w-width)/2
-                for(const sign of [-1,1])
-                  part(t+sign*(width+jamb)/2,.21,base,4.04-base,jamb,.28,wall)
-                part(t,.21,base,r-base,width,.28,wall)
-                part(t,.21,r+height,4.04-r-height,width,.28,wall)
-              }
-              part(t,.15,r,height,width,.11,metal)
-              part(t,.215,r+.09,height-.18,width-.16,.035,glass)
-              part(t,.25,r+.62*height,.075,width,.065,metal)
-              part(t,.25,r,height,.068,.075,metal)
-              part(t,.19,r-.085,.09,width+.09,.32,clinic?metal:'#af9984')
-            }
+            const pier=clinic&&((k===2&&m===0)||(k===4&&m===count-1)||
+              (k===5&&m===0)||(k===1&&m===count-1))
+            if(w<1.2||pier)part(t,0,base,H-base,w,.28,wall)
+            else bay(t,w,base,false)
           }
         }
         if(e===entry){
-          part(door,0,2.85,H-2.85,2*gap,.26,clinic?glass:wall)
+          if(clinic)bay(door,2*gap,2.85,true)
+          else part(door,0,2.85,H-2.85,2*gap,.28,wall)
           for(const side of [-1,1]){
             part(door+side*gap,-.42,0,2.85,.15,1,metal)
             part(door+side*(gap-.08),-.88,0,2.85,.12,.14,metal)
           }
           part(door,-.36,2.78,.12,2*gap,1.22,metal)
-          if(clinic)for(const r of [4,8])part(door,.16,r,.28,2*gap,.15,metal)
         }
         part(L/2,0,H-.15,.2,L+.48,clinic?1.9:.85,clinic?metal:'#85513f')
         if(clinic){
@@ -120,6 +137,17 @@ export function apply(data,frame,key,i,j){
       function face(a,b,c,color){
         if((b[0]-a[0])*(c[2]-a[2])>(c[0]-a[0])*(b[2]-a[2]))tri(a,c,b,color)
         else tri(a,b,c,color)
+      }
+      // Separate slab faces keep the future plan empty and the ceilings opaque.
+      const footprint=clinic?[[0,1,6],[0,6,7],[2,3,4],[2,4,5]]:[[0,1,2],[0,2,3]]
+      for(const [a,b,c] of footprint){
+        for(const h of clinic?[0,4.03,8.06]:[0])
+          face(top(ring[a],h),top(ring[b],h),top(ring[c],h),'#b6a999')
+        for(const h of clinic?[3.91,7.94,H-.12]:[H-.12]){
+          const p=top(ring[a],h),q=top(ring[b],h),r=top(ring[c],h)
+          if((q[0]-p[0])*(r[2]-p[2])>(r[0]-p[0])*(q[2]-p[2]))tri(p,q,r,'#e1dbcf')
+          else tri(p,r,q,'#e1dbcf')
+        }
       }
       if(!clinic){
         const crown=top(edges[3].at(edges[3].L/2,-edges[0].L/2),H+1.85)

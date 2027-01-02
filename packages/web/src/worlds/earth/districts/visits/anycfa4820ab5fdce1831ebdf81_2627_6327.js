@@ -45,22 +45,46 @@ export function apply(data,frame,key,i,j){
   function draw(b,kit){
    const {tri,ground}=kit,base=b.base,top=b.eave;
    const wall=['#d4b492','#e4daca','#e4e7e6'][index],trim=tall?'#ac8969':'#f4f1e9';
-   const metal='#495153',glass='#354e58';
+   const metal='#495153';
    const roof=ring.map(([x,z])=>[x,top,z]);
    const faces=[[[7,0,1],[7,1,2],[7,2,3],[3,4,5],[3,5,6],[7,3,6]],[[3,0,1],[3,1,2]],[[11,0,1],[1,2,3],[1,3,4],[11,1,4],[11,4,5],[11,5,6],[11,6,7],[11,7,8],[11,8,9],[11,9,10]]][index];
-   for(const [a,c,d] of faces)tri(roof[a],roof[d],roof[c],'#deddd6');
+   for(const [a,c,d] of faces){
+    tri(roof[a],roof[d],roof[c],'#deddd6');
+    tri(roof[a],roof[c],roof[d],'#ccc6bc');
+   }
    sides.forEach(({x,z,dx,dz,l},k)=>{
     const {band:B,p}=surface(x,z,dx,dz,kit);
     const g=(u,d)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
     const panel=(a,c,y,t,color=wall)=>{if(c>a&&t>y)B((a+c)/2,(t+y)/2,-.1,c-a,t-y,.2,color)};
     const foot=Math.min(base,g(0,0),g(l,0))-.35;
-    const sill=(u,y,w)=>B(u,y,.075,w+.16,.09,.21,trim);
+    const holes=[];
+    function buildWall(){
+     const cuts=[...new Set([0,l,...holes.flatMap(h=>h.slice(0,2))])].sort((a,b)=>a-b);
+     for(let i=1;i<cuts.length;i++){
+      const a=cuts[i-1],c=cuts[i];
+      let y=foot;
+      for(const [,,low,high] of holes.filter(([left,right])=>left<c&&right>a).sort((a,b)=>a[2]-b[2])){
+       panel(a,c,y,low);
+       y=Math.max(y,high);
+      }
+      panel(a,c,y,top);
+     }
+    }
     function windowAt(u,y,w,H,pair=false){
-     B(u,y,.028,w+.13,H+.14,.09,trim);
-     B(u,y,.083,w,H,.04,glass);
-     B(u,y+.11*H,.11,w,.045,.045,trim);
-     if(pair)B(u,y,.115,.095,H,.055,trim);
-     sill(u,y-H/2-.08,w);
+     const a=u-w/2,c=u+w/2,low=y-H/2,high=y+H/2;
+     holes.push([a,c,low,high]);
+     kit.glassSheet(p(a,low,-.1),p(c,low,-.1),H);
+     const frameColor=station?metal:trim;
+     for(const x of [a,c])B(x,y,-.055,.075,H,.16,frameColor);
+     for(const h of [low,high])B(u,h,-.055,w+.08,.075,.16,frameColor);
+     if(pair)B(u,y,-.05,.085,H,.13,frameColor);
+     if(!station){
+      const split=y+H*.16;
+      B(u,split,-.055,w,.045,.105,trim);
+      if(!tall)for(const offset of pair?[-.25,.25]:[0])
+       B(u+w*offset,(split+high)/2,-.055,.033,high-split,.1,trim);
+      B(u,low-.045,.04,w+.16,.09,.23,trim);
+     }
     }
     B(l/2,top+.12,-.08,l+.08,.26,.21,wall);
     B(l/2,top+.27,-.08,l+.14,.06,.3,trim);
@@ -68,9 +92,7 @@ export function apply(data,frame,key,i,j){
      const span=l/4;
      for(let n=0;n<4;n++){
       const u=(n+.5)*span,H=n?4.85:3.55,w=span-.54;
-      panel(u-span/2,u-w/2,foot,top);
-      panel(u+w/2,u+span/2,foot,top);
-      panel(u-w/2,u+w/2,base+H,top);
+      holes.push([u-w/2,u+w/2,foot,base+H]);
       B(u,(base+H+foot)/2,-.24,w,base+H-foot,.09,'#878a83');
       for(let v=.18;v<H;v+=.2)B(u,base+v,-.18,w,.022,.035,'#717773');
       if(n)windowAt(u,base+6.1,w,1.27,true);
@@ -91,17 +113,16 @@ export function apply(data,frame,key,i,j){
      }
      for(let a=0;a<3;a++)for(let m=0;m<6;m++)
       B((a+.55)*span,top+.08,-3-m*3.85,1.02,.19,1.49,'#87949a');
-     return;
+     return buildWall();
     }
     if(k===door){
      const y=g(entry,.05),head=y+2.45;
-     panel(0,entry-.82,foot,top);panel(entry+.82,l,foot,top);
-     panel(entry-.82,entry+.82,head,top);
+     holes.push([entry-.82,entry+.82,foot,head]);
      for(const s of [-1,1])B(entry+s*.77,y+1.22,-.34,.11,2.45,.7,metal);
      B(entry,head+.05,.1,2.04,.13,1.44,trim);
      B(entry,y-.035,-.22,1.55,.075,1.12,'#a69e90');
      B(entry-.65,y+1.13,-.68,.09,2.26,1.22,'#73543d');
-    }else panel(0,l,foot,top);
+    }
     if(station&&k===9){
      windowAt(l*.5,base+2.32,l*.67,1.65,true);
      for(const f of [.21,.79])windowAt(l*f,base+6.5,l*.22,.7);
@@ -124,6 +145,7 @@ export function apply(data,frame,key,i,j){
     }else if(k===0||k===6||k===5){
      for(let u=2;u<l-1;u+=3.9)windowAt(u,base+5.91,1.68,.89,true);
     }
+    buildWall();
     if(tall&&k===2){
      for(let a=.07;a<l;a+=.15)B(a,g(a,1.2)+.93,1.2,.14,1.86,.08,'#b7764c');
     }

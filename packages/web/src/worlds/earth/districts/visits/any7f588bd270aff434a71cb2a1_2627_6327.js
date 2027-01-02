@@ -13,7 +13,7 @@ export function apply(data,frame,key,i,j){
   const pts=pins.map(([u,v])=>[(i-frame.ox+u/4096)*frame.span,(j-frame.oz+v/4096)*frame.span]);
   const hits=[];
   for(const cell of data.cells.values())for(const h of cell.houses){
-   if(h.rim?.length!==1||h.rim[0].length!==pts.length)continue;
+   if(h.rim?.length!==1||h.rim[0].length>pts.length||h.rim[0].length<pts.length-(wood?0:2))continue;
    const r=pts.map(([x,z])=>{
     let nearest,limit=.86;
     for(const v of h.rim[0]){
@@ -22,7 +22,15 @@ export function apply(data,frame,key,i,j){
     }
     return nearest;
    });
-   if(r.every(Boolean)&&new Set(r).size===pts.length)hits.push({cell,h,r});
+   // Tile simplification can drop the half-metre jog at the garage.
+   const ring=h.rim[0],anchors=r.slice(0,wood?12:8);
+   if(anchors.some(v=>!v)||new Set(anchors).size!==anchors.length)continue;
+   for(const dir of [1,-1]){
+    const start=ring.indexOf(r[0]),ordered=ring.map((_,n)=>ring[(start+n*dir+ring.length)%ring.length]);
+    if(ordered.every((v,n)=>n<anchors.length?v===anchors[n]:pts.slice(8).some(([x,z])=>Math.hypot(v[0]-x,v[1]-z)<.86))){
+     hits.push({cell,h,r:ordered});break;
+    }
+   }
   }
   if(hits.length!==1)return;
   const {cell,h,r}=hits[0];
@@ -42,28 +50,45 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,quad,ground,T}=kit,y=b.base,t=b.eave;
+   const {tri,quad,ground,T,glassSheet}=kit,y=b.base,t=b.eave;
    const trim=wood?'#dfbf99':'#faf7ed',wall=wood?'#985c40':'#e9e4d6';
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    edges.forEach((edge,k)=>{
-    const {band:B}=face(edge),L=edge.l,F=k===front;
-    function panel(a,c,low=y-.85){
-     if(c<=a)return;
-     B((a+c)/2,(low+t)/2,-.09,c-a,t-low,.18,wall);
-     if(wood)for(let v=low+.18;v<t;v+=.215)
-      B((a+c)/2,v,.013,c-a,.034,.042,'#684331');
+    const {band:B,p:point}=face(edge),L=edge.l,F=k===front;
+    const holes=[];
+    function panel(a,c,low,high){
+     if(c-a<.001||high-low<.001)return;
+     B((a+c)/2,(low+high)/2,-.09,c-a,high-low,.18,wall);
+     if(wood)for(let v=y-.67;v<high-.017;v+=.215)
+      if(v>low+.017)B((a+c)/2,v,.013,c-a,.034,.042,'#684331');
     }
     if(F){
-     panel(0,entry-.69);panel(entry+.69,L);panel(entry-.69,entry+.69,y+2.55);
+     holes.push([entry-.69,entry+.69,y-.85,y+2.55]);
      for(const s of [-1,1])B(entry+s*.72,y+1.3,-.24,.12,2.6,.62,trim);
-    }else panel(0,L);
+    }
     B(L/2,t,.04,L+.16,.23,.48,wood?'#573628':trim);
     function pane(u,v,w,H){
-     B(u,v,.045,w+.17,H+.18,.1,trim);
-     B(u,v,.108,w,H,.045,'#53636a');
-     B(u,v,.14,.045,H,.05,trim);
-     B(u,v+.08,.14,w,.055,.05,trim);
-     B(u,v-H/2-.08,.13,w+.27,.09,.24,trim);
+     const a=u-w/2,c=u+w/2,sill=v-H/2,head=v+H/2;
+     holes.push([a,c,sill,head]);
+     glassSheet(point(a,sill,-.085),point(c,sill,-.085),H);
+     for(const sign of [-1,1]){
+      B(u+sign*(w+.085)/2,v,-.05,.085,H+.16,.25,trim);
+      B(u,v+sign*(H+.08)/2,-.05,w,.08,.25,trim);
+     }
+     // Haste photo: narrow casements flank the broad fixed centre light.
+     if(F&&!wood){
+      if(w>2){
+       for(const s of [-1,1]){
+        B(u+s*w*.285,v,-.057,.054,H,.055,trim);
+        for(const off of [-.25,0,.25])B(u+s*w*.3925,v+H*off,-.057,w*.215,.032,.055,trim);
+       }
+       B(u,v+.21,-.057,w*.57,.04,.055,trim);
+      }
+     }else{
+      B(u,v,-.057,.042,H,.055,trim);
+      B(u,v+.08,-.057,w,.045,.055,trim);
+     }
+     B(u,sill-.08,.035,w+.27,.09,.28,trim);
     }
     if(F&&!wood){
      B(4,y+1.17,.06,5.4,2.34,.12,'#bfbdb6');
@@ -85,12 +110,28 @@ export function apply(data,frame,key,i,j){
        if(!F||v>5||Math.abs(u-entry)>1.55)pane(u,y+v,1.18,v===1?.88:1.52);
      }
     }
+    // Split at every jamb and fill only the solid spans of each strip.
+    const cuts=[...new Set([0,L,...holes.flatMap(([a,c])=>[a,c])])].sort((a,b)=>a-b);
+    holes.sort((a,b)=>a[2]-b[2]);
+    for(let n=1;n<cuts.length;n++){
+     const a=cuts[n-1],c=cuts[n];
+     let low=y-.85;
+     for(const [left,right,sill,head] of holes){
+      if(left>=c||right<=a)continue;
+      panel(a,c,low,sill);
+      low=Math.max(low,head);
+     }
+     panel(a,c,low,t);
+    }
    });
    const {band:B,p}=face(edges[front]);
    const roof=wood?'#796d61':'#978c81';
    for(const indices of T.ShapeUtils.triangulateShape(r.map(([x,z])=>new T.Vector2(x,z)),[])){
     const [a,c,d]=indices.map(idx=>[r[idx][0],t,r[idx][1]]);
     tri(a,d,c,roof);
+    tri(a,c,d,'#ece4d4');
+    const floor=[a,d,c].map(([x,,z])=>[x,y+.015,z]);
+    tri(...floor,'#ac947b');
    }
    if(wood){
     const A=p(-.32,t,.36),C=p(W+.32,t,.36),D=p(W+.32,t,-17.8),E=p(-.32,t,-17.8);
@@ -109,6 +150,14 @@ export function apply(data,frame,key,i,j){
     B(entry,(bottom+top)/2,d,1.85,top-bottom,.35,wood?'#865337':'#ae674b');
     for(const s of [-1,1]){
      const u=entry+s*.95;
+     if(wood){
+      const cap=top+.87-.047*a;
+      B(u,(cap+bottom)/2,d,.15,cap-bottom,.342,wall);
+      for(let level=bottom+.18;level<cap;level+=.18)
+       B(u,level,d,.162,.018,.34,'#69432e');
+      B(u,cap+.035,d,.19,.075,.35,trim);
+      continue;
+     }
      B(u,top+.43,d,.055,.88,.055,'#42433e');
      B(u,top+.89,d,.085,.07,.36,trim);
     }

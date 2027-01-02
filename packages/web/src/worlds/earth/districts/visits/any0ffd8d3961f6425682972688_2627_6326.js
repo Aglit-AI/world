@@ -36,9 +36,9 @@ export function apply(data,frame,key,i,j){
    if(Math.abs(t-E)<.89)return false
    return (d>=-.1&&d<.11)||(d<1.3&&Math.abs(t-E)<1.1)
   }
-  function draw(B,{box,tri,ground,T,parent}){
+  function draw(B,{box,tri,glassSheet,ground,T,parent}){
    const wall=apt?'#b9aca5':corner?'#eeeae3':'#dfd6bf',trim=apt?'#f6f1e6':'#455b56'
-   const tile='#a65036',glass='#3c5361',cream='#efe8d8'
+   const tile='#a65036',cream='#efe8d8'
    function slab(x,d,y,w,t,h,color){
     const [u,v]=world(x,d)
     box(u,B.base+y+h/2,v,w,h,t,yaw,color)
@@ -46,27 +46,68 @@ export function apply(data,frame,key,i,j){
    const point=(x,d,y)=>{const [u,v]=world(x,d);return [u,B.base+y,v]}
    const face=(a,b,c,col)=>tri(point(...a),point(...b),point(...c),col,true)
    const top=x=>apt&&x<E-1?8:H
-   for(const k of [-1,1]){
-    const end=E+k,edge=k*r,hgt=top(edge)
-    slab((end+edge)/2,0,-1,Math.abs(edge-end),.18,hgt+1,wall)
-    slab(edge,D/2,-1,.18,D,hgt+1,wall)
-    slab(end,.6,-.2,.16,1.35,3.5,cream)
-    slab(E+k*.76,1.2,0,.31,.1,2.65,glass)
-    for(let d=3;d<D-1;d+=3.6)for(let y=1;y<hgt-1.6;y+=3.25){
-     slab(edge+k*.11,d,y,.09,1.52,1.7,trim)
-     slab(edge+k*.17,d,y+.1,.05,1.34,1.49,glass)
+   // Cut each wall in horizontal courses using the same bounds as its panes.
+   const front=[]
+   function panel(lo,hi,base,cap,cuts,offset,side=false){
+    const rows=[...new Set([base,cap,...cuts.flatMap(([,y,,h])=>[y,y+h])])].filter(y=>y>=base&&y<=cap).sort((a,b)=>a-b)
+    cuts.sort((a,b)=>a[0]-a[2]/2-b[0]+b[2]/2)
+    for(let n=1;n<rows.length;n++){
+     const y=rows[n-1],h=rows[n]-y
+     let start=lo
+     function strip(end){
+      const w=Math.min(hi,end)-start,u=start+w/2
+      if(w>.001)side?slab(offset,u,y,.18,w,h,wall):slab(u,offset,y,w,.18,h,wall)
+     }
+     for(const [x,b,w,t] of cuts)if(b<=y&&y<b+t){
+      strip(x-w/2)
+      start=Math.max(start,x+w/2)
+     }
+     strip(hi)
     }
+   }
+   function pane(x,y,w,h,d,side=0){
+    const at=u=>side?point(d-side*.035,u,y):point(u,d+.035,y)
+    glassSheet(at(x-w/2),at(x+w/2),h)
+    function bar(u,b,width,height){
+     if(side)slab(d+side*.04,u,b,.15,width,height,trim)
+     else slab(u,d-.04,b,width,.15,height,trim)
+    }
+    for(const k of [-1,1]){
+     bar(x+k*(w/2-.04),y,.08,h)
+     if(w>1.9)bar(x+k*w/6,y,.046,h)
+    }
+    for(const b of [y,y+h-.08])bar(x,b,w,.08)
+    if(h>1.3)bar(x,y+h*.68,w,.045)
+   }
+   for(const k of [-1,1]){
+    const end=E+k,edge=k*r,hgt=top(edge),cuts=[]
+    slab(end,.6,-.2,.16,1.35,3.5,cream)
+    pane(E+k*.76,0,.31,2.65,1.2)
+    for(let d=3;d<D-1;d+=3.6)for(let y=1;y+1.7<hgt-.24;y+=3.25){
+     cuts.push([d,y,1.52,1.7])
+     pane(d,y,1.52,1.7,edge,k)
+    }
+    panel(0,D,-1,hgt,cuts,edge,true)
    }
    if(!apt)slab(E,0,2.65,2,.18,.6,wall)
    slab(E,0,3.25,2,.18,H-3.25,wall)
    slab(0,D,-1,2*r,.18,apt?9:H+1,wall)
-   slab(0,D/2,3.27,2*r,D,.18,cream)
+   slab(0,D/2,-.18,2*r,D,.18,cream)
+   slab(0,D/2,apt?3.7:4.55,2*r,D,.18,cream)
+   if(apt)slab((E-1+r)/2,D/2,7.55,r-E+1,D,.18,cream)
+   else slab(0,D/2,H-.16,2*r,D,.16,cream)
+   const bay=[]
    function win(x,y,w,d=0){
-    slab(x,d-.15,y,w,.13,1.94,trim)
-    slab(x,d-.225,y+.09,w-.17,.05,1.74,glass)
-    for(const k of [-1,1])slab(x+k*w/6,d-.27,y,.065,.08,1.9,trim)
-    slab(x,d-.27,y+1.25,w,.08,.065,trim)
-    slab(x,d-.21,y-.1,w+.25,.25,.12,cream)
+    const cuts=d?bay:front
+    cuts.push([x,y,w,1.94])
+    pane(x,y,w,1.94,d)
+    slab(x,d-.12,y-.1,w+.25,.25,.12,cream)
+   }
+   function projection(x,w,d,y,h){
+    front.push([x,y+.15,w-.32,h-.3])
+    panel(x-w/2,x+w/2,y,y+h,bay,-d)
+    for(const k of [-1,1])slab(x+k*(w/2-.08),-d/2,y,.16,d,h,wall)
+    for(const b of [y,y+h-.15])slab(x,-d/2,b,w,d,.15,cream)
    }
    if(apt){
     const split=E-1
@@ -78,8 +119,10 @@ export function apply(data,frame,key,i,j){
     }
     for(const y of [1.6,5.2])win(-r*.63,y,3.2)
     win(r*.49,1.6,3.25)
-    slab(r*.49,-.56,3.96,3.02,1.04,8,wall)
+
     for(const y of [4.88,8.4])win(r*.49,y,2.72,-1.08)
+    projection(r*.49,3.02,1.08,3.96,8)
+    slab(r*.49,-.54,7.55,2.85,1.08,.18,cream)
     for(let k=-2;k<=2;k++)slab(r*.49+k*.69,-1,11.91,.29,.23,.49,cream)
     for(const y of [4,7.86]){
      slab(E,-.68,y,3.25,1.45,.17,cream)
@@ -97,8 +140,11 @@ export function apply(data,frame,key,i,j){
     for(const x of [-3.8,-.8,3.9])win(x,5.22,x<0?1.02:1.74)
     win(r-1.48,2.38,1.85)
     const g=-r/2
-    slab(g,-.72,-.5,r,1.45,5.35,wall)
+
     win(g,2.65,2.68,-1.45)
+    projection(g,r,1.45,2.45,2.4)
+    slab(g,-1.36,-.5,r,.18,2.95,wall)
+    for(const x of [-r,0])slab(x,-.72,-.5,.16,1.44,2.95,wall)
     for(const k of [-1,1]){
      const x=g+k*r*.235
      slab(x,-1.49,0,r*.46,.14,2.33,trim)
@@ -111,6 +157,8 @@ export function apply(data,frame,key,i,j){
     slab(E,-.6,4.59,3.6,1.42,.19,tile)
     slab(E+.95,-1.2,0,.13,.13,4.6,trim)
    }
+   panel(-r,E-1,-1,top(-r),front,0)
+   panel(E+1,r,-1,H,front,0)
    const grade=(x,d)=>ground(...world(x,d))-B.base
    const run=apt?3:4.3
    for(let n=0;n<10;n++){

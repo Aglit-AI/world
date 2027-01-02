@@ -43,9 +43,9 @@ export function apply(data,frame,key,i,j){
     return t>-.08&&t<w+.08&&Math.abs(r)<.14&&(n!==front||Math.abs(t-D)>.87)
    })
   }
-  function draw(build,{box,tri,ground}){
-   const Y=build.base,wall=east?'#e5e5dc':'#d3d692',trim=east?'#a5afae':'#f1edcf'
-   const roof=east?'#efede5':'#8b897d',glass='#405965'
+  function draw(build,{box,tri,ground,glassSheet}){
+   const Y=build.base,wall=east?'#e5e5dc':'#c8d692',trim=east?'#a5afae':'#f1edcf'
+   const roof=east?'#efede5':'#8b897d'
    const point=(s,y,d)=>{const [x,z]=F.at(s,d);return [x,Y+y,z]}
    const grade=(s,d)=>ground(...F.at(s,d))-Y
    function slab(e,s,y,d,w,t,l,c){
@@ -57,30 +57,47 @@ export function apply(data,frame,key,i,j){
    for(const face of faces){
     const [a,b,c]=face.map(k=>[p[k][0],Y+H-.22,p[k][1]])
     tri(a,b,c,roof,true)
+    // Inward ceiling and floor faces keep both levels hollow.
+    const level=(y,c,down=false)=>{
+     const [u,v,w]=face.map(k=>[p[k][0],Y+y,p[k][1]])
+     if(down)tri(u,w,v,c);else tri(u,v,w,c)
+    }
+    level(H-.23,'#908c81',true)
+    level(east?.25:.75,'#967c60')
+    level(east?3.18:3.67,'#8a857b',true)
+    level(east?3.31:3.8,'#a18b71')
    }
    edges.forEach((e,n)=>{
     const w=e.w,f=n===front,low=Math.min(0,ground(...e.at(0,0))-Y,ground(...e.at(w,0))-Y)-.25
     const strip=(l,r,b,t,c=wall)=>slab(e,(l+r)/2,(t+b)/2,0,r-l,t-b,.2,c)
     const sill=east?.25:.75
+    const openings=[]
+    const endpoint=(s,y,d=-.025)=>{const [x,z]=e.at(s,d);return [x,Y+y,z]}
     if(f){
-     strip(0,D-.91,low,H);strip(D+.91,w,low,H);strip(D-.91,D+.91,sill+2.36,H)
+     openings.push([D-.91,D+.91,low,sill+2.36])
      for(const k of [-1,1]){
       block(D+k*.89,sill+1.17,-.19,.12,2.34,.58,trim)
-      block(D+k*.91,sill+1.1,-.77,.09,2.2,.74,'#514738')
-      block(D+k*.91,sill+1.43,-.78,.1,.99,.52,glass)
+      // Open leaves stand along the recess, outside the clear passage.
+      const x=D+k*.91
+      block(x,sill+.47,-.77,.09,.94,.74,'#514738')
+      block(x,sill+2.06,-.77,.09,.28,.74,'#514738')
+      for(const d of [-1.085,-.455])block(x,sill+1.43,d,.09,.98,.11,'#514738')
+      glassSheet(endpoint(x,sill+.94,-1.03),endpoint(x,sill+.94,-.51),.98)
      }
      block(D,sill+2.34,-.2,1.86,.12,.62,trim)
-    }else strip(0,w,low,H)
+    }
     slab(e,w/2,H,.01,w+.1,.11,east?.51:.29,trim)
     slab(e,w/2,H-.14,-.09,w,.27,.18,wall)
     function window(s,y,width,height,count){
-     const panel=(x,v,d,l,t,c)=>slab(e,x,v,d,l,t,.065,c)
-     panel(s,y,.12,width+.18,height+.16,trim)
-     panel(s,y,.16,width,height,glass)
-     for(let k=1;k<count;k++)panel(s-width/2+k*width/count,y,.21,.065,height,trim)
-     panel(s,y+.17,.2,width,.033,'#869599')
-     slab(e,s,y+height/2+.12,.18,width+.39,.105,.35,trim)
-     slab(e,s,y-height/2-.09,.16,width+.22,.09,.26,trim)
+     const l=s-width/2,r=s+width/2,b=y-height/2,t=y+height/2
+     openings.push([l,r,b,t])
+     glassSheet(endpoint(l,b),endpoint(r,b),height)
+     for(const j of [l,r])slab(e,j,y,.025,.083,height+.12,.21,trim)
+     for(const j of [b,t])slab(e,s,j,.025,width,.08,.21,trim)
+     for(let k=1;k<count;k++)slab(e,l+k*width/count,y,0,.055,height,.085,trim)
+     if(!f)slab(e,s,y+.17,0,width,.033,.08,trim)
+     slab(e,s,t+.12,.18,width+.39,.105,.35,trim)
+     slab(e,s,b-.09,.16,width+.22,.09,.26,trim)
     }
     for(const y of [sill+1.52,sill+4.47]){
      if(f&&!east){
@@ -89,12 +106,30 @@ export function apply(data,frame,key,i,j){
       const count=Math.floor(w/3.1)
       for(let k=0;k<count;k++){
        const s=(k+.5)*w/count
-       if(!f||Math.abs(s-D)>1.94)window(s,y,1.8,1.37,2)
+       if(!f||y>4||Math.abs(s-D)>1.94)window(s,y,1.8,1.37,2)
       }
      }
     }
+    if(f&&!east)window(D,5,1.74,1.85,2)
+    // Subtract the same openings from the wall thickness and the siding.
+    const cuts=[...new Set([low,H,...openings.flatMap(o=>o.slice(2))])].sort((a,b)=>a-b)
+    for(let i=1;i<cuts.length;i++){
+     const b=cuts[i-1],t=cuts[i]
+     function fill(l,r){
+      if(r<=l)return
+      strip(l,r,b,t)
+      if(east)for(let j=1;j<31;j++){
+       const y=j*.24
+       if(y>=b&&y<t)slab(e,(l+r)/2,y,.103,r-l,.012,.009,'#c9ccc6')
+      }
+     }
+     let cursor=0
+     for(const [l,r] of openings.filter(o=>o[2]<t&&o[3]>b).sort((a,b)=>a[0]-b[0])){
+      fill(cursor,l);cursor=Math.max(cursor,r)
+     }
+     fill(cursor,w)
+    }
     if(f&&!east){
-     window(D,5,1.74,1.85,2)
      const arch=(k,r)=>point(D+r*Math.cos(k*Math.PI/16),5.73+r*Math.sin(k*Math.PI/16),.18)
      for(let k=0;k<16;k++){
       const a=arch(k,1.02),b=arch(k,1.11),c=arch(k+1,1.11),d=arch(k+1,1.02)
@@ -105,6 +140,10 @@ export function apply(data,frame,key,i,j){
       const a=point(D,3.83,.04),b=point(D,3.83,1.44),c=point(D+k*1.54,3.32,1.44),d=point(D+k*1.54,3.32,.04)
       tri(a,b,c,'#a25337',true);tri(a,c,d,'#a25337',true)
       tri(b,c,point(D,3.32,1.44),wall)
+      // The March street photograph shows a projecting fired-clay verge.
+      const ridge=point(D,3.91,1.48),toe=point(D+k*1.61,3.38,1.48)
+      const lip=point(D+k*1.61,3.25,1.48),join=point(D,3.78,1.48)
+      tri(ridge,toe,lip,'#b55032');tri(ridge,lip,join,'#b55032')
      }
      block(D,3.28,.73,3.07,.14,1.43,trim)
     }
@@ -132,12 +171,7 @@ export function apply(data,frame,key,i,j){
      }
     }
    }
-   // Fine horizontal seams in the white siding. The pale green west
-   // building has a continuous stucco finish and a low rendered plinth.
-   if(east){
-    for(const e of edges)for(let n=1;n<31;n++)
-     slab(e,e.w/2,.24*n,.103,e.w,.012,.009,'#c9ccc6')
-   }else{
+   if(!east){
     for(const [l,r] of [[0,D-.91],[D+.91,W]])
      block((l+r)/2,.38,.11,r-l,.075,.08,'#bdc17e')
    }

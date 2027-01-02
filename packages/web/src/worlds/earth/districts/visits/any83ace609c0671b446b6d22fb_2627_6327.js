@@ -40,30 +40,66 @@ export function apply(data,frame,key,i,j){
    const face=({x,z,u,v})=>surface(x,z,u,v,kit);
    const {band:B,p}=face(edges[0]);
    function grade(s,d){const [x,,z]=p(s,0,d);return ground(x,z)}
-   function windowAt(A,s,c,w,h){
-    A(s,c,.1,w+.17,h+.18,.12,trim);
-    A(s,c,.18,w,h,.05,'#344349');
-    A(s,c,.22,.052,h,.05,trim);
-    A(s,c+h*.24,.22,w,.05,.05,trim);
-    A(s,c-h/2-.09,.15,w+.28,.09,.28,trim);
+   const {glassSheet}=kit;
+   // Wall, cladding and joinery share the same clear dimensions.
+   function glazing(A,P,s,c,w,h,d=0){
+    const sill=c-h/2;
+    glassSheet(P(s-w/2,sill,d-.025),P(s+w/2,sill,d-.025),h);
+    for(const sign of [-1,1]){
+     A(s+sign*(w/2+.036),c,d+.024,.072,h,.19,trim);
+     A(s,c+sign*(h/2+.038),d+.024,w+.15,.076,.19,trim);
+    }
+    A(s,c,d+.02,.042,h,.055,trim);
+    A(s,c+h*.24,d+.02,w,.045,.055,trim);
+    A(s,sill-.07,d+.065,w+.21,.075,.25,trim);
    }
+   const garage=W*.765;
    edges.forEach((edge,k)=>{
-    const {band:A}=face(edge),l=edge.l;
-    function panel(a,c){
-     A((a+c)/2,(y+t-.66)/2,0,c-a,t-y+.66,.16,wall);
-     for(let f=y+.12;f<t;f+=.19)A((a+c)/2,f,.086,c-a,.022,.025,raised?'#504c43':'#797d74');
+    const {band:A,p:P}=face(edge),l=edge.l;
+    function strip(a,c,lo=y-.66,hi=t,paint=wall){
+     if(c<=a||hi<=lo)return;
+     A((a+c)/2,(lo+hi)/2,0,c-a,hi-lo,.18,paint);
+     for(let f=y+.12;f<hi-.012;f+=.19)if(f>lo+.012)
+      A((a+c)/2,f,.095,c-a,.022,.025,raised?'#504c43':'#797d74');
+    }
+    let cursor=0;
+    function opening(s,c,w,h,paint){
+     const a=s-w/2,r=s+w/2;
+     strip(cursor,a,y-.66,t,paint);
+     strip(a,r,y-.66,c-h/2,paint);
+     strip(a,r,c+h/2,t,paint);
+     glazing(A,P,s,c,w,h);
+     cursor=r;
     }
     if(k){
-     panel(0,l);
-     for(let s=1.55;s<l-1;s+=3.35)windowAt(A,s,t-1.42,1.05,1.35);
+     for(let s=1.55;s<l-1;s+=3.35)opening(s,t-1.42,1.05,1.35);
     }else{
-     panel(0,E-.64);panel(E+.64,W);
-     A(E,t-.24,0,1.3,.48,.16,wall);
+     strip(0,E-.64);
+     strip(E-.64,E+.64,t-.48);
      for(const side of [-1,1])A(E+side*.65,(y+t)/2,-.33,.12,t-y,.84,trim);
      A(E-.55,t-1.65,-.56,.1,2.32,1,'#694831');
+     cursor=E+.64;
+     if(raised){
+      for(const f of [.58,.735,.89])opening(W*f,t-1.62,1.14,1.74);
+     }else{
+      opening(W*.387,t-1.39,1.18,1.24);
+      strip(cursor,garage-1.575);
+      cursor=garage-1.575;
+      for(let n=-1;n<=1;n++)opening(garage+n*.96,t-.76,.74,.37,'#797f7c');
+      strip(cursor,garage+1.575,y-.66,t,'#797f7c');
+      cursor=garage+1.575;
+      for(let n=0;n<4;n++)A(garage,t-1.2-n*.47,.115,3.15,.036,.05,trim);
+     }
     }
+    strip(cursor,l);
     A(l/2,t,.12,l+.4,.18,.38,trim);
    });
+   // Cover the L in two bays without filling the rear court.
+   const split=raised?W:W*.49;
+   for(const [a,c,depth] of raised?[[0,W,D]]:[[0,split,D],[split,W,edges[1].l]]){
+    B((a+c)/2,y-.06,-depth/2,c-a,.12,depth,'#967e66');
+    B((a+c)/2,t-.065,-depth/2,c-a,.1,depth,'#e2daca');
+   }
    function gable(a,c,front,back,e,rise,color){
     const m=(a+c)/2;
     for(const d of [front,back]){
@@ -80,11 +116,9 @@ export function apply(data,frame,key,i,j){
      tri(q[side<0?3:0],lo,hi,trim);tri(lo,p(m,e+rise,f),hi,trim);
     }
    }
-   const split=raised?W:W*.49;
    gable(0,split,0,-D,t,raised?2.15:1.62,'#494d52');
    if(raised){
     for(let n=-3;n<=3;n++)B(W/2+n*.86,t+.96-Math.abs(n)*.2,.07,.1,1.94-Math.abs(n)*.4,.14,trim);
-    for(const f of [.58,.735,.89])windowAt(B,W*f,t-1.62,1.14,1.74);
     for(let n=0;n<6;n++){
      const a=-2.2-n*1.38;
      const panel=(x,d)=>p(x,t+2.21-(W/2-x)*4.5/W,d);
@@ -92,14 +126,24 @@ export function apply(data,frame,key,i,j){
      tri(q[0],q[1],q[2],'#273241');tri(q[0],q[2],q[3],'#273241');
     }
    }else{
-    const L=edges[1].l;
-    gable(split,W,0,-L,t,1.4,'#555961');
-    B(W*.77,t-1.64,.14,3.15,2.57,.16,'#797f7c');
-    for(let n=-1;n<=1;n++)windowAt(B,W*.77+n*.96,t-.76,.74,.37);
-    B(W*.77,t+.51,.04,1.5,1.16,.32,wall);
-    gable(W*.77-.75,W*.77+.75,.24,-2.6,t+1.09,.55,'#505458');
-    windowAt(B,W*.77,t+.57,.82,.79);
-    windowAt(B,W*.387,t-1.39,1.18,1.24);
+    // Street View shows an eave across the garage with a small projecting dormer.
+    const L=edges[1].l,lo=garage-.75,hi=garage+.75;
+    function roof(a,c,d,f,h0,h1){
+     const q=[p(a,h0,d),p(c,h0,d),p(c,h1,f),p(a,h1,f)];
+     tri(q[0],q[1],q[2],'#555961');tri(q[0],q[2],q[3],'#555961');
+    }
+    for(const [a,c] of [[split-.2,lo],[hi,W+.26]])roof(a,c,.32,-L/2,t,t+1.6);
+    roof(lo,hi,-2.6,-L/2,t+1.09,t+1.6);
+    roof(split-.2,W+.26,-L/2,-L-.2,t+1.6,t);
+    tri(p(W,t,0),p(W,t+1.6,-L/2),p(W,t,-L),wall);
+    for(const sign of [-1,1]){
+     B(garage+sign*.58,t+.545,.24,.34,1.09,.18,wall);
+     B(garage+sign*.75,t+.545,-1.18,.09,1.09,2.84,wall);
+    }
+    B(garage,t+.0875,.24,.82,.175,.18,wall);
+    B(garage,t+1.0275,.24,.82,.125,.18,wall);
+    gable(lo,hi,.24,-2.6,t+1.09,.55,'#505458');
+    glazing(B,p,garage,t+.57,.82,.79,.24);
    }
    const landing=t-2.88;
    gable(E-1.63,E+1.63,1.46,-.38,t-.29,.79,'#45484a');
@@ -123,13 +167,26 @@ export function apply(data,frame,key,i,j){
     const d=.28+n*.5;
     B(W*.77,grade(W*.77,d),d,3.52,.06,.51,'#a5a196');
    }
+   // Low flowering border and deeper evergreen clumps by the raised stair.
+   // Species and the far end of each bed are inferred.
    for(let n=0;n<(raised?19:10);n++){
-    const s=raised?(n<6?.48+n*.21:W*.52+(n-6)*.33):W*.34+n*.2;
-    const d=1.7+(n*1.71)%3.6,g=grade(s,d),h=.36+.53*(1+Math.sin(n*4));
+    const s=raised?(n<6?.58+n*.19:W*.52+(n-6)*.31):W*.34+n*.2;
+    const d=1.7+(n*1.71)%3.6,g=grade(s,d);
+    const blossom=raised&&n>=6&&d>3.25;
+    const h=blossom?.43:raised&&n<6?1.12:.65+.22*Math.sin(n*4);
     B(s,g,d,.69,.09,.72,'#66503a');
-    for(let j=0;j<11;j++){
-     const a=j*2.4,x=s+.36*Math.cos(a),z=d+.33*Math.sin(a);
-     tri(p(x-.16,g,z),p(s+.21*Math.sin(a),g+h*(.8+j*.03),d),p(x+.17,g,z+.15),['#4c6234','#637b43','#81944b'][j%3]);
+    for(let j=0;j<3;j++){
+     const angle=n+j*2.094,x=s+.22*Math.cos(angle),z=d+.22*Math.sin(angle);
+     const top=g+h*(1-.13*j),radius=.36+.045*Math.sin(n+j);
+     const rim=(k,y,r)=>p(x+r*Math.cos(k*Math.PI/3),y,z+r*Math.sin(k*Math.PI/3));
+     for(let k=0;k<6;k++){
+      const a=rim(k,g+.41*h,radius),b=rim(k+1,g+.41*h,radius);
+      const c=rim(k,top-.07,radius*.61),e=rim(k+1,top-.07,radius*.61);
+      const leaf=['#58733c','#476535','#658449'][(k+j)%3];
+      tri(a,b,p(x,g,z),'#384e2b');
+      tri(a,c,b,leaf);tri(b,c,e,leaf);
+      tri(c,p(x,top,z),e,blossom&&k%3===j?'#cb76a0':'#80984f');
+     }
     }
    }
   }

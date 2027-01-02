@@ -7,7 +7,7 @@ const sites=[
  [227493543,[[1046,420],[1047,440],[1023,442],[1021,422]]],
  [227493550,[[1043,391],[1045,407],[1008,411],[1006,395]]]
 ]
-const trim='#efe7d3', glass='#344651', wood='#674934'
+const trim='#efe7d3', wood='#674934'
 export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6327)return
  for(const [way,pins] of sites){
@@ -43,12 +43,12 @@ export function apply(data,frame,key,i,j){
    })
   }
   function draw(b,kit){
-   const {ground,quad,tri}=kit,E=b.eave,F=b.base
+   const {ground,quad,tri,glassSheet}=kit,E=b.eave,F=b.base
    const siding=sage?'#a1af87':'#743e33', paint=sage?trim:'#dfcfaf'
    const {p,band}=surface(...r[0],edges[0].dx,edges[0].dz,kit)
    function grade(a,d){const [x,,z]=p(a,0,d);return ground(x,z)}
    for(const [k,e] of edges.entries()){
-    const {band:put}=surface(e.x,e.z,e.dx,e.dz,kit)
+    const {band:put,p:at}=surface(e.x,e.z,e.dx,e.dz,kit)
     const n=k?Math.round(e.l/3):3
     for(let m=0;m<n;m++){
      const w=e.l/n,a=w*(m+.5),entry=!k&&m===1
@@ -61,32 +61,65 @@ export function apply(data,frame,key,i,j){
       put(door,F+2.47,-.12,1.54,.12,.36,paint)
       put(door+.72,F+1.17,-.67,.09,2.34,1.22,wood)
      }else{
-      put(a,(lo+E)/2,-.09,w,E-lo,.18,siding)
-      const y=F+1.78,s=k?1.15:1.52
-      put(a,y,.035,s+.18,1.83,.12,paint)
-      put(a,y,.11,s,1.63,.045,glass)
-      put(a,y,.15,.055,1.63,.055,paint)
-      put(a,y+.13,.15,s,.065,.06,paint)
-      put(a,y-.91,.12,s+.29,.1,.27,paint)
-      for(let t=F+.12;t<E-.2;t+=.19)put(a,t,.007,w,.018,.018,sage?'#849375':'#603329')
+      const y=F+1.78,s=k?1.15:1.52,sill=y-.815,head=y+.815
+      const side=(w-s)/2
+      for(const sign of [-1,1]){
+       const x=a+sign*(s+side)/2
+       put(x,(lo+E)/2,-.09,side,E-lo,.18,siding)
+       put(a+sign*(s+.09)/2,y,-.05,.09,1.83,.26,paint)
+      }
+      put(a,(lo+sill)/2,-.09,s,sill-lo,.18,siding)
+      put(a,(head+E)/2,-.09,s,E-head,.18,siding)
+      put(a,sill-.05,-.015,s+.29,.1,.33,paint)
+      put(a,head+.05,-.05,s+.18,.1,.26,paint)
+      glassSheet(at(a-s/2,sill,-.11),at(a+s/2,sill,-.11),head-sill)
+      put(a,y,-.066,.045,1.63,.07,paint)
+      put(a,y+.13,-.066,s,.05,.07,paint)
+      const seam=sage?'#849375':'#603329'
+      for(let t=F+.12;t<E-.2;t+=.19){
+       if(t<sill-.01||t>head+.01)put(a,t,.007,w,.018,.018,seam)
+       else for(const sign of [-1,1])put(a+sign*(s+side)/2,t,.007,side,.018,.018,seam)
+      }
      }
     }
     put(e.l/2,E-.09,.03,e.l+.12,.18,.22,paint)
     for(const a of [.08,e.l-.08])put(a,(E+F)/2,.05,.14,E-F,.13,paint)
    }
+   // The lower ceiling doubles as the attic floor. Keep the door threshold clear.
+   function slab(y,finish){
+    const [a,b,c,d]=r.map(([x,z])=>[x,y,z])
+    quad(a,d,c,b,finish)
+    quad(a,b,c,d,'#e6dcce')
+   }
+   slab(F,'#ac8967')
+   slab(sage?E-.45:E-.13,'#bb9c78')
    const roof=sage?'#555862':'#765445',peak=E+(sage?2.44:1.92)
    const X=-.32,Y=W+.32,Z=-D-.32
    const A=p(X,E,.32),B=p(Y,E,.32),C=p(Y,E,Z),G=p(X,E,Z)
    if(sage){
     const U=p(X,peak,-D/2),V=p(Y,peak,-D/2)
-    quad(U,V,B,A,roof);quad(G,C,V,U,roof)
+    quad(G,C,V,U,roof)
     tri(G,U,A,siding);tri(V,C,B,siding)
+    const join=.32-(D/2+.32)*.97/(peak-E)
+    const ridge=x=>p(x,peak,-D/2),cut=x=>p(x,E+.97,join)
+    const edge=x=>p(x,E,.32)
+    let start=X
     for(const a of [W*.21,W*.76]){
-     band(a,E+.26,-.46,1.16,1.42,1.18,trim)
-     band(a,E+.26,.15,.83,1.03,.06,glass)
-     band(a,E+.26,.2,.05,1.03,.06,trim)
-     band(a,E+.97,-.76,1.42,.12,2.22,roof)
+     const l=a-.58,h=a+.58
+     quad(ridge(start),ridge(l),edge(l),edge(start),roof)
+     quad(ridge(l),ridge(h),cut(h),cut(l),roof)
+     for(const sign of [-1,1]){
+      band(a+sign*.4975,E+.26,.02,.165,1.42,.2,trim)
+      band(a+sign*.525,E+.26,join/2,.11,1.42,-join,trim)
+     }
+     band(a,E-.3525,.02,.83,.195,.2,trim)
+     band(a,E+.8725,.02,.83,.195,.2,trim)
+     glassSheet(p(a-.415,E-.255,0),p(a+.415,E-.255,0),1.03)
+     band(a,E+.26,.045,.045,1.03,.06,trim)
+     band(a,E+.97,(join+.3)/2,1.42,.12,.3-join,roof)
+     start=h
     }
+    quad(ridge(start),V,B,edge(start),roof)
     band(W*.45,peak-.32,-D*.42,1.08,2.1,.78,'#884733')
     band(W*.45,peak+.72,-D*.42,1.17,.15,.88,'#68382e')
    }else{

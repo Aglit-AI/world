@@ -119,13 +119,13 @@ export function arcade(T,p,compact=false){
  const west=p.entrances?.find(e=>e.dir===-1)
  if(west){
   const {u,v,grade}=west
-  for(let j=-3;j<=6;j++){
+  for(let j=-7;j<=3;j++){
    if(!j)continue
    const z=v+j*3.84,y=grade+2.07
    box(u-.028,y,z,.106,1.77,2.62,glass)
    box(u-.096,y,z,.06,1.78,.073,0x243434)
    box(u-.09,y-.93,z,.21,.1,2.76,edge)
-   if(!compact)for(let i=0;i<6+(j+3)%5;i++){
+   if(!compact)for(let i=0;i<6+(j+8)%5;i++){
     box(u-.087,y+.82-i*.098,z,.01,.077,2.51,0x879b96)
    }
   }
