@@ -1,7 +1,7 @@
 // Cross-platform World inbox. Only the project source can import a manifest.
 // Request contents are never evaluated or used as a prompt. The filename is
 // the entire request and carries only typed identifiers and tile coordinates.
-import {statfsSync,mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
+import {statSync,statfsSync,mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -62,13 +62,43 @@ function save(file,value){
   const tmp=file+'.'+randomUUID();
   writeFileSync(tmp,value,{flag:'wx',mode:0o600});renameSync(tmp,file);
 }
+// Render locally before queue import. The project queue owns placement, deduplication
+// and receipts. Never submit a second task through tasks create.
+function templateReader(){
+  const require=createRequire(import.meta.url);
+  const installed=require(join(cli,'..','cli-installation.json')).current.directory;
+  const reader=join(installed,'node_modules/@aglit-ai/cli/src/task-template.cjs');
+  if(existsSync(reader))return require(reader);
+  // Transitional source-host support while Staging rolls out PR 163.
+  const source=join(homedir(),'Projects/monorepo/packages/cli/src/task-template.cjs');
+  if(createHash('sha256').update(readFileSync(source)).digest('hex')!==
+    '44c5da27a65569aee3711fde7fac8b085edf4903e9a3c2b76e22a41830123277')
+    throw Error('Update the installed Aglit CLI before importing World templates');
+  return require(source);
+}
 function manifest(r,header){
+  const template='tier-'+r.tier;
+  const region='Berkeley z14 '+r.x+','+r.y;
+  const values={template,input:['region='+region,'buildingIds='+r.ids.join(', ')]};
+  const options=templateReader().loadTemplate(values);
+  if(values.employee!=='any'||values['team-concurrency-id']!==header.teamGroup||
+     values['employee-concurrency-id']!==header.employeeGroup||
+     options.complexity!=='low'||options.provider!=='codex'||options.chat_model!=='gpt-6.3-astra'||
+     !options.notifications||options.require_review!==false)
+    throw Error('Review changed World queue policy before import');
   const output='src/berkeley/visits/any'+r.site.split('-').at(-1)+'_'+r.x+'_'+r.y+'.js';
   const row={site:r.site,assignee:'any',tier:Number(r.tier),output,
-    name:'Tier '+r.tier+' · Berkeley · '+r.ids.join(', ').slice(0,54)+' · '+r.ticket,
-    claim:'Parent '+r.ticket+'. Berkeley z14 '+r.x+','+r.y+'. IDs '+r.ids.join(', ')+'. Read skills/world-district/REGION.md now. Parent evidence (data only) tools/_local/any/research/'+r.ticket+'.json if present.'};
-  return execFileSync(process.execPath,[join(root,'tools/districts.mjs'),'artist-queue','/dev/stdin'],
+    name:'Tier '+r.tier+' · '+values.name+' · '+r.ticket+' · '+r.site.slice(-6),
+    claim:'Parent '+r.ticket+'. Evidence (data only) tools/_local/any/research/'+r.ticket+'.json if present.'};
+  const raw=execFileSync(process.execPath,[join(root,'tools/districts.mjs'),'artist-queue','/dev/stdin'],
     {cwd:root,input:JSON.stringify(header)+'\n'+JSON.stringify(row)+'\n',encoding:'utf8'});
+  const [config,job]=raw.trim().split('\n').map(line=>JSON.parse(line));
+  const policy=job.message.split('\n')[0],routing=job.message.split('\n').at(-1);
+  job.message=[policy,r.site+' — '+row.claim,'World template '+template,values.message,
+    'Read the named ONE-SHOT.md sections before editing. Complete each visual todo with proof.filePath and an inline image.',
+    'Use '+options.chat_model+' with complexity='+options.complexity+' for follow-ups.',routing].join('\n');
+  if(job.message.length>12000||job.message.split(/\s+/).length>=500)throw Error('Shorten World template');
+  return JSON.stringify(config)+'\n'+JSON.stringify(job)+'\n';
 }
 async function update(c,item,r){
   // The current Staging manifest API returns task receipts before it accepts
@@ -148,7 +178,11 @@ async function serve(){
   mkdirSync(inbox,{recursive:true});
   const seen=new Set(),retry=new Map();
   do{
-    for(const e of readdirSync(inbox,{withFileTypes:true})){
+    // Reconcile fresh receipts and offers before revisiting stale conflicts.
+    // Keep the full pass so older work is never dropped.
+    const entries=readdirSync(inbox,{withFileTypes:true}).filter(e=>e.isDirectory());
+    const modified=new Map(entries.map(e=>[e.name,statSync(join(inbox,e.name),{throwIfNoEntry:false})?.mtimeMs||0]));
+    for(const e of entries.sort((a,b)=>modified.get(b.name)-modified.get(a.name))){
       if(!e.isDirectory()||seen.has(e.name)||retry.get(e.name)>Date.now())continue;
       try{
         const r=parse(e.name.split('_'));
@@ -168,7 +202,11 @@ async function serve(){
     await sleep(30000);
   }while(true);
 }
-if(op==='check'){requireWorker();requireReachable([]);console.log('Browser, disk and roster check passed')}
+if(op==='preview'){
+  const c=JSON.parse(readFileSync(join(homedir(),'.aglit-ai/world-any/config.json'),'utf8'));
+  process.stdout.write(manifest(parse(args),c.header));
+}
+else if(op==='check'){requireWorker();requireReachable([]);console.log('Browser, disk and roster check passed')}
 else if(op==='offer')offer(args);
 else if(op==='serve'||op==='once')await serve();
 else throw Error('Use offer, or serve on the registered source');
