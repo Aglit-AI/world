@@ -1841,7 +1841,22 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       if(i>=0)G.interactables.splice(i,1);
     }
   }
+  let aboveDoors=false;
   function update(a,b){
+    // Do not assemble interiors beneath a rocket while orbit is being
+    // prepared. Release parked rooms once, then restart the normal door
+    // inventory on descent. Always preserve active visits and transitions.
+    const flying=G.player.ride?.rocket && !G.player.grounded;
+    if(flying && !room && !walk && !pending && G.sys.real?.altitude>(aboveDoors?14:28)){
+      if(!aboveDoors){
+        aboveDoors=true;
+        clearStreet();
+        resetResidents();
+        for(const v of all)v.door.enabled=v.door.available=false;
+      }
+      return false;
+    }
+    aboveDoors=false;
     if(failedEntries.size){
       const p=G.player.pos;
       for(const [key,f] of failedEntries){

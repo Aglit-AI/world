@@ -239,7 +239,7 @@ export function observeBuild(){
 // network reports or save changes. Missing pagehide is not proof of OOM.
 function watchTouchExit(state,G){
   const key='world.dev.touchExit.v1';
-  let lost=false,closing=false;
+  let lost=false,closing=false,wasFlying=false;
   function record(){
     try{
       if(closing||document.hidden||(!lost&&G.mode!=='play')){
@@ -247,7 +247,10 @@ function watchTouchExit(state,G){
         return;
       }
       const memory=G.three?.renderer?.info?.memory;
-      sessionStorage.setItem(key,JSON.stringify({at:Date.now(),lost,
+      wasFlying=!!G.player?.ride?.rocket;
+      const altitude=G.sys?.real?.altitude;
+      const flight=G.sys?.space?'orbit':Number.isFinite(altitude)?Math.round(altitude)+' m':'takeoff';
+      sessionStorage.setItem(key,JSON.stringify({at:Date.now(),lost,flight:wasFlying?flight:undefined,
         textures:memory?.textures, shapes:memory?.geometries}));
     }catch{}
   }
@@ -263,7 +266,8 @@ function watchTouchExit(state,G){
         const note=document.createElement('span');
         const numbers=Number.isSafeInteger(previous.textures)&&Number.isSafeInteger(previous.shapes)
           ? ' · '+previous.textures+' textures, '+previous.shapes+' shapes':'';
-        note.textContent=state.previousExit+' · Lighter cache'+numbers;
+        const flight=previous.flight?' · Rocket '+previous.flight:'';
+        note.textContent=state.previousExit+flight+numbers;
         note.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;background:#122d35;color:white;border-radius:8px;font:12px system-ui;max-width:90vw;width:max-content;text-align:center;pointer-events:none';
         // Append separately because the version badge replaces its own text.
         note.style.zIndex='2147483000';
@@ -278,7 +282,11 @@ function watchTouchExit(state,G){
   window.addEventListener('pagehide',()=>{closing=true;record()});
   window.addEventListener('pageshow',()=>{closing=false;record()});
   document.addEventListener('visibilitychange',record);
-  setInterval(record,5000);
+  // Retain the last flight phase locally even on a short ascent.
+  let tick=0;
+  setInterval(()=>{
+    if(++tick%5===0||wasFlying||G.player?.ride?.rocket)record();
+  },1000);
   record();
 }
 
