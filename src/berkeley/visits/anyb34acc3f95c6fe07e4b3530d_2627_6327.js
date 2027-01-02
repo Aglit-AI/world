@@ -39,32 +39,53 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,ground}=kit,y=b.base,t=b.eave;
+   const {tri,ground,glassSheet}=kit,y=b.base,t=b.eave;
    const trim=hip?"#f6ebd6":"#407360",wall=hip?"#dedbd1":"#ad7956",wood="#895f45";
    const side=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {p,band:B}=side(edges[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
-   edges.forEach((edge,k)=>{
-    const {band:F}=side(edge),w=edge.w;
-    function panel(a,c,low=y-1){
-     F((a+c)/2,(low+t)/2,-.09,c-a,t-low,.18,wall);
-     if(!hip)for(let v=Math.max(y,low)+.12;v<t;v+=.18)
-      F((a+c)/2,v,.008,c-a,.019,.025,"#835a44");
+   // Two-sided interior slabs follow the actual four corners.
+   for(const level of [y,y+3.03,t]){
+    const slab=ring.map(([x,z])=>[x,level,z]);
+    for(const [a,c,d] of [[0,1,2],[0,2,3]]){
+     if(level<t)tri(slab[d],slab[c],slab[a],"#aa8c6b");
+     if(level>y)tri(slab[a],slab[c],slab[d],"#e6dfce");
     }
-    if(k)panel(0,w);
-    else {panel(0,door-.84);panel(door+.84,w);panel(door-.84,door+.84,y+2.5)}
+   }
+   edges.forEach((edge,k)=>{
+    const {band:F,p:point}=side(edge),w=edge.w;
+    function panel(a,c,low,high){
+     if(c<=a||high<=low)return;
+     F((a+c)/2,(low+high)/2,-.09,c-a,high-low,.18,wall);
+     if(!hip)for(let v=y+.12;v<high-.01;v+=.18)
+      if(v>low+.01)F((a+c)/2,v,.008,c-a,.019,.025,"#835a44");
+    }
     F(w/2,t-.07,0,w+.32,.18,.48,trim);
     F(w/2,y+3.03,.04,w,.14,.18,trim);
     for(let level=0;level<2;level++){
      const bays=k?(k===2?[.22,.72]:[.14,.38,.63,.86]):hip?(level?[.2,.5,.8]:[.15,.72]):level?[.5]:[.69];
-     for(const f of bays){
-      const a=f*w,v=y+1.67+level*3.02,l=k?1.14:hip?1.48:level?1.95:2.65;
-      F(a,v,.04,l+.2,1.65,.13,trim);
-      F(a,v,.12,l,1.45,.06,"#425864");
-      for(const s of [-1,0,1])F(a+s*l*.32,v,.165,.05,1.45,.05,"#f6f1df");
-      F(a,v+.34,.17,l,.06,.06,trim);
-      F(a,v-.79,.15,l+.32,.09,.31,trim);
+     const low=level?y+3.03:y-1,high=level?t:y+3.03;
+     const v=y+1.67+level*3.02,width=k?1.14:hip?1.48:level?1.95:2.65;
+     const cuts=bays.map(f=>({left:f*w-width/2,right:f*w+width/2}));
+     if(!k&&!level)cuts.push({left:door-.84,right:door+.84,entry:true});
+     let cursor=0;
+     for(const {left,right,entry} of cuts.sort((a,b)=>a.left-b.left)){
+      panel(cursor,left,low,high);
+      cursor=right;
+      if(entry){panel(left,right,y+2.5,high);continue}
+      const sill=v-.725,head=v+.725,a=(left+right)/2;
+      panel(left,right,low,sill);
+      panel(left,right,head,high);
+      glassSheet(point(left,sill,-.095),point(right,sill,-.095),head-sill);
+      for(const jamb of [left,right])F(jamb,v,-.035,.09,1.61,.19,trim);
+      F(a,head+.04,-.035,width+.18,.09,.19,trim);
+      F(a,sill-.05,.015,width+.28,.1,.29,trim);
+      const divisions=!k&&!hip&&!level?3:2;
+      for(let m=1;m<divisions;m++)
+       F(left+width*m/divisions,v,-.07,.044,1.45,.055,"#f6f1df");
+      F(a,v+.34,-.07,width,.045,.055,trim);
      }
+     panel(cursor,w,low,high);
     }
    });
    const roof=ring.map(([x,z])=>[x,t,z]);
