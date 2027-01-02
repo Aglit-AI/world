@@ -7,6 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
+import {collect} from './street-samples.mjs';
 const root=fileURLToPath(new URL('../src/berkeley/',import.meta.url));
 const dir=path.join(root,'visits'),index=path.join(root,'visitIndex.js');
 const lock=path.join(root,'.visit-index.lock');
@@ -57,6 +58,7 @@ try{
       renameSync(tmp,index);
       staged=false;
     }
+    try{collect(root,tiles,request.name)}catch(e){console.warn('Street samples unchanged:',e.message)}
     console.log('Dev visit registered',request.key,request.name);
   }else{
   const names=new Set(readdirSync(dir,{withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.name));
@@ -112,6 +114,7 @@ try{
   // Refresh the lightweight Dev arrival catalog under the same writer lock.
   const {popularData}=await import('./popular-data.mjs');
   popularData(tiles,true);
+  try{collect(root,tiles)}catch(e){console.warn('Street samples unchanged:',e.message)}
   console.log('Dev visit index',next===previous?'unchanged':'updated',count,'modules on',Object.keys(tiles).length,'tiles');
   }
 }finally{

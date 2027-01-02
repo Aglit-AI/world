@@ -199,3 +199,6 @@ function install(data,frame,i,j,hilgard){
   }
   replaceDefault(cell,h,{id:'scenic1668',height:10.25,draw,blockedAt})
 }
+
+// @street 826243163 37.878025 -122.262951 home #a3a59e #e4e1d4 plain
+// @street 826243162 37.878029 -122.263134 apartments #e3dcc1 #554c42 plain

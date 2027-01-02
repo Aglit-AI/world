@@ -67,7 +67,7 @@ const routes=[
   ['Palace of Fine Arts · Rotunda','Palace of Fine Arts',37.80308046,-122.4471239,37.80292775,-122.44842,'san francisco marina palace of fine arts dome rotunda',-.246],
   [t('atlas.bund','Shanghai · The Bund'),t('atlas.bundTitle','The Bund'),31.23885,121.486322,31.23968,121.4991,
     'shanghai china bund wai tan waitan huangpu pudong lujiazui 上海 上海市 外滩 上海外滩 黄浦江 陆家嘴 中国 shanghái',-.14,undefined,'shanghai-bund'],
-  [t('atlas.shibuya','Tokyo · Shibuya Crossing'),'Shibuya Crossing',35.65925,139.70069,35.65953,139.70050,'tokyo shibuya crossing japan scramble intersection crossroads crosswalks tokio cruce de shibuya japon 渋谷 スクランブル交差点 渋谷スクランブル交差点',.30,undefined,'tokyo-shibuya-crossing'],
+  [t('atlas.shibuya','Tokyo · Shibuya Crossing'),'Shibuya Crossing',35.659359,139.700668,35.65973,139.70039,'tokyo shibuya crossing japan scramble intersection crossroads crosswalks tokio cruce de shibuya japon 渋谷 スクランブル交差点 渋谷スクランブル交差点',.30,undefined,'tokyo-shibuya-crossing'],
   ['Seoul · Geunjeongjeon','Geunjeongjeon',37.578015,126.97699,37.5785445,126.9769904,'south korea gyeongbokgung palace throne hall 근정전',-.165],
   // Taihe east stair axis in plinth metres: (11,87.7) facing (11,22).
   ['Beijing · Hall of Supreme Harmony','Hall of Supreme Harmony',39.9151106631,116.3909698654,39.9157006539,116.3909495069,'china forbidden city taihedian 太和殿',-.205],

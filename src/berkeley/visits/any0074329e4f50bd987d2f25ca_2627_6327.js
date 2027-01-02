@@ -172,3 +172,6 @@ export function apply(data,frame,key,i,j){
   replaceDefault(cell,h,{id:'regent-'+way,height,draw,blockedAt});
  });
 }
+
+// @street 819915246 37.862530 -122.257791 home #646668 #f0e6d3 plain
+// @street 819915418 37.862920 -122.257968 apartments #bbb9ae #e1e2dc plain

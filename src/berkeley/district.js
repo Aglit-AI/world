@@ -1,3 +1,4 @@
+import {streetFinish as sampledStreetFinish,crossingDisplay} from './streetFinish.js';
 import {frontWindows,roomPitch} from '../worlds/earth/architecture/roomAlignment.js';
 import {drawDivider} from './roadDividers.js';
 import {recordFootprint,captureCoverage} from './coverage.js';
@@ -1054,6 +1055,7 @@ function siamShades(b,coords,x,z,u,v,l,sign,wall,base,yaw,box){
   }
 }
 function buildings(source=list,parent=architecture){
+  const streetFrame=frame;
   const geoCoords=frame.coords;
 const signs=[],batches=new Map();
 let i=0;
@@ -1074,6 +1076,7 @@ for(const original of source){
   const index=source===list?i++:list.indexOf(original);
   if(b.reconstruction){
     g=group(b.x,b.z);
+    if(b.tokyoInference)crossingDisplay(b,streetFrame,box);
     b.reconstruction(b,{box,tri,quad,glassSheet,ground,signs,parent,offset,T,visualOnly});
     continue;
   }
@@ -1145,6 +1148,7 @@ for(const original of source){
   let mode=gallery||simplePart?'flat':b.heritage?.roof?'heritage':b.east?b.east.flat?'flat':'timberHall':b.model||b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   if(kpStock?.slab&&!b.shape&&!b.roofHeight&&!b.pitchedRoof)mode='flat';
   g=group(b.x,b.z);
+  if(!reviewed&&!gallery&&!academic&&!generated&&!hasPlan(b)&&!preserved(b))crossingDisplay(b,streetFrame,box);
   const paneStart=g.panes.length,trimStart=g.trim.length,boxStart=g.boxes.length;
   const {points:q,faces:f,rim,base}=b;
   // Decide before reserving rise so walls, deck and climb surfaces agree.
@@ -1233,10 +1237,12 @@ for(const original of source){
     regionalFinish(b,style,index<0&&!simplePart&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100);
   const stockStyle=!regional&&!surveyed&&!reviewed&&!gallery&&!academic&&!temple&&!shrine&&!civic&&
     index<0&&!simplePart&&pref.design==='auto'&&!hasPlan(b)&&look.districtStyle;
-  const localPaint=regional?.shellOnly?undefined:regional||stockStyle||undefined;
-  const coat=surveyed?surveyed.wall:b.colour||b.east?.wall||regional?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
+  const neighborhood=stockStyle&&!b.east&&!b.nyExterior&&!b.sfExterior&&!b.parisExterior&&
+    !b.amsterdamExterior&&!generated&&!preserved(b)&&sampledStreetFinish(b,geoCoords,stockStyle,home);
+  const localPaint=regional?.shellOnly?undefined:regional||neighborhood||stockStyle||undefined;
+  const coat=surveyed?surveyed.wall:b.colour||neighborhood?.wall||b.east?.wall||regional?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
   const tile=surveyed?surveyed.roof:pref.tiles||b.tile||b.roofPhoto?.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||(bukchon&&!surveyed&&!b.heritage?['#52575b','#595c60','#64666a','#555960'][style]:null)||regional?.tile||fittedTile(look,b.seed,mode==='flat'||form?.kind==='setback')||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
-  const frame=regional?.frame||look.frame||(tall?'#494569':guild?wood:'#795369');
+  const frame=regional?.frame||neighborhood?.trim||look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
   const finish=surveyed?.finish??localPaint?.finish??wallFinish(b,academic,index>=0&&survey.attributes?.[b.name]),startShell=g.v.length/3;
   const drawSurface=b.model?.originalShape&&b.model.triangles.length>=9*128?
