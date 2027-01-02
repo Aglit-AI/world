@@ -33,41 +33,55 @@ export function apply(data,frame,key,i,j){
   return walls.some(([a,b,k,side])=>Math.abs((side?u:v)-k)<.12&&
    (side?v:u)>=a-.09&&(side?v:u)<=b+.09)
  }
- function draw(B,{box,tri,ground,parent,T}){
+ function draw(B,{box,tri,glassSheet,ground,parent,T}){
   const cream='#e2d5b9',tea='#41635c',chalk='#f6edd6',roof='#655653'
   const point=(u,v,y)=>{const [x,z]=world(u,v);return [x,B.base+y,z]}
   function part(u,v,y,w,d,t,color){
    box(...point(u,v,y+t/2),w,t,d,yaw,color)
   }
   const grade=(u,v)=>ground(...world(u,v))-B.base
-  for(const [a,b,k,side] of walls){
+  // Sash centres follow the wall order. The chimney occupies the east
+  // end of the recessed facade, leaving a narrow clear bay beside it.
+  const bays=[[-15,-12,-9,-6,-3],[],[-18.8],[-15.4,-13.3,-10.6,-8.68],
+   [-5.45,-3.55],[],[-11,-8],[],[],[],[-11,-8.2,-5.2,-2.3]]
+  for(const [i,[a,b,k,side]] of walls.entries()){
    const m=(a+b)/2,u=side?k:m,v=side?m:k
    const bottom=Math.min(-.3,grade(u,v)-.45)
-   part(u,v,bottom,side?.18:b-a,side?b-a:.18,7.6-bottom,cream)
-   part(u,v,7.36,side?.32:b-a,side?b-a:.32,.22,tea)
+   function strip(l,r,lo,hi,color=cream,depth=.18){
+    const mid=(l+r)/2
+    part(side?k:mid,side?mid:k,lo,side?depth:r-l,side?r-l:depth,hi-lo,color)
+   }
+   let edge=a
+   for(const center of bays[i]){
+    const l=center-.68,r=center+.68
+    strip(edge,l,bottom,7.6)
+    let low=bottom
+    for(const sill of [1.9,5.02]){
+     const head=sill+1.62
+     strip(l,r,low,sill)
+     strip(l,r,sill,sill+.09,chalk,.24)
+     strip(l,r,head-.09,head,chalk,.14)
+     for(const jamb of [l,r-.09])strip(jamb,jamb+.09,sill+.09,head-.09,chalk,.14)
+     const pane=t=>side?point(k,t,sill+.09):point(t,k,sill+.09)
+     glassSheet(pane(l+.09),pane(r-.09),1.44)
+     strip(center-.023,center+.023,sill+.09,head-.09,chalk,.08)
+     strip(l+.09,r-.09,sill+1.04,sill+1.085,chalk,.08)
+     low=head
+    }
+    strip(l,r,low,7.6)
+    edge=r
+   }
+   strip(edge,b,bottom,7.6)
+   strip(a,b,7.36,7.58,tea,.32)
+  }
+  // Three connected floor plates follow the setbacks. Leave the entry clear.
+  for(const [a,b,f,r] of [[-20.8,-16.55,-12.8,-5.7],[-16.55,-6.9,-13,-4.2],[-6.9,0,-13,0]]){
+   for(const level of [1,4.12])part((a+b)/2,(f+r)/2,level-.14,b-a,r-f,.14,'#b6a18b')
   }
   part(-1.425,0,3.32,1.36,.18,4.28,cream)
   for(const u of [-2.1,-.75])part(u,-.34,1,.12,.75,2.35,chalk)
   part(-1.425,-.68,1,.13,.1,2.32,tea)
   part(-.99,-.64,1,.45,.08,2.32,tea)
-  function bay(u,v,normal,side=false){
-   for(const y of [1.9,5.02]){
-    function layer(dx,dy,out,w,t,color){
-     part(u+(side?normal*out:dx),v+(side?dx:normal*out),y+dy,side?.055:w,side?w:.055,t,color)
-    }
-    layer(0,0,.11,1.36,1.62,chalk)
-    layer(0,.09,.15,1.18,1.44,'#48565a')
-    layer(0,.09,.19,.055,1.44,chalk)
-    layer(0,1.04,.19,1.22,.055,chalk)
-    layer(0,-.05,.19,1.48,.1,cream)
-   }
-  }
-  for(const u of [-15.4,-13.3,-10.6,-7.95])bay(u,-4.2,1)
-  for(const u of [-5.45,-3.55])bay(u,0,1)
-  for(const u of [-15,-12,-9,-6,-3])bay(u,-13,-1)
-  for(const v of [-11,-8.2,-5.2,-2.3])bay(0,v,1,true)
-  for(const v of [-11,-8])bay(-20.8,v,-1,true)
-  bay(-18.8,-5.7,1)
   function gable(a,b,f,r,rise){
    const m=(a+b)/2
    part(m,(f+r)/2,7.48,b-a+.6,r-f+.6,.14,tea)
