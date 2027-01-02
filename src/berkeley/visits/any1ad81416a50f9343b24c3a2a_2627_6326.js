@@ -157,7 +157,27 @@ function build({cell,h,p},west){
       if(n!==front)return
       for(let j=0;j<12;j++){
         const s=L*(j+.5)/12
-        if(!west&&Math.abs(s-door)<.98)continue
+        if(west){
+          // Hilgard: inferred bank heights above the street-facing retaining wall.
+          const toe=ground(...at(s,3.25))
+          put(s,3.25,toe-.25,L/12+.02,1.12,.18,'#a7a699')
+          for(let l=0;l<5;l++){
+            const d=.62+l*.55,b=ground(...at(s,d))
+            const top=Math.max(b+.16,toe+.92+(4-l)*.13)
+            put(s,d,b-.16,L/12+.02,top-b+.16,.58,'#646442')
+            put(s,d,top-.05,L/12+.035,.18+.06*Math.sin(j*3+l),.59,['#617833','#779448','#486329'][(j+2*l)%3])
+            if(l===2&&[1,4,6,9].includes(j)){
+              const h=1.02+.22*Math.sin(j)
+              for(const side of [-1,1]){
+                put(s+side*.09,d,top,.055,h,.065,'#594936')
+                put(s+side*.22,d,top+h-.16,.58,.4,.65,'#48612b')
+                put(s+side*.18,d,top+h+.08,.45,.27,.51,j%2?'#738940':'#637838')
+              }
+            }
+          }
+          continue
+        }
+        if(Math.abs(s-door)<.98)continue
         for(let l=0;l<5;l++){
           const d=.62+l*.55,y=ground(...at(s,d))
           put(s,d,y-.085,L/12+.02,.13,.58,['#647340','#77834a','#586d39'][(j+l)%3])
