@@ -95,7 +95,7 @@ export function apply(data,frame,key,i,j){
      const y=base+row*height/2,H=height/(park?2:1);
      const openings=[];
      if(!row&&door)openings.push([door,1.2,0,2.4]);
-     const bays=park&&south?(row?[.1,.41,.5,.59,.7,.89]:[.1,.39,.59,.73,.86]):
+     const bays=park&&south?(row?[.1,.43,.5,.57,.7,.89]:[.1,.39,.59,.73,.86]):
        west?(park?[.24,.52]:[.27,.56]):Array.from({length:Math.floor(l/3)},(_,k)=>(k+.5)/Math.floor(l/3));
      for(const t of bays){
       const m=l*((west?dz:dx||dz)<0?1-t:t),W=park&&south&&row?.86:1.14;
@@ -142,11 +142,27 @@ export function apply(data,frame,key,i,j){
     }
     for(const u of [start+.23,end-.23])tri(q(u,top,mid-radius),q(u,top,mid+radius),q(u,top+rise,mid),paint);
    }
-   gable(-.38,w+.36,d/2,d/2+(park?.4:1.48),park?2:1.84);
+   if(park)gable(-.38,w+.36,d/2,d/2+.4,2);
+   else{
+    gable(-.46,4.7,d/2,d/2+.46,1.87);
+    gable(4.44,w+.36,d/2,d/2+1.49,1.91);
+    for(let k=-2;k<=2;k++)block(-.29,top+1.7-Math.abs(k)*.8,d/2+k*1.73,.56,.18,.14,trim);
+   }
    if(park){
     gable(d/2,d+.6,w*.5,3.05,2.05,true);
     for(const [y,H,W] of [[1.15,2.3,1.55],[5.6,6.6,.75],[8.94,.16,.9]])
      block(w*.23,base+y,d+.24,W,H,.62,"#a25c43");
+    for(let k=0;k<67;k++){
+     const width=k<17?1.55:.75,y=base+.066+k*.132;
+     block(w*.23,y,d+.556,width,.016,.014,"#d3ad93");
+     for(let j=-2;j<=2;j++){
+      const x=(j+(k%2)*.5)*.34;
+      if(Math.abs(x)<width/2-.012)block(w*.23+x,y+.066,d+.556,.015,.116,.014,"#cc9c82");
+     }
+    }
+    for(const x of [-1.73,0,1.73])block(w*.5+x,top+1.78-Math.abs(x)*.67,d+.32,.18,.21,.75,"#a9a285");
+    block(w*.74,base+2.77,d+.95,5.61,.15,.1,trim);
+    for(let j=0;j<5;j++)block(w*.74,base+2.93+j*.062,d+.82-j*.18,5.57,.08,.23,roof);
     block(w*.74,base+2.84,d+.42,5.55,.16,1.03,roof);
     block(-.82,base+3.23,d/2,1.65,.18,4.3,"#644d40");
     for(let k=-10;k<=10;k++)block(-1.59,base+3.79,d/2+k*.2,.055,1.05,.055,"#423e38");
@@ -205,11 +221,15 @@ export function apply(data,frame,key,i,j){
     }
    }
    if(park)tree(-3.44,d*.42,8.4,true);
-   else tree(-3.31,d*.39,3.18,false);
+   else{
+    tree(-3.31,d*.24,3.18,false);
+    tree(-3.42,d*.54,1.65,false);
+    tree(-2.05,d*.12,1.36,false);
+   }
    // Low mixed planting and narrow paths. Keep the side approach open.
    for(let k=0;k<36;k++){
     const u=park?w*(k+.5)/36:-1.8-2*Math.sin(k*9)**2,v=park?d+1+Math.sin(k*7)*.52:d*.64*(k+.5)/36;
-    const y=ground(...at(u,v)),r=.23+.24*Math.sin(k*5)**2;
+    const y=ground(...at(u,v)),r=park?.12+.13*Math.sin(k*5)**2:.33+.37*Math.sin(k*5)**2;
     for(let j=0;j<8;j++){
      const t=j*2.4;
      tri(p(u-.1,y-.03,v),p(u+.1,y-.03,v+.08),p(u+r*Math.cos(t),y+r*(j%3+1)*.64,v+r*Math.sin(t)),["#687d39","#95a759","#526626"][j%3]);
