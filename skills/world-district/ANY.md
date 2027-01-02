@@ -2,7 +2,7 @@
 
 For fresh Berkeley work in ucb-pilot-20261231 / buildings, leave the worker open. Existing tasks retain their owners. Preserve manual holds and existing claims. Count pending submissions as well as tickets before filling gaps. Check tools/_local/any/requests for the parent ticket and footprint IDs on the synced project. Never submit a second copy of an active, paused, queued or uncertain assignment.
 
-Use [REGION.md](REGION.md). From the registered project root supply your identifiers and one surveyed region. Prefer named regions from the parent research file. Pass the region name instead of TIER X Y and IDs. Tier 1 targets 5–8 adjacent eligible buildings, minimum three. Tier 0 takes 2–8 rebuilt IDs. Supply up to 24 same-tile OSM way IDs or Overture ring keys, nearest first with alternates. Use preview for read-only selection, submit once to reserve through the source.
+Use [REGION.md](REGION.md). From the registered project root supply your identifiers and one surveyed region. Prefer named regions from the parent research file. Pass the region name instead of TIER X Y and IDs. Tier 1 targets 5–8 adjacent eligible buildings, minimum three. Tier 0 takes 2–8 rebuilt IDs. Supply up to 24 same-tile OSM way IDs or Overture ring keys, with alternates. For Tier 1, list the most prominent eligible building first, then its nearest neighbors. For Tier 0, use nearest first. Use preview for read-only selection, submit once to reserve through the source.
 
 ```
 node tools/region-offer.mjs submit EMPLOYEE_UUID TASK_UUID EFTO-N TIER X Y ID1 ID2 ID3 ID4 ID5
