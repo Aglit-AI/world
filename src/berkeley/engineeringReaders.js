@@ -63,19 +63,19 @@ export const engineeringReaders={
     ]
   },
   // reviewed/campus.js and reviewed/sodaArrival.js. L3 u=-18.18+t,
-  // t=6.32, a=+1.01. Abacus at t=7.74, cabinet on opposite side.
+  // t=6.32, a=-1.01. Abacus at t=7.74, cabinet on opposite side.
   // L4 u=18.30-t, t=6.1. Both beyond the door arc. No lab access.
   // https://dac.berkeley.edu/node/2013
   // https://people.eecs.berkeley.edu/~sequin/soda/f3.flpl.gif
   'cal-soda':{
     '3':[
-      ['Minh','Computer science · Tutoring',-11.86,-5.99,2.12,'G','#367263',
+      ['Minh','Computer science · Tutoring',-11.86,6.52,1.02,'G','#367263',
        'My tutee asked what happens when you run out of fingers. So we came to the giant abacus.',
        'Try adding one to ninety-nine. Watch how much work that little one makes for the next two columns.',
        'Ready for the version with nine hundred and ninety-nine?','observe']
     ],
     '4':[
-      ['Femi','Computer science · Peer orientation',12.2,-8.06,.98,'M','#52568e',
+      ['Femi','Computer science · Peer orientation',12.2,6.47,.98,'M','#52568e',
        'I’m testing the directions for our tour. Which floor did you think you were on?',
        'Le Roy brings you in on four. The plaza brings you in on three. I’ve crossed out “meet on the ground floor” in red.',
        'The new invitation says “Le Roy, fourth floor.” I’m keeping the red pen handy.','browse']

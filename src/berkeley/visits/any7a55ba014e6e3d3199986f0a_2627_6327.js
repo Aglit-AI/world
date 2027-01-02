@@ -178,6 +178,30 @@ export function apply(data,frame,key,i,j){
     }
    });
   }
-  replaceDefault(cell,h,{id:'blake-'+id,height,draw,blockedAt});
+  let eave;
+  const shell=replaceDefault(cell,h,{id:'blake-'+id,height,blockedAt,
+   draw(b,kit){eave=b.eave;draw(b,kit)}});
+  // Keep the stair surface tied to the rendered block, including unloads.
+  const edge=edges[east?3:0],center=east?edge.l*.53:door;
+  const {x,z,dx,dz}=edge;
+  cell.sites=[...(cell.sites||[]),{kind:'monument',type:'blake-steps',id:'blake-steps-'+id,
+   x:x+center*dx,z:z+center*dz,
+   draw(site,ground,{parent,mountInset}){
+    const level=ground(site.x,site.z)+.7;
+    const bottom=ground(site.x+4.9*dx+dz,site.z+4.9*dz-dx);
+    mountInset?.(parent,(X,Z)=>{
+     const u=(X-site.x)*dx+(Z-site.z)*dz,d=(X-site.x)*dz-(Z-site.z)*dx;
+     if(east){
+      if(d<0||d>2||u< -1.125||u>5.31)return;
+      const top=(eave??shell.eave)-3.13;
+      if(u<=1.11)return top;
+      if(Math.abs(d-1)>.8)return;
+      return top+(bottom-top)*Math.min(14,1+Math.floor((u-1.11)/.28))/14;
+     }
+     if(d<0||d>3.6)return;
+     if(d<=2.04&&Math.abs(u)<2.19)return level;
+     if(Math.abs(u)<=1.15)return level-.145*Math.min(4,Math.max(0,Math.floor((d-2.04)/.31)));
+    });
+   }}];
  }
 }

@@ -534,11 +534,11 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
   }
   function reviewedLobby(){
     // Soda's reviewed rooms bypass interiorPilot. The mapped L3 return
-    // is south of the through lane and before the opening into 310.
+    // is north of the through lane and before the opening into 310.
     const e=soda?.publicEntrances?.find(d=>d.id==='cal-soda-3');
     if(!e)return;
     const id='lucas_cal_soda_3',rng=makeRng(id);
-    const t=rng.range(6.2,6.36),a=rng.range(2.64,2.78);
+    const t=rng.range(6.2,6.36),a=-rng.range(2.64,2.78);
     const c=-Math.sin(e.normal),s=Math.cos(e.normal);
     const x=e.x+c*t+s*a,z=e.z-s*t+c*a;
     const map=G.sys.real?.indoorMap;

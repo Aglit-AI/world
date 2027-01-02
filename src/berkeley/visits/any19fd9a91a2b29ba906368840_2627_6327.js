@@ -41,36 +41,62 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri,quad}=kit,base=b.base,top=b.eave;
+   const {ground,tri,quad,glassSheet}=kit,base=b.base,top=b.eave;
    const siding=dark?'#483630':'#aca99f',trim=dark?'#282423':'#eee7d2';
-   const slate=dark?'#383739':'#5e6062',glass=dark?'#495358':'#61727a';
+   const slate=dark?'#383739':'#5e6062';
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {p,band:B}=face(walls[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
    const landing=grade(door,1)+(dark?.34:1.19);
-   function windowPane(F,u,y,d,w,h){
-    F(u,y,d,w+.17,h+.2,.12,trim);
-    F(u,y,d+.08,w,h,.06,glass);
-    F(u,y+h*.16,d+.125,w,.06,.05,trim);
-    for(const s of [-1,0,1])F(u+s*w/4,y+h*.33,d+.125,.035,h*.34,.045,trim);
-    F(u,y-h/2-.09,d+.06,w+.3,.1,.22,trim);
+   // Cut the full wall thickness and every siding course at the same jambs.
+   const opening=(u,y,w,h)=>[u-w/2,u+w/2,y-h/2,y+h/2];
+   function wallPanel({band:F,p:at},left,right,low,high,d,cuts,coat=siding,thick=.23){
+    const edges=[...new Set([left,right,...cuts.flatMap(c=>c.slice(0,2))])].sort((a,b)=>a-b);
+    for(let i=1;i<edges.length;i++){
+     const a=edges[i-1],z=edges[i],u=(a+z)/2;
+     if(u<left||u>right)continue;
+     let bottom=low;
+     function strip(end){
+      if(end<=bottom)return;
+      F(u,(bottom+end)/2,d,z-a,end-bottom,thick,coat);
+      if(coat===siding)for(let t=high-.25;t>bottom+.02;t-=dark?.24:.18)
+       if(t<end-.02)F(u,t,d+thick/2+.005,z-a,.025,.034,dark?'#382923':'#918e86');
+     }
+     for(const [l,r,sill,head] of cuts.filter(c=>u>c[0]&&u<c[1]).sort((a,b)=>a[2]-b[2])){
+      strip(Math.min(high,sill));bottom=Math.max(bottom,head);
+     }
+     strip(high);
+    }
+    for(const [l,r,sill,head,skip] of cuts){
+     if(skip)continue;
+     const u=(l+r)/2,w=r-l,h=head-sill;
+     glassSheet(at(l,sill,d),at(r,sill,d),h);
+     if(coat!==siding)continue;
+     for(const x of [l-.037,r+.037])F(x,sill+h/2,d+.035,.074,h+.14,.24,trim);
+     F(u,head+.04,d+.04,w+.15,.08,.24,trim);
+     F(u,sill-.05,d+.07,w+.25,.1,.31,trim);
+     F(u,sill+h*.66,d+.035,w,.052,.065,trim);
+     for(const s of [-1,0,1])F(u+s*w/4,sill+h*.83,d+.025,.027,h*.34,.045,trim);
+    }
    }
+   const front=face(walls[0]),bayTop=base+(dark?3:4.7);
+   const floor=base+(dark?3.19:4.62);
+   for(const y of [landing-.11,floor,top-.16])
+    B(W/2,y,-D/2,W-.19,.14,D-.24,'#aa947a');
    walls.forEach((wall,k)=>{
-    const {band:F,p:point}=face(wall),L=wall.l;
-    function section(a,c,y){
-     const m=(a+c)/2,[x,,z]=point(m,0,0),lo=y??Math.min(base,ground(x,z))-.45;
-     F(m,(lo+top)/2,0,c-a,top-lo,.23,siding);
-     for(let t=top-.25;t>lo;t-=dark?.24:.18)
-      F(m,t,.12,c-a,.025,.034,dark?'#382923':'#918e86');
-    }
+    const side=face(wall),F=side.band,L=wall.l,cuts=[];
     if(k){
-     section(0,L);
-     const n=k===2?3:5;
-     for(let r=0;r<2;r++)for(let a=0;a<n;a++)
-      windowPane(F,L*(a+.5)/n,base+(dark?1.68:2.5)+r*(dark?3:3.5),.17,1.05,1.5);
+     const count=k===2?3:5;
+     for(let r=0;r<2;r++)for(let a=0;a<count;a++)
+      cuts.push(opening(L*(a+.5)/count,base+(dark?1.68:2.5)+r*(dark?3:3.5),1.05,1.5));
     }else{
-     section(0,door-1);section(door+1,L);section(door-1,door+1,landing+2.58);
+     cuts.push([door-1,door+1,base-2,landing+2.58,true],
+      [bay-1.94,bay+1.94,base,bayTop,true],opening(door,top-1.55,1.2,1.28));
+     for(const s of dark?[-.65,.65]:[-1.3,0,1.3])
+      cuts.push(opening(bay+s,top-1.59,1.02,dark?1.34:1.84));
     }
+    const [x,,z]=side.p(L/2,0,0);
+    wallPanel(side,0,L,Math.min(base,ground(x,z))-.45,top,0,cuts);
     F(L/2,top-.1,0,L+.96,.23,.96,trim);
     F(L/2,top,.02,L+1.14,.12,1.14,slate);
     F(.05,(base+top)/2,.13,.15,top-base,.12,trim);
@@ -89,14 +115,16 @@ export function apply(data,frame,key,i,j){
    B(W*.83,top+.9,-D*.55,.66,2.9,.8,'#8a5142');
    B(W*.83,top+2.37,-D*.55,.83,.17,.98,'#72463d');
    if(!dark){
-    B(bay,top+.85,-2.5,2.85,1.7,2.6,siding);
-    hip(bay,-2.5,3.3,3.3,top+1.7,.57);
-    for(const s of [-1,1])windowPane(B,bay+s*.59,top+1,-1.14,.94,.78);
+    wallPanel(front,bay-1.425,bay+1.425,top,top+1.76,-1.2,
+     [-1,1].map(s=>opening(bay+s*.59,top+1.23,.94,.72)));
+    for(const s of [-1,1])B(bay+s*1.36,top+.88,-2.5,.13,1.76,2.6,siding);
+    B(bay,top+.88,-3.8,2.85,1.76,.13,siding);
+    hip(bay,-2.5,3.3,3.3,top+1.76,.57);
    }
-   B(bay,base+(dark?1.5:2.35),.39,4.05,dark?3:4.7,.66,siding);
-   for(const s of [-1,0,1])windowPane(B,bay+s*1.27,landing+1.54,.76,1.09,dark?1.46:2.05);
-   for(const s of dark?[-.65,.65]:[-1.3,0,1.3])windowPane(B,bay+s,top-1.59,.17,1.02,dark?1.34:1.84);
-   windowPane(B,door,top-1.55,.17,1.2,1.28);
+   wallPanel(front,bay-2.025,bay+2.025,base-.28,bayTop,.68,
+    [-1,0,1].map(s=>opening(bay+s*1.27,landing+1.54,1.09,dark?1.46:2.05)));
+   for(const s of [-1,1])B(bay+s*1.97,(base+bayTop)/2,.35,.12,bayTop-base,.75,siding);
+   for(const y of [landing-.11,bayTop-.07])B(bay,y,.34,4.04,.14,.85,trim);
    if(dark)hip(bay,.31,4.54,2.22,base+3,.94);
    else{
     B(bay,base+4.71,.45,4.51,.21,1.2,trim);
@@ -108,8 +136,8 @@ export function apply(data,frame,key,i,j){
     B(door+s*.79,landing+1.28,-1.15,.44,2.58,.16,siding);
    }
    B(door,landing+2.44,-1.15,1.16,.29,.16,trim);
-   B(door,landing+1.15,-1.34,1.18,2.3,.09,dark?'#272522':'#704533');
-   B(door,landing+1.48,-1.27,.61,1.05,.05,glass);
+   wallPanel(front,door-.59,door+.59,landing,landing+2.3,-1.34,
+    [opening(door,landing+1.48,.61,1.05)],dark?'#272522':'#704533',.09);
    B(door,landing-.1,-.52,2,.2,1.6,'#94938c');
    if(!dark){
     for(let n=0;n<18;n++){

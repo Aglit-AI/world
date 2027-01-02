@@ -1,3 +1,4 @@
+import {addSodaPlans} from './sodaPlans.js';
 import {addBench} from '../../benches.js';
 import {box,doorLeaf} from '../../climb/solids.js';
 
@@ -9,7 +10,7 @@ export const sodaRooms=new WeakMap();
 // https://esg.eecs.berkeley.edu/av-facilities-and-services-by-room/
 // https://coeesg.wpengine.com/av-facilities-and-services-by-room/soda310/
 // Fitted public excerpt. No working lift or through access to the labs.
-export const lobbyCut={start:5.3,depth:15,north:-5,south:10};
+export const lobbyCut={start:5.3,depth:15,north:-10,south:5};
 const depth=8,half=1.94,door=3.15;
 // Estimated west offset pivots let the two powered leaves fold beyond
 // square into the existing reveal. East keeps its original hinge and throw.
@@ -122,7 +123,7 @@ export function sodaArrival(T,scene,p,trim,tile){
    trim(X(.02),Y(0)-.12,v,.04,.23,half*2,0x858782);
    if(!west)trim(X(depth-.055),lid-1.43,v,.11,2.86,half*2,0xc5c4b9);
    if(level===3){
-     const bank=v-3.18;
+     const bank=v+3.18;
      // Wooden abacus opposite the elevator bank, ODAC and Coetzee 2009.
      const y=Y(7.7)+1.03;
      for(const a of [-1.47,1.47])trim(X(7.74),y,bank+a,.13,1.84,.11,0x663d25);
@@ -139,9 +140,9 @@ export function sodaArrival(T,scene,p,trim,tile){
      }
      lobby.add(beads);
      // ODAC places the evacuation cabinet alongside the abacus.
-     trim(X(6.96),y+.05,v-4.81,.58,1.12,.22,0x993e34);
-     trim(X(6.96),y+.05,v-4.69,.46,.99,.034,0xbdb9ae);
-     trim(X(7.13),y+.05,v-4.65,.026,.21,.046,dark);
+     trim(X(6.96),y+.05,v+4.81,.58,1.12,.22,0x993e34);
+     trim(X(6.96),y+.05,v+4.69,.46,.99,.034,0xbdb9ae);
+     trim(X(7.13),y+.05,v+4.65,.026,.21,.046,dark);
    }
    const furniture=[],doors=[[X(pivot(e)),v,0,2.28]],rooms=[
      {x:Math.min(X(pivot(e)),X(neck)),z:v-half,w:neck-pivot(e),d:half*2,name:e.side,kind:'hall'}];
@@ -169,62 +170,63 @@ export function sodaArrival(T,scene,p,trim,tile){
        along(start+.06,l,h);
      }
      trim(X((end+depth)/2),deck-.055,v+mid,end-depth,.11,south-north,0xa7a393);
-     trim(X((end+depth)/2),deck-.012,v+(half+south)/2,end-depth,.03,south-half,0x53666b);
+     trim(X((end+depth)/2),deck-.012,v+(north-half)/2,end-depth,.03,-half-north,0x53666b);
      across(north+.06,start,end);across(south-.06,start,end);
      along(end-.06,north,south);
-     // North elevator recess stops at the display. Two open portals into
+     // South elevator recess stops at the display. Two open portals into
      // the seminar room match the two approaches shown on the EECS plan.
-     along(depth,north,-half);across(-half,depth,end);
+     along(depth,half,south);across(half,depth,end);
      // Smooth internal returns beside the two 310 portals remain full
      // blocking walls. They are not climb starts when lining up to enter.
-     for(const [l,h] of [[half,2.65],[4.45,south]])
+     for(const [l,h] of [[north,-4.45],[-2.65,-half]])
        part(depth,(l+h)/2,.12,h-l,Y(start)-.08,high,finish,'partition');
      for(const [l,h] of [[depth,9.6],[11.2,end]])
-       part((l+h)/2,half,h-l,.12,Y(start)-.08,high,finish,'partition');
-     for(const [t,a,w,d] of [[depth,3.55,.14,1.8],[10.4,half,1.6,.14]]){
+       part((l+h)/2,-half,h-l,.12,Y(start)-.08,high,finish,'partition');
+     for(const [t,a,w,d] of [[depth,-3.55,.14,1.8],[10.4,-half,1.6,.14]]){
        part(t,a,w,d,deck+2.3,high,rail);
      }
-     for(const a of [-4.02,-2.72]){
+     for(const a of [4.02,2.72]){
        const H=Y(start+.15);
        trim(X(start+.14),H+1.13,v+a,.05,2.26,1.24,rail);
        for(const side of [-1,1])trim(X(start+.18),H+1.09,v+a+side*.29,.024,2.18,.56,0x989fa0);
      }
-     furniture.push([X(7.74),v-3.18,.23,3.06],[X(6.96),v-4.78,.58,.27]);
-     doors.push([X(depth),v+3.55,0,1.8],[X(10.4),v+half,1.6,0]);
+     furniture.push([X(7.74),v+3.18,.23,3.06],[X(6.96),v+4.78,.58,.27]);
+     doors.push([X(depth),v-3.55,0,1.8],[X(10.4),v-half,1.6,0]);
      rooms.push({name:'Abacus · elevator lobby',kind:'hall',x:X(start),z:v+north,w:depth-start,d:south-north},
        {name:'Third floor corridor',kind:'hall',x:X(depth),z:v-half,w:end-depth,d:half*2},
-       {name:'310 · Oppenheim Room',kind:'room',x:X(depth),z:v+half,w:end-depth,d:south-half});
+       {name:'310 · Oppenheim Room',kind:'room',x:X(depth),z:v+north,w:end-depth,d:-half-north});
      // Projector and screen. Furnishing count and locations estimated.
-     trim(X(11.5),deck+1.63,v+9.81,3.47,2.02,.08,rail);
-     trim(X(11.5),deck+1.62,v+9.755,3.3,1.89,.04,0xf1efe3);
-     trim(X(11.5),deck+2.76,v+5.15,.39,.16,.32,0xedece2);
-     trim(X(11.5),deck+2.9,v+5.15,.06,.23,.06,dark);
-     trim(X(11.5),deck+2.75,v+5.32,.11,.09,.04,dark);
-     for(const a of [4.56,5.92,7.28,8.64])for(const side of [-1,1])for(let i=0;i<3;i++){
+     trim(X(11.5),deck+1.63,v-9.81,3.47,2.02,.08,rail);
+     trim(X(11.5),deck+1.62,v-9.755,3.3,1.89,.04,0xf1efe3);
+     trim(X(11.5),deck+2.76,v-5.15,.39,.16,.32,0xedece2);
+     trim(X(11.5),deck+2.9,v-5.15,.06,.23,.06,dark);
+     trim(X(11.5),deck+2.75,v-5.32,.11,.09,.04,dark);
+     for(const a of [-4.56,-5.92,-7.28,-8.64])for(const side of [-1,1])for(let i=0;i<3;i++){
        const t=11.5+side*(.98+i*.78);
        chairs.push([t,a,deck]);
        part(t,a,.5,.47,deck+.408,deck+.46,0x34576a,'thing');
-       trim(X(t),deck+.695,v+a-.212,.49,.44,.055,0x34576a);
+       trim(X(t),deck+.695,v+a+.212,.49,.44,.055,0x34576a);
        for(const dx of [-.2,.2])for(const dz of [-.18,.18])
          trim(X(t+dx),deck+.21,v+a+dz,.034,.42,.034,dark);
      }
-     for(const t of [6.5,9.6,13.2])for(const a of [-.6,3,6,8.7]){
+     for(const t of [6.5,9.6,13.2])for(const a of [.6,-3,-6,-8.7]){
        lights.push([X(t),high-.13,v+a]);
        trim(X(t),high-.104,v+a,.48,.025,.24,dark);
      }
      for(const [k,j,w,d,l,h] of eastWest)obstacles.push([X(k),sill+l,v+j,w,h-l,d]);
-     obstacles.push([X(7.74),deck-.08,v-3.18,.23,2.09,3.06],[X(6.96),deck+.5,v-4.78,.58,1.17,.27]);
+     obstacles.push([X(7.74),deck-.08,v+3.18,.23,2.09,3.06],[X(6.96),deck+.5,v+4.78,.58,1.17,.27]);
      const plate=document.createElement('canvas');plate.width=256;plate.height=64;
      const g=plate.getContext('2d');g.fillStyle='#203e42';g.fillRect(0,0,256,64);
      g.font='bold 38px sans-serif';g.fillStyle='#f8eed9';g.fillText('310   SODA',15,46);
      const tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace;
      const label=new T.Mesh(new T.PlaneGeometry(1.1,.275),new T.MeshStandardMaterial({map:tex}));
-     label.position.set(X(depth-.076),deck+2.49,v+3.55);label.rotation.y=-Math.PI/2;lobby.add(label);
+     label.position.set(X(depth-.076),deck+2.49,v-3.55);label.rotation.y=-Math.PI/2;lobby.add(label);
    }
-   plans.push({building:'cal-soda',revision:2,id:String(level),y:sill,source:source[level-3],
+   plans.push({building:'cal-soda',revision:3,id:String(level),y:sill,source:source[level-3],
      estimated:true,excerpt:true,trainingEligible:false,floorLabel:e.side,rooms,windows:[],furniture,doors,
      features:[{id:e.id,kind:'exit',name:e.side,x:X(pivot(e)),z:v,outdoors:true,to:[]}]});
  }
+ addSodaPlans(plans,p);
  const emit=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xfff4dc}),lights.length);
  lights.forEach(([x,y,z],i)=>emit.setMatrixAt(i,new T.Matrix4().makeScale(.405,.03,.19).setPosition(x,y,z)));
  emit.userData.lightSource=true;emit.userData.bakedLighting=true;scene.add(emit);
@@ -235,7 +237,7 @@ export function sodaArrival(T,scene,p,trim,tile){
      const dx=x-e.x,dz=z-e.z,t=-e.dir*(dx*c-dz*s),a=dx*s+dz*c;
      if(t>=-pad&&t<=depth+pad&&Math.abs(a)<=half+pad)return {e,t,a};
      if(e.level===3&&t>=start-pad&&t<=end+pad&&a>=north-pad&&a<=south+pad&&
-        (t<=depth+pad||a>=-half-pad))return {e,t,a};
+        (t<=depth+pad||a<=half+pad))return {e,t,a};
    }
  }
  function surface(x,z,pad=0){
@@ -243,7 +245,7 @@ export function sodaArrival(T,scene,p,trim,tile){
    if(hit)return base+height(hit.e,Math.max(0,hit.t));
  }
  // Match the throat and expanded L3 cut in arcade.js. Keep the
- // unreachable north service bay outside the playable polygon.
+ // unreachable south service bay outside the playable polygon.
  // Keep the passage returns in the local store only. Their roof and
  // walls have different heights from the adjacent building volume.
  const ring=[],returns=new Set();
@@ -252,7 +254,7 @@ export function sodaArrival(T,scene,p,trim,tile){
    const first=ring.length;
    if(e.level===3){
      ring.push(at(0,p.levels[0][0]-e.v),at(0,-half),at(start,-half),at(start,north),
-       at(depth,north),at(depth,-half),at(end,-half),at(end,south),at(start,south),
+       at(end,north),at(end,half),at(depth,half),at(depth,south),at(start,south),
        at(start,half),at(0,half),at(0,p.front-e.v));
      for(let i=1;i<=9;i++)returns.add(first+i);
      continue;
@@ -281,8 +283,8 @@ export function sodaArrival(T,scene,p,trim,tile){
      if(e.level===3){
        const deck=height(e,depth),rise=deck-height(e,door);
        for(const args of eastWest)solid(...args);
-       solid(7.74,-3.18,.23,3.06,rise-.08,rise+2.01);
-       solid(6.96,-4.78,.58,.27,rise+.5,rise+1.67);
+       solid(7.74,3.18,.23,3.06,rise-.08,rise+2.01);
+       solid(6.96,4.78,.58,.27,rise+.5,rise+1.67);
        if(!registered){
          for(const [t,a,h] of chairs){
            const matrix=new T.Matrix4().makeRotationY(yaw);
@@ -302,8 +304,8 @@ export function sodaArrival(T,scene,p,trim,tile){
      cap(0,e.level===3?start:depth,-half,half,2.85);
      if(e.level===3){
        const lo=height(e,depth)+2.96-height(e,door);
-       cap(start,end,-half,south,lo);
-       cap(start,depth,north,-half,lo);
+       cap(start,end,north,half,lo);
+       cap(start,depth,half,south,lo);
      }
      if(e.dir===1)solid(-.38,0,.76,5.08,p.levels[0][1]-.27-height(e,door),p.levels[0][1]+3.72-height(e,door),'roof');
      else for(const side of [-1,1])solid(-3.1,side*2.54,.2,.2,-.85,3.28);
@@ -361,7 +363,7 @@ export function sodaArrival(T,scene,p,trim,tile){
    const {e,t,a}=hit;
    return {name:'Soda Hall',id:String(e.level),plans,x:e.u-e.dir*t,z:e.v+a,planAngle:yaw,
      room:e.level!==3||t<start?e.side:t<depth?'Abacus · elevator lobby':
-       a>half?'310 · Oppenheim Room':'Third floor corridor',
+       a< -half?'310 · Oppenheim Room':'Third floor corridor',
      obstacles:e.level===3?obstacles:[],
      orientation:e.level===3?'Plaza to 310 · Lift unavailable':'Entrance landing only · '+e.side};
  }

@@ -89,14 +89,20 @@ function southHouse(data,frame){
     bar(t,4.3,g-.16,.31,3.5,.32,'#594c3e')
     for(let k=0;k<13;k++){
      const angle=k*2.4,r=1.45-k*.07,u=x+Math.cos(angle)*r,v=z+Math.sin(angle)*r,y=g+3+k*.28
-     const root=[x,g+1.85,z]
+     const root=g+1.24+k*.16
+     const limb=(a,end)=>end?[u+.036*Math.cos(a),y,v+.036*Math.sin(a)]:[x+.105*Math.cos(a),root,z+.105*Math.sin(a)]
      for(let j=0;j<5;j++){
-      const t=j*1.257
-      tri(root,[u+.12*Math.cos(t),y,v+.12*Math.sin(t)],[u+.12*Math.cos(t+1.257),y,v+.12*Math.sin(t+1.257)],'#594c3e',true)
+      const a=j*Math.PI*.4,b=a+Math.PI*.4
+      tri(limb(a,0),limb(b,0),limb(a,1),'#594c3e',true)
+      tri(limb(b,0),limb(b,1),limb(a,1),'#655341',true)
      }
-     for(let j=0;j<32;j++){
-      const a=j*2.4,R=1.45*Math.sqrt(j/32),i=u+Math.cos(a)*R,l=v+Math.sin(a)*R,h=y+.52*Math.sin(j*7)-R*.26
-      tri([i-.54,h-.29,l],[i+.52,h-.13,l+.27],[i,h+.47,l-.39],['#354d30','#647944','#425e37'][j%3],true)
+     for(let j=0;j<44;j++){
+      const a=j*2.4+k,R=1.42*Math.sqrt(j/44),i=u+Math.cos(a)*R,l=v+Math.sin(a)*R,h=y+.56*Math.sin(j*7+k)-R*.26
+      const dx=.38*Math.cos(a*3),dz=.38*Math.sin(a*3)
+      const leaf=[i,h+.4,l],left=[i-dx,h-.12,l-dz],right=[i+dx,h-.18,l+dz]
+      tri(left,right,leaf,['#354d30','#647944','#425e37'][j%3],true)
+      tri(leaf,right,[i-dz,h-.28,l+dx],'#50693a',true)
+      tri(leaf,[i+dz,h-.31,l-dx],left,'#3a5632',true)
      }
     }
    }

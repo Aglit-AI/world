@@ -120,10 +120,12 @@ export function apply(data,frame,key,i,j){
    B(door-.55,landing+1,-.9,.24,2,.09,'#924731');
    B(door,landing+2.18,.46,3.3,.17,2.2,trim);
    const g=landing+2.27;
-   tri(p(door-1.67,g,1.6),p(door,g+1.1,1.6),p(door+1.67,g,1.6),wall);
+   // July 2009: west porch peak overlaps the dormer.
+   const porchPeak=g+(east?1.18:1.76);
+   tri(p(door-1.67,g,1.6),p(door,porchPeak-.08,1.6),p(door+1.67,g,1.6),wall);
    for(const s of [-1,1]){
     const u=door+s*1.75;
-    const v=p(u,g,1.68),q=p(door,g+1.18,1.68),m=p(door,g+1.18,-1.4),n=p(u,g,-1.4);
+    const v=p(u,g,1.68),q=p(door,porchPeak,1.68),m=p(door,porchPeak,-1.4),n=p(u,g,-1.4);
     if(s>0){tri(v,q,m,roof);tri(v,m,n,roof)}
     else{tri(v,m,q,roof);tri(v,n,m,roof)}
    }

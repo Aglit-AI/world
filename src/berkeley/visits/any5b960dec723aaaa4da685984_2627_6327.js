@@ -38,8 +38,15 @@ export function apply(data,frame,key,i,j){
   const {x,z,dx,dz}=walls[0],{band:B,p}=surface(x,z,dx,dz,kit);
   const y=b.base,t=b.eave,r=t+2.13,paint='#92a08d',trim='#ebe1c6',wood='#817453';
   const grade=(u,d)=>{const [a,,c]=p(u,0,d);return kit.ground(a,c)};
+  const {glassSheet,tri}=kit;
+  // Split the concave service wing from the main floor, with matching soffit.
+  const level=(index,h)=>[ring[index][0],h,ring[index][1]];
+  for(const [a,c,e] of [[0,1,2],[0,2,7],[7,2,4],[4,2,3],[4,5,6],[4,6,7]]){
+   tri(level(a,y+.04),level(e,y+.04),level(c,y+.04),'#bda582');
+   tri(level(a,t-.1),level(c,t-.1),level(e,t-.1),'#e6decf');
+  }
   walls.forEach(({x,z,l,dx,dz},n)=>{
-   const {band:A}=surface(x,z,dx,dz,kit);
+   const {band:A,p:point}=surface(x,z,dx,dz,kit);
    const wall=(u,w,lo,hi)=>A(u,(lo+hi)/2,0,w,hi-lo,.16,paint);
    if(!n){
     wall((door-.76)/2,door-.76,y-.45,t);
@@ -51,12 +58,23 @@ export function apply(data,frame,key,i,j){
     }
     A(door,y+2.28,0,1.65,.12,.2,trim);
     A(door,y+.035,-.27,1.48,.07,.74,'#aa9985');
+   }else if([1,2,7].includes(n)){
+    const sill=y+.94,head=y+2.30;
+    wall(l/2,l,y-.45,sill);
+    wall(l/2,l,head,t);
+    let cursor=0;
+    for(let u=1.55;u<l-1;u+=3.25){
+     const left=u-.71,right=u+.71;
+     wall((cursor+left)/2,left-cursor,sill,head);
+     cursor=right;
+     for(const side of [left+.04,right-.04])A(side,y+1.62,0,.08,1.36,.205,trim);
+     A(u,head-.04,0,1.26,.08,.2,trim);
+     A(u,sill+.04,.04,1.52,.08,.29,trim);
+     A(u,y+1.62,.012,.042,1.20,.065,trim);
+     glassSheet(point(left+.08,sill+.08,-.025),point(right-.08,sill+.08,-.025),head-sill-.16);
+    }
+    wall((cursor+l)/2,l-cursor,sill,head);
    }else wall(l/2,l,y-.45,t);
-   if([1,2,7].includes(n))for(let u=1.55;u<l-1;u+=3.25){
-    A(u,y+1.62,.09,1.42,1.36,.09,trim);
-    for(const s of [-1,1])A(u+.32*s,y+1.62,.15,.59,1.18,.05,'#475b60');
-    A(u,y+.94,.15,1.56,.09,.24,trim);
-   }
    A(l/2,t-.07,0,l+.08,.14,.29,'#49443c');
   });
   for(const u of [0,L]){
@@ -69,7 +87,7 @@ export function apply(data,frame,key,i,j){
    for(let k=0;k<17;k++){
     const f=k/16,g=(k+1)/16;
     const row=[at(a,f),at(a,g),at(c,g),at(c,f)];
-    kit.quad(...(s<0?row:row.reverse()),['#b38669','#b98c70','#af8065'][k%3]);
+    kit.quad(...(s<0?row:row.reverse()),['#cc9f7c','#d1a580','#c99b76'][k%3]);
    }
    B(L/2,t-.14,-D/2+s*D*17/32,L+.65,.18,.11,'#50463c');
   }
@@ -96,7 +114,13 @@ export function apply(data,frame,key,i,j){
     const a=k*2.4+u,h=.6+.55*Math.sin(4*u)+.5*Math.abs(Math.cos(a));
     const v=u+.42*Math.cos(a),w=d+.42*Math.sin(a);
     kit.tri(p(u-.12,base,d),p(v,base+h,w),p(u+.12,base,d+.1),['#496036','#728742','#879946'][k%3]);
-    if(u>door+1&&k%3===0)B(v,base+h,w,.09,.1,.11,'#bd617b');
+    // Broad leaf sprays above the pickets, with blossoms south of the gate.
+    const crown=base+h+(u>door+1?.36:.15);
+    const leaf=p(v,crown,w);
+    const green=['#56733c','#72883d','#93a34e'][k%3];
+    tri(p(u,base+.32,d),leaf,p(v+.23,crown-.21,w+.16),green);
+    tri(p(v-.24,crown-.14,w),leaf,p(v+.18,crown-.12,w-.25),green);
+    if(u>door+1&&k%3===0)B(v,crown,w,.085,.075,.085,k%2?'#d16487':'#bc4772');
    }
   }
  }
