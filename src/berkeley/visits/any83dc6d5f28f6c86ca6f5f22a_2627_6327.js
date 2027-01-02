@@ -26,24 +26,22 @@ export function apply(data,frame,key,i,j){
     return z>=1.85?Math.abs(x-5.45)>.56:x<.16||(z<.26&&x<4.48)
   }
   replaceDefault(cell,h,{id:'carleton/819915586',height:5.2,draw,blockedAt}).pitched=false
-  function draw(b,{box,ground,quad,tri}){
+  function draw(b,{box,glassSheet,ground,quad,tri}){
     const Y=b.base??ground(X,Z)
     const p=(x,y,z)=>[X+c*x+s*z,Y+y,Z+c*z-s*x]
     const B=(x,y,z,w,t,d,col)=>box(...p(x,y,z),w,t,d,A,col)
     const grade=(x,z)=>{const [a,,f]=p(x,0,z);return ground(a,f)-Y}
     const ivory='#eee8da',wall='#b4bdc2',roof='#625f61',ink='#383336'
-    function panel(x,z,w,d){
-      const low=Math.min(-.45,grade(x,z)-.2)
-      B(x,(3.5+low)/2,z,w,3.5-low,d,wall)
-    }
-    for(const x of [.09,W-.09])panel(x,(D+1.85)/2,.18,D-1.85)
-    panel(W/2,D-.09,W,.18)
-    panel(2.445,1.94,4.89,.18)
+    const run=facade(B,p,grade,glassSheet,wall,ivory,ink)
+    for(const x of [.09,W-.09])run(x,1.85,D,3.5,[6,10,15,19,22.5].map(z=>[z,1.5,1.18,2.64,3]),true)
+    run(D-.09,0,W,3.5,[[2.4,2.1,1.18,2.64,4],[8.7,2.1,1.18,2.64,4]])
+    run(1.94,0,4.89,3.5,[[2.76,2.65,1.18,2.64,4]])
+    function panel(x,z,w,d){B(x,1.45,z,w,4.1,d,wall)}
     panel(6.305,1.94,.59,.18)
     B(5.45,3.13,1.94,1.12,.74,.18,wall)
     B(5.45,1.59,2.59,1.14,2.34,.09,'#69473b')
     for(const x of [4.89,6.01])B(x,1.6,2.22,.085,2.4,.74,ivory)
-    panel(9.18,.09,5.16,.18)
+    run(.09,6.6,W,3.5,[[9.28,2.46,1.18,2.64,4]])
     for(const x of [6.69,W-.09])panel(x,.96,.18,1.92)
     B(W/2,.21,D/2,W,.44,D,'#918479')
     for(let k=0;k<3;k++){
@@ -53,17 +51,7 @@ export function apply(data,frame,key,i,j){
     for(const x of [.16,1.02,4.45,6.46])B(x,1.87,.13,.14,2.94,.14,ivory)
     for(const y of [.57,1.32])B(2.31,y,.13,4.38,.085,.1,ivory)
     for(let k=0;k<22;k++)B(.24+k*.196,.94,.13,.042,.73,.045,ivory)
-    function windowGrid(x,z,w,side=false){
-      const bar=(u,y,v,l,t,d,col)=>side?B(x+v,y,z+u,d,t,l,col):B(x+u,y,z+v,l,t,d,col)
-      bar(0,1.91,0,w,1.49,.08,'#546574')
-      for(let k=-2;k<=2;k++)bar(k*w/4,1.91,0,.05,1.54,.115,ink)
-      for(let k=-1;k<=1;k++)bar(0,1.91+k*.73,0,w,.05,.12,ink)
-      bar(0,1.11,0,w+.18,.1,.19,ivory)
-    }
-    windowGrid(2.76,1.82,2.65)
-    windowGrid(9.28,-.03,2.46)
-    for(const x of [0,W])for(const z of [6,10,15,19,22.5])windowGrid(x,z,1.5,true)
-    for(const x of [2.4,8.7])windowGrid(x,D,2.1)
+    B(W/2,3.47,D/2,W,.08,D,ivory)
     function gable(l,r,start,end,top,peak,col){
       const m=(l+r)/2
       for(const x of [l,r]){
@@ -87,8 +75,7 @@ export function apply(data,frame,key,i,j){
       if(path)continue
       for(let k=0;k<12;k++){
         const u=a+.21+k*(w-.42)/11,z=-2.4+.14*Math.sin(k*4),t=1.04+.09*Math.cos(k)
-        B(u,grade(u,z)+t/2,z,.49,t,.87,k%3?'#495834':'#556338')
-        B(u,grade(u,z)+t,z,.4,.19,.67,'#647345')
+        shrub(p,quad,u,z,grade(u,z),t,.42,k)
       }
     }
   }
@@ -120,7 +107,11 @@ function westHouse(data,frame){
     return z>1.85||x<3.36||x>4.46
   }
   replaceDefault(cell,h,{id:'carleton/819915327',height:5.46,blockedAt,draw}).pitched=false
-  function draw(b,{box,quad,ground}){
+  // Listing shows a multi-stem tree on the west edge of the drive.
+  const tx=X-.89*c-1.4*s,tz=Z+.89*s-1.4*c
+  if(Array.isArray(cell.trees)&&![...data.cells.values()].some(o=>o.trees?.some(t=>Math.hypot(t[0]-tx,t[1]-tz)<3)))
+    cell.trees.push([tx,tz,'street',{kind:'tree_round_b',height:6.2}])
+  function draw(b,{box,glassSheet,quad,ground}){
     const Y=b.base??ground(X,Z),wall='#53575e',trim='#e6dfce',red='#703438'
     const p=(x,y,z)=>[X+x*c+z*s,Y+y,Z+z*c-x*s]
     const B=(x,y,z,w,t,d,col)=>box(...p(x,y,z),w,t,d,A,col)
@@ -129,34 +120,34 @@ function westHouse(data,frame){
       const low=Math.min(-.45,grade(x,z)-.22)
       B(x,(top+low)/2,z,w,top-low,d,wall)
     }
-    panel(1.58,3.11,3.16,6.22,5.16)
-    panel(6.22,1.24,3.32,.18)
-    panel(7.78,8.32,.18,14.33)
+    const run=facade(B,p,grade,glassSheet,wall,trim,red)
+    run(.09,0,3.16,5.16,[[1.58,1.64,2.81,4.35,2]])
+    run(1.24,4.56,7.87,4.27,[[6.27,2.46,1.87,3.41,3]])
+    run(7.78,1.15,15.48,4.27,[3.2,6.7,9.1,12.8].map(z=>[z,.82,1.87,3.41,1]),true)
+    run(15.39,2.2,7.87,4.27,[[5.1,1.64,1.83,3.37,2]])
+    panel(.09,3.11,.18,6.22,5.16)
+    panel(3.07,.58,.18,1.16,5.16)
+    panel(1.1,6.13,2.2,.18,5.16)
+    B(2.68,4.7,6.13,.96,.92,.18,wall)
+    B(3.07,4.7,3.69,.18,.92,5.06,wall)
+    B(3.07,.88,3.69,.18,2.86,5.06,wall)
+    B(2.68,.88,6.13,.96,2.86,.18,wall)
+    B(1.58,2.38,3.11,3.16,.15,6.22,trim)
+    B(1.58,5.11,3.11,3.16,.1,6.22,trim)
+    B(1.58,-.06,3.11,3.16,.12,6.22,'#807675')
+    B(6.21,4.22,3.69,3.32,.1,5.06,trim)
+    B(3.86,4.22,4.04,1.4,.1,4.36,trim)
+    B(5.035,4.22,10.85,5.67,.1,9.26,trim)
     panel(2.29,10.85,.18,9.26)
-    panel(5.035,15.39,5.67,.18)
     for(const x of [3.26,4.56])panel(x,1.48,.2,.76)
     B(3.91,2.27,1.88,1.1,2.3,.1,red)
     B(3.91,3.84,1.24,1.3,.86,.18,wall)
-    B(5.035,.48,8.31,5.67,1.32,14.33,'#746a60')
+    B(5.035,1.05,10.85,5.67,.18,9.26,'#746a60')
+    B(5.515,1.05,3.69,4.71,.18,5.06,'#746a60')
     B(1.58,1.06,-.04,2.71,2.12,.09,'#393a3e')
     for(let k=0;k<6;k++)B(1.58,.16+k*.35,-.1,2.62,.31,.04,'#484749')
     for(const x of [.2,2.96])B(x,1.09,-.12,.1,2.18,.12,trim)
     B(1.58,2.2,-.12,2.87,.12,.14,trim)
-    function lights(x,y,z,n,side=false){
-      const bar=(u,v,w,t,d,col)=>side?B(x,y+v,z+u,d,t,w,col):B(x+u,y+v,z,w,t,d,col)
-      bar(0,0,n*.82+.12,1.66,.13,trim)
-      for(let k=0;k<n;k++){
-        const u=(k-(n-1)/2)*.82
-        bar(u,0,.77,1.53,.16,red)
-        bar(u,0,.65,1.39,.19,'#45555b')
-        bar(u,.32,.72,.045,.22,red)
-      }
-      bar(0,-.84,n*.82+.23,.08,.25,trim)
-    }
-    lights(1.58,3.58,-.06,2)
-    lights(6.27,2.64,1.09,3)
-    for(const z of [3.2,6.7,9.1,12.8])lights(7.88,2.64,z,1,true)
-    lights(5.1,2.6,15.49,2)
     function hip(l,r,a,f,y,rise){
       const m=(l+r)/2
       for(const x of [l,r]){
@@ -192,7 +183,43 @@ function westHouse(data,frame){
       quad(pad(u,-3.55),pad(v,-3.55),pad(v,d),pad(u,d),'#b8ada0',true)
     for(let k=0;k<11;k++){
       const x=4.94+.25*k,z=-1.56+.33*Math.sin(k*2),t=.42+.17*Math.cos(k)
-      B(x,grade(x,z)+t/2,z,.43,t,.59,k%2?'#62703f':'#778042')
+      shrub(p,quad,x,z,grade(x,z),t,.31,k)
     }
   }
+}
+
+// All dimensions share one jamb schedule, including the inside reveal.
+function facade(B,p,grade,glassSheet,wall,trim,sash){
+  return (fixed,start,end,top,windows,side=false)=>{
+    const pos=(u,y)=>side?p(fixed,y,u):p(u,y,fixed)
+    const piece=(u,y,w,h,d,col)=>side?B(fixed,y,u,d,h,w,col):B(u,y,fixed,w,h,d,col)
+    const low=Math.min(-.55,...[start,end].map(u=>(side?grade(fixed,u):grade(u,fixed))-.25))
+    const fill=(a,b,l,h)=>{if(b>a)piece((a+b)/2,(l+h)/2,b-a,h-l,.18,wall)}
+    let cursor=start
+    for(const [u,w,sill,head,n] of windows){
+      const a=u-w/2,b=u+w/2,h=head-sill,y=(sill+head)/2
+      fill(cursor,a,low,top)
+      fill(a,b,low,sill)
+      fill(a,b,head,top)
+      glassSheet(pos(a,sill),pos(b,sill),h)
+      for(const j of [a,b])piece(j,y,.078,h+.1,.235,trim)
+      piece(u,sill,w+.19,.085,.32,trim)
+      piece(u,head,w+.12,.075,.23,trim)
+      for(let k=0;k<=n;k++)piece(a+.058+(w-.116)*k/n,y,.045,h,.105,sash)
+      for(const t of n===4?[.33,.66]:[.73])piece(u,sill+t*h,w,.033,.085,sash)
+      cursor=b
+    }
+    fill(cursor,end,low,top)
+  }
+}
+
+function shrub(p,quad,x,z,y,h,r,seed){
+  const ring=(i,t)=>{
+    const a=i*Math.PI/3+seed*.63
+    const radius=r*[.74,1,.64,0][t]
+    return p(x+radius*Math.cos(a),y+h*([0,.51,.9,1][t]+(t===3?0:.045*Math.sin(a*3+seed))),z+radius*Math.sin(a))
+  }
+  for(let i=0;i<6;i++)for(let t=0;t<3;t++)
+    quad(ring(i,t),ring(i+1,t),ring(i+1,t+1),ring(i,t+1),
+      ['#394729','#53653b','#788749'][t],true)
 }
