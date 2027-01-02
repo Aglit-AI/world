@@ -106,9 +106,11 @@ export function apply(data,frame,key,i,j){
     if(spanish)B(m,H+.04,n,w+.22,.12,d+.22,roof);
     else{
      const a=p(-.43,H,-.48),b=p(W+.43,H,-.48),g=p(W+.43,H,D+.48),h=p(-.43,H,D+.48);
-     const l=p(m,H+1.74,4),r=p(m,H+1.74,D-4);
+     const l=p(m,H+2.13,3.24),r=p(m,H+2.13,D-3.24);
      tri(a,b,l,roof);quad(b,g,r,l,'#866d5d');tri(g,h,r,roof);quad(h,a,l,r,'#695951');
      B(m,H-.1,n,W+.75,.17,D+.8,trim);
+     B(m,H-.27,n,W+.48,.12,D+.52,'#ac945d');
+     for(let q=.18;q<W;q+=.37)B(q,H-.34,-.19,.12,.17,.25,trim);
     }
    }
    // Porch and west driveway have open spans beneath curved stucco spandrels.
@@ -132,7 +134,7 @@ export function apply(data,frame,key,i,j){
       B(x+u,(low+cap)/2,v,r/14+.005,cap-low,.32,wall);
      }
     }
-    B(W-.75,H+.55,2.1,.58,2.6,.62,wall);B(W-.75,H+1.9,2.1,.72,.18,.78,trim);
+    B(W-.75,H+1.4,2.1,.58,4.3,.62,wall);B(W-.75,H+3.54,2.1,.72,.18,.78,trim);B(W-.75,H+3.84,2.1,.29,.55,.31,wood);
    }else{
     B(E,4.04,-.85,3.63,.33,2.04,'#a69a68');B(E,4.25,-.85,3.87,.15,2.15,trim);
     for(const x of [.19,W-.19])B(x,4.48,-.12,.3,6.38,.22,trim);
@@ -156,16 +158,24 @@ export function apply(data,frame,key,i,j){
     const v=-.25-j*.5;
     for(const [x,w,color] of spanish?[[-1.46,2.65,'#b78070'],[E,2,red],[W*.67,W*.58,'#758244']]:
      [[W*.27,W*.53,'#82954d'],[E,2.4,'#b09c88'],[W-.45,.86,'#728d45']])
-     B(x,grade(x,v)-.043,v,w,.115,.51,color);
+    {
+     // Follow the crossfall at both edges instead of burying half of each panel.
+     const corner=(a,b)=>p(a,grade(a,b)+.085,b);
+     const left=x-w/2,right=x+w/2;
+     quad(corner(left,v-.25),corner(right,v-.25),corner(right,v+.25),corner(left,v+.25),color);
+    }
    }
    function bush(u,v,r,h){
     const g=grade(u,v)-.05;
     for(let i=0;i<13;i++){
      const a=i*2.4,x=u+r*.56*Math.cos(a),z=v+r*.51*Math.sin(a);
-     const tip=p(x,g+h*(.79+.21*Math.sin(4*a)),z);
+     const top=g+h*(.88+.12*Math.sin(4*a));
+     const tip=p(x,top,z);
      for(let k=0;k<6;k++){
-      const point=j=>p(x+r*.52*Math.cos(j*1.0472),g,z+r*.52*Math.sin(j*1.0472));
-      tri(point(k),point(k+1),tip,['#536729','#74823b','#415526'][(i+k)%3]);
+      const point=(j,l,R)=>p(x+r*R*Math.cos(j*1.0472),l,z+r*R*Math.sin(j*1.0472));
+      const q=j=>point(j,top-.13,.54),b=j=>point(j,g,.48);
+      quad(b(k),b(k+1),q(k+1),q(k),['#596930','#677934','#455929'][(i+k)%3]);
+      tri(q(k),q(k+1),tip,['#889748','#829040','#6b853c'][(i+k)%3]);
      }
     }
    }
