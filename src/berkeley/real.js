@@ -1420,8 +1420,10 @@ async function build(coordinates){
         nearest=d;api.tree=treeTag;
         treeTag.x=q.x;treeTag.y=q.base+(q.low ? .8 : 1.53);treeTag.z=q.z;treeTag.name=q.tree;
       }
-      if(d-q.r>=action||d>C.INTERACT_RANGE+q.r)return;
-      action=d-q.r;
+      // Rank reachable plants by the same center distance as the visible
+      // tag. A broad shrub canopy can overlap a much closer banana stem.
+      if(d>=action||d>C.INTERACT_RANGE+q.r)return;
+      action=d;
       Object.assign(plantPost,{x:q.x,y:q.base,z:q.z,radius:q.r,label:q.tree,form:q.form,catalog:q.catalog,enabled:true});
     }
     district.climb.near(p.x,p.z,6.5,consider);
