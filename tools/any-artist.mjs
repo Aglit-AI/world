@@ -93,6 +93,9 @@ function manifest(r,header){
   const raw=execFileSync(process.execPath,[join(root,'tools/districts.mjs'),'artist-queue','/dev/stdin'],
     {cwd:root,input:JSON.stringify(header)+'\n'+JSON.stringify(row)+'\n',encoding:'utf8'});
   const [config,job]=raw.trim().split('\n').map(line=>JSON.parse(line));
+  // Old Desktop versions ignore these optional fields. New versions preserve
+  // them before the first provider turn, including cross-device assignments.
+  Object.assign(config,options);
   const policy=job.message.split('\n')[0],routing=job.message.split('\n').at(-1);
   job.message=[policy,r.site+' — '+row.claim,'World template '+template,values.message,
     'Read the named ONE-SHOT.md sections before editing. Complete each visual todo with proof.filePath and an inline image.',
