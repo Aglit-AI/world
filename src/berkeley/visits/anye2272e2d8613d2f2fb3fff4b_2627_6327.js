@@ -5,7 +5,7 @@ import {installed,replaceDefault} from '../outline.js'
 import {surface} from '../../worlds/earth/regions/us/berkeley/campusMasonry.js'
 
 const s=Math.sin(.16),c=Math.cos(.16)
-const trim='#344b48',glass='#58717a',cream='#d6ccba',brick='#904f40'
+const trim='#344b48',cream='#d6ccba',brick='#904f40'
 export function apply(data,frame,key,i,j){
  if(i!==2627||j!==6327)return
  const m=frame.span/4096,X=(i-frame.ox)*frame.span+3500*m,Z=(j-frame.oz)*frame.span+3000*m
@@ -45,32 +45,103 @@ export function apply(data,frame,key,i,j){
   function draw(bld,kit){
    const {band:B,p}=surface(x,z,s,c,kit),y=bld.base,t=bld.eave
    const grade=(u,v)=>{const [A,,C]=p(u,0,v);return kit.ground(A,C)}
-   const pane=(A,u,h,v,w,H)=>{
-    A(u,h,v,w+.14,H+.14,.14,trim)
-    A(u,h,v+.08,w,H,.055,glass)
-    for(const q of [-.23,.23])A(u+w*q,h,v+.12,.055,H,.05,trim)
-    A(u,h+H*.27,v+.12,w,.055,.05,trim)
+   const {glassSheet}=kit,roof=tall?t-1.7:t
+   // One aperture schedule controls both faces of each wall and its glazing.
+   function facade(l,r,e,g){
+    const [A,,C]=p(l,0,r),[E,,G]=p(e,0,g),L=Math.hypot(e-l,g-r)
+    return {...surface(A,C,(E-A)/L,(G-C)/L,kit),L}
    }
-   const roof=tall?t-1.7:t
+   function course({band:F,p:point,L},bottom,top,paint,holes){
+    const fill=(lo,hi,Y,T)=>{
+     if(hi-lo>.001&&T-Y>.001)F((lo+hi)/2,(Y+T)/2,-.11,hi-lo,T-Y,.22,paint)
+    }
+    let last=0
+    for(const [lo,hi,sill,head,open] of holes){
+     fill(last,lo,bottom,top)
+     fill(lo,hi,bottom,sill)
+     fill(lo,hi,head,top)
+     last=hi
+     if(open)continue
+     const mid=(lo+hi)/2,H=head-sill,w=hi-lo
+     glassSheet(point(lo,sill,-.115),point(hi,sill,-.115),H)
+     for(const u of [lo,hi])F(u,sill+H/2,-.07,.085,H,.14,trim)
+     for(const h of [sill,head])F(mid,h,-.06,w,.09,.16,trim)
+     for(const u of [lo+w/3,hi-w/3])F(u,sill+H/2,-.075,.042,H,.065,trim)
+     F(mid,sill+H*.77,-.074,w,.055,.07,trim)
+    }
+    fill(last,L,bottom,top)
+   }
+   function slab(l,r,v,w,h){
+    B((l+r)/2,h-.08,(v+w)/2,r-l,.16,w-v,'#b1a394')
+   }
+   if(tall){
+    for(const h of [y,y+4,y+7.16,y+10.32])slab(0,W,-D,face,h)
+   }else{
+    for(const h of [y,y+3.35]){
+     slab(0,end,-D,-D*.27,h)
+     slab(notch,end,-D*.27,0,h)
+     slab(end,W,-D*.42,-3,h)
+    }
+   }
    plan.forEach(([l,r],k)=>{
-    const [e,g]=plan[(k+1)%plan.length],L=Math.hypot(e-l,g-r)
-    const [A,,C]=p(l,0,r),[E,,G]=p(e,0,g)
-    const {band:F}=surface(A,C,(E-A)/L,(G-C)/L,kit)
+    const [e,g]=plan[(k+1)%plan.length],side=facade(l,r,e,g),{L,band:F}=side
     const color=tall?(k===1?'#895f54':cream):(k===0||k===6?brick:cream)
     const base=Math.min(y,grade(l,r),grade(e,g))-.45
-    const wall=(lo,hi,Y,T)=>F((lo+hi)/2,(Y+T)/2,-.1,hi-lo,T-Y,.2,color)
     if(!k){
-     wall(0,door-l-gap,base,roof)
-     wall(door-l+gap,L,base,roof)
-     wall(door-l-gap,door-l+gap,y+2.65,roof)
+     const openings=[[door-l-gap,door-l+gap,base,y+2.65,true]]
+     if(tall){
+      for(const [a,b,n] of [[W*.04+.32,door-gap-.45,1],[door+gap+.45,W*.92-.32,4]]){
+       for(let i=0;i<n;i++)openings.push([a+i*(b-a)/n+.08,a+(i+1)*(b-a)/n-.08,y+.35,y+3.48])
+      }
+     }
+     course(side,base,tall?y+4:roof,color,openings.sort((a,b)=>a[0]-b[0]))
+     if(tall)bayFront(side)
     }else{
-     wall(0,L,base,roof)
-     const n=Math.floor(L/(tall?4.1:3))
-     for(let j=0;j<n;j++)for(let row=0;row<(tall?3:1);row++)
-      pane(F,(j+.5)*L/n,y+(tall?5.55+row*3.16:4.85),.045,tall?2.1:2.35,tall?1.52:1.24)
+     const n=Math.floor(L/(tall?4.1:3)),w=tall?2.1:2.35
+     let bottom=base
+     for(let row=0;row<(tall?3:1);row++){
+      const h=y+(tall?5.55+row*3.16:4.85),half=tall?.76:.62
+      const top=tall&&row<2?y+7.16+row*3.16:roof,holes=[]
+      for(let j=0;j<n;j++){
+       const u=(j+.5)*L/n
+       holes.push([u-w/2,u+w/2,h-half,h+half])
+      }
+      course(side,bottom,top,color,holes)
+      bottom=top
+     }
     }
     F(L/2,roof,-.08,L,.22,.32,'#ada392')
    })
+   // Street photo shows paired angled lights meeting at each bay nose.
+   // Keep the entire back of each bay open to its corresponding floor.
+   function bayFront(side){
+    const w=W/3-.78,cedar='#80594e'
+    for(let j=0;j<3;j++){
+     const floor=y+4+j*3.16,top=j===2?roof:floor+3.16,holes=[]
+     for(let k=0;k<3;k++){
+      const u=W*(k+.5)/3,left=u-w/2,right=u+w/2
+      if(j===2&&k!==1)continue
+      holes.push([left,right,floor,top,true])
+      const nose=face+1.48,edge=face+.94
+      const wings=[facade(left,face,left,edge),facade(left,edge,u,nose),
+       facade(u,nose,right,edge),facade(right,edge,right,face)]
+      wings.forEach((wing,i)=>{
+       const {L,band:A}=wing,glazed=i===1||i===2
+       course(wing,floor,top,cedar,glazed?[[.19,L-.19,floor+.74,floor+2.56]]:[])
+       for(let y0=floor+.12;y0<top-.02;y0+=.23){
+        if(!glazed||y0<floor+.7||y0>floor+2.61)A(L/2,y0,.014,L,.028,.035,'#a37b69')
+       }
+      })
+      for(const h of j===0?[floor,top]:[top]){
+       slab(left,right,face,edge,h)
+       const a=p(left,h,edge),b=p(u,h,nose),c=p(right,h,edge)
+       kit.tri(a,b,c,cedar)
+       kit.tri(c,b,a,cedar)
+      }
+     }
+     course(side,floor,top,cream,holes)
+    }
+   }
    for(const q of [-1,1]){
     B(door+q*gap,y+1.33,face-.5,.14,2.66,1.05,trim)
     B(door+q*(gap+.2),y+1.3,face+.05,.29,2.6,.2,cream)
@@ -88,20 +159,6 @@ export function apply(data,frame,key,i,j){
      B((edge+ridge)/2,roof+.05,face-.15,W/2,.16,.4,cream)
     }
     for(const v of [face,-D*.44])kit.tri(p(0,roof,v),p(W,roof,v),p(ridge,t,v),cream)
-    for(let k=0;k<3;k++){
-     const u=W*(k+.5)/3,w=W/3-.78,H=k===1?3:2,top=y+4+H*3.16
-     B(u,(y+4+top)/2,face+.63,w,top-y-4,1.55,'#80594e')
-     B(u,top,face+.63,w+.2,.16,1.72,trim)
-     for(let j=0;j<H;j++){
-      const h=y+4+j*3.16
-      for(let n=0;n<13;n++)B(u,h+n*.24,face+1.43,w,.035,.055,'#a37b69')
-      for(const q of [-1,1])pane(B,u+q*w*.245,h+1.65,face+1.5,w*.42,1.82)
-     }
-    }
-    for(let k=0;k<8;k++){
-     const u=W*(k+.5)/8
-     if(Math.abs(door-u)>gap+W/16)pane(B,u,y+1.86,face+.04,W/8-.27,3.16)
-    }
     B(W/2,y+3.8,face+.23,W,.44,.58,'#262a2c')
     // Two fascia panels visible from Telegraph, either side of the street trees.
     for(const u of [W*.22,W*.79]){
