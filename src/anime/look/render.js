@@ -13,6 +13,7 @@ import { streamLighting } from './streamLighting.js';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook, worldStyle } from './hooks.js';
 import { onRestored } from '../../daylight/restored.js';
+import { stats as releaseStats } from '../../quality/release.js';
 import { compactGraphics, handheld } from '../../quality/index.js';
 import { keepShadows, sort } from '../../daylight/shadows.js';   // still scenery and moving figures in one shadow map
 
@@ -365,7 +366,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   function warmFlight() {
     // Mobile drivers can still be compiling the previous district batch
     // when the orbital materials arrive. Drain it before queuing more.
-    if (compactGraphics && linking.size) return;
+    if (releaseStats.memoryGuard || (compactGraphics && linking.size)) return;
     if (seconds < nextFlightScan ||
         !renderer.extensions.has('KHR_parallel_shader_compile')) return;
     nextFlightScan = seconds + .5;

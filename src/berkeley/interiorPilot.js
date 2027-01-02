@@ -1,3 +1,4 @@
+import {stats as releaseStats} from '../quality/release.js';
 import {compileRoom} from '../anime/look/streamLighting.js';
 import {indoorBoom} from '../move/indoorBoom.js';
 import {illuminateRoom} from './roomLamps.js';
@@ -723,7 +724,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   const nearbyOnly=residentFloors&&globalThis.matchMedia?.('(any-pointer: coarse)')?.matches;
   // A phone tab that was interrupted gets a smaller working set for
   // this visit. Keep the same meshes, collision and approach priorities.
-  const recovering=()=>nearbyOnly&&!!globalThis.worldPreview?.previousExit;
+  const recovering=()=>nearbyOnly&&(!!globalThis.worldPreview?.previousExit||releaseStats.memoryGuard);
   const residents=new Map();
   // Three keys every lit shader on the number of visible lights, even
   // across the street. MLK's lobby has one cafe light and three downstairs
