@@ -44,7 +44,7 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri,quad}=kit,base=b.base,trim='#f2ead6',glass='#425762';
+   const {ground,tri,quad,glassSheet}=kit,base=b.base,trim='#f2ead6';
    const paint=south?'#465466':'#d9ceb1',roof=south?'#474952':'#806956';
    const top=b.eave-(south?.98:1.15),low=base+(south?2.68:4.04);
    const at=(k,y)=>[ring[k][0],y,ring[k][1]];
@@ -79,11 +79,39 @@ export function apply(data,frame,key,i,j){
     quad(e,d,seam,joint,paint);
 
    }
+   // Fan from the reentrant corner to keep the slab inside the footprint.
+   const pivot=south?6:2;
+   for(let i=1;i<ring.length-1;i++){
+    const a=(pivot+i)%ring.length,c=(pivot+i+1)%ring.length;
+    const slab=(y,color)=>{
+     tri(at(pivot,y),at(a,y),at(c,y),color);
+     tri(at(c,y),at(a,y),at(pivot,y),color);
+    };
+    slab(base+.04,'#a18e78');
+   }
+   function ceiling(y,...points){
+    for(let i=2;i<points.length;i++){
+     const [a,b,c]=[points[0],points[i-1],points[i]].map(v=>typeof v==='number'?at(v,y):[v[0],y,v[2]]);
+     tri(a,b,c,'#e4dccb');tri(c,b,a,'#e4dccb');
+    }
+   }
+   if(south){
+    const seam=mix(at(0,top),at(1,top),.28);
+    ceiling(low-.08,6,7,0,seam);
+    ceiling(top-.08,6,seam,1,2,3,4,5);
+   }else{
+    const seam=mix(at(0,top),at(5,top),.35);
+    const end=mix(at(2,top),at(4,top),.28);
+    ceiling(low-.08,1,0,seam,end,2);
+    ceiling(top-.08,end,2,3,4,5,seam);
+   }
    edges.forEach(({x,z,L,dx,dz},k)=>{
     const {p,band:B}=surface(x,z,dx,dz,kit);
     const G=(u,d=0)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
     const foot=Math.min(base,G(0),G(L))-.48;
-    function wall(a,c,y,t){
+    const walls=[],cuts=[];
+    function wall(a,c,y,t){walls.push([a,c,y,t])}
+    function strip(a,c,y,t){
      if(c>a&&t>y)B((a+c)/2,(y+t)/2,-.12,c-a,t-y,.24,paint);
     }
     const short=south?k===6||k===7:k===0||k===1;
@@ -106,14 +134,18 @@ export function apply(data,frame,key,i,j){
      wall(0,split,foot,low);wall(split,L,foot,top);
     }else wall(0,L,foot,eave);
     B(L/2,eave-.055,.085,L+.15,.16,.32,trim);
-    function panes(u,y,w,h,d=.06){
-     B(u,y,d,w,h,.08,trim);
-     for(const s of [-1,1]){
-      B(u+s*w*.24,y,d+.05,w*.445,h-.14,.045,glass,'pane');
-      B(u+s*w*.24,y,d+.09,.035,h-.11,.045,trim);
+    function panes(u,y,w,h,d=-.095){
+     const a=u-w/2,c=u+w/2,sill=y-h/2,head=y+h/2;
+     cuts.push([a,c,sill,head]);
+     glassSheet(p(a,sill,d),p(c,sill,d),h);
+     for(const sign of [-1,1]){
+      B(u+sign*w/2,y,d+.025,.085,h,.15,trim);
+      B(u,y+sign*h/2,d+.025,w+.09,.085,.15,trim);
+      B(u+sign*w*.25,y,d+.03,.035,h,.045,trim);
      }
-     for(const t of [-.23,.12])B(u,y+h*t,d+.09,w,.044,.05,trim);
-     B(u,y-h/2,d+.05,w+.16,.09,.22,trim);
+     B(u,y,d+.03,.05,h,.05,trim);
+     for(const t of [-.23,.12])B(u,y+h*t,d+.03,w,.044,.05,trim);
+     B(u,sill,d+.09,w+.16,.09,.25,trim);
     }
     if(k===garage){
      const w=L-.52,y=G(L/2),t=south?'#393b43':'#bfae8a';
@@ -134,8 +166,11 @@ export function apply(data,frame,key,i,j){
      else{
       B(L/2,base+.73,.025,L,1.57,.1,'#a75b42');
       for(let n=1;n<15;n++)B(L/2,base+n*.104,.084,L,.012,.012,'#d49c7f');
-      B(L/2,base+2.5,.22,2.7,2.02,.49,paint);
-      panes(L/2,base+2.52,2.44,1.77,.5);
+      for(const sign of [-1,1]){
+       B(L/2+sign*1.285,base+2.52,.245,.13,2.02,.53,paint);
+       B(L/2,base+2.52+sign*.945,.245,2.44,.12,.53,paint);
+      }
+      panes(L/2,base+2.52,2.44,1.77,.39);
       B(L/2,base+3.52,.3,2.96,.14,.87,'#514a43');
       B(.86,base+3.23,-3.41,.82,6.46,.76,'#97523f');
       B(.86,base+6.42,-3.41,.94,.16,.89,'#b46b52');
@@ -148,6 +183,18 @@ export function apply(data,frame,key,i,j){
      }
     }
 
+    for(const [left,right,bottom,upper] of walls){
+     const xs=[left,right,...cuts.flatMap(r=>r.slice(0,2)).filter(x=>x>left&&x<right)].sort((a,b)=>a-b);
+     for(let i=1;i<xs.length;i++){
+      const a=xs[i-1],c=xs[i];
+      let y=bottom;
+      for(const [l,r,sill,head] of cuts.filter(([l,r])=>l<c&&r>a).sort((a,b)=>a[2]-b[2])){
+       strip(a,c,y,Math.min(sill,upper));
+       y=Math.max(y,head);
+      }
+      strip(a,c,y,upper);
+     }
+    }
     if(k===front){
      // Yard planting and a low stone curb. Keep the side walk and drive open.
      const end=south?5.35:3.4,span=south?3.04:L;

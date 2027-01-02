@@ -13,8 +13,8 @@ function save(k,on){
   try{if(on)localStorage.setItem(k,'yes');else localStorage.removeItem(k)}catch{}
 }
 let opted=allowed(key), current='', status='';
-// Only page views and faults use the browser tag. The Virtual stream
-// receives a game city through the existing same-origin network calls.
+// Only page views and faults use the browser tag. The World property
+// receives a game city through a dedicated same-origin request.
 const physical={};
 export function reportingStatus(){
   if(!opted&&!sharingErrors()&&!sharingVisits())return '';
@@ -57,7 +57,7 @@ if(available)import('../entry.js').then(({confirmed})=>{
   if(!reviewed&&confirmed())beginSharing();
 }).catch(()=>{});
 export function beginSharing(){
-  reviewed=true;
+  reviewed=true;countVisible();
   if(needsPage()||faults.length)send();
 }
 function needsPage(){
@@ -75,6 +75,7 @@ export function visitConsent(on){
 export function consent(on){
   rememberChoice();
   save(key,on);opted=allowed(key);
+  if(opted&&reviewed)countVisible();
   if(!opted){
     clearVisits();
     resetFrame();
@@ -141,49 +142,73 @@ function sendChannel(channel){
     if(channel.loaded)faults.length=0;
   }
 }
-let session,flushTimer;
-function clearVisits(){current='';clearTimeout(flushTimer);flushTimer=null;waiting.clear();session=null}
-// Let an ordinary game fetch take the report first. If the player stays
-// still, use the same read-only channel lookup before the tab disappears.
-function flushCities(){
+// Unlike an ordinary game request, only this endpoint acknowledges the relay.
+let session,flushTimer,visibleSince=0,elapsed=0;
+function countVisible(){
+  const now=performance.now();
+  if(visibleSince)elapsed+=Math.max(0,now-visibleSince);
+  visibleSince=reviewed&&opted&&!document.hidden?now:0;
+}
+if(available)document.addEventListener('visibilitychange',countVisible);
+function clearVisits(){
+  generation++;
+  current='';clearTimeout(flushTimer);flushTimer=null;waiting.clear();
+  session?.pending?.abort();session=null;visibleSince=elapsed=0;
+}
+function arm(delay){
+  if(!flushTimer&&waiting.size)flushTimer=setTimeout(flushCities,delay);
+}
+async function flushCities(){
   clearTimeout(flushTimer);flushTimer=null;
-  if(!waiting.size)return;
-  const batch=[...waiting],owner=session;
-  const headers=cityHeaders();
-  if(!headers['X-World-Cities'])return;
-  if(waiting.size)flushTimer=setTimeout(flushCities,1000);
-  fetch('/channels/earth',{headers,mode:'same-origin',redirect:'error',
-    credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true})
-    .catch(()=>{
-      if(owner!==session||!allowed(key))return;
-      const pending=[...waiting],now=Date.now();
-      waiting.clear();
-      for(const row of [...batch,...pending])if(now-row.at<=300000)waiting.add(row);
-    });
+  const owner=session;
+  if(!owner||owner.pending||!reviewed||!opted||!allowed(key))return;
+  const row=waiting.values().next().value;
+  if(!row)return;
+  if(Date.now()-row.at>300000){waiting.delete(row);arm(0);return}
+  const abort=owner.pending=new AbortController();
+  const timeout=setTimeout(()=>abort.abort(),7000);
+  let retry=true;
+  try{
+    const response=await fetch('/reports/cities',{method:'POST',mode:'same-origin',redirect:'error',
+      credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
+      signal:abort.signal,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify([owner.id,owner.start,row])});
+    retry=response.status!==204&&response.status!==400;
+  }catch{/* A failed report must not interrupt play. */}
+  finally{clearTimeout(timeout);owner.pending=null}
+  if(owner!==session||!allowed(key))return;
+  if(!retry||++owner.failures>=3){
+    waiting.delete(row);owner.failures=0;
+    if(retry)updateStatus('City reporting is unavailable. Gameplay is unaffected.');
+  }
+  arm(owner.failures*2000);
 }
 if(available)window.addEventListener('pagehide',flushCities);
-// Keep a short, tab-only queue. No analytics cookie,
-// device location, account ID or persistent storage for the Virtual map.
-function schedule(parts){
-  if(!reviewed||!allowed(key)||!parts.gameLocation)return false;
+// Only explicit map requests call this. Resolve an unnamed pin from that
+// trip's own lookup, never the next unrelated location sample.
+let generation=0;
+export function chooseTeleport(parts){
+  if(!reviewed||!opted||!allowed(key)||document.hidden)return;
+  const epoch=generation;
+  function record(destination){
+    if(epoch!==generation||!opted||document.hidden)return;
+    return schedule(destination,'teleport');
+  }
+  if(!record(parts))return record;
+}
+function schedule(parts,kind='visit'){
+  if(!reviewed||!allowed(key)||sequence>=256||!parts?.gameLocation)return false;
   const {city,country,regionId}=parts.gameLocation;
   const now=Date.now();
-  session??={id:crypto.getRandomValues(new Uint32Array(1))[0],start:Math.floor(now/1000)};
-  waiting.add({at:now,city,country,regionId,label:parts.cityLabel,visit:++sequence});
-  if(!flushTimer)flushTimer=setTimeout(flushCities,1000);
+  session??={id:crypto.getRandomValues(new Uint32Array(1))[0],start:Math.floor(now/1000),failures:0};
+  countVisible();
+  const engagement=Math.floor(elapsed);elapsed=0;
+  waiting.add({kind,at:now,engagement,city,country,regionId,label:parts.cityLabel,visit:++sequence});
+  arm(0);
   return true;
 }
-export function cityHeaders(){
-  if(!session||!waiting.size||!reviewed||!opted||!allowed(key))return {};
-  const now=Date.now(),rows=[];
-  for(const row of waiting){
-    if(now-row.at>300000){waiting.delete(row);continue}
-    const value=encodeURIComponent(JSON.stringify([session.id,session.start,...rows,row]));
-    if(value.length>3200)break;
-    rows.push(row);waiting.delete(row);
-  }
-  return rows.length?{'X-World-Cities':encodeURIComponent(JSON.stringify([session.id,session.start,...rows]))}:{};
-}
+// Older gameplay modules still ask for headers. Never drain the queue here.
+export function cityHeaders(){return {}}
 export function sendFault(row){
   if(!sharingErrors()||faults.length>=8||!document.body)return;
   faults.push(row);send();
@@ -204,7 +229,7 @@ if(available)window.addEventListener('storage',e=>{
 // Count returning visitors at startup, before entering the game.
 if(needsPage())send();
 export function visit(parts){
-  if(!opted||document.hidden||sequence>=128)return;
+  if(!opted||document.hidden||sequence>=256)return;
   // Missing geocoder data is not a departure. Count A → B → A three
   // times, but repeated frames and brief lookup gaps in A only once.
   const city=parts?.cityLabel;

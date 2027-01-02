@@ -24,7 +24,7 @@ const timed = (name, fn) => { const t = performance.now(), r = fn(); timing[name
 let renderer = null, scene = null, camera = null, look = null, sky = null, water = null, field = null, village = null, tier = 'high', grassR = -1, grassQ = 1;
 const wind = { x: 0.8, z: 0.6 }, focus = new THREE.Vector3(), waterC = {};
 const occluders = [], glows = [], clearings = [];
-export const TIER = { high: 'auto', medium: 'low', low: 'low' };
+export const TIER = { high: 'high', medium: 'low', low: 'low' };
 
 /** Scenery on the kit is ready (models and textures loaded). */
 export const kitReady = () => KITDATA.ready;
@@ -34,7 +34,7 @@ export let ground = null;
 
 // ---------- main.js ----------
 export function attach(r, s, c, quality = 'high') {
-  renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { streamed: true, quality: saver.compactGraphics ? 'low' : TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
+  renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { streamed: true, quality: TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
   look.adaptive = false; try { saver.attach({ renderer, scene, look, tune, gpuMs: () => look.stats.gpuMs, freeTargets: () => look.freeTargets(), buildTargets: () => resize(size.w, size.h, size.ratio) }); } catch (err) { console.error('[quality] steps are off:', err); look.adaptive = true; }
 }
 const size = { w: 1, h: 1, ratio: 2, most: 3 }; let plants = 1;
@@ -107,12 +107,12 @@ export function render(dt, afterRender, subject = null, opening = false) {
   return true;
 }
 export function setQuality(q) {
-  tier = q; if (!look) return; look.quality(saver.compactGraphics ? 'low' : TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();
+  tier = q; if (!look) return; look.quality(TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();
 }
 
 // ---------- world.js ----------
 /** Ground first: everything else reads it. o: see ground.js. */
-export function makeGround(o) { timed('ground', () => { ground = createGround(o, saver.compactGraphics || tier === 'low' ? 1024 : 2048); ground.bake(renderer); }); onRestored(renderer, () => ground.again(renderer)); return ground; }
+export function makeGround(o) { timed('ground', () => { ground = createGround(o, tier !== 'high' ? 1024 : 2048); ground.bake(renderer); }); onRestored(renderer, () => ground.again(renderer)); return ground; }
 export function terrainMaterial() { const t = texture('ground_grass'); return terrainMat(ground, t ? { detailMap: t, detailMean: 0.55 } : {}); }
 /** Kit trees, plants and rocks instead of the simple ones, at the same spots. Buckets that were taken over are removed. */
 export function plant(buckets, helpers, occlude = addOccluder) { if (kitReady()) timed('flora', () => plantFlora(scene, buckets, helpers, ground, occlude)); }

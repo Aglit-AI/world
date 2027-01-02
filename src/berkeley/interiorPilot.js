@@ -439,6 +439,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   let room=null,offTravel,readyAt=0,pending=false,ticket=0,active=false;
   const venues=[...authoredVenues(district,galleries,ground),...publicVenues(district,root),...haasEntry(district)];
+  const doeEntry=venues.find(v=>v.id==='cal-doe-main');
   const miningEntry=venues.find(v=>v.id==='cal-hmmb-south');
   const mallEntry=venues.find(v=>v.gallery?.mallCourt);
   for(const door of district.city.userData.shopEntrances||[]){
@@ -717,6 +718,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   const loadArea=typeof location!=='undefined'&&location.origin==='http://localhost:8801'&&
     window.name==='world-guest-qa'&&window!==window.top&&new URLSearchParams(location.search).get('loadArea')==='1';
   const persistent=residentFloors||loadArea;
+  // Dev keeps the full door directory, but a touch session only needs
+  // nearby interiors. Invitations and direct entry can always build on demand.
+  const nearbyOnly=residentFloors&&globalThis.matchMedia?.('(any-pointer: coarse)')?.matches;
   const residents=new Map();
   // Three keys every lit shader on the number of visible lights, even
   // across the street. MLK's lobby has one cafe light and three downstairs
@@ -803,10 +807,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         }
       }
       entry.epoch=epoch;
-      if(!entry.ready){
-        entry.distance=(x-a)**2+(z-b)**2;
-        queue.push(entry);
-      }
+      entry.distance=(x-a)**2+(z-b)**2;
+      if(!entry.ready && (!nearbyOnly || entry.distance<18**2))queue.push(entry);
     }
     if(!persistent){
       // This local inventory contains only the fitted west source. No
@@ -848,6 +850,26 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       for(const host of block.userData.publicDoors||[])hostRooms(host,block);
     for(const entry of residents.values())if(entry.epoch!==epoch)retire(entry);
     queue.sort((x,y)=>y.distance-x.distance);
+    if(nearbyOnly){
+      // Leave a gap between build and release radii to avoid repeated
+      // uploads around a corner. Dispose at most one old room per sweep.
+      let farthest=null, retained=0;
+      for(const entry of residents.values()){
+        if(!entry.ready)continue;
+        retained++;
+        if(!entry.raw||entry.owner||entry.request.signal===entering)continue;
+        if(!farthest||entry.distance>farthest.distance)farthest=entry;
+      }
+      if(farthest && (farthest.distance>52**2 ||
+          (retained>2 && farthest.distance>18**2))){
+        retire(farthest);
+        retained--;
+      }
+      // Explicit visits, Doe and Valley have independent priority paths.
+      // Sort order puts the closest candidates at the end.
+      const slots=Math.max(0,2-retained);
+      if(queue.length>slots)queue.splice(0,queue.length-slots);
+    }
   }
   // Entry may overtake a background build. Park that detached build at
   // its next slice instead of racing two assemblies and uploads per frame.
@@ -866,7 +888,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   function createRoom(v,floor,signal){
     if(v.portal)return createCafe(origin,floor,(u,w)=>v.site(u-.78,w),v.yaw,v.name,true);
     const assemble=steps=>budget.assemble(steps,signal,()=>roomPause(signal));
-    if(persistent||v.id!=='cal-doe-main'||!G.three.renderer.extensions.has('KHR_parallel_shader_compile'))
+    if(v.id!=='cal-doe-main'||!G.three.renderer.extensions.has('KHR_parallel_shader_compile'))
       return v.create(origin,floor,v.site,v.yaw,v.name,signal,assemble);
     // Compile while the detached room is still assembling its furniture.
     // An aborted build may never reach install, so retain ownership here.
@@ -879,7 +901,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     return v.create(origin,floor,v.site,v.yaw,v.name,signal,assemble,prepareWindows).then(next=>{
       if(release){
         const dispose=next.dispose;
-        next.releaseShaders=release;
+        // A parked room outlives individual previews. Only its own dispose
+        // releases the prepared material references. Visits just poll readiness.
+        if(persistent)next.residentShaders=release;
+        else next.releaseShaders=release;
         next.dispose=function(){release();return dispose.call(this)};
       }
       return next;
@@ -937,6 +962,18 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       }
       recordCost('interior inventory',now);
     }
+    // The resident queue can contain an entire campus. Give the library
+    // the same shared job on approach and entry, even on busy road frames.
+    // Do not register seats, change physics or open the threshold here.
+    if(doeEntry?.threshold && district.frame.home && !room && !walk && !loadArea &&
+       (doeEntry.x-a)**2+(doeEntry.z-b)**2<36**2){
+      const entry=residents.get(doeEntry);
+      if(entry?.anchor===doeEntry.threshold && !entry.ready && !entering){
+        const priority=entering=entry.request.signal;
+        startRoom(entry).finally(()=>{if(entering===priority)entering=null});
+      }
+      if(entering)return;
+    }
     if(loadArea){
       // One request per mounted room. Keep slice yields and aborts.
       for(const entry of queue)if(!entry.ready&&!entry.request.signal.aborted)startRoom(entry);
@@ -944,6 +981,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       return;
     }
     if(building||district.roads.builtThisFrame)return;
+    // Reserve walking frames for input, movement and street streaming.
+    if(nearbyOnly && G.player.moving && queue.length && queue[queue.length-1].distance>9**2)return;
     while(queue.length){
       const entry=queue.pop();
       if(entry.ready||entry.request.signal.aborted)continue;
@@ -981,6 +1020,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         };
         // Preserve live getters such as the museum courtyard's openAir.
         const visit=Object.defineProperties({},Object.getOwnPropertyDescriptors(raw));
+        if(raw.residentShaders){
+          visit.releaseShaders=()=>{};
+          visit.releaseShaders.ready=raw.residentShaders.ready;
+        }
         return Object.assign(visit,{store,solids:createSolids([store]),resident:entry,dispose(){
           if(entry.owner!==this)return;
           entry.owner=null;
@@ -1487,8 +1530,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(!renderer.initTexture||signal.aborted||!next.group?.traverseVisible)return;
     const maps=new Set(),variants=new Map();
     const incomingLights=[];
+    const library=next.group.userData.entrance==='cal-doe-main';
     // Three's compileAsync walks hidden subtrees too and polls materials
-    // after disposal. Submit only visible instanced programs on parallel
+    // after disposal. Submit only visible programs on parallel
     // drivers. Never reparent meshes or wait for a driver on the entry path.
     const parallel=renderer.compile&&renderer.extensions?.has('KHR_parallel_shader_compile');
     next.group.traverseVisible(child=>{
@@ -1503,7 +1547,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         else incomingLights.push(child);
       }
       const mat=child.material,map=mat?.map;
-      if(parallel&&child.isInstancedMesh&&mat?.isMeshStandardMaterial&&variants.size<16)
+      if(parallel&&child.isMesh&&mat?.isMaterial&&
+          (library || (child.isInstancedMesh&&mat.isMeshStandardMaterial&&variants.size<16)))
         variants.set(mat,child);
       if((map?.isCanvasTexture||map?.name==='Shared room finishes')&&map.image?.width&&map.image.height)maps.add(map);
       if(mat?.emissiveMap?.isCanvasTexture)maps.add(mat.emissiveMap);
@@ -1522,16 +1567,53 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(variants.size){
       await roomPause(signal);
       if(signal.aborted)return;
-      const start=performance.now();
       // Use the real lighting/fog state but only compile these materials.
       // One light inventory per room, never one per shader or frame.
       const batch=new T.Group();
       // Three counts lights via traverseVisible and materials via traverse.
       // Resident rooms already have their slots in the target scene.
       batch.traverseVisible=visit=>incomingLights.forEach(light=>visit(light));
-      batch.traverse=visit=>variants.forEach(mesh=>visit(mesh));
-      try{compileRoom(renderer,batch,G.three.camera,G.three.scene)}
-      finally{recordCost('room shaders',start)}
+      // Doe has many more than 16 materials. Include later shelves and
+      // reading lamps, but submit them in bounded groups between paints.
+      const list=Array.from(variants.values());
+      const size=library?8:16;
+      const pending=new Set(),seen=new Set();
+      function reflectOne(){
+        for(const program of pending){
+          if(!program.program){pending.delete(program);continue}
+          if(!program.isReady())continue;
+          pending.delete(program);
+          program.getUniforms();
+          break;
+        }
+      }
+      for(let i=0;i<list.length;i+=size){
+        if(i)await roomPause(signal);
+        if(signal.aborted)return;
+        const start=performance.now();
+        batch.traverse=visit=>{
+          for(let j=i;j<Math.min(i+size,list.length);j++)visit(list[j]);
+        };
+        try{
+          const compiled=compileRoom(renderer,batch,G.three.camera,G.three.scene);
+          if(library){
+            // Reflect one completed link per slice before the first visible draw.
+            for(const material of compiled||[]){
+              const program=renderer.properties.get(material).currentProgram;
+              if(program?.isReady&&!seen.has(program)){seen.add(program);pending.add(program)}
+            }
+            reflectOne();
+          }
+        }
+        finally{recordCost('room shaders',start)}
+      }
+      // Bound the extra wait even if the driver is still compiling.
+      const deadline=performance.now()+160;
+      while(pending.size&&performance.now()<deadline){
+        await roomPause(signal);
+        if(signal.aborted)return;
+        reflectOne();
+      }
     }
     // Keep a paint after GPU work or a long preparation slice. A cheap
     // inventory alone need not hold a ready doorway for another frame.

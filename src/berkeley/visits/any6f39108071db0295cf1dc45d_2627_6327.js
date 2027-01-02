@@ -39,39 +39,69 @@ export function apply(data,frame,key,i,j){
     return Math.abs(d)<.15&&a<L/2+.1
    })
   }
-  function draw(b,{box,tri,T,ground}){
+  function draw(b,{box,tri,T,ground,glassSheet}){
    const base=b.base??ground(b.x,b.z),H=(b.eave??base+height)-base
-   const wall=lab?"#c8c4b9":"#c8ad87",trim=lab?"#414548":"#43352f",glass="#435967"
+   const wall=lab?"#c8c4b9":"#c8ad87",trim=lab?"#414548":"#43352f"
    const roof=b.rim[0]
    for(const face of T.ShapeUtils.triangulateShape(roof.map(([x,z])=>new T.Vector2(x,z)),[])){
     for(const y of [0,H]){
      const [a,c,d]=face.map(k=>[roof[k][0],base+y,roof[k][1]])
+     if(y)tri(a,c,d,"#e4ded0")
      tri(a,d,c,y?"#e1ded4":"#938879")
     }
    }
    for(const {x,z,L,c,s,front} of edges){
     const put=(t,y,d,w,h,r,col)=>box(x+c*t+s*d,base+y,z+s*t-c*d,w,h,r,-Math.atan2(s,c),col)
     const m=L/2,low=lab?4:3.85
-    put(m,(H+low)/2,0,L,H-low,lab?.65:.25,wall)
     put(m,H+.15,0,L+.12,.3,lab?.44:1.38,lab?"#eeeae0":trim)
+    // The opening, frame and sheet share a single wall-local interval.
+    const pane=(t,width,sill,head,depth,lights)=>{
+     const edge=Math.min(.065,width/6),clear=width-2*edge
+     const corner=u=>[x+c*u+s*depth,base+sill+edge,z+s*u-c*depth]
+     glassSheet(corner(t-clear/2),corner(t+clear/2),head-sill-2*edge)
+     for(const y of [sill+edge/2,head-edge/2])put(t,y,depth,width,edge,.105,trim)
+     for(let k=0;k<=lights;k++){
+      const u=t+(k/lights-.5)*(width-edge)
+      put(u,(sill+head)/2,depth,edge,head-sill-2*edge,.1,trim)
+     }
+    }
     const bay=(a,w)=>{
-     put(a,low/2,0,w,low,.22,lab?glass:wall)
-     const n=Math.max(1,Math.round(w/(lab?1.8:4.1)))
+     const strip=(bottom,top)=>put(a,(bottom+top)/2,0,w,top-bottom,.27,wall)
+     if(w<.48){strip(0,H);return}
+     if(lab){
+      strip(0,.19)
+      put(a,(low+H)/2,0,w,H-low,.65,wall)
+      pane(a,w,.19,low,0,Math.max(1,Math.round(w/1.75)))
+      return
+     }
+     const n=Math.max(1,Math.round(w/4.1)),pitch=w/n
+     strip(0,.815)
+     strip(2.865,4.925)
+     strip(6.975,H)
      for(let k=0;k<n;k++){
-      const t=a-w/2+(k+.5)*w/n
-      if(lab){put(t,low/2,0,.12,low,.34,trim);continue}
-      for(const y of [1.84,5.95])for(const side of [-1,1]){
-       put(t,y,side*.143,w/n*.7,2.05,.08,trim)
-       for(let l=-1;l<=1;l++)put(t+l*w/n*.217,y,side*.194,w/n*.195,1.82,.04,glass)
+      const t=a-w/2+(k+.5)*pitch
+      for(const y of [1.84,5.95]){
+       for(const sign of [-1,1])put(t+sign*.425*pitch,y,0,.15*pitch,2.05,.27,wall)
+       pane(t,.7*pitch,y-1.025,y+1.025,0,front?4:3)
       }
      }
     }
     if(!front){bay(m,L);continue}
+    if(lab)put(m,(H+low)/2,0,6.2,H-low,.65,wall)
+    else {
+     put(m,low+.175,0,6.2,.35,.27,wall)
+     put(m,(H+6.98)/2,0,6.2,H-6.98,.27,wall)
+     for(const sign of [-1,1])put(m+sign*3.0125,5.59,0,.175,2.78,.27,wall)
+     // March 2025: deep balcony reveal and four-light side windows.
+     for(const sign of [-1,1])put(m+sign*2.98,5.59,-.49,.11,2.78,1.08,wall)
+     for(const y of [4.16,7.02])put(m,y,-.49,5.85,.08,1.08,trim)
+     pane(m,5.85,4.2,6.98,-.96,4)
+    }
     for(const side of [-1,1]){
      const w=m-3.1,t=m+side*(3.1+w/2)
      bay(t,w)
      put(m+side*3.03,low/2,-.6,.14,low,1.25,trim)
-     put(m+side*2.1,low/2,-1.22,1.7,low,.13,glass)
+     pane(m+side*2.1,1.7,0,low,-1.22,1)
      put(t,.82,.85,w-.65,.08,.08,trim)
      for(let n=0;n<w-.6;n+=.85)put(m+side*(3.3+n),.42,.85,.05,.84,.05,trim)
      put(t,.22,.46,w-.66,.44,.68,wall)
@@ -80,7 +110,6 @@ export function apply(data,frame,key,i,j){
     put(m,low-.12,-.53,6.25,.24,1.49,trim)
     put(m,low+.05,.45,6.8,.25,2.1,trim)
     if(!lab){
-     put(m,low+1.74,.17,5.85,2.78,.14,glass)
      put(m,low+.65,1.38,6.7,1,.14,wall)
      for(let n=-3;n<=3;n++)put(m+n*1.1,low+.65,1.47,.085,1.16,.08,trim)
      put(m,low+1.2,1.43,6.8,.09,.19,trim)

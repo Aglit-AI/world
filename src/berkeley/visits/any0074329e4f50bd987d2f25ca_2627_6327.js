@@ -41,22 +41,18 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri}=kit,y=b.base,t=b.eave;
+   const {ground,tri,glassSheet}=kit,y=b.base,t=b.eave;
    const trim=apt?'#e1e2dc':'#f0e6d3',wall=apt?'#bbb9ae':'#646668',edge=apt?'#536277':'#454744';
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {band,p}=face(sides[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
+   // Thin slabs leave each storey hollow. Floor elevations are inferred.
+   for(const level of (apt?[0,2.66,5.58,8.5]:[0,3.22]).concat(height))
+    band(W/2,y+level-.08,-D/2,W-.22,.16,D-.26,'#c1b49e');
    sides.forEach((side,k)=>{
-    const {band:B}=face(side),L=side.l;
-    function panel(a,c,top=t){
-     if(c<=a)return;
-     B((a+c)/2,(top+y-.8)/2,-.09,c-a,top-y+.8,.18,wall);
-     if(!apt)for(let v=y+.2;v<top;v+=.19)B((a+c)/2,v,.004,c-a,.018,.018,'#52575b');
-    }
-    if(k)panel(0,L);
-    else{
-     panel(0,entry-gap);panel(entry+gap,L);
-     B(entry,(t+y+2.48)/2,-.09,2*gap,t-y-2.48,.18,wall);
+    const {band:B,p:point}=face(side),L=side.l;
+    const holes=k?[]:[{lo:entry-gap,hi:entry+gap,bottom:y-.8,top:y+2.48}];
+    if(!k){
      for(const s of [-1,1]){
       B(entry+s*gap,y+1.15,-.56,.12,2.65,1.13,edge);
       B(entry+s*(gap-.2),y+1.12,-1.12,.31,2.24,.09,'#604937');
@@ -71,19 +67,40 @@ export function apply(data,frame,key,i,j){
      const a=k?(n+.5)*L/count:apt?entry:W*(.26+.48*n);
      if(!k&&!apt&&!f&&n===1)continue;
      const v=y+(apt?3.95+2.92*f:1.62+3.25*f),w=!k&&apt?4.25:1.68,H=apt?1.55:1.87;
-     B(a,v,.04,w+.22,H+.23,.12,trim);
-     B(a,v,.115,w,H,.06,['#485967','#536877','#394c58'][(n+f+k)%3]);
+     const lo=a-w/2,hi=a+w/2,bottom=v-H/2,top=v+H/2;
+     holes.push({lo,hi,bottom,top});
+     glassSheet(point(lo,bottom,-.085),point(hi,bottom,-.085),H);
+     for(const sign of [-1,1]){
+      B(a+sign*(w/2+.045),v,-.045,.09,H,.27,trim);
+      B(a,v+sign*(H/2+.045),-.045,w+.18,.09,.27,trim);
+     }
      const panes=apt?4:3;
-     for(let m=1;m<panes;m++)B(a-w/2+w*m/panes,v,.16,.048,H,.05,trim);
+     for(let m=1;m<panes;m++)B(a-w/2+w*m/panes,v,-.055,.048,H,.05,trim);
      if(!apt){
-      B(a,v+.32,.17,w,.065,.07,trim);
-      B(a,v-H/2,.18,w+.34,.12,.33,trim);
+      B(a,v+.32,-.055,w,.065,.07,trim);
+      B(a,v-H/2-.065,.18,w+.34,.12,.33,trim);
       if(!k&&f){
        B(a,v-.51,.44,w+.27,.07,.08,trim);
        for(let m=-6;m<=6;m++)B(a+m*.145,v-.73,.44,.036,.46,.04,trim);
        for(const s of [-1,1])B(a+s*.68,v-1.16,.18,.09,.42,.23,trim);
       }
      }
+    }
+    // Slice the inner and outer faces at the same sill and head heights.
+    const levels=[...new Set([y-.8,t,...holes.flatMap(o=>[o.bottom,o.top])])].sort((a,b)=>a-b);
+    for(let row=1;row<levels.length;row++){
+     const low=levels[row-1],high=levels[row];
+     const strip=(a,c)=>{
+      if(c-a<.001)return;
+      B((a+c)/2,(low+high)/2,-.09,c-a,high-low,.18,wall);
+      if(!apt)for(let v=y+.2;v<high-.009;v+=.19)
+       if(v>=low+.009)B((a+c)/2,v,.004,c-a,.018,.018,'#52575b');
+     };
+     let left=0;
+     for(const o of holes.filter(o=>o.bottom<high&&o.top>low).sort((a,b)=>a.lo-b.lo)){
+      strip(left,o.lo);left=o.hi;
+     }
+     strip(left,L);
     }
    });
    const roof=r.map(([x,z])=>[x,t,z]);

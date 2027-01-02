@@ -132,7 +132,23 @@ export function apply(data,frame,key,i,j){
       const y=b.base??k.ground(X,Z)
       base=y;datum=k.ground(art.door.x,art.door.z)
 
-      old(b,k)
+      if(small)old(b,k)
+      else{
+        // Keep the existing yard tree outside the front wall. Ease only the
+        // wall-facing tips toward the eaves, preserving shared fork vertices.
+        const tree=new Set(['#485f36','#5c713d','#698246','#607845','#73894a','#354c2e','#5e4937'])
+        const clear=point=>{
+          const [x,z]=local(point[0],point[2])
+          if(z<=-.8)return point
+          const [u,v]=world(x,-.8+.56*Math.tanh((z+.8)/.56))
+          return [u,point[1],v]
+        }
+        const draw=method=>(...args)=>{
+          if(tree.has(args.at(-1)))for(let n=0;n<args.length-1;n++)args[n]=clear(args[n])
+          return k[method](...args)
+        }
+        old(b,{...k,tri:draw('tri'),quad:draw('quad')})
+      }
       if(!small){
         // Smooth timber handrails follow the nosings, 96 cm above each tread.
         for(const side of [-1,1]){

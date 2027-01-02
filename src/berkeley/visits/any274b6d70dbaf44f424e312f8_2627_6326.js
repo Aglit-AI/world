@@ -33,9 +33,28 @@ export function apply(data,frame,key,i,j){
     return s>-.12&&s<L+.12&&Math.abs(d)<.17&&(n!==door||Math.abs(s-L/2)>.56)
    })
   }
-  function draw(B,{box,ground,tri}){
-   const wall=t?'#e5d6bd':'#d6dfda',trim=t?'#464f50':'#506665',glass='#34454c',roof=t?'#aa5d42':'#686968'
+  function draw(B,{box,ground,tri,glassSheet}){
+   const wall=t?'#e5d6bd':'#d6dfda',trim=t?'#464f50':'#506665',roof=t?'#aa5d42':'#686968'
    const base=B.base,top=base+6.35
+   function pane(at,l,r,d,y,height){
+    const [x,z]=at(l,d),[u,v]=at(r,d)
+    glassSheet([x,y,z],[u,y,v],height)
+   }
+   // Split concave plans into horizontal spans at each vertex.
+   const levels=[...new Set(p.map(q=>q[1]))].sort((a,b)=>a-b)
+   for(let i=1;i<levels.length;i++){
+    const lo=levels[i-1],hi=levels[i],mid=(lo+hi)/2
+    const cuts=edges.filter(e=>(e.z>mid)!==(e.z+e.b*e.L>mid))
+     .map(e=>z=>e.x+(z-e.z)*e.a/e.b).sort((a,b)=>a(mid)-b(mid))
+    for(let j=0;j+1<cuts.length;j+=2){
+     const l=cuts[j],r=cuts[j+1]
+     for(const y of [base+.01,base+(t?2.83:3.06)]){
+      const a=[l(lo),y,lo],b=[r(lo),y,lo],c=[r(hi),y,hi],d=[l(hi),y,hi]
+      if(b[0]-a[0]>.001)tri(a,c,b,'#aa9176',true)
+      if(c[0]-d[0]>.001)tri(a,d,c,'#aa9176',true)
+     }
+    }
+   }
    edges.forEach(({at,L,a,b},n)=>{
     const put=(s,d,y,w,h,r,c)=>{const [x,z]=at(s,d);box(x,y+h/2,z,w,h,r,Math.atan2(-b,a),c)}
     const m=L/2,garage=t&&n===7,low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.24
@@ -46,31 +65,48 @@ export function apply(data,frame,key,i,j){
       put(m+k*(m+.6)/2,0,base,m-.6,2.32,.2,wall)
       put(m+k*.6,.04,base,.09,2.34,.28,trim)
      }
-     put(m,0,base+2.32,L,high-base-2.32,.2,wall)
      put(m,-.25,base+2.32,1.45,.13,.85,trim)
      put(m-.5,-.38,base,.08,2.26,.63,'#533e31')
      for(let k=0;k<4;k++){
       const d=.34+k*.38,g=ground(...at(m,d))
       put(m,d,g-.08,1.75,.09+Math.max(0,base-g)*(1-k/4),.4,'#a48c77')
      }
-    }else put(m,0,base,L+.035,high-base,.21,wall)
+    }
+    // Cut the full thickness of each wall, including the siding.
+    function solid(left,right,bottom,cap){
+     if(right<=left||cap<=bottom)return
+     const s=(left+right)/2,w=right-left
+     put(s,0,bottom,w,cap-bottom,.21,wall)
+     if(!t)for(let y=base+.2;y<top-.2;y+=.22)
+      if(y>bottom&&y+.02<cap)put(s,.108,y,w,.019,.022,'#b4c1ba')
+    }
+    if(high<top||L<2)solid(0,L,base,high)
+    else for(let floor=0;floor<2;floor++){
+     const bottom=base+floor*3.06,cap=floor?high:base+3.06
+     if(!floor&&n===door){
+      solid(0,L,base+2.32,cap)
+      continue
+     }
+     const count=Math.max(1,Math.round(L/2.65)),span=L/count
+     for(let k=0;k<count;k++){
+      const s=span*(k+.5),y=bottom+.97
+      solid(k*span,s-.53,bottom,cap)
+      solid(s+.53,(k+1)*span,bottom,cap)
+      solid(s-.53,s+.53,bottom,y)
+      solid(s-.53,s+.53,y+1.49,cap)
+      pane(at,s-.53,s+.53,-.025,y,1.49)
+      for(const side of [-1,1])put(s+side*.57,.099,y-.085,.08,1.66,.09,trim)
+      for(const edge of [y-.085,y+1.49])put(s,.099,edge,1.06,.085,.09,trim)
+      put(s,.016,y,.038,1.49,.068,trim)
+      put(s,.016,y+.94,1.06,.043,.068,trim)
+      put(s,.107,y-.14,1.39,.06,.26,wall)
+     }
+    }
     put(m,.07,high-.19,L+.21,.19,.32,trim)
-    if(!t)for(let y=.2;y<6.1;y+=.22)if(n!==door||y>2.4)put(m,.108,base+y,L,.019,.022,'#b4c1ba')
     if(garage){
      put(m,.13,base,L-.65,2.43,.1,'#596664')
      for(let k=1;k<10;k++)put(m,.19,base+k*.24,L-.67,.022,.03,trim)
      for(let k=0;k<13;k++)put(.32+k*(L-.64)/12,.19,base+2.47,.57,.23+.16*Math.sin(k*2),.36,k%2?'#42512b':'#687137')
-    }else for(let floor=0;floor<2;floor++){
-     if((!floor&&n===door)||(!floor&&t&&n===6)||high<top||L<2)continue
-     const count=Math.max(1,Math.round(L/2.65))
-     for(let k=0;k<count;k++){
-      const s=L*(k+.5)/count,y=base+.88+floor*3.06
-      put(s,.13,y,1.23,1.68,.08,trim)
-      put(s,.18,y+.09,1.06,1.49,.038,glass)
-      put(s,.21,y,.048,1.66,.05,wall)
-      put(s,.21,y+1.03,1.13,.053,.05,wall)
-      put(s,.19,y-.06,1.39,.09,.26,wall)
-     }
     }
     if(t&&n===door){
      put(m,.53,base+3,L,.17,1.22,trim)
@@ -156,15 +192,25 @@ export function apply(data,frame,key,i,j){
     }
     hip(-4.04,14,4.96,17.6,top,1.63,'#bc7856')
     // Upper wall behind the lower garage.
-    const [x,z]=at(3.15,-5.65)
-    box(x,base+4.57,z,7,3.56,.22,Math.atan2(-edges[7].b,edges[7].a),wall)
     const yaw=Math.atan2(-edges[7].b,edges[7].a)
+    function pier(l,r,y,h){
+     const [x,z]=at((l+r)/2,-5.65)
+     box(x,base+y+h/2,z,r-l,h,.22,yaw,wall)
+    }
+    pier(-.35,6.65,2.79,1.5)
+    pier(-.35,1.1,4.29,2.06)
+    pier(1.9,2.15,4.29,2.06)
+    pier(2.95,6.65,4.29,2.06)
     for(const s of [1.5,2.55]){
-     for(let k=-8;k<=8;k++){
-      const [u,v]=at(s+k*.048,-5.51)
-      const rise=1.02+Math.sqrt(.17-(k*.048)**2)
-      box(u,base+4.29+rise/2,v,.05,rise,.06,yaw,glass)
-      box(u,base+4.29+rise,v,.053,.085,.09,yaw,'#f2e4c9')
+     pane(at,s-.4,s+.4,-5.68,base+4.29,1.42)
+     for(let k=0;k<24;k++){
+      const l=s-.4+k/30,r=l+1/30
+      const rise=1.02+Math.sqrt(.16-((l+r)/2-s)**2)
+      pier(l,r,4.29+rise,2.06-rise)
+     }
+     for(const shift of [-.2,0,.2]){
+      const [x,z]=at(s+shift,-5.63)
+      box(x,base+4.94,z,.025,1.3,.032,yaw,trim)
      }
     }
    }else{

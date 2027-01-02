@@ -7,6 +7,8 @@
 // Call createLook BEFORE anything renders: it patches three's shader chunks (hooks.js) and those are read at first compile.
 // =============================================================================
 import * as THREE from 'three';
+import { profileDraws } from './profile.js';
+import { collectFlightMaterials, flightBatchSize } from './flightMaterials.js';
 import { streamLighting } from './streamLighting.js';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook, worldStyle } from './hooks.js';
@@ -364,15 +366,9 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     if (seconds < nextFlightScan ||
         !renderer.extensions.has('KHR_parallel_shader_compile')) return;
     nextFlightScan = seconds + .5;
-    scene.traverseVisible(mesh => {
-      if (cold.size >= 16 || !mesh.isMesh || !mesh.layers.test(camera.layers)) return;
-      const m = mesh.material;
-      if (!m?.visible || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshBasicMaterial) ||
-          m.clippingPlanes?.length || renderer.properties.get(m).currentProgram) return;
-      cold.set(m, mesh);
-    });
+    collectFlightMaterials(scene, camera.layers, renderer.properties, cold);
     if (!cold.size) return;
-    if (cold.size === 16) nextFlightScan = seconds + .08;
+    if (cold.size === flightBatchSize) nextFlightScan = seconds + .08;
     for (const material of renderer.compile(flightBatch, camera, scene)) {
       const program = renderer.properties.get(material).currentProgram;
       if (program?.isReady) linking.add(program);
@@ -478,6 +474,9 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   }
 
   // ---------- post chain ----------
+  // Let tile GPUs discard transient depth before switching render targets.
+  // A depth-based finish, MSAA resolve or an external target must retain it.
+  const discardDepth = [gl.DEPTH_ATTACHMENT];
   function post(output = null, lens = camera) {
     const strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
     const n = strength === 0 && view !== 'bloom' ? 0 : downs.length;
@@ -508,7 +507,36 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     }
   }
 
+  // Label the real passes without changing draw order. Scene tags take
+  // precedence over name hints. No traversal or extra queries in normal play.
+  let capture = null;
+  function category(object, material) {
+    if (material === M.fxaa) return 'antialias';
+    if (material === M.composite) return 'composite';
+    if (material === M.bright || material === M.up || material === M.down) return 'bloom';
+    if (material.isMeshDepthMaterial || material.isMeshDistanceMaterial) return 'shadows';
+    if (object.isSkinnedMesh) return 'characters';
+    for (let node = object; node; node = node.parent) {
+      if (node.userData?.profileGroup) return node.userData.profileGroup;
+      if (/water|ocean|sky|cloud|atmosphere/i.test(node.name)) return 'water and sky';
+      if (/grass|foliage|conifer|leaf|leaves|needles|redwood|cedar|tree|pine|grove|plant/i.test(node.name)) return 'vegetation';
+      if (/building|facade|terrain|ground|district|paving/i.test(node.name) || node.userData?.districtShell) return 'buildings and ground';
+    }
+    return material.transparent ? 'transparent' : 'other';
+  }
   const look = {
+    profileFrame() {
+      if (capture) return capture.promise;
+      const pending = {};
+      pending.promise = new Promise(resolve => {
+        const timer = setTimeout(() => {
+          if (capture === pending) { capture = null; resolve(null); }
+        }, 4000);
+        pending.done = sample => { clearTimeout(timer); resolve(sample); };
+      });
+      capture = pending;
+      return pending.promise;
+    },
     // Reuse the world depth and composite passes for the orthographic fitting mirror.
     renderPortrait(root, lens) {
       syncStyle();
@@ -589,28 +617,38 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
       // drawing and leave automatic updates intact for every other viewport.
       const manual = updateScene && scene.matrixWorldAutoUpdate;
       if (manual) { updateScene(scene); scene.matrixWorldAutoUpdate = false; }
-      begin('scene');
-      if (world) map.render = drawWorldShadows;
+      const requested = capture;
+      capture = null;
+      const finish = requested && profileDraws(renderer, category, requested.done);
+      if (!finish) begin('scene');
       try {
-        lamps?.select(camera);
-        warmView(world ? 2 : 1);
-        if (pending && opening && performance.now() < deadline) {
-          for (const program of pending) {
-            if (!program.program || program.isReady()) pending.delete(program);
+        if (world) map.render = drawWorldShadows;
+        try {
+          lamps?.select(camera);
+          warmView(world ? 2 : 1);
+          if (pending && opening && performance.now() < deadline) {
+            for (const program of pending) {
+              if (!program.program || program.isReady()) pending.delete(program);
+            }
+            if (pending.size) {
+              renderer.setRenderTarget(exp);
+              renderer.autoClear = clear;
+              return false;
+            }
           }
-          if (pending.size) {
-            renderer.setRenderTarget(exp);
-            renderer.autoClear = clear;
-            return false;
+          pending = null;
+          if (world && !opening) prepareFlight();
+          renderer.render(scene, camera);
+          if (handheld && !needsDepth && !msaa && gl.invalidateFramebuffer &&
+              renderer.getRenderTarget() === sceneRT && !sceneRT.depthTexture) {
+            gl.invalidateFramebuffer(gl.FRAMEBUFFER, discardDepth);
           }
         }
-        pending = null;
-        if (world && !opening) prepareFlight();
-        renderer.render(scene, camera);
-      }
-      finally { lamps?.restore(); if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
-      stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
-      begin('post'); post(output); end();
+        finally { lamps?.restore(); if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
+        stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
+        if (!finish) begin('post');
+        try { post(output); } finally { end(); }
+      } finally { finish?.(); }
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
     },
     /** CSS pixels. The canvas keeps its CSS size; its buffer is capped at the tier's pixel count. */
@@ -626,7 +664,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     followTarget(v) { focus.copy(v); },
     quality(q) {
       if (q === undefined) return tier; tier = QUALITY[q] ? q : autoTier(); Q = QUALITY[tier]; stats.tier = tier; stats.steps = rung = slow = 0; stats.grassRadius = GRASS.rings[2].to; stats.gpuMs = stats.postMs = null; sceneMs = 0;
-      scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; free(); look.setSize(css.x, css.y); return tier;
+      scale = 1; msaa = compactGraphics ? 0 : Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; free(); look.setSize(css.x, css.y); return tier;
     },
     /** The game's own quality steps (src/quality/): scale of the 3D picture, most samples, share of the lawn's radius. Turn `adaptive` off first. Rebuilds the targets only on a change. */
     tune({ scale: k = 1, msaa: most = 4, grass = 1 }) {

@@ -44,7 +44,7 @@ export function apply(data,frame,key,i,j){
         return s>=Math.min(u,m)-.11&&s<=Math.max(u,m)+.11&&d>=Math.min(v,n)-.11&&d<=Math.max(v,n)+.11
       })
     }
-    function draw(B,{box,ground,T,parent}){
+    function draw(B,{box,glassSheet,ground,T,parent}){
       const wall=green?'#879385':'#d7cabc',trim=green?'#ede4cd':'#685f58'
       const roof=green?'#94867e':'#e3e1dc',path=green?'#b1a79b':'#a25644'
       function block(s,d,y,w,l,t,c){
@@ -57,37 +57,79 @@ export function apply(data,frame,key,i,j){
         const side=u===m,len=Math.hypot(u-m,v-n)
         const panel=(q,y,w,t,c,depth=.18)=>block((u+m)/2+(side?0:q),(v+n)/2+(side?q:0),y,side?depth:w,side?w:depth,t,c)
         const top=green&&k===2?H+.9:H
-        if(k)panel(0,-1.5,len+.08,top+1.5,wall)
+        const corner=(q,y)=>{
+          const [x,z]=pos((u+m)/2+(side?0:q),(v+n)/2+(side?q:0))
+          return [x,B.base+y,z]
+        }
+        const bay=k===2, count=bay?(green?3:2):Math.floor(len/3.1)
+        function band(bottom,head,sill){
+          if(!count){panel(0,bottom,len,head-bottom,wall);return}
+          const pitch=len/count,width=bay?(green?pitch-.19:2.34):1.05
+          const h=1.86
+          panel(0,bottom,len,sill-bottom,wall)
+          panel(0,sill+h,len,head-sill-h,wall)
+          for(let r=0;r<count;r++){
+            const q=pitch*(r+.5)-len/2,margin=(pitch-width)/2
+            for(const sign of [-1,1]){
+              panel(q+sign*(width+margin)/2,sill,margin,h,wall)
+              panel(q+sign*(width-.068)/2,sill,.068,h,trim,.215)
+              panel(q,sill+h/2+sign*(h-.07)/2,width-.136,.07,trim,.215)
+            }
+            glassSheet(corner(q-width/2+.068,sill+.07),corner(q+width/2-.068,sill+.07),h-.14)
+            if(bay&&!green){
+              for(const sign of [-1,1])panel(q+sign*.37,sill+.07,.052,h-.14,trim,.08)
+              // Partly lowered upper blinds seen from Spruce. Keep daylight between slats.
+              if(bottom===mid)for(let j=0;j<12;j++){
+                block((u+m)/2+q,.17,sill+1.71-j*.081,width-.16,.045,.023,'#bebbb0')
+              }
+            }else{
+              panel(q,sill+.84,width-.136,.042,trim,.08)
+              if(!bay)panel(q,sill+.07,.043,h-.14,trim,.08)
+            }
+            panel(q,sill-.05,width+.12,.08,trim,.31)
+          }
+        }
+        const mid=step+3.19
+        if(k)band(-1.5,mid,step+.94)
         else{
-          for(const sign of [-1,1])panel(sign*(len+1.44)/4,-1.5,len/2-.72,top+1.5,wall)
+          for(const sign of [-1,1])panel(sign*(len+1.44)/4,-1.5,len/2-.72,mid+1.5,wall)
           for(let r=0;r<24;r++){
             const q=(r-11.5)*.06,y=step+2.18+(green?Math.sqrt(.72**2-q*q):0)
-            panel(q,y,.061,top-y,wall)
+            panel(q,y,.061,mid-y,wall)
             if(green)panel(q,y,.061,.15,'#584c55',.24)
           }
-          for(const sign of [-1,1])block(door+sign*.72,D+.48,step,.11,.97,2.2,trim)
-          block(door,D+.99,step,1.5,.1,2.45,'#503730')
-          block(door,D+.92,step+.94,.83,.05,1.2,'#40505a')
+          for(const sign of [-1,1]){
+            block(door+sign*.72,D+.48,step,.11,.97,2.2,trim)
+            block(door+sign*.5825,D+.99,step+.94,.335,.1,1.2,'#503730')
+          }
+          block(door,D+.99,step,1.5,.1,.94,'#503730')
+          block(door,D+.99,step+2.14,1.5,.1,.31,'#503730')
+          const paneEnd=sign=>{
+            const [x,z]=pos(door+sign*.415,D+.99)
+            return [x,B.base+step+.94,z]
+          }
+          glassSheet(paneEnd(-1),paneEnd(1),1.2)
           block(door,D+.47,step-.1,1.46,1.2,.1,path)
         }
+        band(mid,top,step+4.13)
         panel(0,top-.12,len+.25,.17,trim,.36)
         panel(0,top,len+.32,.1,roof,.4)
-        const count=k===2?(green?3:4):Math.floor(len/3.1)
-        for(const y of [step+.94,step+4.13]){
-          if(!k&&y<4)continue
-          for(let r=0;r<count;r++){
-            const q=len*((r+.5)/count-.5),w=k===2?len/count-.14:1.05
-            panel(q,y,w,1.86,trim,.235)
-            panel(q,y+.08,w-.14,1.69,'#526673',.25)
-            panel(q,y+.84,w,.05,trim,.27)
-            panel(q,y,.055,1.8,trim,.27)
-            panel(q,y-.06,w+.13,.09,trim,.36)
-          }
+      }
+      for(const y of [step,step+3.19]){
+        const floor=(s,d,w,l)=>block(s,d,y-.14,w,l,.14,'#92775e')
+        floor(W/2,(D+L)/2,W,L-D)
+        if(green)floor(5.1,-.41,3.2,.82)
+        else{
+          floor((W+split)/2,D/2,W-split,D)
+          floor(3.95,L+1.55,4.3,3.1)
         }
       }
       block(W/2,(D+L)/2,H-.23,W,L-D,.22,roof)
       if(green){
-        block(5.1,1.6,H-.12,3.2,4.9,1.02,roof)
+        block(5.1,1.6,H-.24,3.2,4.9,.24,roof)
+        for(const s of [3.5,6.7])block(s,1.6,H,.17,4.9,.9,wall)
+        block(5.1,4,H,3.2,.16,.9,wall)
+        block(5.1,1.6,H+.85,3.2,4.9,.12,roof)
         for(let r=0;r<8;r++)block(5.3,4.7+r*.97,H,3.8,.93,.09,'#32394c')
       }else{
         block((W+split)/2,D/2,H-.23,W-split,D,.22,roof)

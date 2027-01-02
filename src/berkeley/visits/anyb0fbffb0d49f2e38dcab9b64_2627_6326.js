@@ -147,6 +147,64 @@ function build(cell,h,p,small){
      }
     }
    }
+   // March Street View. Planting offsets and branching inferred.
+   if(!small){
+    function tree(s,d,H,spread,purple=false,bare=false){
+     const [x,z]=at(s,d),y=ground(x,z)
+     function limb(A,B,r,R){
+      const ring=(p,w,k)=>[p[0]+w*Math.cos(k),p[1],p[2]+w*Math.sin(k)]
+      for(let k=0;k<5;k++){
+       const t=k*1.256637,u=t+1.256637
+       const l=ring(A,r,t),m=ring(A,r,u),o=ring(B,R,u),p=ring(B,R,t)
+       const bark=k%2?"#604b3a":"#493e33"
+       tri(l,m,o,bark,true);tri(o,p,l,bark,true)
+      }
+     }
+     const foot=[x,y-.16,z],base=[x+.035,y+.25,z]
+     limb(foot,base,H*.045,H*.023)
+     const palette=purple?["#51374a","#694256","#81566a"]:["#354b2d","#526937","#788844"]
+     let a=base
+     for(let k=0;k<7;k++){
+      const t=k*2.4+s,b=[x+.16*Math.cos(t*.3),y+H*(.23+k*.091),z+.13*Math.sin(t*.31)]
+      limb(a,b,H*(.023-.0027*k),H*(.0203-.0027*k))
+      const radius=spread*(.79-.06*k)
+      const end=[b[0]+radius*Math.cos(t),b[1]+H*.16,b[2]+radius*Math.sin(t)]
+      limb(b,end,H*.011,H*.004)
+      for(let j=-1;j<=1;j++){
+       const u=t+j*1.14,c=[end[0]+spread*.32*Math.cos(u),end[1]+H*(.1+.04*j),end[2]+spread*.32*Math.sin(u)]
+       limb(end,c,H*.004,.008)
+       if(bare){
+        for(let k=-2;k<=2;k++){
+         const angle=u+.62*k
+         limb(c,[c[0]+.46*Math.cos(angle),c[1]+.29+.09*k,c[2]+.46*Math.sin(angle)],.012,.003)
+        }
+        continue
+       }
+       for(let f=0;f<14;f++){
+        const v=f*2.4+j,q=spread*(.12+.115*(f%4)),w=spread*(bare?.065:.23)
+        const X=c[0]+q*Math.cos(v),Y=c[1]+H*.045*Math.sin(v*3),Z=c[2]+q*Math.sin(v)
+        const leaf=palette[(f+k)%3]
+        const peak=[X,Y+w*.88,Z]
+        for(let m=0;m<4;m++){
+         const side=h=>[X+w*Math.cos(h),Y+w*.24*Math.sin(2*h+.7),Z+w*Math.sin(h)]
+         tri(peak,side(m*1.571+v),side((m+1)*1.571+v),leaf,true)
+        }
+       }
+      }
+      a=b
+     }
+    }
+    if(n===0){
+     tree(L*.79,1.27,5.35,1.66,true)
+     tree(-1.64,1.55,4.55,1.24)
+     tree(-5.9,3.75,7.3,2.86,false,true)
+    }
+    if(n===1){
+     tree(.75,2.24,3.1,.91)
+     tree(L*.36,2.35,2.25,.72)
+     tree(L-.52,1.02,8.8,3.24)
+    }
+   }
    if(!small&&n===3){
     // East driveway and the narrow walk alongside the stucco wall.
     for(let k=0;k<22;k++){

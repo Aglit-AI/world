@@ -48,10 +48,11 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,prepa
       windows.apply(this);
     }
   }
-  let closed=false;
+  let closed=false,reflectFrame;
   function close(){
     if(closed)return;
     closed=true;
+    if(reflectFrame!==undefined)cancelAnimationFrame(reflectFrame);
     if(!prepare)closeCurrent=null;
     // Restore by identity even after travel detached the exterior. Leave
     // replacements made by streaming or a facade fade alone.
@@ -252,6 +253,24 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,prepa
         }
         // Only poll during the final approach, never stall a frame on a
         // synchronous shader status query while the driver is still working.
+        // Reflection is normally synchronous on first use. Spread it over
+        // the approach and never wait for a link on the crossing frame.
+        if(library&&pending.size){
+          const queued=new Set(pending);
+          const deadline=performance.now()+4000;
+          const reflect=()=>{
+            if(closed||performance.now()>deadline||renderer.getContext().isContextLost())return;
+            for(const program of queued){
+              if(!program.program){queued.delete(program);continue}
+              if(!program.isReady())continue;
+              queued.delete(program);
+              program.getUniforms();
+              break;
+            }
+            if(queued.size)reflectFrame=requestAnimationFrame(reflect);
+          };
+          reflectFrame=requestAnimationFrame(reflect);
+        }
         close.ready=()=>{
           for(const program of pending)if(!program.program||program.isReady())pending.delete(program);
           return !pending.size;

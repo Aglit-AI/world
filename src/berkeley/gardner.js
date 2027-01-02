@@ -3,7 +3,15 @@ import {strips} from './stacksLighting.js';
 import {liftBanks,plans,shaft,rise,copies,levelAComputers,stairRecess} from './libraryPlans.js';
 // Public routes based on the Library's floor plans. The stair radius,
 // shelf runs and room fittings are inferred. All floors use Doe's datum.
-export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
+// Preserve the stand-alone synchronous API. The street builder can yield
+// between floors and shelf runs without mounting a partial staircase.
+export function gardner(options){
+ const steps=gardnerSteps(options)
+ let part
+ do{part=steps.next()}while(!part.done)
+ return part.value
+}
+export function* gardnerSteps({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
  const [cx,cz]=shaft,teal=0x346365,steel=0x666f74,white=0xeee8cf,red=0xb34732;
  zone('Doe 190 workshop');
  plaque('LIBRARY MAKERSPACE',22.5,3.58,19.3,Math.PI,6.6);
@@ -142,6 +150,7 @@ export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,ro
  course(1.08,1.03,0,1.02,oak);
  course(1.21,1.19,1.02,.10,stone);
  for(const [i,{x,z}] of bays.entries()){
+   yield;
   if(i%3===1){
    // Same terminal centres and crown height. Seat the pedestal on
    // the stone and give the upright display its own smooth contact.
@@ -229,6 +238,7 @@ export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,ro
  }
  let previousWest=-4;
  for(const f of plans.slice(2)){
+   yield;
   zone('Main Stacks '+f.id);
   const y=f.y,back=f.west;
   // Slabs wrap the stair well. Leave the west connection open on each floor.
@@ -262,6 +272,7 @@ export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,ro
   }else if(!isB)wall(-36,y,(back-4)/2,.24,rise,-4-back);
   if(!isB)for(const z of [back,-4])wall(-1,y,z,70,rise,.22);
   for(const [j,[x,z,w,d]]of f.shelves.entries()){
+   yield;
    const low=isB&&x< -26;
    shelf(x,y,z,w,low?1.84:2.28,d,steel);
    for(let row=0;row<(low?4:5);row++){
@@ -272,6 +283,7 @@ export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,ro
   }
   strips(f,box,white);
   for(const [x,z,w,d]of f.furniture){
+   yield;
    const front=x<60?3:5.2,lintel=isB?3.45:3.8,signY=isB?3.15:3.56;
    for(const s of [-1,1]){
     wall(x+s*5.5,y,(front+12)/2,.21,isB?top:4.8,12-front,cream);

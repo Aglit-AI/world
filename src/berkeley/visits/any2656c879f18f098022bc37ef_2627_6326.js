@@ -40,7 +40,7 @@ export function apply(data,frame,key,i,j){
     return Math.abs(d)<.14||!!(house&&f&&s>L*.10&&s<L*.37&&d>0&&d<.68)
    })
   }
-  function draw(B,{box,tri,T,ground}){
+  function draw(B,{box,tri,T,ground,glassSheet}){
    const base=B.base,cap=B.eave-(house?1.54:.28),wall=house?'#bab797':'#928779',trim='#eee5cf',roof=house?'#654c41':'#827970'
    const plane=(e,s,d,y)=>{const [x,z]=e.at(s,d);return [x,y,z]}
    function slab(e,s,d,y,w,H,t,c){
@@ -53,19 +53,42 @@ export function apply(data,frame,key,i,j){
      tri(...ix.reverse().map(i=>[points[i][0],y,points[i][1]]),c,true)
    }
    flat(base+.03,'#908879');flat(cap,roof)
-   function windowPane(e,s,y,w,H,d=.13,pair=false){
-    const put=(u,v,W,h,t,c,off=0)=>slab(e,s+u,d+off,y+v,W,h,t,c)
-    put(0,-.055,w+.12,H+.11,.09,trim)
-    put(0,0,w,H,.055,y<base+2?'#645044':'#43565e',.055)
-    put(0,H*.56,w,H*.44,.022,'#788584',.09)
+   // Cut each wall segment on the same sill and jamb lines used by the glazing.
+   const walls=[],cuts=new Map()
+   function opening(e,l,r,b,t){
+    if(!cuts.has(e))cuts.set(e,[])
+    cuts.get(e).push([l,r,b,t])
+   }
+   function buildWall(e,l,r,b,t){
+    const holes=cuts.get(e)||[]
+    const levels=[b,t,...holes.flatMap(h=>h.slice(2)).filter(y=>y>b&&y<t)].sort((a,b)=>a-b)
+    for(let i=1;i<levels.length;i++){
+     const lo=levels[i-1],hi=levels[i]
+     if(hi-lo<.001)continue
+     let left=l
+     const strip=end=>slab(e,(left+end)/2,0,lo,end-left,hi-lo,.2,wall)
+     for(const [u,v,y,Y] of holes){
+      if(y>=hi||Y<=lo||v<=left||u>=r)continue
+      strip(u)
+      left=Math.max(left,v)
+     }
+     strip(r)
+    }
+   }
+   function windowPane(e,s,y,w,H,pair=false){
+    const l=s-w/2,r=s+w/2
+    opening(e,l,r,y,y+H)
+    glassSheet(plane(e,l,.012,y),plane(e,r,.012,y),H)
+    for(const u of [l,r])slab(e,u,.048,y-.05,.066,H+.1,.15,trim)
+    for(const v of [y,y+H])slab(e,s,.048,v-.03,w,.06,.15,trim)
     const cols=!house?4:pair?6:w<.5?2:3
-    for(let k=1;k<cols;k++)put(w*(k/cols-.5),0,pair&&k===3?.069:.022,H,.035,trim,.115)
-    if(house)for(let k=1;k<4;k++)put(0,k*H/4,w,.025,.032,trim,.115)
-    put(0,-.09,w+.2,.075,.21,'#e1d8bc',.075)
+    for(let k=1;k<cols;k++)slab(e,l+w*k/cols,.048,y,pair&&k===3?.069:.022,H,.046,trim)
+    if(house)for(let k=1;k<4;k++)slab(e,s,.048,y+k*H/4,w,.025,.046,trim)
+    slab(e,s,.094,y-.09,w+.13,.075,.21,'#e1d8bc')
    }
    for(const e of edges){
     const {L,gaps,at,front:f}=e,n=edges.indexOf(e)
-    const part=(l,r,lo,hi)=>slab(e,(l+r)/2,0,lo,r-l,hi-lo,.2,wall)
+    const part=(l,r,lo,hi)=>walls.push([e,l,r,lo,hi])
     let last=0
     for(const [s,w] of gaps){
      const l=s-w/2,r=s+w/2
@@ -126,7 +149,7 @@ export function apply(data,frame,key,i,j){
       for(let row=0;row<90;row++)slab(e,L/2,.425,base+row*.09,L*.31,.009,.012,'#a77863')
       for(const p of [.17,.83]){
        slab(e,L*p,.12,base-.95,L*.34,2.55,.09,brick)
-       for(const y of [1.84,5.03])windowPane(e,L*p,base+y,L*.255,1.66,.17)
+       for(const y of [1.84,5.03])windowPane(e,L*p,base+y,L*.255,1.66)
       }
       for(const p of [.46,.54])slab(e,L*p,.18,base+8.1,.26,.49,.26,'#878884')
      }else if(L>3)for(let j=0;j<Math.round(L/3);j++){
@@ -138,14 +161,19 @@ export function apply(data,frame,key,i,j){
     if(f){
      for(let k=0;k<2;k++){
       const y=base+k*3.23
-      windowPane(e,L*.667,y+.86,1.62,.87,.13,true)
+      windowPane(e,L*.667,y+.86,1.62,.87,true)
       windowPane(e,L*.449,y+(k?1.06:.48),k?.39:.97,k?.71:1.19)
       slab(e,L*.55,.115,y+2.14,.23,.17,.05,'#827f6d')
      }
      const bay=[[.097,.06],[.173,.75],[.303,.75],[.374,.06]].map(([s,d])=>at(L*s,d))
+     opening(e,L*.097,L*.374,base+.03,cap-.17)
+     for(const h of [base+.03,cap-.17]){
+      const p=bay.map(([x,z])=>[x,h,z])
+      tri(p[0],p[1],p[2],wall,true);tri(p[0],p[2],p[3],wall,true)
+     }
      for(let q=0;q<3;q++){
       const v=edge(bay[q],bay[q+1])
-      slab(v,v.L/2,0,base-.5,v.L+.08,cap-base+.5,.16,wall)
+      walls.push([v,-.04,v.L+.04,base-.5,cap])
       for(let k=0;k<2;k++)windowPane(v,v.L/2,base+k*3.23+.56,v.L-.24,1.53)
       slab(v,v.L/2,0,cap-.17,v.L+.22,.16,.35,trim)
       tri(plane(e,L*.24,-.44,cap+.48),plane(v,0,0,cap),plane(v,v.L,0,cap),roof,true)
@@ -155,10 +183,12 @@ export function apply(data,frame,key,i,j){
      for(let k=0;k<2;k++)for(let j=0;j<count;j++){
       const s=L*(j+.5)/count
       if(!k&&gaps.some(([m,w])=>Math.abs(s-m)<w/2+.91))continue
-      windowPane(e,s,base+k*3.23+.68,Math.min(1.57,L/count*.56),k?1.48:1.07,.125,true)
+      windowPane(e,s,base+k*3.23+.68,Math.min(1.57,L/count*.56),k?1.48:1.07,true)
      }
     }
    }
+   for(const holes of cuts.values())holes.sort((a,b)=>a[0]-b[0])
+   for(const args of walls)buildWall(...args)
    if(!house){
     flat(cap+.12,'#827e72')
     for(const e of edges)slab(e,e.L/2,0,cap+.1,e.L+.12,.13,.16,'#a39c8b')

@@ -309,6 +309,8 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
   }
   room(i?(office?'Office lounge':'Upper hall'):office?'Dining room':small?'Court lobby':floors===1?'Sales floor':'Shop hall',.2,.2,L-.4,2.8,'hall')
   const aisle=small?3.15:8.05
+  room('Front passage',.2,3,aisle-.2,small?2:2.6,'hall')
+  room('Rear passage',.2,8.55,aisle-.2,.45,'hall')
   if(floors>1)room('Stair hall',core,3,3.52,6,'hall')
   room('Passage',aisle,3,(floors>1?core:L-.2)-aisle,6,'hall')
   room('Cross aisle',.2,9,L-.4,3.6,'hall')
@@ -343,6 +345,11 @@ function fitRooms(host,front,doors,half,way,floors,n,height){
   const o=kit.offset
   if(floors>1&&!kit.visualOnly&&o&&kit.parent){
    const store=kit.parent.userData.climb??=createStore()
+   // Bound the stair opening at both floors, keeping both landings clear.
+   for(let k=0;k<floors-1;k++)for(const side of [-.8,.8]){
+    const [X,Z]=at(lane(k)+side,(A+B)/2)
+    store.add(collisionBox(X+o.x,Z+o.z,.04,run/2-.12,-Math.atan2(s,c),floor+o.y+levels[k],floor+o.y+levels[k+1]+1,'smooth',{}))
+   }
    const rim=host.rim[0]
    rim.forEach((p,i)=>{
     const e=edge(p,rim[(i+1)%rim.length])

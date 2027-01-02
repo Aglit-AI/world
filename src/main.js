@@ -141,6 +141,8 @@ let graphicsLost = false;
 function createRenderer() {
   canvas = document.getElementById('game-canvas');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  // Allow A/B testing against the original draw path without reloading assets.
+  if (sessionQuery.get('renderer') === 'stock') renderer.instanceCullPadding = null;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   scene = new THREE.Scene();
@@ -328,7 +330,9 @@ const draw = dt => {
   if (G.sys.real?.underwater && (G.mode === 'play' || G.mode === 'menu' || (G.mode === 'dialogue' && G.dialogue.id === 'world_species')))
     return G.sys.real.underwater.draw(renderer,G.mode==='play'?dt:0,stage.render);
   if (stage.render(dt, G.sys.real?.capturePreview, subject, G.mode === 'title' && !started)) {
-    openingPainted = true;
+    // A background-only draw or a stand-in is not a finished portrait.
+    // The existing deadline still releases the UI if the model fails.
+    openingPainted = G.mode !== 'title' || !!subject?.visible;
     // stage.render returns true only after a normal draw, never on a skipped frame.
     ui.releaseArrivalChart?.();
     G.sys.real?.tours?.capture();
@@ -921,6 +925,7 @@ async function boot(hot) {
       return requestAnimationFrame(revealOpening);
     }
     document.body.classList.remove('preparing-world');
+    emit('portrait:shown');
     ui.hideBoot();
   }
   requestAnimationFrame(() => requestAnimationFrame(revealOpening));

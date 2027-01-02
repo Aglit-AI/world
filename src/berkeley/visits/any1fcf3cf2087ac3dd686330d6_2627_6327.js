@@ -40,37 +40,61 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,ground}=kit,{p,band:B}=surface(x,z,dx,dz,kit);
+   const {tri,ground,glassSheet}=kit,{p,band:B}=surface(x,z,dx,dz,kit);
    const y=b.base,e=b.eave,wall=bay?'#b6a999':'#e4ca8c',trim='#f2e7d5',
-    roof=bay?'#49484c':'#3e4442',dark='#393233',glass='#50616a';
+    roof=bay?'#49484c':'#3e4442',dark='#393233';
    const grade=(u,d)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
    const face=(a,b,c,d,color)=>{tri(a,b,c,color);tri(a,c,d,color)};
-   function sash(A,u,v,w,h,d){
-    A(u,v,d,w+.16,h+.18,.105,trim);
-    A(u,v,d+.065,w,h,.05,dark);
-    for(const s of [-1,1])A(u,v+s*h*.24,d+.1,w-.09,h*.45,.03,s>0?'#71818a':glass);
-    A(u,v-h*.5-.07,d+.06,w+.25,.095,.2,trim);
+   // Split the full wall thickness at each jamb. Unframed cuts connect the
+   // porch and the projecting bay to the existing hollow shell.
+   function facade({band:A,p:P},left,right,bottom,top,holes,siding=false){
+    const cuts=[left,right];
+    for(const [u,v,w,h,open] of holes){
+     const a=u-w/2,b=u+w/2;
+     cuts.push(a,b);
+     if(open)continue;
+     const sill=v-h/2;
+     glassSheet(P(a,sill,-.075),P(b,sill,-.075),h);
+     for(const s of [-1,1]){
+      A(u+s*(w/2+.035),v,-.04,.07,h+.14,.22,trim);
+      A(u,v+s*(h/2+.035),-.04,w,.07,.22,trim);
+     }
+     A(u,v,-.055,w,.044,.055,dark);
+     A(u,sill-.08,.035,w+.22,.065,.23,trim);
+    }
+    cuts.sort((a,b)=>a-b);
+    for(let j=1;j<cuts.length;j++){
+     const u=(cuts[j-1]+cuts[j])/2,w=cuts[j]-cuts[j-1];
+     if(w<.001)continue;
+     const fill=(lo,hi)=>{
+      if(hi<=lo)return;
+      A(u,(lo+hi)/2,-.075,w,hi-lo,.16,wall);
+      if(siding)for(let v=y+.35;v<top-.1;v+=.18)
+       if(v>lo+.012&&v<hi-.012)A(u,v,.02,w,.019,.045,bay?'#978b80':'#c4aa70');
+     };
+     let low=bottom;
+     for(const [a,v,b,h] of holes.filter(([a,,b])=>Math.abs(u-a)<b/2).sort((a,b)=>a[1]-b[1])){
+      fill(low,v-h/2);
+      low=v+h/2;
+     }
+     fill(low,top);
+    }
    }
+   const floor=y+(bay?.92:.27),front=surface(x,z,dx,dz,kit);
    edges.forEach(({x,z,dx,dz,l},k)=>{
-    const {band:A}=surface(x,z,dx,dz,kit);
-    const panel=(u,w)=>{
-     A(u,y+height/2-.31,-.075,w,height+.62,.16,wall);
-     A(u,y+.07,.014,w,.34,.13,'#85796b');
-     if(!k)for(let v=.35;v<height-.12;v+=.18)A(u,y+v,.02,w,.019,.045,bay?'#978b80':'#c4aa70');
-    };
+    const side=surface(x,z,dx,dz,kit),A=side.band,holes=[];
     A(l/2,e,.02,l+.18,.18,.36,trim);
     A(.07,y+height/2,.03,.14,height,.095,trim);
     if(k){
-     panel(l/2,l);
      const n=Math.floor(l/3.1);
-     for(let a=0;a<n;a++)for(let f=0;f<=bay;f++)sash(A,l*(a+.5)/n,y+1.95+3.24*f,.86,1.44,.08);
+     for(let a=0;a<n;a++)for(let f=0;f<=bay;f++)holes.push([l*(a+.5)/n,y+1.95+3.24*f,.86,1.44]);
     }else{
-     panel((door-.76)/2,door-.76);
-     panel((W+door+.76)/2,W-door-.76);
+     holes.push([door,floor+1.09,1.52,2.18,true]);
+     if(bay)holes.push([W*.245,y+3.46,2.36,6.6,true],[door,y+5.45,1.05,1.55]);
+     else for(const u of [.1,.63,.8])holes.push([W*u,y+1.67,.85,1.47]);
     }
+    facade(side,0,l,y-.62,e,holes,!k);
    });
-   const floor=y+(bay?.92:.27);
-   B(door,(floor+2.18+e)/2,-.075,1.52,e-floor-2.18,.16,wall);
    for(const s of [-1,1]){
     B(door+s*.76,floor+1.09,-.26,.095,2.18,.62,trim);
     B(door+s*.62,floor+1.09,-.55,.18,2.18,.08,dark);
@@ -85,17 +109,17 @@ export function apply(data,frame,key,i,j){
    }
    if(bay){
     const u=W*.245;
-    B(u,y+3.43,.235,2.35,6.74,.54,wall);
-    for(const f of [y+2.28,y+5.44]){
-     sash(B,u,f,1,1.55,.55);
-     for(const s of [-1,1]){
-      const [a,,c]=p(u+s*.94,0,.33);
-      const A=surface(a,c,dx*.8-dz*.6*s,dz*.8+dx*.6*s,kit).band;
-      A(0,f,-.08,.77,2.88,.18,wall);
-      sash(A,0,f,.52,1.53,.05);
-     }
-    }
-    sash(B,door,y+5.45,1.05,1.55,.1);
+    // Three independent glazed planes wrap the two-storey bay.
+    const bayFace=(a,d,b,t,w)=>{
+     const [ax,,az]=p(u+a,0,d),[bx,,bz]=p(u+b,0,t);
+     const l=Math.hypot(bx-ax,bz-az);
+     facade(surface(ax,az,(bx-ax)/l,(bz-az)/l,kit),0,l,y+.16,y+6.76,
+      [2.28,5.44].map(v=>[l/2,y+v,w,1.55]),true);
+    };
+    bayFace(-1.18,0,-.62,.56,.52);
+    bayFace(-.62,.56,.62,.56,1);
+    bayFace(.62,.56,1.18,0,.52);
+    for(const h of [.16,6.76])B(u,y+h,.25,2.36,.12,.62,trim);
     for(const s of [-1,1]){
      B(door+s*1.32,y+1.91,1.47,.19,3.8,.19,trim);
      B(door+s*1.32,y+.78,1.47,.38,1.56,.38,wall);
@@ -115,22 +139,25 @@ export function apply(data,frame,key,i,j){
     face(r[1],ridge,rear,r[2],roof);
     tri(r[2],rear,r[3],roof);tri(r[3],rear,r[4],roof);
     tri(r[4],rear,r[5],roof);face(r[5],rear,ridge,r[0],roof);
-    B(W/2,e+.42,-1.26,1.9,.88,1.54,wall);
-    sash(B,W/2,e+.45,1.19,.42,-.42);
+    const [mx,,mz]=p(W/2,0,-.49);
+    facade(surface(mx,mz,dx,dz,kit),-.95,.95,e,e+.86,[[0,e+.49,1.19,.42]]);
+    for(const s of [-1,1])B(W/2+s*.91,e+.43,-1.26,.08,.86,1.54,wall);
     B(W/2,e+.93,-1.26,2.2,.15,1.84,trim);
    }else{
     const peak=e+4.48;
-    for(const d of [0,-D])tri(p(0,e,d),p(W/2,peak,d),p(W,e,d),wall);
+    tri(p(0,e,-D),p(W/2,peak,-D),p(W,e,-D),wall);
+    const shoulder=e+2.38,inset=W*.5*(shoulder-e)/(peak-e);
+    tri(p(0,e,0),p(inset,shoulder,0),p(inset,e,0),wall);
+    tri(p(W-inset,e,0),p(W-inset,shoulder,0),p(W,e,0),wall);
+    tri(p(inset,shoulder,0),p(W/2,peak,0),p(W-inset,shoulder,0),wall);
+    facade(front,inset,W-inset,e,shoulder,[-1,0,1].map(s=>[W/2+s*.94,e+1.57,s?.43:1.18,1.25]),true);
     for(const s of [-1,1]){
      const edge=W/2+s*(W/2+.24);
      face(p(edge,e-.13,.32),p(W/2,peak+.16,.32),p(W/2,peak+.16,-D-.28),p(edge,e-.13,-D-.28),roof);
      face(p(edge,e-.13,.33),p(W/2,peak+.16,.33),p(W/2,peak-.06,.33),p(edge,e-.35,.33),trim);
-     sash(B,W/2+s*.94,e+1.57,.43,1.25,.09);
      B(W/2+s*(W/2-.69),e+.98,-6,1.49,2.02,3.7,wall);
      B(W/2+s*(W/2-.69),e+2.08,-6,1.77,.19,4,roof);
     }
-    sash(B,W/2,e+1.57,1.18,1.25,.09);
-    for(const u of [.1,.63,.8])sash(B,W*u,y+1.67,.85,1.47,.09);
     for(let n=0;n<45;n++){
      const u=W*(.55+.42*((n*17)%45)/45),d=.42+.84*Math.sin(n*2.4)**2,g=grade(u,d);
      const h=1.45+2.12*Math.sin(n*1.77)**2;

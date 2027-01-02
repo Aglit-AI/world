@@ -38,17 +38,23 @@ export function apply(data,frame,key,i,j){
         return s>-.12&&s<L+.12&&Math.abs(d)<.17&&(e!==front||Math.abs(s-door)>.57)
       })
     }
-    function draw(B,{box,tri,ground,T}){
+    function draw(B,{box,tri,ground,T,glassSheet}){
       const wall=dark?'#464951':'#e4c594',foot=dark?'#ad6146':'#b99871'
-      const trim=dark?'#27282d':'#805234',glass='#526975',sill=dark?'#b1afa5':'#f3dbab'
+      const trim=dark?'#27282d':'#805234',sill=dark?'#b1afa5':'#f3dbab'
       const top=B.eave-(dark?1.65:.54),base=B.base
       // Triangulate the stepped stucco parapet without bridging its setbacks.
       const [cx,cz]=front.at(front.L*.53,-5.4)
-      if(!dark){
+      {
         const outline=ring.map(([x,z])=>new T.Vector2(x,z))
         const deck=ring.map(([x,z])=>[x,top,z])
         for(const [a,b,c] of T.ShapeUtils.triangulateShape(outline,[]))
-          tri(deck[c],deck[b],deck[a],'#b39877',true)
+        {
+          const face=(h,color)=>tri(...[c,b,a].map(k=>[deck[k][0],h,deck[k][2]]),color,true)
+          face(base,'#a58c73')
+          face(base+2.45,'#b7a38a')
+          if(top-base>7.55)face(base+5.22,'#b7a38a')
+          face(top,dark?'#d1c6b3':'#b39877')
+        }
       }
       for(const e of edges){
         const {L,a,b,at}=e,m=L/2,F=e===front
@@ -74,31 +80,59 @@ export function apply(data,frame,key,i,j){
           put(door,-.2,floor-.07,1.24,.08,.78,sill)
         }else put(m,0,floor,L+.03,2.45,.2,foot)
         const y=floor+2.45
-        put(m,0,y,L+.03,top-y,.2,wall)
         put(m,0,top-.16,L+.35,.2,.54,trim)
         put(m,0,y,L+.1,.12,.34,trim)
-        if(dark)for(let r=y+.24;r<top-.18;r+=.24)put(m,.104,r,L,.025,.036,'#37393e')
-        function windowAt(s,Y,w,d=.15){
-          put(s,d,Y,w,1.65,.12,trim)
-          put(s,d+.07,Y+.09,w-.16,1.45,.04,glass)
-          put(s,d+.11,Y,.06,1.6,.06,sill)
-          put(s,d+.11,Y+1.15,w,.055,.06,trim)
-          put(s,d+.08,Y-.07,w+.18,.09,.28,sill)
+
+        // The same spans define both wall openings and the recessed sashes.
+        function facade(left,right,d,centers,width){
+          const strip=(lo,hi,bottom,head)=>{
+            if(hi<=lo||head<=bottom)return
+            const mid=(lo+hi)/2
+            put(mid,d,bottom,hi-lo,head-bottom,.2,wall)
+            if(dark)for(let k=1;y+k*.24<top-.18;k++){
+              const level=y+k*.24
+              if(level>=bottom&&level+.025<=head)
+                put(mid,d+.104,level,hi-lo,.025,.036,'#37393e')
+            }
+          }
+          let bottom=y
+          for(const sillY of [y+.53,y+3.33]){
+            const head=sillY+1.65
+            if(head>top-.17||!centers.length)break
+            strip(left,right,bottom,sillY)
+            let edge=left
+            for(const s of centers){
+              const lo=s-width/2,hi=s+width/2
+              strip(edge,lo,sillY,head)
+              edge=hi
+              for(const jamb of [lo+.04,hi-.04])put(jamb,d+.02,sillY,.08,1.65,.17,trim)
+              for(const rail of [sillY+.04,head-.04])put(s,d+.02,rail-.04,width,.08,.17,trim)
+              const corner=u=>{const [x,z]=at(u,d-.025);return [x,sillY+.08,z]}
+              glassSheet(corner(lo+.08),corner(hi-.08),head-sillY-.16)
+              put(s,d+.025,sillY+.08,.044,1.49,.07,sill)
+              put(s,d+.025,sillY+1.15,width-.16,.045,.07,trim)
+              put(s,d+.08,sillY-.07,width+.12,.08,.28,sill)
+            }
+            strip(edge,right,sillY,head)
+            bottom=head
+          }
+          strip(left,right,bottom,top)
         }
-        const count=Math.floor(L/2.18)
-        for(let k=0;k<count;k++){
-          const s=L*(k+.5)/count
-          if(F&&dark&&Math.abs(s-m)<1.85)continue
-          windowAt(s,y+.53,Math.min(1.65,L/count-.5))
-          if(top-y>5)windowAt(s,y+3.33,1.22)
+        function flat(lo,hi){
+          const length=hi-lo,count=Math.floor(length/2.18)
+          const centers=Array.from({length:count},(_,k)=>lo+length*(k+.5)/count)
+          facade(lo,hi,0,centers,Math.min(1.65,length/Math.max(1,count)-.5))
         }
-        if(!F)continue
-        if(dark){
-          put(m,.43,y,3.12,top-y,.84,wall)
-          for(const r of [.5,3.31])for(const s of [-1,0,1])windowAt(m+s,y+r,.94,.9)
+        if(F&&dark){
+          flat(0,m-1.56)
+          flat(m+1.56,L)
+          facade(m-1.56,m+1.56,.85,[m-1,m,m+1],.94)
+          for(const side of [-1,1])put(m+side*1.56,.425,y,.15,top-y,.85,wall)
           put(m,.43,top-.2,3.5,.22,1.23,trim)
           put(m,.46,y-.12,3.35,.2,1.12,trim)
-        }
+          if(y+5<top)put(m,.42,y+2.75,3.12,.12,.85,wall)
+        }else flat(0,L)
+        if(!F)continue
         const garage=L-(dark?1.74:1.31),w=dark?2.95:2.24
         put(garage,.15,floor,w,2.22,.16,trim)
         for(let k=0;k<9;k++)put(garage,.25,floor+k*.235,w-.18,.22,.05,dark?'#525152':'#c6a473')

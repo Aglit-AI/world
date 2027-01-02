@@ -44,12 +44,27 @@ export function apply(data,frame,key,i,j){
    const roof=ring.map(([x,z])=>[x,top,z]);
    const {x,z,dx,dz}=walls[0],{p,band}=surface(x,z,dx,dz,kit);
    if(type===2){
-    const peak=p(L*.57,top+2.7,-8);
-    for(let n=0;n<6;n++)tri(roof[n],peak,roof[(n+1)%6],'#545552');
+    // Keep both ridge ends inside the narrow section at the entry return.
+    const south=p(L*.5,top+2.55,-5.4),north=p(L*.5,top+2.55,-12);
+    const hip=(a,b,c)=>tri(a,b,c,'#545552');
+    hip(roof[0],south,roof[1]);
+    hip(roof[1],south,north);
+    hip(roof[1],north,roof[2]);
+    hip(roof[2],north,roof[3]);
+    hip(roof[3],north,roof[4]);
+    hip(roof[4],north,south);
+    hip(roof[4],south,roof[5]);
+    hip(roof[5],south,roof[0]);
     for(const v of [4,9,14]){
-     band(L*.9,top+.96,-v,.95,1.1,1.23,cream);
-     band(L*.9,top+1.55,-v,1.11,.14,1.43,iron);
+     band(L*.85,top+.96,-v,1.42,1.1,1.23,cream);
+     band(L*.93,top+1.15,-v,.06,.57,.85,glass);
+     band(L*.94,top+1.15,-v,.06,.57,.06,cream);
+     band(L*.85,top+1.55,-v,1.61,.14,1.43,iron);
     }
+    band(L*.51,top+.94,-2.35,1.28,1.22,1.72,cream);
+    band(L*.51,top+1.15,-1.46,.92,.61,.08,glass);
+    band(L*.51,top+1.15,-1.4,.06,.65,.07,cream);
+    band(L*.51,top+1.62,-2.35,1.46,.15,1.94,iron);
    }else{
     for(const n of [1,2])tri(roof[0],roof[n+1],roof[n],'#dddcd3');
     band(L*.6,top+.42,-21,3.4,.85,4.6,'#c4c3b9');

@@ -49,8 +49,8 @@ export function apply(data,frame,key,i,j){
         return Math.hypot(u-a-t*du,d-b-t*dd)<.14
       })
     }
-    function draw(B,{box,tri,ground,T,parent}){
-      const wall=west?'#e8e1cc':'#f7f3e8',trim='#fff9e9',glass='#475665',roof='#55555a'
+    function draw(B,{box,tri,glassSheet,ground,T,parent}){
+      const wall=west?'#e8e1cc':'#f7f3e8',trim='#fff9e9',roof='#55555a'
       const point=(u,d,y)=>{const [x,z]=pos(u,d);return [x,B.base+y,z]}
       const grade=(u,d)=>ground(...pos(u,d))-B.base
       function block(u,d,y,width,depth,height,color){
@@ -59,33 +59,66 @@ export function apply(data,frame,key,i,j){
       function panel(a,b,e,f,y,height,depth,color){
         box(...point((a+e)/2,(b+f)/2,y+height/2),Math.hypot(e-a,f-b),height,depth,yaw+Math.atan2(f-b,e-a),color)
       }
-      for(const [a,b,e,f] of walls){
-        const len=Math.hypot(e-a,f-b)
-        panel(a,b,e,f,-1.5,H+1.5,.18,wall)
-        if(Math.max(b,f)<2||len<3)continue
-        const count=Math.floor(len/3)
-        for(let k=0;k<count;k++)for(const y of [1.85,4.85]){
-          const u=a+(e-a)*(k+.5)/count,d=b+(f-b)*(k+.5)/count
-          const m=(e-a)/len*.55,n=(f-b)/len*.55
-          panel(u-m,d-n,u+m,d+n,y,1.44,.22,trim)
-          panel(u-m*.89,d-n*.89,u+m*.89,d+n*.89,y+.08,1.28,.24,glass)
-          panel(u-m,d-n,u+m,d+n,y+.84,.05,.26,trim)
+      // The two wall faces end at the same jambs. Glass sits inside the reveal.
+      function facade(a,b,e,f,bays=[],bottom=-1.5,top=H){
+        const length=Math.hypot(e-a,f-b),du=(e-a)/length,dd=(f-b)/length
+        const at=t=>[a+t*du,b+t*dd]
+        function strip(l,r,y,h,depth=.18,color=wall){
+          if(r-l>.001&&h>.001)panel(...at(l),...at(r),y,h,depth,color)
         }
+        let cursor=0
+        for(const [center,width,n,levels] of bays){
+          const l=center-width/2,r=center+width/2
+          if(l<cursor||r>length)continue
+          strip(cursor,l,bottom,top-bottom)
+          let y=bottom
+          for(const [sill,height] of levels){
+            const head=sill+height
+            strip(l,r,y,sill-y)
+            glassSheet(point(...at(l),sill),point(...at(r),sill),height)
+            for(let k=0;k<=n;k++){
+              const x=l+width*k/n
+              strip(x-.024,x+.024,sill,height,.1,trim)
+            }
+            // March 2025 street photo: divided lights on the white stucco house.
+            const rows=!west&&b===f&&b<=front?(width<1?5:4):0
+            const rails=rows?Array.from({length:rows+1},(_,i)=>sill+height*i/rows):[sill,sill+height*.64,head]
+            for(const z of rails)strip(l,r,z-.018,.036,.12,trim)
+            strip(l-.07,r+.07,sill-.09,.09,.29,'#bcb6a8')
+            y=head
+          }
+          strip(l,r,y,top-y)
+          cursor=r
+        }
+        strip(cursor,length,bottom,top-bottom)
       }
-      function windowBay(u,d,y,width,panes){
-        block(u,d-.13,y,width,.1,1.61,glass)
-        for(let n=0;n<=panes;n++)block(u-width/2+n*width/panes,d-.2,y,.052,.08,1.61,trim)
-        for(const h of [0,.91,1.58])block(u,d-.2,y+h,width+.1,.09,.06,trim)
-        block(u,d-.22,y-.1,width+.24,.27,.1,'#bcb6a8')
+      const levels=[[1.94,1.61],[4.9,1.53]]
+      for(const [a,b,e,f] of walls){
+        // Front bay and porch are built separately below, without a second wall.
+        if(Math.max(b,f)<2){
+          if(b!==f)facade(a,b,e,f,[],-1.5,a===-1.55?H:landing+2.38)
+          continue
+        }
+        const len=Math.hypot(e-a,f-b),count=Math.floor(len/3)
+        facade(a,b,e,f,Array.from({length:count},(_,k)=>
+          [len*(k+.5)/count,1.04,2,[[1.85,1.44],[4.85,1.44]]]))
       }
-      for(const y of [1.94,4.9]){
-        windowBay(west?-1.25:1.94,0,y,west?4.35:2.93,west?5:6)
-        if(!west)windowBay(-.76,0,y,.52,2)
+      facade(-r,front,left,front,west?[[r-1.25,4.35,5,levels]]:[])
+      facade(right,front,west?r:-1.55,front)
+      if(!west)facade(-1.55,0,r,0,[[.79,.52,2,levels],[3.49,2.93,6,levels]])
+      facade(left,front,right,front,[[.66,west?1.1:.82,3,[[4.9,1.53]]]],landing+2.38)
+      // Closed private entrance. Keep the existing threshold and collision line.
+      block(door,recess,landing,1.32,.12,2.24,'#664532')
+      block(door,recess,landing+2.24,1.32,.18,.14,trim)
+      block(door,(front+recess)/2,landing+2.38,1.32,recess-front,.1,wall)
+      const inset=west?0:.98
+      for(const y of [landing,west?3.98:4.23]){
+        block(0,(L-1.9+recess)/2,y-.14,w-.19,L-1.9-recess,.14,'#b19a80')
+        block((-r+left)/2,(front+recess)/2,y-.14,left+r,recess-front,.14,'#b19a80')
+        block((right+r)/2,(front+recess)/2,y-.14,r-right,recess-front,.14,'#b19a80')
+        if(!west)block((r-1.55)/2,inset/2,y-.14,r+1.55,inset,.14,'#b19a80')
+        if(y>landing)block(door,(front+recess)/2,y-.14,1.32,recess-front,.14,'#b19a80')
       }
-      windowBay(door,front,4.9,west?1.1:.82,3)
-      block(door,recess-.11,landing,1.21,.08,2.24,'#664532')
-      block(door,recess-.16,landing+1.38,.88,.04,.67,glass)
-      block(door,front,landing+2.38,1.36,.2,H-landing-2.38,wall)
       if(!west)for(let n=0;n<16;n++){
         const a=Math.PI*n/16,b=Math.PI*(n+1)/16
         const arch=(t,top)=>point(door+.66*Math.cos(t),front-.11,landing+1.72+(top?.67:.66*Math.sin(t)))

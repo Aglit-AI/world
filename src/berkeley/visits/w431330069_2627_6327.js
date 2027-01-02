@@ -15,17 +15,28 @@ const stock=h=>!preserved(h)&&!h.authored&&!h.draw&&!h.model&&!h.campusArt&&
 export function apply(data,frame,key,i,j){
   if(i!==2627||j!==6327)return
   for(const way of [431330069,1278116898]){
-    const found=[]
-    for(const cell of data.cells.values())for(const h of cell.houses)
-      if(String(h.id)===String(way))found.push([cell,h])
+    const found=[],hub=way===1278116898
+    // OpenFreeMap 14/2627/6327 merges ways by height and omits their IDs.
+    // Require a complete ring match, including the Standard's courtyard.
+    const grid=hub?[[3818,1414],[3884,1404],[3897,1487],[3831,1497]]:
+      [[3682,1475],[3730,1468],[3724,1433],[3736,1431],[3736,1428],[3763,1423],
+       [3769,1463],[3781,1461],[3775,1421],[3818,1414],[3831,1497],[3689,1520]]
+    const tile=grid.map(([u,v])=>[(i-frame.ox+u/4096)*frame.span,(j-frame.oz+v/4096)*frame.span])
+    for(const cell of data.cells.values())for(const h of cell.houses){
+      if(h.rim?.length!==1)continue
+      const r=h.rim[0]
+      const mapped=r.length===grid.length&&tile.every(([u,v])=>
+        r.some(([a,b])=>Math.hypot(u-a,v-b)<.12))
+      if(mapped||String(h.id)===String(way)&&r.length===(hub?6:20))found.push([cell,h,mapped])
+    }
     if(found.length!==1)continue
-    const [cell,h]=found[0],hub=way===1278116898
-    if(!stock(h)||h.rim?.length!==1||h.rim[0].length!==(hub?6:20))continue
+    const [cell,h,mapped]=found[0]
+    if(!stock(h))continue
     const H=hub?27.6:29.26
     const point=(a,b)=>frame.position(37.867+a/1e7,-122.259+b/1e7)
     const origin=hub?point(18641,16486):point(17524,8988)
     const end=hub?point(19077,20021):point(18641,16486)
-    if(![origin,end].every(([x,z])=>h.rim[0].some(([a,b])=>Math.hypot(a-x,b-z)<.5)))continue
+    if(!mapped&&![origin,end].every(([x,z])=>h.rim[0].some(([a,b])=>Math.hypot(a-x,b-z)<.5)))continue
     const [x,z]=origin,W=Math.hypot(end[0]-x,end[1]-z)
     const c=(end[0]-x)/W,s=(end[1]-z)/W,D=hub?39.4:38
     const p=(a,b)=>[x+c*a-s*b,z+s*a+c*b]
@@ -76,7 +87,7 @@ export function apply(data,frame,key,i,j){
       }
       slab(h.rim[0],4.6,'#99928b')
       for(const e of ground){
-        const B=facade(e),{L,door,shop}=e,stone=hub?'#c9ac91':'#695956'
+        const B=facade(e),{L,door,shop}=e,stone=hub?'#e2d4bf':'#695956'
         const parts=door?[[0,door-2],[door+2,L]]:[[0,L]]
         for(const [lo,hi] of parts){
           const n=shop?Math.max(1,Math.round((hi-lo)/4)):1,w=(hi-lo)/n
@@ -88,6 +99,12 @@ export function apply(data,frame,key,i,j){
             B(m,.09,2,w-.72,.06,3.27,glass)
             B(m,.14,2,.08,.09,3.37,metal)
             B(m,.14,3,w-.56,.09,.1,metal)
+            if(hub){
+              // Deep stone piers frame the darker storefront and transom.
+              B(lo+q*w+.12,.18,2.26,.24,.44,4.52,'#d5c5ab')
+              B(m,.17,.24,w-.38,.34,.28,'#574e48')
+              B(m,.14,4.23,w,.38,.48,'#897765')
+            }
           }
         }
         if(door){
@@ -98,6 +115,17 @@ export function apply(data,frame,key,i,j){
           B(door,-.75,4.2,4,1.5,.8,stone)
           B(door,-1.45,3.4,2.25,.14,.8,glass)
           B(door,.88,3.72,5,2,.18,metal)
+          if(hub){
+            B(door,.92,3.88,5.2,2.16,.26,'#39383a')
+            for(const side of [-1,1]){
+              B(door+side*2.12,.15,1.83,.28,.44,3.66,'#4d4137')
+              B(door+side*1.19,-1.36,1.5,.09,.1,3,metal)
+              for(let j=0;j<7;j++)
+                B(door+side*1.83,-.11-j*.19,1.8,.09,.11,3.6,'#a36945')
+              B(door+side*1.58,-1.35,2.42,.84,.09,.08,metal)
+              B(door+side*1.53,.72,3.59,.16,1.2,.06,'#ffdda1')
+            }
+          }
         }
       }
       // The gallery shows a paved frontage, with plantings above the
@@ -116,6 +144,10 @@ export function apply(data,frame,key,i,j){
           const t=(n-(count-1)/2)*.58
           put(t,5.28,.62,.62,.36,n%3?'#4a6337':'#536d41')
           put(t+.04,5.51,.46,.48,.14+.08*(n%3),'#778951')
+          for(let leaf=0;leaf<3;leaf++){
+            const h=.17+.095*((n*7+leaf)%4)
+            put(t+(leaf-1)*.16,5.56+h/2,.15,.25,h,leaf===1?'#48623b':'#698446')
+          }
         }
       }
       if(hub){
@@ -135,7 +167,7 @@ export function apply(data,frame,key,i,j){
           const B=facade(e),{L,k}=e
           const recess=hub?k===3:k===6
           const n=Math.max(1,Math.round(L/(hub?3.25:3.85))),w=L/n
-          const wall=hub?(recess||first===6?'#85473e':'#d3b89d'):'#e5bd97'
+          const wall=hub?(recess||first===6||k===2||k===4?'#813f33':'#bda789'):'#e5bd97'
           const low=4.6+first*step
           B(L/2,-.14,(low+top)/2,L,.28,top-low,wall)
           B(L/2,0,top+.07,L+.28,hub?.85:.55,.26,hub?metal:ledge)
@@ -156,10 +188,10 @@ export function apply(data,frame,key,i,j){
             const d=proj?.53:arch?.26:hub?.04:.1
             if(arch)B(m,d/2,low+step/2,w-.12,d,step,'#685854')
             const start=arch?low+step:low
-            if(proj||arch)B(m,d/2,(start+top)/2,w-.12,d,top-start,proj?brick:'#b57960')
+            if(proj||arch)B(m,d/2,(start+top)/2,w-.12,d,top-start,proj?(k===1||k===5?'#e2d3bb':brick):'#ba8462')
             for(let f=first;f<last;f++){
               const tall=arch&&f>0,high=tall&&(f===3||f===6)
-              const width=w*(tall?.74:hub?.58:.5)
+              const width=w*(tall?.7:hub?(recess?.44:.52):.46)
               const y=4.6+f*step
               const bottom=y+(tall?.08:.64),height=tall?step-(high?width/2+.28:.14):step-.99
               if(!hub&&!tall&&f>0&&f<4&&k===8){
@@ -169,7 +201,14 @@ export function apply(data,frame,key,i,j){
                   B(m+rail*width/6,d+.56,bottom+.42,.035,.04,.84,metal)
               }
               B(m,d+.035,bottom+height/2,width+.14,.11,height+.12,metal)
-              B(m,d+.1,bottom+height/2,width,.06,height,glass)
+              B(m,d+.1,bottom+height/2,width,.06,height,tall?'#739896':glass)
+              if(!tall){
+                B(m,d+.17,bottom-.065,width+.22,.32,.13,hub?metal:'#b18d6a')
+                if(hub&&proj){
+                  for(const side of [-1,1])
+                    B(m+side*(width/2+.15),d+.06,bottom+height/2,.14,.18,height+.16,'#c2ac8f')
+                }
+              }
               B(m,d+.15,bottom+height/2,.075,.07,height,metal)
               B(m,d+.15,bottom+height*.7,width,.07,.075,metal)
               if(high){

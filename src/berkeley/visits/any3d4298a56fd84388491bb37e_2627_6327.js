@@ -39,37 +39,34 @@ export function apply(data,frame,key,i,j){
       });
     }
     function draw(b,kit){
-      const {ground,tri}=kit,y=b.base,t=b.eave;
+      const {ground,tri,glassSheet}=kit,y=b.base,t=b.eave;
       const wall=apt?'#c7c1ad':'#a6aa9b',trim=apt?'#36594d':'#e1d9bf',dark='#354348';
       const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
       const {band:B,p}=face(sides[0]);
       const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
       sides.forEach((s,k)=>{
-        const {band:A}=face(s),L=s.L;
-        const panel=(a,c,lo,hi)=>{if(c>a)A((a+c)/2,(lo+hi)/2,-.09,c-a,hi-lo,.18,wall)};
-        let left=0;
+        const {band:A,p:point}=face(s),L=s.L;
+        const holes=[];
+        const cut=(u,w,lo,hi)=>holes.push({a:u-w/2,c:u+w/2,lo,hi});
         for(const u of entries(k,L)){
-          panel(left,u-.65,y-1,t);
-          panel(u-.65,u+.65,y+2.32,t);
+          cut(u,1.30,y-1,y+2.32);
           for(const sign of [-1,1])A(u+sign*.63,y+1.16,-.17,.09,2.32,.4,trim);
           A(u,y+2.32,.04,1.48,.11,.25,trim);
           const g=ground(s.x+s.dx*u,s.z+s.dz*u);
           const n=Math.max(1,Math.ceil((y-g)/.16));
           for(let m=0;m<n;m++)A(u,y-.07-m*.15,.13+.26*m,1.36,.14,.27,'#aaa592');
-          left=u+.65;
         }
-        panel(left,L,y-1,t);
         A(L/2,t,.08,L+.18,.19,.31,trim);
-        if(!apt)for(let v=y+.17;v<t-.1;v+=.20){
-          const seam=(a,c)=>A((a+c)/2,v,.008,c-a,.019,.017,'#828b7e');
-          if(k===0&&v<y+2.38){seam(0,L*.32-.65);seam(L*.32+.65,L)}
-          else seam(0,L);
-        }
         function windowBay(u,v,w){
-          A(u,v,.032,w+.14,1.31,.09,dark);
-          for(const side of [-1,1])A(u+side*w/4,v,.088,w/2-.045,1.19,.035,side<0?'#71858c':'#93a6a8');
-          A(u,v-.67,.10,w+.24,.085,.24,trim);
-          A(u,v+.43,.115,w,.034,.03,'#bcc5bd');
+          const lo=v-.61,hi=v+.61;
+          cut(u,w,lo,hi);
+          glassSheet(point(u-w/2,lo,-.08),point(u+w/2,lo,-.08),hi-lo);
+          for(const sign of [-1,1]){
+            A(u+sign*w/2,v,-.07,.065,1.30,.23,dark);
+            A(u,v+sign*.61,-.07,w,.065,.23,dark);
+          }
+          A(u,v,-.053,.048,1.22,.075,trim);
+          A(u,lo-.05,.05,w+.24,.085,.24,trim);
         }
         if(apt&&k===0){
           windowBay(L*.26,y+4.92,1.46);windowBay(L*.71,y+4.92,1.46);
@@ -88,7 +85,33 @@ export function apply(data,frame,key,i,j){
         else for(let m=0,N=Math.max(1,Math.floor(L/4));m<N;m++){
           for(let f=0;f<(apt?2:1);f++)windowBay((m+.5)*L/N,y+1.55+3.14*f,1.53);
         }
+        // The inner and outer faces and lap siding share the same jambs.
+        function spans(v,emit){
+          let start=0;
+          for(const h of holes){
+            if(v<h.lo||v>=h.hi)continue;
+            if(h.a>start)emit(start,h.a);
+            start=Math.max(start,h.c);
+          }
+          if(start<L)emit(start,L);
+        }
+        holes.sort((a,b)=>a.a-b.a);
+        const levels=[...new Set([y-1,t,...holes.flatMap(h=>[h.lo,h.hi])])].sort((a,b)=>a-b);
+        for(let m=1;m<levels.length;m++){
+          const lo=levels[m-1],hi=levels[m],v=(lo+hi)/2;
+          spans(v,(a,c)=>A((a+c)/2,v,-.09,c-a,hi-lo,.18,wall));
+        }
+        if(!apt)for(let v=y+.17;v<t-.1;v+=.20)
+          spans(v,(a,c)=>A((a+c)/2,v,.008,c-a,.019,.017,'#828b7e'));
       });
+      for(const level of apt?[y,y+3.17]:[y]){
+        const corners=r.map(([x,z])=>[x,level,z]);
+        const below=corners.map(([x,h,z])=>[x,h-.16,z]);
+        for(const [a,b,c] of [[0,2,1],[0,3,2]]){
+          tri(corners[a],corners[b],corners[c],'#afa993');
+          tri(below[c],below[b],below[a],'#e2ded1');
+        }
+      }
       B(W/2,t+.05,-D/2,W+.58,.18,D+.65,apt?'#e4e3dc':'#505863');
       if(apt){
         // Photo-confirmed dark address numerals on the west end of the north wall.

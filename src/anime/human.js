@@ -38,7 +38,6 @@ export function setHumanDetail(v){
   detail=v;
   try{localStorage.setItem(pref,v);}catch{}
 }
-const smallScreen=globalThis.matchMedia?.('(pointer:coarse)')?.matches;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const band=(x,center,radius)=>clamp(1-Math.abs(x-center)/radius);
 const units={F:1.8/1.565,M:1.8/1.814};
@@ -99,7 +98,7 @@ export function onFabricReady(callback){
   if(atlas?.image)callback();
   else listeners.add(callback);
 }
-function material(lucas){
+export function prepareFabric(){
   if(!atlas){
     atlas=new T.TextureLoader().load(sheet,()=>{
       for(const done of listeners)done();
@@ -108,6 +107,9 @@ function material(lucas){
     atlas.flipY=false;atlas.colorSpace=T.SRGBColorSpace;
     atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;
   }
+}
+function material(lucas){
+  prepareFabric();
   const m=new T.MeshLambertMaterial({name:'Aglit cloth',side:T.DoubleSide,vertexColors:true,map:atlas,alphaTest:.42});
   const clock={value:0},reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const features={value:new T.Vector4()};
@@ -448,6 +450,15 @@ function material(lucas){
             result+=albedo*.12*smoothstep(.53,.8,nl)*visibility;
           }
         }
+        // Soft reflected light along the silhouette. Retain the local dye
+        // and cast shadows, and leave painted eyes and features untouched.
+        if(skin || locks || (cloth && kind> -15.5)){
+          float grazing=1.-clamp(abs(n.z),0.,1.);
+          float edgeLight=grazing*grazing*smoothstep(-.34,.68,nl)*visibility;
+          vec3 bounce=mix(vec3(.79,.87,1.),vec3(1.,.90,.78),.5+.5*n.y);
+          result+=bounce*(albedo+.055)*edgeLight*(locks?.32:skin?.14:.21);
+          if(skin)result*=.95+.09*smoothstep(-.55,.72,nl);
+        }
         outgoingLight=max(result,vec3(0.));
         // The two iris islands share a half-tile layout in both frame atlases.
         // Keep the painted pupil, and anchor the reflections to the moving iris.
@@ -496,7 +507,7 @@ function material(lucas){
         gl_FragColor.a=strand;
       `);
   };
-  m.customProgramCacheKey=()=>lucas?'aglit-mazat-lucas-2':'aglit-mazat-16';
+  m.customProgramCacheKey=()=>lucas?'aglit-mazat-lucas-3':'aglit-mazat-17';
   return m;
 }
 export function humanRig(boneNames,tree,model,small){
@@ -618,7 +629,9 @@ export function cutHuman(model={},look={},crowd=false){
   look={...model.pattern,...look};
   const F=(look.frame||(look.gender!=='any'&&look.gender)||model.frame)==='female';
   const id=F?'F':'M',unit=units[id],points=rest[id];
-  const low=crowd||detail==='mobile'||(detail==='auto'&&smallScreen);
+  // Touch input alone says nothing about the visible size of the hero.
+  // Keep the compact cut for crowds and the explicit mobile preference.
+  const low=crowd||detail==='mobile';
   const lower=look.lower,coat=look.coat||model.outfit?.style;
   const skirt=wearsSkirt(lower,coat,F);
   // The source pleat ends at ~.83 m on both frames. Fit longer cuts to

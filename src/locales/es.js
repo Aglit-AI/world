@@ -1252,7 +1252,7 @@ export default {
   "entry.terms": "Términos de servicio",
   "entry.notice": "y confirmo que he leído la",
   "entry.policy": "Política de privacidad",
-  "entry.analytics": "Permitir las cookies de Google Analytics para medir visitas al sitio y a ciudades del juego, incluida la inicial, sin tiempo mínimo (opcional)",
+  "entry.analytics": "Permitir las cookies de Google Analytics para medir visitas al sitio y a ciudades del juego y destinos de teletransporte, incluida la inicial, sin tiempo mínimo (opcional)",
   "entry.unavailable": "Google Analytics no está disponible",
   "entry.age": "Al continuar, confirmas que tienes al menos 13 años, cumples la edad mínima local (16 donde se exija) y tienes permiso de tu tutor si eres menor de edad.",
   "entry.continue": "Continuar",

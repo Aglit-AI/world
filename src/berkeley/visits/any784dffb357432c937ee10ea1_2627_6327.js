@@ -59,37 +59,83 @@ export function apply(data,frame,key,i,j){
    const {p,band:B}=face(edges[0]);
    const grade=(u,d)=>{const [a,,c]=p(u,0,d);return ground(a,c)};
    const sill=grade(entry,reach)+rise,iron=n===1?'#393637':trim;
-   function sash(A,u,v,w,H){
-    A(u,v,.04,w+.16,H+.18,.13,trim);
-    A(u,v,.12,w,H,.05,'#435861');
-    A(u,v+.13,.16,w,.055,.05,trim);
-    A(u,v-H/2-.07,.15,w+.26,.09,.19,trim);
-    if(w>1.45)for(const s of [-1,1])A(u+s*w*.28,v,.16,.065,H,.05,trim);
+   const {glassSheet}=kit;
+   // Slice the actual polygon into trapezoids, including the stepped rear walls.
+   const levels=[...new Set(uv.map(q=>q[1]))].sort((a,b)=>a-b);
+   for(let j=1;j<levels.length;j++){
+    const lo=levels[j-1],hi=levels[j],mid=(lo+hi)/2;
+    const spans=[];
+    uv.forEach(([u,d],i)=>{
+     const [v,z]=uv[(i+1)%uv.length];
+     if((d>mid)===(z>mid))return;
+     spans.push(h=>u+(v-u)*(h-d)/(z-d));
+    });
+    spans.sort((a,b)=>a(mid)-b(mid));
+    for(let i=1;i<spans.length;i+=2){
+     const l=spans[i-1],r=spans[i];
+     for(const h of [y,t-.025]){
+      const a=p(l(lo),h,lo),b=p(l(hi),h,hi),c=p(r(hi),h,hi),e=p(r(lo),h,lo);
+      const fill=(a,b,c)=>h===y?tri(a,b,c,'#ad9172'):tri(c,b,a,'#e4dac7');
+      if(r(hi)-l(hi)>.001)fill(a,b,c);
+      if(r(lo)-l(lo)>.001)fill(a,c,e);
+     }
+    }
    }
    edges.forEach((e,k)=>{
-    const {L}=e,{band:A}=face(e);
-    function panel(a,c,lo,hi){
-     if(c<=a||hi<=lo)return;
-     A((a+c)/2,(lo+hi)/2,-.095,c-a,hi-lo,.19,wall);
-     if(n!==1)for(let v=lo+.19;v<hi;v+=.21)A((a+c)/2,v,.005,c-a,.014,.021,n===0?'#606766':'#c7c6b6');
+    const {L}=e,{band:A,p:at}=face(e),cuts=[];
+    function sash(u,v,w,H){
+     const a=u-w/2,c=u+w/2,lo=v-H/2,hi=v+H/2;
+     cuts.push({a,c,lo,hi});
+     glassSheet(at(a,lo,-.1),at(c,lo,-.1),H);
+     for(const s of [-1,1]){
+      A(u+s*(w+.08)/2,v,-.04,.08,H+.16,.17,trim);
+      A(u,v+s*(H+.08)/2,-.04,w,.08,.17,trim);
+      if(w>1.45)A(u+s*w*.28,v,-.066,.052,H,.065,trim);
+     }
+     A(u,v+.13,-.06,w,.045,.07,trim);
+     A(u,lo-.08,.035,w+.24,.085,.22,trim);
     }
-    if(k)panel(0,L,y-1,t);
-    else{
-     panel(0,entry-gap,y-1,t);panel(entry+gap,L,y-1,t);
-     panel(entry-gap,entry+gap,y-1,sill);panel(entry-gap,entry+gap,sill+2.24,t);
-    }
-    A(L/2,t-.07,.03,L+.12,.18,.25,trim);
-    A(.04,(t+y)/2,.025,.11,t-y,.09,trim);
     if(k&&L>2.4){
      const count=Math.max(1,Math.floor(L/3));
      for(let m=0;m<count;m++)for(const v of [1.48,height-1.44])
-      sash(A,(m+.5)*L/count,y+v,Math.min(1.18,L*.42),1.42);
+      sash((m+.5)*L/count,y+v,Math.min(1.18,L*.42),1.42);
     }
+    if(!k){
+     cuts.push({a:entry-gap,c:entry+gap,lo:sill,hi:sill+2.24});
+     for(const side of [-1,1]){
+      const a=side===1?entry+gap:0,c=side===1?W:entry-gap;
+      if(c-a>1.18)sash((a+c)/2,y+[1.46,3.05,1.75,1.46][n],(c-a)*.72,n===2?.86:1.42);
+      if(n<2)sash((a+c)/2,t-1.26,(c-a)*.76,1.34);
+     }
+     if(n===1)for(const s of [-1,1])sash(entry+s*.48,t-1.26,.52,1.34);
+     if(n===3)sash(W*.22,y+4.4,1.12,1.8);
+    }
+    function panel(a,c,lo,hi){
+     if(c-a<.001||hi-lo<.001)return;
+     A((a+c)/2,(lo+hi)/2,-.095,c-a,hi-lo,.19,wall);
+     if(n!==1)for(let v=y-1+.19*Math.ceil((lo-y+1.01)/.19);v<hi-.01;v+=.19)
+      A((a+c)/2,v,.005,c-a,.014,.021,n===0?'#606766':'#c7c6b6');
+    }
+    const ys=[...new Set([y-1,t,...cuts.flatMap(q=>[q.lo,q.hi])])].sort((a,b)=>a-b);
+    cuts.sort((a,b)=>a.a-b.a);
+    for(let j=1;j<ys.length;j++){
+     const lo=ys[j-1],hi=ys[j];
+     let start=0;
+     for(const q of cuts)if(q.lo<hi&&q.hi>lo){
+      panel(start,q.a,lo,hi);start=Math.max(start,q.c);
+     }
+     panel(start,L,lo,hi);
+    }
+    A(L/2,t-.07,.03,L+.12,.18,.25,trim);
+    A(.04,(t+y)/2,.025,.11,t-y,.09,trim);
    });
    for(const s of [-1,1]){
     B(entry+s*gap,sill+1.1,-.36,.12,2.22,.86,trim);
-    B(entry+s*(gap-.12),sill+1.06,-.72,.2,2.12,.09,'#544137');
-    B(entry+s*(gap-.12),sill+1.45,-.66,.14,.85,.04,'#8fabae');
+    const u=entry+s*(gap-.12);
+    B(u,sill+.51,-.72,.2,1.02,.09,'#544137');
+    B(u,sill+2,-.72,.2,.25,.09,'#544137');
+    for(const j of [-1,1])B(u+j*.085,sill+1.45,-.72,.03,.85,.09,'#544137');
+    glassSheet(p(u-.07,sill+1.02,-.72),p(u+.07,sill+1.02,-.72),.855);
    }
    B(entry,sill+2.23,-.32,2*gap,.13,.84,trim);
    B(entry,sill-.07,-.35,2*gap,.14,.8,'#847868');
@@ -99,13 +145,18 @@ export function apply(data,frame,key,i,j){
      tri(q(j,.64),q(j,.76),q(j+1,.76),trim);tri(q(j,.64),q(j+1,.76),q(j+1,.64),trim);
     }
    }
-   for(const side of [-1,1]){
-    const a=side===1?entry+gap:0,c=side===1?W:entry-gap;
-    if(c-a>1.18)sash(B,(a+c)/2,y+[1.46,3.05,1.75,1.46][n],(c-a)*.72,n===2?.86:1.42);
-    if(n<2)sash(B,(a+c)/2,t-1.26,(c-a)*.76,1.34);
+   if(n===3)B(W/2,y+2.93,.04,W,.14,.11,trim);
+   function pitchedShade(u,w,low,high,reach,color){
+    const a=p(u-w/2,low,reach),b=p(u+w/2,low,reach);
+    const c=p(u+w/2,high,.1),d=p(u-w/2,high,.1);
+    tri(a,b,c,color);tri(a,c,d,color);
+    for(const s of [-1,1]){
+     const x=u+s*w/2;
+     tri(p(x,low,reach),p(x,high,.1),p(x,low,.1),color);
+    }
+    B(u,low,reach,w+.04,.085,.12,trim);
    }
-   if(n===3){sash(B,W*.22,y+4.4,1.12,1.8);B(W/2,y+2.93,.04,W,.14,.11,trim)}
-   if(n===1)B(entry,sill+2.5,.48,2.56,.29,1.45,'#805544');
+   if(n===1)pitchedShade(entry,2.75,sill+2.34,sill+3.35,1.45,'#754633');
    const steel=n===1,steps=[1,10,4,16][n],run=steel?Math.min(3,W-entry-.82):reach-.34;
    for(let k=0;k<steps;k++){
     const f=k/steps,d=.34+run*f,u=entry+(steel?gap+run*f:0);
@@ -127,7 +178,7 @@ export function apply(data,frame,key,i,j){
     const center=p(mid,t,back*.5);
     uv.forEach(([a,d],i)=>tri(p(a,t,d),center,p(uv[(i+1)%uv.length][0],t,uv[(i+1)%uv.length][1]),roof));
     B(W/2,t+.19,0,W,.39,.23,wall);B(W/2,t+.4,0,W+.18,.08,.33,trim);
-    B(W/2,t-.06,.28,W-.52,.36,.79,'#805744');
+    pitchedShade(W/2,W-.52,t-.14,t+.65,.79,'#674334');
    }else{
     const front=p(mid,h,back*.27),rear=p(mid,h,back*.73);
     const a=n===2?peak:front,c=n===2?peak:rear;
@@ -135,12 +186,23 @@ export function apply(data,frame,key,i,j){
     if(n!==2){tri(corners[1],c,a,roof);tri(corners[3],a,c,roof)}
     if(n===3){
      const top=p(W/2,t+1.88,.23),end=p(W/2,t+1.88,-5);
-     tri(p(0,t,.23),top,p(W,t,.23),wall);
+     const a=W/2-.215,c=W/2+.215,head=t+1.14;
+     for(const [outer,jamb] of [[0,a],[W,c]]){
+      const foot=p(jamb,t,.23),corner=p(jamb,t+1.88*(1-.43/W),.23);
+      tri(p(outer,t,.23),corner,foot,wall);
+      tri(p(jamb,head,.23),corner,top,wall);
+     }
+     tri(p(a,head,.23),top,p(c,head,.23),wall);
+     B(W/2,t+.21,.16,.43,.42,.14,wall);
+     glassSheet(p(a,t+.42,.14),p(c,t+.42,.14),.72);
      for(const u of [0,W]){
       tri(p(u,t,.23),top,end,roof);tri(p(u,t,.23),end,p(u,t,-5),roof);
       for(let i=0;i<18;i++)B(u+(W/2-u)*i/18,t+1.88*i/18,.26,W/34,.17,.2,trim);
      }
-     B(W/2,t+.78,.26,.63,.91,.1,trim);B(W/2,t+.78,.33,.43,.72,.07,'#445962');
+     for(const s of [-1,1]){
+      B(W/2+s*.26,t+.78,.19,.09,.9,.21,trim);
+      B(W/2,t+.78+s*.405,.19,.43,.09,.21,trim);
+     }
     }
    }
    // Keep paths clear between beds and sample the grade at every planting.
@@ -171,7 +233,7 @@ export function apply(data,frame,key,i,j){
     B(.05,y+1.53,1.02,.15,3.16,.15,trim);
    }
    if(n===2)tuft(W+2.6,2.4,1.54,3.75,'#394e29');
-   if(n===1)for(const s of [-1,1])sash(B,entry+s*.48,t-1.26,.52,1.34);
+
    for(const [u,d,H] of trees){
     const g=grade(u,d),point=(a,r,h)=>p(u+r*Math.cos(a),g+h,d+r*Math.sin(a));
     function limb(A,C,R,S){

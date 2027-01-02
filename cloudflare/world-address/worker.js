@@ -1,4 +1,4 @@
-import { relayCities } from './virtual.js';
+import { relayCities, reportCity } from './virtual.js';
 import { forecast } from '../../server/weather.mjs';
 import { appLinks } from '../../tools/app-links.mjs';
 // world.aglit.ai is the game's public address. This Worker passes gameplay requests through to the hosted game and
@@ -59,6 +59,7 @@ export default {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }
       });
     }
+    if(url.pathname==='/reports/cities')return reportCity(request,env);
     const game = exact(env.GAME_ORIGIN);
     if (!game) return away();
     if (url.pathname.startsWith('/floor-plans/')) {

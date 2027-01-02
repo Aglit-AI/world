@@ -30,43 +30,63 @@ export function apply(data,frame,key,i,j){
   if(red&&Math.abs(d+yard)<.1&&Math.abs(u)<r&&Math.abs(u-door)>1)return true
   return Math.abs(u)<r&&d>=0&&d<L&&!(Math.abs(u-door)<.68&&d<.94)
  }
- function draw(B,{box,tri,ground,T,parent}){
-  const trim='#f8f4e9',glass='#506578',roof=cedar?'#786456':'#656974'
+ function draw(B,{box,glassSheet,tri,ground,T,parent}){
+  const trim='#f8f4e9',roof=cedar?'#786456':'#656974'
   const pt=(u,d,y)=>{const [x,z]=pos(u,d);return [x,B.base+y,z]}
   const slab=(u,d,y,W,D,t,col)=>box(...pt(u,d,y+t/2),W,t,D,yaw,col)
   const grade=(u,d)=>ground(...pos(u,d))-B.base
-  for(const [y,t,col] of [[-1,H/2+1,color],[H/2,H/2,upper]]){
-   for(const u of [-r,r])slab(u,L/2,y,.19,L,t,col)
-   slab(0,L,y,2*r,.2,t,col)
-   if(y>0)slab(0,0,y,2*r,.18,t,col)
-   else{
-    for(const k of [-1,1]){
-     const e=door+k*.74
-     slab((e+k*r)/2,0,y,Math.abs(k*r-e),.18,t,col)
-     slab(e,.48,.72,.14,1,2.35,trim)
+  // A shared set of jambs controls both wall faces, trim and inset panes.
+  for(const y of [.72,H/2+.26])slab(0,L/2,y-.14,2*r-.18,L-.18,.14,'#b49c80')
+  for(const [lo,hi,col] of [[-1,H/2,color],[H/2,H,upper]]){
+   const sill=lo<0?1.2:lo+1.2,head=sill+1.56
+   for(const face of [0,1,2,3]){
+    const side=face>=2,fixed=side?(face===2?-r:r):face?L:0
+    const piece=(a,b,y,z,paint=col,t=.2)=>{
+     if(b<=a||z<=y)return
+     const mid=(a+b)/2
+     if(side)slab(fixed,mid,y,t,b-a,z-y,paint)
+     else slab(mid,fixed,y,b-a,t,z-y,paint)
     }
-    slab(door,0,3.07,1.5,.2,H/2-3.07,col)
-   }
-   const Y=Math.max(y,0)+1.1
-   for(let d=2;d<L-1;d+=3.6)for(const k of [-1,1]){
-    slab(k*r,d,Y,.25,1.45,1.65,trim)
-    slab(k*r,d,Y+.1,.28,1.22,1.4,glass)
-   }
-   for(let n=0;n<4;n++){
-    const u=(n-1.5)*r*.49
-    slab(u,L+.12,Y,1.45,.1,1.6,glass)
-    if(y<0&&Math.abs(u-door)<1.55)continue
-    slab(u,-.12,Y,1.65,.18,1.8,trim)
-    slab(u,-.225,Y+.1,1.42,.06,1.56,glass)
-    slab(u,-.27,Y+.1,.055,.06,1.56,trim)
-    slab(u,-.27,Y+.99,1.45,.06,.07,trim)
-    slab(u,-.21,Y-.06,1.8,.38,.12,trim)
+    const end=side?L:r,holes=[]
+    if(side){
+     for(let d=2;d<L-1;d+=3.6)holes.push([d-.61,d+.61])
+    }else{
+     for(let n=0;n<4;n++){
+      const u=(n-1.5)*r*.49
+      if(face===0&&lo<0&&Math.abs(u-door)<1.55)continue
+      holes.push([u-.71,u+.71])
+     }
+     if(!face&&lo<0)holes.push([door-.74,door+.74,true])
+    }
+    let edge=side?0:-r
+    for(const [a,b,entry] of holes.sort((p,q)=>p[0]-q[0])){
+     piece(edge,a,lo,hi)
+     edge=b
+     if(entry){piece(a,b,lo,.57);piece(a,b,3.07,hi);continue}
+     piece(a,b,lo,sill);piece(a,b,head,hi)
+     const corner=u=>side?pt(fixed,u,sill):pt(u,fixed,sill)
+     glassSheet(corner(a),corner(b),head-sill)
+     for(const u of [a,b])piece(u-.045,u+.045,sill,head,trim,.24)
+     piece(a-.06,b+.06,sill-.07,sill,trim,.31)
+     piece(a-.05,b+.05,head,head+.07,trim,.24)
+     piece(a,b,sill+.88,sill+.925,trim,.12)
+     if(!face)piece((a+b)/2-.023,(a+b)/2+.023,sill,head,trim,.12)
+    }
+    piece(edge,end,lo,hi)
    }
   }
-  slab(door,.98,.72,1.48,.15,2.36,'#443e38')
-  slab(door,.88,1.55,.88,.05,1.24,glass)
+  for(const k of [-1,1]){
+   slab(door+k*.74,.48,.72,.14,1,2.35,trim)
+   slab(door+k*.59,.98,1.55,.30,.15,1.24,'#443e38')
+  }
+  slab(door,.98,.72,1.48,.15,.83,'#443e38')
+  slab(door,.98,2.79,1.48,.15,.29,'#443e38')
+  glassSheet(pt(door-.44,.98,1.55),pt(door+.44,.98,1.55),1.24)
   slab(door,.4,.57,1.5,1.4,.15,trim)
-  for(let y=3.12;y<H;y+=.19)slab(0,-.1,y,2*r,.035,.025,red&&y>H/2?'#874931':'#babab1')
+  for(let y=3.12;y<H;y+=.19){
+   if(y>H/2+1.16&&y<H/2+2.8)continue
+   slab(0,-.1,y,2*r,.035,.025,red&&y>H/2?'#874931':'#babab1')
+  }
   slab(0,L/2,H-.19,2*r+.74,L+.74,.22,trim)
   const A=pt(-r-.4,-.4,H),C=pt(r+.4,-.4,H),D=pt(r+.4,L+.4,H),E=pt(-r-.4,L+.4,H)
   const F=pt(0,Math.min(r,L/2),H+1.92),G=pt(0,Math.max(L-r,L/2),H+1.92)

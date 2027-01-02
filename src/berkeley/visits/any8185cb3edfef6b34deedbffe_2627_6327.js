@@ -34,13 +34,116 @@ export function apply(data,frame,key,i,j){
       if(!old&&t>3.5&&t<6.3&&d> -3)return false
       return true
     }
+    // Inferred sections from the window rows and entry setbacks above.
+    // Local metres across the facade and inward. No surveyed unit plans,
+    // lift or basement evidence. Keep the private thresholds closed.
+    const levels=old?[0,3.74,7.48]:[0,2.45,5.58,8.71]
+    const left=door-.81,right=door+.81
+    const stair=W-3.05,front=old?3.2:4.2,end=front+4.5
+    const plans=levels.map((floor,index)=>{
+      const garage=!old&&!index
+      const rooms=[]
+      function room(use,l,r,start,finish){
+        rooms.push({use,l,r,start,finish})
+      }
+      room("hall",left,right,garage?3:old&&!index?1.97:old ? .2 : 1.4,D-.2)
+      room("landing",right,W-.2,garage?3.1:front-1.45,front)
+      room("passage",right,stair,front,end)
+      room("service",right+2.1,W-.2,end+.35,end+2.65)
+      room("stairs",stair,W-.2,front,end)
+      room("bathroom",right,right+2.1,end+.35,end+2.65)
+      room(garage?"garage":"front room",right,W-.2,garage||old?0.2:1.4,front-1.45)
+      const back=end+2.65
+      const bays=Math.max(1,Math.round((D-back)/4.6))
+      for(let k=0;k<bays;k++){
+        const a=back+(D-back)*k/bays,b=back+(D-back)*(k+1)/bays
+        room(garage?"storage":"room",right,W-.2,a,b)
+      }
+      const ceiling=levels[index+1]??H
+      const partitions=[],doors=[],glazingLines=[]
+      function wall(x,depth,w,d){
+        partitions.push([x,0,-depth,w,ceiling-floor-.16,d])
+      }
+      for(const {use,l,r,start:a,finish:b} of rooms){
+        if(use==="hall")wall(l,(a+b)/2,.1,b-a)
+        if(!["front room","bathroom","storage","room"].includes(use))continue
+        wall(l,(a+b+1.2)/2,.11,b-a-1.2)
+        wall((l+r)/2,b,r-l,.11)
+        doors.push([l,-a-.6,0,1])
+        if(use==="bathroom"){
+          wall((l+r)/2,a,r-l,.11)
+          wall(r,(a+b)/2,.11,b-a)
+        }
+      }
+      if(!garage)for(let p=2;p<D-1;p+=3.65)
+        for(const edge of [0,W])glazingLines.push([edge,-p-.65,edge,-p+.65])
+      const map={
+        id:String(index+1),building:"regent-"+id,floorLabel:String(index+1),
+        y:floor,partial:true,estimated:true,revision:1,
+        source:"Inferred from the Regent Street shell and window rows. Private access.",
+        rooms:rooms.map(({use,l,r,start,finish},n)=>({
+          id:id+"-"+index+"-"+n,name:use,x:l,z:-finish,w:r-l,d:finish-start,
+          kind:["hall","landing","passage"].includes(use)?"hall":"room"
+        })),
+        features:[{id:"stair-"+id+"-"+index,name:"Stairs (inferred)",kind:"stairs",
+          x:(stair+W-.2)/2,z:-front-.2,to:[index,index+2].filter(n=>n>0&&n<=levels.length).map(String)}],
+        obstacles:partitions,doors,glazingLines,furniture:[],
+        footprints:partitions.map(([x,,z,w,,d])=>({kind:"partition",
+          points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]}))
+      }
+      return {floor,ceiling,rooms,map}
+    })
+    const maps=plans.map(p=>p.map)
+    function mapAt(X,Z,y){
+      const t=(X-x)*c+(Z-z)*s,d=(Z-z)*c-(X-x)*s
+      const p=plans.find(p=>y>=p.floor-.1&&y<p.ceiling-.1)
+      if(!p||p.floor===0&&!blockedAt(X,Z))return
+      const room=p.map.rooms.find(r=>t>=r.x&&t<=r.x+r.w&&d>=r.z&&d<=r.z+r.d)
+      if(!room)return
+      return {name:"Regent Street (inferred)",building:p.map.building,id:p.map.id,
+        plans:maps,room:room.name,x:t,z:d,planAngle:-yaw,outline:true,
+        obstacles:p.map.obstacles,reviewObstacles:p.map.obstacles}
+    }
+    function drawPartitions(put){
+      for(const {floor,map} of plans)for(const [t,,d,w,h,depth] of map.obstacles)
+        put(t,floor+h/2,d,w,h,depth,0xe3daca)
+    }
+    function drawPlans(put){
+      drawPartitions(put)
+      for(const [i,{floor,ceiling,rooms}] of plans.entries()){
+        const rise=ceiling-floor
+        const slab=(l,r,a,b)=>put((l+r)/2,floor-.08,-(a+b)/2,r-l,.16,b-a,0xb99c78)
+        if(i){
+          slab(.1,stair,old?0:1.3,D)
+          slab(stair,W-.1,old?0:1.3,front)
+          slab(stair,W-.1,end,D)
+        }
+        for(const {use,l,r,start:a,finish:b} of rooms){
+          if(use==="stairs"){
+            if(i===plans.length-1)continue
+            const half=Math.ceil(rise/.36),width=(r-l)/2
+            for(let n=0;n<2*half;n++){
+              const up=n<half,step=up?n:2*half-1-n
+              put(l+width*(up?.5:1.5),floor+rise*(n+1)/(2*half)-.08,
+                -a-(step+.5)*3.2/half,width,.16,3.2/half,0x997755)
+            }
+            put((l+r)/2,floor+rise/2-.08,-b+.65,r-l,.16,1.3,0x997755)
+          }else if(use==="bathroom"){
+            put(r-.46,floor+.21,-b+.52,.48,.42,.68,0xf6f5ee)
+            put(r-.36,floor+.82,-a-.48,.58,.18,.76,0xf6f5ee)
+          }
+        }
+      }
+    }
     function draw(B,{box,tri,quad,ground}){
+      // Render the inferred sections inside the existing shell.
       const base=B.base??ground(x,z),wall=old?0x67766e:0xc6bdae,cream=old?0xeee0b9:0xf0ece0
       const iron=0x292c35,glass=0x42596d,cap=old?0x50515a:0x754f44
       function put(t,y,d,w,h,r,color){
         const [X,Z]=pos(t,d)
         box(X,base+y,Z,w,h,r,yaw,color)
       }
+      drawPlans(put)
       const pt=(t,y,d)=>{const [X,Z]=pos(t,d);return [X,base+y,Z]}
       const grade=(t,d)=>ground(...pos(t,d))-base
       function pane(t,y,w,h,d=0){
@@ -147,6 +250,7 @@ export function apply(data,frame,key,i,j){
         }
       }
     }
-    replaceDefault(cell,h,{id:"regent-"+id,height:H,draw,blockedAt})
+    const building=replaceDefault(cell,h,{id:"regent-"+id,height:H,draw,blockedAt})
+    building.campusArt.mapAt=mapAt
   }
 }

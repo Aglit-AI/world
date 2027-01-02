@@ -43,38 +43,76 @@ export function apply(data,frame,key,i,j){
     return s>=-.1&&s<L+.1&&Math.abs(d)<.13
    })
   }
-  function draw(B,{box,tri,ground,T,signs}){
-   const y=B.base,wall=south?'#eee7d9':'#e5cfaa',trim='#faf5e7',metal='#465258',glass='#526875',roof='#69544c'
-   const top=pts.map(([x,z])=>[x,y+height,z])
-   for(const [a,b,c] of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(...p)),[]))
-    tri(top[c],top[b],top[a],'#d9d3c5',true)
+  function draw(B,{box,tri,ground,T,signs,glassSheet}){
+   const y=B.base,wall=south?'#eee7d9':'#e5cfaa',trim='#faf5e7',metal='#465258',roof='#69544c'
+   const rise=south?3.08:3.55
+   const faces=T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(...p)),[])
+   for(const level of [0,rise,rise*2,height]){
+    const deck=pts.map(([x,z])=>[x,y+level,z])
+    const soffit=pts.map(([x,z])=>[x,y+level-.13,z])
+    for(const [a,b,c] of faces){
+     tri(deck[c],deck[b],deck[a],level===height?'#d9d3c5':'#bda88d',true)
+     tri(soffit[a],soffit[b],soffit[c],trim,true)
+    }
+   }
    edges.forEach(({L,at,yaw,a,b},k)=>{
     function block(s,d,h,w,t,l,c){
      const [x,z]=at(s,d)
      box(x,y+h+t/2,z,w,t,l,yaw,c)
     }
-    const face=k===front
+    function pane(s,d,h,w,t){
+     const [x,z]=at(s-w/2,d),[u,v]=at(s+w/2,d)
+     glassSheet([x,y+h,z],[u,y+h,v],t)
+    }
+    const face=k===front, north=face&&!south
+    const cuts=[]
     if(face){
-     block((door-1)/2,0,-3,door-1,height+3,.2,wall)
-     block((door+1+L)/2,0,-3,L-door-1,height+3,.2,wall)
-     block(door,0,2.65,2,height-2.65,.2,wall)
+     cuts.push([door-1,door+1,-.4,2.65])
      for(const side of [-1,1]){
       block(door+side*.95,-.36,-.4,.1,3.1,.95,metal)
-      block(door+side*.78,-.78,0,.28,2.6,.08,glass)
+      pane(door+side*.89,-.78,0,.08,2.6)
      }
      block(door,.32,2.64,2.6,.17,1.8,trim)
-    }else block(L/2,0,-3,L+.09,height+3,.21,wall)
+    }
     block(L/2,0,height-.08,L+.25,.21,.36,trim)
-    const n=Math.floor(L/3.05)
-    for(let m=0;m<n;m++)for(let f=0;f<3;f++){
-     const s=(m+.5)*L/n,h=.85+f*(south?3.08:3.55)
-     if(face&&!f&&Math.abs(s-door)<2)continue
-     const w=face&&!south&&f===0?.55:1.36
-     block(s,.13,h,w+.17,1.72,.1,trim)
-     block(s,.19,h+.08,w,1.54,.06,glass)
-     block(s,.235,h+.08,.055,1.54,.05,trim)
-     block(s,.24,h+1.12,w,.055,.05,trim)
-     block(s,.21,h-.07,w+.27,.11,.3,trim)
+    function windowBay(s,h,w,t){
+     cuts.push([s-w/2,s+w/2,h,h+t])
+     pane(s,-.04,h,w,t)
+     for(const side of [-1,1])block(s+side*(w/2+.035),.07,h,.07,t,.16,trim)
+     block(s,.07,h+t,w+.14,.075,.16,trim)
+     block(s,.1,h-.08,w+.2,.08,.28,trim)
+     if(w>1)block(s,.015,h,.045,t,.12,trim)
+     block(s,.018,h+t*.68,w,.045,.12,trim)
+    }
+    if(north){
+     // March 2025: three narrow lights and a taller stair grid below the canopy.
+     for(const fraction of [.31,.43,.55])windowBay(L*fraction,3.18,.46,1.86)
+     cuts.push([L-2.08,L-.72,0,6.4])
+     pane(L-1.4,-.04,0,1.36,6.4)
+     for(let i=0;i<=4;i++)block(L-2.08+i*.34,.03,0,.055,6.4,.16,metal)
+     for(let i=0;i<=16;i++)block(L-1.4,.03,i*.4,1.42,.055,.16,metal)
+     for(let i=0;i<4;i++)windowBay(L*(.12+i*.222),7.56,L*.19,1.84)
+    }else{
+     const n=Math.floor(L/3.05)
+     for(let m=0;m<n;m++)for(let f=0;f<3;f++){
+      const s=(m+.5)*L/n
+      if(face&&!f&&Math.abs(s-door)<2)continue
+      windowBay(s,.93+f*rise,1.36,1.54)
+     }
+    }
+    const levels=[...new Set([-3,height,...cuts.flatMap(c=>c.slice(2))])].sort((a,b)=>a-b)
+    cuts.sort((a,b)=>a[0]-b[0])
+    for(let i=1;i<levels.length;i++){
+     const lo=levels[i-1],hi=levels[i]
+     let start=0
+     function strip(end){
+      if(end>start)block((start+end)/2,0,lo,end-start,hi-lo,.22,wall)
+     }
+     for(const [left,right,bottom,head] of cuts)if(bottom<hi&&head>lo){
+      strip(left)
+      start=Math.max(start,right)
+     }
+     strip(L)
     }
     if(!face)return
     if(!south){
@@ -82,9 +120,6 @@ export function apply(data,frame,key,i,j){
       block(L/2,.78,h,L+.55,.28,1.95,trim)
       block(L/2,1.68,h+.22,L+.35,.7,.14,wall)
      }
-     block(L-1.4,.21,0,1.37,6.4,.23,glass)
-     for(let i=0;i<=4;i++)block(L-2.08+i*.34,.35,0,.055,6.4,.06,metal)
-     for(let i=1;i<16;i++)block(L-1.4,.35,i*.4,1.42,.055,.06,metal)
      block(L-.45,.29,-1,.48,7.6,.6,'#bc7766')
      // Sloping approach along the west face. Follow the surveyed walk at each post.
      for(let i=0;i<18;i++){
@@ -102,15 +137,31 @@ export function apply(data,frame,key,i,j){
     for(const d of [.26,-9.2]){
      const p=point(0,d,height),q=point(L,d,height),r=point(L-3,-4.5,height+3.25),t=point(3,-4.5,height+3.25)
      if(d<0)panel(p,q,r,t,roof)
-     else panel(q,p,t,r,roof)
+     else {
+      const slope=(s,h)=>point(s,.26-4.76*h/3.25,height+h)
+      const inset=3*1.62/3.25
+      panel(slope(L-inset,1.62),slope(inset,1.62),t,r,roof)
+      let left=0
+      for(let m=1;m<=6;m++){
+       const right=m===6?L:L*m/6-.94
+       panel(slope(right,0),slope(left,0),slope(left||inset,1.62),slope(m===6?L-inset:right,1.62),roof)
+       left=right+1.88
+      }
+     }
     }
     for(const s of [0,L])tri(point(s,s?-9.2:.26,height),point(s,s?.26:-9.2,height),point(s?L-3:3,-4.5,height+3.25),roof,true)
     for(let m=0;m<5;m++){
      const s=L*(m+1)/6
-     block(s,-1.62,height,1.88,1.62,2.35,trim)
-     block(s,-.42,height+.19,1.22,1.22,.1,glass)
-     block(s,-.35,height+.2,.055,1.2,.06,trim)
-     block(s,-1.62,height+1.62,2.13,.16,2.6,roof)
+     for(const side of [-1,1]){
+      block(s+side*.775,.16,height,.33,1.62,.2,trim)
+      block(s+side*.865,-.98,height,.15,1.62,2.28,trim)
+     }
+     block(s,.16,height,1.22,.19,.2,trim)
+     block(s,.16,height+1.41,1.22,.21,.2,trim)
+     pane(s,.09,height+.19,1.22,1.22)
+     block(s,.16,height+.19,.055,1.22,.12,trim)
+     block(s,.16,height+.85,1.22,.05,.12,trim)
+     block(s,-.95,height+1.62,2.13,.16,2.6,roof)
     }
     function yard(s,d,h,w,t,l,c){
      const [x,z]=at(s,d)

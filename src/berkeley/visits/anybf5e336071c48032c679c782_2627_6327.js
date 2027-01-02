@@ -27,9 +27,9 @@ export function apply(data,frame,key,i,j){
       if(a<1.45&&Math.abs(b-door)<1.12)return false;
       return a<=left||a>=right||Math.abs(b-street)<=bar;
     }
-    function draw(b,{box}){
+    function draw(b,{box,glassSheet}){
       const wall=arts?0x82a8aa:0xeeeae1,trim=arts?0x426974:0xcbb89f,
-        metal=0xd5dbda,glass=arts?0x537889:0x53849b,dark=0x283d46;
+        metal=0xd5dbda,dark=0x283d46;
       function put(x,y,z,width,height,depth,color){
         const u=x+x0,v=z+z0;
         box(cx+c*u+s*v,b.base+y,cz-s*u+c*v,width,height,depth,yaw,color);
@@ -37,6 +37,10 @@ export function apply(data,frame,key,i,j){
       // Three wings leave the inner garden open to the sky.
       for(const [lo,hi,near,far] of [[0,left,0,d],[right,w,0,d],[left,right,arts?0:d-bar,arts?bar:d]]){
         const width=hi-lo,depth=far-near,x=(hi+lo)/2,z=(near+far)/2;
+        for(let level=0;level<floors;level++){
+          const floor=level?4.3+3.16*(level-1):0;
+          put(x,floor-.1,z,width-.1,.2,depth-.1,0xaba79f);
+        }
         put(x,H-.12,z,width,.24,depth,0xc6c7bf);
         for(const edge of [near,far])put(x,H+.23,edge,width,.46,.18,metal);
         for(const edge of [lo,hi])put(edge,H+.23,z,.18,.46,depth,metal);
@@ -49,7 +53,25 @@ export function apply(data,frame,key,i,j){
           if(vertical)put(n,y,t,depth,height,width,color);
           else put(t,y,n,width,height,depth,color);
         }
-        panel(start+len/2,(H+4.3)/2,-.14,len,H-4.3,.28,wall);
+        function opening(t,low,high,sill,head,span,out,color){
+          const jamb=(pitch-span)/2;
+          const depth=.28+out,mid=out-depth/2;
+          panel(t,(low+sill)/2,mid,pitch,sill-low,depth,color);
+          panel(t,(high+head)/2,mid,pitch,high-head,depth,color);
+          for(const side of [-1,1]){
+            panel(t+side*(span+jamb)/2,(head+sill)/2,mid,jamb,head-sill,depth,color);
+            panel(t+side*(span-.07)/2,(head+sill)/2,out-.09,.07,head-sill,.1,metal);
+          }
+          for(const y of [sill,head])panel(t,y,out-.085,span,.085,.12,metal);
+          const normal=edge+sign*(out-.12);
+          function point(along){
+            const u=x0+(vertical?normal:along),v=z0+(vertical?along:normal);
+            return [cx+c*u+s*v,b.base+sill,cz-s*u+c*v];
+          }
+          glassSheet(point(t-span/2),point(t+span/2),head-sill);
+          panel(t+span*.16,(head+sill)/2,out-.085,.065,head-sill,.08,metal);
+          panel(t,head-.51,out-.085,span,.06,.08,metal);
+        }
         for(let k=0;k<bays;k++){
           const t=start+(k+.5)*pitch,entry=main&&Math.abs(t-door)<.4;
           const bay=main&&(arts?[2,5,6,8]:[1,2,5,6,8]).includes(k);
@@ -61,20 +83,35 @@ export function apply(data,frame,key,i,j){
             }
             panel(t,1.6,-1.52,2.32,5.4,.12,dark);
             panel(t,3.8,-.7,2.3,1,1.4,wall);
+          }else if(main&&arts&&[4,6,8,9].includes(k)){
+            // March 2025 Shattuck photo: round lights in the striped plinth.
+            const radius=.94,center=2.04,step=radius/12;
+            for(const side of [-1,1]){
+              panel(t+side*(pitch/2+radius)/2,1.6,-.14,pitch/2-radius,5.4,.28,trim);
+            }
+            for(let i=0;i<24;i++){
+              const dx=(i+.5)*step-radius,dy=Math.sqrt(radius*radius-dx*dx);
+              const low=center-dy,high=center+dy;
+              panel(t+dx,(low-1.1)/2,-.14,step,low+1.1,.28,trim);
+              panel(t+dx,(4.3+high)/2,-.14,step,4.3-high,.28,trim);
+              for(const y of [low,high])panel(t+dx,y,.01,step,.095,.14,metal);
+            }
+            const point=z=>[cx+c*(x0+.14)+s*(z+z0),b.base+center-radius,cz-s*(x0+.14)+c*(z+z0)];
+            glassSheet(point(t-radius),point(t+radius),2*radius);
+            for(let r=0;r<5;r++)panel(t,.15+r*.19,.01,pitch,.105,.07,dark);
           }else{
-            panel(t,1.6,-.18,pitch,5.4,.36,arts?trim:0xd3bea3);
-            panel(t,2.05,.03,pitch-.44,3.05,.09,dark);
-            panel(t,2.05,.09,pitch-.63,2.87,.06,glass);
-            panel(t,2.05,.15,.09,2.9,.09,metal);
+            opening(t,-1.1,4.3,.52,3.58,pitch-.63,0,arts?trim:0xd3bea3);
+          }
+          if(main&&arts&&bay){
+            for(let i=0;i<8;i++)panel(t,3.85+i*.12,.38,pitch-.32,.075,.88,metal);
+          }
+          if(main&&!arts){
+            for(let i=1;i<floors;i++)panel(t,4.3+i*3.16-.16,out+.02,pitch,.25,.08,trim);
           }
           if(main||edge===street)panel(t,4.17,.41,pitch,.23,1.06,metal);
-          if(bay)panel(t,(H+4.3)/2,.29,pitch-.31,H-4.3,.7,arts?trim:wall);
           for(let f=1;f<floors;f++){
             const y=4.3+3.16*(f-.5),span=pitch*(bay?.81:.68);
-            panel(t,y,out,span,2.57,.14,metal);
-            panel(t,y,out+.09,span-.18,2.35,.07,glass);
-            panel(t+span*.19,y,out+.15,.07,2.38,.06,metal);
-            panel(t,y+.61,out+.15,span-.14,.065,.06,metal);
+            opening(t,y-1.58,y+1.58,y-1.18,y+1.18,span,out,bay&&arts?trim:wall);
             if(bay)panel(t,y+1.34,out+.15,span+.42,.12,.54,metal);
           }
           if(bay)for(let r=0;r<5;r++)panel(t,H+.16+r*.19,.35,pitch-.4,.14,.9,metal);

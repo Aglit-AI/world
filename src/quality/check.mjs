@@ -5,6 +5,8 @@ register('data:text/javascript,' + encodeURIComponent(`export const resolve=(s,c
 let clock = 1000, focus = true; const store = {};
 Object.defineProperty(globalThis, 'performance', { value: { now: () => clock }, configurable: true });
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+const inputs = {};
+globalThis.window = { addEventListener(name, handler) { inputs[name] = handler; } };
 globalThis.document = { hasFocus: () => focus, hidden: false, addEventListener() {} };
 const { G } = await import('../core.js'), Q = await import('./index.js');
 G.mode = 'play'; G.three.camera = { position: { x: 0, z: 0 } };
@@ -29,6 +31,13 @@ focus = true; G.sys.quality.hold(0); G.mode = 'menu'; G.menu = 'map'; run(1, () 
 G.sys.net = { live: true }; run(1, () => 41.7); drawn = 0; run(10, () => 41.7); want('a menu in a shared world: about four', drawn >= 30 && drawn <= 45, [drawn / 10, G.sys.quality.frames(60)]);
 G.menu = null; drawn = 0; run(10, () => 16.7); want('a page with a 3D figure stays smooth', drawn > 590 && G.sys.quality.frames(60) === 60, drawn / 10);
 G.mode = 'title'; want('the title: 30 frames', G.sys.quality.frames(60) === 30, G.sys.quality.frames(60));
+G.sys.quality.hold();
+G.settings.fps = 'auto';
+inputs.pointerdown();
+clock += 21000;
+want('idle picker saves power', G.sys.quality.frames(60) === 15, G.sys.quality.frames(60));
+inputs.pointerdown();
+want('picker wakes on input', G.sys.quality.frames(60) === 30, G.sys.quality.frames(60));
 G.sys.opening = { active: () => true }; want('the opening stays smooth', G.sys.quality.frames(60) === 60, G.sys.quality.frames(60));
 G.mode = 'menu'; G.menu = 'map'; run(1, () => 41.7); G.mode = 'play'; G.menu = null; drawn = 0; run(0.2, () => 16.7); want('closing the menu draws at once', drawn >= 11, drawn);
 process.exit(bad ? 1 : 0);

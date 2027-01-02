@@ -271,7 +271,11 @@ export function watch(state,G){
   badge.setAttribute('role','status');
   for(const type of ['pointerdown','mousedown','touchstart','click','keydown'])bar.addEventListener(type,e=>e.stopPropagation());
   document.body.append(bar);
-  const explicit=new URLSearchParams(location.search).get('hmr')==='1';
+  const hmr=new URLSearchParams(location.search).get('hmr');
+  const explicit=hmr==='1';
+  // Avoid keeping both versions of a streamed scene alive on a phone.
+  // The current build remains playable. A manual refresh gets the next one.
+  const pinned=hmr==='0'||(touch&&!explicit);
   const controls=()=>explicit||location.hash==='#dev';
   let last=initial,retried=false,pending=false,paused=false,applying=false,hideNotice;
   let shown,status='Live preview · '+initial;
@@ -358,6 +362,12 @@ export function watch(state,G){
         return;
       }
       if(last===v.id){if(controls()&&shown!==status)display();return}
+      if(pinned){
+        last=v.id;
+        queueUpdate('New build available');
+        info?.(last,'refresh when ready');
+        return;
+      }
       let files;
       try{files=await changes(last,v.id)}
       catch{
