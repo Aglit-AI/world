@@ -326,8 +326,10 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
  }
  // Recessed bronze nameplates face the approach and the corridor.
- const signs=[]
- function plaque(text,x,y,z,angle,w){
+ const signs=[],plaqueMaps=new Map()
+ // Identical lettering uses the same pixels at every physical sign size.
+ function plaqueMap(text){
+  if(plaqueMaps.has(text))return plaqueMaps.get(text)
   const canvas=document.createElement('canvas')
   canvas.width=768;canvas.height=120
   const ctx=canvas.getContext('2d')
@@ -337,6 +339,11 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   ctx.fillText(text,384,80,726)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  plaqueMaps.set(text,map)
+  return map
+ }
+ function plaque(text,x,y,z,angle,w){
+  const map=plaqueMap(text)
   const sign=new T.Mesh(new T.PlaneGeometry(w,w/6.4),new T.MeshBasicMaterial({map}))
   sign.position.set(x,y,z+inset);sign.rotation.y=angle
   Object.assign(sign.userData,{detailTier:1,estimated:true,glass:false,lightSource:false})
@@ -1450,9 +1457,23 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    root.removeFromParent()
    const textures=new Set()
    for(const sign of signs){sign.removeFromParent();sign.geometry.dispose();textures.add(sign.material.map);sign.material.dispose()}
-   for(const texture of textures)texture.dispose()
-   for(const child of root.children){child.dispose?.();if(!child.isInstancedMesh)child.geometry.dispose();child.material.dispose()}
-   for(const geo of [cube,round,bell,ball])geo.dispose()
+   // These canvases belong to this room alone. Release their backing
+   // stores even when a previous render list still references the maps.
+   for(const texture of textures){
+    texture.dispose()
+    texture.image.width=0
+   }
+   plaqueMaps.clear()
+   posters.clear()
+   // InstancedMesh.dispose releases its instance attributes only. Include
+   // the elevator's private box as well as the shared room primitives.
+   const geometries=new Set([cube,round,bell,ball])
+   for(const child of root.children){
+    child.dispose?.()
+    if(child.geometry)geometries.add(child.geometry)
+    child.material.dispose()
+   }
+   for(const geo of geometries)geo.dispose()
    for(const map of maps.values())map.dispose()
    entranceStore.clear()
    store.clear()

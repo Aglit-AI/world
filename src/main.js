@@ -60,7 +60,7 @@ import * as core from './core.js';
 import { t as translate } from './i18n.js';
 import { registerOffline } from './offline-client.js';
 import { stability, prepareRecovery } from './session.js';
-import { account, dreamSelected, check as checkAccount } from './account.js';
+import { account, check as checkAccount } from './account.js';
 import { choice, choose, channel } from './net/choice.js';
 import { compactGraphics, recordCost } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
@@ -748,7 +748,7 @@ async function boot(hot) {
     guard('picker', () => titlepick.update(0, []));
   }
   let openingReady;
-  const warmWorld = !dreamSelected && !hotData;
+  const warmWorld = !hotData;
   if (warmWorld) {
     import('./berkeley/surveyAssets.js').then(m => m.preload()).catch(() => {});
     // Start the same cached district job used by Play. Wait only for the shared
@@ -815,30 +815,8 @@ async function boot(hot) {
   }
   on('game:start', event => { lastStart = event; prepareEditors(); });
   if (hotData) await Promise.race([prepareEditors(), new Promise((ok) => setTimeout(ok, 5000))]);
-  else if (dreamSelected) prepareEditors();
   if (hotData) guard('compile', stage.compile);
 
-  // Only a launch with the explicit world ID may install or start Dream.
-  // A failed download leaves the current world playable and can be retried.
-  let dreamJob, retryDownload = false;
-  // Browsers may cache a failed module fetch for the life of the page.
-  // Only change the URL on an explicit retry, and share the same installation.
-  const loadDream = () => (retryDownload ? import('./worlds/dwamptopia/index.js?retry=1') : import('./worlds/dwamptopia/index.js'))
-    .catch(err => { retryDownload = true; throw err; });
-  const prepareDream = G.sys.prepareDream = () => !dreamSelected || G.sys.real ? Promise.resolve(false) : (dreamJob ??= loadDream()
-    .then(async m => { await Promise.all([world.prepareDream(), m.prepareTown(ctx)]); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
-    .catch(err => { dreamJob = null; stability.exception(err, 'world'); console.warn('[Dream Land] loading failed', err); return false; }));
-  if (dreamSelected) {
-    if (hotData) await prepareDream();
-    on('ui:newGame', async () => {
-      if (!await prepareDream() || G.sys.real) return;
-      memSave = null; hotData = null;
-      startGame(null);
-    });
-    on('ui:continue', async () => {
-      if (await prepareDream() && !G.sys.real) startGame(continueSave());
-    });
-  }
   on('ui:fullWorld', visitEarth);
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
@@ -946,15 +924,13 @@ async function boot(hot) {
       if (restore.solo) choose('alone');
       return true;
     };
-    if (restore && !!restore.real !== dreamSelected && eligible() && ui.canRecover()) {
-      if (restore.real) await ui.recoverWorld(commit);
-      else if (await prepareDream() && ui.canRecover() && commit()) startGame(saveData, true);
+    if (restore?.real && eligible() && ui.canRecover()) {
+      await ui.recoverWorld(commit);
       if (started && !recovery.signal.aborted) emit('toast', {text:'Resumed from your last local save.',kind:'info'});
     }
   }
   recovery.abort();
-  if (hotData && dreamSelected && G.sys.dreamReady) startGame(hotData);
-  else if (hotData && !dreamSelected) {
+  if (hotData) {
     memSave = hotData;
     await ui.recoverWorld(() => !started && !account.waiting);
   }

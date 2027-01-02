@@ -459,6 +459,16 @@ function material(lucas){
           result+=bounce*(albedo+.055)*edgeLight*(locks?.32:skin?.14:.21);
           if(skin)result*=.95+.09*smoothstep(-.55,.72,nl);
         }
+        // Paint inside the silhouette. Scale the band by the change in
+        // view angle per pixel so the same stroke works at walking distance.
+        float edgeFacing=abs(n.z);
+        float edgeStep=clamp(fwidth(n.z),.018,.32);
+        if(useInk && (skin || locks || (cloth && kind> -15.5))){
+          float width=(skin?.135:locks?.28:.305)+edgeStep*.85;
+          float line=1.-smoothstep(width-edgeStep*.58,width+edgeStep*.58,edgeFacing);
+          vec3 pen=vec3(.012,.006,.024)+albedo*.038;
+          result=mix(result,min(result*.48,pen),line*(skin?.64:.96));
+        }
         outgoingLight=max(result,vec3(0.));
         // The two iris islands share a half-tile layout in both frame atlases.
         // Keep the painted pupil, and anchor the reflections to the moving iris.
@@ -507,7 +517,7 @@ function material(lucas){
         gl_FragColor.a=strand;
       `);
   };
-  m.customProgramCacheKey=()=>lucas?'aglit-mazat-lucas-3':'aglit-mazat-17';
+  m.customProgramCacheKey=()=>lucas?'aglit-mazat-lucas-4':'aglit-mazat-18';
   return m;
 }
 export function humanRig(boneNames,tree,model,small){

@@ -2202,7 +2202,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   let grid=null;
   let deckKey='',airborne=false,panorama=false,nextTraffic=0,nextBlock=0;
   let groundX=null,groundZ=0,builtThisFrame=false;
-  let priorX,priorZ,movingUntil=0,nextOuter=0;
+  let priorX,priorZ,walkX=0,walkZ=0,movingUntil=0,nextOuter=0;
   const preview=globalThis.worldPreview;
   const art=bindings(preview,{placeFurniture,placeRoadSigns});
   function invalidateArt(changed){
@@ -2424,7 +2424,15 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const now=performance.now(),inspect=inspecting(x,z,altitude,velocity,now);
     // Walking can have no velocity sample. Retain pressure through brief
     // stops and let idle frames finish the outer ring at normal speed.
-    if(priorX!==undefined&&(x!==priorX||z!==priorZ))movingUntil=now+140;
+    // A walker may have no velocity sample. Prioritize the approaching
+    // outer row before crossing its boundary, preserving the inner nine.
+    if(priorX!==undefined&&(x!==priorX||z!==priorZ)){
+      movingUntil=now+140;
+      const dx=x-priorX,dz=z-priorZ,dist=Math.hypot(dx,dz);
+      if(dist>.001&&dist<cell){
+        walkX=dx/dist;walkZ=dz/dist;
+      }else if(dist>=cell)walkX=walkZ=0;
+    }
     priorX=x;priorZ=z;
     const high=altitude>80&&!inspect;
     if(!yieldBlock&&followPlateau(x,z,rev,now)){
@@ -2481,8 +2489,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // current collision grid, landing priority or visible neighbourhood.
     const speed=(panorama||driving)&&velocity?Math.hypot(velocity.x,velocity.z):0;
     const lead=speed>5?Math.min(4,cell/speed):0;
-    const aheadX=lead?Math.floor((x+velocity.x*lead)/cell)-a:0;
-    const aheadZ=lead?Math.floor((z+velocity.z*lead)/cell)-b:0;
+    const walking=!driving&&!panorama&&!tunnel&&!passing&&now<movingUntil;
+    const aheadX=lead?Math.floor((x+velocity.x*lead)/cell)-a:walking?Math.floor((x+walkX*64)/cell)-a:0;
+    const aheadZ=lead?Math.floor((z+velocity.z*lead)/cell)-b:walking?Math.floor((z+walkZ*64)/cell)-b:0;
     if(leadX!==aheadX||leadZ!==aheadZ){
       leadX=aheadX;leadZ=aheadZ;dirty=true;
     }
@@ -2701,7 +2710,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const incoming=Math.abs(i-a-leadX)<=1&&Math.abs(j-b-leadZ)<=1;
       // Keep the centre and all eight neighbours first. Within the
       // outer ring, finish the approaching side before the trailing edge.
-      leadPriority=driving&&incoming&&d2>2?d2-2.5:0;
+      leadPriority=(driving||walking)&&incoming&&d2>2?d2-2.5:0;
       if(towers?!towers.has(k):panorama&&d2>2&&!incoming&&(!old||old.rev===rev))continue;
       const parts=[];
       for(const tile of tiles.values()){
@@ -3251,7 +3260,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     grid=null;
     failedBlocks.clear();
     builtThisFrame=false;
-    priorX=priorZ=undefined;movingUntil=nextOuter=0;
+    priorX=priorZ=undefined;walkX=walkZ=0;movingUntil=nextOuter=0;
     distant.reset();hover=null;panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;groundX=null;
     traffic.reset();autos.reset();other.reset();extra.clear();photo.reset();survey.reset();details.reset();
     extraFits=null;treeVersion++;

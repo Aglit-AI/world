@@ -3021,7 +3021,7 @@ function takeWorldResume() {
     return h;
   } catch { return null; }
 }
-let worldResume = login.dreamSelected || worldLink(location.href) ? null : takeWorldResume();
+let worldResume = worldLink(location.href) ? null : takeWorldResume();
 async function resumePreview() {
   if (!worldResume || !canRecover()) return;
   const hot = worldResume;
@@ -3065,13 +3065,6 @@ async function fullWorld(button, start, destination, recover = false, link = nul
   let fade;
   button.disabled = true; button.textContent = 'Loading…';
   try {
-    if (fromTitle && login.dreamSelected) {
-      G.sys.enteringWorld = true;
-      await G.sys.playReady;
-      if (!await G.sys.prepareDream()) throw Error('Dwamptopia could not load');
-      if (G.mode === 'title' && !menu.overlay) emit('ui:continue');
-      return;
-    }
     let real;
     if (fromTitle) {
       G.sys.enteringWorld = true;
@@ -3746,8 +3739,6 @@ function bindEvents() {
   on('quest:tracked', () => { hud.dirty = true; menu.dirty = true; });
   on('quest:completed', (e) => {
     hud.dirty = true; menu.dirty = true;
-    const q = e ? QUESTS[e.id] : null;
-    if (q && login.dreamSelected && !G.sys.real && e.id!=='sq_tiputini') questComplete(t('quest.' + e.id + '.name', q.name));
   });
   on('dialogue:open', () => { dlg.full = null; dlg.force = true; });
   on('dialogue:line', () => { dlg.force = true; });

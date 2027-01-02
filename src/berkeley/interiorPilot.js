@@ -721,6 +721,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   // Dev keeps the full door directory, but a touch session only needs
   // nearby interiors. Invitations and direct entry can always build on demand.
   const nearbyOnly=residentFloors&&globalThis.matchMedia?.('(any-pointer: coarse)')?.matches;
+  // A phone tab that was interrupted gets a smaller working set for
+  // this visit. Keep the same meshes, collision and approach priorities.
+  const recovering=()=>nearbyOnly&&!!globalThis.worldPreview?.previousExit;
   const residents=new Map();
   // Three keys every lit shader on the number of visible lights, even
   // across the street. MLK's lobby has one cafe light and three downstairs
@@ -860,20 +863,23 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         if(!entry.raw||entry.owner||entry.request.signal===entering)continue;
         if(!farthest||entry.distance>farthest.distance)farthest=entry;
       }
-      if(farthest && (farthest.distance>52**2 ||
+      const keepDistance=recovering()?26:52;
+      if(farthest && (farthest.distance>keepDistance**2 ||
           (retained>2 && farthest.distance>18**2))){
         retire(farthest);
         retained--;
       }
       // Explicit visits, Doe and Valley have independent priority paths.
       // Sort order puts the closest candidates at the end.
-      const slots=Math.max(0,2-retained);
+      // On recovery, warm only the closest doorway on final approach.
+      // Doe and Valley still start early through their dedicated paths.
+      const slots=Math.max(0,(recovering()?1:2)-retained);
       if(queue.length>slots)queue.splice(0,queue.length-slots);
     }
   }
   // Entry may overtake a background build. Park that detached build at
   // its next slice instead of racing two assemblies and uploads per frame.
-  let entering=null;
+  let entering=null,arrivalQuietUntil=0;
   // Hosted residents may still be preparing unrelated geometry when
   // install() clears pending. Keep that work detached through the first
   // moving frames, including the frame before advanceDoor updates travel.
@@ -883,7 +889,9 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   }
   async function roomPause(signal){
     do{await budget.pause()}while(!signal.aborted&&entering!==signal&&
-      (entering||(persistent&&movingDoor())));
+      (entering||(persistent&&movingDoor())||
+       (nearbyOnly && performance.now()<arrivalQuietUntil && !pending &&
+        signal!==libraryPair?.request?.signal && signal!==room?.resident?.request.signal)));
   }
   function createRoom(v,floor,signal){
     if(v.portal)return createCafe(origin,floor,(u,w)=>v.site(u-.78,w),v.yaw,v.name,true);
@@ -980,9 +988,15 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       queue.length=0;
       return;
     }
+    // While exploring a room only explicit connections (e.g. Moffitt)
+    // should start more work. Keep outdoor inventory and retirement live.
+    if(nearbyOnly&&(room||walk||performance.now()<arrivalQuietUntil))return;
     if(building||district.roads.builtThisFrame)return;
     // Reserve walking frames for input, movement and street streaming.
-    if(nearbyOnly && G.player.moving && queue.length && queue[queue.length-1].distance>9**2)return;
+    if(nearbyOnly && queue.length){
+      const distance=queue[queue.length-1].distance;
+      if(recovering()?distance>7**2:G.player.moving&&distance>9**2)return;
+    }
     while(queue.length){
       const entry=queue.pop();
       if(entry.ready||entry.request.signal.aborted)continue;
@@ -1839,6 +1853,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(room){
       if(room.stacksLink)followLibrary();
       const within=inside();
+      if(nearbyOnly&&within&&!room.inside)arrivalQuietUntil=performance.now()+2200;
       if(room.track){
         const p=G.player.pos,dx=p.x-room.x,dz=p.z-room.z;
         room.track(dx*room.c-dz*room.s,dx*room.s+dz*room.c,p.y,within);

@@ -2583,7 +2583,7 @@ function stepGround(dt, act) {
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
   // Reduce the delay at stick onset and release on foot. Keep the same
   // speed, sprint, rolling, mount, collision and landing rules.
-  const responsive=G.sys.real&&!P.ride&&!P.deck&&!P.shape&&!sprint&&S.rollT<=0&&S.landLockT<=0;
+  const responsive=G.intent.device==='touch'&&G.sys.real&&!P.ride&&!P.deck&&!P.shape&&!sprint&&S.rollT<=0&&S.landLockT<=0;
   const response=responsive ? (wishMag<=.01?1.35:dot0<.5?1.28:1.18) : 1;
   if (!skiing) steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt * response);
   if (!skiing && wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (responsive ? 1.25 : 1) * (P.shape ? P.shape.turn : 1), dt);

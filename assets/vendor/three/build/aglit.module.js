@@ -19425,7 +19425,7 @@ function getEncodingComponents( colorSpace ) {
 function getShaderErrors( gl, shader, type ) {
 
 	const status = gl.getShaderParameter( shader, gl.COMPILE_STATUS );
-	const errors = gl.getShaderInfoLog( shader ).trim();
+	const errors = ( gl.getShaderInfoLog( shader ) ?? '' ).trim();
 
 	if ( status && errors === '' ) return '';
 
@@ -20271,11 +20271,13 @@ function WebGLProgram( renderer, cacheKey, parameters, bindingStates ) {
 	function onFirstUse( self ) {
 
 		// check for link errors
-		if ( renderer.debug.checkShaderErrors ) {
+		// Safari may lose the GPU process between link and the first draw.
+		// The context event arrives later. Info logs can already be null.
+		if ( renderer.debug.checkShaderErrors && ! gl.isContextLost() ) {
 
-			const programLog = gl.getProgramInfoLog( program ).trim();
-			const vertexLog = gl.getShaderInfoLog( glVertexShader ).trim();
-			const fragmentLog = gl.getShaderInfoLog( glFragmentShader ).trim();
+			const programLog = ( gl.getProgramInfoLog( program ) ?? '' ).trim();
+			const vertexLog = ( gl.getShaderInfoLog( glVertexShader ) ?? '' ).trim();
+			const fragmentLog = ( gl.getShaderInfoLog( glFragmentShader ) ?? '' ).trim();
 
 			let runnable = true;
 			let haveDiagnostics = true;
@@ -28645,9 +28647,10 @@ class WebGLRenderer {
 				if ( pack.instanceColor ) attributes.remove( pack.instanceColor );
 				pack.source = src;
 				pack.colors = color;
-				pack.instanceMatrix = new InstancedBufferAttribute( new Float32Array( src.array.length ), 16 ).setUsage( DynamicDrawUsage );
-				pack.instanceColor = color ? new InstancedBufferAttribute( new Float32Array( color.array.length ), 3 ).setUsage( DynamicDrawUsage ) : null;
-				pack.ids = new Int32Array( src.count );
+				// An entirely visible batch uses its original attributes. Allocate
+				// compact draw buffers only after a partial view actually needs them.
+				pack.instanceMatrix = pack.instanceColor = null;
+				pack.ids = new Uint16Array( src.count );
 				pack.count = - 1;
 				pack.bounds = new Float64Array( src.count * 6 );
 				pack.limit = 0;
@@ -28691,6 +28694,17 @@ class WebGLRenderer {
 			}
 
 			if ( count === object.count ) { pack.count = - 1; return object; }
+			if ( count && ( ! pack.instanceMatrix || pack.instanceMatrix.count < count ) ) {
+
+				// Geometric growth avoids a GPU allocation on each camera step.
+				const capacity = Math.min( src.count, Math.max( 16, 2 ** Math.ceil( Math.log2( count ) ) ) );
+				if ( pack.instanceMatrix ) attributes.remove( pack.instanceMatrix );
+				if ( pack.instanceColor ) attributes.remove( pack.instanceColor );
+				pack.instanceMatrix = new InstancedBufferAttribute( new Float32Array( capacity * 16 ), 16 ).setUsage( DynamicDrawUsage );
+				pack.instanceColor = color ? new InstancedBufferAttribute( new Float32Array( capacity * 3 ), 3 ).setUsage( DynamicDrawUsage ) : null;
+				changed = true;
+
+			}
 			if ( changed || count !== pack.count ) {
 
 				pack.count = count;
@@ -28704,7 +28718,7 @@ class WebGLRenderer {
 
 				}
 				if ( count ) pack.instanceMatrix.needsUpdate = true;
-				if ( color ) pack.instanceColor.needsUpdate = true;
+				if ( count && color ) pack.instanceColor.needsUpdate = true;
 
 			}
 			if ( count ) {
