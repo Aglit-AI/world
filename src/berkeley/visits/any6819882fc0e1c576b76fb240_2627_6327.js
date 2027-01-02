@@ -1,6 +1,7 @@
 // North side of Parker. OSM ways, Google aerial and March 2025 Street View
 // 37.86288,-122.261712 looking 352°. Rear windows, heights and planting inferred.
 import {installed,replaceDefault} from '../outline.js';
+import {box as climbBox,createStore} from '../../climb/solids.js';
 
 const lots=[
  [819915006,[[2980,2806],[2998,2804],[2992,2769],[2974,2772]]],
@@ -40,7 +41,7 @@ export function apply(data,frame,key,i,j){
     (Math.abs(u-a)<.13||Math.abs(u-b)<.13||u>=a&&u<=b&&
      (Math.abs(v-t)<.13||f>0&&Math.abs(v-f)<.13)));
   }
-  function draw(build,{box,tri,quad,ground,glassSheet}){
+  function draw(build,{box,tri,quad,ground,glassSheet,parent,offset,visualOnly}){
    const y=build.base,wall=spanish?'#f6efe1':'#d7cd91',trim=spanish?'#914d33':'#fff3d5';
    const roof=spanish?'#59616b':'#786259',red='#ae5843',wood='#76503a';
    const p=(u,h,v)=>[X+c*u-s*v,y+h,Z-s*u-c*v];
@@ -145,10 +146,20 @@ export function apply(data,frame,key,i,j){
    }
    const landing=spanish?1.14:1.72,steps=spanish?6:7,width=spanish?1.86:2.38;
    const paving=spanish?'#bd6856':'#977264';
+   function tread(v,h,depth){
+    if(!offset||visualOnly||!parent?.userData)return;
+    const [x,top,z]=p(E,h,v);
+    const surface=climbBox(offset.x+x,offset.z+z,width/2,depth/2,angle,
+     offset.y+top-.16,offset.y+top,'roof');
+    surface.stair=true;
+    (parent.userData.climb??=createStore()).add(surface);
+   }
+   tread(-landing/2,F,landing);
    B(E,F/2-.25,-landing/2,width,F+.5,landing,paving);
    for(let j=0;j<steps;j++){
     const v=-landing-.29*(j+.5),g=grade(E,v),h=F+(g-F)*(j+1)/steps;
     B(E,(g+h)/2-.16,v,width,Math.max(.08,h-g+.32),.298,paving);
+    tread(v,h,.298);
     for(const sign of [-1,1]){
      const x=E+sign*(width/2-.055);
      B(x,h+.43,v,.044,.9,.044,wood);B(x,h+.88,v,.066,.062,.32,wood);
