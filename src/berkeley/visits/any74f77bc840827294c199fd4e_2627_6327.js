@@ -37,15 +37,24 @@ export function apply(data,frame,key,i,j){
   const host=replaceDefault(cell,h,{id:'ellsworth-durant/'+way,height:H+rise,draw,blockedAt})
   host.levels=2
   host.pitched=false
-  function draw(b,{box,quad,tri,ground}){
+  function draw(b,{box,quad,tri,glassSheet,ground}){
    const Y=b.base??ground(...ring[0]),top=(b.eave??Y+H+rise)-rise,A=top-Y
-   const wall=corner?'#c1ae98':mission?'#eee7d9':'#d8dacc',trim='#faf5e5',roof=corner?'#514e49':'#646365'
+   const wall=corner?'#c1ae98':mission?'#eee7d9':'#e6e8df',trim='#faf5e5',roof=corner?'#514e49':'#646365'
    function put(e,t,r,y,w,a,d,col){
     const [x,,z]=e.point(t,r,0)
     box(x,Y+y,z,w,a,d,e.angle,col)
    }
    const front=(...v)=>put(F,...v)
    const sill=corner?.72:1.25
+   // Partition the two stepped footprints at their reentrant corners.
+   const bays=corner?[[0,1,2,3],[0,3,4,5]]:mission?[[0,1,2,3]]:[[0,1,2,5],[2,3,4,5]]
+   for(const level of [sill,A*.54,A-.08]){
+    const face=(i,h)=>[ring[i][0],Y+h,ring[i][1]]
+    for(const ids of bays){
+     quad(...ids.map(i=>face(i,level)),level===sill?'#987858':'#b69f84',true)
+     quad(...ids.map(i=>face(i,level-.11)).reverse(),'#e2dbce',true)
+    }
+   }
    edges.forEach((e,k)=>{
     const L=e.L, slab=(l,r,y,u)=>{if(r>l&&u>y)put(e,(l+r)/2,.09,(u+y)/2,r-l,u-y,.18,wall)}
     const n=k?Math.max(1,Math.floor(L/3.2)):corner?7:3
@@ -61,14 +70,17 @@ export function apply(data,frame,key,i,j){
        front(door,-.42,sill+2.55,opening+.62,.18,1.1,trim)
        continue
       }
-      const w=Math.min((r-l)*.64,corner?1.67:1.26),a=t-w/2,d=t+w/2
+      const picture=mission&&!k&&!f&&j===0
+      if(mission&&!k&&!f&&j===1)continue
+      const right=picture?2*r:r,mid=(l+right)/2
+      const w=picture?right-l-.55:Math.min((r-l)*.64,corner?1.67:1.26),a=mid-w/2,d=mid+w/2
       const y=f?lo+.48:sill+.49,u=Math.min(hi-.22,y+(corner?2.13:1.47))
       if(w<.6||u<=y){slab(l,r,lo,hi);continue}
-      slab(l,a,lo,hi);slab(d,r,lo,hi);slab(a,d,lo,y);slab(a,d,u,hi)
-      put(e,t,.11,(u+y)/2,w,u-y,.04,'#43565b')
-      for(const x of [a,t,d])put(e,x,.025,(u+y)/2,.065,u-y,.1,trim)
-      for(const z of [y,(u+y)/2,u])put(e,t,0,z,w+.15,.075,.16,trim)
-      if(!k&&corner&&f)for(const x of [a-.25,d+.25])put(e,x,-.04,(u+y)/2,.46,u-y,.08,'#576658')
+      slab(l,a,lo,hi);slab(d,right,lo,hi);slab(a,d,lo,y);slab(a,d,u,hi)
+      glassSheet(e.point(a,.105,Y+y),e.point(d,.105,Y+y),u-y)
+      for(const x of (picture?[a,a+.58,d-.58,d]:[a,mid,d]))put(e,x,.025,(u+y)/2,.065,u-y,.1,trim)
+      for(const z of [y,picture?u-.27:(u+y)/2,u])put(e,mid,0,z,w+.15,.075,.16,trim)
+      if(!k&&corner&&f)for(const x of [a-.25,d+.25])put(e,x,-.04,(u+y)/2,.46,u-y,.08,'#60786e')
      }
     }
     put(e,L/2,0,A-.08,L+.14,.18,.36,trim)
