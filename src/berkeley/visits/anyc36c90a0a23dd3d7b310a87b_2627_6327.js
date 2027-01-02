@@ -33,10 +33,13 @@ export function apply(data,frame,key,i,j){
   const cuts=[ [0,.69,1],[0,1],[0,.49,1] ][n];
   const entries=[[.56,.845],[.54],[.105,.89]][n].map(t=>W*t);
   const pots=n?[]:[entries[1]-1.26,entries[1]+1.26];
+  // March leaf-off trees. Distances from the facade and crown spread inferred.
+  const tree=W*[.44,.29,.32][n],setback=2.44;
   function blockedAt(x,z){
    return edges.some(({x:a,z:b,l,dx,dz},k)=>{
     const u=(x-a)*dx+(z-b)*dz,d=(z-b)*dx-(x-a)*dz;
     if(k)return u>=-.08&&u<=l+.08&&Math.abs(d)<.14;
+    if(Math.hypot(u-tree,d-setback)<.22)return true;
     if(pots.some(v=>Math.abs(u-v)<.34&&Math.abs(d-.38)<.34))return true;
     const off=Math.min(...entries.map(v=>Math.abs(u-v)));
     return u>=0&&u<=l&&Math.abs(d)<.15&&off>.85||d>-.92&&d<.05&&Math.abs(off-.85)<.09;
@@ -51,6 +54,51 @@ export function apply(data,frame,key,i,j){
    };
    const {band:B,p}=face(edges[0]),ink='#292d2e',wall=['#eee9dc','#e5c7a5','#c96e5b'][n];
    const floor=u=>{const [x,,z]=p(u,0,.1);return ground(x,z)};
+   const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
+   const root=grade(tree,setback);
+   function limb(a,b,r0,r1){
+    const ring=([u,h,d],radius,k)=>p(u+radius*Math.cos(k*1.0472),root+h,d+radius*Math.sin(k*1.0472));
+    for(let k=0;k<6;k++){
+     const A=ring(a,r0,k),C=ring(b,r1,k+1),color=['#655349','#786252','#927969'][k%3];
+     tri(A,ring(b,r1,k),C,color);tri(A,C,ring(a,r0,k+1),color);
+    }
+   }
+   const fork=[tree+.08,1.65,setback];
+   limb([tree,-.18,setback],fork,.205,.146);
+   for(let i=0;i<6;i++){
+    const angle=i*2.4+n,dx=Math.cos(angle),dz=Math.sin(angle);
+    const node=(r,h)=>[tree+dx*r,h,setback+dz*r*.69];
+    limb(node(.41,-.025),node(.04,.34),.047,.097);
+    const mid=node(.52,2.75+i*.11),tip=node(1.2+i*.13,4.65+i*.32);
+    limb(fork,mid,.103,.073);limb(mid,tip,.074,.036);
+    for(let j=-1;j<=1;j++){
+     const end=[tip[0]+dx*.72+j*.63,tip[1]+1.1+.48*Math.cos(i+j),tip[2]+dz*.44+j*.35];
+     limb(tip,end,.037,.014);
+     for(const side of [-1,1])limb(end,[end[0]+side*.31,end[1]+.58,end[2]+dz*.24],.015,.004);
+    }
+   }
+   // Gravel service court behind the south bays. Keep the access strip clear.
+   if(n===2){
+    const back=edges[1].l;
+    for(let i=0;i<8;i++)for(let j=0;j<6;j++){
+     const u=.35+i*(W-.7)/8,d=-back-.34-j*1.27;
+     const point=(x,z)=>p(x,grade(x,z)+.035,z),v=u+(W-.7)/8;
+     const A=point(u,d),C=point(v,d-1.27),tone=(i+j)%3?'#b59d84':'#b8a289';
+     tri(A,point(v,d),C,tone);tri(A,C,point(u,d-1.27),tone);
+    }
+    for(let k=0;k<31;k++){
+     const u=k<15?.52:.5+(k-15)*.34,d=-back-(k<15?.6+k*.49:.53),h=grade(u,d);
+     for(let j=0;j<7;j++){
+      const a=j*2.4+k,x=u+.27*Math.cos(a),z=d+.29*Math.sin(a);
+      tri(p(u-.12,h-.03,d),p(x,h+.26+.24*Math.sin(a)**2,z),p(u+.13,h,d+.08),j%2?'#688044':'#455d32');
+     }
+    }
+   }
+   if(n===1){
+    // Abstract painted border at the left jamb. The small lettering is unreadable.
+    const h=floor(.1);
+    for(let j=0;j<26;j++)B(.105,h+.055+j*.105,.048,.19,.108,.04,['#853c30','#eac58b','#383444','#b98249'][j%4]);
+   }
    const corners=r.map(([x,z])=>[x,t-.32,z]);
    for(const k of [1,2])tri(corners[0],corners[k],corners[k+1],['#edece4','#bdbab2','#565d63'][n]);
    const ceiling=r.map(([x,z])=>[x,t-.49,z]);
