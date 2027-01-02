@@ -1,3 +1,5 @@
+import {inSurvey} from './surveyPlaces.js';
+import {clearSampleSite} from './samplePlacement.js';
 import {summits} from './summitSites.js';
 import {summitFigure} from './summitArt.js';
 import {registerCampusArt} from './publicArt.js';
@@ -11,9 +13,9 @@ import { samplesAt,sitesReady,sampleLocality } from '../materialDistribution.js'
 
 // Anchor cells to geographic coordinates so travelling from a different
 // projection does not reroll a find. Only retain nearby, unblocked sites.
-export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
+export function sampleSites(root,origin,{frame,roads,outer,blocked},ground,reviewed){
   const live=new Map();
-  let last='',installation,vent,region;
+  let retryAt=Infinity,last='',installation,vent,region;
   function unload(){
     if(installation){
       installation.obj.removeFromParent();
@@ -76,8 +78,9 @@ export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
   function follow(x,z,hidden){
     if(hidden){if(live.size||region)reset();last='';return}
     const ready=sitesReady();
-    const stamp=[ready,Math.floor(x/5),Math.floor(z/5),outer.revision,roads.generation,roads.waterVersion].join('/');
-    if(last===stamp)return;
+    const stamp=[ready,Math.floor(x/5),Math.floor(z/5),outer.revision,roads.generation,roads.waterVersion,roads.maskVersion,frame.reviewRevision].join('/');
+    if(last===stamp&&performance.now()<retryAt)return;
+    retryAt=Infinity;
     last=stamp;
     const keep=new Set();
     function site(key,id,u,v,placeName){
@@ -86,6 +89,14 @@ export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
       if(surface==='water'||surface==='road'||surface==='hard'||roads.fishingWater(u,v,true,true)==='ocean')return;
       const y=ground(u,v,true);
       if(!Number.isFinite(y)||Math.abs(ground(u+.4,v)-y)>.4||Math.abs(ground(u,v+.4)-y)>.4)return;
+      if(!placeName){
+        if(inSurvey(frame,u,v)||frame.reviewPaving?.(u,v)||reviewed.surface(u,v)!=null)return;
+        if(!roads.landingReady(u,v,outer.revision)){
+          retryAt=performance.now()+500;
+          return;
+        }
+        if(!clearSampleSite(roads,reviewed,u,v,y))return;
+      }
       keep.add(key);
       if(live.has(key)){
         const {model,post}=live.get(key);
