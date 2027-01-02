@@ -43,13 +43,13 @@ export function apply(data,frame,key,i,j){
     return s>-.1&&s<L+.1&&Math.abs((x-u)*b-(z-v)*a)<.16&&(n!==entry||Math.abs(s-L/2)>.64)
    })
   }
-  function draw(B,{box,tri,ground,parent}){
+  function draw(B,{box,tri,glassSheet,ground,parent}){
    if(plantStand&&parent&&trees.length){
     const rows=trees.map(([x,z,w,h],k)=>[x,ground(x,z),z,k+id%11,w,h])
     plantStand(parent,[['broadleaf/'+(tall?2:1),rows]])
    }
    const top=B.eave,trim='#ede3ce',dark='#484c49'
-   for(const [y,c] of [[top-.19,roof],[B.base+.01,'#998c7b']]){
+   for(const [y,c] of [[top-.19,roof],[B.base+.01,'#998c7b'],...(tall?[[B.base+3.1,'#ae9d84']]:[])]){
     const q=p.map(([x,z])=>[x,y,z])
     tri(q[2],q[1],q[0],c,true)
     tri(q[3],q[2],q[0],c,true)
@@ -61,29 +61,46 @@ export function apply(data,frame,key,i,j){
      box(x,y+h/2,z,w,h,t,yaw,c)
     }
     const sill=ground(...at(m,0)),low=Math.min(B.base,sill,ground(...at(0,0)),ground(...at(L,0)))-.25
-    if(n===entry){
-     const w=m-.64
-     for(const s of [w/2,L-w/2])put(s,0,low,w,top-low,.18,wall)
-     put(m,0,sill+2.18,1.28,top-sill-2.18,.18,wall)
-     for(const s of [m-.69,m+.69])put(s,.08,sill,.1,2.26,.19,trim)
-     put(m,.29,sill+2.25,1.78,.12,.84,dark)
-     for(let k=0;k<4;k++)put(m,.28+k*.49,ground(...at(m,.28+k*.49))-.055,1.38,.08,.485,'#b3aa99')
-    }else put(m,0,low,L+.04,top-low,.18,wall)
+    // Each bay has its own solid pier and spandrels. No continuous
+    // wall or decorative panel crosses the glazing or the doorway.
+    const count=!tall&&L>8?5:3
+    function solid(left,right,bottom,head){
+     if(right>left&&head>bottom)put((left+right)/2,0,bottom,right-left,head-bottom,.18,wall)
+    }
+    let end=-.02
+    for(let k=0;k<count;k++){
+     const s=L*(k+.5)/count,door=n===entry&&k===(count-1)/2
+     const half=door ? .64 : .565
+     solid(end,s-half,low,top)
+     end=s+half
+     let bottom=low
+     if(door){
+      bottom=sill+2.18
+      for(const j of [s-.69,s+.69])put(j,.08,sill,.1,2.26,.19,trim)
+      put(s,.29,sill+2.25,1.78,.12,.84,dark)
+      for(let i=0;i<4;i++)put(s,.28+i*.49,ground(...at(s,.28+i*.49))-.055,1.38,.08,.485,'#b3aa99')
+     }
+     for(let f=door?1:0;f<(tall?2:1);f++){
+      const y=B.base+f*3.1+(tall ? .91 : 1.78),r=tall ? 1.47 : .52
+      solid(s-half,s+half,bottom,y)
+      if(door){
+       solid(s-half,s-.565,y,y+r)
+       solid(s+.565,s+half,y,y+r)
+      }
+      for(const j of [s-.53,s+.53])put(j,0,y,.07,r,.16,trim)
+      for(const h of [y+.035,y+r-.035])put(s,0,h-.035,.99,.07,.16,trim)
+      const corner=u=>{const [x,z]=at(u,-.028);return [x,y+.07,z]}
+      glassSheet(corner(s-.495),corner(s+.495),r-.14)
+      put(s,.003,y+.07,.042,r-.14,.055,trim)
+      put(s,.064,y-.065,1.22,.065,.28,trim)
+      if(tall)put(s,.003,y+.87,.99,.04,.055,trim)
+      bottom=y+r
+     }
+     solid(s-half,s+half,bottom,top)
+    }
+    solid(end,L+.02,low,top)
     put(m,0,top-.08,L+.22,.09,.29,trim)
     put(m,.1,top-.31,L,.085,.1,dark)
-    const count=!tall&&L>8?5:3
-    for(let k=0;k<count;k++){
-     const s=L*(k+.5)/count
-     for(let f=0;f<(tall?2:1);f++){
-      if(!f&&n===entry&&k===(count-1)/2)continue
-      const y=B.base+f*3.1+(tall ? .91 : 1.78),r=tall ? 1.47 : .52
-      put(s,.1,y,1.13,r,.1,trim)
-      put(s,.16,y+.07,.98,r-.14,.04,'#536970')
-      put(s,.2,y,.05,r,.04,trim)
-      put(s,.16,y-.06,1.22,.07,.26,trim)
-      if(tall)put(s,.2,y+.87,1,.05,.04,trim)
-     }
-    }
     if(n!==3||id===826242990)return
     for(let k=0;k<L-1;k++){
      const s=k+.5,y=ground(...at(s,.48))
