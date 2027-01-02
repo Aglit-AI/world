@@ -41,51 +41,110 @@ export function apply(data,frame,key,i,j){
         return Math.hypot(m-p-t*dx,n-q-t*dz)<.14
       })
     }
-    function draw(B,{box,quad,signs}){
+    function draw(B,{box,quad,signs,glassSheet}){
       const H=B.eave-B.base,angle=-Math.atan2(S,C)
       const pt=(m,n,y)=>[x+C*m-S*n,B.base+y,z+S*m+C*n]
       const block=(m,n,y,w,l,r,col,turn=0)=>box(...pt(m,n,y),w,r,l,angle+turn,col)
       const wall=apt?'#e1d9c9':sage?'#909782':'#c4baa6'
-      const trim=apt||sage?'#f1ead8':'#473936',roof='#504f50',glass='#405061'
+      const trim=apt||sage?'#f1ead8':'#473936',roof='#504f50'
       const lip=apt?'#8c4936':sage?'#914e40':'#625349'
-      function pane(m,n,y,w,turn=0){
-        block(m,n,y,w+.14,.13,1.6,trim,turn)
-        block(m,n,y,w,.16,1.43,glass,turn)
-        block(m,n,y+.07,w,.18,.045,trim,turn)
-        if(w>1.1)block(m,n,y,.05,.19,1.45,trim,turn)
+      // Local wall coordinates run from jamb to jamb. Offset is outward.
+      function facade(p,q,r,s,high,rows,doorAt=null,out=1){
+        const length=Math.hypot(r-p,s-q)
+        if(length<.05)return
+        const dx=(r-p)/length,dz=(s-q)/length,turn=-Math.atan2(dz,dx)
+        const at=(t,y,d)=>pt(p+t*dx+d*dz*out,q+t*dz-d*dx*out,y)
+        function strip(a,b,bottom,top,d=0,depth=.2,col=wall){
+          if(b-a<.001||top-bottom<.001)return
+          box(...at((a+b)/2,(bottom+top)/2,d),b-a,top-bottom,depth,angle+turn,col)
+        }
+        for(const {bottom,top,y,windows,entry} of rows){
+          let cursor=0
+          const openings=windows.map(([t,w,bay=0])=>({t,w,bay}))
+          if(entry&&doorAt!=null)openings.push({t:doorAt,w:apt?1.7:1.52,door:true})
+          for(const opening of openings.sort((a,b)=>a.t-b.t)){
+            const {t,w,bay}=opening,a=t-w/2,b=t+w/2
+            if(a<cursor||b>length)continue
+            strip(cursor,a,bottom,top)
+            cursor=b
+            if(opening.door){
+              const count=apt?20:1
+              for(let k=0;k<count;k++){
+                const crown=2.2+(apt ? .85*Math.sqrt(1-((2*k+1)/count-1)**2):0)
+                strip(a+k*w/count,a+(k+1)*w/count,crown,top)
+                strip(a+k*w/count,a+(k+1)*w/count,crown,crown+.09,0,.26,trim)
+              }
+              continue
+            }
+            const half=Math.min(.79,(top-bottom)/2-.12)
+            const sill=y-half,head=y+half
+            strip(a,b,bottom,sill)
+            strip(a,b,head,top)
+            if(bay){
+              for(const edge of [a,b])strip(edge-.045,edge+.045,bottom,top,bay/2,bay+.06)
+              strip(a,b,bottom,sill,bay,.16)
+              strip(a,b,head,top,bay,.16)
+              for(const h of [bottom,top-.075])strip(a,b,h,h+.075,bay/2,bay)
+            }
+            for(const edge of [a,b])strip(edge-.048,edge+.048,sill,head,bay,.19,trim)
+            strip(a-.05,b+.05,sill,sill+.075,bay,.26,trim)
+            strip(a-.05,b+.05,head-.075,head,bay,.19,trim)
+            strip(a,b,y+.04,y+.085,bay,.09,trim)
+            if(!apt&&!sage&&w>1.9){
+              for(const bar of [a+w*.32,b-w*.32])strip(bar-.035,bar+.035,sill,head,bay,.09,trim)
+            }else if(w>1.18)strip(t-.026,t+.026,sill,head,bay,.09,trim)
+            glassSheet(at(a+.045,sill+.065,bay-.032),at(b-.045,sill+.065,bay-.032),head-sill-.13)
+          }
+          strip(cursor,length,bottom,top)
+        }
+        strip(0,length,high-.12,high,0,.32,lip)
       }
       const floors=apt?3:2
+      const frontBays=apt?[[.15,1.41,.32],[.47,1.46],[.78,1.72,.34]]:
+        sage?[[.09,.76,.32],[.22,.97,.32],[.37,.81,.32],[.76,.86],[.9,.81]]:
+        [[.156,2.03,.36],[.44,.84],[.64,.85],[.84,1.43,.29]]
       for(let k=0;k<ring.length;k++){
         const [p,q]=ring[k],[r,s]=ring[(k+1)%ring.length]
-        const L=Math.hypot(r-p,s-q)
-        if(L<.05)continue
-        const A=-Math.atan2(s-q,r-p),front=Math.max(Math.abs(q),Math.abs(s))<.7
+        const L=Math.hypot(r-p,s-q),front=Math.max(Math.abs(q),Math.abs(s))<.7
         const entry=apt?front:Math.abs((p+r)/2-(sage?0:W))<.65&&Math.min(q,s)<door&&Math.max(q,s)>door
-        const along=(t,y,w,l,h,col)=>block(p+(r-p)*t/L,q+(s-q)*t/L,y,w,l,h,col,A)
-        const center=entry?Math.abs((apt?p:q)-door):0
-        if(entry){
-          const gap=apt ? .85:.76
-          for(const [lo,hi] of [[0,center-gap],[center+gap,L]])
-            if(hi>lo)along((lo+hi)/2,H/2,(hi-lo),.18,H,wall)
-          for(let t=0;t<16;t++){
-            const top=2.2+(apt ? .85*Math.sqrt(1-((t-7.5)/8)**2):0)
-            along(center+gap*(t-7.5)/8,(H+top)/2,gap/8+.004,.18,H-top,wall)
-            along(center+gap*(t-7.5)/8,top+.06,gap/8,.25,.12,trim)
+        const center=entry?Math.abs((apt?p:q)-door):null
+        const rows=[]
+        for(let row=0;row<floors;row++){
+          const ground=row===floors-1,windows=[]
+          if(front){
+            for(const [f,w,bay] of frontBays){
+              if(apt&&ground&&f<.2||!apt&&!sage&&!ground&&(f===.64||f===.44))continue
+              windows.push([p<r?f*L:(1-f)*L,w,bay])
+            }
+          }else{
+            for(let t=1.6;t<L-1;t+=3.15){
+              if(ground&&entry&&Math.abs(t-center)<1.6)continue
+              windows.push([t,1.04])
+            }
           }
-        }else along(L/2,H/2,L+.05,.18,H,wall)
-        along(L/2,H-.12,L+.25,.4,.22,lip)
-        if(!front)for(let row=0;row<floors;row++)for(let t=1.6;t<L-1;t+=3.15){
-          if(row===floors-1&&entry&&Math.abs(t-center)<1.6)continue
-          pane(p+(r-p)*t/L,q+(s-q)*t/L,H-1.65-row*3.05,1.04,A)
+          rows.push({bottom:ground?0:H-(row+1)*3.05,top:H-row*3.05,
+            y:H-1.65-row*3.05,windows,entry:ground&&entry})
         }
+        facade(p,q,r,s,H,rows,center,p<r?1:-1)
       }
-      for(let row=0;row<floors;row++){
-        const y=H-1.65-row*3.05
-        for(const f of apt?[.14,.46,.78]:sage?[.09,.22,.37,.76,.9]:[.15,.29,.64,.84]){
-          if(apt&&row===2&&f<.2||!apt&&!sage&&row===0&&f===.64)continue
-          const bay=f<.4||f>.73
-          if(bay)block(f*W,-.22,y,Math.min(1.55,W*.15),.48,apt&&f<.2&&row===1?1.86:2.94,wall)
-          pane(f*W,bay?-.48:-.12,y,apt?1.32:sage ? .81:1.05)
+      // Clip floor spans to the actual stepped perimeter.
+      const cuts=[...new Set(ring.map(p=>p[1]))].sort((a,b)=>a-b)
+      for(let k=1;k<cuts.length;k++){
+        const a=cuts[k-1],b=cuts[k],edges=[]
+        for(let t=0;t<ring.length;t++){
+          const [m,n]=ring[t],[u,v]=ring[(t+1)%ring.length]
+          if((n>(a+b)/2)===(v>(a+b)/2))continue
+          const xAt=z=>m+(u-m)*(z-n)/(v-n)
+          edges.push([xAt(a),xAt(b)])
+        }
+        edges.sort((l,r)=>l[0]+l[1]-r[0]-r[1])
+        for(let t=1;t<edges.length;t+=2){
+          const [l,L]=edges[t-1],[r,R]=edges[t]
+          for(let level=0;level<floors;level++){
+            const y=level===0 ? .015:H-(floors-level)*3.05
+            quad(pt(l,a,y),pt(L,b,y),pt(R,b,y),pt(r,a,y),'#ad9376')
+            if(level)quad(pt(r,a,y-.09),pt(R,b,y-.09),pt(L,b,y-.09),pt(l,a,y-.09),'#e4dac8')
+          }
         }
       }
       function hip(m,n,w,l,y,rise){
@@ -93,12 +152,27 @@ export function apply(data,frame,key,i,j){
         const r=Math.max(0,(l-w)/2)
         for(const s of [-1,1]){
           const peak=[m,n+s*r,y+rise]
-          face([m-w/2,n+s*l/2,y],[m+w/2,n+s*l/2,y],peak,peak)
+          if(s<0&&rise>3){
+            // Split the front pitch at the dormer cheeks, leaving the attic open.
+            const e=n-l/2
+            for(const dir of [-1,1]){
+              const side=m+dir*1.55
+              face([side,e,y],[m+dir*w/2,e,y],peak,[side,e+w/2-1.55,y+rise*(1-3.1/w)])
+            }
+            const fill=(start,end)=>face([m-1.55,start,y+(start-e)*2*rise/w],[m+1.55,start,y+(start-e)*2*rise/w],
+              [m+1.55,end,y+(end-e)*2*rise/w],[m-1.55,end,y+(end-e)*2*rise/w])
+            fill(e,.4)
+            fill(e+1.59*w/(2*rise),e+w/2-1.55)
+            face([m-1.55,e+w/2-1.55,y+rise*(1-3.1/w)],[m+1.55,e+w/2-1.55,y+rise*(1-3.1/w)],peak,peak)
+          }else face([m-w/2,n+s*l/2,y],[m+w/2,n+s*l/2,y],peak,peak)
           face([m+s*w/2,n-l/2,y],[m+s*w/2,n+l/2,y],[m,n+r,y+rise],[m,n-r,y+rise])
         }
       }
       block(W/2,D/2,H-.06,W+.54,D+.65,.14,apt?'#bbb8ae':roof)
       if(apt){
+        // Broad bracketed eaves over the white apartment bays.
+        block(W/2,-.38,H-.12,W+.91,.95,.2,'#513c32')
+        for(let t=.22;t<W;t+=.51)block(t,-.43,H-.28,.1,.74,.18,'#694938')
         for(let t=0;t<3;t++)block(W/2,-.25+t*.17,H+.1*t,W+.7,.23,.14,lip)
         block(1.5,-.6,3.24,2.95,1.3,.18,'#493c37')
         for(const y of [3.55,6.6]){
@@ -112,10 +186,14 @@ export function apply(data,frame,key,i,j){
           signs.push({name:'2414 DANA',engraved:true,plaque,projection:.04,letterHeight:.19,
             front:{a,c,nx:S,nz:-C,l:2.3}})
         }
-        hip(W/2,D/2,W+1,D+1,H,3.15)
-        block(W/2,1.72,H+.78,3.1,2.5,1.65,wall)
-        hip(W/2,1.72,3.62,3.25,H+1.6,.64)
-        for(const f of [-.64,.64])pane(W/2+f,.43,H+.79,1.04)
+        block(W/2,-.51,H-.035,W+1,.14,.18,lip)
+        if(sage)block(W*.31,-.44,H-3.05,W*.62,.19,.11,lip)
+        hip(W/2,D/2,W+1,D+1,H,3.78)
+        const left=W/2-1.55,right=W/2+1.55
+        facade(left,.47,right,.47,H+1.6,[{bottom:H,top:H+1.6,y:H+.8,
+          windows:[[.91,1.04],[2.19,1.04]]}])
+        for(const m of [left,right])block(m,1.72,H+.8,.14,2.5,1.6,wall)
+        hip(W/2,1.72,3.62,3.25,H+1.6,.96)
         for(let t=.09;t<W;t+=.18)block(t,fence,.76,.17,.09,1.52+.03*Math.cos(t*8),t%1<.5?'#604b40':'#534037')
         const side=sage?-1:W+1
         block(side,door/2-1,.025,1.62,door+4,.05,'#b4afa4')
