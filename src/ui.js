@@ -818,10 +818,14 @@ function updateHud(dt) {
   // The actual switch still requires 120 m and a live climb.
   if(!launching&&!ascent&&upward&&G.player.ride?.space&&canSwitchToSpace(false,50)){
     const ride=G.player.ride;
-    const pending=import('./space/index.js').then(flight=>flight.departureModel()).catch(()=>null);
-    ascent={ride,pending};
+    const controller=new AbortController();
+    const pending=import('./space/index.js').then(flight=>{
+      if(!controller.signal.aborted)return flight.departureModel(controller.signal);
+    }).catch(()=>null);
+    ascent={ride,pending,controller};
   }
   if(ascent&&(G.player.ride!==ascent.ride||G.player.grounded||G.sys.space||G.player.state!=='glide'||!canSwitchToSpace(false,30))){
+    ascent.controller.abort();
     ascent.pending.then(model=>model?.discard());ascent=null;
   }
   if (!G.sys.space && (G.player.grounded || (G.player.state==='glide' &&
@@ -2522,8 +2526,12 @@ async function launchRocket(origin,destination) {
     let departure=null;
     if(!destination&&direct){
       const prepared=ascent?.ride===G.player.ride?ascent:null;
+      // Keep the preparation cancellable while launch waits on terrain.
+      const ready=await prepared?.pending;
+      if(prepared && prepared!==ascent)return; // cancellation owns disposal
       if(prepared)ascent=null;
-      departure=await prepared?.pending||await flight.departureModel();
+      if(!ready&&!canSwitchToSpace(!!origin))return;
+      departure=ready||await flight.departureModel();
     }
     if(departure&&!canSwitchToSpace()){departure.discard();climbArmed=true;return;}
     flight.launch(G,resumeGame,direct,destination,departure);

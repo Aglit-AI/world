@@ -1,3 +1,4 @@
+import {groundGrid} from './groundGrid.js';
 import {erebus,iceRidge} from '../worlds/earth/regions/antarctica/erebus.js';
 import {G} from '../core.js';
 import {finishGrades} from './finishGrades.js';
@@ -685,12 +686,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   // Keep unwrapped columns distinct at the date line. Rows are in [0,N).
   const tileKey=(i,j)=>i*N+j;
   const reach=1600,step=160,segments=320,stride=segments+1;
-  const geo=new T.PlaneGeometry(2*reach,2*reach,segments,segments);
-  geo.rotateX(-Math.PI/2);
-  // The ground and water shaders derive UVs from world positions. Positions
-  // stay at full precision for feet and roads, including at tile boundaries.
-  geo.deleteAttribute('uv');
-  if(compactGraphics)geo.setAttribute('normal',new T.BufferAttribute(new Int16Array(geo.attributes.position.count*3),3,true));
+  const geo=groundGrid(T,2*reach,2*reach,segments,segments,{uv:false,packed:compactGraphics});
   const {position:pos,normal}=geo.attributes;
   const ColorArray=compactGraphics?Uint16Array:Float32Array;
   const rgb=new T.BufferAttribute(new ColorArray(pos.count*3),3,compactGraphics);

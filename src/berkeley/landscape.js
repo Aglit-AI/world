@@ -1,3 +1,4 @@
+import {groundGrid} from './groundGrid.js';
 import {creekSculptures} from './creekSculptures.js';
 import {G} from '../core.js';
 import {creekLandscape,stoneParapets} from './creekLandscape.js';
@@ -405,7 +406,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
       if(surface[k]||lanes[k]>=0||belowFloor((i+.5)*850/res-510,(j+.5)*800/res-445))alpha[(j*res+i)*4+3]=0;
     }
   }
-  const geo=new T.PlaneGeometry(850,800,340,320);geo.rotateX(-Math.PI/2);geo.translate(-85,0,-45);
+  const geo=groundGrid(T,850,800,340,320);geo.translate(-85,0,-45);
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));
   if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}

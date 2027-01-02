@@ -510,14 +510,14 @@ export function skyLayers(){
   }
   // Loading the orbital relief can take us straight past the normal
   // transition altitude. Prepare while World still owns physics and draw.
-  async function prepare(G){
+  async function prepare(G,signal){
     const {renderer,scene:world,camera}=G.three;
     if(!renderer?.compileAsync||!world||!camera)return;
     const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
     const roots=G.sys.mount?.flightRoots?.()||[];
     if(!G.player.ride?.rocket&&G.player.model)roots.push(G.player.model);
     for(const actor of roots){
-      await nextFrame();
+      await nextFrame();if(signal?.aborted)return;
       if(actor.parent!==world)continue;
       // Match the lighting of the isolated foreground pass exactly.
       const hidden=[];
@@ -531,11 +531,11 @@ export function skyLayers(){
       }finally{for(const child of hidden)child.visible=true;}
       await ready;
     }
-    await nextFrame();
+    await nextFrame();if(signal?.aborted)return;
     await getLook()?.prepareCapture?.();
-    await nextFrame();
+    await nextFrame();if(signal?.aborted)return;
     await renderer.compileAsync(screen,lens);
-    await nextFrame();
+    await nextFrame();if(signal?.aborted)return;
     await renderer.compileAsync(groundPass,lens);
   }
   function dropTile(){
