@@ -193,7 +193,15 @@ export function apply(data,frame,key,i,j){
    if(spanish){
     for(let j=0;j<8;j++)bush(2.86+j*.62,-2.12,.56,1.48);
     for(let j=0;j<12;j++)bush(-2.87,1+j*.85,.42,1.92);
-   }else{bush(W-.45,-1,.59,1.5);bush(.65,-.65,.55,.72)}
+    // Border depths inferred from the Parker Street photo.
+    for(let j=0;j<7;j++)bush(3.08+j*.63,-2.94,.43+.06*(j%3),.48+.12*(j%4));
+    bush(W-.39,-3.52,.68,1.21);
+    bush(W-.72,-4.05,.48,.63);
+   }else{
+    bush(W-.45,-1,.59,1.5);bush(.65,-.65,.55,.72);
+    bush(W-.53,-1.94,.53,.91);bush(W-.56,-2.73,.39,.48);
+    for(let j=0;j<5;j++)bush(.42+j*.51,-1.19,.31,.38+.11*(j%3));
+   }
   }
   // Inferred small deciduous tree in the planting strip, east of the walk.
   if(spanish&&Array.isArray(cell.trees)){
