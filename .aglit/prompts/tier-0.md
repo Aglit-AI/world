@@ -1,0 +1,3 @@
+Build interior maps for the adjacent buildings in {{region}} with canonical IDs {{buildingIds}}.
+
+Work in the synced World Dev project. Read skills/world-district/SKILL.md, REGION.md and the shared and tier0 sections of ONE-SHOT.md there. Verify claims and exterior work before editing. Match floor plans and photos, including basements, underground parking, ramps and pedestrian connections. Preserve entrances and transparent glass. Label inferred geometry. Walk each accessible level from the street and back. Register changes and attach reference, before and revised Dev images to visual todos. Defer follow-ups while blocked or disconnected. Close your own resources.

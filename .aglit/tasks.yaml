@@ -1,0 +1,27 @@
+version: 1
+concurrency:
+  world-expansion:
+    team: {id: ucb-pilot-20261231, limit: 40}
+    employee: {id: buildings, limit: 5}
+
+templates:
+  tier-1:
+    name: "Reconstruct exteriors in {{region}}"
+    promptFile: prompts/tier-1.md
+    concurrency: world-expansion
+    employee: any
+    provider: codex
+    model: gpt-6.3-astra
+    reasoningEffort: low
+    notifications: true
+    requireReview: false
+  tier-0:
+    name: "Map interiors in {{region}}"
+    promptFile: prompts/tier-0.md
+    concurrency: world-expansion
+    employee: any
+    provider: codex
+    model: gpt-6.3-astra
+    reasoningEffort: low
+    notifications: true
+    requireReview: false
