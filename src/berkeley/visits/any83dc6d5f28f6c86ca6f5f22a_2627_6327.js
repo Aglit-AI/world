@@ -108,12 +108,31 @@ function westHouse(data,frame){
   }
   replaceDefault(cell,h,{id:'carleton/819915327',height:5.46,blockedAt,draw}).pitched=false
   // Listing shows a multi-stem tree on the west edge of the drive.
-  const tx=X-.89*c-1.4*s,tz=Z+.89*s-1.4*c
-  if(Array.isArray(cell.trees)&&![...data.cells.values()].some(o=>o.trees?.some(t=>Math.hypot(t[0]-tx,t[1]-tz)<3)))
-    cell.trees.push([tx,tz,'street',{kind:'tree_round_b',height:6.2}])
+  // Keep the inferred fork and layered crown together in the yard mesh.
   function draw(b,{box,glassSheet,quad,ground}){
     const Y=b.base??ground(X,Z),wall='#53575e',trim='#e6dfce',red='#703438'
     const p=(x,y,z)=>[X+x*c+z*s,Y+y,Z+z*c-x*s]
+    const base=ground(X-.72*c-1.4*s,Z+.72*s-1.4*c)-Y
+    const tree=(u,h,v)=>p(u-.72,base+h,v-1.4)
+    const limb=([x,y,z],[u,h,v],r,t)=>{
+      const ring=(a,b,d,w,i)=>tree(a+w*Math.cos(i*2*Math.PI/5),b,d+w*Math.sin(i*2*Math.PI/5))
+      for(let i=0;i<5;i++)quad(ring(x,y,z,r,i),ring(x,y,z,r,i+1),
+        ring(u,h,v,t,i+1),ring(u,h,v,t,i),i<2?'#654937':'#49382e',true)
+    }
+    const fork=[.04,.57,0]
+    limb([0,-.22,0],fork,.24,.15)
+    for(let i=0;i<5;i++){
+      const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a)
+      const elbow=[dx*.54,1.88+i*.13,dz*.46]
+      limb(fork,elbow,.095,.063)
+      for(const side of [-1,1]){
+        const x=dx*1.1-side*dz*.55,z=dz*.94+side*dx*.49
+        const y=2.25+.28*i+.18*side
+        limb(elbow,[x,y+.68,z],.061,.026)
+        shrub(tree,quad,x,z,y,1.95,1.03,i*3+side)
+      }
+      shrub(tree,quad,dx*.67,dz*.6,3.4+i*.18,2.04,1.22,i)
+    }
     const B=(x,y,z,w,t,d,col)=>box(...p(x,y,z),w,t,d,A,col)
     const grade=(x,z)=>{const [a,,f]=p(x,0,z);return ground(a,f)-Y}
     function panel(x,z,w,d,top=4.27){
