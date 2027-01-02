@@ -67,7 +67,11 @@ function valleyPlants(frame,rows,block,cell){
   for(const [east,south,kind,label] of valleyBeds){
     const x=cx+east,z=cz+south;
     if(Math.floor(x/cell)!==i||Math.floor(z/cell)!==j)continue;
-    if(rows.some(([a,b])=>(a-x)**2+(b-z)**2<16))continue;
+    // Keep surveyed and authored plants. Only displace anonymous filler
+    // in this bed, before the normal road, wall and water checks.
+    const near=([a,b])=>(a-x)**2+(b-z)**2<16;
+    if(out.some(row=>near(row)&&(row[2]==='mapped'||row[3]!=null)))continue;
+    for(let n=out.length-1;n>=0;n--)if(near(out[n]))out.splice(n,1);
     out.push([x,z,'garden',{kind,label}]);
   }
   return out;
