@@ -84,9 +84,9 @@ export function apply(data,frame,key,i,j){
     front.push([3.5,2.97,3.48,3,true],[7.23,3.24,1.26,1.83])
     for(const x of [1.2,4.5,7.3])front.push([x,.59,1.1,.95])
     skin(false,l,1,0,w,0,H,front)
-    for(const x of [1.68,5.32])block(x,l+.39,2.97,.16,.78,3,wall)
-    block(3.5,l+.39,2.76,3.8,.78,.21,trim)
-    skin(false,l+.79,1,1.6,5.4,2.97,5.97,[2.28,3.5,4.72].map(x=>[x,3.15,1,2.06]))
+    for(const x of [1.68,5.32])block(x,l+.58,2.97,.16,1.16,3,wall)
+    block(3.5,l+.58,2.76,3.8,1.16,.21,trim)
+    skin(false,l+1.16,1,1.6,5.4,2.97,5.97,[2.28,3.5,4.72].map(x=>[x,3.15,1,2.06]))
    }
    if(flat){
     block(m,l/2,H,w+.55,l+.64,.2,'#858587')
@@ -107,11 +107,29 @@ export function apply(data,frame,key,i,j){
     for(const x of [edge,w-edge])tri(p(x<m?0:w,l,H),p(x,l,H),p(x,l,head),wall,true)
     tri(p(edge,l,head),p(w-edge,l,head),p(m,l,peak),wall,true)
     for(const x of [-.44,w+.44]){
-     face(p(x,-.5,H-.29),p(x,l+.59,H-.29),p(m,l+.59,peak),p(m,-.5,peak),roof)
+     if(x>0)face(p(x,-.5,H-.29),p(x,l+.59,H-.29),p(m,l+.59,peak),p(m,-.5,peak),roof)
+     else{
+      // West dormer depths and spacing inferred from the street silhouette.
+      const a=.42,b=3.55,h=u=>H-.29+(peak-H+.29)*(u-x)/(m-x)
+      const panel=(u,v,i,j)=>face(p(u,i,h(u)),p(u,j,h(u)),p(v,j,h(v)),p(v,i,h(v)),roof)
+      let start=-.5
+      for(const z of [l-8.4,l-3.4]){
+       const i=z-1.12,j=z+1.12
+       panel(x,m,start,i)
+       panel(x,a,i,j)
+       panel(b,m,i,j)
+       skin(true,a,-1,i,j,h(a),8.67,[[z-.41,7.26,.74,1.19],[z+.41,7.26,.74,1.19]])
+       for(const v of [i,j])tri(p(a,v,h(a)),p(a,v,8.67),p(b,v,h(b)),wall,true)
+       face(p(a-.2,i-.15,8.61),p(a-.2,j+.15,8.61),p(b,j+.15,h(b)),p(b,i-.15,h(b)),roof)
+       block(a-.17,z,8.49,.14,2.55,.14,trim)
+       start=j
+      }
+      panel(x,m,start,l+.59)
+     }
      face(p(x,l+.6,H-.29),p(m,l+.6,peak),p(m,l+.6,peak-.24),p(x,l+.6,H-.53),trim)
      block(x,l/2,H-.51,.16,l+1,.22,trim)
     }
-    for(const y of [2.28,5.97])block(3.5,l+.43,y,4.13,1.14,.19,trim)
+    for(const y of [2.61,5.97])block(3.5,l+.61,y,4.13,1.54,.19,trim)
     for(let k=0;k<5;k++)block(door,l+1.55-k*.32,0,1.89,.34,.15*(k+1),wood)
     for(const x of [door-1,door+1]){
      block(x,l+.72,.42,.15,.15,2.26,trim)
