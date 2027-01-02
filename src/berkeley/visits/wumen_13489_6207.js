@@ -39,24 +39,18 @@ export function apply(data,frame,key,i,j){
     b.model||b.residence||b.edited||b.colonnade||b.steps||b.detailTier===1)))return
   const art=passages(world,local,podium.rim[0])
   if(!art)return
-  // The two stacked timber stages are mapped as zero-bottom solids.
-  // Preserve their rings, top heights and the independent lifted roof skins.
-  for(const [b,lift] of [[lower,12],[upper,20]]){
-    if(!b||b.lift>=lift)continue
-    Object.assign(b,handmade,{lift,anchor:art.door,colour:dark,shape:'flat',
-      pitched:false,campusArt:{wall(_, {x,z,u,v,l,base,wall,box,sign}){
-        if(l<5||wall-base<3)return
-        const yaw=-Math.atan2(v-z,u-x),n=Math.round(l/5),bay=l/n
-        const at=(f,y,w,h,d,o,t)=>box(x+(u-x)*f+sign*(v-z)/l*o,y,
-          z+(v-z)*f-sign*(u-x)/l*o,w,h,d,yaw,t)
-        at(.5,wall-.6,l,1,.5,.21,'#255753')
-        at(.5,wall-1.14,l,.13,.46,.22,gold)
-        for(let k=0;k<n;k++){
-          at(k/n,(base+wall)/2,.37,wall-base,.43,.25,red)
-          at((k+.5)/n,(base+wall)/2,bay*.75,wall-base-2.65,.16,.1,'#492822')
-          at(k/n,wall-.7,1.25,.45,.68,.48,'#24536c')
-        }
-      }}})
+  // The tile encodes each eave as several rectangular building parts.
+  // Replace only those on the north platform, leaving both wings intact.
+  const stages=new Set([lower,upper].filter(Boolean))
+  const skins=new Set(['20/23','23/28','25/31','31/32','32/37','37/45','30/40','0/30'])
+  for(const b of candidates){
+    if(!skins.has((b.lift||0)+'/'+b.height)||b.rim.length!==1)continue
+    if(!b.rim[0].every(([x,z])=>x-cx>=-49&&x-cx<=78&&z-cz>=364&&z-cz<=396))continue
+    if(b.protected||b.authored||b.campusArt||b.model||b.edited||b.profile||b.detailTier<=1)continue
+    stages.add(b)
+  }
+  for(const cell of data.cells.values()){
+    for(let k=cell.houses.length-1;k>=0;k--)if(stages.has(cell.houses[k]))cell.houses.splice(k,1)
   }
   Object.assign(podium,handmade,{name,anchor:art.door,campusArt:art,
     height:12,shape:'flat',pitched:false,unknown:false,colour:red,tile:stone})
@@ -181,6 +175,11 @@ function passages(world,local,ring){
     interior(b,{store,offset,solid}){
       floor=b.base
       if(!store)return
+      for(const [mid,w,d,h] of halls){
+        const [x,z]=world(mid,-13.6)
+        store.add(solid(x+offset.x,z+offset.z,w,d,angle,
+          offset.y+floor+12,offset.y+floor+h,'wall',{noGrip:true}))
+      }
       for(const p of contacts){
         const [x,z]=world(p.x,p.z)
         store.add(solid(x+offset.x,z+offset.z,p.w/2,p.d/2,angle,
@@ -194,6 +193,7 @@ function passages(world,local,ring){
         quad(point(x,z,-1),point(u,v,-1),point(u,v,12),point(x,z,12),red)
       }
       if(i!==first)return true
+      towers(world,b.base,box,quad)
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,b.base+(p.lo+p.hi)/2,z,p.w,p.hi-p.lo,p.d,angle,p.color)
@@ -204,4 +204,67 @@ function passages(world,local,ring){
       }
       return true
     }}
+}
+
+// North courtyard elevation. Half-spans in metres. The hall and two
+// corner pavilions share a platform but have separate double eaves.
+const halls=[[1,28,8,35],[-49,7,7,29],[52,7,7,29]]
+function towers(world,base,box,quad){
+  const block=(x,z,y,w,d,h,t)=>{
+    const [a,b]=world(x,z)
+    box(a,base+y,b,w,h,d,angle,t)
+  }
+  const jade='#196065',blue='#244261',tile='#d58721'
+  for(const [mid,w,d,h] of halls){
+    const main=w>10,e=main?21:18,n=main?9:3
+    const put=(x,z,y,a,b,c,t)=>block(mid+x,z-13.6,y,a,b,c,t)
+    put(0,0,(12+e)/2,w*2,d*2,e-12,dark)
+    put(0,0,e+3,w*2-1,d*2-1,6,jade)
+    for(const side of [-1,1]){
+      const bay=w*2/n
+      for(let k=0;k<=n;k++){
+        const x=k*bay-w
+        put(x,side*(d+.6),(12+e)/2,.68,.68,e-12,red)
+        put(x,side*(d+.6),12.45,.94,.94,.9,stone)
+        for(let j=0;j<3;j++)put(x,side*(d+1+j*.35),e-1.6+j*.38,1+j*.75,1,.38,j===1?gold:jade)
+        if(k===n)continue
+        const center=x+bay/2
+        put(center,side*(d+.1),e-4,bay-.9,.25,3.9,'#39201d')
+        for(let m=-3;m<=3;m++)put(center+m*(bay-.9)/6,side*(d+.26),e-4,.09,.12,4,gold)
+        for(const y of [e-6,e-4,e-2])put(center,side*(d+.26),y,bay-.8,.12,.12,gold)
+      }
+      for(const y of [e,e+5]){
+        put(0,side*(d+1),y-.54,2*w+4,1,.86,blue)
+        put(0,side*(d+1),y-.15,2*w+5,1,.15,gold)
+      }
+    }
+    // Shrinking rectangular courses form four curved hips. Lift the
+    // corners most at the drip edge and taper to a straight ridge.
+    for(const upper of [false,true]){
+      const y=upper?e+5:e,rise=upper?h-y:3.4
+      const a=w+(upper?3:4),b=d+(upper?3:4),run=upper?b:5
+      const point=(i,f,t)=>{
+        const x=[-1,f,1,-f][i],z=[-f,-1,f,1][i]
+        const [X,Z]=world(mid+x*(a-t*run),-13.6+z*(b-t*run))
+        return [X,base+y+rise*(.45*t+.55*t*t)+1.55*Math.pow(f,8)*(1-t)**2,Z]
+      }
+      for(let i=0;i<4;i++){
+        const count=i%2&&main?64:24
+        for(let j=0;j<count;j++){
+          const f=2*j/count-1,g=f+2/count
+          const p=point(i,f,0),q=point(i,g,0)
+          quad(p,q,[q[0],q[1]-.46,q[2]],[p[0],p[1]-.46,p[2]],gold)
+          for(let k=0;k<6;k++){
+            const t=k/6,u=(k+1)/6
+            quad(point(i,f,t),point(i,f,u),point(i,g,u),point(i,g,t),
+              j===0||j===count-1?gold:j%2?tile:'#e19a32')
+          }
+        }
+      }
+    }
+    put(0,0,h+.2,2*(w-d)+1,.65,.65,gold)
+    for(const x of main?[d-w,w-d]:[0])put(x,0,h+.75,.54,.54,1.4,gold)
+  }
+  for(let x=-59;x<=60;x+=2)block(x,-26,12.65,.34,.34,1.3,stone)
+  for(const y of [12.35,13])block(.5,-26,y,120,.24,.2,stone)
 }
