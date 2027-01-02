@@ -40,34 +40,72 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {ground,tri}=kit,y=b.base,t=b.eave,I='#f3ebd8',K='#493d36',V='#52656b',S='#a99578',wall=house?'#82452e':'#eee9dd';
+   const {ground,tri,glassSheet}=kit,y=b.base,t=b.eave,I='#f3ebd8',K='#493d36',S='#a99578',wall=house?'#82452e':'#eee9dd';
    const faces=sides.map(({x,z,u,v})=>surface(x,z,u,v,kit));
    const {p,band:B}=faces[0];
    const grade=(s,d)=>{const [x,,z]=p(s,0,d);return ground(x,z)};
+   // Slabs follow the surveyed corners, with an underside visible from below.
+   const slab=Y=>{
+    const top=r.map(([x,z])=>[x,Y,z]),bottom=top.map(([x,h,z])=>[x,h-.13,z]);
+    for(const [a,b,c] of [[0,1,2],[0,2,3]]){
+     tri(top[a],top[b],top[c],'#a28c73');
+     tri(bottom[c],bottom[b],bottom[a],'#e8dfd0');
+    }
+   };
+   for(const rise of house?[.54,3.39]:[0,2.81,5.76,8.7])slab(y+rise);
+   slab(t-.05);
    sides.forEach(({l},k)=>{
-    const F=faces[k].band;
-    function panel(a,c,low){
-     F((a+c)/2,(low+t)/2,0,c-a,t-low,.2,wall);
-     if(house)for(let z=Math.max(y,low)+.15;z<t;z+=.19)
-      F((a+c)/2,z,-.11,c-a,.026,.035,'#593727');
+    const {band:F,p:point}=faces[k],cuts=[];
+    function panel(a,c,low,high){
+     if(c-a<.001||high-low<.001)return;
+     F((a+c)/2,(low+high)/2,0,c-a,high-low,.2,wall);
+     if(house)for(let z=y+.15;z<high-.015;z+=.19)
+      if(z>low+.015)F((a+c)/2,z,-.11,c-a,.026,.035,'#593727');
     }
-    if(k)panel(0,l,y-1);
-    else{
-     panel(0,C-G,y-1);panel(C+G,W,y-1);panel(C-G,C+G,y+(house?2.9:2.55));
+    function pane(x,low,high,w,d=0){
+     const a=x-w/2,c=x+w/2,H=high-low,Y=(low+high)/2,trim=house?I:K;
+     cuts.push([a,c,low,high]);
+     for(const edge of [a,c])F(edge,Y,d-.045,.082,H+.08,.16,trim);
+     for(const h of [low,high])F(x,h,d-.06,w+.1,.085,.18,trim);
+     glassSheet(point(a,low,d+.025),point(c,low,d+.025),H);
+     F(x,Y,d-.012,w,.054,.05,trim);
+     if(house||w>1.5)F(x,Y,d-.02,.045,H,.05,trim);
+     // Narrow gathered curtains at the sides of the shingle house windows.
+     if(house)for(const edge of [a+.095,c-.095])F(edge,Y,.23,.17,H,.045,'#ded6c6');
+    }
+    if(!k){
+     cuts.push([C-G,C+G,y-1,y+(house?2.9:2.55)]);
      for(const a of [C-G,C+G])F(a,y+1.22,.55,.15,3.3,1.16,house?I:S);
+     if(house){
+      pane(1.38,y+1.1,y+2.9,1.6,-.68);
+      for(const x of [.39,2.37])F(x,y+2,-.35,.38,1.8,.7,wall);
+      F(1.38,y+.54,-.35,2.36,1.12,.7,wall);
+      F(1.38,y+3.08,-.35,2.36,.36,.7,wall);
+     }
     }
-    F(l/2,t-.06,-.08,l+.14,.16,.32,house?I:'#97816d');
     const n=Math.max(2,Math.round(l/(house?3.7:3.3)));
     for(const frac of k?Array.from({length:n},(_,m)=>(m+.5)/n):house?[.32,.68]:[.14,.51,.95]){
      for(let level=house&&k?0:1;level<=(house?1:3);level++){
-      const x=l*frac,Y=y+(house?1.95+level*3:1.38+level*2.94),w=house?1.29:frac===.51?2.02:1.32,H=house?1.66:2.75;
-      F(x,Y,-.14,w,H,.12,house?I:K);
-      F(x,Y,-.21,w-.19,H-.24,.05,V);
-      F(x,Y,-.25,w,.075,.045,house?I:K);
-      F(x,Y,-.25,.055,H,.045,house?I:K);
-      F(x,Y-H/2,-.21,w+.1,.09,.22,house?I:K);
+      const x=l*frac,Y=y+(house?1.95+level*3:1.38+level*2.94);
+      if(!house&&!k&&frac===.51&&level===1){
+       cuts.push([C-.825,C+.825,y+2.81,y+5.16]);
+       continue;
+      }
+      const half=house ? .79:1.27;
+      pane(x,Y-half,Y+half,house?1.17:frac===.51?1.91:1.21);
      }
     }
+    const heights=[...new Set([y-1,t,...cuts.flatMap(a=>a.slice(2))])].sort((a,b)=>a-b);
+    cuts.sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<heights.length;i++){
+     const lo=heights[i-1],hi=heights[i];
+     let start=0;
+     for(const [a,c,low,high] of cuts)if(low<hi&&high>lo){
+      panel(start,a,lo,hi);start=c;
+     }
+     panel(start,l,lo,hi);
+    }
+    F(l/2,t-.06,-.08,l+.14,.16,.32,house?I:'#97816d');
    });
    function bush(x,d,size){
     const Y=grade(x,d);
@@ -86,16 +124,15 @@ export function apply(data,frame,key,i,j){
     B(W/2,t+.61,.48,1.82,.47,.95,K);B(W/2,t+.88,.48,2.06,.12,1.17,'#b37551');
     B(W/2,t-.12,0,W+.9,.22,.96,I);
     B(W/2,y+3.42,-.54,W+.1,.23,1.32,I);
-    B(1.38,y+1.59,-.36,2.35,3.23,.72,wall);
-    B(1.38,y+2,-.75,1.72,1.9,.12,I);B(1.38,y+2,-.83,1.5,1.66,.05,V);
-    B(1.38,y+2,-.87,.06,1.72,.06,I);
     for(const x of [C-G,C,C+G])B(x,y+1.9,-1,.15,2.9,.15,I);
     // Door leaves swing inward against the outer jambs. Both paths remain open.
     B(C,y+2.78,.88,G*2,.24,.19,I);
     for(const sign of [-1,1]){
      const x=C+sign*1.28;
-     B(x,y+1.63,1.42,.09,2.17,1.08,'#3c4842');
-     B(x-sign*.06,y+2.12,1.42,.05,.82,.77,V);
+     B(x,y+1.13,1.42,.09,1.16,1.08,'#3c4842');
+     B(x,y+2.62,1.42,.09,.18,1.08,'#3c4842');
+     for(const d of [.9575,1.8825])B(x,y+2.12,d,.09,.82,.155,'#3c4842');
+     glassSheet(p(x,y+1.71,1.035),p(x,y+1.71,1.805),.82);
      for(let i=-1;i<=1;i++)B(x-sign*.1,y+2.12,1.42+i*.22,.04,.83,.034,K);
     }
     for(const x of [C-1.38,C,C+1.38])B(x,y+1.63,.88,.15,2.2,.2,I);
@@ -115,8 +152,11 @@ export function apply(data,frame,key,i,j){
     const tower=W*.746;
     B(tower,y+6.98,-.95,3.05,14,2.16,'#e7dfce');
     B(tower-.98,y+7.25,-1.96,.42,14.54,.57,I);
-    B(C,y+3.94,-.34,1.65,2.35,.33,K);
-    B(C-.35,y+4,-.52,.22,1.52,.05,V);
+    // Closed landing door with a narrow glazed light as seen from Parker.
+    for(const [a,c] of [[-.825,-.46],[-.24,.825]])B(C+(a+c)/2,y+3.985,0,c-a,2.35,.14,K);
+    B(C-.35,y+3.025,0,.22,.43,.14,K);
+    B(C-.35,y+4.96,0,.22,.4,.14,K);
+    glassSheet(p(C-.46,y+3.24,.02),p(C-.24,y+3.24,.02),1.52);
     B(C-1.3,y+2.67,-1.01,9.2,.28,2.1,S);
     for(const x of [C-G-.55,C+G+.28])B(x,y+1.18,-.52,.82,2.8,1.14,S);
     for(let m=0;m<32;m++)B(C-5.79+m*.29,y+3.21,-2,.102,.81,.12,I);
