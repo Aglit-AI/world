@@ -41,10 +41,10 @@ function build({cell,h,p},west){
       return Math.abs(d)<.14
     })
   }
-  function draw(B,{box,tri,ground,T}){
+  function draw(B,{box,tri,glassSheet,ground,T}){
     const base=B.base,top=B.eave-(west?1.05:2.08)
     const wall=west?'#efece0':'#ba9b81',trim=west?'#fcf8ee':'#564336'
-    const roof=west?'#a8553d':'#55575a',glass=west?'#66818b':'#485456'
+    const roof=west?'#a8553d':'#55575a'
     const ring=p.map(([x,z])=>new T.Vector2(x,z))
     for(const f of T.ShapeUtils.triangulateShape(ring,[])){
       for(const y of [base-.04,top-.04])tri(...f.map(i=>[p[i][0],y,p[i][1]]),'#80776a',true)
@@ -56,25 +56,36 @@ function build({cell,h,p},west){
       }
       const m=L/2,low=Math.min(base,ground(...at(0,0)),ground(...at(L,0)))-.28
       const panel=(l,r,y,H)=>put((l+r)/2,0,y,r-l,H,.18,wall)
+      const cuts=[]
       if(n===entry){
-        panel(0,door-.61,low,top-low);panel(door+.61,L,low,top-low)
-        panel(door-.61,door+.61,low,base-low);panel(door-.61,door+.61,base+2.25,top-base-2.25)
+        cuts.push([door-.61,door+.61,base,base+2.25])
         for(const t of [-1,1])put(door+t*.57,-.13,base,.1,2.27,.48,trim)
         put(door,-.18,base+2.2,1.24,.12,.57,trim)
         put(door,-.16,base-.07,1.24,.08,.6,'#a89c88')
         for(let j=0;j<2;j++){
           const s=door+(j?1:-1)*.47
-          put(s,-.78,base,.07,2.15,1.02,'#674535')
-          put(s,-.84,base+1.23,.08,.62,.57,glass)
+          // Fixed open leaves. Keep their original clear passage.
+          const wood='#674535'
+          put(s,-.78,base,.07,1.23,1.02,wood)
+          put(s,-.78,base+1.85,.07,.30,1.02,wood)
+          for(const d of [-1.2075,-.4125])put(s,d,base+1.23,.07,.62,.165,wood)
+          pane(s,-1.125,s,-.495,base+1.23,.62)
         }
-      }else panel(0,L,low,top-low)
+      }
       put(m,0,top-.13,L+.12,.15,.33,trim)
-      const windowBay=(s,y,w,H,count)=>{
-        put(s,.105,y,w,H,.09,trim)
-        put(s,.16,y+.07,w-.14,H-.14,.04,glass)
-        for(let j=1;j<count;j++)put(s+w*(j/count-.5),.2,y,.038,H,.045,trim)
-        put(s,.2,y+H*.65,w,.04,.04,trim)
-        put(s,.16,y-.06,w+.15,.08,.27,trim)
+      function pane(s,d,u,e,y,H){
+        const [x,z]=at(s,d),[X,Z]=at(u,e)
+        glassSheet([x,y,z],[X,y,Z],H)
+      }
+      function windowBay(s,y,w,H,count){
+        const l=s-w/2,r=s+w/2,f=.065
+        cuts.push([l,r,y,y+H])
+        for(const x of [l+f/2,r-f/2])put(x,0,y,f,H,.16,trim)
+        for(const h of [y,y+H-f])put(s,0,h,w-2*f,f,.16,trim)
+        pane(l+f,-.025,r-f,-.025,y+f,H-2*f)
+        for(let j=1;j<count;j++)put(l+w*j/count,.005,y+f,.038,H-2*f,.088,trim)
+        if(count!==8)put(s,.006,y+H*.65,w-2*f,.036,.09,trim)
+        put(s,.056,y-.06,w+.12,.065,.28,trim)
       }
       function gable(mid,width,depth,y,rise,over,color){
         const v=(s,d,h)=>{const [x,z]=at(s,d);return [x,y+h,z]}
@@ -95,9 +106,8 @@ function build({cell,h,p},west){
         gable(m,L,west?8.25:8.68,top, B.eave-top,.24,roof)
         if(west){
           for(const s of [m-1.92,m+1.92])windowBay(s,base+2.65,1.62,1.42,2)
-          put(m,.16,base+4.83,L-.26,1.53,.42,wall)
           windowBay(m,base+5.04,L-.45,1.18,8)
-          put(m,.35,base+6.27,L-.25,.11,.48,'#53645c')
+          put(m,.12,base+6.27,L-.25,.11,.48,'#53645c')
         }else{
           for(const s of [door-1.52,door+1.58])windowBay(s,base+.76,1.1,1.43,3)
           windowBay(L*.84,base+1.13,.64,.91,2)
@@ -116,6 +126,19 @@ function build({cell,h,p},west){
           if(n!==entry||Math.abs(s-door)>1.4)windowBay(s,base+.93,1.11,1.29,2)
           windowBay(s,base+3.92,1.18,1.29,2)
         }
+      }
+      // Slice each facade at the jambs, filling only the solid intervals.
+      const ends=[...new Set([0,L,...cuts.flatMap(([a,b])=>[a,b])])].sort((a,b)=>a-b)
+      cuts.sort((a,b)=>a[2]-b[2])
+      for(let i=1;i<ends.length;i++){
+        const l=ends[i-1],r=ends[i]
+        let y=low
+        for(const [a,b,sill,head] of cuts){
+          if(a>=r||b<=l)continue
+          if(sill>y)panel(l,r,y,sill-y)
+          y=Math.max(y,head)
+        }
+        if(top>y)panel(l,r,y,top-y)
       }
       if(n===(west?0:7))gable(m,L,west?3.4:3.65,top,west?.92:1.12,.14,roof)
       if(!west&&n===2)put(L*.68,-1.3,top-.2,.65,2.29,.82,'#865849')
