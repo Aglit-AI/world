@@ -5,6 +5,7 @@ import {materialCredits} from './materialSources.js';
 export function mapCredits(){
   return `<p><b>${msg('map.sources','Map data')}</b>
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>) ·
+      <a href="https://doi.org/10.6084/m9.figshare.31569370.v2" target="_blank" rel="noopener">Hanyu Yin · BMAT v2</a> (adapted, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
       <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) ·
       <a href="https://doi.org/10.2905/85005901-3A49-48DD-9D19-6261354F56FE" target="_blank" rel="noopener">© European Commission JRC · Pesaresi &amp; Politis · GHS-BUILT-H R2023A (2018 → 400 m)</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">MLIT PLATEAU</a> (modified) · <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
       <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·

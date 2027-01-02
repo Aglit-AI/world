@@ -1,3 +1,4 @@
+import {facadeLook} from '../../../berkeley/bmat.js';
 import {stockForm,roofChoice,mappedFront} from '../regions/stockForms.js';
 import * as T from 'three';
 import {mixedRoof,campusAt,districtLook,finishFor,inferredFinish,roofTone,shadeTone} from './buildingRegions.js';
@@ -1462,7 +1463,8 @@ export function palette(b,style,seed=b.seed,coords){
   const look=b.styleInfo?.stockAcademic?b.styleInfo:basePalette(b,style,seed);
   if(b.size<10&&b.height>=9)return smallFinish(b,look);
   if(b.raisedContext)return raisedFinish(b,look,seed,coords)||look;
-  return academicFinish(b,look,seed,coords)||blockFinish(b,look,seed,coords);
+  const finish=academicFinish(b,look,seed,coords)||blockFinish(b,look,seed,coords);
+  return preserved(b)?finish:facadeLook(b,finish,seed);
 }
 function basePalette(b,style,seed){
   const localStock=b.kp&&kpFinish(b,seed);

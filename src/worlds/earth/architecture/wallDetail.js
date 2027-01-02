@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {facadeHint} from '../../../berkeley/bmat.js';
 
 // Values share district's one-byte surface attribute. Measured cladding
 // takes priority over the architectural family assigned by the generator.
@@ -9,6 +10,8 @@ export function wallFinish(b,style,survey){
   if(/concrete|cement|precast|panel|metal/i.test(tag))return 7;
   if(/stone|granite|sandstone|masonry/i.test(tag))return 3;
   if(tag)return 5;
+  const predicted=facadeHint(b)?.finish;
+  if(predicted&&!style&&!b.colour&&!survey)return predicted;
   if(style?.type==='classical'||b.design==='limestone'||b.design==='masonry')return 3;
   if(style?.type==='victorian'||b.design==='brick')return 6;
   if(b.design==='timber')return 8;

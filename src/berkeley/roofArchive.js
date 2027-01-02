@@ -1,5 +1,6 @@
 // Derived roof paint only. No imagery, plans or polygon coordinates in
 // the packs. Resolve the source key with tools/building-sources.mjs.
+import {requestFacades,matchFacades} from './bmat.js';
 import {roofTiles} from './roofTiles.js';
 import {acceptsRoofPhoto} from '../worlds/earth/architecture/roofs/roofPatch.js';
 // On-disk codes are stable. Append sources and never renumber them.
@@ -55,7 +56,20 @@ async function load(i,j){
   if(!res.ok)throw Error('Missing roof pack');
   return readPaint(await res.arrayBuffer(),i,j);
 }
+// Share the street tile's existing bounded paint wait. Start both in
+// parallel. A slow or missing facade pack cannot stall a roof survey.
 export function requestPaint(i,j){
+  const walls=requestFacades(i,j),roof=requestRoof(i,j);
+  if(!walls)return roof;
+  if(!roof)return walls.then(facades=>facades&&{facades});
+  const pair={};
+  walls.then(value=>{pair.facades=value});
+  return roof.then(value=>{
+    pair.tones=value;
+    return value||pair.facades?pair:walls.then(facades=>facades&&{facades});
+  });
+}
+function requestRoof(i,j){
   const key=i*16384+j;
   if(!roofTiles.has(key))return;
   let task=cache.get(key);
@@ -74,6 +88,8 @@ function eligible(h){
     !h.nearTile&&!h.roofWarm&&!h.roofHeight&&!h.roofMaterial;
 }
 export async function attachPaint(cells,tones,x0,z0,span,coords,yieldIfNeeded){
+  if(tones?.facades)matchFacades(cells,tones.facades,x0,z0,span);
+  if(tones?.facades||tones?.tones)tones=tones.tones;
   if(!tones)return;
   let work=0;
   for(const part of cells.values())for(const h of part.houses){
