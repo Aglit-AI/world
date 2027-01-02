@@ -35,7 +35,7 @@ export function apply(data,frame,key,i,j){
   const pots=n?[]:[entries[1]-1.26,entries[1]+1.26];
   function blockedAt(x,z){
    return edges.some(({x:a,z:b,l,dx,dz},k)=>{
-    const u=(x-a)*dx+(z-b)*dz,d=(x-a)*dz-(z-b)*dx;
+    const u=(x-a)*dx+(z-b)*dz,d=(z-b)*dx-(x-a)*dz;
     if(k)return u>=-.08&&u<=l+.08&&Math.abs(d)<.14;
     if(pots.some(v=>Math.abs(u-v)<.34&&Math.abs(d-.38)<.34))return true;
     const off=Math.min(...entries.map(v=>Math.abs(u-v)));
@@ -43,12 +43,22 @@ export function apply(data,frame,key,i,j){
    });
   }
   function draw(b,kit){
-   const {tri,ground}=kit,t=b.eave,y=b.base;
-   const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
+   const {tri,ground,glassSheet}=kit,t=b.eave,y=b.base;
+   const face=({x,z,dx,dz})=>{
+    // The front edge runs south. Positive surface depth points into the shop.
+    const s=surface(x,z,dx,dz,kit);
+    return {p:(u,h,d)=>s.p(u,h,-d),band:(u,h,d,...args)=>s.band(u,h,-d,...args)};
+   };
    const {band:B,p}=face(edges[0]),ink='#292d2e',wall=['#eee9dc','#e5c7a5','#c96e5b'][n];
    const floor=u=>{const [x,,z]=p(u,0,.1);return ground(x,z)};
    const corners=r.map(([x,z])=>[x,t-.32,z]);
    for(const k of [1,2])tri(corners[0],corners[k],corners[k+1],['#edece4','#bdbab2','#565d63'][n]);
+   const ceiling=r.map(([x,z])=>[x,t-.49,z]);
+   const slab=r.map(([x,z])=>[x,ground(x,z)+.018,z]);
+   for(const k of [1,2]){
+    tri(ceiling[0],ceiling[k+1],ceiling[k],'#e7ded0');
+    tri(slab[0],slab[k],slab[k+1],'#988674');
+   }
    edges.forEach((edge,k)=>{
     const {band:F}=face(edge),l=edge.l;
     if(k)F(l/2,(t+y-1)/2,.09,l,t-y+1,.18,'#b8a997');
@@ -71,7 +81,7 @@ export function apply(data,frame,key,i,j){
      if(r<=l)continue;
      const w=r-l,v=(r+l)/2,N=Math.ceil(w/1.56);
      B(v,f+.08,-.12,w,.98,.22,frame);
-     B(v,f+1.67,-.17,w,2.22,.05,'#394f54');
+     glassSheet(p(l,f+.57,-.13),p(r,f+.57,-.13),top-f-.57);
      for(let j=0;j<=N;j++)B(l+j*w/N,f+1.67,-.08,.065,2.22,.12,frame);
      for(const h of [.57,2.16,2.73])B(v,f+h,-.06,w,.075,.13,frame);
      if(n===1)for(let j=0;j<N;j++){
@@ -87,8 +97,8 @@ export function apply(data,frame,key,i,j){
     B(u,f+2.55,-.46,1.7,.46,.92,frame);
     B(u,f-.055,-.45,1.7,.09,.92,'#999185');
     if(!n&&k){
-     for(let j=0;j<8;j++)B(m,t-.44-j*.072,.06+j*.088,c-a,.1,.12,'#9f4031');
-     B(m,t-1.33,.42,c-a,.76,.68,'#e3dfd6');
+     for(let j=0;j<8;j++)B(m,t-.82-j*.089,.06+j*.088,c-a,.1,.12,'#9f4031');
+     B(m,t-1.99,.42,c-a,1.02,.68,'#e3dfd6');
      B(m,top+.2,.38,c-a,.36,.75,ink);
     }else if(!n){
      for(let j=0;j<3;j++)B(m,top+.22+j*.15,.15,c-a,.063,.36,frame);
@@ -103,14 +113,14 @@ export function apply(data,frame,key,i,j){
      '&':'4431221101202434040312',H:'0004 0242 4044',W:'0014223440',
      I:'0040 2024 0444',N:'04004440',C:'401001130444',U:'000314344340',
      Q:'341403011030414334 2244'};
-    const word=n?'L&L HAWAIIAN BARBECUE':'ZEBRA',step=n?W*.036:W*.049;
-    const center=n?W*.55:W*.845,cy=n?t-1.92:t-1.33,depth=n?.065:.79;
-    const point=(i,x,y)=>p(center+(i-(word.length-1)/2+(x-2)*.18)*step,cy+(2-y)*.125,depth);
+    const word=n?'L&L HAWAIIAN BARBECUE':'ZEBRA',step=n?W*.038:W*.049;
+    const center=n?W*.55:W*.845,cy=n?t-1.92:t-1.99,depth=n?.065:.79;
+    const point=(i,x,y)=>p(center+(i-(word.length-1)/2+(x-2)*.18)*step,cy+(2-y)*(n?.13:.16),depth);
     [...word].forEach((letter,i)=>{
      if(!glyph[letter])return;
      for(const line of glyph[letter].split(' '))for(let j=2;j<line.length;j+=2){
       const [x,y,a,c]=line.slice(j-2,j+2).split('').map(Number);
-      const scale=.32/Math.hypot(a-x,c-y),dx=(c-y)*scale,dy=(x-a)*scale;
+      const scale=(n?.49:.41)/Math.hypot(a-x,c-y),dx=(c-y)*scale,dy=(x-a)*scale;
       const A=point(i,x+dx,y+dy),D=point(i,x-dx,y-dy),C=point(i,a-dx,c-dy),T=point(i,a+dx,c+dy);
       const paint=n?'#bf2630':ink;
       tri(A,D,C,paint);tri(A,C,T,paint);
