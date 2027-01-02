@@ -51,10 +51,36 @@ export function apply(data,frame,key,i,j){
    const base=B.base,top=base+height,paint=park?"#e1dcd0":"#e8e4d4",trim=park?"#faf3db":"#47595b",roof=park?"#817c73":"#944e40";
    const p=(u,y,v)=>{const [a,b]=at(u,v);return [a,y,b]};
    const block=(u,y,v,W,H,D,col,angle=0)=>box(...p(u,y,v),W,H,D,yaw+angle,col);
-   const slab=(a,b,e,f,y,hue)=>block((a+e)/2,y,(b+f)/2,e-a,.14,f-b,hue);
-   slab(0,0,w,d,base-.07,"#94765a");
-   slab(0,0,w,d,top-.08,paint);
-   if(!park)for(const y of [base-.07,top-.08])slab(4.5,-1,w,d+1.2,y,paint);
+   // Follow the surveyed steps in the plan without coplanar overlapping panels.
+   const cross=([a,b],[e,f],[u,v])=>(e-a)*(v-b)-(f-b)*(u-a);
+   const boundary=ring.slice();
+   if(boundary.reduce((sum,A,k)=>sum+cross([0,0],A,ring[(k+1)%ring.length]),0)<0)boundary.reverse();
+   const faces=[];
+   while(boundary.length>2){
+    const n=boundary.length;
+    const k=boundary.findIndex((B,i)=>{
+     const A=boundary[(i+n-1)%n],C=boundary[(i+1)%n];
+     return cross(A,B,C)>1e-7&&!boundary.some(P=>P!==A&&P!==B&&P!==C&&
+      cross(A,B,P)>=0&&cross(B,C,P)>=0&&cross(C,A,P)>=0);
+    });
+    if(k<0)break;
+    faces.push([boundary[(k+n-1)%n],boundary[k],boundary[(k+1)%n]]);
+    boundary.splice(k,1);
+   }
+   function deck(y,hue){
+    const pt=([u,v],h)=>p(u,h,v);
+    for(const [A,B,C] of faces){
+     tri(pt(A,y),pt(C,y),pt(B,y),hue);
+     tri(pt(A,y-.14),pt(B,y-.14),pt(C,y-.14),paint);
+    }
+    ring.forEach((A,i)=>{
+     const B=ring[(i+1)%ring.length];
+     quad(pt(A,y),pt(B,y),pt(B,y-.14),pt(A,y-.14),hue);
+    });
+   }
+   deck(base,"#94765a");
+   if(park)deck(base+3.4,"#94765a");
+   deck(top,paint);
    for(const {a,b,l,dx,dz,west,south,door} of walls){
     const point=(t,y,r=0)=>p(a+t*dx+r*dz,y,b+t*dz-r*dx);
     function strip(t,y,W,H,D,col,r=0){
