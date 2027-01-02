@@ -33,9 +33,11 @@ export function apply(data,frame,key,i,j){
   const end=tall?W:W*.75,notch=tall?0:W*.13
   const plan=tall?[[0,face],[W,face],[W,-D],[0,-D]]:
    [[notch,0],[end,0],[end,-3],[W,-3],[W,-D*.42],[end,-D*.42],[end,-D],[0,-D],[0,-D*.27],[notch,-D*.27]]
+  const piers=tall?[]:[door+1.48,end-.25]
   function blockedAt(A,B){
    const u=(A-x)*s+(B-z)*c,v=(A-x)*c-(B-z)*s
    if(Math.abs(Math.abs(u-door)-gap)<.12&&v<=face&&v>=face-1)return true
+   if(Math.abs(v-2.65)<.23&&piers.some(mid=>Math.abs(u-mid)<.18))return true
    return plan.some(([l,r],k)=>{
     const [e,g]=plan[(k+1)%plan.length]
     if(!k&&Math.abs(u-door)<gap)return false
@@ -139,7 +141,9 @@ export function apply(data,frame,key,i,j){
        kit.tri(c,b,a,cedar)
       }
      }
-     course(side,floor,top,cream,holes)
+     // Narrow recessed lights between bays. Sill heights estimated from Telegraph.
+     for(const u of [W/3,2*W/3])holes.push([u-.26,u+.26,floor+1,floor+2.16])
+     course(side,floor,top,cream,holes.sort((a,b)=>a[0]-b[0]))
     }
    }
    for(const q of [-1,1]){
@@ -183,8 +187,14 @@ export function apply(data,frame,key,i,j){
      for(const [l,r] of H<y+2.7?[[notch,door-gap],[door+gap,end]]:[[notch,end]])
       B((l+r)/2,H,.012,r-l,.012,.02,'#c3987d')
     }
-    B(W*.55,y+3.18,1,W*.88,.23,2.55,'#c2ad8e')
-    for(let k=0;k<10;k++)B(end+.27*k,y+3.3,1,.09,.13,2.5,cream)
+    // Canopy projection and pier spacing inferred from the walk and planting beds.
+    B(W*.55,y+3.18,1.48,W*.88,.27,3.5,'#c2ad8e')
+    B(W*.55,y+3.18,3.23,W*.88,.16,.08,'#907558')
+    for(let k=0;k<10;k++)B(end+.27*k,y+3.33,1.48,.09,.13,3.5,cream)
+    for(const u of piers){
+     const h=grade(u,2.65)
+     B(u,(h+y+3.05)/2,2.65,.36,y+3.05-h,.46,brick)
+    }
     for(let k=0;k<5;k++)B(W*.26+k*1.55,t+.42,-D*.69,1.22,.84,1.65,'#aaa69b')
     for(const [l,r,v] of [[notch,door-1.3,2.85],[door+1.3,end,1.6]]){
      for(let u=l+.24;u<r;u+=.46){
