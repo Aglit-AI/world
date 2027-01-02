@@ -124,6 +124,24 @@ export function apply(data,frame,key,i,j){
     B(W/2,t+.61,.48,1.82,.47,.95,K);B(W/2,t+.88,.48,2.06,.12,1.17,'#b37551');
     B(W/2,t-.12,0,W+.9,.22,.96,I);
     B(W/2,y+3.42,-.54,W+.1,.23,1.32,I);
+    for(const x of [.1,W-.1])B(x,y+5,-.15,.18,3.14,.15,I);
+    for(const x of [C-G,C,C+G]){
+     B(x,y+3.22,-1,.27,.17,.29,I);
+     B(x,y+.78,-1,.24,.47,.26,I);
+    }
+    // Shallow projecting roof over the west bay, as in the March street photo.
+    for(let j=0;j<6;j++)B(1.4,y+3.57+j*.062,-.99+j*.165,2.95-j*.13,.09,.24,'#b27651');
+    B(1.4,y+3.49,-1.12,3.08,.14,.14,I);
+    B(W/2,t+.6,-.02,1.48,.32,.055,'#44322b');
+    for(const x of [W/2-.8,W/2+.8])B(x,t+.58,-.04,.12,.47,.12,I);
+    for(let row=0;row<15;row++){
+     const Y=y+3.64+row*.19;
+     for(let j=0;j<19;j++){
+      const x=.24+(j+.5*(row%2))*(W-.5)/19;
+      if(Y>y+4.05&&Y<y+5.84&&Math.min(Math.abs(x-W*.32),Math.abs(x-W*.68))<.81)continue;
+      B(x,Y,-.123,.018,.157,.025,'#633823');
+     }
+    }
     for(const x of [C-G,C,C+G])B(x,y+1.9,-1,.15,2.9,.15,I);
     // Door leaves swing inward against the outer jambs. Both paths remain open.
     B(C,y+2.78,.88,G*2,.24,.19,I);
@@ -161,11 +179,25 @@ export function apply(data,frame,key,i,j){
     for(const x of [C-G-.55,C+G+.28])B(x,y+1.18,-.52,.82,2.8,1.14,S);
     for(let m=0;m<32;m++)B(C-5.79+m*.29,y+3.21,-2,.102,.81,.12,I);
     for(const H of [2.95,3.27,3.64])B(C-1.3,y+H,-2,9.24,.12,.19,S);
+    // Return stair against the stone plinth. Set the last riser from local grade.
+    const run=(C-6.08)/16,base=grade(.18,-1.05),rise=(y+2.81-base)/16;
     for(let m=0;m<16;m++){
-     const x=C-5.94-m*.246,Y=y+2.74-m*.18;
-     B(x,Y,-1.03,.27,.15,1.88,'#ada393');
-     B(x,Y+.5,-1.95,.038,1,.038,K);
-     B(x,Y+1,-1.95,.29,.068,.07,K);
+     const x=C-5.9-(m+.5)*run,Y=y+2.81-m*rise;
+     B(x,Y-.07,-1.03,run+.02,.14,1.88,'#ada393');
+     B(x,Y-rise/2,-1.03,run*.97,rise+.025,1.7,'#8b8071');
+     for(const d of [-1.94,-.18]){
+      B(x,Y+.44,d,.038,.98,.038,K);
+      for(let j=0;j<4;j++)B(x-run*(j-1.5)/4,Y+.93-rise*(j-1.5)/4,d,run*.29,.073,.065,K);
+     }
+    }
+    for(let row=0;row<6;row++){
+     const lo=grade(1,-.45)-.08,H=(y+2.53-lo)/6;
+     for(let j=0;j<5;j++)B(.57+j*1.03,lo+(row+.5)*H,-.26,1.02,H-.012,.44,
+      ['#b59b7d','#ad9274','#c1ad8e'][(j+row*2)%3]);
+    }
+    for(const x of [C-3.55,C+3.24]){
+     const top=grade(x,-2.5)+.84;
+     for(let j=0;j<9;j++)B(x+.14*(j-4),top+.065*Math.sin(j*4),-2.61+.1*Math.cos(j),.105,.105,.11,j%2?'#a54432':'#d6814b');
     }
     for(let m=0;m<9;m++){
      const d=-.24-m*.42;
