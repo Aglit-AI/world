@@ -25,34 +25,59 @@ export function apply(data,frame,key,i,j){
    return s>-.1&&s<L+.1&&Math.abs((x-u)*b-(z-v)*a)<.13&&(n!==5||Math.abs(s-door)>1.1)
   })
  }
- function draw(B,{box,tri,ground}){
+ function draw(B,{box,tri,ground,glassSheet,T}){
   const base=ground(...f.at(door,0)),H=10.1,wood="#49332e",trim="#302524"
   function put(e,s,d,y,w,t,l,c){
    const [x,z]=e.at(s,d)
    box(x,base+y+t/2,z,w,t,l,Math.atan2(-e.b,e.a),c)
   }
+  // Clip every slab to the concave ring so the court remains open to the sky.
+  const faces=T.ShapeUtils.triangulateShape(pts.map(([x,z])=>new T.Vector2(x,z)),[])
+  for(const y of [0,3.16,6.32,H]){
+   const point=(i,h)=>[pts[i][0],base+h,pts[i][1]]
+   for(const [a,b,c] of faces){
+    tri(point(a,y),point(c,y),point(b,y),"#936b4c")
+    tri(point(a,y-.14),point(b,y-.14),point(c,y-.14),"#d8c8af")
+   }
+  }
   edges.forEach((e,n)=>{
    const {L,at}=e,p=(...args)=>put(e,...args)
    const low=Math.min(-.5,ground(...at(0,0))-base-.35,ground(...at(L,0))-base-.35)
-   const wall=(a,b,bottom)=>{
-    p((a+b)/2,0,bottom,b-a+.035,H-bottom,.21,wood)
-    if(b-a>3)for(let k=bottom+.3;k<H;k+=.34)p((a+b)/2,.11,k,b-a,.028,.04,"#372928")
+   const wall=(a,b,bottom,top)=>{
+    if(b<=a||top<=bottom)return
+    p((a+b)/2,0,bottom,b-a,top-bottom,.21,wood)
+    for(let k=Math.ceil(bottom/.34)*.34;k+.028<top;k+=.34)
+     p((a+b)/2,.11,k,b-a,.028,.04,"#372928")
    }
-   if(n===5){wall(0,door-1.1,low);wall(door+1.1,L,low);wall(door-1.1,door+1.1,2.62)}
-   else wall(0,L,low)
-   p(L/2,0,H-.19,L+.16,.21,.72,trim)
    const count=Math.floor(L/3.45)
-   for(let k=0;k<count;k++)for(let level=0;level<3;level++){
-    const s=L*(k+.5)/count,y=1.01+3.16*level
-    if(n===5&&!level&&Math.abs(s-door)<2.38)continue
-    p(s,.15,y-.1,2.13,1.74,.12,trim)
-    for(const dx of [-.49,.49]){
-     p(s+dx,.23,y,.83,1.5,.055,(level+k)%3?"#415056":"#697576")
-     p(s+dx,.27,y+.7,.85,.065,.04,trim)
-     p(s+dx,.27,y,.045,1.5,.04,trim)
+   for(let level=0;level<3;level++){
+    const bottom=level?level*3.16:low,top=level===2?H:(level+1)*3.16
+    const y=1.01+3.16*level,openings=[]
+    if(n===5&&!level)openings.push({a:door-1.1,b:door+1.1,entry:true})
+    for(let k=0;k<count;k++){
+     const s=L*(k+.5)/count
+     if(n===5&&!level&&Math.abs(s-door)<2.38)continue
+     openings.push({a:s-.94,b:s+.94})
     }
-    p(s,.21,y-.14,2.23,.09,.33,"#755a46")
+    let left=0
+    for(const {a,b,entry} of openings.sort((u,v)=>u.a-v.a)){
+     wall(left,a,bottom,top)
+     left=b
+     if(entry){wall(a,b,2.62,top);continue}
+     const s=(a+b)/2,w=b-a
+     wall(a,b,bottom,y)
+     wall(a,b,y+1.5,top)
+     const sill=t=>{const [x,z]=at(t,-.035);return [x,base+y,z]}
+     glassSheet(sill(a),sill(b),1.5)
+     for(const t of [a,b])p(t,.025,y,.09,1.5,.24,trim)
+     for(const t of [y,y+1.5])p(s,.025,t-.045,w+.1,.09,.24,trim)
+     for(const dx of [-.47,0,.47])p(s+dx,.005,y,dx?.035:.078,1.5,.095,trim)
+     p(s,.01,y+.7,w,.05,.1,trim)
+     p(s,.09,y-.14,w+.3,.1,.36,"#755a46")
+    }
+    wall(left,L,bottom,top)
    }
+   p(L/2,0,H-.19,L+.16,.21,.72,trim)
   })
   const front=(s,d,...args)=>put(f,s,d,...args)
   for(const side of [-1,1]){
@@ -109,7 +134,18 @@ export function apply(data,frame,key,i,j){
    }
    for(let k=0;k<13;k++){
     const a=k*2.4,r=hgt*.16*(1-k/16),w=hgt*(.24+.05*Math.cos(k))
-    front(s+r*Math.cos(a),d+r*Math.sin(a),root-base+hgt*(.47+k*.026),w,w*.78,w,["#435a33","#536d40","#72864a"][k%3])
+    // Overlapping tapered clusters leave the March branch structure visible.
+    const [x,z]=f.at(s+r*Math.cos(a),d+r*Math.sin(a))
+    const y=root+hgt*(.56+k*.026),radius=w*(hgt<9?.33:.51)
+    const leaf=(j,v,scale)=>{
+     const angle=a+j*Math.PI/3
+     return [x+Math.cos(angle)*radius*scale,y+v*radius,z+Math.sin(angle)*radius*scale]
+    }
+    for(let j=0;j<6;j++){
+     const u=leaf(j,.08*Math.sin(j*4),1),v=leaf(j+1,.08*Math.sin((j+1)%6*4),1)
+     tri(u,v,leaf(0,-.88,0),["#374f32","#455c34","#344b30"][k%3])
+     tri(v,u,leaf(0,1.16,0),["#59743b","#678644","#79904a"][k%3])
+    }
    }
   }
  }
