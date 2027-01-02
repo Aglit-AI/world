@@ -516,7 +516,7 @@ async function build(coordinates){
   const balance=slacklineSurface(district.slacklines,origin,frame);
   const bumps=pedestrianBumps();
   const campusCast=students(ground,origin,district.slacklines,root,tower,roads.autos,frame,district);
-  const samples=sampleSites(root,origin,district,ground);
+  const samples=sampleSites(root,origin,district,ground,reviewed);
   let flock,birdImport,birdRetry=0;
   function clearFlock(){flock?.clear();flock=null}
   // Ambient flight west of the Gilman picnic lawn. No invented catalog
