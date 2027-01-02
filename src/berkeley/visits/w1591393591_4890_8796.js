@@ -19,6 +19,11 @@ export function apply(data,frame,key,i,j){
        preserved(b)||b.model||b.profile||b.part||b.campusArt||b.lift)continue;
     const rim=b.rim[0].map(p=>local(...p));
     if(!rect(0,0,8,4.46).every(([x,z])=>rim.some(([a,c])=>Math.hypot(a-x,c-z)<1)))continue;
+    // The point label and the room title are displayed on opposite sides
+    // of the threshold. Keep the spelling consistent at this house only.
+    for(const row of data.names||[]){
+      if(row[0]==='Casa del Guardian'&&Math.hypot(row[1]-X,row[2]-Z)<12)row[0]=name;
+    }
     const [u,v]=world(0,1.93);
     const door={id:id+'-entry',x:u,z:v,width:3.06,length:3.06,normal:-bearing,thresholdDepth:.1,primary:true};
     const blocks=[],hit=[],footprints=[],glazingLines=[];
