@@ -168,7 +168,8 @@ function artistBriefs(){
     return out({artistChat:r.artistChat,site:r.site,build:r.build,walkEvidence:r.walkEvidence,message:render(lore,r)});
   }
   const [header,...claims]=raw.trim().split(/\r?\n/).map(line=>JSON.parse(line));
-  const {project,owners,teamGroup,employeeGroup}=header;
+  const {project,owners,teamGroup,employeeGroup,blockersOnly=true}=header;
+  if(typeof blockersOnly!=='boolean')throw Error('blockersOnly must be boolean');
   if(![project,teamGroup,employeeGroup].every(id)||!Array.isArray(owners)||!owners.length||
      owners.length>128||!owners.every(id)||new Set(owners).size!==owners.length||!claims.length)
     throw Error('Invalid queue header or empty claims');
@@ -188,7 +189,10 @@ function artistBriefs(){
       throw Error('Invalid tier or conflicting pass for '+site);
     // Keep one queue identity per site across passes.
     const routing='Follow-up tasks inherit teamConcurrencyId='+teamGroup+' and employeeConcurrencyId='+employeeGroup+'.';
-    const message=render(shared+'\n\n'+tiers[tier]+'\n'+routing,r);
+    const policy=blockersOnly
+      ? 'blockersOnly=true. Decide routine questions per SKILL.md. If genuinely blocked, save and pause once without polling.'
+      : 'blockersOnly=false. Ask for clarification when needed. Respect all permission boundaries.';
+    const message=render(policy+'\n'+shared+'\n\n'+tiers[tier]+'\n'+routing,r);
     if(!text(name)||name.length>100||!text(output)||output.length>512||
       !output.split('/').every(part=>id(part)&&!part.endsWith('.'))||
       (owner!==undefined&&!owners.includes(owner))||r.message!==undefined||r.artistChat)
