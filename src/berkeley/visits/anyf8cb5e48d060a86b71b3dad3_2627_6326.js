@@ -94,14 +94,24 @@ export function apply(data,frame,key,i,j){
    }
    part(m,r+.1,7.97,.76,.08,.24,'#55473e')
   }
-  gable(-20.8,-16.55,-12.8,-5.7,1.1)
+  // Low transverse roof on the west wing, with a continuous street eave.
+  part(-18.675,-9.25,7.48,4.85,7.72,.14,tea)
+  for(const v of [-13.11,-5.39]){
+   const A=point(-21.1,v,7.6),B=point(-16.25,v,7.6)
+   const C=point(-16.25,-9.25,8.58),D=point(-21.1,-9.25,8.58)
+   tri(A,B,C,roof,true)
+   tri(A,C,D,roof,true)
+  }
+  for(const u of [-20.8,-16.55])
+   tri(point(u,-12.8,7.6),point(u,-5.7,7.6),point(u,-9.25,8.58),cream,true)
   gable(-16.55,-6.9,-13,-4.2,2.05)
   gable(-6.9,0,-13,0,1.7)
   part(-7.42,-3.83,0,.89,.68,8.67,'#995f47')
   part(-7.42,-3.83,8.67,1.06,.84,.17,'#ad7960')
+  const landing=grade(-1.43,2.79)
   for(let n=0;n<9;n++){
-   const v=.16+n*.31,y=grade(-1.43,v),top=y+(1-y)*(9-n)/9
-   part(-1.43,v,y-.12,1.63,.32,top-y+.13,'#bcb5a4')
+   const v=.16+n*.31,y=grade(-1.43,v),top=1+(landing-1)*n/9,foot=Math.min(y,top)-.23
+   part(-1.43,v,foot,1.63,.32,top-foot+.015,'#bcb5a4')
    for(const u of [-2.23,-.63]){
     if(n%2===0)part(u,v,top,.05,.05,.87,tea)
     part(u,v,top+.84,.075,.34,.07,tea)
@@ -112,11 +122,15 @@ export function apply(data,frame,key,i,j){
   for(let n=0;n<15;n++){
    const u=-19.9+n*1.11,v=u<-16.55?-4.6:u<-7?-2.9:1.18
    const y=grade(u,v)
-   part(u,v,y-.07,1.13,1.22,.12,n%2?'#70844a':'#788c50')
+   // Subdivide the lawn along the cross-slope to avoid raised edges.
+   for(let j=-2;j<=2;j++){
+    const x=u+j*.222
+    part(x,v,grade(x,v)-.32,.224,1.18,.332,'#758348')
+   }
    for(let k=0;k<5;k++){
     const bush=new T.Mesh(leaf,greens[(n+k)%3])
-    bush.position.set(...point(u+.31*Math.sin(k*2.4),v+.25*Math.cos(k*2.4),y+.26+.085*k))
-    bush.scale.set(.46,.35+.11*Math.cos(n),.42)
+    bush.position.set(...point(u+.31*Math.sin(k*2.4),v+.25*Math.cos(k*2.4),y+.2+.085*k+.09*Math.sin(n*1.7)))
+    bush.scale.set(.51,.42+.15*Math.cos(n),.47)
     parent.add(bush)
    }
   }
