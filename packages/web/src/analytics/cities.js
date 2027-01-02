@@ -13,8 +13,8 @@ function save(k,on){
   try{if(on)localStorage.setItem(k,'yes');else localStorage.removeItem(k)}catch{}
 }
 let opted=allowed(key), current='', status='';
-// Only page views and faults use the browser tag. The World property
-// receives a game city through a dedicated same-origin request.
+// Both permissions use one GA tag. City-only players keep the private relay.
+const browserCities=[];
 const physical={};
 export function reportingStatus(){
   if(!opted&&!sharingErrors()&&!sharingVisits())return '';
@@ -92,11 +92,13 @@ function closeChannel(channel){
   channel.ready=channel.loaded=false;
 }
 function resetFrame(){
+  browserCities.length=0;
   closeChannel(physical);
   forgetCookies();updateStatus('');
   if(needsPage()||faults.length)send();
 }
 function unavailable(channel){
+  browserCities.length=0;
   closeChannel(channel);
   updateStatus('Google Analytics could not load. Gameplay is unaffected.');
 }
@@ -122,7 +124,7 @@ function send(){
   sendChannel(physical);
 }
 function sendChannel(channel){
-  const pending=needsPage()||(faults.length&&sharingErrors());
+  const pending=needsPage()||browserCities.length||(faults.length&&sharingErrors());
   if(!pending)return;
   if(!channel.frame){
     const frame=channel.frame=document.createElement('iframe');
@@ -137,6 +139,10 @@ function sendChannel(channel){
     if(needsPage()){
       target.postMessage({worldReportsV2:{page:true}},location.origin);
       pageSent=true;
+    }
+    if(browserCities.length){
+      const cities=browserCities.splice(0);
+      if(sharingVisits()&&allowed(key))target.postMessage({worldReportsV2:{cities}},location.origin);
     }
     if(faults.length&&sharingErrors())target.postMessage({worldReportsV2:{faults:[...faults]}},location.origin);
     if(channel.loaded)faults.length=0;
@@ -199,6 +205,13 @@ export function chooseTeleport(parts){
 function schedule(parts,kind='visit'){
   if(!reviewed||!allowed(key)||sequence>=256||!parts?.gameLocation)return false;
   const {city,country,regionId}=parts.gameLocation;
+  if(sharingVisits()&&window.top===window){
+    // Never retry through a second identity if a browser blocks the tag.
+    sequence++;
+    browserCities.push({kind,city});
+    send();
+    return true;
+  }
   const now=Date.now();
   session??={id:crypto.getRandomValues(new Uint32Array(1))[0],start:Math.floor(now/1000),failures:0};
   countVisible();

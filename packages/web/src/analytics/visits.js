@@ -61,6 +61,15 @@ addEventListener('message',e=>{
     start();
     tag('event','page_view',{send_to:id,page_location:site+'/',page_title:'World',page_referrer:''});
   }
+  if(Array.isArray(reports?.cities)&&enabled('world.shareGameCities.v2')&&enabled('world.sharePageViews.v1')){
+    for(const row of reports.cities.slice(0,256)){
+      if(!row||typeof row.city!=='string'||!/^[\p{L}\p{M} .’'()-]{1,64}$/u.test(row.city))continue;
+      if(row.kind!=='visit'&&row.kind!=='teleport')continue;
+      start();
+      tag('event',row.kind==='teleport'?'game_teleport_select':'game_city_visit',
+        {send_to:id,game_city:row.city,page_location:site+'/',page_title:'World',page_referrer:''});
+    }
+  }
   if(Array.isArray(reports?.faults)&&enabled('world.shareErrors.v2')){
     for(const row of reports.faults.slice(0,8))incident(row);
   }
