@@ -5,6 +5,7 @@
 // uploads it again by itself when it is next drawn. What comes back into reach is uploaded one picture per frame beforehand.
 // Never freed: what the graphics card painted itself (the ground), and anything whose picture is no longer in the page.
 // =============================================================================
+import {memorySample,guardActive} from './memoryGuard.js';
 import * as THREE from 'three';
 import { G } from '../../core.js';
 
@@ -13,12 +14,16 @@ const ASLEEP = 30000;                                             // ms in a hid
 let renderer = null, scene = null, opts = {}, shrinkOn = false, lastAt = 0, sleeping = 0, isAsleep = false;
 const tex = new Map(), geo = new Map();                            // thing -> { t: last wanted, freed, keep }
 const queue = [], shrunk = new WeakMap(), thumbnails = new WeakMap();
-export const stats = { freedTextures: 0, freedShapes: 0, returned: 0, shrunk: 0, tracked: 0 };
+export const stats = { freedTextures: 0, freedShapes: 0, returned: 0, shrunk: 0, tracked: 0, memoryGuard: false, estimatedAssetMiB: 0 };
 
 // When the owner destroys a streamed block or retires a character, drop
 // the strong reference straight away. Our own GPU-only releases are temporary.
 let cooling = null;
 function forget(resource) {
+  if (resource.isTexture && queue.length) {
+    const i = queue.indexOf(resource);
+    if (i >= 0) queue.splice(i, 1);
+  }
   resource.removeEventListener('dispose', onDispose);
   (resource.isTexture ? tex : geo).delete(resource);
 }
@@ -84,6 +89,7 @@ function walk(fn) {
 /** Look once at everything in the scene. now = true frees at once instead of after HOLD. */
 export function sweep(atOnce = false) {
   const t = performance.now(), users = new Map(), done = new Set();
+  const sample = opts.handheld ? memorySample() : null;
   const touch = (map, thing, wanted) => {
     let r = map.get(thing); if (!r) {
       map.set(thing, r = { t, freed: false, keep: false, back: 0 });
@@ -107,6 +113,8 @@ export function sweep(atOnce = false) {
   walk((o, wanted) => {
     const g = o.geometry;
     if (!done.has(g)) { done.add(g); for (const k in g.attributes) users.set(g.attributes[k], (users.get(g.attributes[k]) || 0) + 1); if (g.index) users.set(g.index, (users.get(g.index) || 0) + 1); }
+    sample?.attribute(o.instanceMatrix);
+    sample?.attribute(o.instanceColor);
     touch(geo, g, wanted);
     if (Array.isArray(o.material)) {
       for (const m of o.material) collect(m, wanted);
@@ -118,8 +126,15 @@ export function sweep(atOnce = false) {
   }
   // Keep a shorter cache on phones. Use the existing sweep so a camera
   // transition never triggers an extra scene traversal.
+  if (sample) {
+    for (const a of users.keys()) sample.attribute(a);
+    for (const x of tex.keys()) if (done.has(x) || live(x)) sample.texture(x);
+    stats.estimatedAssetMiB = Math.round(sample.bytes / 1048576);
+  }
+  const flight = !!G.player?.ride?.space && !G.player.grounded;
+  stats.memoryGuard = !!sample && guardActive(sample.bytes, stats.memoryGuard, flight);
   const recovery = opts.handheld && globalThis.worldPreview?.previousExit;
-  const hold = recovery ? 6000 : opts.handheld ? 12000 : HOLD;
+  const hold = stats.memoryGuard ? 3000 : recovery ? 6000 : opts.handheld ? 12000 : HOLD;
   const wait = atOnce ? 0 : hold;
   for (const [x, r] of tex) {
     if (r.t === t) continue;                                          // wanted now
@@ -177,7 +192,7 @@ export function tick(t) {
   if (isAsleep) awake();
   // Nearby hidden objects also enter the prefetch queue. During phone
   // dialogue let the renderer upload only what the close-up actually draws.
-  if (opts.handheld && G.mode === 'dialogue') queue.length = 0;
+  if (stats.memoryGuard || (opts.handheld && G.mode === 'dialogue')) queue.length = 0;
   else if (queue.length) {
     const x = queue.shift(), entry = tex.get(x);
     if (entry && !entry.freed && safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; }

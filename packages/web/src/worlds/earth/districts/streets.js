@@ -2443,7 +2443,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(floor!==clearance){dirty=true;clearance=floor}
     if(wide!==panorama){
       panorama=wide;dirty=true;
-      if(!wide)distant.reset();
+      // Keep shared skyline batches through takeoff and landing.
     }
     if(high!==airborne){
       airborne=high;dirty=true;nextBlock=nextTraffic=0;
@@ -2497,7 +2497,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     const force=retry&&now>=retry;
     if(last===key(x,z)&&version===rev&&!force&&(!dirty||yieldBlock||panorama&&now<nextBlock)){
-      if(panorama)distant.update(generation);
+      distant.update(generation);
       return;
     }
     if(force)retry=0;
@@ -2558,8 +2558,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     // Keep the current skyline first. With spare cache space, fetch one
     // preview from the next sightline using the same serial request slot.
-    if(panorama){
-      const cx=ox+(a+.5)*cell/span,cz=oz+(b+.5)*cell/span,r=(horizon+cell)/span;
+    // Show the next blocks before full streets arrive. Share the same
+    // batched silhouettes in flight, keeping the full street grid intact.
+    const skylineReach=panorama?horizon:Math.min(horizon,4*cell);
+    if(!tunnel||panorama){
+      const cx=ox+(a+.5)*cell/span,cz=oz+(b+.5)*cell/span,r=(skylineReach+cell)/span;
       const px=cx+leadX*cell/span,pz=cz+leadZ*cell/span;
       const around=[];
       let advance;
@@ -2577,7 +2580,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       around.sort((a,b)=>a.d-b.d);
       if(advance)around.push(advance);
       for(const q of around){
-        if(keep.size>=(horizon<1000?4:6))break;
+        if(keep.size>=(skylineReach<1000?4:6))break;
         keep.add(q.k);
         if(force&&tiles.get(q.k)?.failed){
           if(tiles.get(q.k).data)deckKey='';
@@ -3040,10 +3043,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
       if(dirty)refresh();
 
     }
-    if(panorama){
-      distant.plan(a,b,rev,tiles,maskVersion);
-      distant.update(generation);
-    }
+    distant.plan(a,b,rev,tiles,maskVersion,skylineReach);
+    distant.update(generation);
   }
   const memorial=memorialClearance(frame);
   function blocked(x,z){

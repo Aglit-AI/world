@@ -1,3 +1,4 @@
+import {stats as releaseStats} from '../../../rendering/quality/release.js';
 import {compileRoom} from '../../../characters/look/streamLighting.js';
 import {indoorBoom} from '../../../mechanics/move/indoorBoom.js';
 import {illuminateRoom} from './roomLamps.js';
@@ -723,7 +724,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   const nearbyOnly=residentFloors&&globalThis.matchMedia?.('(any-pointer: coarse)')?.matches;
   // A phone tab that was interrupted gets a smaller working set for
   // this visit. Keep the same meshes, collision and approach priorities.
-  const recovering=()=>nearbyOnly&&!!globalThis.worldPreview?.previousExit;
+  const recovering=()=>nearbyOnly&&(!!globalThis.worldPreview?.previousExit||releaseStats.memoryGuard);
   const residents=new Map();
   // Three keys every lit shader on the number of visible lights, even
   // across the street. MLK's lobby has one cafe light and three downstairs
@@ -1841,7 +1842,22 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       if(i>=0)G.interactables.splice(i,1);
     }
   }
+  let aboveDoors=false;
   function update(a,b){
+    // Do not assemble interiors beneath a rocket while orbit is being
+    // prepared. Release parked rooms once, then restart the normal door
+    // inventory on descent. Always preserve active visits and transitions.
+    const flying=G.player.ride?.rocket && !G.player.grounded;
+    if(flying && !room && !walk && !pending && G.sys.real?.altitude>(aboveDoors?14:28)){
+      if(!aboveDoors){
+        aboveDoors=true;
+        clearStreet();
+        resetResidents();
+        for(const v of all)v.door.enabled=v.door.available=false;
+      }
+      return false;
+    }
+    aboveDoors=false;
     if(failedEntries.size){
       const p=G.player.pos;
       for(const [key,f] of failedEntries){

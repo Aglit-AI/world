@@ -393,8 +393,8 @@ export function skyline(scene,ground,cell,blocks,seedFor,frame,photo,inside){
       return k===c.k&&parts.length===c.parts.length&&parts.every((p,m)=>p===c.parts[m]);
     });
   }
-  function plan(a,b,rev,tiles,maskVersion){
-    const next=[a,b,rev,maskVersion,photo?.epoch].join(',');
+  function plan(a,b,rev,tiles,maskVersion,reach=horizon){
+    const next=[a,b,rev,maskVersion,photo?.epoch,reach].join(',');
     if(stamp===next)return;
     stamp=next;
     // Photo completions also bump maskVersion. Keep tile membership and
@@ -407,7 +407,7 @@ export function skyline(scene,ground,cell,blocks,seedFor,frame,photo,inside){
     const remap=maps.length!==sources.length||maps.some((m,i)=>m!==sources[i]);
     if(remap)filtered=authoredParts(maps.flatMap(m=>[...m.values()]),inside,filtered);
     sources=maps;
-    const r=horizon/cell+1;
+    const r=reach/cell+1;
     queue=[];
     for(let i=Math.floor((a-r)/2);i<=(a+r)/2;i++)
     for(let j=Math.floor((b-r)/2);j<=(b+r)/2;j++){

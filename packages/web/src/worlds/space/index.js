@@ -254,7 +254,11 @@ function flightScene(){
   scene.add(skyDome,camera,light,ambient);
   return {scene,camera,pose,skyDome,light,ambient,lights:discs(scene)};
 }
-export async function departureModel(){
+export async function departureModel(signal){
+  if(signal?.aborted)throw signal.reason;
+  const controller=new AbortController();
+  const cancel=()=>controller.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
   const layers=skyLayers(),flight=flightScene();
   const {scene,camera}=flight;
   // The star catalog arrives after takeoff. Hold both program variants
@@ -275,20 +279,25 @@ export async function departureModel(){
       } catch(error) { console.warn('[space] shader warmup',error); }
       finally { clearTimeout(timer); }
     };
-    const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),15000);
+    const timeout=setTimeout(cancel,15000);
     let mesh;
     try {
-      [mesh]=await Promise.all([
-        globe({id:'Earth',radius:solar.Earth},controller.signal),
-        warm(()=>layers.prepare(worldState),900)
-      ]);
+      const sky=warm(()=>layers.prepare(worldState,controller.signal),900);
+      mesh=await globe({id:'Earth',radius:solar.Earth},controller.signal);
+      scene.add(mesh); // Own the mesh even if the climb is cancelled mid-warmup.
+      await sky;
     } finally { clearTimeout(timeout); }
+    if(controller.signal.aborted)throw controller.signal.reason;
     layers.globe(mesh.geometry);
-    scene.add(mesh);
     await warm(()=>worldState.three.renderer.compileAsync?.(scene,camera),500);
+    if(controller.signal.aborted)throw controller.signal.reason;
     return {mesh,layers,flight,stars,discard(){layers.dispose();dispose(scene);}};
   }catch(error){layers.dispose();dispose(scene);throw error;}
+  finally{
+    // Stop any optional warmup still queued after its deadline.
+    cancel();
+    signal?.removeEventListener('abort',cancel);
+  }
 }
 export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const ui=controls(), abort=new AbortController(), signal=abort.signal;
