@@ -166,9 +166,15 @@ export function apply(data,frame,key,i,j){
     for(let m=0;m<7;m++){
      const d=1+m*.43,g=grade(u,d),H=.86+.15*Math.cos(m);
      B(u,g,d,.74,.11,.46,'#634c37');
-     for(let n=0;n<15;n++){
-      const x=u+.38*Math.cos(n*2.4),z=d+.32*Math.sin(n*2.4);
-      tri(p(x-.15,g,z),p(x+.19,g,z+.12),p((x+u)/2,g+H+.14*Math.sin(n),z),['#465724','#708039','#586831'][n%3]);
+     // Keep the garage opening (1.30–6.70) clear. Clipped crown inferred from Haste.
+     const width=wood?.72:u<1?1.1:.94;
+     const h=wood?H:1.13+.045*Math.cos(m*1.7+u);
+     B(u,g+h*.45,d,width-.08,h*.9,.47,'#45532b');
+     B(u,g+h*.69,d,width,.47*h,.45,['#59682e','#626e32','#53642d'][m%3]);
+     B(u,g+h*.95,d,width-.13,.15*h,.46,m%2?'#788239':'#717d38');
+     for(const side of [-1,1]){
+      const x=u+side*(width*.5-.02);
+      B(x,g+h*(.47+.08*Math.sin(m)),d,.1,.42*h,.33,m%2?'#505d28':'#59652b');
      }
     }
    }
