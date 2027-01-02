@@ -82,13 +82,33 @@ export function crossingDisplay(b,frame,box){
     box(a+dx*x*w+nx*out,b.base+top-y*h,c+dz*x*w+nz*out,width*w,height*h,depth,yaw,color)
   }
   const main=Math.abs(lon-139.70036)<.00023
-  const ink=main?'#17284d':'#702652',glow=main?'#49c5dc':'#ff9163'
+  const ink=main?'#17284d':'#702652',glow='#49c5dc'
   panel(0,.5,1,1,.29,.25,'#202737')
   panel(0,.5,.97,.95,.04,.41,ink)
+  if(!main){
+    // Record sleeve with offset grooves and a contrasting vertical title strip.
+    const disc=(r,out,color)=>{
+      for(let i=-10;i<=10;i++){
+        const width=2*r*.58*Math.sqrt(1-(i/10.5)**2)
+        panel(.12,.5+i*r/10.5,width,r/10,.018,out,color)
+      }
+    }
+    disc(.42,.44,'#131d34')
+    disc(.33,.47,'#473158')
+    disc(.29,.50,'#18253a')
+    disc(.15,.53,'#ffb544')
+    disc(.045,.56,ink)
+    panel(-.353,.5,.18,.94,.035,.46,'#ff634a')
+    for(let j=0;j<5;j++){
+      panel(-.36,.18+.155*j,.105,.085,.02,.51,'#fff2bb')
+      panel(-.36,.18+.155*j,.055,.032,.02,.54,ink)
+    }
+    return
+  }
   // Original skyline graphic with a stepped sun and a colored ticker.
   for(let i=-6;i<=6;i++){
     const width=.29*Math.sqrt(1-(i/6.6)**2)
-    panel(-.19,.39+i*.038,width,.039,.025,.45,main?'#ff9258':'#ffda86')
+    panel(-.19,.39+i*.038,width,.039,.025,.45,'#ff9258')
   }
   for(let i=0;i<19;i++){
     const height=.08+((i*13+5)%17)*.017
