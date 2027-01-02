@@ -140,6 +140,27 @@ export function apply(data,frame,key,i,j){
      bar(m+n*.1,10.4+rise/2,.102,rise,"#b7745c",.13,.34);
      bar(m+n*.1,10.4+rise,.105,.09,cream,.15,.4);
     }
+    // March 2025 street elevation: paired vent grilles and central relief.
+    for(const f of [.09,.29,.71,.91]){
+     const a=f*L;
+     bar(a,9.32,.55,.48,"#54372e",.035);
+     for(const s of [-1,1]){
+      bar(a,9.32+s*.28,.74,.09,cream,.09);
+      bar(a+s*.51,9.32,.38,.09,cream,.06);
+     }
+     for(let i=-2;i<=2;i++)bar(a+i*.09,9.32,.028,.45,"#a87755",.12);
+    }
+    for(let i=0;i<24;i++){
+     const t=i*Math.PI/12;
+     bar(m+.31*Math.cos(t),11.17+.39*Math.sin(t),.09,.11,cream,.34,.1);
+    }
+    for(const s of [-1,1]){
+     bar(m+s*.52,11.23,.36,.075,cream,.33,.1);
+     bar(m+s*.67,11.04,.055,.39,cream,.33,.1);
+     bar(m+s*1.39,8.9,.19,.81,cream,.12,.13);
+    }
+    bar(m,9.25,2.95,.18,cream,.12,.13);
+    bar(m,10.61,.11,.28,cream,.34,.1);
     for(const [a,name] of [[L*.235,"ARTIST & CRAFTSMAN"],[L*.765,"FUNKY DOOR YOGA"]]){
      const [u,,v]=p(a,0,0);
      kit.signs?.push({name,engraved:true,light:true,theme:{tint:"#653e39"},plaque:y+4.24,
