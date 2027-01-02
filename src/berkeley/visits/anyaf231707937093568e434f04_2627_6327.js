@@ -34,16 +34,30 @@ export function apply(data,frame,key,i,j){
     const u=(x-a)*dx+(z-c)*dz,d=(x-a)*dz-(z-c)*dx;
     if(u<-.1||u>l+.1)return false;
     if(k)return Math.abs(d)<.13;
+    if(apt?Math.hypot(u-W*.37,d-2.65)<.2:
+      Math.hypot(u-W*.88,d-2.51)<.31||Math.hypot(u-W*.17,d-2.23)<.26)return true;
     const f=Math.abs(u-entry);
     return Math.abs(d)<.13&&f>half||d<0&&d>-1.1&&Math.abs(f-half)<.1||
       Math.abs(d+1)<.1&&f<=half||!apt&&d>0&&d<2.9&&Math.abs(f-1.54)<.1;
    });
   }
   function draw(b,kit){
-   const {ground,glassSheet,tri,quad}=kit,y=b.base,t=b.eave;
+   const {ground,glassSheet,tri,quad}=kit;
    const face=({x,z,dx,dz})=>surface(x,z,dx,dz,kit);
    const {band:B,p}=face(sides[0]);
    const grade=(u,d)=>{const [x,,z]=p(u,0,d);return ground(x,z)};
+   const y=apt?Math.min(grade(entry,.12),grade(.68*W,.12))+.03:b.base,t=y+height;
+   // Tapered members, in facade coordinates. Keep the rail continuous on slopes.
+   function limb(start,end,r,s,paint){
+    const [x,h,z]=start,[X,H,Z]=end,dx=X-x,dy=H-h,dz=Z-z;
+    const len=Math.hypot(dx,dy,dz),run=Math.hypot(dx,dz);
+    const a=run?dz/run:1,c=run?-dx/run:0;
+    const corner=([u,v,w],radius,i)=>{
+     const m=radius*Math.cos(i*Math.PI/3),n=radius*Math.sin(i*Math.PI/3);
+     return p(u+a*m+c*dy*n/len,v+(dz*a-dx*c)*n/len,w+c*m-a*dy*n/len);
+    };
+    for(let i=0;i<6;i++)quad(corner(start,r,i),corner(start,r,i+1),corner(end,s,i+1),corner(end,s,i),paint);
+   }
    const floors=apt?[0,3,6.12,height]:[0,4.1,height];
    // Split the roof and slabs at the courtyard on the east side.
    const local=ring.map(([x,z])=>{
@@ -142,9 +156,10 @@ export function apply(data,frame,key,i,j){
       B(W*f,a+.15+m*.255,-1.13,1.08,.23,.12,m%2?'#a08c71':'#958572');
     }
     B(C,t,-.6,W+.25,.22,1.66,trim);
-    for(let m=0;m<8;m++)B(W*.68,y+.15+m*.34,.12,W*.217,.025,.03,'#ada593');
+
     for(let m=0;m<8;m++){
      const d=.25+.5*m;
+     B(entry,grade(entry,d)-.07,d,1.44,.19,.51,'#aba597');
      B(W*.68,grade(W*.68,d)+.012,d,3.1,.05,.51,'#8f9089');
     }
    }else{
@@ -161,9 +176,43 @@ export function apply(data,frame,key,i,j){
      B(C,(top+low)/2-.21,.18+m*.35,3.04,top-low+.42,.36,'#a39b97');
      for(const s of [-1,1]){
       if(m%3===0)B(C+s*1.54,top+.43,.18+m*.35,.05,.9,.05,metal);
-      B(C+s*1.54,top+.87,.18+m*.35,.065,.08,.37,metal);
+      if(m===0)limb([C+s*1.54,top+.87,.18],[C+s*1.54,low+.87,2.98],.043,.043,metal);
      }
     }
+   }
+   // The two broadleaf crowns flank the duplex. Branching and species inferred.
+   function crown(u,d,h,r,red){
+    const base=grade(u,d),wood='#594539';
+    const palette=red?['#493538','#614345','#844b50','#ae6263']:['#263d2c','#345336','#536c3c','#73864b'];
+    const fork=[u+.06,base+h*.29,d-.08];
+    limb([u,base-.19,d],fork,.16*r,.085*r,wood);
+    for(let j=0;j<6;j++){
+     const a=j*2.4,ca=Math.cos(a),sa=Math.sin(a);
+     limb([u,base+.27,d],[u+ca*r*.4,base-.07,d+sa*r*.35],.075*r,.014,wood);
+     const tip=[u+r*.51*ca,base+h*(.47+.07*(j%3)),d+r*.42*sa];
+     limb(fork,tip,r*.07,.038,wood);
+     for(let k=0;k<3;k++){
+      const angle=a+k*2.1,x=tip[0]+r*.34*Math.cos(angle),z=tip[2]+r*.27*Math.sin(angle);
+      const v=tip[1]+h*(.09+.06*k);
+      limb(tip,[x,v,z],.041,.012,wood);
+      for(let n=0;n<15;n++){
+       const phi=n*2.4+j,spread=r*.38*Math.sqrt(n/15);
+       const U=x+spread*Math.cos(phi),V=v+.22*r*Math.sin(phi*3),D0=z+spread*Math.sin(phi);
+       const l=r*(.13+.052*Math.cos(phi)),tint=palette[(j+k+n)%4];
+       const top=p(U+.04,V+l,D0),bottom=p(U-.04,V-l,D0);
+       const edge=m=>p(U+l*Math.cos(phi+m*2.094),V,D0+l*Math.sin(phi+m*2.094));
+       for(let m=0;m<3;m++){
+        tri(top,edge(m),edge(m+1),tint);
+        tri(bottom,edge(m+1),edge(m),palette[(j+n)%2]);
+       }
+      }
+     }
+    }
+   }
+   if(apt)crown(W*.37,2.65,2.75,1.26,false);
+   else{
+    crown(W*.88,2.51,6.15,1.95,false);
+    crown(W*.17,2.23,4.62,1.64,true);
    }
    // Planted front strips. Leave existing street trees and driveways clear.
    for(const u of (apt?[W*.39,W*.92]:[W*.18,W*.82])){
