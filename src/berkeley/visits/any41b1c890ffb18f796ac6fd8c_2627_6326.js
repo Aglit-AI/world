@@ -36,9 +36,23 @@ export function apply(data,frame,key,i,j){
     return s>-.1&&s<L+.1&&Math.abs((x-u)*b-(z-v)*a)<.14&&(n!==entry||Math.abs(s-door)>.57)
    })
   }
-  function draw(B,{box,tri,ground}){
+  function draw(B,{box,tri,ground,glassSheet}){
    const [cx,cz]=project(center),peak=[cx,B.eave,cz],top=B.eave-(cape?3.25:1.45)
    const plaster=cape?"#aba99b":deck?"#d9d1bb":"#efe8dc",trim="#fff4df",iron="#403d3b"
+   const threshold=Math.min(top-2.55,ground(...edges[entry].at(door,0))+.24)
+   // Follow the two roof polygons so floors never bridge a recessed yard.
+   function slab(i,j,pivot){
+    const vertex=([x,z],y)=>[x,y,z]
+    for(const y of [threshold,top]){
+     const c=vertex(pivot,y)
+     for(let k=i;k<j;k++)tri(vertex(p[k%p.length],y),vertex(p[(k+1)%p.length],y),c,y===top?"#e6dccd":"#ac896b",true)
+     if(cape)tri(vertex(p[j%p.length],y),vertex(p[i],y),c,y===top?"#e6dccd":"#ac896b",true)
+    }
+   }
+   if(cape){
+    slab(3,11,project([3325,2871]))
+    slab(11,p.length+3,[cx,cz])
+   }else slab(0,p.length,[cx,cz])
    edges.forEach(({at,L,a,b},n)=>{
     const m=L/2,f=n===front,yaw=Math.atan2(-b,a)
     function put(s,d,y,w,r,t,c){
@@ -59,7 +73,18 @@ export function apply(data,frame,key,i,j){
     }
     if(f&&!deck){
      const apex=pt(m,B.eave)
-     tri(right,left,apex,plaster,true)
+     if(cape){
+      // March 2025 Le Roy: three tall lights under the clipped gable.
+      const a=pt(m-.93,top),b=pt(m+.93,top)
+      const y=top+1.39,c=pt(m-.93,y),d=pt(m+.93,y)
+      tri(left,a,c,plaster,true)
+      tri(left,c,apex,plaster,true)
+      tri(c,d,apex,plaster,true)
+      tri(d,right,apex,plaster,true)
+      tri(d,b,right,plaster,true)
+      put(m,0,top,1.86,.21,.16,plaster)
+      for(const t of [-.62,0,.62])sash(m+t,top+.21,.62,1.18)
+     }else tri(right,left,apex,plaster,true)
      tri(left,peak,apex,tile[0],true)
      tri(right,apex,peak,tile[1],true)
     }else tri(right,left,cape&&n>=3&&n<11?wing:peak,tile[n%2],true)
@@ -70,12 +95,7 @@ export function apply(data,frame,key,i,j){
      put(m,0,low,L,sill-low,.16,plaster)
      for(const s of [.22,L-.22])put(s,0,sill,.44,top-sill,.2,plaster)
      put(m,0,sill,.7,top-sill,.2,plaster)
-    }else if(n!==entry)put(m,0,low,L+.02,top-low,.16,plaster)
-    else{
-     put((door-.6)/2,0,low,door-.6,top-low,.16,plaster)
-     put((L+door+.6)/2,0,low,L-door-.6,top-low,.16,plaster)
-     put(door,0,floor+2.2,1.2,top-floor-2.2,.16,plaster)
-     put(door,0,low,1.2,floor-low,.16,plaster)
+    }else if(n===entry){
      for(const side of [-1,1])put(door+side*.61,-.13,floor,.1,2.24,.46,trim)
      put(door,-.18,floor+2.18,1.42,.1,.56,iron)
      for(let k=0;k<4;k++){
@@ -84,11 +104,13 @@ export function apply(data,frame,key,i,j){
      }
     }
     function sash(s,y,w,r){
-     put(s,.105,y,w,r,.09,trim)
-     put(s,.16,y+.07,w-.14,r-.14,.035,"#425665")
-     put(s,.2,y,.05,r,.04,trim)
-     put(s,.2,y+r*.62,w,.045,.04,trim)
-     put(s,.17,y-.05,w+.14,.08,.24,trim)
+     const jamb=.065
+     for(const side of [-1,1])put(s+side*(w-jamb)/2,0,y,jamb,r,.21,trim)
+     for(const level of [y,y+r-jamb])put(s,0,level,w,jamb,.21,trim)
+     glassSheet(pt(s-w/2+jamb,y+jamb,-.032),pt(s+w/2-jamb,y+jamb,-.032),r-2*jamb)
+     put(s,.003,y+jamb,.033,r-2*jamb,.06,trim)
+     put(s,.003,y+r*.62,w-2*jamb,.036,.06,trim)
+     put(s,.07,y-.05,w+.1,.06,.27,trim)
     }
     if(f&&garage){
      for(const s of [(m+.09)/2,L-(m+.09)/2]){
@@ -101,15 +123,32 @@ export function apply(data,frame,key,i,j){
       }
      }
     }else{
+     const openings=[]
+     if(n===entry)openings.push([door-.6,door+.6,floor,floor+2.2])
      const count=Math.floor(L/2.32)
      for(let k=0;k<count;k++){
       const s=(k+.5)*L/count
-      if(n!==entry||Math.abs(s-door)>1.38)sash(s,top-2.2,1.32,1.34)
-      if(top-grade(s,0)>5.35&&(n!==entry||Math.abs(s-door)>1.38))sash(s,top-4.92,1.19,1.22)
+      if(n===entry&&Math.abs(s-door)<=1.38)continue
+      function light(y,w,r){
+       openings.push([s-w/2,s+w/2,y,y+r])
+       sash(s,y,w,r)
+      }
+      light(top-2.2,1.32,1.34)
+      if(top-grade(s,0)>5.35&&threshold<top-5)light(top-4.92,1.19,1.22)
+     }
+     // Partition the wall at each jamb, omitting the complete reveal.
+     const cuts=[...new Set([0,L,...openings.flatMap(([l,r])=>[l,r])])].sort((x,y)=>x-y)
+     for(let i=1;i<cuts.length;i++){
+      const l=cuts[i-1],r=cuts[i],s=(l+r)/2
+      let bottom=low
+      for(const [x,u,y,v] of openings.filter(([x,u])=>x<s&&s<u).sort((a,b)=>a[2]-b[2])){
+       put(s,0,bottom,r-l,y-bottom,.16,plaster)
+       bottom=Math.max(bottom,v)
+      }
+      put(s,0,bottom,r-l,top-bottom,.16,plaster)
      }
     }
     if(!f)return
-    if(cape)for(const t of [-.62,0,.62])sash(m+t,top+.21,.61,1.18)
     if(deck){
      const y=top-2.99
      put(m,1,y-.2,L,.2,2,iron)
